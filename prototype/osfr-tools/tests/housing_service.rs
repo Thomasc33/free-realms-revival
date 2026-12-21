@@ -449,6 +449,10 @@ impl FurnitureStock for TestStock {
         Ok(())
     }
 
+    fn split_unit(&mut self, instance_id: u32, _unit: u32) -> Result<(), ServiceError> {
+        self.consume(instance_id, 1)
+    }
+
     fn return_instance(&mut self, definition_id: i32, tint_id: i32) -> Result<(), ServiceError> {
         if self.refuse_return {
             return Err(ServiceError::StockRejected {
@@ -942,19 +946,15 @@ fn furniture_the_backpack_does_not_own_is_refused_without_a_staged_change() {
 }
 
 #[test]
-fn a_furniture_stack_cannot_back_a_placed_fixture() {
+fn a_refused_split_leaves_the_stack_and_the_lot_as_they_were() {
     let mut service = service_with_lot();
     let mut stock = TestStock::new(vec![owned(INSTANCE, BLOCK_ITEM, 2)]);
     enter(&mut service, &mut stock);
-    assert_eq!(
-        service
-            .offer(OWNER, SELECTION, INSTANCE, &stock)
-            .unwrap_err(),
-        ServiceError::StackedInstanceUnsupported {
-            instance_id: INSTANCE,
-            count: 2,
-        }
-    );
+    service.offer(OWNER, SELECTION, INSTANCE, &stock).unwrap();
+    stock.refuse_consume = true;
+    let frame = place_frame(SELECTION, &block_transform(position(), ZERO_ROTATION, 1.0));
+    assert!(service.handle(OWNER, &frame, &mut stock).is_err());
+    assert_eq!(stock.instances, [owned(INSTANCE, BLOCK_ITEM, 2)]);
     assert_eq!(service.lot(HOUSE).unwrap().count, 0);
 }
 
@@ -1181,7 +1181,10 @@ fn a_denied_request_encodes_the_recovered_53_body() {
         )
         .unwrap_err();
 
-    let body = error.denial_reply().encode_inner().unwrap();
+    assert_eq!(error.denial_reply(), None, "the client reads 127/53 as a full lot");
+
+    let error = ServiceError::Housing(HousingError::FixtureLimitReached);
+    let body = error.denial_reply().unwrap().encode_inner().unwrap();
     assert_eq!(&body[..4], &[0x7f, 0x00, 0x35, 0x00]);
     let message = housing_native::PlacementDenied::decode(&body[2..]).unwrap();
     assert_eq!(message.message, error.denial_message());
@@ -3190,8 +3193,8 @@ fn creative_ids_never_alias_an_item_the_character_owns() {
 fn the_catalog_setting_reads_housing_settings_json() {
     let shipped = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/content");
     assert!(
-        housing_service::creative::catalog_setting(&shipped).unwrap(),
-        "the shipped content turns the catalog on"
+        !housing_service::creative::catalog_setting(&shipped).unwrap(),
+        "the client's tray shows the bag, and the catalog floods it with definition requests"
     );
     let scratch = scratch::Scratch::new("housing-settings");
     let write = |text: &str| fs::write(scratch.path().join("housing_settings.json"), text).unwrap();

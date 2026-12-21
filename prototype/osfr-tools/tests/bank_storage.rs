@@ -703,8 +703,8 @@ fn the_storage_vault_opens_storage_from_a_lot() {
         .iter()
         .find(|r| r.starts_with(&[127, 0, 43, 0]))
         .expect("the 127/43 tray");
-    // The shipped creative tray lists the vault's fixture row; the owned vault is placed from the
-    // bag, by its item id, as the decorate bar does.
+    // The shipped tray lists the owned vault, which is placed from the bag by its item id, as the
+    // decorate bar does.
     let tray = FixtureItemList::decode(&tray[2..]).unwrap();
     assert!(tray.items.iter().any(|item| item.item_definition_id == VAULT));
     send(&mut gateway, &[127, 0, 6, 0, 1]);
