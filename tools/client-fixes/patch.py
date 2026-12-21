@@ -1,16 +1,23 @@
-"""Free Station Cash patch for the local game client's interface scripts (UI/ScriptsBase.bin).
+"""Free Realms Revival client fixes: free Station Cash, a working shop sort menu and a chat fix.
 
-  python patch.py build IN OUT   write a patched copy
-  python patch.py install        patch the installed game (keeps a backup)
-  python patch.py undo           put the original file back
+The launcher applies these itself (launcher/src/client_fixes.rs). This is the reference it is tested
+against: it only writes copies, never the installed game.
+
+  python patch.py build IN OUT           patched copy of UI/ScriptsBase.bin
+  python patch.py text LOCALE_IN OUT     patched copies of en_us_data.dat and .dir, folder to folder
+
+After changing the fixes: run compile_revival.py if revival.lua changed, put the SHA-256 that build prints
+into SCRIPTS.fixed in client_fixes.rs, and move the old hash to its `previous` list.
 """
-import hashlib, os, shutil, struct, subprocess, sys
+import hashlib, os, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import luabc
 
 ORIGINAL = 'd301f2c4206db9c2a5714d79b703914763383edd5918dd2087fcb6e1c661956d'
 COMMAND = 'realm sc 5000'
-GAME = os.path.join(os.environ.get('LOCALAPPDATA', ''), 'FreeRealmsExpanded', 'client', 'UI', 'ScriptsBase.bin')
+HERE = os.path.dirname(os.path.abspath(__file__))
+OLD_TEXT = b'\tBuy Station Cash with real world money'
+NEW_TEXT = b'\tStation Cash is free here! Press Add Station Cash to get 5,000 more.'
 BLOCKED = {'goToPayPal', 'goToSMS', 'addCreditCard', 'EditCard', 'previewSCWithExistingCard',
            'buySCWithExistingCard', 'purchaseMembershipWithCard', 'purchaseMembershipPreviewWithCC',
            'addFundsChinaEnv', 'SubmitNewCard', 'PreviewSCWithExistingCard', 'BuySCWithExistingCard',
@@ -76,6 +83,25 @@ def emit(raw, f, size='<I'):
     out += b''.join(s(n) + struct.pack('<II', a, z) for n, a, z in f.locs)
     return out + struct.pack('<I', len(f.ups)) + b''.join(map(s, f.ups))
 
+def fix_chat(f):
+    """Messages that arrive before the chat window opens were queued without their text."""
+    o, a, _, _, bx = luabc.dec(f.code[7]); assert (o, f.k[bx]) == ('GETGLOBAL', 'htmlSafe')
+    f.code[7] = abc('MOVE', a, 3)
+
+def add_revival(root):
+    _, kid = luabc.load(os.path.join(HERE, 'revival.luac'))
+    end = root.code[-1]; assert luabc.dec(end)[0] == 'RETURN'
+    root.kids.append(kid); root.maxs = max(root.maxs, 2)
+    root.code[-1:] = [abx('CLOSURE', 0, len(root.kids) - 1), abc('CALL', 0, 1, 1), end]
+
+def shop_text(dat, dir):
+    """Swap the shop's credit card line for one of the same length, so only the index's checksum changes."""
+    at = dat.index(OLD_TEXT); line = dat[at:dat.index(b'\r\n', at)]
+    new = dat[:at] + NEW_TEXT.ljust(len(line)) + dat[at + len(line):]; assert len(new) == len(dat)
+    md5 = lambda b: hashlib.md5(b).hexdigest().upper().encode()
+    assert dir.count(md5(dat)) == 1
+    return new, dir.replace(md5(dat), md5(new))
+
 def build(src):
     raw = open(src, 'rb').read()
     if hashlib.sha256(raw).hexdigest() != ORIGINAL: raise SystemExit('This game file is a different version (or already patched). Nothing changed.')
@@ -85,18 +111,15 @@ def build(src):
     for m in ('0.83', '0.175'): patch_tracking(d[m + '.10'])
     patch_show(d['0.213.0'])
     log = {p: block(d[p]) for p in ('0.83.173', '0.175.173', '0.213.36', '0.81.15')}
+    fix_chat(d['0.41.9']); add_revival(root)
     return raw[:12] + emit(raw, root), log
 
-def running(): return b'FreeRealms.exe' in subprocess.run(['tasklist'], capture_output=True).stdout
-
 if __name__ == '__main__':
-    what = sys.argv[1] if len(sys.argv) > 1 else 'install'
+    what, src, out = sys.argv[1:] if len(sys.argv) == 4 else (None,) * 3
     if what == 'build':
-        data, log = build(sys.argv[2]); open(sys.argv[3], 'wb').write(data); print(log)
-    else:
-        if running(): raise SystemExit('Close the game first, then run this again.')
-        backup = GAME + '.original'
-        if what == 'undo': shutil.copyfile(backup, GAME); print('Original file restored.')
-        else:
-            data, _ = build(GAME); shutil.copyfile(GAME, backup)
-            open(GAME + '.new', 'wb').write(data); os.replace(GAME + '.new', GAME); print('Free Station Cash patch installed.')
+        data, log = build(src); open(out, 'wb').write(data); print(log, hashlib.sha256(data).hexdigest())
+    elif what == 'text':
+        names = 'en_us_data.dat', 'en_us_data.dir'
+        for name, data in zip(names, shop_text(*(open(os.path.join(src, n), 'rb').read() for n in names))):
+            open(os.path.join(out, name), 'wb').write(data)
+    else: raise SystemExit(__doc__)

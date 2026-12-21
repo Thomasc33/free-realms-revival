@@ -75,6 +75,49 @@ pub(crate) fn add_rows(client: &Path, rows: &[Row]) -> io::Result<usize> {
     Ok(added)
 }
 
+/// Where a row's text is in the `.dat`, with the tab before it.
+fn find_row(dat: &[u8], dir: &[u8], hash: u32) -> Option<std::ops::Range<usize>> {
+    let line = dir
+        .split(|b| *b == b'\n')
+        .find(|line| key(line) == Some(hash))?;
+    let mut numbers = line.split(|b| *b == b'\t').skip(1);
+    let mut number =
+        || -> Option<usize> { std::str::from_utf8(numbers.next()?).ok()?.parse().ok() };
+    let (start, length) = (number()?, number()?);
+    let end = start.checked_add(length)?;
+    let row = dat.get(start..end).filter(|row| key(row) == Some(hash))?;
+    let tab = row.iter().enumerate().filter(|(_, b)| **b == b'\t').nth(1)?.0;
+    Some(start + tab..end)
+}
+
+/// The text of one row, with the tab before it.
+pub(crate) fn row(client: &Path, hash: u32) -> io::Result<Option<Vec<u8>>> {
+    let (dat, dir) = paths(client);
+    let (dat, dir) = (read_bounded(&dat)?, read_bounded(&dir)?);
+    Ok(find_row(&dat, &dir, hash).map(|range| dat[range].to_vec()))
+}
+
+/// Change one row's text to one of the same length, so every offset in the `.dir` stays right and
+/// only its `MD5Checksum` follows.
+pub(crate) fn set_row(client: &Path, hash: u32, text: &[u8]) -> io::Result<()> {
+    const CHECKSUM: &[u8] = b"## MD5Checksum:\t";
+    let (dat_path, dir_path) = paths(client);
+    let (mut dat, mut dir) = (read_bounded(&dat_path)?, read_bounded(&dir_path)?);
+    let range = find_row(&dat, &dir, hash)
+        .filter(|range| range.len() == text.len())
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "no such row of that length"))?;
+    dat[range].copy_from_slice(text);
+    let md5 = crate::patch::md5_upper(&dat).map_err(io::Error::other)?;
+    let at = dir.windows(CHECKSUM.len()).position(|w| w == CHECKSUM);
+    if let Some(at) = at.map(|at| at + CHECKSUM.len())
+        && let Some(old) = dir.get_mut(at..at + md5.len())
+    {
+        old.copy_from_slice(md5.as_bytes());
+    }
+    replace(&dat_path, &dat)?;
+    replace(&dir_path, &dir)
+}
+
 fn paths(client: &Path) -> (PathBuf, PathBuf) {
     let locale = client.join("locale");
     (locale.join("en_us_data.dat"), locale.join("en_us_data.dir"))
@@ -218,6 +261,31 @@ mod tests {
             "## Count:\t3\r\n## Game:\tFRLM\r\n## MD5Checksum:\t{md5}\r\n10\t3\t11\td\r\n20\t16\t14\td\r\n30\t32\t14\td\r\n"
         );
         assert_eq!(String::from_utf8(dir).unwrap(), expected);
+    }
+
+    #[test]
+    fn a_row_changes_in_place_and_only_the_checksum_follows() {
+        let client = std::env::temp_dir().join(format!("client-text-row-{}", std::process::id()));
+        fs::create_dir_all(client.join("locale")).unwrap();
+        let (dat, dir) = locale(&[(10, "ten"), (30, "thirty")]);
+        let checksum = |dat: &[u8]| crate::patch::md5_upper(dat).unwrap();
+        let dir = String::from_utf8(dir)
+            .unwrap()
+            .replace("\tX", &format!("\t{}", checksum(&dat)));
+        let (dat_path, dir_path) = paths(&client);
+        fs::write(&dat_path, &dat).unwrap();
+        fs::write(&dir_path, &dir).unwrap();
+        assert_eq!(super::row(&client, 30).unwrap().unwrap(), b"\tthirty");
+        assert_eq!(super::row(&client, 20).unwrap(), None);
+        assert!(set_row(&client, 30, b"\tlonger than thirty").is_err());
+        set_row(&client, 30, b"\tTHIRTY").unwrap();
+        let new = fs::read(&dat_path).unwrap();
+        assert_eq!(new, b"\xef\xbb\xbf10\tugdt\tten\r\n30\tugdt\tTHIRTY\r\n");
+        assert_eq!(
+            fs::read_to_string(&dir_path).unwrap(),
+            dir.replace(&checksum(&dat), &checksum(&new))
+        );
+        fs::remove_dir_all(client).unwrap();
     }
 
     #[test]

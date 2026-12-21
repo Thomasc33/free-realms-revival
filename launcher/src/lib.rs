@@ -4,6 +4,7 @@ pub mod assets;
 pub mod card_art;
 pub mod auth;
 pub mod character_select;
+pub mod client_fixes;
 pub mod client_text;
 pub mod directory;
 pub mod fill;
@@ -85,8 +86,9 @@ pub fn directx_missing(client: &Path) -> bool {
 const CONFIG_LIMIT: u64 = 1024 * 1024;
 const LOCALE_LIMIT: u64 = 64 * 1024 * 1024;
 
-/// (R) Launcher preferences; preserve the Python launcher's windowed defaults.
-#[derive(Clone, Copy)]
+/// (R) Launcher preferences. The default is a size that shows the whole shop; a first start fits it
+/// to the screen ([`LaunchSettings::for_screen`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LaunchSettings {
     pub width: u32,
     pub height: u32,
@@ -95,13 +97,28 @@ pub struct LaunchSettings {
 impl Default for LaunchSettings {
     fn default() -> Self {
         Self {
-            width: 1024,
-            height: 768,
+            width: 1280,
+            height: 800,
         }
     }
 }
 
 impl LaunchSettings {
+    /// The default before 0.4.0. The shop's close button is off screen at this size.
+    pub const OLD_DEFAULT: Self = Self {
+        width: 1024,
+        height: 768,
+    };
+
+    /// The largest window up to 1600 x 1000 that leaves room for its frame and the taskbar.
+    /// `width` and `height` are the screen's in scaled pixels, as Windows gives the game.
+    pub fn for_screen(width: f32, height: f32) -> Self {
+        Self {
+            width: (width - 16.0).clamp(640.0, 1600.0) as u32,
+            height: (height - 88.0).clamp(480.0, 1000.0) as u32,
+        }
+    }
+
     pub fn validate(self) -> Result<()> {
         // (R) Bound accidental/pathological local settings, not recovered game limits.
         if !(640..=3840).contains(&self.width) || !(480..=2160).contains(&self.height) {

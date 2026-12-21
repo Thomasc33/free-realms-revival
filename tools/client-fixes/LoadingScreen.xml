@@ -1,0 +1,62 @@
+<LoadingScreens>
+	<LoadingScreen Id=1 Filename="loadingscreen.swf" ShowToMembers=1 ShowToNonMembers=1 Weight=15/>
+	<LoadingScreen Id=72 Filename="loadscreen_storage.swf" ShowToMembers=1 ShowToNonMembers=1 Weight=20/>
+	<LoadingScreen Id=75 Filename="loadscreen_vendor.swf" ShowToMembers=1 ShowToNonMembers=1 Weight=20/>
+	<LoadingScreen Id=80 Filename="loadscreen_jobcenter.swf" ShowToMembers=1 ShowToNonMembers=1 Weight=20/>
+	<LoadingScreen Id=82 Filename="loadscreen_tcg5.swf" ShowToMembers=1 ShowToNonMembers=1 Weight=20/>
+	<LoadingScreen Id=86 Filename="loadscreen_wuga.swf" ShowToMembers=1 ShowToNonMembers=1 Weight=20/>
+	<LoadingScreen Id=87 Filename="loadscreen_seaside.swf" ShowToMembers=1 ShowToNonMembers=1 Weight=20/>
+</LoadingScreens>
+
+<LoadingScreenText>
+	<Text StringId=394259 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=394260 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=394262 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=394269 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=394270 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=394271 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=394272 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=394273 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=394275 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=394276 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=394277 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=394278 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=394279 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=394280 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=409121 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=409122 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=409123 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=409124 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=409125 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=409126 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=409127 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=409130 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=409131 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=409132 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=409133 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=409134 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=409136 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=409137 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=409138 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=409140 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=409141 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=409142 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=409143 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=409144 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=409147 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=409150 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=409152 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
+	<Text StringId=426353 ShowToMembers=1 ShowToNonMembers=1 Weight=20/>
+	<Text StringId=426354 ShowToMembers=1 ShowToNonMembers=1 Weight=20/>
+	<Text StringId=426355 ShowToMembers=1 ShowToNonMembers=1 Weight=20/>
+	<Text StringId=426356 ShowToMembers=1 ShowToNonMembers=1 Weight=20/>
+	<Text StringId=426357 ShowToMembers=1 ShowToNonMembers=1 Weight=20/>
+	<Text StringId=426358 ShowToMembers=1 ShowToNonMembers=1 Weight=20/>
+	<Text StringId=426359 ShowToMembers=1 ShowToNonMembers=1 Weight=20/>
+	<Text StringId=426360 ShowToMembers=1 ShowToNonMembers=1 Weight=20/>
+	<Text StringId=426361 ShowToMembers=1 ShowToNonMembers=1 Weight=20/>
+	<Text StringId=426349 ShowToMembers=1 ShowToNonMembers=1 Weight=20/>
+	<Text StringId=426350 ShowToMembers=1 ShowToNonMembers=1 Weight=20/>
+	<Text StringId=426351 ShowToMembers=1 ShowToNonMembers=1 Weight=20/>
+	<Text StringId=426370 ShowToMembers=1 ShowToNonMembers=1 Weight=20/>
+</LoadingScreenText>
