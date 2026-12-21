@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1536" height="1024" viewBox="0 0 1536 1024">
+<!-- From launcher/assets/ui/woodland.svg: original vector art of this project. -->
+<defs>
+<linearGradient id="canopy" x2="0" y2="1"><stop offset="0.000" stop-color="#90c94a" /><stop offset="0.500" stop-color="#3c904a" /><stop offset="1.000" stop-color="#175241" /></linearGradient>
+<linearGradient id="sky" x2="0" y2="1"><stop offset="0.000" stop-color="#3b87b7" /><stop offset="0.333" stop-color="#79cbd9" /><stop offset="0.667" stop-color="#ffe8ac" /><stop offset="1.000" stop-color="#e7a380" /></linearGradient>
+</defs>
+<rect width="1536" height="1024" fill="url(#sky)" />
+<circle cx="990" cy="378" r="103" fill="#fffbd0" />
+<path transform="translate(650 245) scale(0.9)" d="M-240 0 Q-220 -23 -169 -21 Q-117 -105 -52 -50 Q47 -190 133 -41 Q199 -47 210 -15 L284 0Z" fill="#fffde9" opacity=".8" />
+<path transform="translate(1200 325) scale(1.3)" d="M-240 0 Q-220 -23 -169 -21 Q-117 -105 -52 -50 Q47 -190 133 -41 Q199 -47 210 -15 L284 0Z" fill="#fffde9" opacity=".8" />
+<path transform="translate(350 358) scale(0.6)" d="M-240 0 Q-220 -23 -169 -21 Q-117 -105 -52 -50 Q47 -190 133 -41 Q199 -47 210 -15 L284 0Z" fill="#fffde9" opacity=".8" />
+<path transform="translate(859 408) scale(0.34)" d="M-240 0 Q-220 -23 -169 -21 Q-117 -105 -52 -50 Q47 -190 133 -41 Q199 -47 210 -15 L284 0Z" fill="#fffde9" opacity=".8" />
+<path d="M0 522 L330 298 659 571 808 491 960 604 1260 336 1536 636 V1024 H0" fill="#7fb7b8" />
+<path d="M0 630 Q252 456 572 625 T1035 645 Q1290 476 1536 554 V1024 H0" fill="#428d8a" />
+<g transform="translate(753 403)">
+<path d="M-25 0 H25 V240 H-25Z" fill="#fff2cb" />
+<path d="M5 0 H25 V240 H5Z" fill="#dab58b" />
+<path d="M-38 0 Q-10 -36 0 -96 Q10 -40 38 0Z" fill="#294c75" />
+<path d="M-3 -88 V-120 L39 -107 -2 -97 M-11 37 Q-5 12 1 37 V56 H-11Z" fill="#c04d36" />
+</g>
+<g transform="translate(715 482)">
+<path d="M-25 0 H25 V168 H-25Z" fill="#fff2cb" />
+<path d="M5 0 H25 V168 H5Z" fill="#dab58b" />
+<path d="M-38 0 Q-10 -36 0 -96 Q10 -40 38 0Z" fill="#294c75" />
+<path d="M-3 -88 V-120 L39 -107 -2 -97 M-11 37 Q-5 12 1 37 V56 H-11Z" fill="#c04d36" />
+</g>
+<g transform="translate(818 472)">
+<path d="M-25 0 H25 V186 H-25Z" fill="#fff2cb" />
+<path d="M5 0 H25 V186 H5Z" fill="#dab58b" />
+<path d="M-38 0 Q-10 -36 0 -96 Q10 -40 38 0Z" fill="#294c75" />
+<path d="M-3 -88 V-120 L39 -107 -2 -97 M-11 37 Q-5 12 1 37 V56 H-11Z" fill="#c04d36" />
+</g>
+<g transform="translate(861 523)">
+<path d="M-25 0 H25 V142 H-25Z" fill="#fff2cb" />
+<path d="M5 0 H25 V142 H5Z" fill="#dab58b" />
+<path d="M-38 0 Q-10 -36 0 -96 Q10 -40 38 0Z" fill="#294c75" />
+<path d="M-3 -88 V-120 L39 -107 -2 -97 M-11 37 Q-5 12 1 37 V56 H-11Z" fill="#c04d36" />
+</g>
+<path d="M0 681 Q473 487 882 652 T1536 610 V1024 H0" fill="#76ac49" />
+<path d="M0 712 Q390 822 760 725 T1536 684 V1024 H0" fill="#457a42" />
+<path d="M800 633 Q1020 662 821 729 T1281 932 L897 954 Q597 817 777 731 T800 633" fill="#d6cc8e" />
+<g transform="translate(0 698) scale(1.5)">
+<path d="M-61 15 Q-14 -14 -29 -142 L-127 -247 -18 -177 59 -339 14 -170 147 -218 16 -135 Q-6 -26 60 16Z" fill="#433835" />
+<circle cx="-97" cy="-269" r="88" fill="url(#canopy)" />
+<circle cx="82" cy="-289" r="111" fill="url(#canopy)" />
+<circle cx="-31" cy="-341" r="103" fill="url(#canopy)" />
+<circle cx="43" cy="-401" r="83" fill="url(#canopy)" />
+</g>
+<g transform="translate(362 714) scale(0.9)">
+<path d="M-61 15 Q-14 -14 -29 -142 L-127 -247 -18 -177 59 -339 14 -170 147 -218 16 -135 Q-6 -26 60 16Z" fill="#433835" />
+<circle cx="-97" cy="-269" r="88" fill="url(#canopy)" />
+<circle cx="82" cy="-289" r="111" fill="url(#canopy)" />
+<circle cx="-31" cy="-341" r="103" fill="url(#canopy)" />
+<circle cx="43" cy="-401" r="83" fill="url(#canopy)" />
+</g>
+<g transform="translate(559 690) scale(0.55)">
+<path d="M-61 15 Q-14 -14 -29 -142 L-127 -247 -18 -177 59 -339 14 -170 147 -218 16 -135 Q-6 -26 60 16Z" fill="#433835" />
+<circle cx="-97" cy="-269" r="88" fill="url(#canopy)" />
+<circle cx="82" cy="-289" r="111" fill="url(#canopy)" />
+<circle cx="-31" cy="-341" r="103" fill="url(#canopy)" />
+<circle cx="43" cy="-401" r="83" fill="url(#canopy)" />
+</g>
+<g transform="translate(1488 751) scale(1.4)">
+<path d="M-61 15 Q-14 -14 -29 -142 L-127 -247 -18 -177 59 -339 14 -170 147 -218 16 -135 Q-6 -26 60 16Z" fill="#433835" />
+<circle cx="-97" cy="-269" r="88" fill="url(#canopy)" />
+<circle cx="82" cy="-289" r="111" fill="url(#canopy)" />
+<circle cx="-31" cy="-341" r="103" fill="url(#canopy)" />
+<circle cx="43" cy="-401" r="83" fill="url(#canopy)" />
+</g>
+<g transform="translate(1216 680) scale(0.62)">
+<path d="M-61 15 Q-14 -14 -29 -142 L-127 -247 -18 -177 59 -339 14 -170 147 -218 16 -135 Q-6 -26 60 16Z" fill="#433835" />
+<circle cx="-97" cy="-269" r="88" fill="url(#canopy)" />
+<circle cx="82" cy="-289" r="111" fill="url(#canopy)" />
+<circle cx="-31" cy="-341" r="103" fill="url(#canopy)" />
+<circle cx="43" cy="-401" r="83" fill="url(#canopy)" />
+</g>
+<path d="M0 698 Q484 924 812 889 T1536 738 V1024 H0" fill="#194937" />
+
+</svg>

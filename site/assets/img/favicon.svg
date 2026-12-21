@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<!-- From launcher/assets/ui/woodland.svg: original vector art of this project. -->
+<defs>
+<g id="sprout" stroke-linejoin="round" stroke-linecap="round">
+ <path d="M0 0 Q-3 -42 38 -47 Q62 -49 77 -65 C76 -20 64 16 0 0Z" fill="url(#leaf)" stroke="#123b23" stroke-width="5" />
+ <path d="M3 -3 Q35 -8 64 -46 Q48 -10 18 -2 M25 -10 L24 -32 L30 -15 M39 -20 L57 -23 L36 -16" fill="#287731" />
+ <path d="M6 -17 Q12 -41 43 -42" fill="none" stroke="#f8ff9a" stroke-width="4" />
+</g>
+<linearGradient id="leaf" x2="0" y2="1"><stop offset="0.000" stop-color="#eaff56" /><stop offset="0.333" stop-color="#bbdc27" /><stop offset="0.667" stop-color="#5fa91e" /><stop offset="1.000" stop-color="#308038" /></linearGradient>
+<linearGradient id="pool" x2="0" y2="1"><stop offset="0.000" stop-color="#194757" /><stop offset="0.500" stop-color="#123947" /><stop offset="1.000" stop-color="#102e40" /></linearGradient>
+</defs>
+<rect x="2" y="2" width="60" height="60" rx="16" fill="url(#pool)" stroke="#10212c" stroke-width="3"/><rect x="4.5" y="4.5" width="55" height="55" rx="13.5" fill="none" stroke="#f5c867" stroke-width="3"/><path d="M31 44 Q31 51 27 55" stroke="#123b23" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M31 44 Q31 51 27 55" stroke="#8fc52a" stroke-width="3" fill="none" stroke-linecap="round"/><use href="#sprout" transform="translate(31 46) scale(-.26 .33)"/><use href="#sprout" transform="translate(30 46) scale(.3 .47)"/>
+</svg>

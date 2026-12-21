@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100" viewBox="0 0 400 100">
+<!-- From launcher/assets/ui/woodland.svg: original vector art of this project. -->
+<defs>
+<g id="bud"><circle r="10" fill="#912840" stroke="#461f26" stroke-width="3" /><circle cx="-2" cy="-3" r="5" fill="#ff7857" /><circle cx="-4" cy="-5" r="2.5" fill="#fff6bb" /></g>
+<g id="sprout" stroke-linejoin="round" stroke-linecap="round">
+ <path d="M0 0 Q-3 -42 38 -47 Q62 -49 77 -65 C76 -20 64 16 0 0Z" fill="url(#leaf)" stroke="#123b23" stroke-width="5" />
+ <path d="M3 -3 Q35 -8 64 -46 Q48 -10 18 -2 M25 -10 L24 -32 L30 -15 M39 -20 L57 -23 L36 -16" fill="#287731" />
+ <path d="M6 -17 Q12 -41 43 -42" fill="none" stroke="#f8ff9a" stroke-width="4" />
+</g>
+<linearGradient id="leaf" x2="0" y2="1"><stop offset="0.000" stop-color="#eaff56" /><stop offset="0.333" stop-color="#bbdc27" /><stop offset="0.667" stop-color="#5fa91e" /><stop offset="1.000" stop-color="#308038" /></linearGradient>
+</defs>
+<path d="M12 86 C1 56 21 15 63 39 S123 51 138 35 Q164 13 201 35 T288 33 Q327 15 350 33 C390 66 408 15 380 14 C359 11 360 31 375 29 M86 49 Q107 57 117 80 C119 97 90 101 96 79 Q98 74 104 77 M225 44 Q258 40 247 14" fill="none" stroke="#113322" stroke-linecap="round" stroke-width="13" />
+<path d="M12 86 C1 56 21 15 63 39 S123 51 138 35 Q164 13 201 35 T288 33 Q327 15 350 33 C390 66 408 15 380 14 C359 11 360 31 375 29 M86 49 Q107 57 117 80 C119 97 90 101 96 79 Q98 74 104 77 M225 44 Q258 40 247 14" fill="none" stroke="#599520" stroke-linecap="round" stroke-width="8" />
+<path d="M12 86 C1 56 21 15 63 39 S123 51 138 35 Q164 13 201 35 T288 33 Q327 15 350 33 C390 66 408 15 380 14 C359 11 360 31 375 29 M86 49 Q107 57 117 80 C119 97 90 101 96 79 Q98 74 104 77 M225 44 Q258 40 247 14" fill="none" stroke="#cbdf53" stroke-linecap="round" stroke-width="3" />
+<use href="#sprout" transform="translate(17 61) rotate(-9) scale(0.78 0.78)" />
+<use href="#sprout" transform="translate(24 47) rotate(121) scale(0.52 0.52)" />
+<use href="#sprout" transform="translate(60 38) rotate(9) scale(0.57 0.57)" />
+<use href="#sprout" transform="translate(93 48) rotate(-73) scale(-0.43 0.43)" />
+<use href="#sprout" transform="translate(134 39) rotate(-94) scale(-0.42 0.42)" />
+<use href="#sprout" transform="translate(157 28) rotate(21) scale(0.49 0.49)" />
+<use href="#sprout" transform="translate(188 29) rotate(79) scale(0.42 0.42)" />
+<use href="#sprout" transform="translate(243 43) rotate(4) scale(0.51 0.51)" />
+<use href="#sprout" transform="translate(267 40) rotate(69) scale(0.42 0.42)" />
+<use href="#sprout" transform="translate(307 29) rotate(16) scale(0.45 0.45)" />
+<use href="#sprout" transform="translate(340 28) rotate(94) scale(0.4 0.4)" />
+<use href="#bud" transform="translate(57 42) " />
+<use href="#bud" transform="translate(71 53) scale(.78)" />
+<use href="#bud" transform="translate(256 38) scale(.78)" />
+
+</svg>
