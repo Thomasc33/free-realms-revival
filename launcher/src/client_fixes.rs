@@ -4,13 +4,14 @@
 //! opening the credit card pages, the shop's sort menu gets its options, and early chat messages
 //! keep their text. `locale/en_us_data.dat`: the shop line about credit cards says so.
 //! `LoadingScreen.xml`: no loading screen sells membership or Station Cash cards.
+//! `custom/marketplace.gfx`: the shop's prices are gold instead of red.
 //!
 //! Only our own files are shipped (`tools/client-fixes/`); the script edits are described by
 //! function and constant names and made on the player's file, which must have the known SHA-256.
 //! The result must have a known SHA-256 too, or nothing is written. Any other file is left alone.
 //! The same edits in Python, which these are tested against, are `tools/client-fixes/patch.py`.
 use crate::{
-    LOCALE_LIMIT, Result, bounded_read, client_text, io_error, no_link, patch, safe_target,
+    LOCALE_LIMIT, Result, bounded_read, character_select::pack_entry, client_text, io_error, no_link, patch, safe_target,
     write_new,
 };
 use std::{fs, path::Path};
@@ -45,6 +46,19 @@ const SHOP_ORIGINAL: &str = "92703504d1e8d946466b6462527e6a538979144e2159bb7d604
 const SHOP_TEXT: &[u8] =
     b"\tStation Cash is free here! Press Add Station Cash to get 5,000 more.";
 
+/// The shop's movie, in the client's packs; a copy in `custom/` wins over them.
+const SHOP_MOVIE: &str = "marketplace.gfx";
+const SHOP_MOVIE_COPY: &str = "custom/marketplace.gfx";
+const SHOP_MOVIE_ORIGINAL: &str =
+    "1f4fb61a8ee8667530a2d5462618546b0c662e4efc73948de0d1453d038fa328";
+/// Of the inflated movie: how well it is compressed does not matter.
+const SHOP_MOVIE_FIXED: &str = "a9ad09233663836a1f3d2d87cd65d97953d740b2a9ae8cd1db2aba8bf9784c2a";
+const MOVIE_LIMIT: usize = 4 << 20;
+/// "Your Price" and "Total Price" are always this red, which reads as "can't afford".
+const PRICE_TEXTS: [u16; 2] = [1819, 1821];
+const PRICE_RED: [u8; 4] = [0xef, 0x66, 0x16, 0xff];
+const PRICE_GOLD: [u8; 4] = [0xff, 0xd2, 0x3f, 0xff];
+
 /// Apply the fixes to `client`, or with `original` put the game's own files back. Never stops a
 /// launch: a file that is not a known one stays as it is, with a line in the log.
 pub fn apply(client: &Path, original: bool) {
@@ -59,6 +73,7 @@ pub fn apply(client: &Path, original: bool) {
             whole_file(client, &LOADING_SCREENS, original),
         ),
         ("shop text", shop_text(client, original)),
+        ("shop prices", shop_prices(client, original)),
     ] {
         match result {
             Ok(true) => log::info!("client fixes: {what} {done}"),
@@ -151,6 +166,124 @@ fn shop_text(client: &Path, original: bool) -> Result<bool> {
     };
     client_text::set_row(&root, SHOP_ROW, &new).map_err(io_error)?;
     Ok(true)
+}
+
+/// The copy is all ours, so undoing it means deleting it. Anyone else's copy stays.
+fn shop_prices(client: &Path, original: bool) -> Result<bool> {
+    let root = patch::root(client)?;
+    if fs::symlink_metadata(root.join(SHOP_MOVIE_COPY)).is_ok() {
+        let copy = safe_target(&root, SHOP_MOVIE_COPY)?;
+        no_link(&root.join("custom"))?;
+        let ours = inflate(&bounded_read(&copy, MOVIE_LIMIT as u64)?)
+            .is_some_and(|movie| patch::sha256(&movie).is_ok_and(|hash| hash == SHOP_MOVIE_FIXED));
+        if original && ours {
+            fs::remove_file(copy).map_err(io_error)?;
+        }
+        return if ours || original {
+            Ok(ours && original)
+        } else {
+            Err("custom/marketplace.gfx is someone else's".into())
+        };
+    }
+    if original {
+        return Ok(false);
+    }
+    let stock = pack_entry(&root, SHOP_MOVIE)
+        .map_err(io_error)?
+        .ok_or("the packs have no marketplace.gfx")?;
+    if patch::sha256(&stock)? != SHOP_MOVIE_ORIGINAL {
+        return Err("this is not a version the fixes know".into());
+    }
+    let mut movie = inflate(&stock).ok_or("the movie did not inflate")?;
+    gold_prices(&mut movie).ok_or("the movie is not laid out as expected")?;
+    if patch::sha256(&movie)? != SHOP_MOVIE_FIXED {
+        return Err("the fixed file did not come out as expected".into());
+    }
+    let mut fixed = stock[..MOVIE_HEADER].to_vec();
+    fixed.extend(miniz_oxide::deflate::compress_to_vec_zlib(&movie, 9));
+    patch::target(&root, SHOP_MOVIE_COPY)?; // makes the folder when it is missing
+    write(&root, SHOP_MOVIE_COPY, &fixed)?;
+    Ok(true)
+}
+
+/// "CFX", the version and the declared length; the rest of a movie is one zlib stream.
+const MOVIE_HEADER: usize = 8;
+
+fn inflate(movie: &[u8]) -> Option<Vec<u8>> {
+    let body = movie
+        .strip_prefix(b"CFX")?
+        .get(MOVIE_HEADER - b"CFX".len()..)?;
+    miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(body, MOVIE_LIMIT).ok()
+}
+
+/// Recolour exactly the two price texts; None unless each is there once, in
+/// the known red. Two other texts of the shop share that red and keep it.
+fn gold_prices(movie: &mut [u8]) -> Option<()> {
+    let mut reds = Vec::new();
+    // The stage's rectangle, then frame rate and count, then the tags.
+    let mut at = rectangle(movie, 0)? + 4;
+    loop {
+        let head = short(movie, at)?;
+        at += 2;
+        let mut length = usize::from(head & 63);
+        if length == 63 {
+            length = u32::from_le_bytes(movie.get(at..at + 4)?.try_into().ok()?) as usize;
+            at += 4;
+        }
+        let end = at.checked_add(length)?;
+        let tag = movie.get(at..end)?;
+        match head >> 6 {
+            0 => break,
+            37 if PRICE_TEXTS.contains(&short(tag, 0)?) => {
+                let colour = text_colour(tag)??;
+                if tag.get(colour..colour + 4)? != PRICE_RED {
+                    return None;
+                }
+                reds.push((short(tag, 0)?, at + colour));
+            }
+            _ => (),
+        }
+        at = end;
+    }
+    let [(first, one), (second, two)] = reds[..] else {
+        return None;
+    };
+    if [first, second] != PRICE_TEXTS {
+        return None;
+    }
+    for at in [one, two] {
+        movie[at..at + 4].copy_from_slice(&PRICE_GOLD);
+    }
+    Some(())
+}
+
+fn short(bytes: &[u8], at: usize) -> Option<u16> {
+    let pair = bytes.get(at..at.checked_add(2)?)?;
+    Some(u16::from_le_bytes([pair[0], pair[1]]))
+}
+
+/// Where a bit-packed rectangle ends: five bits of size, then four numbers of that many bits.
+fn rectangle(bytes: &[u8], at: usize) -> Option<usize> {
+    let bits = usize::from(bytes.get(at)? >> 3);
+    Some(at + (5 + 4 * bits).div_ceil(8))
+}
+
+/// Where a DefineEditText's colour is, if it has one. The outer None is a damaged tag.
+fn text_colour(tag: &[u8]) -> Option<Option<usize>> {
+    let mut at = rectangle(tag, 2)?;
+    let (first, second) = (*tag.get(at)?, *tag.get(at + 1)?);
+    at += 2;
+    let (font, class) = (first & 1 != 0, second & 0x80 != 0);
+    if font {
+        at += 2;
+    }
+    if class {
+        at += tag.get(at..)?.iter().position(|&byte| byte == 0)? + 1;
+    }
+    if font || class {
+        at += 2; // the height
+    }
+    Some((first & 4 != 0).then_some(at))
 }
 
 /// Whole file or nothing: written beside the target, then renamed over it.
@@ -639,6 +772,117 @@ mod tests {
         assert_eq!(list.matches("<loadingscreen id=").count(), 7);
         for advert in ["membershipupsell", "loadingscreen4", "409128", "409146"] {
             assert!(!list.contains(advert), "{advert}");
+        }
+    }
+
+    /// A movie of the given edit texts between two other tags, with all the optional fields.
+    fn movie(texts: &[(u16, [u8; 4])]) -> Vec<u8> {
+        let mut movie = vec![0x08, 0, 0, 24, 1, 0]; // one-bit rectangle, frame rate, frame count
+        movie.extend([0x43, 0x02, 0xef, 0x66, 0x16]); // SetBackgroundColor, the same red
+        for (index, (id, colour)) in texts.iter().enumerate() {
+            let mut tag = id.to_le_bytes().to_vec();
+            tag.extend([0x08, 0]);
+            if index % 2 == 0 {
+                tag.extend([5, 0, 7, 0, 0x40, 1]); // font 7, its height
+            } else {
+                tag.extend([4, 0x80, b'F', b'x', 0, 0x40, 1]); // a font class
+            }
+            tag.extend(colour);
+            tag.extend(b"name\0");
+            movie.extend((37u16 << 6 | 63).to_le_bytes());
+            movie.extend((tag.len() as u32).to_le_bytes());
+            movie.extend(tag);
+        }
+        movie.extend([0, 0]);
+        movie
+    }
+
+    #[test]
+    fn only_the_two_price_texts_turn_gold() {
+        let mut found = movie(&[(1508, PRICE_RED), (1819, PRICE_RED), (1821, PRICE_RED)]);
+        gold_prices(&mut found).unwrap();
+        assert!(found == movie(&[(1508, PRICE_RED), (1819, PRICE_GOLD), (1821, PRICE_GOLD)]));
+        for other in [
+            movie(&[(1819, PRICE_RED)]),
+            movie(&[(1819, PRICE_RED), (1822, PRICE_RED)]),
+            movie(&[(1819, PRICE_RED), (1819, PRICE_RED), (1821, PRICE_RED)]),
+            movie(&[(1819, PRICE_RED), (1821, [255; 4])]),
+            found,
+        ] {
+            let mut same = other.clone();
+            assert!(gold_prices(&mut same).is_none());
+            assert!(same == other);
+        }
+        let whole = movie(&[(1819, PRICE_RED), (1821, PRICE_RED)]);
+        for length in 0..whole.len() {
+            assert!(gold_prices(&mut whole[..length].to_vec()).is_none(), "{length}");
+        }
+    }
+
+    /// `marketplace.gfx` alone in a pack, as the client stores it.
+    fn pack(body: &[u8]) -> Vec<u8> {
+        let name = SHOP_MOVIE.as_bytes();
+        let mut pack = Vec::new();
+        let offset = 8 + 4 + name.len() as u32 + 12;
+        for number in [0, 1, name.len() as u32] {
+            pack.extend(number.to_be_bytes());
+        }
+        pack.extend(name);
+        for number in [offset, body.len() as u32, 0] {
+            pack.extend(number.to_be_bytes());
+        }
+        pack.extend(body);
+        pack
+    }
+
+    #[test]
+    fn unknown_shop_movies_are_left_alone() {
+        let folder = Folder::new("movie");
+        assert!(shop_prices(&folder.0, false).unwrap_err().contains("no marketplace"));
+        let mut unknown = b"CFX\x09\0\0\0\0".to_vec();
+        unknown.extend(miniz_oxide::deflate::compress_to_vec_zlib(
+            &movie(&[(1819, PRICE_RED), (1821, PRICE_RED)]),
+            6,
+        ));
+        folder.write("Assets_000.pack", &pack(&unknown));
+        assert!(shop_prices(&folder.0, false).unwrap_err().contains("not a version"));
+        assert!(!folder.0.join("custom").exists());
+        assert_eq!(shop_prices(&folder.0, true), Ok(false));
+        fs::create_dir(folder.0.join("custom")).unwrap();
+        for theirs in [&unknown[..], b"not a movie"] {
+            folder.write(SHOP_MOVIE_COPY, theirs);
+            assert!(shop_prices(&folder.0, false).unwrap_err().contains("someone else"));
+            assert_eq!(shop_prices(&folder.0, true), Ok(false));
+            apply(&folder.0, false);
+            apply(&folder.0, true);
+            assert_eq!(folder.read(SHOP_MOVIE_COPY), theirs);
+        }
+    }
+
+    /// By hand: `OSFR_TEST_CLIENT=<client> cargo test --lib -- --ignored real_packs`, and
+    /// `OSFR_TEST_MOVIE=<marketplace.gfx>` to compare with a copy proven in the game.
+    #[test]
+    #[ignore = "needs a game client's packs"]
+    fn the_shop_movie_comes_from_the_real_packs() {
+        let client = PathBuf::from(std::env::var_os("OSFR_TEST_CLIENT").unwrap());
+        let folder = Folder::new("packs");
+        let stock = pack_entry(&client, SHOP_MOVIE).unwrap().unwrap();
+        folder.write("Assets_000.pack", &pack(&stock));
+        assert_eq!(shop_prices(&folder.0, false), Ok(true));
+        let first = folder.read(SHOP_MOVIE_COPY);
+        assert_eq!(shop_prices(&folder.0, false), Ok(false));
+        assert_eq!(first[..MOVIE_HEADER], stock[..MOVIE_HEADER]);
+        assert_eq!(shop_prices(&folder.0, true), Ok(true));
+        assert!(!folder.0.join(SHOP_MOVIE_COPY).exists());
+        assert_eq!(shop_prices(&folder.0, true), Ok(false));
+        assert_eq!(shop_prices(&folder.0, false), Ok(true));
+        assert!(folder.read(SHOP_MOVIE_COPY) == first);
+        if let Some(proven) = std::env::var_os("OSFR_TEST_MOVIE") {
+            let proven = fs::read(proven).unwrap();
+            assert!(inflate(&proven).unwrap() == inflate(&first).unwrap());
+            assert_eq!(proven[..MOVIE_HEADER], first[..MOVIE_HEADER]);
+            folder.write(SHOP_MOVIE_COPY, &proven);
+            assert_eq!(shop_prices(&folder.0, false), Ok(false));
         }
     }
 
