@@ -132,6 +132,7 @@ fn key_round_trip_location_permissions_and_cli() {
 }
 
 fn request(stream: &mut TcpStream) -> Vec<u8> {
+    stream.set_nonblocking(false).unwrap(); // Windows: accepted sockets inherit it
     stream
         .set_read_timeout(Some(Duration::from_secs(2)))
         .unwrap();
