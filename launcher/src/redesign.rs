@@ -273,6 +273,8 @@ impl Launcher {
             "download_pending": self.download_pending,
             "width": self.settings.width,
             "height": self.settings.height,
+            "window_fitted": !self.fit_window,
+            "original_files": self.original_files,
             "controller": self.controller_on,
         })
         .to_string()
@@ -290,6 +292,7 @@ impl Launcher {
     }
 
     fn apply_prefs(&mut self, prefs: &serde_json::Value) {
+        self.fit_window = true;
         self.download_pending = prefs["download_pending"].as_bool().unwrap_or(false);
         if let (Some(width), Some(height)) = (
             prefs["width"].as_u64().and_then(|v| u32::try_from(v).ok()),
@@ -298,8 +301,12 @@ impl Launcher {
             let settings = LaunchSettings { width, height };
             if settings.validate().is_ok() {
                 self.settings = settings;
+                // The old default is fitted to the screen once; any other size is the player's.
+                self.fit_window = settings == LaunchSettings::OLD_DEFAULT
+                    && !prefs["window_fitted"].as_bool().unwrap_or(false);
             }
         }
+        self.original_files = prefs["original_files"].as_bool().unwrap_or(false);
         self.controller_on = prefs["controller"].as_bool().unwrap_or(self.controller_on);
         let text_of = |key: &str| {
             prefs
@@ -1920,9 +1927,10 @@ mod join_tests {
 mod update_popup_tests {
     use super::*;
 
+    /// The smallest window, 640 x 480, holds 800 x 600 points: `update` zooms it to 0.8.
     fn frame(ctx: &egui::Context, app: &mut Launcher, events: Vec<egui::Event>) -> egui::FullOutput {
         ctx.run(egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(640.0, 480.0))),
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(800.0, 600.0))),
             focused: true,
             events,
             ..Default::default()
@@ -2107,6 +2115,36 @@ mod update_popup_tests {
             click(&ctx, &mut app, button.center());
         }
         assert!(!app.advanced_open);
+    }
+
+    #[test]
+    fn only_a_default_window_size_is_fitted_to_the_screen_and_only_once() {
+        let ctx = egui::Context::default();
+        let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+        let mut app = Launcher::new(&cc, Some("preview.png".into()), false, Rc::new(Cell::new(false)), false, Some(1.0)).unwrap();
+        let fits = |app: &mut Launcher, prefs: serde_json::Value| {
+            app.apply_prefs(&prefs);
+            app.fit_window
+        };
+        assert!(fits(&mut app, serde_json::Value::Null), "a new install");
+        assert!(fits(&mut app, serde_json::json!({"width": 1024, "height": 768})), "the old default");
+        assert!(!fits(&mut app, serde_json::json!({"width": 1280, "height": 720})));
+        assert!(!fits(&mut app, serde_json::json!({"width": 1024, "height": 768, "window_fitted": true})));
+        app.original_files = true;
+        let saved = serde_json::from_str(&app.prefs_json()).unwrap();
+        app.original_files = false;
+        assert!(!fits(&mut app, saved));
+        assert!(app.original_files);
+        for (screen, size) in [
+            ((3840.0, 2160.0), (1600, 1000)),
+            ((1920.0, 1080.0), (1600, 992)),
+            ((1366.0, 768.0), (1350, 680)),
+            ((320.0, 200.0), (640, 480)),
+        ] {
+            let settings = LaunchSettings::for_screen(screen.0, screen.1);
+            assert_eq!((settings.width, settings.height), size);
+            settings.validate().unwrap();
+        }
     }
 
     #[test]

@@ -289,6 +289,7 @@ fn start_local(
     client: &Path,
     locale: Option<&Path>,
     settings: LaunchSettings,
+    original_files: bool,
 ) -> Result<(Child, Option<Responder>, LocalRealm), String> {
     let realm_dir = auth::ensure_profile_directory(LOCAL_PROFILE)
         .map_err(auth_error_message)?
@@ -297,6 +298,7 @@ fn start_local(
     osfr_launcher::local::ensure_creator_overlay(client).map_err(|e| e.to_string())?;
     character_select_names(client);
     client_text(client, &local.content);
+    osfr_launcher::client_fixes::apply(client, original_files);
     // Enroll before the servers start: in account-store mode osfr-login refuses a missing store
     // and never creates one from network input. The profile keeps only the fixed local broker.
     let broker = format!("127.0.0.1:{}", osfr_launcher::local::BROKER_PORT);
@@ -492,11 +494,13 @@ pub(crate) enum FocusTarget {
     CopyPublicKey,
     Advanced,
     ClientFolder,
+    OriginalFiles,
     LocaleFolder,
     WindowWidth,
     WindowHeight,
     ResolutionSmall,
     ResolutionLarge,
+    ResolutionHuge,
     ControllerToggle,
     PatchUrl,
     PatchMirror,
@@ -559,6 +563,10 @@ pub(crate) struct Launcher {
     client: String,
     locale: String,
     settings: LaunchSettings,
+    /// The window size is still a default; fit it to the screen once that is known.
+    fit_window: bool,
+    /// Play without `client_fixes`, on the game's own files.
+    original_files: bool,
     settings_page: bool,
     /// Redesign 2026-10-30: the Host tab (hosting controls, setup check, HOST & PLAY).
     host_page: bool,
@@ -689,6 +697,8 @@ impl Launcher {
             client: String::new(),
             locale: String::new(),
             settings: LaunchSettings::default(),
+            fit_window: false,
+            original_files: false,
             settings_page,
             host_page: false,
             realm_popup: false,
@@ -836,6 +846,7 @@ impl Launcher {
             return;
         }
         let settings = self.settings;
+        let original_files = self.original_files;
         let content = self
             .launcher_dir
             .as_deref()
@@ -849,6 +860,7 @@ impl Launcher {
             if let Some(content) = &content {
                 client_text(&client, content);
             }
+            osfr_launcher::client_fixes::apply(&client, original_files);
             extra_files(std::path::Path::new(&client));
             let mut login: Box<dyn LoginProvider + Send> = Box::new(RealmLogin {
                 profile_id,
@@ -956,11 +968,18 @@ impl Launcher {
         }
         let locale = (!self.locale.trim().is_empty()).then(|| PathBuf::from(&self.locale));
         let settings = self.settings;
+        let original_files = self.original_files;
         let (sender, receiver) = mpsc::channel();
         self.pending_local = Some(receiver);
         self.message = "Starting the local realm...".into();
         std::thread::spawn(move || {
-            let _ = sender.send(start_local(&local, &client, locale.as_deref(), settings));
+            let _ = sender.send(start_local(
+                &local,
+                &client,
+                locale.as_deref(),
+                settings,
+                original_files,
+            ));
         });
     }
 
@@ -1684,9 +1703,10 @@ impl Launcher {
             ui.add_space(gap);
         }
         title(ui, "Window size");
+        let field = if compact { 64.0 } else { 84.0 };
         ui.horizontal_wrapped(|ui| {
             let width = ui.add_sized(
-                Vec2::new(84.0, 36.0),
+                Vec2::new(field, 36.0),
                 egui::DragValue::new(&mut self.settings.width)
                     .range(640..=3840)
                     .suffix(" px"),
@@ -1695,7 +1715,7 @@ impl Launcher {
             theme::focus_outline(ui, &width);
             ui.label("x");
             let height = ui.add_sized(
-                Vec2::new(84.0, 36.0),
+                Vec2::new(field, 36.0),
                 egui::DragValue::new(&mut self.settings.height)
                     .range(480..=2160)
                     .suffix(" px"),
@@ -1705,12 +1725,13 @@ impl Launcher {
             for (target, label, width, height) in [
                 (FocusTarget::ResolutionSmall, "1024 x 768", 1024, 768),
                 (FocusTarget::ResolutionLarge, "1280 x 720", 1280, 720),
+                (FocusTarget::ResolutionHuge, "1600 x 1000", 1600, 1000),
             ] {
                 let preset = theme::button(
                     ui,
                     &self.art,
                     label,
-                    Vec2::new(122.0, 38.0),
+                    Vec2::new(if width == 1600 { 134.0 } else { 118.0 }, 38.0),
                     true,
                     theme::ButtonSkin::Standard,
                 );
@@ -1840,6 +1861,13 @@ impl Launcher {
                 }
             });
         }
+        let original = ui
+            .checkbox(&mut self.original_files, "Use the original game files")
+            .on_hover_text(
+                "Undoes the launcher's fixes to the shop and chat the next time you press PLAY.",
+            );
+        self.record_focus(FocusTarget::OriginalFiles, &original);
+        theme::focus_outline(ui, &original);
         ui.add_space(8.0);
         ui.label(RichText::new("Language and realm updates").font(theme::display(22.0)));
         let locale = theme::text_field(
@@ -1945,6 +1973,15 @@ impl eframe::App for Launcher {
             if (ctx.zoom_factor() - zoom).abs() > 0.02 {
                 ctx.set_zoom_factor(zoom);
             }
+        }
+        if self.fit_window
+            && let Some(screen) = ctx.input(|i| {
+                let native = i.viewport().native_pixels_per_point.unwrap_or(1.0);
+                Some(i.viewport().monitor_size? * i.pixels_per_point() / native)
+            })
+        {
+            self.fit_window = false;
+            self.settings = LaunchSettings::for_screen(screen.x, screen.y);
         }
         if self.font_client != self.client {
             self.font_client.clone_from(&self.client);

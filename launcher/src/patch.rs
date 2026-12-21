@@ -257,6 +257,8 @@ pub fn repair(
         backoff(attempt, cancel)?;
     }
     let manifest = parsed.ok_or(error)?;
+    // Checked as the game shipped them, so nothing of ours is downloaded over; PLAY fixes them again.
+    crate::client_fixes::apply(&root, true);
     install(&root, &manifest.files, &urls, cancel, status, progress)
 }
 
@@ -642,6 +644,8 @@ pub fn download_client(
         .iter()
         .map(|u| Url::parse(u))
         .collect::<Result<Vec<_>>>()?;
+    // Checked as the game shipped them, so nothing of ours is downloaded over; PLAY fixes them again.
+    crate::client_fixes::apply(&root, true);
     install(&root, &files, &urls, cancel, status, progress)
 }
 
