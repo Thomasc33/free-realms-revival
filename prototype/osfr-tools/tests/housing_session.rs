@@ -3,7 +3,7 @@
 //! reconnects keep the world pose, 127/10 returns to it, and refusals change nothing. The starter
 //! is the Wilds Condo (property 25), and a character who already holds the old starter (property 1)
 //! gains it once. Slice 2 decorates it: edit mode, 127/1 -> 127/42, place, pick up, pick up all,
-//! a relog, and every refusal answered by 127/53. A new Condo comes with its starter kit (L040):
+//! a relog, and every refusal answered on screen. A new Condo comes with its starter kit (L040):
 //! a Chicken in the bag and Basic Square Blocks already standing. Raw inner packets as the client
 //! sends them; no player data.
 #[path = "support/housing_move.rs"]
@@ -20,7 +20,7 @@ use osfr_tools::{
     housing::{FixtureTransform, LotPermission, SavedFixture},
     housing_native::{
         FixtureAsset, FixtureItemList, FixtureRemove, FixtureUpdate, HouseInfo, InstanceData,
-        InstanceList, PlacementDenied, PlayerHousingInstanceInfo, PositionUpdate, ZoneData,
+        InstanceList, PlayerHousingInstanceInfo, PositionUpdate, ZoneData,
     },
     housing_service::{HousingContent, SERVICE_SCHEMA_VERSION, fixture_actor_guid},
     inventory::{InventoryItem, MAX_ITEMS},
@@ -671,34 +671,40 @@ fn place_item(game: &mut Gameplay, item: u32) -> u64 {
     assert_eq!(housing(&asked.replies), [42]);
     let asset = FixtureAsset::decode(reply(&asked.replies, 42)).unwrap();
     assert_eq!(asset.selection_id, item, "127/42 echoes the 127/43 id");
+    let count = |game: &Gameplay| {
+        let items = game.state().inventory.items;
+        items.iter().find(|i| i.id == item as i32).map(|i| i.count)
+    };
+    let held = count(game).unwrap();
     let placed = game
         .handle_in_world(&place(item), &character(), 6_000)
         .unwrap();
     assert!(placed.changed, "a placement is saved");
     assert_eq!(housing(&placed.replies), [40, 44]);
-    assert_eq!(
-        backpack(&placed.replies, 4),
-        [item as i32],
-        "the client drops the item"
-    );
+    let (left, dropped) = match held {
+        1 => (None, vec![item as i32]),
+        _ => (Some(held - 1), Vec::new()),
+    };
+    assert_eq!(count(game), left, "one unit left the bag");
+    assert_eq!(backpack(&placed.replies, 4), dropped, "38/4 with the last unit only");
     FixtureUpdate::decode(reply(&placed.replies, 40))
         .unwrap()
         .instance
         .guid
 }
 
-/// A decorate refusal: a chat line plus the client's 127/53 (its reason is returned), and nothing
-/// changes.
+/// A decorate refusal: one on-screen line (its reason is returned), no 127/53 (the client reads
+/// that as a full lot), and nothing changes.
 fn refused(game: &mut Gameplay, what: &str, inner: &[u8]) -> String {
     let before = serde_json::to_vec(&game.state()).unwrap();
     let out = game.handle_in_world(inner, &character(), 9_000).unwrap();
     assert!(!out.changed, "{what}");
-    assert_eq!(housing(&out.replies), [53], "{what}");
-    let denied = PlacementDenied::decode(reply(&out.replies, 53)).unwrap();
-    assert!(!denied.message.is_empty(), "{what}");
+    assert_eq!(out.replies.len(), 1, "{what}: {:?}", out.replies);
+    let reason = osfr_tools::chat::broadcast_text(&out.replies[0]).expect(what);
+    assert!(!reason.is_empty(), "{what}");
     let after = serde_json::to_vec(&game.state()).unwrap();
     assert_eq!(after, before, "{what}: state and inventory stay byte-equal");
-    denied.message
+    reason
 }
 
 #[test]
@@ -1292,7 +1298,7 @@ fn a_placed_chicken_and_the_kit_survive_save_reload_and_reentry() {
 }
 
 #[test]
-fn decorate_refusals_answer_127_53_and_change_nothing() {
+fn decorate_refusals_say_why_and_change_nothing() {
     let content = Content::with_houses();
     let mut game = content.game();
     let lot = granted(&mut game);
@@ -1334,23 +1340,6 @@ fn decorate_refusals_answer_127_53_and_change_nothing() {
     ] {
         refused(&mut game, what, &inner);
     }
-
-    // A save whose Chicken is a stack of two: the stack cannot back one fixture.
-    let mut stacked = game.state();
-    let chicken = stacked
-        .inventory
-        .items
-        .iter_mut()
-        .find(|i| i.definition_id == CHICKEN);
-    chicken.unwrap().count = 2;
-    let mut game = Gameplay::load(&content.0, Some(stacked)).unwrap();
-    game.handle_in_world(&enter(lot.instance_guid), &character(), 5_000)
-        .unwrap();
-    game.initialize_world(&character(), 5_500).unwrap();
-    game.handle_in_world(&edit(true), &character(), 6_000)
-        .unwrap();
-    refused(&mut game, "a stacked item", &ask(item));
-    refused(&mut game, "127/2 after a refused 127/1", &place(item));
 }
 
 #[test]
@@ -1975,8 +1964,8 @@ fn a_friend_visits_sees_the_owners_edit_and_leaves_without_a_trace() {
         .handle_in_world(&edit(true), &visitor(), 7_000)
         .unwrap();
     assert_eq!(
-        housing(&decorate.replies),
-        [53],
+        osfr_tools::chat::broadcast_text(&decorate.replies[0]).as_deref(),
+        Some("Only the lot owner can edit this lot."),
         "a visitor cannot decorate"
     );
 
@@ -2039,12 +2028,75 @@ fn a_copy_of_a_lot_is_read_only_even_for_an_editor() {
     let decorate = guest
         .handle_in_world(&edit(true), &visitor(), 3_000)
         .unwrap();
-    assert_eq!(housing(&decorate.replies), [53]);
+    assert_eq!(
+        osfr_tools::chat::broadcast_text(&decorate.replies[0]).as_deref(),
+        Some("Only the lot owner can edit this lot.")
+    );
+}
+
+/// Decorating from the bag with the shipped setting: a stack of one block and the client's own
+/// packets. Each placement takes one unit under an id of its own, and picking it up brings the
+/// unit back into the stack, so nothing is copied or lost across a relog either.
+#[test]
+fn a_furniture_stack_places_one_unit_at_a_time_and_pickups_restore_it() {
+    let content = Content::with_fixtures();
+    let shipped = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/content");
+    fs::copy(
+        shipped.join("housing_settings.json"),
+        content.0.join("housing_settings.json"),
+    )
+    .unwrap();
+    let mut game = owning(&content, &[TABLE_CHAIR]);
+    let mut state = game.state();
+    let row = (state.inventory.items.iter_mut())
+        .find(|i| i.definition_id == TABLE_CHAIR)
+        .unwrap();
+    row.count = 3;
+    let stack = u32::try_from(row.id).unwrap();
+    game = Gameplay::load(&content.0, Some(state)).unwrap();
+    let (_, list) = decorating_with_list(&mut game);
+    // Two rows, the kit's Chicken and the chairs: the client asks the definition of every row
+    // it is sent, so the list must stay the size of the bag.
+    assert_eq!(list.items.len(), 2, "only what the bag holds");
+
+    let kit = standing(&game).len();
+    let mut placed = Vec::new();
+    for left in [2, 1, 0] {
+        placed.push(place_item(&mut game, stack));
+        assert_eq!(count_of(&game, TABLE_CHAIR), left);
+        assert_eq!(standing(&game).len(), kit + 3 - left as usize);
+    }
+    let mut ids: Vec<_> = standing(&game).iter().map(|f| f.item_instance_id).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    assert_eq!(ids.len(), kit + 3, "every fixture has an id of its own");
+    refused(&mut game, "an emptied stack", &ask(stack));
+
+    // The save restores (it refuses an id both owned and placed, or placed twice).
+    let mut game = Gameplay::load(&content.0, Some(game.state())).unwrap();
+    assert_eq!((count_of(&game, TABLE_CHAIR), standing(&game).len()), (0, kit + 3));
+    decorating_with_list(&mut game);
+    for (back, fixture) in placed.into_iter().enumerate() {
+        game.handle_in_world(&pickup(fixture), &character(), 7_000)
+            .unwrap();
+        assert_eq!(count_of(&game, TABLE_CHAIR), back as u32 + 1);
+    }
+    assert_eq!(standing(&game).len(), kit);
+    let rows = game.state().inventory.items;
+    let again = rows.iter().find(|i| i.definition_id == TABLE_CHAIR).unwrap();
+    assert_eq!(again.count, 3, "one stack again");
+    place_item(&mut game, u32::try_from(again.id).unwrap());
+    assert_eq!(count_of(&game, TABLE_CHAIR), 2, "and it still places");
+}
+
+fn count_of(game: &Gameplay, item: i32) -> u32 {
+    let items = game.state().inventory.items;
+    let rows = items.iter().filter(|i| i.definition_id == item);
+    rows.map(|i| i.count).sum()
 }
 
 // T870: the creative decorate catalog through the real session. `housing_settings.json` is the
-// setting; the shipped file turns it on, and the fixtures above (which copy only `houses.json`)
-// stay on the owned flow.
+// setting; the shipped file leaves it off (the client's tray shows the bag, not this list).
 
 impl Content {
     /// The generated fixture table plus a `housing_settings.json` with the catalog on or off.
