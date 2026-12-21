@@ -13,7 +13,7 @@ use osfr_tools::gateway::{Gateway, GatewayOutcome};
 use osfr_tools::jump_relay::{RELAY_BURST, RELAY_RATE_PER_SECOND};
 use osfr_tools::login;
 use osfr_tools::mounts::{MountTail, RidePose, RideView};
-use osfr_tools::net_policy::{Bucket, IpLimiter, KeyedBuckets};
+use osfr_tools::net_policy::{Admission, Bucket, IpLimiter, KeyedBuckets};
 use osfr_tools::pets::{PetPresence, pet_removal_packet};
 use osfr_tools::player_radial::{Chosen, MenuOffer, PlayerRadial, PublicLook};
 use osfr_tools::players::{InterestPolicy, PlayerRegistry, SessionId, ZoneInstance};
@@ -456,6 +456,7 @@ struct Session {
     position_dirty: bool,
     last_activity: Instant,
     packets: Bucket,
+    refusals: Bucket,
     /// L965: direct (unreliable) datagrams draw on their own budget, so a fast client's
     /// per-frame reports never crowd out its reliable traffic.
     direct: Bucket,
@@ -1121,6 +1122,7 @@ impl Session {
             position_dirty: false,
             last_activity: Instant::now(),
             packets: Bucket::full(PACKET_BUDGET.1, Instant::now()),
+            refusals: Bucket::full(50.0, Instant::now()),
             direct: Bucket::full(DIRECT_BUDGET.1, Instant::now()),
             bytes: Bucket::full(BYTE_BUDGET.1, Instant::now()),
             ship_report: None,
@@ -1712,7 +1714,10 @@ impl Session {
                 // A refused message is dropped whole (nothing staged commits), never the session
                 // (DONT-DO 5; owner 2026-11-13: an item-window equip ended the session).
                 let reason = error.to_string();
-                event(json!({"event":"message_refused","peer":self.peer.to_string(),"reason":reason}));
+                // A player can send hundreds a second; the log is a file on the host's disk.
+                if self.refusals.take(1.0, 1.0, 50.0, Instant::now()) {
+                    event(json!({"event":"message_refused","peer":self.peer.to_string(),"reason":reason}));
+                }
                 return Ok(());
             }
         };
@@ -4130,16 +4135,21 @@ impl Server {
             let old = self.sessions.remove(&old_key).unwrap();
             self.end_session(old_key, old, "connection_replaced");
         }
-        let same_ip = self
-            .sessions
-            .keys()
-            .filter(|k| k.peer.ip() == peer.ip())
-            .count();
-        if self.sessions.len() >= self.world.max_sessions
-            || (!peer.ip().is_loopback() && same_ip >= MAX_SESSIONS_PER_IP)
-        {
-            self.refuse("session_cap");
-            return Ok(());
+        let held = self.sessions.iter().map(|(key, session)| {
+            let waiting = (!session.selected_character).then_some(session.session_start);
+            (*key, key.peer.ip(), waiting)
+        });
+        let caps = (self.world.max_sessions, MAX_SESSIONS_PER_IP);
+        match osfr_tools::net_policy::admission(held, caps, peer.ip(), now) {
+            Admission::Free => {}
+            Admission::Evict(idle) => {
+                let old = self.sessions.remove(&idle).unwrap();
+                self.end_session(idle, old, "slot_needed");
+            }
+            Admission::Full => {
+                self.refuse("session_cap");
+                return Ok(());
+            }
         }
         // (R) Without account-store character selection, the configured save is exclusive.
         if self.options.account_store.is_none() && !self.sessions.is_empty() {
@@ -4161,7 +4171,10 @@ impl Server {
             return Ok(());
         }
         self.generation = self.generation.wrapping_add(1);
-        let seed = CRC_SEED ^ self.generation;
+        // Unpredictable: whoever forges a player's address must not know their checksum seed.
+        let mut seed = [0; 4];
+        getrandom::getrandom(&mut seed).map_err(|e| e.to_string())?;
+        let seed = u32::from_le_bytes(seed);
         let id = SessionId(u64::from(self.generation));
         match Session::new(
             id,

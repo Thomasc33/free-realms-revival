@@ -7,8 +7,8 @@ use osfr_tools::{
     account_store::{AccountStore, AccountStoreLock, STAFF_LOCK_WAIT},
     identity::Resources,
     login::{self, LoginConfig, LoginService, Rc4},
-    login_auth::{Enrollment, LoginAuth, LoginFailures, login_handle_hash},
-    net_policy::{Bucket, IpLimiter},
+    login_auth::{Enrollment, LoginAuth, LoginFailures, failure_key, login_handle_hash},
+    net_policy::{Admission, Bucket, IpLimiter},
     session::{clock_reflect, decode_controls},
     soe::{
         CUMULATIVE_ACK, Codec, RELIABLE_DATA, RELIABLE_FRAGMENT, ReliableReceiver, SELECTIVE_ACK,
@@ -23,13 +23,13 @@ use std::{
     env, fs, io,
     io::{Read, Write},
     net::{IpAddr, SocketAddr, TcpListener, TcpStream, UdpSocket},
+    panic::{AssertUnwindSafe, catch_unwind},
     path::PathBuf,
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant},
 };
 
 struct Options {
     bind: SocketAddr,
-    resources: PathBuf,
     identity: PathBuf,
     state: PathBuf,
     account_store: PathBuf,
@@ -61,6 +61,7 @@ struct Options {
     listing_key_file: Option<PathBuf>,
     /// L078: the role open enrollment gives a new account (player, tester or builder).
     new_account_role: AccountRole,
+    tables: Resources,
 }
 impl Options {
     fn parse() -> Result<Self, Box<dyn std::error::Error>> {
@@ -195,7 +196,7 @@ impl Options {
         let identity = identity.ok_or("--identity required")?;
         Ok(Self {
             bind,
-            resources: resources.ok_or("--resources required")?,
+            tables: Resources::load(&resources.ok_or("--resources required")?)?,
             state: state.unwrap_or_else(|| identity.with_extension("state.json")),
             account_store: account_store
                 .unwrap_or_else(|| identity.with_extension("accounts.json")),
@@ -227,7 +228,8 @@ impl Options {
     }
     fn service_for(&self, handle: &str, peer: IpAddr) -> io::Result<LoginService> {
         LoginService::new(
-            Resources::load(&self.resources)?,
+            // Loaded once at the start: this runs for strangers' handshakes too.
+            self.tables.clone(),
             LoginConfig {
                 identity_file: self.identity.clone(),
                 legacy_save_file: self.state.clone(),
@@ -340,7 +342,7 @@ impl Broker {
                         return None;
                     }
                     let handle = std::str::from_utf8(body.get(10..)?).ok()?;
-                    let hash = login_handle_hash(handle).ok()?;
+                    let hash = failure_key(&login_handle_hash(handle).ok()?, peer);
                     if !self.limits.allow(hash, now) {
                         return None;
                     }
@@ -355,7 +357,8 @@ impl Broker {
                     }
                     let nonce = &body[6..38];
                     let hash = self.auth.challenge_hash(nonce)?;
-                    if !self.limits.allow(hash, now) {
+                    let tries = failure_key(&hash, peer);
+                    if !self.limits.allow(tries, now) {
                         self.auth.discard_challenge(nonce);
                         return None;
                     }
@@ -387,11 +390,11 @@ impl Broker {
                     };
                     match verified {
                         Ok(token) => {
-                            self.limits.succeeded(&hash);
+                            self.limits.succeeded(&tries);
                             reply[1..33].copy_from_slice(token.as_bytes());
                         }
                         Err(_) => {
-                            self.limits.failed(hash, now);
+                            self.limits.failed(tries, now);
                             return None;
                         }
                     }
@@ -417,7 +420,7 @@ impl Broker {
         reply
     }
 
-    fn poll(&mut self, path: &std::path::Path, now: Instant) -> io::Result<()> {
+    fn poll(&mut self, path: &std::path::Path, now: Instant) {
         self.auth.expire(now);
         // Bounded accepts, reads and writes keep a trickling TCP peer off SOE's clock.
         for _ in 0..8 {
@@ -444,8 +447,9 @@ impl Broker {
                         reply: if admitted { None } else { Some([0; 69]) },
                     });
                 }
-                Err(e) if e.kind() == io::ErrorKind::WouldBlock => break,
-                Err(e) => return Err(e),
+                // Nothing waiting, or a peer that reset before it was accepted: neither may
+                // stop the login server.
+                Err(_) => break,
             }
         }
         let mut index = 0;
@@ -486,7 +490,6 @@ impl Broker {
             self.peers.insert(index, peer);
             index += 1;
         }
-        Ok(())
     }
 }
 
@@ -576,6 +579,11 @@ impl Request {
     }
 }
 
+/// (R) Login requests per session: a second's refill, and the burst.
+const REQUESTS: (f64, f64) = (5.0, 60.0);
+/// (R) Login slots, and how many of them one address may hold.
+const SLOTS: (usize, usize) = (32, 8);
+
 struct Session {
     peer: SocketAddr,
     request: Request,
@@ -593,6 +601,9 @@ struct Session {
     principal: Option<(u64, String)>,
     born: Instant,
     packets: Bucket,
+    /// Requests, each of which reads the account store and writes a log line. The real client
+    /// sends one per click on the character screens.
+    requests: Bucket,
 }
 impl Session {
     fn new(
@@ -632,6 +643,7 @@ impl Session {
             principal: None,
             born: Instant::now(),
             packets: Bucket::full(256.0, Instant::now()),
+            requests: Bucket::full(REQUESTS.1, Instant::now()),
         })
     }
     fn send(&mut self, socket: &UdpSocket, bytes: &[u8]) -> io::Result<()> {
@@ -727,6 +739,9 @@ impl Session {
                             }
                         };
                         for ciphertext in ciphertexts {
+                            if !self.requests.take(1.0, REQUESTS.0, REQUESTS.1, Instant::now()) {
+                                return Err("too many login requests".into());
+                            }
                             let mut application = ciphertext.to_vec();
                             self.rx.apply(&mut application);
                             let result = match self.application(
@@ -941,7 +956,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     options.service()?;
     // T575: the startup line says whether creation refuses the looks the pinned
     // creator tables hide (identity.rs); a bundle's login-resources turns it on.
-    let creator_allow_list = Resources::load(&options.resources)?.filters_looks();
+    let creator_allow_list = options.tables.filters_looks();
     let trace = options
         .trace_file
         .as_deref()
@@ -971,7 +986,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut sessions: HashMap<SocketAddr, Session> = HashMap::new();
     let mut handshakes = IpLimiter::new(20.0, 32.0, 1024);
     let mut buffer = [0; 65535];
-    let mut generation = SystemTime::now().duration_since(UNIX_EPOCH)?.subsec_nanos();
     loop {
         let instant = Instant::now();
         let now = start.elapsed().as_millis() as u64;
@@ -979,7 +993,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             break;
         }
         if let Some(broker) = &mut broker {
-            broker.poll(&options.account_store, instant)?;
+            broker.poll(&options.account_store, instant);
         }
         match socket.recv_from(&mut buffer) {
             Ok((n, peer))
@@ -1000,13 +1014,16 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                                     let reply = session.response.clone();
                                     let _ = session.send(&socket, &reply);
                                 }
-                            } else if sessions.len() < 32 {
-                                generation = generation.wrapping_add(1);
+                            } else if make_room(&mut sessions, peer.ip(), instant) {
+                                // Unpredictable: whoever forges a player's address must not know
+                                // their checksum seed.
+                                let mut seed = [0; 4];
+                                getrandom::getrandom(&mut seed).map_err(|e| e.to_string())?;
                                 match Session::new(
                                     peer,
                                     request,
                                     &options,
-                                    generation ^ 0x70617274,
+                                    u32::from_le_bytes(seed),
                                     trace.clone(),
                                 ) {
                                     Ok(mut session) => {
@@ -1021,10 +1038,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                         }
                     }
                 } else if let Some(session) = sessions.get_mut(&peer) {
+                    // A panic ends this one session, as in the gateway.
                     if session.packets.take(1.0, 200.0, 256.0, instant)
                         && !matches!(
-                            session.handle(&socket, wire, now, &options, broker.as_mut()),
-                            Ok(false)
+                            catch_unwind(AssertUnwindSafe(|| {
+                                session.handle(&socket, wire, now, &options, broker.as_mut())
+                            })),
+                            Ok(Ok(false))
                         )
                     {
                         sessions.remove(&peer);
@@ -1032,13 +1052,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             Ok(_) => {}
-            Err(e)
-                if matches!(
-                    e.kind(),
-                    io::ErrorKind::TimedOut
-                        | io::ErrorKind::WouldBlock
-                        | io::ErrorKind::ConnectionReset
-                ) => {}
+            Err(e) if osfr_tools::net_policy::nothing_received(&e) => {}
             Err(e) => return Err(e.into()),
         }
         sessions.retain(|_, session| {
@@ -1062,6 +1076,19 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     Ok(())
 }
+/// Whether `peer` may have a login slot, ending an unauthenticated session if that frees one.
+fn make_room(sessions: &mut HashMap<SocketAddr, Session>, peer: IpAddr, now: Instant) -> bool {
+    let held = sessions.iter().map(|(address, session)| {
+        let waiting = (!session.service.logged_in()).then_some(session.born);
+        (*address, address.ip(), waiting)
+    });
+    match osfr_tools::net_policy::admission(held, SLOTS, peer, now) {
+        Admission::Free => true,
+        Admission::Evict(address) => sessions.remove(&address).is_some(),
+        Admission::Full => false,
+    }
+}
+
 /// Character select sends a keep-alive about every 29 s. A loopback-only server
 /// must not silently drop a responsive picker. Network listeners also have an
 /// absolute limit on how long a peer may occupy one of the 32 login slots.
@@ -1108,6 +1135,67 @@ fn listing_proof(key: &SigningKey, server_id: &[u8; 32], nonce: &[u8]) -> [u8; 6
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every parser a stranger reaches before logging in, on seeded noise and on damaged valid
+    /// input: an answer or a refusal, never a panic, and never more bytes back than came in.
+    #[test]
+    fn hostile_bytes_before_login_are_refused_without_a_panic() {
+        let mut random = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut next = || {
+            random ^= random << 13;
+            random ^= random >> 7;
+            random ^= random << 17;
+            random
+        };
+        let mut hello = vec![0, 1, 0, 0, 0, 3, 0, 0, 0, 9, 0, 0, 2, 0];
+        hello.extend(b"LoginUdp_6\0");
+        let login = handle_login_request("0123456789abcdef0123456789abcdef");
+        let framed = login::frame_ciphertext(&login).unwrap();
+        let empty = std::env::temp_dir().join("osfr-login-fuzz-no-such-store");
+        let mut broker = Broker {
+            listener: TcpListener::bind("127.0.0.1:0").unwrap(),
+            peers: Vec::new(),
+            auth: LoginAuth::new([1; 32]),
+            server_id: [1; 32],
+            limits: LoginFailures::default(),
+            ips: IpLimiter::new(1.0, 1.0, 1),
+            native_ips: IpLimiter::new(1.0, 1.0, 1),
+            global: Bucket::full(1.0, Instant::now()),
+            allow_lan: false,
+            bind: IpAddr::from([127, 0, 0, 1]),
+            enrollment: None,
+            claims: IpLimiter::new(1.0, 1.0, 1),
+            listing: None,
+        };
+        for round in 0..20_000 {
+            let mut bytes = match round % 4 {
+                0 => (0..next() % 300).map(|_| next() as u8).collect(),
+                1 => hello.clone(),
+                2 => login.clone(),
+                _ => framed.clone(),
+            };
+            for _ in 0..next() % 4 {
+                match (next() % 3, bytes.len() as u64) {
+                    (_, 0) => {}
+                    (0, len) => bytes.truncate((next() % len) as usize),
+                    (1, len) => bytes[(next() % len) as usize] = next() as u8,
+                    (_, len) => bytes[(next() % len) as usize] = [0, 0xff][(next() % 2) as usize],
+                }
+            }
+            if let Some(request) = Request::parse(&bytes) {
+                assert!(request.response(1).len() <= bytes.len(), "no amplification");
+            }
+            let _ = native_session(&bytes);
+            let _ = login::ciphertext_messages(&bytes);
+            if round % 20 == 0 {
+                let mut body = b"AUTH2".to_vec();
+                body.push((next() % 4) as u8);
+                body.extend(&bytes);
+                let (peer, now) = (IpAddr::from([127, 0, 0, 1]), Instant::now());
+                assert_eq!(broker.answer(&empty, &body, peer, now)[0], 0);
+            }
+        }
+    }
 
     #[test]
     fn a_listing_proof_verifies_for_its_server_id_and_nonce_only() {

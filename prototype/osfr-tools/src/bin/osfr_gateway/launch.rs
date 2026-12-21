@@ -191,7 +191,16 @@ mod tests {
         assert_eq!(server.sessions[&second].id, session_id);
         let refused = connect(&mut server, 2, 3);
         assert!(!server.sessions.contains_key(&refused));
-        let mut key = first;
+        // A silent connection past its grace makes room; one that chose its character never does.
+        let past = Instant::now() - Duration::from_secs(3);
+        for held in server.sessions.values_mut() {
+            held.session_start = past;
+        }
+        server.sessions.get_mut(&second).unwrap().selected_character = true;
+        let joined = connect(&mut server, 2, 14);
+        assert!(server.sessions.contains_key(&joined) && server.sessions.contains_key(&second));
+        assert!(!server.sessions.contains_key(&first));
+        let mut key = joined;
         for id in 4..=13 {
             let old = server.sessions.remove(&key).unwrap();
             server.end_session(key, old, "login_deadline");
@@ -205,7 +214,7 @@ mod tests {
         assert_eq!(server.sessions[&second].id, session_id);
         let report = server.tick_stats.sessions.as_ref().unwrap().report();
         assert_eq!(report, json!({
-            "event": "session_totals", "started": 12, "ended": 10, "peak": 2,
+            "event": "session_totals", "started": 13, "ended": 11, "peak": 2,
             "refused": 1, "close_faults": 0, "datagrams_sent": 10, "datagrams_received": 0,
         }));
         server.shutdown().unwrap();

@@ -205,6 +205,7 @@ pub fn save(path: &Path, identity: &CharacterIdentity) -> io::Result<()> {
 
 /// Private supplied text tables, kept outside the repository. Only models marked
 /// valid for player characters and appearance/clothing IDs in these tables pass.
+#[derive(Clone)]
 pub struct Resources {
     models: BTreeMap<i32, i32>,
     mappings: [BTreeMap<i32, String>; 5],
