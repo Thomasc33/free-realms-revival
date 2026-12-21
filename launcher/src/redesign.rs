@@ -450,7 +450,7 @@ impl Launcher {
         );
         if link.clicked() {
             ui.ctx().open_url(egui::OpenUrl::new_tab(
-                "https://github.com/FadedSociety/free-realms-launcher",
+                format!("https://github.com/{}", release::REPO),
             ));
         }
         link.on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -1820,7 +1820,7 @@ pub(super) fn guide_item() -> osfr_launcher::release::NewsItem {
         headline: String::new(),
         body: GUIDE.into(),
         date: String::new(),
-        url: "https://github.com/FadedSociety/free-realms-launcher#readme".into(),
+        url: format!("https://github.com/{}#readme", release::REPO),
     }
 }
 
@@ -2148,7 +2148,7 @@ mod update_popup_tests {
         let link = caption(&failed, "Open official release page").unwrap().center();
         let clicked = click(&ctx, &mut app, link);
         assert!(clicked.platform_output.commands.iter().any(|cmd| matches!(cmd,
-            egui::OutputCommand::OpenUrl(url) if url.url == "https://github.com/FadedSociety/free-realms-launcher/releases/tag/v7.8.9"
+            egui::OutputCommand::OpenUrl(url) if url.url == "https://github.com/Thomasc33/free-realms-revival/releases/tag/v7.8.9"
         )));
         let later = caption(&clicked, "Later").unwrap().center();
         click(&ctx, &mut app, later);
