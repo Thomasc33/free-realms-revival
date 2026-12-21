@@ -207,6 +207,7 @@ impl Site {
         ReleaseSource {
             api_url: format!("{}/repos/x/releases/latest", self.base),
             download_base: format!("{}/download", self.base),
+            upstream_base: format!("{}/upstream", self.base),
             key: SigningKey::from_bytes(&SEED).verifying_key().to_bytes(),
         }
     }
@@ -279,14 +280,14 @@ fn first_install_downloads_verifies_and_marks_the_release() {
     for (path, bytes) in V1 {
         assert_eq!(fs::read(folder.server().join(path)).unwrap(), bytes);
     }
-    // The staging, journal and moved-aside folders are gone; only the release marker remains.
+    // The staging, journal and moved-aside folders are gone; only the signed release marker remains.
     let hidden: Vec<_> = fs::read_dir(folder.server())
         .unwrap()
         .flatten()
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .filter(|n| n.starts_with('.'))
         .collect();
-    assert_eq!(hidden, [".osfr-release.json"]);
+    assert_eq!(hidden, [".osfr-release.json", ".osfr-release.json.sig"]);
 }
 
 #[test]
@@ -475,6 +476,161 @@ fn a_manifest_without_a_valid_release_signature_installs_nothing() {
     }
     // The real release key is pinned by default.
     assert_eq!(ReleaseSource::default().key, release::RELEASE_KEY);
+}
+
+/// An entry for bytes that stay on upstream's release `tag`, served there.
+fn upstream_entry(site: &Site, tag: &str, path: &str, bytes: &[u8]) -> serde_json::Value {
+    let asset = path.replace('/', "_");
+    site.route(&format!("/upstream/{tag}/{asset}"), 200, None, bytes.to_vec());
+    serde_json::json!({"path": path, "size": bytes.len(),
+        "sha256": patch::sha256(bytes).unwrap(), "asset": asset, "upstream": tag})
+}
+
+#[test]
+fn unchanged_files_come_from_the_named_upstream_release_under_our_hashes() {
+    let (folder, site) = (Folder::new(), Site::new());
+    let entry = upstream_entry(&site, "v0.1.52", "content/quests.json", b"quests");
+    site.publish_raw("v0.4.0", serde_json::json!([entry]));
+    let outcome = site.sync(&folder.server()).unwrap();
+    assert_eq!(outcome.files_downloaded, 1);
+    assert_eq!(fs::read(folder.server().join("content/quests.json")).unwrap(), b"quests");
+    // Upstream swapping its asset changes nothing for our players.
+    let other = Folder::new();
+    site.route("/upstream/v0.1.52/content_quests.json", 200, None, b"guests".to_vec());
+    assert!(site.sync(&other.server()).unwrap_err().contains("SHA-256"));
+    assert!(!other.server().join("content/quests.json").exists());
+    // A manifest field nobody knows is still refused.
+    let mut odd = entry.clone();
+    odd["mirror"] = "x".into();
+    site.publish_raw("v0.4.1", serde_json::json!([odd]));
+    assert!(site.sync(&other.server()).is_err());
+}
+
+/// By hand, before a release: install a folder of signed release files (`OSFR_SIGNED_DIR`, made by
+/// `sign_release.py manifest` and `sign`, plus the programs) with upstream's files from GitHub.
+#[test]
+#[ignore = "needs OSFR_SIGNED_DIR, OSFR_SIGNED_TAG and the network"]
+fn a_signed_release_installs_with_live_upstream_files() {
+    let dir = PathBuf::from(std::env::var_os("OSFR_SIGNED_DIR").unwrap());
+    let tag = std::env::var("OSFR_SIGNED_TAG").unwrap();
+    let (folder, site) = (Folder::new(), Site::new());
+    site.route("/repos/x/releases/latest", 200, None, format!(r#"{{"tag_name":"{tag}"}}"#).into_bytes());
+    for file in fs::read_dir(&dir).unwrap().flatten() {
+        let name = file.file_name().into_string().unwrap();
+        site.route(&format!("/download/{tag}/{name}"), 200, None, fs::read(file.path()).unwrap());
+    }
+    let hex = fs::read_to_string(dir.join("release-key.pub")).unwrap();
+    let key = std::array::from_fn(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap());
+    let upstream_base = ReleaseSource::default().upstream_base;
+    let source = ReleaseSource { key, upstream_base, ..site.source() };
+    let run = |force| {
+        release::sync(&folder.server(), &source, force, &AtomicBool::new(false), |_| {}).unwrap()
+    };
+    println!("{:?}", run(false));
+    assert_eq!(run(true).files_downloaded, 0, "every file verifies again");
+    assert!(folder.server().join("bin/osfr-gateway.exe").is_file());
+}
+
+#[test]
+fn upstream_tags_are_strict_versions() {
+    let (folder, site) = (Folder::new(), Site::new());
+    for tag in [
+        "", "v", "0.1.52", "v0.1", "v0.1.52-rc1", "v0.1.52+b", "v0.1.052", "../v0.1.52",
+        "v0.1.52/..", "v0.1.52?x", "latest", "vv0.1.52", " v0.1.52",
+    ] {
+        site.publish_raw("v0.4.0", serde_json::json!([{"path": "a.bin", "size": 1,
+            "sha256": "00".repeat(32), "asset": "a.bin", "upstream": tag}]));
+        let error = site.sync(&folder.server()).unwrap_err();
+        assert!(error.contains("upstream tag"), "{tag}: {error}");
+    }
+    assert!(!site.hits.lock().unwrap().iter().any(|p| p.starts_with("/upstream/")));
+    assert!(snapshot(&folder.0).is_empty());
+}
+
+#[test]
+fn an_upstream_install_with_a_changed_gateway_moves_to_our_release_and_keeps_saves() {
+    let (folder, site) = (Folder::new(), Site::new());
+    let server = folder.server();
+    // What the upstream launcher left: its marker (no signature beside it), a gateway swapped by
+    // hand, saves and keys. The tag is upstream's own, even one that reads newer than ours.
+    for tag in ["v0.1.52", "v0.4.0", "v0.9.0"] {
+        for dir in ["bin", "content", "keys", "state"] {
+            fs::create_dir_all(server.join(dir)).unwrap();
+        }
+        let theirs = serde_json::json!({"version": 1, "tag": tag, "files": [
+            {"path": "bin/osfr-gateway.exe", "size": 1, "sha256": "11".repeat(32), "asset": "g"},
+            {"path": "content/quests.json", "size": 6, "sha256": "22".repeat(32), "asset": "q"},
+            {"path": "content/old.json", "size": 3, "sha256": "33".repeat(32), "asset": "o"}]});
+        for (path, bytes) in [
+            (".osfr-release.json", theirs.to_string().as_bytes()),
+            ("bin/osfr-gateway.exe", b"patched by hand"),
+            ("content/quests.json", b"quests"),
+            ("content/old.json", b"old"),
+            ("keys/client-login-key.bin", b"player key"),
+            ("state/character.json", b"my character"),
+        ] {
+            fs::write(server.join(path), bytes).unwrap();
+        }
+        let _ = fs::remove_file(server.join(".osfr-release.json.sig"));
+        site.publish("v0.4.0", &[("bin/osfr-gateway.exe", b"our gateway")], None);
+        let ours = serde_json::json!({"path": "bin/osfr-gateway.exe", "size": 11,
+            "sha256": patch::sha256(b"our gateway").unwrap(), "asset": "bin_osfr-gateway.exe"});
+        site.publish_raw("v0.4.0", serde_json::json!([ours,
+            upstream_entry(&site, "v0.1.52", "content/quests.json", b"quests"),
+            upstream_entry(&site, "v0.1.52", "keys/client-login-key.bin", b"their key")]));
+        let outcome = site.sync(&server).unwrap();
+        assert!(outcome.installed, "{tag}");
+        assert_eq!(outcome.files_downloaded, 1, "only the gateway differs");
+        let read = |path: &str| fs::read(server.join(path)).unwrap();
+        assert_eq!(read("bin/osfr-gateway.exe"), b"our gateway");
+        assert_eq!(read("state/character.json"), b"my character");
+        assert_eq!(read("keys/client-login-key.bin"), b"player key");
+        assert!(!server.join("content/old.json").exists());
+        assert!(!site.sync(&server).unwrap().installed, "now it is current");
+    }
+}
+
+#[test]
+fn a_signed_older_release_of_ours_is_never_installed() {
+    let (folder, site) = (Folder::new(), Site::new());
+    let server = folder.server();
+    let release = |tag: &str| site.publish(tag, &[("bin/osfr-gateway.exe", tag.as_bytes())], None);
+    release("v0.10.0");
+    site.sync(&server).unwrap();
+    let before = snapshot(&server);
+    // GitHub's API answers with an old release whose signature is still good.
+    for old in ["v0.4.0", "v0.9.9", "v0.10.0-rc.1", "v0.11.0-rc.1", "latest"] {
+        release(old);
+        for force in [false, true] {
+            let error = release::sync(&server, &site.source(), force, &AtomicBool::new(false), |_| {})
+                .unwrap_err();
+            assert!(error.contains("not newer"), "{old}: {error}");
+            assert_eq!(snapshot(&server), before, "{old}");
+        }
+    }
+    release("v0.10.1");
+    assert!(site.sync(&server).unwrap().installed);
+    // The same release again repairs a damaged file.
+    fs::write(server.join("bin/osfr-gateway.exe"), b"damaged").unwrap();
+    release::sync(&server, &site.source(), true, &AtomicBool::new(false), |_| {}).unwrap();
+    assert_eq!(fs::read(server.join("bin/osfr-gateway.exe")).unwrap(), b"v0.10.1");
+}
+
+#[test]
+fn no_published_release_is_quiet_for_an_installed_server_and_clear_for_a_new_one() {
+    let (folder, site) = (Folder::new(), Site::new()); // answers 404 to everything
+    let error = site.sync(&folder.server()).unwrap_err();
+    assert!(error.contains("not published"), "{error}");
+    assert!(snapshot(&folder.0).is_empty());
+    site.publish("v1", &V1, None);
+    site.sync(&folder.server()).unwrap();
+    let before = snapshot(&folder.server());
+    site.routes.lock().unwrap().clear();
+    let outcome = site.sync(&folder.server()).unwrap();
+    assert_eq!((outcome.tag.as_str(), outcome.installed), ("v1", false));
+    assert_eq!(snapshot(&folder.server()), before);
+    let offer = release::launcher_offer(&site.source(), CURRENT, &AtomicBool::new(false)).unwrap();
+    assert_eq!(offer, None);
 }
 
 #[test]
@@ -734,6 +890,7 @@ fn launcher_requires_exact_signed_tag_one_nonempty_exe_and_a_safe_asset() {
         ("path", serde_json::json!("renamed.exe")),
         ("asset", serde_json::json!("../windows-x64.exe")),
         ("asset", serde_json::Value::Null),
+        ("upstream", serde_json::json!("v0.1.52")),
     ] {
         let mut bad = entry.clone();
         bad[field] = invalid;

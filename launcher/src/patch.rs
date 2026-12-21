@@ -61,6 +61,9 @@ pub(crate) struct Entry {
     pub sha256: String,
     #[serde(default)]
     pub asset: Option<String>,
+    /// Server releases only: the upstream project's release tag whose copy of `asset` to fetch.
+    #[serde(default)]
+    pub upstream: Option<String>,
     /// L070: the community client manifest's XXH64 (seed 0) in place of `sha256`.
     #[serde(skip)]
     pub xxh64: Option<u64>,
@@ -686,6 +689,7 @@ pub(crate) fn client_manifest(xml: &str) -> Result<Vec<Entry>> {
                 size,
                 sha256: String::new(),
                 asset: None,
+                upstream: None,
                 xxh64: Some(hash),
             });
         } else {

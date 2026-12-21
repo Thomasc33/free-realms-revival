@@ -1,0 +1,255 @@
+# Builds everything a release holds and leaves it as a DRAFT. Nothing here is signed: the release key
+# is not on GitHub and must never be. The maintainer checks, signs and publishes the draft with
+# packaging/sign_release.py (steps in packaging/README.md, contract in docs/Distribution.md).
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version without the "v", the same as in launcher/Cargo.toml (for example 0.4.0)
+        required: true
+        type: string
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      build: ${{ steps.version.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: version
+        name: The version must be the launcher's
+        env:
+          ASKED: ${{ inputs.version || github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${ASKED#v}"
+          if ! [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::A release version looks like 1.2.3."
+            exit 1
+          fi
+          cargo="$(sed -n 's/^version = "\(.*\)"$/\1/p' launcher/Cargo.toml | head -n 1)"
+          if [ "$cargo" != "$version" ]; then
+            echo "::error::launcher/Cargo.toml says $cargo, this release says $version."
+            exit 1
+          fi
+          # Publishing a draft creates its tag, which starts this workflow again: nothing to do then.
+          build=true
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null | grep -qx false; then
+            echo "::notice::v$version is already published; nothing is built."
+            build=false
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    env:
+      RUSTUP_TOOLCHAIN: 1.99.0
+      TARGET: x86_64-pc-windows-gnullvm
+      # One pinned C toolchain for all programs. With a static C runtime they need only Windows' own DLLs.
+      LLVM_MINGW: llvm-mingw-20261215-ucrt-x86_64
+      LLVM_MINGW_URL: https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-x86_64.zip
+      LLVM_MINGW_SHA256: 3a8a99a53ba23f48e8f9c41214e3170a97aeb1b0b7d9dd2eb4e2c514669a2797
+      OSFR_RELEASE_VERSION: ${{ needs.check.outputs.version }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust and llvm-mingw
+        run: |
+          rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --target $env:TARGET --no-self-update
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $zip = Join-Path $env:RUNNER_TEMP 'llvm-mingw.zip'
+          Invoke-WebRequest $env:LLVM_MINGW_URL -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:LLVM_MINGW_SHA256) { throw 'llvm-mingw is not the pinned file' }
+          Expand-Archive $zip $env:RUNNER_TEMP
+          $root = Join-Path $env:RUNNER_TEMP $env:LLVM_MINGW
+          @(
+            "LLVM_MINGW_ROOT=$root"
+            "OSFR_WINDRES=$root\bin\x86_64-w64-mingw32-windres.exe"
+            # The tests refuse the runner's shortened C:\Users\RUNNER~1 temp folder.
+            "TEMP=$env:RUNNER_TEMP"
+            "TMP=$env:RUNNER_TEMP"
+          ) | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Launcher tests
+        run: ./launcher/build.ps1 test
+      - name: Release signing tests (throwaway key, checked by the launcher's own verifier)
+        run: |
+          python -m pip install --disable-pip-version-check cryptography==51.0.1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python packaging/test_sign_release.py
+      - name: Build the launcher
+        run: ./launcher/build.ps1 build -Release
+      - name: Build the server programs
+        working-directory: prototype/osfr-tools
+        run: |
+          $env:CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER = "$env:LLVM_MINGW_ROOT\bin\x86_64-w64-mingw32-clang.exe"
+          $env:CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_RUSTFLAGS = '-C target-feature=+crt-static'
+          cargo build --release --locked --target $env:TARGET --bin osfr-gateway --bin osfr-login --bin osfr-account
+      - name: Check that the programs need nothing but Windows
+        run: |
+          $windows = 'advapi32 bcrypt bcryptprimitives comctl32 comdlg32 crypt32 dwmapi gdi32 imm32 iphlpapi kernel32 ntdll ole32 oleaut32 opengl32 propsys secur32 setupapi shell32 shlwapi uiautomationcore user32 userenv uxtheme version winhttp winmm ws2_32' -split ' '
+          New-Item -ItemType Directory launcher-windows, server-windows | Out-Null
+          Copy-Item "launcher/target/$env:TARGET/release/osfr-launcher.exe" launcher-windows
+          foreach ($name in 'osfr-gateway', 'osfr-login', 'osfr-account') {
+            $exe = Copy-Item "prototype/osfr-tools/target/$env:TARGET/release/$name.exe" server-windows -PassThru
+            if ($exe.VersionInfo.ProductVersion -ne $env:OSFR_RELEASE_VERSION) { throw "$name.exe has no matching version resource" }
+          }
+          foreach ($exe in Get-ChildItem launcher-windows, server-windows) {
+            $imports = & "$env:LLVM_MINGW_ROOT\bin\llvm-objdump.exe" -p $exe.FullName |
+              Select-String 'DLL Name: (.+)\.dll' | ForEach-Object { $_.Matches[0].Groups[1].Value.Trim().ToLower() }
+            if ($LASTEXITCODE -or -not $imports) { throw "could not read what $($exe.Name) imports" }
+            $missing = $imports | Where-Object { $_ -notlike 'api-ms-win-*' -and $_ -notin $windows }
+            if ($missing) { throw "$($exe.Name) needs DLLs that Windows does not have: $missing" }
+            "$((Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower())  $($exe.Name)"
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: launcher-windows
+          path: launcher-windows/osfr-launcher.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: server-windows
+          path: server-windows/*.exe
+          if-no-files-found: error
+
+  # Attesting is a job of its own, so that no build script ever runs beside an identity token.
+  attest-programs:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '{launcher,server}-windows'
+          path: programs
+          merge-multiple: true
+      # GitHub keeps attestations for public repositories only.
+      - if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: programs/*
+
+  package-windows:
+    needs: [check, build, attest-programs]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/package-windows.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+
+  package-linux:
+    needs: [check, build, attest-programs]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/package-linux.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+
+  package-macos:
+    needs: [check, build, attest-programs]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/package-macos.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+
+  attest-packages:
+    needs: [package-windows, package-linux, package-macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: package-{windows,linux,macos}
+          path: packages
+          merge-multiple: true
+      - if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            packages/**/*.exe
+            packages/**/*.msi
+            packages/**/*.AppImage
+            packages/**/*.deb
+            packages/**/*.tar.gz
+            packages/**/*.dmg
+
+  draft:
+    needs: [check, attest-programs, attest-packages]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      TAG: v${{ needs.check.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: artifacts
+      - name: Make the draft release
+        run: |
+          shopt -s globstar nullglob
+          # Exactly the files docs/Distribution.md lists, each from the artifact that owns it.
+          mkdir assets
+          for wanted in \
+            launcher-windows/osfr-launcher.exe \
+            server-windows/{osfr-gateway,osfr-login,osfr-account}.exe \
+            package-windows/{FreeRealmsRevival-Setup-x64.exe,FreeRealmsRevival-x64.msi} \
+            package-linux/{FreeRealmsRevival-x86_64.AppImage,free-realms-revival_amd64.deb,free-realms-server-linux-x86_64.tar.gz} \
+            package-macos/FreeRealmsRevival.dmg
+          do
+            found=(artifacts/"${wanted%%/*}"/**/"${wanted##*/}")
+            if [ "${#found[@]}" -ne 1 ]; then
+              echo "::error::artifact ${wanted%%/*} holds ${#found[@]} files named ${wanted##*/}, not one"
+              exit 1
+            fi
+            cp "${found[0]}" assets/
+          done
+          (cd assets && sha256sum -- *)
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::error::$TAG exists. If it is an old draft, remove it (gh release delete $TAG) and run this again."
+            exit 1
+          fi
+          cat > notes.md <<'NOTES'
+          Free Realms Revival is an unofficial fan project. It is not made or endorsed by Daybreak Game Company.
+
+          ## New
+          - Write what changed here before publishing. The first line shows on the launcher's Play page.
+          NOTES
+          gh release create "$TAG" assets/* --draft --target "$GITHUB_SHA" \
+            --title "Free Realms Revival $TAG" --notes-file notes.md
+          echo "Draft $TAG is ready. Sign and publish it with packaging/sign_release.py (packaging/README.md)." >> "$GITHUB_STEP_SUMMARY"
