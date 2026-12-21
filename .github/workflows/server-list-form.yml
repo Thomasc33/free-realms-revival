@@ -1,0 +1,97 @@
+# Turns the "Add my server" form into a pull request, which a person then reads and merges.
+#
+# Everything in the issue is hostile input. It is read only by scripts/servers.py, from the event file:
+# no step puts issue text into a command, an expression or a message. The one thing we believe is who
+# wrote the issue, because GitHub says so. The job that talks to the stranger's server cannot write anything;
+# the job that can write never talks to it.
+name: Server list form
+
+on:
+  issues:
+    types: [opened, edited]
+
+permissions: {}
+
+concurrency:
+  group: server-list-form-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    if: startsWith(github.event.issue.title, '[Server]') && github.event.issue.state == 'open'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      slug: ${{ steps.form.outputs.slug }}
+      refused: ${{ steps.form.outputs.refused }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            servers
+      - name: Check the form and ask the server for its proof
+        id: form
+        run: python3 -I scripts/servers.py form --probe
+        continue-on-error: true
+
+  propose:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ISSUE: ${{ github.event.issue.number }}
+      BASE: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Say what to fix
+        if: needs.check.outputs.slug == ''
+        env:
+          REFUSED: ${{ needs.check.outputs.refused || 'The check itself failed. A maintainer will have a look.' }}
+        run: |
+          printf 'This cannot go on the list yet:\n\n%s\n\nEdit your form above and it is checked again. Help: servers/README.md\n' "$REFUSED" > "$RUNNER_TEMP/reply.md"
+          gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/reply.md"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.check.outputs.slug != ''
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Write the entry
+        id: form
+        if: needs.check.outputs.slug != ''
+        run: python3 -I scripts/servers.py form
+      - name: Open or update the pull request
+        if: needs.check.outputs.slug != ''
+        env:
+          SLUG: ${{ steps.form.outputs.slug }}
+          ACTION: ${{ steps.form.outputs.action }}
+        run: |
+          branch="server-list/issue-$ISSUE"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch --create "$branch"
+          git add --all servers
+          git commit --message "$ACTION $SLUG on the server list" --message "From issue #$ISSUE."
+          gh auth setup-git
+          git push --force origin "$branch"
+          if [ -z "$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" ]; then
+            cat > "$RUNNER_TEMP/body.md" <<END
+          Closes #$ISSUE. Made from the form in that issue; the owner is the issue's author.
+
+          The rules passed, and a server that is added or changed proved its identity a moment ago. Before you merge:
+
+          - [ ] the name, description and website are fit for children, and imitate nobody
+          - [ ] only one file under \`servers/\` changes
+          - [ ] this is still what you read: editing the issue updates this pull request
+          END
+            gh pr create --head "$branch" --base "$BASE" --title "$ACTION $SLUG on the server list" --body-file "$RUNNER_TEMP/body.md"
+          fi

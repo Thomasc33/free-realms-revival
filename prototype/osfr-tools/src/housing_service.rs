@@ -533,9 +533,9 @@ pub enum Request {
 }
 
 impl Request {
-    /// The decorate requests (127/1, 2, 3, 4 and 6). A refusal of one is answered with the
-    /// client's own 127/53 reason; other housing refusals stay a chat line.
-    pub fn answers_with_denial(&self) -> bool {
+    /// The decorate requests (127/1, 2, 3, 4 and 6). A refusal of one is shown on screen, where
+    /// the player is looking; other housing refusals stay a chat line.
+    pub fn is_decorate(&self) -> bool {
         matches!(
             self,
             Self::PlaceFixtureRequest { .. }
@@ -695,6 +695,9 @@ pub struct OwnedInstance {
 pub trait FurnitureStock {
     fn instances(&self) -> Vec<OwnedInstance>;
     fn consume(&mut self, instance_id: u32, quantity: u32) -> Result<(), ServiceError>;
+    /// Take one unit off a stack to stand as a fixture under its own id `unit`, from
+    /// `first_free_instance_id` up; the counter moves past it, so no later grant hands it out.
+    fn split_unit(&mut self, instance_id: u32, unit: u32) -> Result<(), ServiceError>;
     fn return_instance(&mut self, definition_id: i32, tint_id: i32) -> Result<(), ServiceError>;
     /// Apply all returns atomically. Implementations stage their own clone before committing.
     fn return_instances(&mut self, items: &[(i32, i32)]) -> Result<(), ServiceError>;
@@ -725,6 +728,23 @@ impl FurnitureStock for Inventory {
                 operation: StockOperation::Consume,
                 instance_id,
             })?;
+        Ok(())
+    }
+
+    fn split_unit(&mut self, instance_id: u32, unit: u32) -> Result<(), ServiceError> {
+        let refused = || ServiceError::StockRejected {
+            operation: StockOperation::Consume,
+            instance_id,
+        };
+        if unit < FurnitureStock::first_free_instance_id(self)? {
+            return Err(refused());
+        }
+        let mut staged = self.clone();
+        FurnitureStock::consume(&mut staged, instance_id, 1)?;
+        let mut state = staged.state().clone();
+        state.next_instance_id = Some(i64::from(unit) + 1);
+        staged.adopt_state(state).map_err(|_| refused())?;
+        *self = staged;
         Ok(())
     }
 
@@ -810,8 +830,8 @@ fn return_refused() -> ServiceError {
 
 fn owned_instance(item: &InventoryItem) -> Option<OwnedInstance> {
     let instance_id = u32::try_from(item.id).ok()?;
-    // Require a visible bag unit. Keep the total count: a partially banked
-    // stack still shares one instance ID and cannot back a placed fixture.
+    // Require a visible bag unit. Keep the total count: a stack (partially banked or not)
+    // shares one instance ID, so `place` splits the unit it stands (`split_unit`).
     if item.spendable() <= item.consumed_count
         || item.tint < 0
         || creative::is_reserved_id(instance_id)
@@ -852,11 +872,6 @@ pub enum ServiceError {
     /// The live inventory does not hold that instance.
     UnknownInstance {
         instance_id: u32,
-    },
-    /// A furniture stack of more than one unit cannot back one placed fixture.
-    StackedInstanceUnsupported {
-        instance_id: u32,
-        count: u32,
     },
     /// No fixture-configuration row covers the definition id looked up.
     FixtureDefinitionUnknown {
@@ -968,7 +983,6 @@ impl ServiceError {
                 | HousingError::NonUnitFacing,
             ) => "That placement is not valid.",
             Self::UnknownInstance { .. } => "That item is not in this character's inventory.",
-            Self::StackedInstanceUnsupported { .. } => "That item cannot be placed from a stack.",
             Self::UnresolvedSelection { .. } => "That fixture selection is no longer available.",
             Self::FixtureDefinitionUnknown { .. }
             | Self::FixtureDefinitionAmbiguous { .. }
@@ -988,12 +1002,15 @@ impl ServiceError {
         text.to_string()
     }
 
-    /// The recovered `127/53` reply for a denied request. The client reader `FUN_00ab3030` reads
-    /// exactly one length-prefixed string and falls back to `HousingMaxFixtures` when it is empty,
-    /// so a denial always carries a reason.
-    pub fn denial_reply(&self) -> HousingReply {
-        HousingReply::PlacementDenied(PlacementDenied {
-            message: self.denial_message(),
+    /// The recovered `127/53` reply, only for a full lot. The client's handler (`0x00ab9860`)
+    /// reads one length-prefixed string, but the real client (2026-12-21) showed its own "Max
+    /// housing fixture count reached." for a 127/53 that carried another reason, so any other
+    /// refusal must not send it.
+    pub fn denial_reply(&self) -> Option<HousingReply> {
+        matches!(self, Self::Housing(HousingError::FixtureLimitReached)).then(|| {
+            HousingReply::PlacementDenied(PlacementDenied {
+                message: self.denial_message(),
+            })
         })
     }
 }
@@ -1852,7 +1869,7 @@ impl HousingService {
     }
 
     /// (R) Bind one placement selection dword to a real furniture instance the actor owns. The
-    /// instance must exist in live inventory with a single unit and a configured fixture row.
+    /// instance must exist in live inventory and have a configured fixture row.
     pub fn offer(
         &mut self,
         actor_guid: u64,
@@ -1881,12 +1898,6 @@ impl HousingService {
             .ok_or(ServiceError::UnknownInstance {
                 instance_id: item_instance_id,
             })?;
-        if instance.count != 1 {
-            return Err(ServiceError::StackedInstanceUnsupported {
-                instance_id: item_instance_id,
-                count: instance.count,
-            });
-        }
         self.config
             .row_for_item_definition(instance.definition_id)?;
         self.selections
@@ -2273,8 +2284,10 @@ impl HousingService {
         self.housing.can_enter(actor_guid, house_guid)?;
         self.require_edit_mode(actor_guid)?;
         // A catalog selector places a fresh creative piece (tint 0, its own placed id); anything
-        // else is a real instance of the bag.
+        // else is a real instance of the bag. A stack shares one instance id, and a fixture needs
+        // its own, so one unit is split off under the next id the bag would hand out.
         let catalog = self.catalog_item(item_instance_id);
+        let mut split = false;
         let (definition_id, tint_id, instance_id) = match catalog {
             Some(item) => {
                 let placed = creative::next_placed_id(&self.housing.snapshot_lots())
@@ -2289,13 +2302,21 @@ impl HousingService {
                     .ok_or(ServiceError::UnknownInstance {
                         instance_id: item_instance_id,
                     })?;
-                if instance.count != 1 {
-                    return Err(ServiceError::StackedInstanceUnsupported {
-                        instance_id: item_instance_id,
-                        count: instance.count,
-                    });
-                }
-                (instance.definition_id, instance.tint_id, item_instance_id)
+                split = instance.count > 1;
+                let unit = if split {
+                    // Above every id a lot holds too: an old save's counter may be behind them.
+                    let lots = self.housing.snapshot_lots();
+                    let held = lots.iter().flat_map(|lot| &lot.fixtures);
+                    let held = held
+                        .map(|fixture| fixture.item_instance_id)
+                        .filter(|&id| !creative::is_reserved_id(id));
+                    stock
+                        .first_free_instance_id()?
+                        .max(held.max().unwrap_or(0) + 1)
+                } else {
+                    item_instance_id
+                };
+                (instance.definition_id, instance.tint_id, unit)
             }
         };
         let row = self.config.row_for_item_definition(definition_id)?;
@@ -2307,7 +2328,9 @@ impl HousingService {
         // the live inventory untouched, because the staged clone is dropped.
         let mut staged = self.housing.clone();
         let mut ledger = self.derive_ledger(&lot, stock);
-        if catalog.is_some() && !ledger.seed(fixture_definition_id, tint_id, [instance_id]) {
+        if (split || catalog.is_some())
+            && !ledger.seed(fixture_definition_id, tint_id, [instance_id])
+        {
             return Err(HousingError::InvalidPlacement.into());
         }
         let outcome = staged.place_fixture(
@@ -2329,7 +2352,9 @@ impl HousingService {
         // every housing check passed. `Inventory::consume` is internally atomic, so a refusal here
         // drops the staged lot and leaves both sides exactly as they were. A creative piece
         // consumes nothing.
-        if catalog.is_none() {
+        if split {
+            stock.split_unit(item_instance_id, instance_id)?;
+        } else if catalog.is_none() {
             stock.consume(item_instance_id, 1)?;
         }
         self.housing = staged;
@@ -2674,7 +2699,7 @@ impl HousingService {
 
     /// Resolve the 127/1 selector. The decorate bar sends the inventory item guid (module note),
     /// so an unbound id is bound to itself through `offer`, which accepts only an owned
-    /// single-unit item with a fixture row on the actor's own editable lot. A stale binding is
+    /// item with a fixture row on the actor's own editable lot. A stale binding is
     /// re-checked below; anything else fails closed. A new binding replaces the actor's others:
     /// the client holds one cursor item, and a place/pickup loop must not grow the map (pickup
     /// returns the unit under a fresh id).
@@ -2703,7 +2728,6 @@ impl HousingService {
                     .instances()
                     .into_iter()
                     .find(|instance| instance.instance_id == instance_id)
-                    .filter(|instance| instance.count == 1)
                     .ok_or(ServiceError::UnknownInstance { instance_id })?
                     .definition_id
             }

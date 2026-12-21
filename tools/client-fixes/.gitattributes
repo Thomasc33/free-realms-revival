@@ -1,0 +1,3 @@
+# The launcher embeds these two and checks their exact bytes.
+LoadingScreen.xml text eol=lf
+revival.luac binary

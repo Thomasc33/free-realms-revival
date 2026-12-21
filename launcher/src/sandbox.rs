@@ -653,16 +653,15 @@ mod tests {
         let mut login = crate::LocalLoginStub;
         let plan = crate::LaunchPlan::build(&client, &server, None, size, &mut login).unwrap();
         plan.apply().unwrap();
-        let (mut game, _assets) = plan.launch(crate::Protection::Required).unwrap();
-        // SAFETY: a live process handle.
-        let id = unsafe { GetProcessId(game.process.as_raw_handle()) };
-        fs::write(client.with_file_name("pid"), id.to_string()).unwrap();
+        let (mut game, _assets) = plan.launch(crate::Protection::Required, Box::new(login)).unwrap();
         let seconds = std::env::var("OSFR_SECONDS").map_or(60, |s| s.parse().unwrap());
         for _ in 0..seconds {
             std::thread::sleep(std::time::Duration::from_secs(1));
-            if let Some(code) = game.try_wait().unwrap() {
-                panic!("the client stopped: {code:#x}");
+            // The id changes when a start-up crash made the launcher start it again.
+            if let Some(ending) = game.try_wait().unwrap() {
+                panic!("the client stopped: {ending:?}");
             }
+            fs::write(client.with_file_name("pid"), game.id().to_string()).unwrap();
             if client.with_file_name("stop").exists() {
                 break;
             }

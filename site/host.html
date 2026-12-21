@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Host a server | Free Realms Revival (unofficial fan project)</title>
+  <meta name="description" content="How to host Free Realms Revival for your friends, which way is safest, and what the risks are.">
+  <meta name="theme-color" content="#102a3d">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Free Realms Revival">
+  <meta property="og:title" content="Host a server | Free Realms Revival (unofficial fan project)">
+  <meta property="og:description" content="How to host Free Realms Revival for your friends, which way is safest, and what the risks are.">
+  <meta property="og:url" content="https://thomasc33.github.io/free-realms-revival/host.html">
+  <meta property="og:image" content="https://thomasc33.github.io/free-realms-revival/assets/img/social.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Free Realms Revival, an unofficial fan project. A drawn landscape with round green trees and a small white castle.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/img/favicon.png" type="image/png" sizes="48x48">
+  <link rel="apple-touch-icon" href="assets/img/touch-icon.png">
+  <link rel="preload" href="assets/fonts/LilitaOne-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the page</a>
+  <header class="wrap bar">
+    <img class="vine left" src="assets/img/vine.svg" alt="" width="160" height="40">
+    <img class="vine right" src="assets/img/vine.svg" alt="" width="160" height="40">
+    <a class="brand" href="./"><img src="assets/img/wordmark.svg" alt="Free Realms Revival" width="144" height="48"></a>
+    <nav aria-label="Main">
+      <ul>
+        <li><a class="tab" href="./">Home</a></li>
+        <li><a class="tab" href="download.html">Download</a></li>
+        <li><a class="tab" href="servers.html">Servers</a></li>
+        <li><a class="tab" href="host.html" aria-current="page">Host</a></li>
+        <li><a class="tab" href="safety.html">Stay safe</a></li>
+      </ul>
+    </nav>
+  </header>
+  <p class="unofficial"><strong>Unofficial fan project.</strong> Not affiliated with Daybreak Game Company or Sony.</p>
+  <main id="main" class="wrap">
+    <section class="panel">
+      <h1>Host a server</h1>
+      <p class="lead">Your computer can be the world your friends play in. The launcher does the hard part.</p>
+      <p>Hosting for a few friends is the best way to start. It is safer than opening your server to everyone.</p>
+    </section>
+
+    <section class="panel">
+      <h2>For friends (best choice)</h2>
+      <h3>In the same home</h3>
+      <ol>
+        <li>Open the launcher and go to the <strong>Host</strong> tab.</li>
+        <li>Pick <strong>Friends nearby</strong> and press <strong>Host &amp; Play</strong>.</li>
+        <li>If Windows asks, allow it for <strong>private networks</strong> only.</li>
+        <li>Press <strong>Copy join details</strong> and send them to your friends.</li>
+      </ol>
+      <p>The world is open while your game is open.</p>
+      <h3>In different homes</h3>
+      <p>Use <a href="https://tailscale.com/download" rel="noopener noreferrer">Tailscale</a>. It makes a private, scrambled connection between your computers. Strangers cannot find it, and you do not change anything on your router.</p>
+      <ol>
+        <li>You and your friends each install Tailscale and sign in.</li>
+        <li>Share your computer with your friends in Tailscale, or invite them to your network.</li>
+        <li>Then do the four steps above. The launcher uses your Tailscale address by itself.</li>
+      </ol>
+      <p>Tailscale is made by another company. A grown-up should set it up.</p>
+    </section>
+
+    <section class="panel">
+      <h2>For the whole internet</h2>
+      <div class="card warning">
+        <h3>Know the risks first</h3>
+        <ul>
+          <li>Everyone who joins can see your home internet address. It shows roughly where you live.</li>
+          <li>Strangers and bots will knock on the ports you open, day and night.</li>
+          <li>Someone can flood your connection and knock your whole home offline.</li>
+          <li>The game is old. What it sends is not scrambled, so chat can be read on the way.</li>
+          <li>This server is new, and it will have bugs. A bug could let someone in.</li>
+          <li>You are the one who has to deal with rude or harmful players.</li>
+        </ul>
+        <p>If this server is for friends, please use Tailscale instead.</p>
+      </div>
+      <h3>If you still want to</h3>
+      <p>Use a rented server or a spare computer, not the one with your photos and passwords. In the launcher, pick <strong>Internet</strong> on the Host tab. Open only these ports:</p>
+      <table>
+        <thead><tr><th scope="col">Kind</th><th scope="col">Port</th><th scope="col">Used for</th></tr></thead>
+        <tbody>
+          <tr><td>UDP</td><td>20041</td><td>The game</td></tr>
+          <tr><td>UDP</td><td>20042</td><td>Login</td></tr>
+          <tr><td>TCP</td><td>20041</td><td>Character pictures</td></tr>
+          <tr><td>TCP</td><td>20043</td><td>Login with keys</td></tr>
+        </tbody>
+      </table>
+      <p>Open nothing else. The launcher may also name TCP 17782. That is for the card game, which cannot be played yet, so leave it closed.</p>
+      <p>Close the ports again when you stop hosting.</p>
+    </section>
+
+    <div class="columns">
+      <section class="panel">
+        <h2>Good habits for hosts</h2>
+        <ul>
+          <li>Update as soon as a new version is out.</li>
+          <li>To let in only people you know, write their player names in <code>server/state/whitelist.txt</code>, one on each line.</li>
+          <li>Your own account is the admin. Do not give that power to people you do not know well.</li>
+          <li>Never send anyone your <code>server/state</code> folder, or any file that ends in <code>.key</code> or <code>.pem</code>.</li>
+          <li>Keep a copy of your world somewhere safe.</li>
+        </ul>
+      </section>
+      <section class="panel">
+        <h2>Get on the server list</h2>
+        <p>The list is for servers that are open to everyone. A Tailscale server for friends does not belong there.</p>
+        <ol>
+          <li>Host on the internet and check that someone outside your home can join.</li>
+          <li>Press <strong>Copy join details</strong>. You need the address and the server identity.</li>
+          <li><a href="https://github.com/Thomasc33/free-realms-revival/issues/new?template=add-server.yml">Fill in the form on GitHub</a>.</li>
+        </ol>
+        <p>Your address and your GitHub name will be public. Copies can stay on the internet even after you ask us to remove them.</p>
+      </section>
+    </div>
+  </main>
+  <footer>
+    <div class="wrap">
+      <ul class="links">
+        <li><a href="https://github.com/Thomasc33/free-realms-revival">Code on GitHub</a></li>
+        <li><a href="https://github.com/Thomasc33/free-realms-revival/issues">Report a problem</a></li>
+        <li><a href="https://github.com/Thomasc33/free-realms-revival/blob/main/SECURITY.md">Security</a></li>
+        <li><a href="https://github.com/Thomasc33/free-realms-revival/blob/main/LICENSE">License (AGPL 3.0)</a></li>
+        <li><a href="assets/fonts/LilitaOne-OFL.txt">Font license</a></li>
+      </ul>
+      <p>Free Realms Revival is an unofficial fan project, not affiliated with Daybreak Game Company or Sony. Free Realms belongs to its owners. The pictures on this site are our own drawings, not game art.</p>
+      <p>This site has no ads, cookies or trackers.</p>
+    </div>
+  </footer>
+</body>
+</html>

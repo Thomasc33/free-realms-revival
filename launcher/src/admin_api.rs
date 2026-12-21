@@ -305,21 +305,34 @@ mod tests {
         let audit = session.get("/audit?action=announce").unwrap();
         assert_eq!(audit["total"], 1);
         assert_eq!(audit["rows"][0]["staff"]["account_id"], id);
+        // What the Cheats page uses. Nobody is in this world, so a cheat is refused and gives nothing.
+        let choices = session.get("/command").unwrap();
+        for list in ["places", "battles", "events"] {
+            assert!(!choices[list].as_array().unwrap().is_empty(), "{list}");
+        }
+        let refused = session.post("/command", &json!({"text": "coins 5"})).unwrap_err();
+        assert!(refused.contains("409") && refused.contains("Enter the world"), "{refused}");
+        assert!(session.post("/command", &json!({"text": "coins 5\ncoins 5"})).unwrap_err().contains("400"));
+        for filter in ["", "&type=2", "&category=101"] {
+            let items = session.get(&format!("/items?page=1&q=&browse=1{filter}")).unwrap();
+            assert!(!items["rows"].as_array().unwrap().is_empty(), "{filter}");
+        }
         assert_eq!(session.post("/logout", &json!({})).unwrap()["ok"], true);
         assert!(session.get("/status").unwrap_err().contains("401"));
         // Exercise the panel's real background login and roster decoder as well as the wire client.
         let mut panel = super::super::admin::Panel::default();
         let ctx = eframe::egui::Context::default();
         super::super::theme::set_fonts(&ctx, None);
-        panel.connect(addr);
+        // Opening the page connects by itself, then loads what the Cheats page offers.
         let until = Instant::now() + Duration::from_secs(5);
-        while !panel.ready() && Instant::now() < until {
+        while !(panel.ready() && panel.cheats_ready()) && Instant::now() < until {
             let _ = ctx.run(Default::default(), |ctx| {
                 eframe::egui::CentralPanel::default().show(ctx, |ui| panel.show(ui, Some(addr)));
             });
             std::thread::sleep(Duration::from_millis(20));
         }
         assert!(panel.ready(), "the staff roster did not load");
+        assert!(panel.cheats_ready(), "the cheats did not load");
         drop(child);
         fs::remove_dir_all(scratch).unwrap();
     }

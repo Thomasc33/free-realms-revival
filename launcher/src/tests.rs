@@ -321,7 +321,7 @@ fn settings_a_realm_ruined_do_not_stop_the_next_launch() {
         let plan = plan.unwrap();
         let options = plan.changes.iter().find(|c| c.relative == "UserOptions.ini");
         let text = String::from_utf8(options.unwrap().contents.clone()).unwrap();
-        assert!(text.contains("WindowedWidth=1024\n"), "{text}");
+        assert!(text.contains(&format!("WindowedWidth={}\n", size.width)), "{text}");
     }
 }
 

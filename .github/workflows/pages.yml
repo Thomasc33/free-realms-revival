@@ -1,0 +1,63 @@
+name: Website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'servers/**'
+      - 'scripts/servers.py'
+      - '.github/workflows/pages.yml'
+  schedule:
+    - cron: '17 */3 * * *' # refresh the server list
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            site
+            servers
+            scripts
+      - name: Copy the pages
+        run: cp -r site _site
+      - name: Build the server list
+        run: |
+          if [ -f scripts/servers.py ]; then
+            python scripts/servers.py build --out _site/servers.json
+          else
+            echo '::warning::scripts/servers.py is missing, publishing an empty server list'
+            printf '{"version": 1, "generated": "%s", "servers": []}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > _site/servers.json
+          fi
+          python -m json.tool _site/servers.json > /dev/null
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -306,7 +306,7 @@ fn rescue_reward_adopts_the_cactoid_pet_pal_and_leaves_the_housing_toy() {
     // Quest rewards put items in the bag; the next pet tick redeems adoption items.
     inventory.grant(0, 911_218, 1).unwrap();
     inventory.grant(0, 910_228, 1).unwrap();
-    let replies = service.adopt_bag_items(&mut inventory, 20);
+    let replies = service.reconcile_inventory(&mut inventory, 20).private;
     let records = list(replies.last().expect("updated pet roster"));
     assert_eq!(records.len(), 1);
     let pet = &records[0];

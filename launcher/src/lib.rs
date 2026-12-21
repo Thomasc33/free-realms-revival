@@ -4,6 +4,7 @@ pub mod assets;
 pub mod card_art;
 pub mod auth;
 pub mod character_select;
+pub mod client_fixes;
 pub mod client_text;
 pub mod directory;
 pub mod fill;
@@ -12,7 +13,7 @@ pub mod gm_tools;
 pub mod local;
 pub mod patch;
 pub mod release;
-#[cfg(windows)]
+mod game;
 mod sandbox;
 mod welcome;
 
@@ -51,9 +52,10 @@ use std::{
     io::{self, Read, Write},
     net::{IpAddr, Ipv6Addr, SocketAddr},
     path::{Path, PathBuf},
-    process::Command,
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Instant, SystemTime, UNIX_EPOCH},
 };
+
+pub use game::{Ending, Game, Protection, UNPROTECTED};
 
 pub type Result<T> = std::result::Result<T, String>;
 const LOCALE: [&str; 2] = ["en_us_data.dat", "en_us_data.dir"];
@@ -87,8 +89,9 @@ pub fn directx_missing(client: &Path) -> bool {
 const CONFIG_LIMIT: u64 = 1024 * 1024;
 const LOCALE_LIMIT: u64 = 64 * 1024 * 1024;
 
-/// (R) Launcher preferences; preserve the Python launcher's windowed defaults.
-#[derive(Clone, Copy)]
+/// (R) Launcher preferences. The default is a size that shows the whole shop; a first start fits it
+/// to the screen ([`LaunchSettings::for_screen`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LaunchSettings {
     pub width: u32,
     pub height: u32,
@@ -97,13 +100,28 @@ pub struct LaunchSettings {
 impl Default for LaunchSettings {
     fn default() -> Self {
         Self {
-            width: 1024,
-            height: 768,
+            width: 1280,
+            height: 800,
         }
     }
 }
 
 impl LaunchSettings {
+    /// The default before 0.4.0. The shop's close button is off screen at this size.
+    pub const OLD_DEFAULT: Self = Self {
+        width: 1024,
+        height: 768,
+    };
+
+    /// The largest window up to 1600 x 1000 that leaves room for its frame and the taskbar.
+    /// `width` and `height` are the screen's in scaled pixels, as Windows gives the game.
+    pub fn for_screen(width: f32, height: f32) -> Self {
+        Self {
+            width: (width - 16.0).clamp(640.0, 1600.0) as u32,
+            height: (height - 88.0).clamp(480.0, 1000.0) as u32,
+        }
+    }
+
     pub fn validate(self) -> Result<()> {
         // (R) Bound accidental/pathological local settings, not recovered game limits.
         if !(640..=3840).contains(&self.width) || !(480..=2160).contains(&self.height) {
@@ -493,6 +511,9 @@ pub struct LaunchPlan {
     root: PathBuf,
     changes: Vec<Change>,
     arguments: Vec<String>,
+    endpoint: String,
+    /// When `arguments`' session token was issued.
+    issued: Instant,
     backup: PathBuf,
     /// None for the community host's client, which reads its assets locally.
     assets: Option<assets::Responder>,
@@ -625,6 +646,7 @@ impl LaunchPlan {
             .map_err(|_| "System clock precedes the Unix epoch.")?
             .as_nanos();
         let backup = parent.join(format!("w86-{stamp}-{}", std::process::id()));
+        let issued = Instant::now();
         let arguments = launch_arguments(
             &text_or(&root, "FreeRealms.bat", DEFAULT_BATCH)?,
             endpoint,
@@ -634,6 +656,8 @@ impl LaunchPlan {
             root,
             changes,
             arguments,
+            endpoint: endpoint.to_owned(),
+            issued,
             backup,
             assets,
         })
@@ -745,76 +769,22 @@ impl LaunchPlan {
     }
 
     /// Explicitly called only from Play. Tests and screenshot mode never call it.
-    /// Keep the returned responder as long as the client runs: it serves its assets.
-    pub fn launch(self, protection: Protection) -> Result<(Game, Option<assets::Responder>)> {
-        #[cfg(not(windows))]
-        {
-            let _ = protection;
-            Err("Launching Free Realms requires Windows.".into())
-        }
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            let executable = regular(&self.root, "FreeRealms.exe")?;
-            if protection != Protection::Off {
-                match sandbox::start(&self.root, &self.arguments, &self.root.join(".sandbox")) {
-                    Ok((process, job)) => {
-                        let game = Game { process, _job: Some(job) };
-                        return Ok((game, self.assets));
-                    }
-                    Err(error) if protection == Protection::Required => {
-                        return Err(format!("{UNPROTECTED} ({error})"));
-                    }
-                    Err(error) => log::warn!("sandbox: {error}; this PC's own realm starts without"),
-                }
-            }
-            Command::new(executable).args(&self.arguments).current_dir(&self.root)
-                .creation_flags(0x08000000) // CREATE_NO_WINDOW; no shell/batch execution.
-                .spawn().map(|child| (Game { process: child.into(), _job: None }, self.assets)).map_err(|_| "Could not start the supplied client. Prepared files and backups were preserved.".into())
-        }
-    }
-}
-
-/// How [`LaunchPlan::launch`] treats the sandbox (`sandbox.rs`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Protection {
-    /// A stranger's realm: no sandbox, no game. The error starts with [`UNPROTECTED`].
-    Required,
-    /// A realm on this PC: play without one if it cannot be set up.
-    Preferred,
-    /// The player chose to do without.
-    Off,
-}
-
-/// Starts the error of a launch refused because the sandbox could not be set up, so the launcher
-/// can ask the player instead.
-pub const UNPROTECTED: &str = "Your PC could not put the game in its protective sandbox.";
-
-/// The running game. Dropping a sandboxed one ends it.
-pub struct Game {
-    #[cfg(windows)]
-    process: std::os::windows::io::OwnedHandle,
-    #[cfg(windows)]
-    _job: Option<std::os::windows::io::OwnedHandle>,
-}
-
-impl Game {
-    /// The exit code once the game has closed.
-    #[cfg(windows)]
-    pub fn try_wait(&mut self) -> io::Result<Option<u32>> {
-        use std::os::windows::io::AsRawHandle;
-        use windows_sys::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject};
-        let (process, mut code) = (self.process.as_raw_handle(), 0);
-        // SAFETY: a live process handle this value owns, and a local for the answer.
-        match unsafe { WaitForSingleObject(process, 0) } {
-            0x102 => Ok(None), // WAIT_TIMEOUT
-            0 if unsafe { GetExitCodeProcess(process, &mut code) } != 0 => Ok(Some(code)),
-            _ => Err(io::Error::last_os_error()),
-        }
-    }
-    #[cfg(not(windows))]
-    pub fn try_wait(&mut self) -> io::Result<Option<u32>> {
-        Ok(None)
+    /// Keep the returned responder as long as the client runs: it serves its assets. `login` gives
+    /// a fresh session if the client crashes as it starts and must be started again.
+    pub fn launch(
+        self,
+        protection: Protection,
+        login: Box<dyn LoginProvider + Send>,
+    ) -> Result<(Game, Option<assets::Responder>)> {
+        let game = Game::start(game::Start {
+            root: self.root,
+            arguments: self.arguments,
+            protection,
+            endpoint: self.endpoint,
+            login,
+            issued: self.issued,
+        })?;
+        Ok((game, self.assets))
     }
 }
 

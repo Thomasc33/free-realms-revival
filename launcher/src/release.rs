@@ -8,14 +8,15 @@
 //! Inside `server/`: files named by the manifest are managed. `state/` is never touched (a
 //! manifest naming it is refused). `keys/` and `*.key` files are created when missing and never
 //! overwritten. Hidden names (manifest paths cannot start with a dot) hold launcher state:
-//! `.osfr-release.json` (the installed manifest, written last), `.update-stage/` (verified
-//! downloads), `.update-old/` (files the swap moved aside) and `.update-journal` (a swap in
+//! `.osfr-release.json` (the installed manifest, written last), `.osfr-release.json.sig` (its
+//! signature, which tells our own releases from upstream's in the same folder), `.update-stage/`
+//! (verified downloads), `.update-old/` (files the swap moved aside) and `.update-journal` (a swap in
 //! progress, so a crash can be rolled back).
 use crate::{
     Result, bounded_read, hard_link, io_error, no_link,
     patch::{
         Entry, Limits, MANIFEST_LIMIT, Manifest, Progress, Url, backoff, cancelled, download,
-        fetch_bytes, hash_reader, matches, parse, root, target, valid_path,
+        fetch_bytes, fetch_optional, hash_reader, matches, parse, root, target, valid_path,
     },
 };
 use ed25519_dalek::{Signature, VerifyingKey};
@@ -30,14 +31,40 @@ use std::{
     sync::atomic::AtomicBool,
 };
 
-pub const REPO: &str = "FadedSociety/free-realms-expanded";
+/// This project's repository. One release tag carries both the server and the launcher.
+pub const REPO: &str = "Thomasc33/free-realms-revival";
+/// Where the server files this project does not change are published (see [`Entry::upstream`]).
+const UPSTREAM_REPO: &str = "FadedSociety/free-realms-expanded";
 const MANIFEST_ASSET: &str = "server-manifest.json";
 const SIGNATURE_ASSET: &str = "server-manifest.json.sig";
-/// The public half of the release signing key (Ed25519).
-pub const RELEASE_KEY: [u8; 32] = [
-    0x99, 0x8a, 0x74, 0x68, 0xc4, 0x21, 0xbd, 0xad, 0x44, 0x99, 0x19, 0x72, 0xd3, 0xa0, 0x1a, 0x90,
-    0x61, 0x00, 0xe1, 0xaa, 0x86, 0x3b, 0xb9, 0x08, 0xbf, 0x44, 0x8a, 0x13, 0xfa, 0xcb, 0x37, 0xcd,
-];
+/// The public half of the release signing key (Ed25519), from `release-key.pub`. A malformed file
+/// stops the build.
+pub const RELEASE_KEY: [u8; 32] = parse_key(include_bytes!("../release-key.pub"));
+
+/// 64 hex digits, then nothing but line ends (git may check the file out with CR LF).
+const fn parse_key(text: &[u8]) -> [u8; 32] {
+    const fn digit(c: u8) -> u8 {
+        match c {
+            b'0'..=b'9' => c - b'0',
+            b'a'..=b'f' => c - b'a' + 10,
+            b'A'..=b'F' => c - b'A' + 10,
+            _ => panic!("the release key must be 64 hex digits"),
+        }
+    }
+    assert!(text.len() >= 64, "the release key must be 64 hex digits");
+    let mut key = [0; 32];
+    let mut i = 0;
+    while i < 32 {
+        key[i] = digit(text[2 * i]) << 4 | digit(text[2 * i + 1]);
+        i += 1;
+    }
+    let mut end = 64;
+    while end < text.len() {
+        assert!(matches!(text[end], b'\r' | b'\n'), "the release key must be 64 hex digits");
+        end += 1;
+    }
+    key
+}
 /// Sane caps: GitHub itself refuses release assets over 2 GiB.
 const LIMITS: Limits = Limits {
     files: 5_000,
@@ -46,6 +73,7 @@ const LIMITS: Limits = Limits {
 };
 const API_LIMIT: u64 = 2 * 1024 * 1024;
 const MARKER: &str = ".osfr-release.json";
+const MARKER_SIGNATURE: &str = ".osfr-release.json.sig";
 const STAGE: &str = ".update-stage";
 const OLD: &str = ".update-old";
 const JOURNAL: &str = ".update-journal";
@@ -57,6 +85,8 @@ pub struct ReleaseSource {
     pub api_url: String,
     /// Assets live at `<download_base>/<tag>/<asset>`.
     pub download_base: String,
+    /// The same for entries that name an `upstream` tag. Our signed manifest vouches for the bytes.
+    pub upstream_base: String,
     /// Ed25519 key the manifest signature must verify against.
     pub key: [u8; 32],
 }
@@ -66,6 +96,7 @@ impl Default for ReleaseSource {
         Self {
             api_url: format!("https://api.github.com/repos/{REPO}/releases/latest"),
             download_base: format!("https://github.com/{REPO}/releases/download"),
+            upstream_base: format!("https://github.com/{UPSTREAM_REPO}/releases/download"),
             key: RELEASE_KEY,
         }
     }
@@ -95,6 +126,15 @@ fn valid_name(text: &str, max: usize) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
 }
 
+/// Exactly `vMAJOR.MINOR.PATCH`, the form of every upstream server release.
+fn valid_upstream(tag: &str) -> bool {
+    tag.len() <= 32
+        && tag
+            .strip_prefix('v')
+            .and_then(|v| Version::parse(v).ok())
+            .is_some_and(|v| v.pre.is_empty() && v.build.is_empty())
+}
+
 fn under_state(path: &str) -> bool {
     let lower = path.to_ascii_lowercase();
     lower == "state" || lower.starts_with("state/")
@@ -117,6 +157,9 @@ fn check(manifest: &Manifest, tag: &str) -> Result<()> {
         let named = entry.asset.as_deref().is_some_and(|a| valid_name(a, 100));
         if !named || under_state(&entry.path) {
             return Err("Unsafe asset name or protected path in the server manifest.".into());
+        }
+        if entry.upstream.as_deref().is_some_and(|t| !valid_upstream(t)) {
+            return Err("Unsafe upstream tag in the server manifest.".into());
         }
     }
     Ok(())
@@ -144,17 +187,26 @@ fn attempt<T>(cancel: &AtomicBool, tries: u32, mut run: impl FnMut() -> Result<T
     Err("No attempt was made.".into())
 }
 
-fn latest_tag(api: &Url, cancel: &AtomicBool) -> Result<String> {
+/// The latest-release JSON, or `None` while the repository has no published release (HTTP 404).
+fn latest_release(api: &Url, cancel: &AtomicBool) -> Result<Option<Vec<u8>>> {
+    fetch_optional(api, API_LIMIT, std::time::Duration::from_secs(30), cancel)
+        .map_err(|e| e.replace("The asset host", "GitHub"))
+}
+
+fn latest_tag(api: &Url, cancel: &AtomicBool) -> Result<Option<String>> {
     #[derive(Deserialize)]
     struct Latest {
         tag_name: String,
     }
-    let latest: Latest = serde_json::from_slice(&fetch_bytes(api, API_LIMIT, cancel)?)
+    let Some(json) = latest_release(api, cancel)? else {
+        return Ok(None);
+    };
+    let latest: Latest = serde_json::from_slice(&json)
         .map_err(|_| "Invalid release information from GitHub.")?;
     if !valid_name(&latest.tag_name, 64) {
         return Err("Unsafe release tag from GitHub.".into());
     }
-    Ok(latest.tag_name)
+    Ok(Some(latest.tag_name))
 }
 
 /// The installed manifest, if the marker is a real file holding a valid one.
@@ -162,6 +214,19 @@ fn installed(server: &Path) -> Option<Manifest> {
     let marker = server.join(MARKER);
     no_link(&marker).ok()?.is_file().then_some(())?;
     parse(&bounded_read(&marker, MANIFEST_LIMIT).ok()?, &LIMITS).ok()
+}
+
+/// The tag of the installed release if it is from our own line: the marker still carries a
+/// signature by `key`. An install made by the upstream launcher has none, or a stale one.
+fn installed_ours(server: &Path, key: &[u8; 32]) -> Option<String> {
+    let read = |name: &str, limit| {
+        let path = server.join(name);
+        no_link(&path).ok()?.is_file().then_some(())?;
+        bounded_read(&path, limit).ok()
+    };
+    let raw = read(MARKER, MANIFEST_LIMIT)?;
+    verify(key, &raw, &read(MARKER_SIGNATURE, 64)?).ok()?;
+    parse(&raw, &LIMITS).ok()?.tag
 }
 
 /// `root/relative` if it exists as a real file under real directories; `None` if absent.
@@ -242,7 +307,13 @@ fn recover(server: &Path) -> Result<()> {
 
 /// Move the staged files in and the replaced ones aside, then write the marker last.
 /// Any failure rolls everything back; a crash is rolled back by [`recover`].
-fn swap(server: &Path, changes: &[Change], tag: &str, manifest: &[u8]) -> Result<()> {
+fn swap(
+    server: &Path,
+    changes: &[Change],
+    tag: &str,
+    manifest: &[u8],
+    signature: &[u8],
+) -> Result<()> {
     let (stage, old) = (server.join(STAGE), server.join(OLD));
     let _ = fs::remove_dir_all(&old);
     let lines: Vec<String> = changes
@@ -274,6 +345,10 @@ fn swap(server: &Path, changes: &[Change], tag: &str, manifest: &[u8]) -> Result
         clean(server, true);
         return Err(e);
     }
+    // The marker above committed the swap. Without this file the next check only installs again.
+    if fs::write(&temp, signature).is_ok() {
+        let _ = fs::rename(&temp, server.join(MARKER_SIGNATURE));
+    }
     clean(server, true);
     Ok(())
 }
@@ -281,6 +356,8 @@ fn swap(server: &Path, changes: &[Change], tag: &str, manifest: &[u8]) -> Result
 /// Check GitHub for the latest release and bring `server` up to it. `force` re-verifies every
 /// file even when the installed tag is current (repair). All-or-nothing: files are staged and
 /// verified first, then swapped in; any failure leaves the previous `server/` as it was.
+/// An installed release of ours is never replaced by an older one, whatever GitHub answers: old
+/// releases stay validly signed. Upstream's versions (v0.1.x) are another line and always give way.
 pub fn sync(
     server: &Path,
     source: &ReleaseSource,
@@ -291,7 +368,10 @@ pub fn sync(
     cancelled(cancel)?;
     let api = Url::release(&source.api_url)?;
     let base = source.download_base.trim_end_matches('/');
-    Url::release(&format!("{base}/"))?; // the base must obey the same host rules
+    let upstream = source.upstream_base.trim_end_matches('/');
+    for base in [base, upstream] {
+        Url::release(&format!("{base}/"))?; // the bases must obey the same host rules
+    }
     let mut status = Progress {
         phase: "Checking",
         ..Default::default()
@@ -300,15 +380,29 @@ pub fn sync(
     if server.is_dir() {
         recover(server)?;
     }
-    let tag = attempt(cancel, 1, || latest_tag(&api, cancel))?;
+    let current = |tag| Outcome {
+        tag,
+        installed: false,
+        files_downloaded: 0,
+        bytes_downloaded: 0,
+    };
+    let latest = attempt(cancel, 1, || latest_tag(&api, cancel))?;
     let previous = installed(server);
-    if !force && previous.as_ref().and_then(|m| m.tag.as_deref()) == Some(tag.as_str()) {
-        return Ok(Outcome {
-            tag,
-            installed: false,
-            files_downloaded: 0,
-            bytes_downloaded: 0,
-        });
+    let Some(tag) = latest else {
+        // Nothing to update to is not an error for an installed server.
+        return match previous.and_then(|m| m.tag) {
+            Some(tag) if !force => Ok(current(tag)),
+            _ => Err("This project has not published a server release yet.".into()),
+        };
+    };
+    if let Some(ours) = installed_ours(server, &source.key) {
+        if ours == tag {
+            if !force {
+                return Ok(current(tag));
+            }
+        } else if Version::parse(ours.trim_start_matches('v')).is_ok() && !newer(&tag, &ours) {
+            return Err(format!("GitHub offered {tag}, which is not newer than {ours}."));
+        }
     }
     status.phase = "Update available";
     progress(&status);
@@ -356,7 +450,11 @@ pub fn sync(
         status.phase = "Verifying";
         progress(&status);
         if !matches(&target(&staging, &entry.path)?, entry, cancel)? {
-            let url = asset_url(entry.asset.as_deref().unwrap_or_default())?;
+            let asset = entry.asset.as_deref().unwrap_or_default();
+            let url = match &entry.upstream {
+                Some(tag) => Url::release(&format!("{upstream}/{tag}/{asset}"))?,
+                None => asset_url(asset)?,
+            };
             status.phase = "Downloading";
             attempt(cancel, 3, || {
                 download(
@@ -410,7 +508,7 @@ pub fn sync(
     status.phase = "Installing";
     status.current_file.clear();
     progress(&status);
-    swap(server, &changes, &tag, &raw)?;
+    swap(server, &changes, &tag, &raw, &signature)?;
     status.phase = "Ready";
     progress(&status);
     Ok(Outcome {
@@ -425,7 +523,7 @@ pub fn sync(
 /// releases carry `launcher-manifest.json`, signed with the same release key as the server's and
 /// naming one file, the exe. Nothing downloaded runs until that signature and the exe's size and
 /// SHA-256 check out.
-pub const LAUNCHER_REPO: &str = "FadedSociety/free-realms-launcher";
+pub const LAUNCHER_REPO: &str = REPO;
 const LAUNCHER_MANIFEST: &str = "launcher-manifest.json";
 const LAUNCHER_SIGNATURE: &str = "launcher-manifest.json.sig";
 const LAUNCHER_EXE: &str = "osfr-launcher.exe";
@@ -442,7 +540,7 @@ impl ReleaseSource {
         Self {
             api_url: format!("https://api.github.com/repos/{LAUNCHER_REPO}/releases/latest"),
             download_base: format!("https://github.com/{LAUNCHER_REPO}/releases/download"),
-            key: RELEASE_KEY,
+            ..Self::default()
         }
     }
 }
@@ -473,7 +571,10 @@ pub fn launcher_offer(
     }
     cancelled(cancel)?;
     let api = Url::release(&source.api_url)?;
-    let latest: Latest = serde_json::from_slice(&fetch_bytes(&api, API_LIMIT, cancel)?)
+    let Some(json) = latest_release(&api, cancel)? else {
+        return Ok(None);
+    };
+    let latest: Latest = serde_json::from_slice(&json)
         .map_err(|_| "Invalid launcher release information from GitHub.")?;
     Ok((!latest.draft && !latest.prerelease && newer(&latest.tag_name, current))
         .then(|| (latest.tag_name, latest.body.unwrap_or_default())))
@@ -525,7 +626,7 @@ pub fn update_launcher(
     let [entry]: [Entry; 1] = manifest.files.try_into()
         .map_err(|_| "The launcher manifest must name only the launcher.")?;
     let asset = entry.asset.as_deref().filter(|a| valid_name(a, 100));
-    let (Some(asset), LAUNCHER_EXE) = (asset, entry.path.as_str()) else {
+    let (Some(asset), LAUNCHER_EXE, None) = (asset, entry.path.as_str(), &entry.upstream) else {
         return Err("The launcher manifest must name only the launcher.".into());
     };
     if entry.size == 0 {
@@ -762,6 +863,51 @@ pub fn remove_old_launcher(exe: &Path) {
 mod tests {
     use super::*;
 
+    #[test]
+    fn the_release_key_file_is_read_with_any_line_end() {
+        let hex = "c4dd20fdfb120790944658eca11cb35d53ddfa0e72f79767af4ebb30969c360e";
+        for end in ["", "\n", "\r\n"] {
+            assert_eq!(parse_key(format!("{hex}{end}").as_bytes()), RELEASE_KEY);
+        }
+        assert_eq!(parse_key(hex.to_uppercase().as_bytes()), RELEASE_KEY);
+        assert_eq!((RELEASE_KEY[0], RELEASE_KEY[31]), (0xc4, 0x0e));
+        VerifyingKey::from_bytes(&RELEASE_KEY).expect("a usable Ed25519 key");
+        for bad in [&hex[..63], &format!("{hex}0"), &format!("{hex}\n0"), &hex.replace('c', "g")] {
+            assert!(std::panic::catch_unwind(|| parse_key(bad.as_bytes())).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn both_updates_come_from_our_repository() {
+        for source in [ReleaseSource::default(), ReleaseSource::launcher()] {
+            assert_eq!(
+                source.api_url,
+                "https://api.github.com/repos/Thomasc33/free-realms-revival/releases/latest"
+            );
+            assert_eq!(source.key, RELEASE_KEY);
+        }
+    }
+
+    /// Cross-check for `packaging/sign_release.py`, run by its tests: every
+    /// `<name>`/`<name>.sig` pair must pass the checks a player's launcher makes.
+    #[test]
+    #[ignore = "run by packaging/test_sign_release.py"]
+    fn signed_release_files_are_accepted() {
+        let dir = PathBuf::from(std::env::var_os("OSFR_SIGNED_DIR").unwrap());
+        let key = parse_key(&fs::read(dir.join("release-key.pub")).unwrap());
+        let read = |name: &str| {
+            let bytes = fs::read(dir.join(name)).unwrap();
+            verify(&key, &bytes, &fs::read(dir.join(format!("{name}.sig"))).unwrap()).unwrap();
+            bytes
+        };
+        let tag = std::env::var("OSFR_SIGNED_TAG").unwrap();
+        check(&parse(&read(MANIFEST_ASSET), &LIMITS).unwrap(), &tag).unwrap();
+        let launcher = parse(&read(LAUNCHER_MANIFEST), &LAUNCHER_LIMITS).unwrap();
+        assert_eq!(launcher.tag.as_deref(), Some(tag.as_str()));
+        assert_eq!(launcher.files[0].path, LAUNCHER_EXE);
+        read("SHA256SUMS.txt");
+    }
+
     /// Live check, run by hand (`cargo test -- --ignored live_github`): real TLS to api.github.com,
     /// the github.com download redirect to GitHub's CDN, and the host allow-list, on a public repo.
     #[test]
@@ -808,30 +954,18 @@ pub struct NewsItem {
     pub url: String,
 }
 
-/// The latest release of the server and of the launcher, newest first, as news for the Play tab.
-/// Uses the same GitHub-only HTTPS rules as the server download.
+/// This project's latest releases, newest first, as news for the Play tab. No releases yet is an
+/// empty list. Uses the same GitHub-only HTTPS rules as the server download.
 pub fn fetch_news(limit: usize) -> Result<Vec<NewsItem>> {
     let cancel = AtomicBool::new(false);
-    let mut items = Vec::new();
-    // ponytail: the API lists every asset (about 200 per server release, ~340 KB each), so a few
-    // releases cost about 1 MB; move to the releases.atom feed if that grows.
-    for (repo, label, count) in [
-        (REPO, "Server", 3),
-        ("FadedSociety/free-realms-launcher", "Launcher", 5),
-    ] {
-        let url = Url::release_list(
-            &format!("https://api.github.com/repos/{repo}/releases"),
-            count,
-        )?;
-        let body = fetch_bytes(&url, 4 << 20, &cancel)?;
-        items.extend(news_items(&body, label)?);
-    }
+    let url = Url::release_list(&format!("https://api.github.com/repos/{REPO}/releases"), 8)?;
+    let mut items = news_items(&fetch_bytes(&url, 4 << 20, &cancel)?)?;
     items.sort_by(|a, b| b.date.cmp(&a.date));
     items.truncate(limit);
     Ok(items)
 }
 
-fn news_items(body: &[u8], label: &str) -> Result<Vec<NewsItem>> {
+fn news_items(body: &[u8]) -> Result<Vec<NewsItem>> {
     // `releases/latest` answers one object (lists come chunked, which downloads refuse); both parse.
     let list = match serde_json::from_slice(body)
         .map_err(|_| "GitHub sent unreadable release news.".to_owned())?
@@ -844,14 +978,14 @@ fn news_items(body: &[u8], label: &str) -> Result<Vec<NewsItem>> {
         .filter(|r| r.get("draft").and_then(|v| v.as_bool()) != Some(true))
         .map(|r| {
             let text = |k: &str| r.get(k).and_then(|v| v.as_str()).unwrap_or("").to_owned();
-            let name = if text("name").is_empty() {
-                text("tag_name")
-            } else {
-                text("name")
+            // A release named after its bare tag still says whose it is.
+            let title = match (text("name"), text("tag_name")) {
+                (name, tag) if name.is_empty() || name == tag => format!("Free Realms Revival {tag}"),
+                (name, _) => name,
             };
             let url = text("html_url");
             NewsItem {
-                title: format!("{label} {name}"),
+                title,
                 headline: headline(&text("body")),
                 body: text("body"),
                 date: text("published_at").chars().take(10).collect(),
@@ -939,16 +1073,21 @@ mod news_tests {
     }
 
     #[test]
+    fn a_project_without_releases_has_no_news() {
+        assert_eq!(news_items(b"[]").unwrap(), []);
+    }
+
+    #[test]
     fn news_lists_published_releases_and_keeps_only_github_links() {
-        let body = br#"[{"name":"v0.2.3 (early preview)","tag_name":"v0.2.3","published_at":"2026-10-30T22:00:00Z","html_url":"https://github.com/FadedSociety/free-realms-launcher/releases/tag/v0.2.3","draft":false},
+        let body = br#"[{"name":"v0.4.0: our first","tag_name":"v0.4.0","published_at":"2026-10-30T22:00:00Z","html_url":"https://github.com/Thomasc33/free-realms-revival/releases/tag/v0.4.0","draft":false},
             {"name":"","tag_name":"v9","published_at":"2026-10-31T00:00:00Z","html_url":"https://evil.example/x","draft":false},
             {"name":"draft","published_at":"2026-11-01T00:00:00Z","draft":true}]"#;
-        let items = news_items(body, "Launcher").unwrap();
+        let items = news_items(body).unwrap();
         assert_eq!(items.len(), 2, "drafts are not news");
-        assert_eq!(items[0].title, "Launcher v0.2.3 (early preview)");
+        assert_eq!(items[0].title, "v0.4.0: our first");
         assert_eq!(items[0].date, "2026-10-30");
         assert_eq!(
-            items[1].title, "Launcher v9",
+            items[1].title, "Free Realms Revival v9",
             "the tag stands in for an empty name"
         );
         assert!(items[1].url.is_empty(), "only github.com links are shown");

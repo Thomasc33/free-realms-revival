@@ -1,2 +1,4 @@
 # lua_probe_overlay validates the exact source bytes before composing the run copy.
 /scripts/lua_bridge.lua text eol=lf
+# The loaders check SHA-256 bindings between these files: check out the committed bytes everywhere.
+/prototype/osfr-tools/data/** -text

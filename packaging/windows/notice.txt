@@ -1,0 +1,16 @@
+Free Realms Revival is an unofficial fan project. It is not made by, endorsed by or connected to Daybreak Game Company or Sony. Free Realms is their trademark. The project is free and makes no money.
+
+WHAT THIS INSTALLS
+Only the launcher, for your Windows account. No administrator password is needed.
+
+THE GAME IS NOT IN THIS INSTALLER
+On first run, the launcher downloads the game (about 4.5 GB) from the fan community's host.
+
+SERVERS ARE RUN BY STRANGERS
+You can play on your own PC, or join servers that other people run. Those people are strangers to you and to this project, and being on the server list does not mean we checked them or trust them. Do not tell anyone in the game your real name, address, school or phone number, or any password. If you are a child, ask a parent before you join a server.
+
+YOUR SAVES
+Saves and settings are kept in %APPDATA%\FreeRealmsExpanded. The game and your own realm are kept in %LOCALAPPDATA%\FreeRealmsExpanded. Uninstalling the launcher does not delete them.
+
+FREE SOFTWARE
+The launcher is free software under the GNU Affero General Public License (AGPL), version 3 or later. It comes with no warranty. The source code is at https://github.com/Thomasc33/free-realms-revival

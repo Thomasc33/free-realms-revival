@@ -1,0 +1,248 @@
+"""uv run --no-project --with cryptography python packaging/test_sign_release.py
+
+Everything here uses throwaway keys and a stand-in for `gh`; the network and the real key are never
+touched. The last check asks the launcher's own verifier, so it needs a Rust toolchain: it uses
+launcher/build.ps1 when LLVM_MINGW_ROOT is set, else `cargo`, and is skipped without either.
+"""
+import contextlib
+import io
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import sign_release as tool
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+TAG, UPSTREAM = "v0.4.0", "v0.1.52"
+real_run = tool.run
+
+
+class FakeGitHub:
+    """The draft release, and the few gh and git calls that `publish` makes."""
+
+    def __init__(self, assets):
+        self.assets = dict(assets)
+        self.draft, self.private, self.published = True, False, []
+        self.unattested, self.calls = set(), []
+        self.version = TAG[1:]
+        self.tamper = None
+
+    def run(self, *command, binary=False, stdin=None):
+        self.calls.append(command)
+        text = " ".join(map(str, command))
+        flag = lambda name: command[command.index(name) + 1]
+        if text.startswith("gh release view"):
+            return json.dumps({"tagName": TAG, "isDraft": self.draft, "targetCommitish": "a" * 40, "assets": [
+                {"name": n, "digest": "sha256:" + tool.sha256(b)} for n, b in self.assets.items()]})
+        if text.startswith("gh release download"):
+            for at, word in enumerate(command):
+                if word == "-p":
+                    Path(flag("-D"), command[at + 1]).write_bytes(self.assets[command[at + 1]])
+            return ""
+        if text.startswith("gh release upload"):
+            for path in command[command.index("--clobber") + 1:]:
+                self.assets[Path(path).name] = Path(path).read_bytes()
+            if self.tamper:
+                self.assets[self.tamper] += b"!"
+            return ""
+        if text.startswith("gh release list"):
+            return json.dumps([{"tagName": t} for t in self.published])
+        if text.startswith("gh release edit"):
+            assert "--draft=false" in command
+            self.draft = False
+            return ""
+        if text.startswith("gh repo view"):
+            return json.dumps({"isPrivate": self.private})
+        if text.startswith("gh attestation verify"):
+            assert flag("--source-digest") == "a" * 40 and flag("--signer-workflow") == tool.WORKFLOW
+            if Path(command[3]).name in self.unattested:
+                raise tool.Refused("no attestations")
+            return ""
+        if text.startswith("git ls-remote"):
+            return ""
+        if text.startswith("git cat-file -e"):
+            return ""
+        if text.endswith("launcher/Cargo.toml"):
+            return f'[package]\nname = "osfr-launcher"\nversion = "{self.version}"'
+        if text.endswith("launcher/release-key.pub"):
+            return tool.PUBLIC_KEY.read_text()
+        if text.startswith("git ls-tree"):
+            command = [("HEAD" if word == "a" * 40 else word) for word in command]
+        assert command[0] == "git" and command[1] in ("ls-tree", "cat-file"), text
+        return real_run(*command, binary=binary, stdin=stdin)
+
+
+class SignRelease(unittest.TestCase):
+    def setUp(self):
+        self.temp = Path(tempfile.mkdtemp(prefix="osfr-sign-test-"))
+        self.addCleanup(shutil.rmtree, self.temp)
+        quiet = contextlib.redirect_stdout(io.StringIO())
+        quiet.__enter__()
+        self.addCleanup(quiet.__exit__, None, None, None)
+        self.key = Ed25519PrivateKey.generate()
+        self.key_file = self.temp / "key.hex"
+        self.key_file.write_text(self.key.private_bytes_raw().hex() + "\r\n")
+        public = self.temp / "release-key.pub"
+        public.write_bytes(self.key.public_key().public_bytes_raw().hex().encode() + b"\r\n")
+        upstream = Ed25519PrivateKey.generate()
+
+        # Upstream's release: our unchanged bank.json, another chess.json, a file it generates, and
+        # its own gateway.
+        bank = tool.repository_files("HEAD")["content/bank.json"]
+        files = [tool.entry_for(p, d, a) for p, d, a in [
+            ("bin/osfr-gateway.exe", b"MZ theirs", "g"), ("bin/osfr-login.exe", b"MZ theirs", "l"),
+            ("bin/osfr-account.exe", b"MZ theirs", "a"), ("content/bank.json", bank, "bank"),
+            ("content/chess.json", b"theirs", "chess"), ("content/generated.json", b"theirs", "made"),
+            ("terrain/zone_0.hgt", b"land", "land")]]
+        self.theirs = self.temp / "upstream"
+        self.theirs.mkdir()
+        raw = json.dumps({"version": 1, "tag": UPSTREAM, "files": files}).encode()
+        (self.theirs / tool.SERVER_MANIFEST).write_bytes(raw)
+        (self.theirs / f"{tool.SERVER_MANIFEST}.sig").write_bytes(upstream.sign(raw))
+        self.built = {name: b"MZ ours " + name.encode() for name in tool.BUILT}
+
+        verified = tool.upstream_manifest
+        for name, value in {"PUBLIC_KEY": public,
+                            "UPSTREAM_KEY": upstream.public_key().public_bytes_raw().hex(),
+                            "upstream_manifest": lambda tag, folder=None: verified(tag, folder or self.theirs)}.items():
+            patch = mock.patch.object(tool, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def publish(self, hub, *extra):
+        with mock.patch.object(tool, "run", hub.run):
+            tool.main(["publish", "--tag", TAG, "--upstream-tag", UPSTREAM, "--key", str(self.key_file), *extra])
+
+    def refused(self, text, call, *args):
+        with self.assertRaises(SystemExit) as stop:
+            call(*args)
+        self.assertIn(text, str(stop.exception))
+
+    def test_manifests_take_ours_where_it_differs_and_upstream_elsewhere(self):
+        for name in self.built:
+            (self.temp / name).write_bytes(self.built[name])
+        out = self.temp / "out"
+        tool.main(["manifest", "--tag", TAG, "--upstream-tag", UPSTREAM, "--launcher",
+                   str(self.temp / tool.LAUNCHER), "--server", str(self.temp), "--out", str(out)])
+        manifest = json.loads((out / tool.SERVER_MANIFEST).read_bytes())
+        self.assertEqual((manifest["version"], manifest["tag"]), (1, TAG))
+        entries = {e["path"]: e for e in manifest["files"]}
+        for path in ("content/bank.json", "content/generated.json", "terrain/zone_0.hgt"):
+            self.assertEqual(entries[path]["upstream"], UPSTREAM, path)
+        gateway = entries["bin/osfr-gateway.exe"]
+        self.assertNotIn("upstream", gateway)
+        self.assertEqual(gateway["asset"], "osfr-gateway.exe")
+        self.assertEqual(gateway["sha256"], tool.sha256(self.built["osfr-gateway.exe"]))
+        chess = entries["content/chess.json"]
+        self.assertNotIn("upstream", chess)
+        data = (out / chess["asset"]).read_bytes()
+        self.assertEqual((chess["size"], chess["sha256"]), (len(data), tool.sha256(data)))
+        self.assertNotIn(b"\r\n", data, "git's bytes, not a Windows checkout's")
+        self.assertFalse(any("admin-web/test" in path for path in entries))
+        launcher = json.loads((out / tool.LAUNCHER_MANIFEST).read_bytes())
+        self.assertEqual([e["path"] for e in launcher["files"]], [tool.LAUNCHER])
+
+    def test_upstream_must_have_signed_its_manifest_for_that_tag(self):
+        self.refused("form v1.2.3", tool.main, ["manifest", "--tag", TAG, "--upstream-tag", "latest",
+                                                 "--launcher", "x", "--server", "x", "--out", str(self.temp)])
+        with self.assertRaisesRegex(tool.Refused, "not a version 1 manifest"):
+            tool.upstream_manifest("v0.1.53")
+        path = self.theirs / tool.SERVER_MANIFEST
+        path.write_bytes(path.read_bytes() + b" ")
+        with self.assertRaisesRegex(tool.Refused, "not signed by upstream"):
+            tool.upstream_manifest(UPSTREAM)
+
+    def test_signatures_are_raw_and_only_the_release_key_signs(self):
+        path = self.temp / "file"
+        path.write_bytes(b"release bytes")
+        tool.main(["sign", "--key", str(self.key_file), str(path)])
+        signature = (self.temp / "file.sig").read_bytes()
+        self.assertEqual(len(signature), 64)
+        self.key.public_key().verify(signature, b"release bytes")
+        wrong = self.temp / "wrong.hex"
+        seed = Ed25519PrivateKey.generate().private_bytes_raw().hex()
+        for text, says in [(seed, "does not belong"), (seed[:-2], "64 hex digits"), ("secret!", "not hexadecimal")]:
+            wrong.write_text(text)
+            self.refused(says, tool.main, ["sign", "--key", str(wrong), str(path)])
+        wrong.unlink()
+        self.refused("No signing key", tool.main, ["sign", "--key", str(wrong), str(path)])
+
+    def test_publish_signs_a_draft_and_publishes_only_with_yes(self):
+        hub = FakeGitHub(self.built)
+        self.publish(hub)
+        self.assertTrue(hub.draft, "still a draft without --yes")
+        public = self.key.public_key()
+        for name in (tool.LAUNCHER_MANIFEST, tool.SERVER_MANIFEST, tool.SUMS):
+            public.verify(hub.assets[name + ".sig"], hub.assets[name])
+        sums = dict(reversed(line.split("  ")) for line in hub.assets[tool.SUMS].decode().splitlines())
+        self.assertEqual(sums, {n: tool.sha256(b) for n, b in hub.assets.items() if not n.startswith(tool.SUMS)})
+        self.publish(hub, "--yes")  # the same command again
+        self.assertFalse(hub.draft)
+        self.refused("already published", self.publish, hub, "--yes")
+
+    def test_publish_refuses_anything_unproven(self):
+        def hub(**change):
+            made = FakeGitHub(self.built)
+            for name, value in change.items():
+                setattr(made, name, value)
+            return made
+        attempts = {
+            "No proof": hub(unattested={"osfr-gateway.exe"}),
+            "is not version 0.4.0": hub(version="0.4.1"),
+            "is not newer": hub(published=["v0.10.0"]),
+            "other bytes than were signed": hub(tamper="osfr-login.exe"),
+            "does not have: evil.exe": hub(assets={**self.built, "evil.exe": b"MZ"}),
+            "The draft lacks osfr-login.exe": hub(assets={n: b for n, b in self.built.items() if n != "osfr-login.exe"}),
+            "lacks FreeRealmsRevival.dmg": hub(assets={n: b for n, b in self.built.items() if n != "FreeRealmsRevival.dmg"}),
+            "is private": hub(private=True),
+        }
+        for text, made in attempts.items():
+            with self.subTest(text):
+                self.refused(text, self.publish, made, "--yes")
+                self.assertTrue(made.draft)
+        self.publish(hub(unattested={"osfr-gateway.exe"}), "--allow-unattested")
+        some = hub(assets={n: b for n, b in self.built.items() if n != "FreeRealmsRevival.dmg"})
+        self.publish(some, "--allow-missing")
+        no_launcher = hub(assets={n: b for n, b in self.built.items() if n != tool.LAUNCHER})
+        self.refused("lacks osfr-launcher.exe", self.publish, no_launcher, "--allow-missing")
+
+    def test_the_launcher_accepts_these_signatures(self):
+        launcher = tool.ROOT / "launcher"
+        test = ["--lib", "signed_release_files_are_accepted", "--", "--ignored"]
+        if os.name == "nt" and os.environ.get("LLVM_MINGW_ROOT"):
+            words = ",".join(f"'{word}'" for word in test)
+            command = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
+                       f"& '{launcher / 'build.ps1'}' test -TestArgs {words}; exit $LASTEXITCODE"]
+        elif os.name == "nt" and shutil.which("cargo"):
+            command = ["cargo", "test", "--locked", "--manifest-path", str(launcher / "Cargo.toml"), *test]
+        else:
+            self.skipTest("the launcher's verifier needs Windows and a Rust toolchain")
+        hub = FakeGitHub(self.built)
+        self.publish(hub)
+        signed = self.temp / "signed"
+        signed.mkdir()
+        for name, data in hub.assets.items():
+            (signed / name).write_bytes(data)
+        shutil.copy(tool.PUBLIC_KEY, signed / "release-key.pub")
+        env = {**os.environ, "OSFR_SIGNED_DIR": str(signed), "OSFR_SIGNED_TAG": TAG}
+
+        def verdict():
+            done = subprocess.run(command, env=env, capture_output=True, text=True, errors="replace")
+            return done.returncode, done.stdout + done.stderr
+        code, text = verdict()
+        self.assertEqual(code, 0, text)
+        self.assertIn("1 passed", text)
+        path = signed / tool.SERVER_MANIFEST
+        path.write_bytes(path.read_bytes().replace(b"v0.4.0", b"v0.4.1"))
+        code, text = verdict()
+        self.assertNotEqual(code, 0, "an edited manifest must fail")
+        self.assertIn("not signed by the release key", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

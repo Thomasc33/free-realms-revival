@@ -6,6 +6,7 @@ mod controller;
 mod diagnostics;
 mod download;
 mod redesign;
+mod strangers;
 
 /// The status line a fresh launcher starts with; the Get started button stands in for it.
 pub(crate) const INTRO: &str = "Download the client on Play or choose an existing folder in Settings.";
@@ -14,7 +15,7 @@ mod theme;
 use controller::{Controller, Navigation};
 use eframe::egui::{self, Color32, RichText, Vec2};
 use osfr_launcher::{
-    Game, LaunchPlan, LaunchSettings, LocalLoginStub, LoginProvider, Protection, SessionToken,
+    Ending, Game, LaunchPlan, LaunchSettings, LocalLoginStub, LoginProvider, Protection, SessionToken,
     UNPROTECTED,
     assets::Responder,
     auth::{self, AuthError},
@@ -289,6 +290,7 @@ fn start_local(
     client: &Path,
     locale: Option<&Path>,
     settings: LaunchSettings,
+    original_files: bool,
     protection: Protection,
 ) -> Result<(Game, Option<Responder>, LocalRealm), String> {
     let realm_dir = auth::ensure_profile_directory(LOCAL_PROFILE)
@@ -298,6 +300,7 @@ fn start_local(
     osfr_launcher::local::ensure_creator_overlay(client).map_err(|e| e.to_string())?;
     character_select_names(client);
     client_text(client, &local.content);
+    osfr_launcher::client_fixes::apply(client, original_files);
     // Enroll before the servers start: in account-store mode osfr-login refuses a missing store
     // and never creates one from network input. The profile keeps only the fixed local broker.
     let broker = format!("127.0.0.1:{}", osfr_launcher::local::BROKER_PORT);
@@ -340,20 +343,20 @@ fn start_local(
     }
     extra_files(std::path::Path::new(&client));
     let realm = LocalRealm::start(local, client, &realm_dir).map_err(|e| e.to_string())?;
-    let mut login = RealmLogin {
+    let mut login = Box::new(RealmLogin {
         profile_id: LOCAL_PROFILE.into(),
         broker: Some(realm.broker),
-    };
+    });
     let plan = LaunchPlan::build(
         client,
         &realm.login.to_string(),
         locale,
         settings,
-        &mut login,
+        login.as_mut(),
     )?
     .with_portrait_upload(realm.gateway)?;
     plan.apply()?;
-    let (child, responder) = plan.launch(protection)?;
+    let (child, responder) = plan.launch(protection, login)?;
     Ok((child, responder, realm))
 }
 
@@ -463,6 +466,9 @@ pub(crate) fn auth_error_message(error: AuthError) -> String {
         AuthError::Refused => {
             "Login refused. Another player may hold that handle, or the realm only takes listed players: make a profile with another handle, or send the host your public key from Settings.".into()
         }
+        AuthError::WrongServerIdentity => {
+            "Stopped: this server shows a different identity than the one you joined. Someone else may be pretending to be it. Ask the person who runs it, outside the game, before you join it again.".into()
+        }
         _ => error.to_string(),
     }
 }
@@ -476,6 +482,7 @@ fn login_profile(
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum FocusTarget {
+    Cheats,
     RealmsTab,
     SettingsTab,
     Admin,
@@ -493,11 +500,13 @@ pub(crate) enum FocusTarget {
     CopyPublicKey,
     Advanced,
     ClientFolder,
+    OriginalFiles,
     LocaleFolder,
     WindowWidth,
     WindowHeight,
     ResolutionSmall,
     ResolutionLarge,
+    ResolutionHuge,
     ControllerToggle,
     PatchUrl,
     PatchMirror,
@@ -560,6 +569,10 @@ pub(crate) struct Launcher {
     client: String,
     locale: String,
     settings: LaunchSettings,
+    /// The window size is still a default; fit it to the screen once that is known.
+    fit_window: bool,
+    /// Play without `client_fixes`, on the game's own files.
+    original_files: bool,
     settings_page: bool,
     /// Redesign 2026-10-30: the Host tab (hosting controls, setup check, HOST & PLAY).
     host_page: bool,
@@ -573,8 +586,16 @@ pub(crate) struct Launcher {
     /// Server browser: the Servers tab, its list, search and favourites (realm identities).
     servers_page: bool,
     browser: Vec<osfr_launcher::directory::Listing>,
-    browser_rx: Option<mpsc::Receiver<Result<Vec<osfr_launcher::directory::Listing>, String>>>,
+    browser_rx: Option<mpsc::Receiver<osfr_launcher::directory::Listings>>,
+    /// Which of the two server lists failed, for the Servers tab.
+    browser_problems: Vec<String>,
     browser_search: String,
+    /// The listed server being joined: its identity and the key that proves it (hex).
+    join_proof: Option<(String, String)>,
+    /// The warning about servers run by strangers, and the ones the player said yes to.
+    strangers: strangers::Strangers,
+    /// The host has read that listing shows their home address.
+    list_warned: bool,
     favorites: Vec<String>,
     /// The directory to use; empty = osfr_launcher::directory::DIRECTORY_URL.
     directory_url: String,
@@ -696,6 +717,8 @@ impl Launcher {
             client: String::new(),
             locale: String::new(),
             settings: LaunchSettings::default(),
+            fit_window: false,
+            original_files: false,
             settings_page,
             host_page: false,
             realm_popup: false,
@@ -706,7 +729,11 @@ impl Launcher {
             servers_page: false,
             browser: Vec::new(),
             browser_rx: None,
+            browser_problems: Vec::new(),
             browser_search: String::new(),
+            join_proof: None,
+            strangers: strangers::Strangers::default(),
+            list_warned: false,
             favorites: Vec::new(),
             directory_url: String::new(),
             announcer: None,
@@ -839,7 +866,7 @@ impl Launcher {
         let address = server.address.clone();
         let profile_id = server.profile_id.trim().to_owned();
         // v0.3.3: a realm known only by its address has no login yet; finish joining it first.
-        if profile_id.is_empty() && !address.starts_with("127.") {
+        if profile_id.is_empty() && !strangers::on_this_pc(&address) {
             self.join_address = address.clone();
             self.join_identity.clear();
             self.join_broker = default_broker(&address);
@@ -850,6 +877,25 @@ impl Launcher {
                     .into();
             return;
         }
+        if !profile_id.is_empty() {
+            let profile = match auth::load_profile(&profile_id) {
+                Ok(profile) => profile,
+                Err(error) => {
+                    self.message = auth_error_message(error);
+                    return;
+                }
+            };
+            // Behind a tunnel the broker is on this PC, but the game still goes to a stranger.
+            let peer = if strangers::on_this_pc(&profile.broker_endpoint) {
+                &address
+            } else {
+                &profile.broker_endpoint
+            };
+            let identity = Some(profile.server_identity);
+            if !self.strangers.may_connect(peer, identity, strangers::Next::Play) {
+                return;
+            }
+        }
         let settings = self.settings;
         let on_this_pc = address
             .parse::<std::net::SocketAddr>()
@@ -859,6 +905,7 @@ impl Launcher {
             (true, true) => Protection::Preferred,
             (true, false) => Protection::Required,
         };
+        let original_files = self.original_files;
         let content = self
             .launcher_dir
             .as_deref()
@@ -872,6 +919,7 @@ impl Launcher {
             if let Some(content) = &content {
                 client_text(&client, content);
             }
+            osfr_launcher::client_fixes::apply(&client, original_files);
             extra_files(std::path::Path::new(&client));
             let mut login: Box<dyn LoginProvider + Send> = Box::new(RealmLogin {
                 profile_id,
@@ -898,7 +946,7 @@ impl Launcher {
             })
             .and_then(|plan| {
                 plan.apply()?;
-                plan.launch(protection)
+                plan.launch(protection, login)
             });
             let _ = sender.send(result);
         });
@@ -984,11 +1032,19 @@ impl Launcher {
         } else {
             Protection::Off
         };
+        let original_files = self.original_files;
         let (sender, receiver) = mpsc::channel();
         self.pending_local = Some(receiver);
         self.message = "Starting the local realm...".into();
         std::thread::spawn(move || {
-            let _ = sender.send(start_local(&local, &client, locale.as_deref(), settings, protection));
+            let _ = sender.send(start_local(
+                &local,
+                &client,
+                locale.as_deref(),
+                settings,
+                original_files,
+                protection,
+            ));
         });
     }
 
@@ -1570,6 +1626,29 @@ impl Launcher {
         }
     }
 
+    /// Settings: ask the typed broker for its identity, once the player accepts contacting it.
+    pub(crate) fn ask_identity(&mut self) {
+        let next = strangers::Next::AskIdentity;
+        if !self.strangers.may_connect(&self.join_broker, None, next) {
+            return;
+        }
+        // ponytail: one bounded exchange (2 s connect, 3 s reply) on the UI thread.
+        match auth::fetch_identity(&self.join_broker) {
+            Ok(identity) => {
+                if !self.strangers.may_connect(&self.join_broker, Some(identity), next) {
+                    return;
+                }
+                self.join_identity = identity.iter().map(|b| format!("{b:02x}")).collect();
+                self.join_public_key = None;
+                self.message = format!(
+                    "The realm answered with fingerprint {}. Check it matches the one your host sees.",
+                    short_fingerprint(&identity)
+                );
+            }
+            Err(error) => self.message = auth_error_message(error),
+        }
+    }
+
     pub(crate) fn join_realm_ui(&mut self, ui: &mut egui::Ui, compact: bool) {
         ui.label(
             RichText::new("Join a realm").font(theme::display(if compact { 22.0 } else { 25.0 })),
@@ -1615,18 +1694,7 @@ impl Launcher {
         // L070 trust on first use: the player compares the fingerprint with the host's.
         let ask = egui::Button::new("Ask the realm for its identity");
         if ui.add_enabled(self.screenshot.is_none(), ask).clicked() {
-            // ponytail: one bounded exchange (2 s connect, 3 s reply) on the UI thread.
-            match auth::fetch_identity(&self.join_broker) {
-                Ok(identity) => {
-                    self.join_identity = identity.iter().map(|b| format!("{b:02x}")).collect();
-                    self.join_public_key = None;
-                    self.message = format!(
-                        "The realm answered with fingerprint {}. Check it matches the one your host sees.",
-                        short_fingerprint(&identity)
-                    );
-                }
-                Err(error) => self.message = auth_error_message(error),
-            }
+            self.ask_identity();
         }
         if let Some(identity) = parse_server_identity(&self.join_identity) {
             ui.small(format!(
@@ -1712,9 +1780,10 @@ impl Launcher {
             ui.add_space(gap);
         }
         title(ui, "Window size");
+        let field = if compact { 64.0 } else { 84.0 };
         ui.horizontal_wrapped(|ui| {
             let width = ui.add_sized(
-                Vec2::new(84.0, 36.0),
+                Vec2::new(field, 36.0),
                 egui::DragValue::new(&mut self.settings.width)
                     .range(640..=3840)
                     .suffix(" px"),
@@ -1723,7 +1792,7 @@ impl Launcher {
             theme::focus_outline(ui, &width);
             ui.label("x");
             let height = ui.add_sized(
-                Vec2::new(84.0, 36.0),
+                Vec2::new(field, 36.0),
                 egui::DragValue::new(&mut self.settings.height)
                     .range(480..=2160)
                     .suffix(" px"),
@@ -1733,12 +1802,13 @@ impl Launcher {
             for (target, label, width, height) in [
                 (FocusTarget::ResolutionSmall, "1024 x 768", 1024, 768),
                 (FocusTarget::ResolutionLarge, "1280 x 720", 1280, 720),
+                (FocusTarget::ResolutionHuge, "1600 x 1000", 1600, 1000),
             ] {
                 let preset = theme::button(
                     ui,
                     &self.art,
                     label,
-                    Vec2::new(122.0, 38.0),
+                    Vec2::new(if width == 1600 { 134.0 } else { 118.0 }, 38.0),
                     true,
                     theme::ButtonSkin::Standard,
                 );
@@ -1868,6 +1938,13 @@ impl Launcher {
                 }
             });
         }
+        let original = ui
+            .checkbox(&mut self.original_files, "Use the original game files")
+            .on_hover_text(
+                "Undoes the launcher's fixes to the shop and chat the next time you press PLAY.",
+            );
+        self.record_focus(FocusTarget::OriginalFiles, &original);
+        theme::focus_outline(ui, &original);
         ui.add_space(8.0);
         ui.checkbox(
             &mut self.sandbox,
@@ -1980,6 +2057,15 @@ impl eframe::App for Launcher {
                 ctx.set_zoom_factor(zoom);
             }
         }
+        if self.fit_window
+            && let Some(screen) = ctx.input(|i| {
+                let native = i.viewport().native_pixels_per_point.unwrap_or(1.0);
+                Some(i.viewport().monitor_size? * i.pixels_per_point() / native)
+            })
+        {
+            self.fit_window = false;
+            self.settings = LaunchSettings::for_screen(screen.x, screen.y);
+        }
         if self.font_client != self.client {
             self.font_client.clone_from(&self.client);
             let font = theme::game_font(Path::new(self.client.trim()));
@@ -2003,10 +2089,11 @@ impl eframe::App for Launcher {
             }
         }
         if let Some(result) = take_reply(&mut self.browser_rx) {
-            match result {
-                Ok(list) => self.browser = list,
-                Err(error) => self.message = format!("Server list: {error}"),
+            // With both lists out of reach, the rows from before are still worth showing.
+            if result.problems.len() < 2 {
+                self.browser = result.servers;
             }
+            self.browser_problems = result.problems;
         }
         if let Some(items) = take_reply(&mut self.news_rx) {
             if self.notes_preview {
@@ -2079,12 +2166,18 @@ impl eframe::App for Launcher {
         }
         if let Some((child, _)) = self.child.as_mut() {
             match child.try_wait() {
-                Ok(Some(_)) => {
+                Ok(Some(ending)) => {
                     self.stop_announcer();
                     self.child = None;
                     self.staff = admin::Panel::default();
                     self.local = None;
-                    self.message = "The client has closed.".into();
+                    self.message = match ending {
+                        Ending::Closed => "The client has closed.",
+                        Ending::NeverStarted => {
+                            "Free Realms closed while starting. Please press Play again."
+                        }
+                    }
+                    .into();
                 }
                 // Keep the client and its responder: it may still be running.
                 Err(_) => self.message = "Could not read client status.".into(),
@@ -2194,6 +2287,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut welcome_preview = false;
     let mut join_window_preview = false;
     let mut servers_preview = false;
+    let mut cheats_preview = None;
+    let mut caution_preview = None;
+    let mut listed_preview = false;
     let mut window_size = [940.0, 790.0];
     let mut args = raw_args.into_iter();
     while let Some(arg) = args.next() {
@@ -2228,6 +2324,32 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             patch_preview = true;
         } else if arg == "--test-servers" {
             servers_preview = true;
+        } else if arg == "--test-cheats" {
+            admin_page = true;
+            cheats_preview = Some(
+                args.next()
+                    .and_then(|s| s.into_string().ok())
+                    .ok_or("--test-cheats requires quick, items, travel, events, type or away.")?,
+            );
+        } else if arg == "--test-stranger" {
+            servers_preview = true;
+            caution_preview = Some(strangers::Caution::Stranger {
+                broker: "203.0.113.7:20043".into(),
+                next: strangers::Next::Join,
+            });
+        } else if arg == "--test-changed" {
+            servers_preview = true;
+            caution_preview = Some(strangers::Caution::Changed {
+                broker: "203.0.113.7:20043".into(),
+                old: "3fa9".repeat(16),
+                new: "71c4".repeat(16),
+            });
+        } else if arg == "--test-list-realm" {
+            host_page = true;
+            caution_preview = Some(strangers::Caution::ListRealm);
+        } else if arg == "--test-listed" {
+            host_page = true;
+            listed_preview = true;
         } else if arg == "--test-join" {
             join_window_preview = true;
         } else if arg == "--test-guide" {
@@ -2262,6 +2384,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if download_preview && screenshot.is_none() {
         return Err("--test-download requires --screenshot; it performs no downloads.".into());
     }
+    if cheats_preview.is_some() && screenshot.is_none() {
+        return Err("--test-cheats requires --screenshot; it contacts no realm.".into());
+    }
     if patch_preview && screenshot.is_none() {
         return Err(
             "--test-patch-progress requires --screenshot; it performs no downloads.".into(),
@@ -2286,6 +2411,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size(window_size)
             .with_min_inner_size([640.0, 480.0])
+            // A screenshot run must not take the keyboard from whoever is at the PC.
+            .with_active(screenshot.is_none())
             .with_title("Free Realms Expanded - Launcher"),
         renderer: eframe::Renderer::Glow,
         ..Default::default()
@@ -2317,25 +2444,43 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             launcher.download_preview = download_preview;
             launcher.host_page = host_page;
             launcher.admin_page = admin_page;
+            if let Some(section) = &cheats_preview {
+                launcher.staff = admin::Panel::preview(section);
+            }
             launcher.notes_preview = notes_preview;
             if servers_preview {
                 launcher.servers_page = true;
                 launcher.browser = [
-                    ("Housing Party", "Come decorate with us"),
-                    ("Kart Night", "Demo Derby every evening"),
-                    ("Sanctuary Hangout", ""),
+                    ("Housing Party", "Come decorate with us", "some-host", Some(true)),
+                    ("Kart Night", "Demo Derby every evening", "", Some(true)),
+                    ("Sanctuary Hangout", "", "a-github-name-of-thirty-nine-characters", None),
+                    ("A name of thirty-two characters!", "This description uses all of the one hundred characters that the list allows a host to write in here.", "another-host", Some(false)),
                 ]
                 .iter()
                 .enumerate()
-                .map(|(i, (name, about))| osfr_launcher::directory::Listing {
+                .map(|(i, (name, about, owner, online))| osfr_launcher::directory::Listing {
                     name: (*name).into(),
                     description: (*about).into(),
                     address: format!("203.0.113.{}:20042", i + 7),
                     broker: format!("203.0.113.{}:20043", i + 7),
                     identity: format!("{:02x}", i).repeat(32),
+                    owner: (*owner).into(),
+                    region: if owner.is_empty() { "" } else { "EU" }.into(),
+                    online: *online,
+                    stale: *online == Some(false),
+                    ..Default::default()
                 })
                 .collect();
+                launcher.browser_problems = vec!["The live list cannot be reached right now.".into()];
                 launcher.favorites = vec!["01".repeat(32)];
+            }
+            launcher.strangers.caution = caution_preview;
+            if listed_preview {
+                launcher.host = true;
+                launcher.host_internet = true;
+                launcher.host_public = "203.0.113.7".into();
+                launcher.list_realm = true;
+                launcher.list_warned = true;
             }
             if join_window_preview {
                 launcher.join_open = true;
@@ -2603,6 +2748,8 @@ mod tests {
             while count < 2 && Instant::now() < deadline {
                 match listener.accept() {
                     Ok((mut socket, _)) => {
+                        // An accepted socket inherits the listener's non-blocking mode on Windows.
+                        socket.set_nonblocking(false).unwrap();
                         socket
                             .set_read_timeout(Some(Duration::from_secs(2)))
                             .unwrap();
@@ -2684,7 +2831,7 @@ mod tests {
             ),
             (
                 AuthError::WrongServerIdentity,
-                "Wrong server identity. Check the trusted server profile.",
+                "Stopped: this server shows a different identity than the one you joined. Someone else may be pretending to be it. Ask the person who runs it, outside the game, before you join it again.",
             ),
             (
                 AuthError::Refused,

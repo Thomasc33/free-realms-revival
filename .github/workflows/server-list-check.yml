@@ -1,0 +1,54 @@
+# Checks pull requests that touch the server list. `pull_request`, never `pull_request_target`: a stranger's
+# branch gets a read-only token and no secrets. The rules come from the target branch, so a pull request
+# cannot loosen the rules that judge it. A pull request could still edit this file: read changes under .github.
+name: Server list check
+
+on:
+  pull_request:
+    paths:
+      - 'servers/**'
+      - 'scripts/servers.py'
+      - 'tests/test_servers.py'
+      - '.github/ISSUE_TEMPLATE/add-server.yml'
+      - '.github/workflows/server-list-*.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest tests/test_servers.py
+
+  entries:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: The rules and the list as they are now
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - name: The list as it would become
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: head
+          persist-credentials: false
+          sparse-checkout: servers
+      - name: Check the rules, the owner and the server's proof
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          # The bot's own pull requests come from the form, which has checked the owner.
+          MAINTAINER: ${{ contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.pull_request.author_association) || (github.event.pull_request.user.login == 'github-actions[bot]' && github.event.pull_request.head.repo.full_name == github.repository) }}
+        run: |
+          if [ ! -f base/scripts/servers.py ]; then
+            echo '::notice::The target branch has no server list yet.'
+            exit 0
+          fi
+          python3 -I base/scripts/servers.py pr --base base/servers --head head/servers

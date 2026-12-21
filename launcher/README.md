@@ -504,6 +504,20 @@ Flash panel or the GM and Redeem Code hub buttons. If an earlier launcher instal
 them, close the game and choose **Remove legacy GM overlay** in advanced settings.
 **Add admin wheel labels** only adds missing text for the separate player menu.
 
+## Fixes to the game's own files
+
+Before each launch, for every realm, the launcher fixes the player's own `UI/ScriptsBase.bin`,
+`LoadingScreen.xml` and one line of `locale/en_us_data.dat` (`src/client_fixes.rs`): **Add Station Cash** gives free Station Cash
+instead of opening the credit card pages, the shop's sort menu gets its options, and early chat
+messages keep their text, and no loading screen sells membership or Station Cash cards.
+The shop's prices are gold instead of a red that reads as "can't afford": a copy of the player's own
+`marketplace.gfx` with two colours changed goes into `custom/`, and undoing it deletes that copy. It changes only the exact files it knows, by SHA-256; anything else is
+left alone with a line in the log. The originals stay beside them as `ScriptsBase.bin.original`,
+`LoadingScreen.xml.original` and `en_us_data.dat.shop-line`. **Repair downloaded client** and **Verify and repair** put the originals back before they
+check, and the next launch fixes them again. To play on the unchanged files, tick **Use the original game files** in advanced
+settings. The added script's source and a Python version of the same edits, for checking, are in
+`../tools/client-fixes/`.
+
 ## Text the stock locale lacks
 
 Some server text has no row in the stock locale; the opening's reconstructed

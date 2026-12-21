@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<title>Free Realms Revival</title>
+<defs><linearGradient id="tile" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="512"><stop offset="0" stop-color="#376471"/><stop offset="0.5" stop-color="#214557"/><stop offset="1" stop-color="#102a3d"/></linearGradient><linearGradient id="light" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="512"><stop offset="0" stop-color="#eaff56"/><stop offset="0.5" stop-color="#bbdc27"/><stop offset="1" stop-color="#5fa91e"/></linearGradient><linearGradient id="shade" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="512"><stop offset="0" stop-color="#bbdc27"/><stop offset="0.5" stop-color="#5fa91e"/><stop offset="1" stop-color="#308038"/></linearGradient></defs>
+<rect x="12" y="12" width="488" height="488" rx="104" fill="#f8ba48"/>
+<rect x="28" y="28" width="456" height="456" rx="90" fill="url(#tile)"/>
+<path d="M150 362C70 230 200 92 412 92C430 300 290 440 150 362Z" fill="url(#light)"/>
+<path d="M150 362C190 318 330 180 412 92C430 300 290 440 150 362Z" fill="url(#shade)"/>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M92.0 432.0L94.2 428.9L96.5 425.8L98.8 422.7L101.2 419.6L103.6 416.4L106.1 413.2L108.6 410.1L111.2 406.9L113.8 403.7L116.5 400.4L119.2 397.2L122.0 393.9L124.8 390.6L127.7 387.3L130.6 384.0L133.6 380.7L136.5 377.4L139.6 374.0L142.7 370.6L145.8 367.2L148.9 363.8L152.1 360.4L155.4 357.0L158.6 353.6" stroke="#bbdc27" stroke-width="22"/>
+<path d="M158.6 353.6L161.9 350.1L165.2 346.6L168.6 343.1L172.0 339.6L175.4 336.1L178.9 332.6L182.4 329.0L185.9 325.5L189.4 321.9L192.9 318.3L196.5 314.7L200.1 311.1L203.8 307.5L207.4 303.8L211.1 300.2L214.8 296.5L218.5 292.8L222.2 289.1L225.9 285.4L229.7 281.7L233.4 278.0L237.2 274.2L241.0 270.5L244.8 266.7L248.6 262.9L252.4 259.1L256.2 255.3L260.1 251.5L263.9 247.7L267.7 243.8L271.6 240.0L275.4 236.1L279.3 232.2L283.1 228.3L287.0 224.4L290.8 220.5L294.7 216.6L298.5 212.6L302.4 208.7L306.2 204.7L310.0 200.8L313.9 196.8L317.7 192.8L321.5 188.8L325.3 184.8L329.0 180.8L332.8 176.7L336.6 172.7L340.3 168.6L344.0 164.6L347.7 160.5L351.4 156.4L355.1 152.3L358.8 148.2L362.4 144.1L366.0 140.0" stroke="#1d5a25" stroke-width="11"/>
+<path d="M186 322L178 228M246 262L244 162M186 322L286 326M246 262L352 254" stroke="#1d5a25" stroke-width="8"/>
+</g>
+</svg>

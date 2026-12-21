@@ -1,4 +1,4 @@
-//! Local realm tools. Only a click on Connect starts a staff session. One worker owns the
+//! Local realm tools. Opening the page signs in to the realm on this PC, never to another. One worker owns the
 //! session during a request; switching realms drops its reply, never forwards or repeats it.
 use super::{admin_api::Session, take_reply, theme};
 use eframe::egui::{self, Color32, RichText, Ui};
@@ -9,8 +9,11 @@ use std::{
     net::SocketAddr,
     sync::mpsc,
     thread,
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
+
+#[path = "cheats.rs"]
+mod cheats;
 
 const GOLD: Color32 = Color32::from_rgb(255, 216, 111);
 const PAPER: Color32 = Color32::from_rgb(255, 250, 230);
@@ -22,6 +25,7 @@ const CORAL: Color32 = Color32::from_rgb(255, 167, 146);
 #[derive(Clone, Copy, Default, PartialEq, Eq, Hash)]
 enum Page {
     #[default]
+    Cheats,
     Players,
     Items,
     Spawn,
@@ -169,6 +173,7 @@ enum Reply {
     Spawns(Vec<Spawn>),
     History(Rows<Value>),
     Changed(String),
+    Cheat(cheats::Told),
 }
 
 type Answer = (Option<Session>, Result<Reply, String>);
@@ -177,6 +182,10 @@ type Answer = (Option<Session>, Result<Reply, String>);
 pub(super) struct Panel {
     addr: Option<SocketAddr>,
     session: Option<Session>,
+    /// Who signed in; stays while the worker holds the session.
+    me: Value,
+    signed_out: bool,
+    cheats: cheats::Cheats,
     pending: Option<mpsc::Receiver<Answer>>,
     confirm: Option<Write>,
     notice: String,
@@ -231,11 +240,34 @@ impl Panel {
         self.session.is_some() && self.players.is_some() && self.pending.is_none()
     }
 
+    #[cfg(test)]
+    pub(super) fn cheats_ready(&self) -> bool {
+        self.cheats.loaded()
+    }
+
+    /// Sample rows for a screenshot of the Cheats page.
+    pub(super) fn preview(section: &str) -> Self {
+        Self {
+            me: json!({"name": "local", "role": "admin", "account": 1, "permissions": ["powers"]}),
+            cheats: cheats::Cheats::preview(section),
+            ..Self::default()
+        }
+    }
+
+    pub(super) fn open_cheats(&mut self) {
+        self.page = Page::Cheats;
+        self.confirm = None;
+        self.signed_out = false;
+        self.error.clear();
+    }
+
     pub(super) fn connect(&mut self, addr: SocketAddr) {
         if self.pending.is_some() || self.session.is_some() || !addr.ip().is_loopback() {
             return;
         }
-        *self = Self { addr: Some(addr), minutes: 30, count: 1, ..Self::default() };
+        let mut cheats = std::mem::take(&mut self.cheats);
+        cheats.refresh();
+        *self = Self { addr: Some(addr), minutes: 30, count: 1, cheats, page: self.page, ..Self::default() };
         self.start(move || match Session::login(addr) {
             Ok(session) => {
                 let result = roster(&session, "/players?page=1");
@@ -267,6 +299,7 @@ impl Panel {
         self.page = page;
         self.error.clear();
         match page {
+            Page::Cheats => self.cheats.refresh(),
             Page::Players => {
                 self.players = None;
                 self.reset_action();
@@ -300,12 +333,33 @@ impl Panel {
         }
         let Some((session, answer)) = take_reply(&mut self.pending) else {
             if self.pending.is_none() {
+                self.cheats.busy = false;
                 self.error = "Lost contact with staff tools. Check History before trying again.".into();
             }
             return;
         };
+        if let Some(session) = &session {
+            self.me = session.me.clone();
+            if !self.can_cheat() && self.page == Page::Cheats { self.page = Page::Players; }
+        }
         self.session = session;
+        if std::mem::take(&mut self.cheats.busy) {
+            match answer {
+                Ok(Reply::Cheat(told)) => self.cheats.tell(told),
+                Err(message) if message.starts_with("Admin 401") => {
+                    // The sign-in ran out. The page signs in again; the click is not repeated.
+                    self.cheats.fail("You were signed out for a moment. Please click that again.");
+                    self.session = None;
+                }
+                Err(message) => self.cheats.fail(&message),
+                Ok(_) => {}
+            }
+            // Another tab was opened while this ran.
+            if self.page != Page::Cheats && !self.cheats.waiting() { self.load(self.page); }
+            return;
+        }
         match answer {
+            Ok(Reply::Cheat(_)) => {}
             Ok(Reply::Players(list)) => {
                 let selected = self.target.filter(|id| list.rows.iter().any(|r| r.character_id == *id));
                 self.select(selected.or_else(|| list.rows.first().map(|p| p.character_id)));
@@ -321,11 +375,15 @@ impl Panel {
                     Page::History => self.load(Page::History),
                     Page::Announce => self.announcement.clear(),
                     Page::Items => self.count = 1,
-                    Page::Spawn => {}
+                    Page::Spawn | Page::Cheats => {}
                 }
             }
             Err(message) => self.error = message,
         }
+    }
+
+    fn can_cheat(&self) -> bool {
+        self.me["role"] == "admin" && allowed(&self.me, "powers")
     }
 
     fn reset_action(&mut self) {
@@ -353,27 +411,35 @@ impl Panel {
             *self = Self { addr, ..Self::default() };
         }
         self.poll();
+        if self.page == Page::Cheats && !self.signed_out && self.error.is_empty()
+            && let Some(addr) = addr
+        {
+            self.connect(addr);
+        }
+        if self.session.is_some() && let Some(ask) = self.cheats.next() {
+            self.cheats.busy = true;
+            self.request(move |s| ask.send(s).map(Reply::Cheat));
+        }
         ui.scope(|ui| {
             style(ui);
             ui.horizontal_wrapped(|ui| {
                 heading(ui, "Realm staff", 27.0);
-                if let Some(session) = &self.session {
-                    let me = &session.me;
+                if self.session.is_some() || self.cheats.busy {
+                    let me = &self.me;
                     ui.colored_label(MINT, format!("{}  ·  {}", text(&me["name"]), text(&me["role"])));
                     if self.confirm.is_none() {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.button("Sign out").clicked() {
-                                if let Some(session) = self.session.take() {
-                                    thread::spawn(move || { let _ = session.post("/logout", &json!({})); });
-                                }
-                                *self = Self { addr, ..Self::default() };
+                            if ui.button("Sign out").clicked() && let Some(session) = self.session.take() {
+                                thread::spawn(move || { let _ = session.post("/logout", &json!({})); });
+                                *self = Self { addr, signed_out: true, ..Self::default() };
                             }
                         });
                     }
                 }
             });
             ui.separator();
-            if self.pending.is_some() {
+            let cheating = self.page == Page::Cheats && self.cheats.busy;
+            if self.pending.is_some() && !cheating {
                 ui.horizontal(|ui| {
                     ui.spinner();
                     ui.label("Waiting for your local realm...");
@@ -385,22 +451,22 @@ impl Panel {
                 scroll(ui, "staff-confirm", |ui| self.review(ui));
                 return;
             }
-            if self.session.is_none() {
+            if self.session.is_none() && !cheating {
                 scroll(ui, "staff-entry", |ui| self.entry(ui, addr));
                 return;
             }
             let mut page = self.page;
             let mut refresh = false;
             ui.horizontal_wrapped(|ui| {
-                for (tab, label) in [(Page::Players, "Players"), (Page::Items, "Grant items"),
+                for (tab, label) in [(Page::Cheats, "Cheats"), (Page::Players, "Players"), (Page::Items, "Grant items"),
                     (Page::Spawn, "Spawn"), (Page::Announce, "Announce"), (Page::History, "History")]
                 {
+                    if tab == Page::Cheats && !self.can_cheat() { continue; }
                     if tab_button(ui, tab == page, label) { page = tab; }
                 }
                 if page != Page::Announce && ui.button("Refresh").clicked() { refresh = true; }
             });
-            let Some(session) = &self.session else { return };
-            let me = &session.me;
+            let me = &self.me;
             let denied = match page {
                 Page::Items if !allowed(me, "inventory") => Some("Only admins can grant items."),
                 Page::Spawn if me["role"] != "admin" || !allowed(me, "powers") => Some("Only local admins can place scenery."),
@@ -412,6 +478,8 @@ impl Panel {
                 self.notice.clear();
                 self.error.clear();
                 self.page = page;
+                // While a cheat still runs, its reply loads the new page.
+                if cheating && page != Page::Cheats { return; }
                 if denied.is_none() {
                     self.load(page);
                     return;
@@ -424,6 +492,14 @@ impl Panel {
             if !self.notice.is_empty() { ui.colored_label(MINT, &self.notice); }
             if !self.error.is_empty() { ui.colored_label(CORAL, &self.error); }
             match self.page {
+                Page::Cheats => {
+                    self.cheats.show(ui, &self.me, self.pending.is_some());
+                    if self.pending.is_some() {
+                        ui.ctx().request_repaint_after(Duration::from_millis(40));
+                    } else if self.cheats.waiting() {
+                        ui.ctx().request_repaint();
+                    }
+                }
                 Page::Players => self.players_ui(ui),
                 Page::Items => self.items_ui(ui),
                 Page::Spawn => self.spawn_ui(ui),
@@ -444,11 +520,12 @@ impl Panel {
             if !self.error.is_empty() { ui.colored_label(CORAL, &self.error); }
         } else {
             heading(ui, "Start your local realm", 23.0);
-            ui.label("Staff tools are available when you host the game on this PC.");
+            ui.strong("Press Play and enter the world first.");
+            ui.label("Cheats and staff tools work in your own world on this PC, and it is not running right now.");
             ui.add_space(8.0);
             for (n, step) in [("1", "Install the client, then select Local realm on Play."),
                 ("2", "Click PLAY NOW! and leave the game running."),
-                ("3", "Return to Admin and connect with your local profile.")]
+                ("3", "Come back here. It connects by itself.")]
             {
                 ui.horizontal(|ui| {
                     heading(ui, n, 19.0);
@@ -459,6 +536,7 @@ impl Panel {
             ui.add_space(14.0);
             ui.separator();
             heading(ui, "What can I do here?", 20.0);
+            ui.label("Cheats   ·   Give yourself coins and items, travel anywhere, start events and battles.");
             ui.label("Players   ·   Look up characters, warn, mute, kick or ban. Check History to review staff actions.");
             ui.label("Grant items   ·   Select a character, search by name or item ID, then choose how many to give.");
             ui.label("Spawn   ·   Place a temporary guest from the event cast at your feet in the open world.");

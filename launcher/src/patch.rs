@@ -61,6 +61,9 @@ pub(crate) struct Entry {
     pub sha256: String,
     #[serde(default)]
     pub asset: Option<String>,
+    /// Server releases only: the upstream project's release tag whose copy of `asset` to fetch.
+    #[serde(default)]
+    pub upstream: Option<String>,
     /// L070: the community client manifest's XXH64 (seed 0) in place of `sha256`.
     #[serde(skip)]
     pub xxh64: Option<u64>,
@@ -264,6 +267,8 @@ pub fn repair(
         backoff(attempt, cancel)?;
     }
     let manifest = parsed.ok_or(error)?;
+    // Checked as the game shipped them, so nothing of ours is downloaded over; PLAY fixes them again.
+    crate::client_fixes::apply(&root, true);
     install(&root, &manifest.files, &urls, cancel, status, progress)
 }
 
@@ -649,6 +654,8 @@ pub fn download_client(
         .iter()
         .map(|u| Url::parse(u))
         .collect::<Result<Vec<_>>>()?;
+    // Checked as the game shipped them, so nothing of ours is downloaded over; PLAY fixes them again.
+    crate::client_fixes::apply(&root, true);
     install(&root, &files, &urls, cancel, status, progress)
 }
 
@@ -689,6 +696,7 @@ pub(crate) fn client_manifest(xml: &str) -> Result<Vec<Entry>> {
                 size,
                 sha256: String::new(),
                 asset: None,
+                upstream: None,
                 xxh64: Some(hash),
             });
         } else {

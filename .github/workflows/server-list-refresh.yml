@@ -1,0 +1,36 @@
+# Every half hour: publish the website again, which asks every listed server for its proof
+# (`servers.py build` in pages.yml) and writes who is online into servers.json. An empty list needs no refresh.
+name: Server list refresh
+
+on:
+  schedule:
+    - cron: '11,41 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: server-list-refresh
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write # to start pages.yml; this job contacts no server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: servers
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if compgen -G 'servers/*.json' > /dev/null; then
+            gh workflow run pages.yml --ref "$BRANCH"
+          else
+            echo 'No servers are listed.'
+          fi

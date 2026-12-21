@@ -2,8 +2,12 @@
 //! owning it, and a piece placed that way never becomes an item.
 //!
 //! The setting is `housing_settings.json` next to `houses.json` (`creative_catalog`). A content
-//! directory without the file keeps the owned-item flow exactly; the shipped `data/content` turns
-//! it on, and a server turns it off by editing the file.
+//! directory without the file keeps the owned-item flow exactly, and so does the shipped
+//! `data/content` (off since 2026-12-21). The real client's decorate tray is filled from the bag
+//! (`Housing:PopulateItems` reads `InventoryItemsData_DS`), so it never shows this catalog.
+//! Worse, the client asks for the item definition of every listed row it does not know (35/34):
+//! 1,353 requests in one recorded visit, which held the 127/44 answer to "Click to Decorate"
+//! back for two minutes. Turn it on only for a client that reads the 127/43 list itself.
 //!
 //! Ids (R, server-side only; the client treats both as opaque guids and dwords). Real inventory
 //! ids are positive `i32`s counted up from a small number, so the upper half of that range is

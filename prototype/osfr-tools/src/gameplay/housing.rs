@@ -194,8 +194,8 @@ impl Gameplay {
     }
 
     /// Family 127, plus the 174/16 rating directory probe. Requests are staged on a copy of the
-    /// session and the inventory, so a refusal (one chat line, plus the client's 127/53 for a
-    /// decorate request) changes nothing. What the request did to the backpack reaches the client
+    /// session and the inventory, so a refusal (one chat line, on screen too for a decorate
+    /// request, plus the client's 127/53 when the lot is full) changes nothing. What the request did to the backpack reaches the client
     /// as ordinary inventory updates.
     pub(super) fn handle_housing(
         &mut self,
@@ -265,11 +265,15 @@ impl Gameplay {
         let outcome = match result {
             Ok(outcome) => outcome,
             Err(error) => {
-                let mut replies = vec![chat::system(&error.denial_message())];
-                // Client reader 00ab3030: one length-prefixed reason string.
-                if request.as_ref().is_ok_and(Request::answers_with_denial) {
-                    replies.push(error.denial_reply().encode_inner()?);
-                }
+                let reason = error.denial_message();
+                let mut replies = if !request.as_ref().is_ok_and(Request::is_decorate) {
+                    vec![chat::system(&reason)]
+                } else if let Some(full) = error.denial_reply() {
+                    vec![chat::system(&reason), full.encode_inner()?]
+                } else {
+                    // On screen and in chat, in one packet.
+                    vec![chat::broadcast(&reason)]
+                };
                 // T872: a refused enter (a visit above all) clears the client's enter busy flag.
                 if matches!(request, Ok(Request::Enter { .. })) {
                     replies.push(crate::housing_service::enter_failed(error.enter_failure()));
