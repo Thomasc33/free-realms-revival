@@ -1,0 +1,79 @@
+# Read by scripts/servers.py: the labels, the action choices and the number of boxes must match it.
+name: Add my server
+description: Put your server on the community list, or change or remove your entry
+title: "[Server] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This list belongs to Free Realms Revival, an unofficial fan project. Being listed is not an endorsement.
+
+        **Think before you send this: your server's IP address becomes public, for good.** If you host at home, that is your home's internet address. Strangers can see roughly where you live and can attack your connection. This form and the list's history stay public even after you remove your server.
+        Only want to play with friends? Do not list your server. Use a VPN such as Tailscale and send them your join details.
+
+        Before you start: in the launcher, open **Host**, pick **Internet**, tick **List my realm**, start your server with **HOST & PLAY** and leave it running. GitHub asks your server for proof that it is yours.
+  - type: dropdown
+    id: action
+    attributes:
+      label: What do you want to do?
+      options:
+        - Add or change my server
+        - Remove my server
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: Server name
+      description: 3 to 32 plain letters and digits. Nothing that sounds official or like staff. Do not use your real name.
+      placeholder: Housing Party
+    validations:
+      required: true
+  - type: input
+    id: description
+    attributes:
+      label: Short description
+      description: Up to 100 characters, no links.
+      placeholder: Come decorate
+  - type: textarea
+    id: details
+    attributes:
+      label: Details from the launcher
+      description: In the launcher, open Host and press "Copy for GitHub". Paste the four lines here and change nothing.
+      placeholder: |
+        address: ...
+        broker: ...
+        identity: ...
+        listing_key: ...
+    validations:
+      required: true
+  - type: dropdown
+    id: region
+    attributes:
+      label: Region
+      options:
+        - NA - North America
+        - EU - Europe
+        - AS - Asia
+        - OC - Oceania
+        - SA - South America
+        - AF - Africa
+    validations:
+      required: true
+  - type: input
+    id: website
+    attributes:
+      label: Website
+      description: Optional, https only. Anyone can see it.
+      placeholder: https://example.org
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Please confirm
+      options:
+        - label: I run this server myself.
+          required: true
+        - label: I understand that its IP address becomes public and cannot be made secret again.
+          required: true
+        - label: I am an adult, or a parent or guardian has read this page and agreed.
+          required: true
