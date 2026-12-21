@@ -475,6 +475,7 @@ fn login_profile(
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum FocusTarget {
+    Cheats,
     RealmsTab,
     SettingsTab,
     Admin,
@@ -2155,6 +2156,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut welcome_preview = false;
     let mut join_window_preview = false;
     let mut servers_preview = false;
+    let mut cheats_preview = None;
     let mut window_size = [940.0, 790.0];
     let mut args = raw_args.into_iter();
     while let Some(arg) = args.next() {
@@ -2189,6 +2191,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             patch_preview = true;
         } else if arg == "--test-servers" {
             servers_preview = true;
+        } else if arg == "--test-cheats" {
+            admin_page = true;
+            cheats_preview = Some(
+                args.next()
+                    .and_then(|s| s.into_string().ok())
+                    .ok_or("--test-cheats requires quick, items, travel, events, type or away.")?,
+            );
         } else if arg == "--test-join" {
             join_window_preview = true;
         } else if arg == "--test-guide" {
@@ -2223,6 +2232,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if download_preview && screenshot.is_none() {
         return Err("--test-download requires --screenshot; it performs no downloads.".into());
     }
+    if cheats_preview.is_some() && screenshot.is_none() {
+        return Err("--test-cheats requires --screenshot; it contacts no realm.".into());
+    }
     if patch_preview && screenshot.is_none() {
         return Err(
             "--test-patch-progress requires --screenshot; it performs no downloads.".into(),
@@ -2247,6 +2259,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size(window_size)
             .with_min_inner_size([640.0, 480.0])
+            // A screenshot run must not take the keyboard from whoever is at the PC.
+            .with_active(screenshot.is_none())
             .with_title("Free Realms Expanded - Launcher"),
         renderer: eframe::Renderer::Glow,
         ..Default::default()
@@ -2278,6 +2292,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             launcher.download_preview = download_preview;
             launcher.host_page = host_page;
             launcher.admin_page = admin_page;
+            if let Some(section) = &cheats_preview {
+                launcher.staff = admin::Panel::preview(section);
+            }
             launcher.notes_preview = notes_preview;
             if servers_preview {
                 launcher.servers_page = true;

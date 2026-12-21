@@ -1036,6 +1036,33 @@ impl Launcher {
         }
     }
 
+    fn open_cheats(&mut self) {
+        self.staff.open_cheats();
+        self.admin_page = true;
+        self.settings_page = false;
+        self.servers_page = false;
+        self.host_page = false;
+        self.realm_popup = false;
+    }
+
+    /// Cheats belong to this PC's own world, so the button hides while another server is chosen.
+    fn cheats_button(&mut self, ui: &mut egui::Ui, scene: egui::Rect) {
+        let own = self.local.is_some()
+            || self.servers.get(self.selected).is_some_and(|s| s.address.starts_with("127.0.0.1"));
+        if !own {
+            return;
+        }
+        let size = Vec2::new(150.0, 50.0);
+        let rect = egui::Rect::from_min_size(scene.right_top() + Vec2::new(-size.x - 12.0, 12.0), size);
+        ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
+            let cheats = theme::button(ui, &self.art, "Cheats", size, true, theme::ButtonSkin::Standard);
+            self.record_focus(FocusTarget::Cheats, &cheats);
+            if cheats.clicked() {
+                self.open_cheats();
+            }
+        });
+    }
+
     fn play_controls(&mut self, ui: &mut egui::Ui, scene: egui::Rect) {
         let dock_w = (scene.width() * 0.77).clamp(320.0, 440.0).min(scene.width());
         let bottom = scene.bottom() - 26.0;
@@ -1097,6 +1124,7 @@ impl Launcher {
                 }
             },
         );
+        self.cheats_button(ui, scene);
         if self.realm_popup && self.client_job.is_none() && !self.needs_client() {
             self.realm_chooser(ui, scene);
         }
@@ -1696,6 +1724,16 @@ impl Launcher {
                 }
             }
         });
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            let cheats = theme::button(
+                ui, &self.art, "Cheats", Vec2::new(140.0, 44.0), true, theme::ButtonSkin::Standard,
+            );
+            if cheats.clicked() {
+                self.open_cheats();
+            }
+            ui.label(RichText::new("Coins, items, travel and\nmore while you play here").color(Color32::WHITE));
+        });
         if self.host {
             ui.add_space(24.0);
             panel_title(ui, "Realm options");
@@ -1921,8 +1959,12 @@ mod update_popup_tests {
     use super::*;
 
     fn frame(ctx: &egui::Context, app: &mut Launcher, events: Vec<egui::Event>) -> egui::FullOutput {
+        frame_at(ctx, app, events, Vec2::new(640.0, 480.0))
+    }
+
+    fn frame_at(ctx: &egui::Context, app: &mut Launcher, events: Vec<egui::Event>, size: Vec2) -> egui::FullOutput {
         ctx.run(egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(640.0, 480.0))),
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
             focused: true,
             events,
             ..Default::default()
@@ -2068,6 +2110,45 @@ mod update_popup_tests {
         assert!(caption(&staff, "Connect").is_none());
         click(&ctx, &mut app, caption(&staff, "Back to Play").unwrap().center());
         assert!(caption(&frame(&ctx, &mut app, vec![]), "DOWNLOAD CLIENT").is_some());
+    }
+
+    #[test]
+    fn the_host_page_opens_cheats_and_says_when_no_realm_runs() {
+        let ctx = egui::Context::default();
+        let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+        let mut app = Launcher::new(&cc, Some("preview.png".into()), false, Rc::new(Cell::new(false)), false, Some(1.0)).unwrap();
+        app.host_page = true;
+        let size = Vec2::new(940.0, 790.0);
+        let pos = caption(&frame_at(&ctx, &mut app, vec![], size), "Cheats").unwrap().center();
+        for pressed in [true, false] {
+            frame_at(&ctx, &mut app, vec![egui::Event::PointerMoved(pos), egui::Event::PointerButton {
+                pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE,
+            }], size);
+        }
+        assert!(app.admin_page && !app.host_page);
+        assert!(caption(&frame(&ctx, &mut app, vec![]), "Start your local realm").is_some());
+        // Made-up rows; every section draws without a realm.
+        for (section, shown) in [("quick", "Station Cash"), ("items", "Hightops"), ("travel", "Cooking Table (2)"),
+            ("events", "Bixie Hive"), ("type", "Run"), ("away", "Cheats")]
+        {
+            app.staff = admin::Panel::preview(section);
+            let view = frame_at(&ctx, &mut app, vec![], size);
+            assert!(caption(&view, shown).is_some(), "{section}");
+        }
+    }
+
+    #[test]
+    fn the_play_screen_opens_cheats_in_one_click_but_not_for_another_server() {
+        let ctx = egui::Context::default();
+        let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+        let mut app = Launcher::new(&cc, Some("preview.png".into()), false, Rc::new(Cell::new(false)), false, Some(1.0)).unwrap();
+        let home = frame(&ctx, &mut app, vec![]);
+        click(&ctx, &mut app, caption(&home, "Cheats").unwrap().center());
+        let page = frame(&ctx, &mut app, vec![]);
+        assert!(app.admin_page && caption(&page, "Press Play and enter the world first.").is_some());
+        app.admin_page = false;
+        app.servers[app.selected].address = "203.0.113.7:20042".into();
+        assert!(caption(&frame(&ctx, &mut app, vec![]), "Cheats").is_none());
     }
 
     #[test]
