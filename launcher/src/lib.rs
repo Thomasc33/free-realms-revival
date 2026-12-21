@@ -12,6 +12,8 @@ pub mod gm_tools;
 pub mod local;
 pub mod patch;
 pub mod release;
+#[cfg(windows)]
+mod sandbox;
 mod welcome;
 
 /// Handle enrolment commands before opening the UI. `None` leaves ordinary UI
@@ -49,7 +51,7 @@ use std::{
     io::{self, Read, Write},
     net::{IpAddr, Ipv6Addr, SocketAddr},
     path::{Path, PathBuf},
-    process::{Child, Command},
+    process::Command,
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -340,6 +342,10 @@ fn replace_setting(text: &str, key: &str, value: &str) -> Result<String> {
         .join("\n"))
 }
 
+/// The config with every web address of the dead official service pointed at nothing.
+/// `GameCrashUrl` is left blank instead: the client hands it to Windows to open in the player's
+/// browser when a start fails, and skips that when it is empty (exe 0x8efc0d). Without the line it
+/// would open its built-in www.freerealms.com page.
 fn offline_urls(text: &str) -> String {
     let mut output = String::new();
     let mut rest = text;
@@ -361,6 +367,8 @@ fn offline_urls(text: &str) -> String {
         .map(|line| {
             if line.starts_with("Address=lvsadp") {
                 "Address=127.0.0.1"
+            } else if line.starts_with("GameCrashUrl=") {
+                "GameCrashUrl="
             } else {
                 line
             }
@@ -556,16 +564,23 @@ impl LaunchPlan {
         } else {
             baseline
         };
-        let mut options = text_or(&root, "UserOptions.ini", DEFAULT_OPTIONS)?;
-        for (key, value) in [
-            ("WindowedWidth", settings.width.to_string()),
-            ("WindowedHeight", settings.height.to_string()),
-            ("Mode", "Windowed".into()),
-            ("Maximized", "0".into()),
-            ("Master", "0.000000".into()),
-        ] {
-            options = replace_setting(&options, key, &value)?;
-        }
+        let set = |mut options: String| {
+            for (key, value) in [
+                ("WindowedWidth", settings.width.to_string()),
+                ("WindowedHeight", settings.height.to_string()),
+                ("Mode", "Windowed".into()),
+                ("Maximized", "0".into()),
+                ("Master", "0.000000".into()),
+            ] {
+                options = replace_setting(&options, key, &value)?;
+            }
+            Ok(options)
+        };
+        // The game writes this file, so a hostile realm can ruin it: that must not stop the next
+        // launch.
+        let options = text_or(&root, "UserOptions.ini", DEFAULT_OPTIONS)
+            .and_then(set)
+            .or_else(|_| set(DEFAULT_OPTIONS.into()))?;
         let mut contents = vec![
             ("Baseline.ini".into(), baseline.into_bytes()),
             ("UserOptions.ini".into(), options.into_bytes()),
@@ -731,19 +746,75 @@ impl LaunchPlan {
 
     /// Explicitly called only from Play. Tests and screenshot mode never call it.
     /// Keep the returned responder as long as the client runs: it serves its assets.
-    pub fn launch(self) -> Result<(Child, Option<assets::Responder>)> {
+    pub fn launch(self, protection: Protection) -> Result<(Game, Option<assets::Responder>)> {
         #[cfg(not(windows))]
         {
+            let _ = protection;
             Err("Launching Free Realms requires Windows.".into())
         }
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
             let executable = regular(&self.root, "FreeRealms.exe")?;
+            if protection != Protection::Off {
+                match sandbox::start(&self.root, &self.arguments, &self.root.join(".sandbox")) {
+                    Ok((process, job)) => {
+                        let game = Game { process, _job: Some(job) };
+                        return Ok((game, self.assets));
+                    }
+                    Err(error) if protection == Protection::Required => {
+                        return Err(format!("{UNPROTECTED} ({error})"));
+                    }
+                    Err(error) => log::warn!("sandbox: {error}; this PC's own realm starts without"),
+                }
+            }
             Command::new(executable).args(&self.arguments).current_dir(&self.root)
                 .creation_flags(0x08000000) // CREATE_NO_WINDOW; no shell/batch execution.
-                .spawn().map(|child| (child, self.assets)).map_err(|_| "Could not start the supplied client. Prepared files and backups were preserved.".into())
+                .spawn().map(|child| (Game { process: child.into(), _job: None }, self.assets)).map_err(|_| "Could not start the supplied client. Prepared files and backups were preserved.".into())
         }
+    }
+}
+
+/// How [`LaunchPlan::launch`] treats the sandbox (`sandbox.rs`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Protection {
+    /// A stranger's realm: no sandbox, no game. The error starts with [`UNPROTECTED`].
+    Required,
+    /// A realm on this PC: play without one if it cannot be set up.
+    Preferred,
+    /// The player chose to do without.
+    Off,
+}
+
+/// Starts the error of a launch refused because the sandbox could not be set up, so the launcher
+/// can ask the player instead.
+pub const UNPROTECTED: &str = "Your PC could not put the game in its protective sandbox.";
+
+/// The running game. Dropping a sandboxed one ends it.
+pub struct Game {
+    #[cfg(windows)]
+    process: std::os::windows::io::OwnedHandle,
+    #[cfg(windows)]
+    _job: Option<std::os::windows::io::OwnedHandle>,
+}
+
+impl Game {
+    /// The exit code once the game has closed.
+    #[cfg(windows)]
+    pub fn try_wait(&mut self) -> io::Result<Option<u32>> {
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject};
+        let (process, mut code) = (self.process.as_raw_handle(), 0);
+        // SAFETY: a live process handle this value owns, and a local for the answer.
+        match unsafe { WaitForSingleObject(process, 0) } {
+            0x102 => Ok(None), // WAIT_TIMEOUT
+            0 if unsafe { GetExitCodeProcess(process, &mut code) } != 0 => Ok(Some(code)),
+            _ => Err(io::Error::last_os_error()),
+        }
+    }
+    #[cfg(not(windows))]
+    pub fn try_wait(&mut self) -> io::Result<Option<u32>> {
+        Ok(None)
     }
 }
 

@@ -466,6 +466,29 @@ fn pin_mismatch_and_remote_plain_http_are_rejected() {
     source.manifest_url = "http://example.com/manifest.json".into();
     assert!(patch::repair(&folder.0, &source, &AtomicBool::new(false), |_| {}).is_err());
 }
+/// Pinned or not, a realm elsewhere installs nothing: a program or script it put into the client
+/// would run in every later session.
+#[test]
+fn a_realm_elsewhere_cannot_change_the_client() {
+    let folder = Folder::new();
+    let peer = Peer::new(
+        vec![("a.bin", b"correct".to_vec())],
+        None,
+        PeerState::default(),
+    );
+    let mut mirrored = peer.source();
+    mirrored.mirror_url = Some("https://realm.example/manifest.json".into());
+    let remote = PatchSource {
+        manifest_url: "https://192.0.2.7/manifest.json".into(),
+        ..peer.source()
+    };
+    for source in [mirrored, remote] {
+        let error = patch::repair(&folder.0, &source, &AtomicBool::new(false), |_| {}).unwrap_err();
+        assert!(error.contains("change your game's files"), "{error}");
+    }
+    assert!(peer.state.lock().unwrap().requests.is_empty());
+    assert!(!folder.0.join("a.bin").exists());
+}
 #[test]
 fn ignored_range_restarts_and_bad_range_fails_closed() {
     for bad_range in [false, true] {

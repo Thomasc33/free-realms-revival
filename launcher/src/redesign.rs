@@ -105,7 +105,9 @@ impl Launcher {
                     self.play_screen(ui);
                 }
             });
-        if modal {
+        if self.unprotected.is_some() {
+            self.unprotected_window(ctx);
+        } else if modal {
             self.update_window(ctx);
         } else {
             self.notes_window(ctx);
@@ -274,6 +276,7 @@ impl Launcher {
             "width": self.settings.width,
             "height": self.settings.height,
             "controller": self.controller_on,
+            "sandbox": self.sandbox,
         })
         .to_string()
     }
@@ -301,6 +304,7 @@ impl Launcher {
             }
         }
         self.controller_on = prefs["controller"].as_bool().unwrap_or(self.controller_on);
+        self.sandbox = prefs["sandbox"].as_bool().unwrap_or(true);
         let text_of = |key: &str| {
             prefs
                 .get(key)
@@ -337,6 +341,10 @@ impl Launcher {
                     .collect()
             })
             .unwrap_or_default();
+        self.approved = self
+            .launcher_dir
+            .as_deref()
+            .and_then(|root| LocalSettings::packaged(root).approved());
         self.host = prefs.get("host").and_then(|v| v.as_bool()).unwrap_or(false);
         self.host_internet = self.host
             && prefs
@@ -813,6 +821,48 @@ impl Launcher {
                 });
             });
         });
+    }
+
+    /// The sandbox could not be set up for someone else's realm: the player decides, and nothing
+    /// runs until they do.
+    pub(super) fn unprotected_window(&mut self, ctx: &egui::Context) {
+        let Some((realm, error)) = self.unprotected.clone() else { return };
+        let size = (ctx.content_rect().size() - Vec2::splat(48.0)).min(Vec2::new(620.0, 360.0));
+        let mut answer = None;
+        egui::Modal::new(egui::Id::new("rd-unprotected"))
+            .backdrop_color(Color32::from_black_alpha(170))
+            .frame(egui::Frame::NONE)
+            .show(ctx, |ui| {
+                let (panel, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+                ui.painter().add(theme::panel_shape(&self.art, panel));
+                let inner = egui::UiBuilder::new().max_rect(panel.shrink(PANEL_PAD));
+                ui.scope_builder(inner, |ui| {
+                    panel_title(ui, "Play without protection?");
+                    ui.add_space(6.0);
+                    let text = |t: String| RichText::new(t).color(Color32::WHITE);
+                    ui.label(text(error));
+                    ui.add_space(6.0);
+                    ui.label(text(format!(
+                        "Without it, whoever runs {realm} could use a flaw in this old game to read or change the files on your PC. Only continue if you know and trust the host."
+                    )));
+                    ui.add_space(14.0);
+                    ui.horizontal(|ui| {
+                        for (label, play) in [("Don't play", false), ("Play without protection", true)] {
+                            let skin = theme::ButtonSkin::Standard;
+                            if theme::button(ui, &self.art, label, Vec2::new(230.0, 44.0), true, skin).clicked() {
+                                answer = Some(play);
+                            }
+                        }
+                    });
+                });
+            });
+        if let Some(play) = answer {
+            self.unprotected = None;
+            // Only for the realm the question named.
+            if play && self.servers[self.selected].address == realm {
+                self.play_with(true);
+            }
+        }
     }
 
     fn update_window(&mut self, ctx: &egui::Context) {
@@ -1387,11 +1437,23 @@ impl Launcher {
         ui.painter().add(theme::panel_shape(&self.art, right));
         ui.scope_builder(
             egui::UiBuilder::new().max_rect(left.shrink(PANEL_PAD)),
-            |ui| self.host_setup(ui),
+            |ui| {
+                themed_scroll(ui);
+                egui::ScrollArea::vertical()
+                    .id_salt("host_setup")
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| self.host_setup(ui));
+            },
         );
         ui.scope_builder(
             egui::UiBuilder::new().max_rect(right.shrink(PANEL_PAD)),
-            |ui| self.host_check(ui),
+            |ui| {
+                themed_scroll(ui);
+                egui::ScrollArea::vertical()
+                    .id_salt("host_check")
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| self.host_check(ui));
+            },
         );
     }
 
@@ -1457,6 +1519,8 @@ impl Launcher {
         }
         ui.add_space(10.0);
         if self.host_internet {
+            ui.label(RichText::new("Everyone who joins (and everyone, if you list it) sees your home's IP address. For friends, \"Friends nearby\" with Tailscale is safer: nothing is open to the internet.").strong().color(Color32::WHITE));
+            ui.add_space(6.0);
             ui.horizontal(|ui| {
                 ui.label(RichText::new("Public IP").strong().color(Color32::WHITE));
                 let (art, value) = (&self.art, &mut self.host_public);
@@ -1507,7 +1571,7 @@ impl Launcher {
                     ui.ctx().copy_text(std::mem::take(&mut shown));
                 }
             });
-            ui.label(RichText::new("Your router sends these ports to this PC. Not sure how? Search your router's name + \"port forwarding\".").color(Color32::WHITE));
+            ui.label(RichText::new("Your router sends these ports to this PC, and only these. Never open the admin page's port. Not sure how? Search your router's name + \"port forwarding\".").color(Color32::WHITE));
             ui.add_space(8.0);
             ui.checkbox(
                 &mut self.list_realm,
@@ -1697,17 +1761,43 @@ impl Launcher {
             }
         });
         if self.host {
-            ui.add_space(24.0);
+            ui.add_space(12.0);
             panel_title(ui, "Realm options");
-            ui.add_space(8.0);
+            ui.add_space(4.0);
+            if let Some(root) = self.launcher_dir.clone() {
+                let local = LocalSettings::packaged(&root);
+                let mut only = self.approved.is_some();
+                let mut changed = ui
+                    .checkbox(
+                        &mut only,
+                        RichText::new("Only people I approve can join").color(Color32::WHITE),
+                    )
+                    .changed();
+                if changed {
+                    self.approved = only.then(|| local.approved_before());
+                }
+                if let Some(names) = &mut self.approved {
+                    let width = ui.available_width().min(440.0);
+                    let size = Vec2::new(width, 40.0);
+                    let hint = "Their player names, e.g. sam_1 kit22";
+                    changed |= theme::text_field(ui, &self.art, names, hint, size, 2048).changed();
+                    ui.label(RichText::new("Used from the next time you host. People who already\njoined stay, even if you remove their name.").color(Color32::WHITE));
+                } else {
+                    ui.label(RichText::new("Anyone who has your join details can join, as a plain player.").color(Color32::WHITE));
+                }
+                if changed && self.screenshot.is_none() {
+                    if let Err(error) = local.approve(self.approved.as_deref()) {
+                        // The page must not claim a list the server will not see.
+                        self.approved = local.approved();
+                        self.message = format!("Could not save who may join: {error}");
+                    }
+                }
+                ui.add_space(8.0);
+            }
             // A fixed break keeps the label inside the panel's rim at every window size.
             ui.checkbox(
                 &mut self.test_realm,
-                RichText::new(
-                    "Test realm: new players can give themselves
-items, coins and Station Cash (no moderation)",
-                )
-                .color(Color32::WHITE),
+                RichText::new("Test realm (only for one you can throw away): everyone\nwho joins can give themselves items, coins and cash").color(Color32::WHITE),
             );
         }
     }
@@ -2093,6 +2183,55 @@ mod update_popup_tests {
         let settings = frame(&ctx, &mut app, vec![]);
         assert!(caption(&settings, "Window size").is_some());
         assert!(!app.welcome_open && !app.admin_page);
+    }
+
+    /// At the default window size the Host page shows its warnings and who may join, unscrolled.
+    #[test]
+    fn hosting_shows_what_it_exposes_and_who_may_join() {
+        let ctx = egui::Context::default();
+        let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+        let mut app = Launcher::new(&cc, Some("preview.png".into()), false, Rc::new(Cell::new(false)), false, Some(1.0)).unwrap();
+        let root = std::env::temp_dir().join(format!("osfr-host-page-{}", std::process::id()));
+        app.launcher_dir = Some(root.clone());
+        (app.host_page, app.host, app.host_internet, app.test_realm) = (true, true, true, true);
+        let shown = (0..2).map(|_| ctx.run(egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(940.0, 790.0))),
+            ..Default::default()
+        }, |ctx| app.redesigned_ui(ctx))).last().unwrap();
+        fn texts(shape: &egui::Shape, clip: egui::Rect, out: &mut String) {
+            match shape {
+                egui::Shape::Text(text) if clip.contains_rect(text.visual_bounding_rect()) => {
+                    out.push_str(text.galley.text());
+                    out.push('\n');
+                }
+                egui::Shape::Vec(shapes) => shapes.iter().for_each(|s| texts(s, clip, out)),
+                _ => (),
+            }
+        }
+        let mut all = String::new();
+        shown.shapes.iter().for_each(|s| texts(&s.shape, s.clip_rect, &mut all));
+        for needed in ["your home's IP address", "Tailscale is safer", "Never open the admin page's port", "Only people I approve can join", "Anyone who has your join details", "only for one you can throw away"] {
+            assert!(all.contains(needed), "{needed} not shown in:\n{all}");
+        }
+        assert!(!root.exists(), "looking at the page writes nothing");
+    }
+
+    /// No sandbox against a stranger's realm: nothing runs until the player answers.
+    #[test]
+    fn a_failed_sandbox_asks_before_playing_someone_elses_realm() {
+        let ctx = egui::Context::default();
+        let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+        let mut app = Launcher::new(&cc, None, false, Rc::new(Cell::new(false)), false, Some(1.0)).unwrap();
+        for label in ["Don't play", "Play without protection"] {
+            app.unprotected = Some(("realm.example:20042".into(), UNPROTECTED.into()));
+            frame(&ctx, &mut app, vec![]); // Let egui center its newly measured modal.
+            let asked = frame(&ctx, &mut app, vec![]);
+            assert!(app.unprotected.is_some() && app.pending.is_none());
+            assert!(caption(&asked, "Play without protection?").is_some());
+            click(&ctx, &mut app, caption(&asked, label).expect(label).center());
+            // The second answer is for a realm that is not the selected one, so it starts nothing.
+            assert!(app.unprotected.is_none() && app.pending.is_none());
+        }
     }
 
     #[test]

@@ -230,6 +230,13 @@ pub fn repair(
         .chain(source.mirror_url.as_deref().filter(|s| !s.is_empty()))
         .map(Url::parse)
         .collect::<Result<_>>()?;
+    // A pin says who chose the files, not that they are safe: a program, script, UI movie or config
+    // put into the client would run in every later session, this PC's own realm included. The packs
+    // hold scripts too, so no useful file type is clearly passive. Game files come only from the
+    // launcher's own fixed sources; a realm may install files only from this PC.
+    if urls.iter().any(|url| !url.on_this_pc()) {
+        return Err("This realm wants to change your game's files. Only a realm on your own PC may do that. To play here, clear the patch address in Settings.".into());
+    }
     let root = root(client)?;
     let status = Progress {
         phase: "Fetching manifest",
@@ -885,6 +892,12 @@ impl Url {
             next.path = format!("{}?{query}", next.path);
         }
         Ok(next)
+    }
+    /// A loopback address: whoever serves it already runs on this PC.
+    fn on_this_pc(&self) -> bool {
+        self.host
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback())
     }
     fn file(&self, path: &str) -> Self {
         let mut url = self.clone();

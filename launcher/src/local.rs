@@ -226,6 +226,47 @@ impl LocalSettings {
         self.identity.with_file_name("whitelist.txt")
     }
 
+    /// The approved names as the Host page shows them; `None` when the realm is open to anyone. A
+    /// list that cannot be read shows as empty, never as an open realm.
+    pub fn approved(&self) -> Option<String> {
+        let path = self.whitelist();
+        path.is_file().then(|| {
+            let text = std::fs::read_to_string(path).unwrap_or_default();
+            let names = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#'));
+            names.collect::<Vec<_>>().join(" ")
+        })
+    }
+
+    /// Let only `names` (any separators) join, or anyone. Turning it off keeps the list beside it.
+    /// Names osfr-login would refuse to start with are left out.
+    pub fn approve(&self, names: Option<&str>) -> io::Result<()> {
+        let (path, kept) = (self.whitelist(), self.identity.with_file_name("whitelist-off.txt"));
+        let Some(names) = names else {
+            return match std::fs::rename(path, kept) {
+                Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+                result => result,
+            };
+        };
+        let mut list = String::new();
+        for name in names.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '-')) {
+            if (3..=32).contains(&name.len()) {
+                list.push_str(name);
+                list.push('\n');
+            }
+        }
+        if let Some(folder) = path.parent() {
+            std::fs::create_dir_all(folder)?;
+        }
+        std::fs::write(path, list)
+    }
+
+    /// The list [`Self::approve`] put aside, to start from when it is turned on again.
+    pub fn approved_before(&self) -> String {
+        std::fs::read_to_string(self.identity.with_file_name("whitelist-off.txt"))
+            .map(|text| text.split_whitespace().collect::<Vec<_>>().join(" "))
+            .unwrap_or_default()
+    }
+
     /// Required server inputs that do not exist; PLAY refuses while any is missing. The login
     /// key is not one: [`LocalRealm::start`] takes it from the client.
     pub fn missing(&self) -> Vec<PathBuf> {
@@ -1041,6 +1082,27 @@ mod tests {
                 .any(|w| w == ["--enroll-handles", list.as_str()])
         );
         let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn approving_people_writes_a_list_the_server_accepts_and_off_keeps_it() {
+        let dir = std::env::temp_dir().join(format!("osfr-approve-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let mut s = LocalSettings::packaged(&dir);
+        s.host = Some("192.168.1.2".parse().unwrap());
+        assert_eq!(s.approved(), None);
+        s.approve(Some("friend_a, Bob-2\nal  bad!name café")).unwrap();
+        // "al" is too short for a handle; the server would refuse to start on it.
+        assert_eq!(s.approved().unwrap(), "friend_a Bob-2 bad name caf");
+        s.approve(Some("")).unwrap();
+        assert_eq!(s.approved().unwrap(), "", "nobody yet, not everybody");
+        let login = login_args(&s, Path::new("c"), &plan());
+        assert!(login.iter().any(|a| a == "--enroll-handles"));
+        s.approve(Some("friend_a")).unwrap();
+        s.approve(None).unwrap();
+        s.approve(None).unwrap();
+        assert_eq!((s.approved(), s.approved_before()), (None, "friend_a".into()));
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

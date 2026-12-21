@@ -49,8 +49,13 @@ The rest of this page is for people building or hosting the launcher.
 
 Standalone Rust launcher. It prepares an existing, writable client copy and
 starts its local `FreeRealms.exe`. Choose that copy and an optional locale pair
-in Settings. A realm's pinned patch manifest can install or repair files in that
-copy. It never executes a batch file or runs Python.
+in Settings. A pinned patch manifest served from this PC can install or repair
+files in that copy; one served from anywhere else is refused. It never executes a
+batch file or runs Python.
+
+The game runs in a sandbox (`src/sandbox.rs`): a restricted, low-integrity token in
+a job that ends with the launcher. If it cannot be set up for someone else's realm,
+the launcher asks before playing without it.
 
 The woodland controls and lettering are drawn in `assets/ui/woodland.svg`. The signed v0.3.21
 launcher includes the Sacred Grove flyover. To reproduce its background, download `Sacred-Grove.mjpg`
