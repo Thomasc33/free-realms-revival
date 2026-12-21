@@ -11,7 +11,7 @@ const PLAY_H: f32 = 78.0;
 const NEWS_H: f32 = 32.0;
 const GAP: f32 = 10.0;
 /// Keep the original content inset inside the brass corner caps.
-const PANEL_PAD: f32 = 36.0;
+pub(super) const PANEL_PAD: f32 = 36.0;
 /// The play dock: realm chip, PLAY and the latest-news pill.
 const DOCK_H: f32 = CHIP_H + GAP + PLAY_H + GAP + NEWS_H;
 
@@ -111,6 +111,7 @@ impl Launcher {
             self.notes_window(ctx);
             self.join_window(ctx);
             self.welcome_window(ctx);
+            self.caution_window(ctx);
         }
     }
 
@@ -265,6 +266,8 @@ impl Launcher {
             "host_internet": self.host_internet,
             "host_public": self.host_public.trim(),
             "list_realm": self.list_realm,
+            "list_warned": self.list_warned,
+            "known_servers": self.strangers.known,
             "test_realm": self.test_realm,
             "realm_name": self.realm_name.trim(),
             "realm_description": self.realm_description.trim(),
@@ -317,10 +320,10 @@ impl Launcher {
             }
         }
         self.host_public = text_of("host_public");
-        self.list_realm = prefs
-            .get("list_realm")
-            .and_then(|v| v.as_bool())
-            .unwrap_or(false);
+        // A host who ticked this before the warning existed reads it first.
+        self.list_warned = prefs["list_warned"].as_bool().unwrap_or(false);
+        self.list_realm = self.list_warned && prefs["list_realm"].as_bool().unwrap_or(false);
+        self.strangers.load(&prefs["known_servers"]);
         self.test_realm = prefs
             .get("test_realm")
             .and_then(|v| v.as_bool())
@@ -464,7 +467,9 @@ impl Launcher {
             return;
         }
         let screen = ctx.content_rect();
-        let mut close = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+        // Escape on the warning above this window closes only the warning.
+        let mut close = self.strangers.caution.is_none()
+            && ctx.input(|i| i.key_pressed(egui::Key::Escape));
         egui::Area::new(egui::Id::new("rd-join"))
             .order(egui::Order::Foreground)
             .fixed_pos(screen.min)
@@ -575,8 +580,14 @@ impl Launcher {
 
     /// Ask the realm for its identity when none was pasted, then make this PC's key for it. A bare
     /// address entry for the same realm (from older launchers) is replaced by the joined one.
-    fn join_realm(&mut self) -> bool {
-        if parse_server_identity(&self.join_identity).is_none() {
+    /// Nothing is sent to a stranger's server before the player has read the warning.
+    pub(super) fn join_realm(&mut self) -> bool {
+        let next = strangers::Next::Join;
+        let pasted = parse_server_identity(&self.join_identity);
+        if !self.strangers.may_connect(&self.join_broker, pasted, next) {
+            return false;
+        }
+        if pasted.is_none() {
             // ponytail: one bounded exchange (2 s connect, 3 s reply) on the UI thread, as in Settings.
             match auth::fetch_identity(&self.join_broker) {
                 Ok(identity) => {
@@ -590,6 +601,11 @@ impl Launcher {
         }
         let address = self.join_address.trim().to_owned();
         let identity = parse_server_identity(&self.join_identity);
+        if !self.strangers.may_connect(&self.join_broker, identity, next)
+            || !identity.is_some_and(|id| self.listing_proven(id))
+        {
+            return false;
+        }
         let known = self.servers.iter().position(|s| {
             !s.profile_id.is_empty()
                 && s.address == address
@@ -686,6 +702,29 @@ impl Launcher {
         self.announce_rx = Some(rx);
     }
 
+    /// The four lines for the "Add my server" form. The realm must run, so that GitHub can check it.
+    fn copy_for_github(&mut self, ctx: &egui::Context) {
+        let public = self.host_public.trim().parse::<std::net::IpAddr>().ok();
+        let seed = listing_key_path()
+            .filter(|_| self.local.is_some())
+            .and_then(|path| osfr_launcher::local::server_identity(&path).ok());
+        self.message = match (&self.local, public, seed) {
+            (Some(realm), Some(ip), Some(seed)) => {
+                let at = |port| std::net::SocketAddr::new(ip, port).to_string();
+                let identity: String = realm.identity.iter().map(|b| format!("{b:02x}")).collect();
+                ctx.copy_text(osfr_launcher::directory::form_details(
+                    &at(osfr_launcher::local::LOGIN_PORT),
+                    &at(osfr_launcher::local::BROKER_PORT),
+                    &identity,
+                    &ed25519_dalek::SigningKey::from_bytes(&seed),
+                ));
+                "Copied. Press Add my server, paste it into the form, and leave your realm running."
+            }
+            _ => "Start hosting first (HOST & PLAY), then copy the details for GitHub.",
+        }
+        .into();
+    }
+
     pub(super) fn stop_announcer(&mut self) {
         if let Some(stop) = self.announcer.take() {
             stop.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -699,7 +738,7 @@ impl Launcher {
         let (base, ctx) = (self.directory(), ctx.clone());
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || {
-            let _ = tx.send(osfr_launcher::directory::servers(&base));
+            let _ = tx.send(osfr_launcher::directory::all_servers(&base));
             ctx.request_repaint();
         });
         self.browser_rx = Some(rx);
@@ -712,9 +751,11 @@ impl Launcher {
         ui.painter().add(theme::panel_shape(&self.art, rect));
         ui.scope_builder(egui::UiBuilder::new().max_rect(rect.shrink(PANEL_PAD)), |ui| {
             panel_title(ui, "Servers");
+            ui.label(RichText::new(strangers::NOTICE).size(14.0).color(Color32::from_rgb(255, 236, 160)));
+            ui.add_space(6.0);
             ui.horizontal(|ui| {
                 let width = (ui.available_width() - 140.0).max(160.0);
-                theme::text_field(ui, &self.art, &mut self.browser_search, "Search realms", Vec2::new(width, 40.0), 40);
+                theme::text_field(ui, &self.art, &mut self.browser_search, "Search servers", Vec2::new(width, 40.0), 40);
                 let refresh = theme::button(
                     ui,
                     &self.art,
@@ -739,14 +780,20 @@ impl Launcher {
                 })
                 .cloned()
                 .collect();
-            rows.sort_by_key(|l| (!self.favorites.contains(&l.identity), l.name.to_lowercase()));
+            rows.sort_by_key(|l| {
+                let favorite = self.favorites.contains(&l.identity);
+                (!favorite, l.stale, l.online == Some(false), l.name.to_lowercase())
+            });
+            for problem in &self.browser_problems {
+                ui.label(RichText::new(problem).size(14.0).color(Color32::WHITE));
+            }
             if rows.is_empty() {
                 let note = if self.browser_rx.is_some() {
-                    "Loading realms..."
+                    "Loading servers..."
                 } else if self.browser.is_empty() {
-                    "No realms are listed right now. Host one on the Host tab and tick List my realm."
+                    "No servers are listed right now. To add yours, see the Host tab."
                 } else {
-                    "No realms match your search."
+                    "No servers match your search."
                 };
                 ui.label(RichText::new(note).color(Color32::WHITE));
             }
@@ -778,22 +825,43 @@ impl Launcher {
                             }
                         }
                         star.on_hover_text(if favorite { "Remove from favorites" } else { "Add to favorites" });
-                        let clip = ui.painter().with_clip_rect(row.shrink(10.0));
-                        clip.text(
-                            egui::pos2(row.left() + 58.0, row.top() + 12.0),
-                            egui::Align2::LEFT_TOP,
-                            &listing.name,
-                            theme::display(17.0),
-                            INK,
-                        );
+                        // Two lines each side: name and description, then who listed it and whether it is up.
+                        let line = |text: &str, font, color, width: f32| {
+                            let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), font, color);
+                            job.wrap = egui::text::TextWrapping::truncate_at_width(width);
+                            ui.painter().layout_job(job)
+                        };
+                        let (left, right) = (row.left() + 58.0, row.right() - 146.0);
+                        let small = || egui::FontId::proportional(13.0);
+                        let source = match listing.owner.as_str() {
+                            "" => "Live list".to_owned(),
+                            owner => format!("GitHub: {owner}"),
+                        };
+                        let status = match listing.online {
+                            _ if listing.stale => "Offline for weeks",
+                            Some(true) => "Online",
+                            Some(false) => "Offline",
+                            None => "Not checked lately",
+                        };
+                        let status = match listing.region.as_str() {
+                            "" => status.to_owned(),
+                            region => format!("{region} \u{b7} {status}"),
+                        };
+                        let half = ((right - left) * 0.4).min(210.0);
+                        let mut taken = 0.0_f32;
+                        for (text, y) in [(source, 15.0), (status, 37.0)] {
+                            let text = line(&text, small(), TEAL_INK, half);
+                            taken = taken.max(text.size().x);
+                            ui.painter().galley(egui::pos2(right - text.size().x, row.top() + y), text, INK);
+                        }
                         let detail = if listing.description.is_empty() { &listing.address } else { &listing.description };
-                        clip.text(
-                            egui::pos2(row.left() + 58.0, row.top() + 37.0),
-                            egui::Align2::LEFT_TOP,
-                            detail,
-                            egui::FontId::proportional(13.0),
-                            TEAL_INK,
-                        );
+                        let room = right - left - taken - 16.0;
+                        for (text, y) in [
+                            (line(&listing.name, theme::display(17.0), INK, room), 12.0),
+                            (line(detail, small(), TEAL_INK, room), 37.0),
+                        ] {
+                            ui.painter().galley(egui::pos2(left, row.top() + y), text, INK);
+                        }
                         let join_rect = egui::Rect::from_min_size(
                             egui::pos2(row.right() - 134.0, row.center().y - 21.0),
                             Vec2::new(116.0, 42.0),
@@ -806,6 +874,8 @@ impl Launcher {
                             self.join_identity = listing.identity.clone();
                             self.join_broker = listing.broker.clone();
                             self.join_broker_edited = true;
+                            self.join_proof = (!listing.listing_key.is_empty())
+                                .then(|| (listing.identity.clone(), listing.listing_key.clone()));
                             self.join_open = true;
                         }
                         ui.add_space(6.0);
@@ -1387,7 +1457,15 @@ impl Launcher {
         ui.painter().add(theme::panel_shape(&self.art, right));
         ui.scope_builder(
             egui::UiBuilder::new().max_rect(left.shrink(PANEL_PAD)),
-            |ui| self.host_setup(ui),
+            |ui| {
+                // Internet hosting with a listed realm is taller than the panel.
+                let style = ui.style().clone();
+                themed_scroll(ui);
+                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                    ui.set_style(style); // the bar's colours would hide the tick in a checkbox
+                    self.host_setup(ui);
+                });
+            },
         );
         ui.scope_builder(
             egui::UiBuilder::new().max_rect(right.shrink(PANEL_PAD)),
@@ -1466,7 +1544,7 @@ impl Launcher {
                         art,
                         value,
                         "e.g. 203.0.113.7",
-                        Vec2::new(200.0, 42.0),
+                        Vec2::new((ui.available_width() - 112.0).clamp(110.0, 200.0), 42.0),
                         45,
                     )
                 });
@@ -1493,7 +1571,8 @@ impl Launcher {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("Forward").strong().color(Color32::WHITE));
                 let mut shown = ports.clone();
-                theme::read_only_text_field(ui, &self.art, &shown, "", Vec2::new(240.0, 42.0));
+                let width = (ui.available_width() - 102.0).clamp(110.0, 240.0);
+                theme::read_only_text_field(ui, &self.art, &shown, "", Vec2::new(width, 42.0));
                 if theme::button(
                     ui,
                     &self.art,
@@ -1509,11 +1588,21 @@ impl Launcher {
             });
             ui.label(RichText::new("Your router sends these ports to this PC. Not sure how? Search your router's name + \"port forwarding\".").color(Color32::WHITE));
             ui.add_space(8.0);
+            let mut list = self.list_realm;
             ui.checkbox(
-                &mut self.list_realm,
+                &mut list,
                 RichText::new("List my realm in the Servers tab").color(Color32::WHITE),
             );
+            if list && !self.list_realm && !self.list_warned {
+                self.strangers.ask(strangers::Caution::ListRealm);
+            } else {
+                self.list_realm = list;
+            }
             if self.list_realm {
+                ui.label(
+                    RichText::new("Everyone can see your home's IP address while it is listed. Only for friends? Untick this and use Tailscale with Friends nearby.")
+                        .color(Color32::from_rgb(255, 236, 160)),
+                );
                 let width = ui.available_width().min(440.0);
                 theme::text_field(
                     ui,
@@ -1531,6 +1620,21 @@ impl Launcher {
                     Vec2::new(width, 40.0),
                     100,
                 );
+                ui.horizontal(|ui| {
+                    let copy = theme::button(
+                        ui,
+                        &self.art,
+                        "Copy for GitHub",
+                        Vec2::new(180.0, 40.0),
+                        true,
+                        theme::ButtonSkin::Standard,
+                    );
+                    if copy.clicked() {
+                        self.copy_for_github(ui.ctx());
+                    }
+                    ui.hyperlink_to("Add my server", osfr_launcher::directory::ADD_URL)
+                        .on_hover_text("Opens the form on GitHub that puts your server on the lasting list");
+                });
             }
         } else if self.host {
             match self.host_address {
@@ -1714,7 +1818,7 @@ items, coins and Station Cash (no moderation)",
 }
 
 /// A purple panel's title, centred below its corner ornaments.
-fn panel_title(ui: &mut egui::Ui, text: &str) {
+pub(super) fn panel_title(ui: &mut egui::Ui, text: &str) {
     ui.vertical_centered(|ui| {
         ui.label(
             RichText::new(text)
@@ -1734,7 +1838,7 @@ fn short_title(title: &str) -> String {
 }
 
 /// The purple panels' scroll bar: always-solid, a dark purple track and a lavender handle.
-fn themed_scroll(ui: &mut egui::Ui) {
+pub(super) fn themed_scroll(ui: &mut egui::Ui) {
     let style = ui.style_mut();
     style.spacing.scroll = egui::style::ScrollStyle::solid();
     style.spacing.scroll.bar_width = 10.0;
@@ -1751,7 +1855,7 @@ fn themed_scroll(ui: &mut egui::Ui) {
 
 /// Release notes as the launcher shows them: `#` headings, `-` bullets and paragraphs, in white on the
 /// purple panel (7:1), with 6 points between lines.
-fn notes_text(ui: &mut egui::Ui, body: &str) {
+pub(super) fn notes_text(ui: &mut egui::Ui, body: &str) {
     ui.spacing_mut().item_spacing.y = 6.0;
     for line in body.lines() {
         let line = plain(line.trim());
@@ -2054,6 +2158,68 @@ mod update_popup_tests {
         )));
         assert!(caption(&magic, "DOWNLOAD CLIENT").is_some());
         assert!(app.client_job.is_none());
+    }
+
+    #[test]
+    fn a_strangers_server_is_contacted_only_after_the_ticked_warning() {
+        let ctx = egui::Context::default();
+        let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+        let mut app = Launcher::new(&cc, Some("preview.png".into()), false, Rc::new(Cell::new(false)), false, Some(1.0)).unwrap();
+        app.servers_page = true;
+        assert!(caption(&frame(&ctx, &mut app, vec![]), strangers::NOTICE).is_some());
+        app.join_open = true;
+        app.join_address = "192.0.2.1:20042".into();
+        app.join_broker = "192.0.2.1:20043".into();
+        let began = Instant::now();
+        assert!(!app.join_realm());
+        app.ask_identity();
+        assert!(began.elapsed() < Duration::from_millis(500), "nothing was contacted");
+        // Escape closes the warning and leaves the Join window open.
+        frame(&ctx, &mut app, vec![]);
+        let escape = egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+        frame(&ctx, &mut app, vec![escape]);
+        assert!(app.strangers.caution.is_none() && app.join_open);
+        // PLAY is what goes on here: a screenshot run stops it before anything starts.
+        app.strangers.may_connect("192.0.2.1:20043", Some([7; 32]), strangers::Next::Play);
+        let view = frame(&ctx, &mut app, vec![]);
+        let go = caption(&view, "Connect").unwrap().center();
+        click(&ctx, &mut app, go);
+        assert!(app.strangers.caution.is_some(), "the box is not ticked yet");
+        click(&ctx, &mut app, caption(&view, "I have read this").unwrap().center());
+        click(&ctx, &mut app, go);
+        assert!(app.strangers.caution.is_none());
+        assert!(app.strangers.may_connect("192.0.2.1:20043", Some([7; 32]), strangers::Next::Play));
+        // Remembered for this identity; another one at the same address is stopped, with a way back.
+        let saved = serde_json::from_str(&app.prefs_json()).unwrap();
+        app.strangers = strangers::Strangers::default();
+        app.apply_prefs(&saved);
+        assert!(app.strangers.may_connect("192.0.2.1:20043", Some([7; 32]), strangers::Next::Play));
+        app.join_identity = "09".repeat(32);
+        assert!(!app.join_realm());
+        let view = frame(&ctx, &mut app, vec![]);
+        assert!(caption(&view, "Stopped: this is not the server you knew").is_some());
+        click(&ctx, &mut app, caption(&view, "Go back").unwrap().center());
+        assert!(app.strangers.caution.is_none());
+        assert!(!app.join_realm(), "going back does not forget the old identity");
+    }
+
+    #[test]
+    fn listing_a_realm_needs_the_warning_once_even_when_it_was_ticked_before() {
+        let ctx = egui::Context::default();
+        let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+        let mut app = Launcher::new(&cc, Some("preview.png".into()), false, Rc::new(Cell::new(false)), false, Some(1.0)).unwrap();
+        app.apply_prefs(&serde_json::json!({"list_realm": true}));
+        assert!(!app.list_realm);
+        app.strangers.ask(strangers::Caution::ListRealm);
+        frame(&ctx, &mut app, vec![]); // a new window measures itself first
+        let view = frame(&ctx, &mut app, vec![]);
+        click(&ctx, &mut app, caption(&view, "I have read this").unwrap().center());
+        click(&ctx, &mut app, caption(&view, "List my realm").unwrap().center());
+        assert!(app.list_realm);
+        let saved = serde_json::from_str(&app.prefs_json()).unwrap();
+        app.list_realm = false;
+        app.apply_prefs(&saved);
+        assert!(app.list_realm);
     }
 
     #[test]

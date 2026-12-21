@@ -6,6 +6,7 @@ mod controller;
 mod diagnostics;
 mod download;
 mod redesign;
+mod strangers;
 
 /// The status line a fresh launcher starts with; the Get started button stands in for it.
 pub(crate) const INTRO: &str = "Download the client on Play or choose an existing folder in Settings.";
@@ -462,6 +463,9 @@ pub(crate) fn auth_error_message(error: AuthError) -> String {
         AuthError::Refused => {
             "Login refused. Another player may hold that handle, or the realm only takes listed players: make a profile with another handle, or send the host your public key from Settings.".into()
         }
+        AuthError::WrongServerIdentity => {
+            "Stopped: this server shows a different identity than the one you joined. Someone else may be pretending to be it. Ask the person who runs it, outside the game, before you join it again.".into()
+        }
         _ => error.to_string(),
     }
 }
@@ -572,8 +576,16 @@ pub(crate) struct Launcher {
     /// Server browser: the Servers tab, its list, search and favourites (realm identities).
     servers_page: bool,
     browser: Vec<osfr_launcher::directory::Listing>,
-    browser_rx: Option<mpsc::Receiver<Result<Vec<osfr_launcher::directory::Listing>, String>>>,
+    browser_rx: Option<mpsc::Receiver<osfr_launcher::directory::Listings>>,
+    /// Which of the two server lists failed, for the Servers tab.
+    browser_problems: Vec<String>,
     browser_search: String,
+    /// The listed server being joined: its identity and the key that proves it (hex).
+    join_proof: Option<(String, String)>,
+    /// The warning about servers run by strangers, and the ones the player said yes to.
+    strangers: strangers::Strangers,
+    /// The host has read that listing shows their home address.
+    list_warned: bool,
     favorites: Vec<String>,
     /// The directory to use; empty = osfr_launcher::directory::DIRECTORY_URL.
     directory_url: String,
@@ -699,7 +711,11 @@ impl Launcher {
             servers_page: false,
             browser: Vec::new(),
             browser_rx: None,
+            browser_problems: Vec::new(),
             browser_search: String::new(),
+            join_proof: None,
+            strangers: strangers::Strangers::default(),
+            list_warned: false,
             favorites: Vec::new(),
             directory_url: String::new(),
             announcer: None,
@@ -824,7 +840,7 @@ impl Launcher {
         let address = server.address.clone();
         let profile_id = server.profile_id.trim().to_owned();
         // v0.3.3: a realm known only by its address has no login yet; finish joining it first.
-        if profile_id.is_empty() && !address.starts_with("127.") {
+        if profile_id.is_empty() && !strangers::on_this_pc(&address) {
             self.join_address = address.clone();
             self.join_identity.clear();
             self.join_broker = default_broker(&address);
@@ -834,6 +850,25 @@ impl Launcher {
                 "Finish joining this realm: paste your host's join details and pick your name."
                     .into();
             return;
+        }
+        if !profile_id.is_empty() {
+            let profile = match auth::load_profile(&profile_id) {
+                Ok(profile) => profile,
+                Err(error) => {
+                    self.message = auth_error_message(error);
+                    return;
+                }
+            };
+            // Behind a tunnel the broker is on this PC, but the game still goes to a stranger.
+            let peer = if strangers::on_this_pc(&profile.broker_endpoint) {
+                &address
+            } else {
+                &profile.broker_endpoint
+            };
+            let identity = Some(profile.server_identity);
+            if !self.strangers.may_connect(peer, identity, strangers::Next::Play) {
+                return;
+            }
         }
         let settings = self.settings;
         let content = self
@@ -1542,6 +1577,29 @@ impl Launcher {
         }
     }
 
+    /// Settings: ask the typed broker for its identity, once the player accepts contacting it.
+    pub(crate) fn ask_identity(&mut self) {
+        let next = strangers::Next::AskIdentity;
+        if !self.strangers.may_connect(&self.join_broker, None, next) {
+            return;
+        }
+        // ponytail: one bounded exchange (2 s connect, 3 s reply) on the UI thread.
+        match auth::fetch_identity(&self.join_broker) {
+            Ok(identity) => {
+                if !self.strangers.may_connect(&self.join_broker, Some(identity), next) {
+                    return;
+                }
+                self.join_identity = identity.iter().map(|b| format!("{b:02x}")).collect();
+                self.join_public_key = None;
+                self.message = format!(
+                    "The realm answered with fingerprint {}. Check it matches the one your host sees.",
+                    short_fingerprint(&identity)
+                );
+            }
+            Err(error) => self.message = auth_error_message(error),
+        }
+    }
+
     pub(crate) fn join_realm_ui(&mut self, ui: &mut egui::Ui, compact: bool) {
         ui.label(
             RichText::new("Join a realm").font(theme::display(if compact { 22.0 } else { 25.0 })),
@@ -1587,18 +1645,7 @@ impl Launcher {
         // L070 trust on first use: the player compares the fingerprint with the host's.
         let ask = egui::Button::new("Ask the realm for its identity");
         if ui.add_enabled(self.screenshot.is_none(), ask).clicked() {
-            // ponytail: one bounded exchange (2 s connect, 3 s reply) on the UI thread.
-            match auth::fetch_identity(&self.join_broker) {
-                Ok(identity) => {
-                    self.join_identity = identity.iter().map(|b| format!("{b:02x}")).collect();
-                    self.join_public_key = None;
-                    self.message = format!(
-                        "The realm answered with fingerprint {}. Check it matches the one your host sees.",
-                        short_fingerprint(&identity)
-                    );
-                }
-                Err(error) => self.message = auth_error_message(error),
-            }
+            self.ask_identity();
         }
         if let Some(identity) = parse_server_identity(&self.join_identity) {
             ui.small(format!(
@@ -1969,10 +2016,11 @@ impl eframe::App for Launcher {
             }
         }
         if let Some(result) = take_reply(&mut self.browser_rx) {
-            match result {
-                Ok(list) => self.browser = list,
-                Err(error) => self.message = format!("Server list: {error}"),
+            // With both lists out of reach, the rows from before are still worth showing.
+            if result.problems.len() < 2 {
+                self.browser = result.servers;
             }
+            self.browser_problems = result.problems;
         }
         if let Some(items) = take_reply(&mut self.news_rx) {
             if self.notes_preview {
@@ -2155,6 +2203,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut welcome_preview = false;
     let mut join_window_preview = false;
     let mut servers_preview = false;
+    let mut caution_preview = None;
+    let mut listed_preview = false;
     let mut window_size = [940.0, 790.0];
     let mut args = raw_args.into_iter();
     while let Some(arg) = args.next() {
@@ -2189,6 +2239,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             patch_preview = true;
         } else if arg == "--test-servers" {
             servers_preview = true;
+        } else if arg == "--test-stranger" {
+            servers_preview = true;
+            caution_preview = Some(strangers::Caution::Stranger {
+                broker: "203.0.113.7:20043".into(),
+                next: strangers::Next::Join,
+            });
+        } else if arg == "--test-changed" {
+            servers_preview = true;
+            caution_preview = Some(strangers::Caution::Changed {
+                broker: "203.0.113.7:20043".into(),
+                old: "3fa9".repeat(16),
+                new: "71c4".repeat(16),
+            });
+        } else if arg == "--test-list-realm" {
+            host_page = true;
+            caution_preview = Some(strangers::Caution::ListRealm);
+        } else if arg == "--test-listed" {
+            host_page = true;
+            listed_preview = true;
         } else if arg == "--test-join" {
             join_window_preview = true;
         } else if arg == "--test-guide" {
@@ -2282,21 +2351,36 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if servers_preview {
                 launcher.servers_page = true;
                 launcher.browser = [
-                    ("Housing Party", "Come decorate with us"),
-                    ("Kart Night", "Demo Derby every evening"),
-                    ("Sanctuary Hangout", ""),
+                    ("Housing Party", "Come decorate with us", "some-host", Some(true)),
+                    ("Kart Night", "Demo Derby every evening", "", Some(true)),
+                    ("Sanctuary Hangout", "", "a-github-name-of-thirty-nine-characters", None),
+                    ("A name of thirty-two characters!", "This description uses all of the one hundred characters that the list allows a host to write in here.", "another-host", Some(false)),
                 ]
                 .iter()
                 .enumerate()
-                .map(|(i, (name, about))| osfr_launcher::directory::Listing {
+                .map(|(i, (name, about, owner, online))| osfr_launcher::directory::Listing {
                     name: (*name).into(),
                     description: (*about).into(),
                     address: format!("203.0.113.{}:20042", i + 7),
                     broker: format!("203.0.113.{}:20043", i + 7),
                     identity: format!("{:02x}", i).repeat(32),
+                    owner: (*owner).into(),
+                    region: if owner.is_empty() { "" } else { "EU" }.into(),
+                    online: *online,
+                    stale: *online == Some(false),
+                    ..Default::default()
                 })
                 .collect();
+                launcher.browser_problems = vec!["The live list cannot be reached right now.".into()];
                 launcher.favorites = vec!["01".repeat(32)];
+            }
+            launcher.strangers.caution = caution_preview;
+            if listed_preview {
+                launcher.host = true;
+                launcher.host_internet = true;
+                launcher.host_public = "203.0.113.7".into();
+                launcher.list_realm = true;
+                launcher.list_warned = true;
             }
             if join_window_preview {
                 launcher.join_open = true;
@@ -2645,7 +2729,7 @@ mod tests {
             ),
             (
                 AuthError::WrongServerIdentity,
-                "Wrong server identity. Check the trusted server profile.",
+                "Stopped: this server shows a different identity than the one you joined. Someone else may be pretending to be it. Ask the person who runs it, outside the game, before you join it again.",
             ),
             (
                 AuthError::Refused,
