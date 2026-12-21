@@ -1,0 +1,378 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["cryptography==51.0.1"]
+# ///
+"""Make, sign and publish a Free Realms Revival release. Runs only on the maintainer's PC.
+
+  manifest  write launcher-manifest.json and server-manifest.json for already built programs
+  sign      write a raw 64-byte Ed25519 signature beside each file
+  publish   check a draft release that the workflow built, sign it, upload, and with --yes publish it
+
+The launcher refuses anything these signatures do not cover (launcher/src/release.rs). See
+packaging/README.md for the steps, docs/Distribution.md for the contract.
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+
+ROOT = Path(__file__).resolve().parent.parent
+REPO = "Thomasc33/free-realms-revival"
+WORKFLOW = f"{REPO}/.github/workflows/release.yml"
+UPSTREAM_REPO = "FadedSociety/free-realms-expanded"
+# Upstream's release key, as published in its launcher's source.
+UPSTREAM_KEY = "998a7468c421bdad44991972d3a01a906100e1aa863bb908bf448a13facb37cd"
+PUBLIC_KEY = ROOT / "launcher" / "release-key.pub"
+
+LAUNCHER = "osfr-launcher.exe"
+PROGRAMS = ("osfr-gateway.exe", "osfr-login.exe", "osfr-account.exe")
+PACKAGES = (
+    "FreeRealmsRevival-Setup-x64.exe", "FreeRealmsRevival-x64.msi",
+    "FreeRealmsRevival-x86_64.AppImage", "free-realms-revival_amd64.deb",
+    "free-realms-server-linux-x86_64.tar.gz", "FreeRealmsRevival.dmg",
+)
+BUILT = (LAUNCHER, *PROGRAMS, *PACKAGES)
+LAUNCHER_MANIFEST, SERVER_MANIFEST, SUMS = "launcher-manifest.json", "server-manifest.json", "SHA256SUMS.txt"
+# Repository folders and files that a server release carries, and where they sit in it.
+SERVER_FILES = {
+    "prototype/osfr-tools/data/content/": "content/",
+    "prototype/osfr-tools/admin-web/": "bin/admin-web/",
+    "LICENSE": "LICENSE", "LICENSE-Apache-2.0.txt": "LICENSE-Apache-2.0.txt", "NOTICE": "NOTICE",
+}
+NOT_SHIPPED = ("prototype/osfr-tools/admin-web/test/",)
+TAG = re.compile(r"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
+
+
+class Refused(Exception):
+    """Something is wrong with the release; the message says what to do."""
+
+
+def run(*command, binary=False, stdin=None):
+    """Run a program and return its output. Tests replace this."""
+    try:
+        done = subprocess.run(command, cwd=ROOT, capture_output=True, input=stdin)
+    except FileNotFoundError:
+        raise Refused(f"{command[0]} is not installed or not on PATH.") from None
+    if done.returncode:
+        raise Refused(f"{' '.join(command[:4])} ... failed:\n{done.stderr.decode(errors='replace').strip()}")
+    return done.stdout if binary else done.stdout.decode().strip()
+
+
+def version(tag):
+    match = TAG.fullmatch(tag)
+    if not match:
+        raise Refused(f"{tag!r} is not a release tag of the form v1.2.3.")
+    return tuple(map(int, match.groups()))
+
+
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+# --- keys ---------------------------------------------------------------------------------------
+
+def read_hex32(path, what):
+    try:
+        key = bytes.fromhex(Path(path).read_text("ascii").strip())
+    except FileNotFoundError:
+        raise Refused(f"No {what} at {path}.") from None
+    except ValueError:  # do not echo the content: it may be the private key
+        raise Refused(f"The {what} at {path} is not hexadecimal.") from None
+    if len(key) != 32:
+        raise Refused(f"The {what} at {path} must be 64 hex digits.")
+    return key
+
+
+def default_key():
+    base = os.environ.get("APPDATA")
+    return Path(base, "FreeRealmsRevival", "release-signing-key.hex") if base else None
+
+
+def load_key(path):
+    if path is None:
+        raise Refused("Name the signing key file with --key.")
+    key = Ed25519PrivateKey.from_private_bytes(read_hex32(path, "signing key"))
+    if key.public_key().public_bytes_raw() != read_hex32(PUBLIC_KEY, "public key"):
+        raise Refused(f"This signing key does not belong to {PUBLIC_KEY}. Launchers would refuse its signatures.")
+    return key
+
+
+def sign_file(key, path):
+    path = Path(path)
+    data = path.read_bytes()
+    signature = key.sign(data)
+    key.public_key().verify(signature, data)
+    out = path.with_name(path.name + ".sig")
+    out.write_bytes(signature)
+    return out
+
+
+# --- manifests ----------------------------------------------------------------------------------
+
+def upstream_manifest(tag, folder=None):
+    """Upstream's server manifest for `tag`, only if upstream's key signed it."""
+    version(tag)
+    with tempfile.TemporaryDirectory() as temp:
+        if folder is None:
+            folder = temp
+            run("gh", "release", "download", tag, "-R", UPSTREAM_REPO, "-D", folder,
+                "-p", SERVER_MANIFEST, "-p", SERVER_MANIFEST + ".sig")
+        try:
+            raw = Path(folder, SERVER_MANIFEST).read_bytes()
+            signature = Path(folder, SERVER_MANIFEST + ".sig").read_bytes()
+        except FileNotFoundError as error:
+            raise Refused(f"Upstream's {tag} has no {Path(error.filename).name}.") from None
+    try:
+        Ed25519PublicKey.from_public_bytes(bytes.fromhex(UPSTREAM_KEY)).verify(signature, raw)
+    except InvalidSignature:
+        raise Refused(f"Upstream's {tag} manifest is not signed by upstream's key. Do not use it.") from None
+    manifest = json.loads(raw)
+    if manifest.get("version") != 1 or manifest.get("tag") != tag:
+        raise Refused(f"Upstream's manifest is not a version 1 manifest for {tag}.")
+    for entry in manifest["files"]:
+        if set(entry) != {"path", "size", "sha256", "asset"}:
+            raise Refused(f"Upstream's manifest has an entry this tool does not know: {entry}")
+    return manifest
+
+
+def repository_files(commit):
+    """{server path: bytes} of every server file kept in the repository at `commit`.
+    Git's own bytes, so a CR LF or edited working copy cannot leak in."""
+    found = {}
+    for line in run("git", "ls-tree", "-r", "-z", "--full-tree", commit, "--",
+                    *(name.rstrip("/") for name in SERVER_FILES)).split("\0"):
+        if not line:
+            continue
+        info, path = line.split("\t", 1)
+        if path.startswith(NOT_SHIPPED):
+            continue
+        for source, target in SERVER_FILES.items():
+            if path == source or (source.endswith("/") and path.startswith(source)):
+                found[target + path[len(source):]] = info.split()[2]
+    if not any(path.startswith("content/") for path in found):
+        raise Refused(f"Commit {commit} has no server content.")
+    # One git process for all of them: `<id> blob <size>`, a line end, the bytes, a line end.
+    data = run("git", "cat-file", "--batch", binary=True, stdin="".join(f"{b}\n" for b in found.values()).encode())
+    at = 0
+    for path in found:
+        end = data.index(b"\n", at)
+        size = int(data[at:end].split()[2])
+        found[path] = data[end + 1:end + 1 + size]
+        at = end + size + 2
+    return found
+
+
+def entry_for(path, data, asset):
+    return {"path": path, "size": len(data), "sha256": sha256(data), "asset": asset}
+
+
+def program(path):
+    try:
+        data = Path(path).read_bytes()
+    except FileNotFoundError:
+        raise Refused(f"No built program at {path}.") from None
+    if not data.startswith(b"MZ"):
+        raise Refused(f"{path} is not a Windows program.")
+    return data
+
+
+def write_manifests(tag, upstream, commit, launcher, server, out):
+    """Write both manifests and the changed files they name to `out`; return the names written."""
+    version(tag)
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    written = {}
+
+    def write(name, data):
+        if written.setdefault(name, data) != data:
+            raise Refused(f"Two different files would be uploaded as {name}.")
+        (out / name).write_bytes(data)
+
+    def dump(name, files):
+        write(name, json.dumps({"version": 1, "tag": tag, "files": files}, indent=1).encode() + b"\n")
+
+    dump(LAUNCHER_MANIFEST, [entry_for(LAUNCHER, program(launcher), LAUNCHER)])
+
+    entries = {e["path"]: {**e, "upstream": upstream["tag"]} for e in upstream["files"]}
+    for name in PROGRAMS:
+        entries[f"bin/{name}"] = entry_for(f"bin/{name}", program(Path(server, name)), name)
+    changed = []
+    repository = repository_files(commit)
+    for path, data in sorted(repository.items()):
+        if path in entries and entries[path]["sha256"] == sha256(data):
+            continue
+        # GitHub rewrites other characters in asset names; launchers accept at most 100.
+        asset = re.sub(r"[^A-Za-z0-9._-]", "_", f"{sha256(data)[:12]}_{path}")[:100]
+        write(asset, data)
+        entries[path] = entry_for(path, data, asset)
+        changed.append(path)
+    dump(SERVER_MANIFEST, [entries[path] for path in sorted(entries)])
+
+    kept = sum("upstream" in e for e in entries.values())
+    print(f"{SERVER_MANIFEST}: {len(PROGRAMS)} programs and {len(changed)} changed files of ours, "
+          f"{kept} files from upstream {upstream['tag']}")
+    for path in changed:
+        print(f"  ours: {path}")
+    unknown = [p for p in entries if p.startswith("content/") and p not in repository]
+    print(f"  {len(unknown)} content files exist only in upstream's release (it generates them there)")
+    return sorted(written)
+
+
+# --- publish ------------------------------------------------------------------------------------
+
+def release_info(tag):
+    fields = "tagName,isDraft,targetCommitish,assets"
+    return json.loads(run("gh", "release", "view", tag, "-R", REPO, "--json", fields))
+
+
+def release_commit(tag, info):
+    """The commit the draft was built from, which must be in this clone."""
+    existing = run("git", "ls-remote", f"https://github.com/{REPO}.git", f"refs/tags/{tag}", f"refs/tags/{tag}^{{}}")
+    commit = existing.split("\n")[-1].split("\t")[0] if existing else info["targetCommitish"]
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise Refused(f"The draft names {commit!r}, not a commit. Make the draft with the release workflow.")
+    try:
+        run("git", "cat-file", "-e", commit + "^{commit}")
+    except Refused:
+        raise Refused(f"This clone has no commit {commit}. Run `git fetch origin` first.") from None
+    return commit
+
+
+def check_source(tag, commit):
+    cargo = run("git", "show", f"{commit}:launcher/Cargo.toml")
+    found = re.search(r'^version = "([^"]+)"', cargo, re.M)
+    if not found or "v" + found[1] != tag:
+        raise Refused(f"launcher/Cargo.toml at {commit[:12]} is not version {tag[1:]}.")
+    built_in = run("git", "show", f"{commit}:launcher/release-key.pub")
+    if bytes.fromhex(built_in.strip()) != read_hex32(PUBLIC_KEY, "public key"):
+        raise Refused("The release was built with another release-key.pub than the one in this folder.")
+
+
+def check_newer(tag):
+    """Launchers never go back, so neither may releases."""
+    for release in json.loads(run("gh", "release", "list", "-R", REPO, "--exclude-drafts", "--limit", "100",
+                                  "--json", "tagName")):
+        if TAG.fullmatch(release["tagName"]) and version(release["tagName"]) >= version(tag):
+            raise Refused(f"{release['tagName']} is already published; {tag} is not newer.")
+
+
+def check_attestation(path, commit):
+    run("gh", "attestation", "verify", str(path), "--repo", REPO, "--signer-workflow", WORKFLOW,
+        "--source-digest", commit, "--deny-self-hosted-runners")
+
+
+def publish(args):
+    version(args.tag)
+    info = release_info(args.tag)
+    if not info["isDraft"]:
+        raise Refused(f"{args.tag} is already published. A published release is never changed; make a new version.")
+    commit = release_commit(args.tag, info)
+    check_source(args.tag, commit)
+    check_newer(args.tag)
+    key = load_key(args.key)
+    upstream = upstream_manifest(args.upstream_tag)
+    names = {asset["name"] for asset in info["assets"]}
+    missing = [name for name in BUILT if name not in names]
+    if missing and not (args.allow_missing and set(missing) <= set(PACKAGES)):
+        raise Refused("The draft lacks " + ", ".join(missing) + ". (--allow-missing goes on without packages.)")
+
+    with tempfile.TemporaryDirectory(prefix="osfr-release-") as temp:
+        out = Path(temp)
+        present = [name for name in BUILT if name in names]
+        print(f"Downloading {len(present)} built files of {args.tag} ({commit[:12]})...")
+        run("gh", "release", "download", args.tag, "-R", REPO, "-D", temp, *(a for n in present for a in ("-p", n)))
+        for name in present:
+            if not (out / name).is_file():
+                raise Refused(f"{name} did not download.")
+            if args.allow_unattested:
+                continue
+            try:
+                check_attestation(out / name, commit)
+            except Refused as error:
+                raise Refused(f"No proof that our workflow built {name} from {commit[:12]}. Do not publish it.\n"
+                              "(A private repository has no attestations; only then, and only after comparing the "
+                              f"hashes with the workflow log, use --allow-unattested.)\n{error}") from None
+        print("WARNING: attestations were not checked." if args.allow_unattested
+              else "Every built file is attested by our release workflow at this commit.")
+
+        made = write_manifests(args.tag, upstream, commit, out / LAUNCHER, out, out)
+        made += [sign_file(key, out / name).name for name in (LAUNCHER_MANIFEST, SERVER_MANIFEST)]
+        listed = sorted(present + made)
+        sums = "".join(f"{sha256((out / name).read_bytes())}  {name}\n" for name in listed)
+        (out / SUMS).write_bytes(sums.encode())
+        print(sums, end="")
+        made += [SUMS, sign_file(key, out / SUMS).name]
+
+        extra = names - set(present) - set(made)
+        if extra:
+            raise Refused("The draft holds files this release does not have: " + ", ".join(sorted(extra)) +
+                          f"\nIf they are left over, remove each with: gh release delete-asset {args.tag} NAME -R {REPO}")
+        print(f"Uploading {len(made)} signed files...")
+        for at in range(0, len(made), 50):  # Windows limits the length of a command line
+            run("gh", "release", "upload", args.tag, "-R", REPO, "--clobber",
+                *(str(out / name) for name in made[at:at + 50]))
+
+        # What GitHub now holds must be exactly what was checked and signed here.
+        held = {a["name"]: a.get("digest") for a in release_info(args.tag)["assets"]}
+        want = {name: "sha256:" + sha256((out / name).read_bytes()) for name in present + made}
+        if held != want:
+            wrong = sorted(n for n in held.keys() | want.keys() if held.get(n) != want.get(n))
+            raise Refused("GitHub holds other bytes than were signed: " + ", ".join(wrong))
+
+    if not args.yes:
+        print(f"\n{args.tag} is signed and still a draft. Try it, then publish with the same command and --yes.")
+        return
+    if json.loads(run("gh", "repo", "view", REPO, "--json", "isPrivate"))["isPrivate"]:
+        raise Refused(f"{REPO} is private, so no player could download this. Make it public first.")
+    run("gh", "release", "edit", args.tag, "-R", REPO, "--draft=false", "--latest", "--target", commit)
+    print(f"\nPublished https://github.com/{REPO}/releases/tag/{args.tag}")
+
+
+# --- command line -------------------------------------------------------------------------------
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+    one = commands.add_parser("manifest", help="write both manifests for built programs")
+    one.add_argument("--tag", required=True, help="this release, e.g. v0.4.0")
+    one.add_argument("--upstream-tag", required=True, help="upstream server release to build on, e.g. v0.1.52")
+    one.add_argument("--upstream-dir", help="folder already holding upstream's manifest and signature")
+    one.add_argument("--launcher", required=True, help="the built osfr-launcher.exe")
+    one.add_argument("--server", required=True, help="folder with the built osfr-gateway/login/account.exe")
+    one.add_argument("--commit", default="HEAD", help="take changed server content from here (default HEAD)")
+    one.add_argument("--out", required=True, help="folder for the manifests and changed files")
+    two = commands.add_parser("sign", help="sign files with the release key")
+    two.add_argument("files", nargs="+")
+    three = commands.add_parser("publish", help="check, sign and publish the draft release")
+    three.add_argument("--tag", required=True)
+    three.add_argument("--upstream-tag", required=True)
+    three.add_argument("--yes", action="store_true", help="publish; without it the release stays a draft")
+    three.add_argument("--allow-missing", action="store_true", help="go on without some installers")
+    three.add_argument("--allow-unattested", action="store_true", help="only while the repository is private")
+    for command in (two, three):
+        command.add_argument("--key", default=default_key(), help="signing key file (default %(default)s)")
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "manifest":
+            upstream = upstream_manifest(args.upstream_tag, args.upstream_dir)
+            write_manifests(args.tag, upstream, args.commit, args.launcher, args.server, args.out)
+        elif args.command == "sign":
+            key = load_key(args.key)
+            for name in args.files:
+                print(sign_file(key, name))
+        else:
+            publish(args)
+    except (Refused, OSError) as error:
+        sys.exit(f"Refused: {error}")
+
+
+if __name__ == "__main__":
+    main()

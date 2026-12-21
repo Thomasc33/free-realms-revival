@@ -27,8 +27,9 @@ details. The launcher downloads the game from the community host, as the origina
 | `osfr-launcher.exe`, `launcher-manifest.json`, `launcher-manifest.json.sig` | release workflow, then signed |
 | `osfr-gateway.exe`, `osfr-login.exe`, `osfr-account.exe`, `server-manifest.json`, `server-manifest.json.sig` | same |
 | `FreeRealmsRevival-Setup-x64.exe`, `FreeRealmsRevival-x64.msi` | `packaging/windows/` |
-| `FreeRealmsRevival-x86_64.AppImage`, `free-realms-revival_amd64.deb` | `packaging/linux/` |
+| `FreeRealmsRevival-x86_64.AppImage`, `free-realms-revival_amd64.deb`, `free-realms-server-linux-x86_64.tar.gz` | `packaging/linux/` |
 | `FreeRealmsRevival.dmg` | `packaging/macos/` |
+| `<12 hex digits>_<path>`: server content this project changed, one asset per file | signing step |
 | `SHA256SUMS.txt`, `SHA256SUMS.txt.sig` | signing step |
 
 `server-manifest.json` lists every server file with its size and SHA-256. Files this project changed are on our

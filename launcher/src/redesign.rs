@@ -216,7 +216,7 @@ impl Launcher {
                 ui.add_space(6.0);
                 if self.news.is_empty() {
                     ui.label(
-                        RichText::new("News shows here when you are online.").color(Color32::WHITE),
+                        RichText::new("News about new versions shows here when you are online.").color(Color32::WHITE),
                     );
                 }
                 // The cards scroll between the title and the GitHub bubble on the panel's own scroll bar.

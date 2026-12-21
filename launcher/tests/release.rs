@@ -505,6 +505,31 @@ fn unchanged_files_come_from_the_named_upstream_release_under_our_hashes() {
     assert!(site.sync(&other.server()).is_err());
 }
 
+/// By hand, before a release: install a folder of signed release files (`OSFR_SIGNED_DIR`, made by
+/// `sign_release.py manifest` and `sign`, plus the programs) with upstream's files from GitHub.
+#[test]
+#[ignore = "needs OSFR_SIGNED_DIR, OSFR_SIGNED_TAG and the network"]
+fn a_signed_release_installs_with_live_upstream_files() {
+    let dir = PathBuf::from(std::env::var_os("OSFR_SIGNED_DIR").unwrap());
+    let tag = std::env::var("OSFR_SIGNED_TAG").unwrap();
+    let (folder, site) = (Folder::new(), Site::new());
+    site.route("/repos/x/releases/latest", 200, None, format!(r#"{{"tag_name":"{tag}"}}"#).into_bytes());
+    for file in fs::read_dir(&dir).unwrap().flatten() {
+        let name = file.file_name().into_string().unwrap();
+        site.route(&format!("/download/{tag}/{name}"), 200, None, fs::read(file.path()).unwrap());
+    }
+    let hex = fs::read_to_string(dir.join("release-key.pub")).unwrap();
+    let key = std::array::from_fn(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap());
+    let upstream_base = ReleaseSource::default().upstream_base;
+    let source = ReleaseSource { key, upstream_base, ..site.source() };
+    let run = |force| {
+        release::sync(&folder.server(), &source, force, &AtomicBool::new(false), |_| {}).unwrap()
+    };
+    println!("{:?}", run(false));
+    assert_eq!(run(true).files_downloaded, 0, "every file verifies again");
+    assert!(folder.server().join("bin/osfr-gateway.exe").is_file());
+}
+
 #[test]
 fn upstream_tags_are_strict_versions() {
     let (folder, site) = (Folder::new(), Site::new());
