@@ -305,7 +305,7 @@ fn check_lot_guide(shared: bool) {
         ("farming_wilds_farmstead_02", FARM_PROPERTY)
     );
     let row = farm_row();
-    assert_eq!(scene.position, row.spawn_position);
+    assert_eq!(scene.position, row.arrival_position());
 
     let on_farm = on_farm_near_chug();
     let loaded = game.initialize_world(&on_farm, 3_000).unwrap();

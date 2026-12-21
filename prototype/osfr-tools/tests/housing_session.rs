@@ -271,7 +271,7 @@ fn entering_changes_scene_and_the_house_packets_wait_for_the_load() {
         .find(|row| row.property_id == starter.starter_property_id)
         .unwrap();
     assert_eq!(scene.scene, row.scene.as_ref().unwrap().name);
-    assert_eq!(scene.position, row.spawn_position);
+    assert_eq!(scene.position, row.arrival_position());
     assert!(out.replies.is_empty(), "nothing is sent into the old scene");
 
     let loaded = game.initialize_world(&character(), 3_000).unwrap();

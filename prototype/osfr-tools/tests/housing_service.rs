@@ -3267,3 +3267,38 @@ fn a_content_parse_failure_keeps_the_reason() {
         "{error:?}"
     );
 }
+
+/// (R) Fixtures cannot be placed outside a lot's build area, so every open lot must let its
+/// visitor arrive inside one. A spawn that is already inside stays exactly as recorded.
+#[test]
+fn every_enabled_lot_is_entered_inside_its_build_area() {
+    let content = HousingContent::bundled().unwrap();
+    let inside = |row: &HousingLotDefinition, at: [f32; 4]| {
+        row.build_areas
+            .iter()
+            .any(|area| (0..3).all(|axis| (area[axis]..=area[axis + 3]).contains(&at[axis])))
+    };
+    let mut corrected = Vec::new();
+    for row in content.lots.iter().filter(|row| row.enabled) {
+        let arrival = row.arrival_position();
+        assert!(inside(row, arrival), "lot {} arrives outside", row.property_id);
+        assert_eq!(arrival[1], row.spawn_position[1], "height is kept");
+        if inside(row, row.spawn_position) {
+            assert_eq!(arrival, row.spawn_position);
+        } else {
+            corrected.push(row.property_id);
+        }
+    }
+    assert!(corrected.contains(&content.starter_property_id));
+}
+
+#[test]
+fn an_outside_arrival_keeps_its_margin_and_a_narrow_area_uses_its_middle() {
+    let mut row = lot_definition(property());
+    row.spawn_position = [-5.0, 1.0, 300.0, 0.0];
+    assert_eq!(row.arrival_position(), [2.0, 1.0, 98.0, 0.0]);
+    row.build_areas = vec![[0.0, -20.0, 0.0, 1.0, 20.0, 100.0]];
+    assert_eq!(row.arrival_position(), [0.5, 1.0, 98.0, 0.0]);
+    row.build_areas.clear();
+    assert_eq!(row.arrival_position(), row.spawn_position);
+}

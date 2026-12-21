@@ -217,6 +217,9 @@ pub struct HousingLotDefinition {
     pub granted_with_starter: bool,
 }
 
+/// (R) How far inside the build area a corrected arrival lands, in metres.
+const ARRIVAL_MARGIN: f32 = 2.0;
+
 /// L046: the property deed (a Type 16 `ClientItemDefinition`) that sells one lot, with its source.
 /// `store_bundle_ids` are the original Marketplace bundles whose entry is this deed, kept as
 /// provenance: the revival lists a deed under its own item id, like every ride (R).
@@ -230,6 +233,25 @@ pub struct LotDeed {
 }
 
 impl HousingLotDefinition {
+    /// (R) Where a visitor arrives. Many recorded spawns stand just outside their own build area,
+    /// where fixtures cannot be placed, so those are pulled into the first area. Height is kept.
+    /// Adapted from `ClampToBuildArea` in AlchemyDevelopment/Sanctuary (Jacob Plunkett) by way of
+    /// Free Realms Evergrove's `HousingZoneDefinition.GetArrivalPosition`; both AGPL-3.0.
+    pub fn arrival_position(&self) -> [f32; 4] {
+        let [x, y, z, w] = self.spawn_position;
+        let Some(area) = self.build_areas.first() else {
+            return self.spawn_position;
+        };
+        if self.property().contains([x, y, z]) {
+            return self.spawn_position;
+        }
+        let inside = |value: f32, low: f32, high: f32| {
+            let margin = ARRIVAL_MARGIN.min((high - low) / 2.0);
+            value.max(low + margin).min(high - margin)
+        };
+        [inside(x, area[0], area[3]), y, inside(z, area[2], area[5]), w]
+    }
+
     fn property(&self) -> PropertyDefinition {
         PropertyDefinition {
             property_id: self.property_id,
@@ -2036,7 +2058,7 @@ impl HousingService {
         }
         surfaces::replay(&mut actors, &scene.name, &lot, true)?;
         let (spawn_position, spawn_rotation) =
-            (definition.spawn_position, definition.spawn_rotation);
+            (definition.arrival_position(), definition.spawn_rotation);
         self.entered.insert(actor_guid, house_guid);
         self.edit_mode.remove(&actor_guid);
         self.selections.retain(|(owner, _), _| *owner != actor_guid);
