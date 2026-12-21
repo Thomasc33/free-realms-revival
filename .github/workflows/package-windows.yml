@@ -1,0 +1,67 @@
+# Wraps the finished launcher in the two Windows installers (packaging/windows). Called by the release workflow.
+name: Package for Windows
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Release version, with or without the "v" (for example 0.4.0)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      VERSION: ${{ inputs.version }}
+      WIX_VERSION: 6.0.2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: launcher-windows
+          path: launcher-windows
+      - name: WiX (Inno Setup is on the runner already)
+        run: |
+          dotnet tool install wix --version $env:WIX_VERSION --tool-path wix
+          if ($LASTEXITCODE) { throw 'could not install wix' }
+          ./wix/wix.exe extension add -g "WixToolset.UI.wixext/$env:WIX_VERSION"
+          if ($LASTEXITCODE) { throw 'could not add the wix UI extension' }
+      - name: Build both installers
+        run: >
+          ./packaging/windows/build.ps1 -Launcher launcher-windows/osfr-launcher.exe -Version $env:VERSION
+          -Out installers -Wix ./wix/wix.exe -WixUi "WixToolset.UI.wixext/$env:WIX_VERSION"
+      - name: Install, check, uninstall
+        run: |
+          $exe = "$env:LOCALAPPDATA\Programs\Free Realms Revival\osfr-launcher.exe"
+          $entry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\FreeRealmsRevival'
+          $links = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Free Realms Revival.lnk",
+              (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Free Realms Revival.lnk')
+          function Invoke-Checked([string]$File, [string[]]$Arguments) {
+              $code = (Start-Process $File -ArgumentList $Arguments -Wait -PassThru).ExitCode
+              if ($code) { throw "$File $Arguments ended with $code" }
+          }
+          Invoke-Checked (Resolve-Path installers/FreeRealmsRevival-Setup-x64.exe).Path '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          if ((Get-FileHash $exe).Hash -ne (Get-FileHash launcher-windows/osfr-launcher.exe).Hash) { throw 'wrong launcher installed' }
+          foreach ($path in @($entry) + $links) { if (!(Test-Path $path)) { throw "missing $path" } }
+          # The .msi must see the same product, not install a second one.
+          Invoke-Checked msiexec.exe '/i', "`"$((Resolve-Path installers/FreeRealmsRevival-x64.msi).Path)`"", '/qn', '/norestart'
+          $quiet = (Get-ItemProperty $entry).QuietUninstallString -replace '^MsiExec\.exe ', ''
+          Invoke-Checked msiexec.exe $quiet
+          foreach ($path in @((Split-Path $exe), $entry) + $links) { if (Test-Path $path) { throw "left behind: $path" } }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-windows
+          path: |
+            installers/FreeRealmsRevival-Setup-x64.exe
+            installers/FreeRealmsRevival-x64.msi
+          if-no-files-found: error

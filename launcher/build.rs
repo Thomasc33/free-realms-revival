@@ -1,3 +1,6 @@
+#[path = "build_icon.rs"]
+mod build_icon;
+
 use std::{env, fs, path::PathBuf};
 
 fn main() {
@@ -26,4 +29,21 @@ fn main() {
     }
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     fs::write(out.join("frame_offsets.rs"), format!("&{offsets:?}")).unwrap();
+
+    // The exe icon. Without the repository's packaging folder the build goes on without it.
+    let icon = "../packaging/icon/icon.ico";
+    println!("cargo:rerun-if-changed={icon}");
+    println!("cargo:rerun-if-changed=build_icon.rs");
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
+        && env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("x86_64")
+    {
+        match fs::read(icon).ok().as_deref().and_then(build_icon::object) {
+            Some(object) => {
+                let path = out.join("icon.o");
+                fs::write(&path, object).unwrap();
+                println!("cargo:rustc-link-arg-bins={}", path.display());
+            }
+            None => println!("cargo:warning=no {icon}: the launcher exe gets no icon"),
+        }
+    }
 }
