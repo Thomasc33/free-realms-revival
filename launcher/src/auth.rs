@@ -374,7 +374,7 @@ fn remaining(start: Instant) -> Result<Duration, AuthError> {
         .ok_or(AuthError::Timeout)
 }
 
-fn exchange(address: SocketAddr, body: &[u8]) -> Result<Zeroizing<[u8; 69]>, AuthError> {
+pub(crate) fn exchange(address: SocketAddr, body: &[u8]) -> Result<Zeroizing<[u8; 69]>, AuthError> {
     let mut stream = TcpStream::connect_timeout(&address, CONNECT_TIMEOUT)
         .map_err(|_| AuthError::ServerUnreachable)?;
     let start = Instant::now();

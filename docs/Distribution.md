@@ -45,6 +45,7 @@ players. The workflow builds a **draft** release; `packaging/sign_release.py` ch
 ## Server list
 
 `servers/<slug>.json`, one file per server, added by pull request or by the "Add my server" issue form.
+`scripts/servers.py` holds the rules and `servers/schema/` the JSON schema; `servers/README.md` explains both to hosts.
 
 ```json
 {
@@ -52,14 +53,35 @@ players. The workflow builds a **draft** release; `packaging/sign_release.py` ch
   "description": "Come decorate",
   "address": "203.0.113.7:20042",
   "broker": "203.0.113.7:20043",
-  "identity": "<64 lowercase hex digits: the realm's Ed25519 server identity>",
+  "identity": "<64 lowercase hex digits: the realm's server identity, which players pin>",
+  "listing_key": "<64 lowercase hex digits: public half of the Ed25519 key that proves the identity>",
   "owner": "<GitHub login>",
   "region": "NA | EU | AS | OC | SA | AF",
   "website": "https://... (optional)"
 }
 ```
 
-The published `servers.json` is `{"version": 1, "generated": "<RFC 3339>", "servers": [ ...the same objects plus "slug" ]}`.
+Addresses are public IP literals, the same for both, on ports 20042 and 20043. DNS names are refused: the launcher's
+login takes only an IP, and a name could be pointed at a private address after the check.
+
+The server identity is 32 random bytes that a realm shows to everyone, so a copycat can show it too. What proves it is
+the listing key: the login broker signs `osfr-listing-v1`, the identity and a fresh nonce with it (AUTH2 type 3, server
+v0.1.5 and later). The launcher's "Copy for GitHub" gives the host both values.
+
+The published `servers.json` is `{"version": 1, "generated": "<RFC 3339>", "servers": [ ... ]}`: the same objects plus
+
+| Field | Meaning |
+|---|---|
+| `slug` | the file name without `.json` |
+| `online` | `true`: the server proved its identity at the last check. `false`: it did not. `null`: GitHub could not check (IPv6) |
+| `checked` | when that check was made, RFC 3339, or `null` |
+| `offline_since` | when the first failed check in a row was made, or `null` |
+| `stale` | `true` after 14 days offline. Such servers are marked, never deleted |
+
+`python scripts/servers.py build --out <dir>/servers.json` writes it: the pages workflow calls that, and
+`server-list-refresh.yml` starts the pages workflow every half hour while the list is not empty.
+A pull request may change an entry only when its author is the entry's `owner` or a maintainer. The form takes
+`owner` from GitHub's own record of who wrote the issue.
 Being listed is not an endorsement. Every place that shows the list says that servers are run by strangers.
 
 ## Zero trust

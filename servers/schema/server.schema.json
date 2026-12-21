@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Thomasc33/free-realms-revival/blob/main/servers/schema/server.schema.json",
+  "title": "One community server",
+  "description": "The shape of servers/<name>.json. scripts/servers.py checks this and more: public addresses only, no duplicates, no links or official-sounding names, and only the owner may change an entry.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "description", "address", "broker", "identity", "listing_key", "owner", "region"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9 '&!?.,:()_-]{2,31}$"
+    },
+    "description": {
+      "description": "May be empty.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9 '&!?.,:;()_+-]{0,100}$"
+    },
+    "address": {
+      "description": "Public IP address of the login server, always port 20042. IPv6 goes in brackets.",
+      "type": "string",
+      "pattern": "^([0-9.]{7,15}|\\[[0-9a-f:]{2,39}\\]):20042$"
+    },
+    "broker": {
+      "description": "The same IP address with port 20043.",
+      "type": "string",
+      "pattern": "^([0-9.]{7,15}|\\[[0-9a-f:]{2,39}\\]):20043$"
+    },
+    "identity": {
+      "description": "The server identity from the launcher. Players pin it.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "listing_key": {
+      "description": "Public half of the Ed25519 key with which the server proves the identity.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "owner": {
+      "description": "GitHub user name of the person who runs the server.",
+      "type": "string",
+      "maxLength": 39,
+      "pattern": "^[A-Za-z0-9](-?[A-Za-z0-9]){0,38}$"
+    },
+    "region": { "enum": ["NA", "EU", "AS", "OC", "SA", "AF"] },
+    "website": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^https://([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,24}(/[A-Za-z0-9._~/+-]*)?$"
+    }
+  }
+}
