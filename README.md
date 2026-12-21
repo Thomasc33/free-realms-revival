@@ -1,3 +1,5 @@
+> **Modified copy (21 December 2026).** Based on [Free Realms Expanded](https://github.com/FadedSociety/free-realms-expanded) v0.1.52, with a housing arrival fix and the extras in [`realms-hub/`](realms-hub/README.md). The text below is the original project's.
+
 <p align="center">
   <img src="docs/images/banner.png" alt="Free Realms Expanded" width="100%">
 </p>

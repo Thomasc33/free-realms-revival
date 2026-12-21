@@ -1,0 +1,10 @@
+*.exe
+*.bin
+*.zip
+*.original
+save-backup-*/
+__pycache__/
+/expanded/
+/evergrove/
+/osfr/
+/downloads/
