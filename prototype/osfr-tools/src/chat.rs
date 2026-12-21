@@ -106,6 +106,14 @@ pub fn system(message: &str) -> Vec<u8> {
     packet
 }
 
+/// The text of a [`system`] packet, unescaped; `None` for any other packet.
+pub fn system_text(packet: &[u8]) -> Option<String> {
+    let body = packet.strip_prefix(&[15, 0, 3, 0][..])?;
+    let size = u32::from_le_bytes(body.get(..4)?.try_into().ok()?) as usize;
+    let text = std::str::from_utf8(body.get(4..4usize.checked_add(size)?)?).ok()?;
+    Some(text.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&"))
+}
+
 /// rc-0136 F4: 77/2 `BroadcastPacketZone`, a line on the player's screen that the client also
 /// prints in chat. Reader `maybe_ReadRecordI16I16StrU32` (`0x008fb0a0`): two u16, a NameData
 /// (`0x008e7290`: three i32, then first and last name strings), the message string, then an i32

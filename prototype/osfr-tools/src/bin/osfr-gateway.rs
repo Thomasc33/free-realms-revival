@@ -432,6 +432,8 @@ struct Session {
     // Studio packet inspector: the most recent application messages.
     recent: std::collections::VecDeque<serde_json::Value>,
     recent_on: bool,
+    /// System chat lines queued while the admin panel runs a command, so it can show the answer.
+    heard: Option<Vec<String>>,
     social_path: Option<PathBuf>,
     account_guid: u64,
     character_guid: u64,
@@ -1091,6 +1093,7 @@ impl Session {
             state_path: options.state.clone(),
             recent: std::collections::VecDeque::new(),
             recent_on: options.dev_tools,
+            heard: None,
             known_npcs: BTreeSet::new(),
             greetings: ambient::Greetings::default(),
             passive_draws: PassiveDraws::default(),
@@ -1509,6 +1512,15 @@ impl Session {
             }
         }
         Ok(false)
+    }
+
+    /// Keep a system chat line for the admin panel's command box, while one is listening.
+    fn note_heard(&mut self, message: &[u8]) {
+        if let Some(heard) = &mut self.heard
+            && let Some(line) = message.get(7..).and_then(osfr_tools::chat::system_text)
+        {
+            heard.push(line);
+        }
     }
 
     /// Remember an application message for the Studio packet inspector.
@@ -2112,6 +2124,7 @@ impl Session {
             if self.recent_on {
                 self.note_packet("out", &reply);
             }
+            self.note_heard(&reply);
             self.sender.queue_message(&reply)?;
         }
         for delivery in deliveries {
@@ -2332,6 +2345,7 @@ impl Session {
         if self.recent_on {
             self.note_packet("out", message);
         }
+        self.note_heard(message);
         self.sender.queue_message(message)?;
         Ok(())
     }

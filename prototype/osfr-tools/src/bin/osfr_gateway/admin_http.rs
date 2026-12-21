@@ -742,6 +742,8 @@ fn api(shared: &Shared, request: &Request, rest: &str, peer: IpAddr) -> Answer {
         ("POST", ["spawns"]) => wire::place_scenery(shared, &caller, request),
         ("GET", ["powers"]) => wire::powers_now(shared, &caller),
         ("POST", ["powers"]) => wire::power(shared, &caller, request),
+        ("GET", ["command"]) => wire::command_choices(shared, &caller),
+        ("POST", ["command"]) => wire::command(shared, &caller, request),
         ("GET", ["map", zone]) => wire::map(shared, &caller, zone),
         ("GET", ["gifts"]) => gift_routes::browse(shared, &caller, request),
         ("POST", ["gifts", "send"]) => gift_routes::send(shared, &caller, request),

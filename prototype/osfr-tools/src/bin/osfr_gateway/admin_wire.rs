@@ -960,6 +960,84 @@ pub(super) fn power(shared: &Shared, caller: &Caller, request: &Request) -> Answ
     ))
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CommandBody {
+    text: String,
+}
+
+/// One `realm` command, run by the admin's own character exactly as if typed in chat, with the
+/// chat lines it answered. The session's role still decides what may run.
+pub(super) fn command(shared: &Shared, caller: &Caller, request: &Request) -> Answer {
+    caller.need("powers")?;
+    let CommandBody { text } = parse(request)?;
+    let text = text.trim().to_owned();
+    if text.is_empty() || text.len() > 200 || text.chars().any(char::is_control) {
+        return Err(error(400, "Type one command of up to 200 characters."));
+    }
+    let (account, typed) = (caller.account, format!("realm {text}"));
+    let (guid, lines) = world_within(shared, EDIT_WAIT, move |server| {
+        let key = staff_session(&server.sessions, account)
+            .ok_or("Enter the world with your character first.")?;
+        let mut session = server.sessions.remove(&key).ok_or("Your session is gone.")?;
+        let inner = osfr_tools::chat::local_request(&typed);
+        let mut message = vec![5, 0, 1];
+        message.extend((inner.len() as u32).to_le_bytes());
+        message.extend(inner);
+        let now = now_ms(server);
+        session.heard = Some(Vec::new());
+        let ran = session.dispatch_message(
+            &message,
+            &server.options,
+            now,
+            &mut server.world,
+            &mut server.membership,
+            &mut server.sessions,
+            None,
+        );
+        let lines = session.heard.take().unwrap_or_default();
+        let guid = session.character_guid;
+        server.sessions.insert(key, session);
+        match ran {
+            Ok(()) => Ok((guid, lines)),
+            Err(failure) => {
+                eprintln!("admin command: {failure}");
+                Err("The game refused that command.")
+            }
+        }
+    })?
+    .map_err(refused)?;
+    record(shared, &audit::Row {
+        time: unix_now(), staff: caller.staff(), action: "command".into(),
+        target: audit::Target { character_id: Some(guid), ..Default::default() }, before: Value::Null,
+        after: json!({"text": format!("realm {text}")}), reason: None, via: "panel".into(),
+    })?;
+    Ok(json_reply(200, json!({"ok": true, "lines": lines})))
+}
+
+/// The places, field battles and calendar events the command box offers, from this realm's content.
+pub(super) fn command_choices(shared: &Shared, caller: &Caller) -> Answer {
+    caller.need("powers")?;
+    let content = shared.content.as_deref().ok_or_else(|| error(503, "this server has no content folder"))?;
+    let rows = |file: &str, list: &str| -> Result<Vec<Value>, Reply> {
+        let bytes = std::fs::read(content.join(file))
+            .map_err(|_| error(503, &format!("{file} is missing")))?;
+        let mut document: Value = serde_json::from_slice(&bytes)
+            .map_err(|_| error(503, &format!("{file} is unreadable")))?;
+        match document[list].take() {
+            Value::Array(rows) => Ok(rows),
+            _ => Err(error(503, &format!("{file} has no {list}"))),
+        }
+    };
+    let places: Vec<_> = rows("travel.json", "points")?.into_iter()
+        .map(|p| json!({"name": p["name"], "at": p["spawn"]})).collect();
+    let battles: Vec<_> = rows("field_battles.json", "battles")?.into_iter()
+        .map(|b| json!({"id": b["id"], "name": b["spawner"]["name"]})).collect();
+    let events: Vec<_> = rows("event_calendar.json", "events")?.into_iter()
+        .map(|e| json!({"key": e["key"], "name": e["name"]})).collect();
+    Ok(json_reply(200, json!({"places": places, "battles": battles, "events": events})))
+}
+
 /// Jail or release for the panel's moderation: the role table and hierarchy as for a sanction,
 /// then G5's hold. The audit row for the caller to record.
 pub(super) fn jail(

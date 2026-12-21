@@ -1152,3 +1152,28 @@ fn admin_jobs_learn_and_switch_and_complete_finishes_the_chain() {
     let row = &rows_of(&files, "quests")[0];
     assert_eq!(row.after["quests"]["3955917"], "completed", "{}", row.after);
 }
+
+#[test]
+fn admin_command_runs_as_the_admins_own_character_and_returns_the_answer() {
+    let Some((files, mut rig)) = panel("command", SESSION_TTL, None) else {
+        return;
+    };
+    let (ada, mo) = (sign_in(&mut rig, ADA_HANDLE), sign_in(&mut rig, MO_HANDLE));
+    let path = "/admin/api/command";
+    assert_eq!(post(&mut rig, path, json!({"text": "coins 5"}), &mo).status, 403, "admins only");
+    let absent = post(&mut rig, path, json!({"text": "coins 5"}), &ada);
+    assert_eq!(absent.status, 409);
+    assert!(absent.json()["error"].as_str().unwrap().contains("Enter the world"));
+    let ada_key = rig.join(ADA).unwrap();
+    let coins = |rig: &Rig| rig.server.sessions[&ada_key].gateway.gameplay().unwrap().inventory_state().coins;
+    let before = coins(&rig);
+    let done = ok(post(&mut rig, path, json!({"text": "coins 5"}), &ada));
+    assert!(done["lines"].as_array().unwrap().iter().any(|line| line == "Gave 5 coins."), "{done}");
+    assert_eq!(coins(&rig), before + 5);
+    assert!(said(&rig.drain(ada_key), "Gave 5 coins."), "the game's own chat shows it too");
+    for bad in ["", "   ", "coins 5\ncoins 5"] {
+        assert_eq!(post(&mut rig, path, json!({"text": bad}), &ada).status, 400, "{bad:?}");
+    }
+    assert_eq!(coins(&rig), before + 5);
+    assert_eq!(rows_of(&files, "command").len(), 1);
+}
