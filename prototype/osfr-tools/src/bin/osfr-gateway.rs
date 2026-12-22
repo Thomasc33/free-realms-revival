@@ -18,7 +18,9 @@ use osfr_tools::pets::{PetPresence, pet_removal_packet};
 use osfr_tools::player_radial::{Chosen, MenuOffer, PlayerRadial, PublicLook};
 use osfr_tools::players::{InterestPolicy, PlayerRegistry, SessionId, ZoneInstance};
 use osfr_tools::security_log::{EventKind, SecurityEvent, SecurityLog};
-use osfr_tools::session::{CRC_SEED, SessionRequest, clock_reflect, decode_controls};
+#[cfg(test)]
+use osfr_tools::session::CRC_SEED;
+use osfr_tools::session::{SessionRequest, clock_reflect, decode_controls};
 use osfr_tools::social_chat::{
     self, AccountChatPermissions, ChatChannel, ChatHistory, ChatLine, ChatSession, NameData,
     QuickChatCatalog, QuickChatRequest, SpamGate,
