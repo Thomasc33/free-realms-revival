@@ -1,0 +1,200 @@
+# Host a server from the command line
+
+`freerealms-server` runs a Free Realms Revival server without the launcher, on Windows or Linux. It is for a
+computer that stays on, such as a spare PC or a rented server. To play with friends for an evening, use **Host** in
+the launcher: that is easier.
+
+This is an unofficial fan project, not affiliated with Daybreak Game Company or Sony.
+
+> This is new. It was tested on Windows, on one computer, without friends on other computers. The Linux version has
+> only been checked by the compiler so far, not run. The same goes for macOS, and there is no download for that.
+
+## What you need
+
+- `freerealms-server`, `osfr-gateway` and `osfr-login` from the same release, in one folder.
+- **Your own copy of the game**, installed by the launcher. The server copies a few things out of it: the
+  `Resources` folder, the English text and a login key. We may not give you these. Your game is never changed.
+- **The world content**, about 650 MB. On Windows, press Play in the launcher once and it is there. On Linux,
+  `prepare.py` in the server download fetches it.
+
+## Windows
+
+Open PowerShell in the folder with the programs.
+
+```powershell
+.\freerealms-server setup
+.\freerealms-server run
+```
+
+`setup` asks what your server is called and who may join. It finds the launcher's game by itself. If your game is
+somewhere else, add `--game "D:\Games\Free Realms"`.
+
+Keep the window open while people play. **Ctrl+C** saves everything and stops. Type other commands in a second window.
+
+## Linux
+
+Unpack the server download in `/opt`, and copy your game folder (the one with `FreeRealms.exe`) to the server. Then:
+
+```sh
+sudo useradd --system --home-dir /var/lib/free-realms-server --shell /usr/sbin/nologin free-realms
+sudo install -d -m 700 -o free-realms -g free-realms /var/lib/free-realms-server
+
+cd /opt/free-realms-server
+sudo -u free-realms python3 prepare.py /var/lib/free-realms-server --client /path/to/game/folder
+sudo -u free-realms bin/freerealms-server setup --data /var/lib/free-realms-server
+sudo -u free-realms bin/freerealms-server run --data /var/lib/free-realms-server
+```
+
+It refuses to run as root. To start it with the computer, save this as
+`/etc/systemd/system/free-realms-server.service`:
+
+```ini
+[Unit]
+Description=Free Realms Revival server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=free-realms
+ExecStart=/opt/free-realms-server/bin/freerealms-server run --data /var/lib/free-realms-server
+KillMode=mixed
+TimeoutStopSec=90
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/free-realms-server
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl enable --now free-realms-server
+journalctl -u free-realms-server -f
+```
+
+`KillMode=mixed` matters: it lets the server save before it stops.
+
+## How to type the commands
+
+The examples below are short. On Windows, in PowerShell, put `.\` in front: `.\freerealms-server status`. On Linux,
+with the setup above, run them as the server's own user:
+
+```sh
+sudo -u free-realms /opt/free-realms-server/bin/freerealms-server status
+```
+
+## Who may join
+
+A new server is private: only this computer can join. Stop the server, change it with `setup`, and run it again.
+
+| Command | Who can reach it |
+|---|---|
+| `freerealms-server setup --private` | only this computer |
+| `freerealms-server setup --friends` | your home network, or a VPN such as Tailscale. **Best for friends** |
+| `freerealms-server setup --public --address YOUR-INTERNET-IP` | everyone on the internet |
+
+Before you go public, know this:
+
+- Everyone who joins can see your internet address.
+- Strangers and bots will try the ports, day and night, and someone can flood your connection.
+- What the old game sends is not scrambled.
+- Use a rented server or a spare computer, not the one with your photos and passwords.
+
+Open only these ports, and nothing else: **UDP 20041**, **UDP 20042** and **TCP 20043**.
+
+On a public server only people you invited can make an account. `setup --anyone` changes that.
+
+## Invite a friend
+
+```sh
+freerealms-server invite pip
+```
+
+This lets someone make an account with the name `pip`, and prints what to send them. They paste it in the launcher.
+The launcher then shows a fingerprint. It must be the same as the one you see.
+
+## While it runs
+
+```sh
+freerealms-server status
+freerealms-server players
+freerealms-server say "Party at the castle!"
+freerealms-server kick "Robin Tester"
+freerealms-server ban "Robin Tester" --minutes 60 --reason "Be kind"
+freerealms-server unban "Robin Tester"
+freerealms-server stop
+```
+
+`freerealms-server help` lists every command. If your server is not in the usual folder (see the end of this page),
+add `--data FOLDER` to each one, or set `FREEREALMS_SERVER_DATA` once.
+
+## Be the admin
+
+Nobody is an admin at first. Join your server once, then:
+
+```sh
+freerealms-server admin add YOUR-NAME
+freerealms-server cheat "coins 1000"
+```
+
+An admin can do everything, so do not give this to people you do not know well. `cheat` works on your own character,
+and only while you are playing.
+
+## Backups
+
+Stop the server first.
+
+```sh
+freerealms-server stop
+freerealms-server backup
+freerealms-server restore FOLDER
+```
+
+`backup` prints the folder it made. It holds the server's secret keys: keep it to yourself.
+
+## Bring your launcher world along (Windows)
+
+Close the game, then import into a new server:
+
+```powershell
+.\freerealms-server setup --import launcher
+```
+
+The launcher's world stays as it is; this makes a copy. On your new server you sign in with another key. Join it with
+the name `local`, copy the public key the launcher shows, and allow it:
+
+```powershell
+.\freerealms-server allow-key local KEY
+```
+
+A server made here cannot be turned into a launcher world.
+
+## When something is wrong
+
+```sh
+freerealms-server doctor
+```
+
+It checks the programs, the game data, the ports, the folder's permissions and the clock, and says what to do. More
+details are in the `logs` folder.
+
+| Where | Server folder |
+|---|---|
+| Windows | `%LOCALAPPDATA%\FreeRealmsServer` |
+| Linux | `/var/lib/free-realms-server` if you made it there, else `~/.local/share/free-realms-server` |
+
+`server.conf` in that folder holds your settings, in plain text. **Never send anyone the `keys` or `state` folder.**
+
+## Get on the public list
+
+Only for public servers. Your address and your GitHub name become public.
+
+```sh
+freerealms-server registry-entry --owner YOUR-GITHUB-NAME --region EU --description "Everyone is welcome"
+```
+
+It prints a file for the `servers` folder of this repository. Add it with a pull request.

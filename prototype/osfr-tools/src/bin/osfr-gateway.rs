@@ -4336,6 +4336,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let trace_path = trace_path_from_args();
     let tick_window = tick_stats::TickStats::window_from_args(env::args().skip(1))?;
     let launch = launch::Launch::parse(env::args().skip(1))?;
+    let stop = launch.stop_with_stdin.then(osfr_tools::supervised::stop_with_stdin).transpose()?;
     let mut server = Server::with_limit(launch.options, launch.max_sessions)?;
     if launch.portrait_uploads {
         server.enable_portraits()?;
@@ -4346,8 +4347,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     event(
         json!({"event":"listening","address":server.local_addr()?.to_string(),"max_sessions":server.world.max_sessions,"dev_tools":server.options.dev_tools}),
     );
-    while server.options.seconds == 0
-        || server.start.elapsed() < Duration::from_secs(server.options.seconds)
+    while (server.options.seconds == 0
+        || server.start.elapsed() < Duration::from_secs(server.options.seconds))
+        && !stop.as_ref().is_some_and(|stop| stop.load(std::sync::atomic::Ordering::Relaxed))
     {
         server.step()?;
     }

@@ -7,10 +7,11 @@
 use std::{env, fs, path::PathBuf, process::Command};
 
 const PRODUCT: &str = "Free Realms Expanded";
-const SHIPPED: [(&str, &str); 3] = [
+const SHIPPED: [(&str, &str); 4] = [
     ("osfr-gateway", "Free Realms Expanded realm gateway"),
     ("osfr-login", "Free Realms Expanded realm login"),
     ("osfr-account", "Free Realms Expanded account tool"),
+    ("freerealms-server", "Free Realms Expanded server host tool"),
 ];
 
 fn main() {
