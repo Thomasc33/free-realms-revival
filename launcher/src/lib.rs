@@ -346,6 +346,9 @@ fn bounded_read(path: &Path, limit: u64) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
+/// Beside the client: its volume is no longer the old launcher's mute.
+const SOUND_MARK: &str = ".osfr-sound";
+
 /// The community host's client has no UserOptions.ini (the game writes its own on first run) and no
 /// FreeRealms.bat. The launcher starts from these, which hold only what it sets and passes on.
 const DEFAULT_OPTIONS: &str = "[Display]\nWindowedWidth=1280\nWindowedHeight=720\nMode=Windowed\nMaximized=0\n\n[Sound]\nMaster=1.000000\n";
@@ -615,13 +618,18 @@ impl LaunchPlan {
         } else {
             baseline
         };
+        // Launchers before 0.4.0 muted the game at every start. Undo that once; after that the
+        // volume, also a volume of 0, is the player's.
+        let unmute = !root.join(SOUND_MARK).exists();
         let set = |mut options: String| {
+            if unmute && options.lines().any(|line| line.trim_end() == "Master=0.000000") {
+                options = replace_setting(&options, "Master", "1.000000")?;
+            }
             for (key, value) in [
                 ("WindowedWidth", settings.width.to_string()),
                 ("WindowedHeight", settings.height.to_string()),
                 ("Mode", "Windowed".into()),
                 ("Maximized", "0".into()),
-                ("Master", "0.000000".into()),
             ] {
                 options = replace_setting(&options, key, &value)?;
             }
@@ -637,6 +645,9 @@ impl LaunchPlan {
             ("UserOptions.ini".into(), options.into_bytes()),
             ("host.svr".into(), card_hosts(endpoint)),
         ];
+        if unmute {
+            contents.push((SOUND_MARK.into(), Vec::new()));
+        }
         if let Some(locale) = locale {
             let source = locale.canonicalize().map_err(io_error)?;
             if !source.is_dir() {

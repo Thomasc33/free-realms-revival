@@ -252,7 +252,7 @@ fn preparation_preserves_inputs_backs_up_and_filters_auth() {
     assert!(baseline.contains("Address=127.0.0.1"));
     let options = fs::read_to_string(scratch.0.join("UserOptions.ini")).unwrap();
     assert!(options.contains("WindowedWidth=1280\nWindowedHeight=720"));
-    assert!(options.contains("Mode=Windowed\nMaximized=0\nMaster=0.000000"));
+    assert!(options.contains("Mode=Windowed\nMaximized=0\nMaster=1.000000"));
     for name in ["en_us_data.dat", "en_us_data.dir"] {
         assert_eq!(
             fs::read(scratch.0.join("locale").join(name)).unwrap(),
@@ -408,7 +408,7 @@ fn omitted_overlay_and_stale_plan_preserve_local_files() {
     .unwrap();
     assert_eq!(
         plan.changed_files().collect::<Vec<_>>(),
-        ["Baseline.ini", "UserOptions.ini", "host.svr"]
+        ["Baseline.ini", "UserOptions.ini", "host.svr", ".osfr-sound"]
     );
     fs::write(scratch.0.join("UserOptions.ini"), b"changed after planning").unwrap();
     assert!(plan.apply().is_err());
@@ -945,4 +945,26 @@ fn a_real_client_folder_prepares() {
     )
     .unwrap();
     assert!(plan.changed_files().any(|f| f == "Baseline.ini"));
+}
+
+/// Launchers before 0.4.0 wrote `Master=0.000000` at every start.
+#[test]
+fn the_old_launchers_mute_is_undone_once_and_a_chosen_volume_stays() {
+    let scratch = Scratch::new();
+    let options = scratch.0.join("UserOptions.ini");
+    let play = |volume: &str| {
+        let text = fs::read_to_string(&options).unwrap();
+        let old = text.lines().find(|line| line.starts_with("Master=")).unwrap();
+        fs::write(&options, text.replace(old, &format!("Master={volume}"))).unwrap();
+        let size = LaunchSettings::default();
+        let plan =
+            LaunchPlan::build(&scratch.0, "127.0.0.1:20042", None, size, &mut LocalLoginStub)
+                .unwrap();
+        plan.apply().unwrap();
+        let text = fs::read_to_string(&options).unwrap();
+        text.lines().find(|line| line.starts_with("Master=")).unwrap()[7..].to_owned()
+    };
+    assert_eq!(play("0.000000"), "1.000000", "the old launcher muted it");
+    assert_eq!(play("0.350000"), "0.350000");
+    assert_eq!(play("0.000000"), "0.000000", "now the player muted it");
 }
