@@ -291,6 +291,15 @@ fn walk(quest: u32, job: i32) {
     assert!(shown, "quest {quest} never showed its end screen");
     let reward = &record["rewards"][0];
     let xp: u32 = reward["job_xp"][job.to_string()].as_u64().unwrap_or(0) as u32;
+    let bag = |game: &Gameplay, item: &Value| -> u64 {
+        let id = item["definition_id"].as_i64().unwrap();
+        (game.state().inventory.items.iter())
+            .filter(|held| i64::from(held.definition_id) == id)
+            .map(|held| u64::from(held.count))
+            .sum()
+    };
+    let items = reward["items"].as_array().unwrap();
+    let held: Vec<u64> = items.iter().map(|item| bag(&game, item)).collect();
     let before = (coins(&game), profile_xp(&game, job));
     let done = send(&mut game, &at, &quest_end_reply(quest), now + 100);
     assert!(done.replies.iter().any(|packet| has_family(packet, 49, 4, Some(quest))));
@@ -299,6 +308,10 @@ fn walk(quest: u32, job: i32) {
     assert!(paid > 0);
     let after = (coins(&game), profile_xp(&game, job));
     assert_eq!(after, (before.0 + paid, before.1 + xp), "quest {quest} pays its reward");
+    for (item, held) in items.iter().zip(held) {
+        let paid = item["count"].as_u64().unwrap();
+        assert_eq!(bag(&game, item), held + paid, "quest {quest} pays {item}");
+    }
 }
 
 /// Walk every quest of a line and name each one that breaks.

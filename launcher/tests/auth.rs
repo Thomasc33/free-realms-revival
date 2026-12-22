@@ -104,8 +104,9 @@ fn key_round_trip_location_permissions_and_cli() {
     {
         let result = Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command",
             "$a = Get-Acl -LiteralPath $env:W100_KEY; if (!$a.AreAccessRulesProtected -or $a.Access.Count -ne 1 -or $a.Access[0].IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value -ne 'S-1-3-4') { exit 1 }"])
-            .env("W100_KEY", &key).output().unwrap();
-        assert!(result.status.success(), "ACL check failed");
+            // PowerShell 7 hands down its own modules, with which Get-Acl fails here.
+            .env_remove("PSModulePath").env("W100_KEY", &key).output().unwrap();
+        assert!(result.status.success(), "ACL check failed: {}", String::from_utf8_lossy(&result.stderr));
     }
     #[cfg(unix)]
     {

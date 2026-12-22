@@ -81,6 +81,11 @@
       "quest_id": 3010034,
       "check": "giver",
       "reason": "The wiki links legacy spawn 100000002983. Bowman Bilter’s quest key is 9000000029 (Stillwater Crossing, NameId 77805, model 575; FabledRealms.lua:1726)."
+    },
+    {
+      "quest_id": 3000030,
+      "check": "rewards",
+      "reason": "Every 'Striped Baggy Pants' row is a girls' row (428 the lowest), so boys get Baggy Jeans 189, the boys' piece of the same model, slot and cost; (R), as Chapter 1: The Missing Sisters pays its hoodie."
     }
   ]
 }

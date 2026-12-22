@@ -370,7 +370,12 @@ fn rumors_of_briarwood_is_offered_after_thugamugs_thievery() {
         let rewards = row["rewards"].as_array().unwrap();
         assert_eq!(rewards.len(), 1);
         assert_eq!(rewards[0]["coins"], json!(5));
-        assert_eq!(rewards[0]["items"], json!([]));
+        // The wiki's Striped Baggy Pants: the girls' row, and the boys' Baggy Jeans (R).
+        let items: Vec<_> = (rewards[0]["items"].as_array().unwrap().iter())
+            .map(|item| item["definition_id"].as_u64().unwrap())
+            .collect();
+        let expected: &[u64] = if side == 3_000_030 { &[428, 189] } else { &[] };
+        assert_eq!(items, expected);
         assert_eq!(rewards[0]["job_xp"], json!({"1": 225}));
     }
 

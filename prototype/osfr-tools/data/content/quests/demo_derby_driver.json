@@ -2029,17 +2029,18 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) 393428 is spoken by the teammate who volunteered the player at Frost Ridge; J. P. Screecher gives the quests before and after it."
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
+          "evidence": "(R) Turn-in text and opening text from the client's own quest block: Global.Text 393429 and 393389; the block's closing lines stand 40 ids after its opening lines (393387 -> 393427, 393403 -> 393443, 393408 -> 393448); the closing line thanks for beating Claudio's drivers, as the task text 394469 asks."
         }
       ],
       "enabled": true,
-      "intro_text_string_id": 393428,
+      "intro_text_string_id": 393389,
       "description_string_id": 394469,
-      "job": 49
+      "job": 49,
+      "end_text_string_id": 393429
     },
     {
       "id": 3060020,
@@ -2358,7 +2359,18 @@
       "rewards": [
         {
           "coins": 5,
-          "items": [],
+          "items": [
+            {
+              "definition_id": 59662,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Turning Plus (tests/fixtures/quest_wiki_facts.json wiki:fr_quest_demo_derby_taking_on_the_tank_5b7c27)."
+                }
+              ]
+            }
+          ],
           "job_xp": {
             "49": 188
           },
@@ -2369,7 +2381,7 @@
             },
             {
               "kind": "reconstructed",
-              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+              "evidence": "(R) No recovered source gives this quest's coins; it pays the usual few coins of the live client-only quests."
             }
           ]
         }
@@ -2684,12 +2696,17 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Turn-in text from the client's own quest block: Global.Text 393451; the block's closing lines stand 40 ids after its opening lines (393387 -> 393427, 393403 -> 393443, 393408 -> 393448); it names the Crash Cup this third derby wins."
         }
       ],
       "enabled": true,
       "intro_text_string_id": 393411,
       "description_string_id": 393371,
-      "job": 49
+      "job": 49,
+      "end_text_string_id": 393451
     },
     {
       "id": 3060027,
@@ -4476,7 +4493,18 @@
       "rewards": [
         {
           "coins": 5,
-          "items": [],
+          "items": [
+            {
+              "definition_id": 76066,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Super Charged Derby Helmet (tests/fixtures/quest_wiki_facts.json wiki:fr_quest_demo_derby_wildwood_derby_1000_a6adf1)."
+                }
+              ]
+            }
+          ],
           "job_xp": {
             "49": 200
           },
@@ -4487,7 +4515,7 @@
             },
             {
               "kind": "reconstructed",
-              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+              "evidence": "(R) No recovered source gives this quest's coins; it pays the usual few coins of the live client-only quests."
             }
           ]
         }
@@ -4528,11 +4556,16 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Turn-in text from the client's own quest block: Global.Text 393450; the block's closing lines stand 40 ids after its opening lines (393387 -> 393427, 393403 -> 393443, 393408 -> 393448); it hands over a helmet, the wiki's reward."
         }
       ],
       "enabled": true,
       "description_string_id": 394481,
-      "job": 49
+      "job": 49,
+      "end_text_string_id": 393450
     },
     {
       "id": 3060045,
@@ -4679,7 +4712,18 @@
       "rewards": [
         {
           "coins": 5,
-          "items": [],
+          "items": [
+            {
+              "definition_id": 59666,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Basic Shock Stoppers (tests/fixtures/quest_wiki_facts.json wiki:fr_quest_demo_derby_only_the_strong_248206)."
+                }
+              ]
+            }
+          ],
           "job_xp": {
             "49": 163
           },
@@ -4690,7 +4734,7 @@
             },
             {
               "kind": "reconstructed",
-              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+              "evidence": "(R) No recovered source gives this quest's coins; it pays the usual few coins of the live client-only quests."
             }
           ]
         }
@@ -4735,11 +4779,17 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Turn-in text and opening text from the client's own quest block: Global.Text 393428 and 393388; the block's closing lines stand 40 ids after its opening lines (393387 -> 393427, 393403 -> 393443, 393408 -> 393448); the opening 393388 asks for toughness as the task text 393348 does."
         }
       ],
       "enabled": true,
       "description_string_id": 393348,
-      "job": 49
+      "job": 49,
+      "intro_text_string_id": 393388,
+      "end_text_string_id": 393428
     },
     {
       "id": 3060047,
