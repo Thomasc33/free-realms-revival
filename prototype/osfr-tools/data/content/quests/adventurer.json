@@ -3016,7 +3016,36 @@
       "rewards": [
         {
           "coins": 5,
-          "items": [],
+          "items": [
+            {
+              "definition_id": 428,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Striped Baggy Pants (tests/fixtures/quest_wiki_facts.json wiki:fr_quest_chapter_1_helping_the_healers_95f5f3)."
+                },
+                {
+                  "kind": "reconstructed",
+                  "evidence": "(R) every 'Striped Baggy Pants' row is girls-only (428 is the lowest of 66); boys get 'Baggy Jeans' 189, the boys' piece of the same baggy-pants model, slot and cost."
+                }
+              ]
+            },
+            {
+              "definition_id": 189,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Striped Baggy Pants (tests/fixtures/quest_wiki_facts.json wiki:fr_quest_chapter_1_helping_the_healers_95f5f3)."
+                },
+                {
+                  "kind": "reconstructed",
+                  "evidence": "(R) every 'Striped Baggy Pants' row is girls-only (428 is the lowest of 66); boys get 'Baggy Jeans' 189, the boys' piece of the same baggy-pants model, slot and cost."
+                }
+              ]
+            }
+          ],
           "job_xp": {
             "1": 225
           },
@@ -3027,7 +3056,7 @@
             },
             {
               "kind": "reconstructed",
-              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+              "evidence": "(R) No recovered source gives this quest's coins; it pays the usual few coins of the live client-only quests."
             }
           ]
         }
@@ -5034,7 +5063,60 @@
       "rewards": [
         {
           "coins": 5,
-          "items": [],
+          "items": [
+            {
+              "definition_id": 11014,
+              "count": 5,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Unmoving Orb (tests/fixtures/quest_wiki_facts.json wiki:fr_quest_chapter_1_failure_is_not_an_option_1cf385)."
+                }
+              ]
+            },
+            {
+              "definition_id": 7292,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Suede Shoes (tests/fixtures/quest_wiki_facts.json wiki:fr_quest_chapter_1_failure_is_not_an_option_1cf385)."
+                },
+                {
+                  "kind": "reconstructed",
+                  "evidence": "(R) This name has 98 rows (colours and genders); the lowest id is used; that row fits every wearer."
+                }
+              ]
+            },
+            {
+              "definition_id": 195,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Hightops (tests/fixtures/quest_wiki_facts.json wiki:fr_quest_chapter_1_failure_is_not_an_option_1cf385)."
+                },
+                {
+                  "kind": "reconstructed",
+                  "evidence": "(R) This name has 132 rows (colours and genders); the lowest id is used for each wearer."
+                }
+              ]
+            },
+            {
+              "definition_id": 423,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Hightops (tests/fixtures/quest_wiki_facts.json wiki:fr_quest_chapter_1_failure_is_not_an_option_1cf385)."
+                },
+                {
+                  "kind": "reconstructed",
+                  "evidence": "(R) This name has 132 rows (colours and genders); the lowest id is used for each wearer."
+                }
+              ]
+            }
+          ],
           "job_xp": {
             "1": 225
           },
@@ -5045,7 +5127,7 @@
             },
             {
               "kind": "reconstructed",
-              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+              "evidence": "(R) No recovered source gives this quest's coins; it pays the usual few coins of the live client-only quests."
             }
           ]
         }
@@ -5121,7 +5203,32 @@
       "rewards": [
         {
           "coins": 5,
-          "items": [],
+          "items": [
+            {
+              "definition_id": 11011,
+              "count": 5,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Sleep Orb (tests/fixtures/quest_wiki_facts.json wiki:fr_quest_chapter_1_one_last_favor_ac559e)."
+                }
+              ]
+            },
+            {
+              "definition_id": 393,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Striped Shoes (tests/fixtures/quest_wiki_facts.json wiki:fr_quest_chapter_1_one_last_favor_ac559e)."
+                },
+                {
+                  "kind": "reconstructed",
+                  "evidence": "(R) This name has 78 rows (colours); the lowest id is used."
+                }
+              ]
+            }
+          ],
           "job_xp": {
             "1": 225
           },
@@ -5132,7 +5239,7 @@
             },
             {
               "kind": "reconstructed",
-              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+              "evidence": "(R) No recovered source gives this quest's coins; it pays the usual few coins of the live client-only quests."
             }
           ]
         }
@@ -5795,10 +5902,15 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Turn-in text from the client's own quest block: Global.Text 390061; it follows this quest's opening 390058 and task 390060 in the client's string table."
         }
       ],
       "description_string_id": 389987,
-      "enabled": true
+      "enabled": true,
+      "end_text_string_id": 390061
     },
     {
       "id": 3000055,

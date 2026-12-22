@@ -2249,12 +2249,17 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Turn-in text from the client's own quest block: Global.Text 402612; the line after the task text 402611, as in the neighbouring Soccer Star quests; it opens the next one, Ants In The Pants."
         }
       ],
       "enabled": true,
       "intro_text_string_id": 402609,
       "description_string_id": 402611,
-      "job": 52
+      "job": 52,
+      "end_text_string_id": 402612
     },
     {
       "id": 3140025,
