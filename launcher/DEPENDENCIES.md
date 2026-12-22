@@ -21,8 +21,15 @@ Cargo.toml files. This workspace already uses the serde/serde_json family; these
 exact versions are present in its private Cargo cache.
 
 The client-preparation core uses std and one documented Kernel32 function.
-W100 adds authentication below; there is no direct Windows wrapper crate, regex
+W100 adds authentication below; there is no regex
 crate, HTTP client crate, async runtime, Python runtime or game-content dependency.
+
+## Game sandbox (2026-12-21)
+
+`windows-sys` 0.61.2 (MIT OR Apache-2.0) is a direct, Windows-only dependency of
+`src/sandbox.rs`: raw declarations of the token, job, permission and process calls,
+about sixty items that are unsafe to write out by hand. It was already locked
+through eframe, so no package was added.
 
 ## W121 patching (2026-10-16)
 

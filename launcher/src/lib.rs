@@ -13,6 +13,8 @@ pub mod gm_tools;
 pub mod local;
 pub mod patch;
 pub mod release;
+mod game;
+mod sandbox;
 mod welcome;
 
 /// Handle enrolment commands before opening the UI. `None` leaves ordinary UI
@@ -50,9 +52,10 @@ use std::{
     io::{self, Read, Write},
     net::{IpAddr, Ipv6Addr, SocketAddr},
     path::{Path, PathBuf},
-    process::{Child, Command},
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Instant, SystemTime, UNIX_EPOCH},
 };
+
+pub use game::{Ending, Game, Protection, UNPROTECTED};
 
 pub type Result<T> = std::result::Result<T, String>;
 const LOCALE: [&str; 2] = ["en_us_data.dat", "en_us_data.dir"];
@@ -357,6 +360,10 @@ fn replace_setting(text: &str, key: &str, value: &str) -> Result<String> {
         .join("\n"))
 }
 
+/// The config with every web address of the dead official service pointed at nothing.
+/// `GameCrashUrl` is left blank instead: the client hands it to Windows to open in the player's
+/// browser when a start fails, and skips that when it is empty (exe 0x8efc0d). Without the line it
+/// would open its built-in www.freerealms.com page.
 fn offline_urls(text: &str) -> String {
     let mut output = String::new();
     let mut rest = text;
@@ -378,6 +385,8 @@ fn offline_urls(text: &str) -> String {
         .map(|line| {
             if line.starts_with("Address=lvsadp") {
                 "Address=127.0.0.1"
+            } else if line.starts_with("GameCrashUrl=") {
+                "GameCrashUrl="
             } else {
                 line
             }
@@ -502,6 +511,9 @@ pub struct LaunchPlan {
     root: PathBuf,
     changes: Vec<Change>,
     arguments: Vec<String>,
+    endpoint: String,
+    /// When `arguments`' session token was issued.
+    issued: Instant,
     backup: PathBuf,
     /// None for the community host's client, which reads its assets locally.
     assets: Option<assets::Responder>,
@@ -573,16 +585,23 @@ impl LaunchPlan {
         } else {
             baseline
         };
-        let mut options = text_or(&root, "UserOptions.ini", DEFAULT_OPTIONS)?;
-        for (key, value) in [
-            ("WindowedWidth", settings.width.to_string()),
-            ("WindowedHeight", settings.height.to_string()),
-            ("Mode", "Windowed".into()),
-            ("Maximized", "0".into()),
-            ("Master", "0.000000".into()),
-        ] {
-            options = replace_setting(&options, key, &value)?;
-        }
+        let set = |mut options: String| {
+            for (key, value) in [
+                ("WindowedWidth", settings.width.to_string()),
+                ("WindowedHeight", settings.height.to_string()),
+                ("Mode", "Windowed".into()),
+                ("Maximized", "0".into()),
+                ("Master", "0.000000".into()),
+            ] {
+                options = replace_setting(&options, key, &value)?;
+            }
+            Ok(options)
+        };
+        // The game writes this file, so a hostile realm can ruin it: that must not stop the next
+        // launch.
+        let options = text_or(&root, "UserOptions.ini", DEFAULT_OPTIONS)
+            .and_then(set)
+            .or_else(|_| set(DEFAULT_OPTIONS.into()))?;
         let mut contents = vec![
             ("Baseline.ini".into(), baseline.into_bytes()),
             ("UserOptions.ini".into(), options.into_bytes()),
@@ -627,6 +646,7 @@ impl LaunchPlan {
             .map_err(|_| "System clock precedes the Unix epoch.")?
             .as_nanos();
         let backup = parent.join(format!("w86-{stamp}-{}", std::process::id()));
+        let issued = Instant::now();
         let arguments = launch_arguments(
             &text_or(&root, "FreeRealms.bat", DEFAULT_BATCH)?,
             endpoint,
@@ -636,6 +656,8 @@ impl LaunchPlan {
             root,
             changes,
             arguments,
+            endpoint: endpoint.to_owned(),
+            issued,
             backup,
             assets,
         })
@@ -747,20 +769,22 @@ impl LaunchPlan {
     }
 
     /// Explicitly called only from Play. Tests and screenshot mode never call it.
-    /// Keep the returned responder as long as the client runs: it serves its assets.
-    pub fn launch(self) -> Result<(Child, Option<assets::Responder>)> {
-        #[cfg(not(windows))]
-        {
-            Err("Launching Free Realms requires Windows.".into())
-        }
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            let executable = regular(&self.root, "FreeRealms.exe")?;
-            Command::new(executable).args(&self.arguments).current_dir(&self.root)
-                .creation_flags(0x08000000) // CREATE_NO_WINDOW; no shell/batch execution.
-                .spawn().map(|child| (child, self.assets)).map_err(|_| "Could not start the supplied client. Prepared files and backups were preserved.".into())
-        }
+    /// Keep the returned responder as long as the client runs: it serves its assets. `login` gives
+    /// a fresh session if the client crashes as it starts and must be started again.
+    pub fn launch(
+        self,
+        protection: Protection,
+        login: Box<dyn LoginProvider + Send>,
+    ) -> Result<(Game, Option<assets::Responder>)> {
+        let game = Game::start(game::Start {
+            root: self.root,
+            arguments: self.arguments,
+            protection,
+            endpoint: self.endpoint,
+            login,
+            issued: self.issued,
+        })?;
+        Ok((game, self.assets))
     }
 }
 

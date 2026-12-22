@@ -266,6 +266,72 @@ fn preparation_preserves_inputs_backs_up_and_filters_auth() {
     assert!(plan.apply().is_err()); // Exclusive backup directory; no accidental replay.
 }
 
+/// The client opened the stock GameCrashUrl in the player's browser (2026-12-21).
+#[test]
+fn no_realm_leaves_a_web_address_of_the_old_service_in_the_config() {
+    for realm in ["127.0.0.1:20042", "realm.example:20042"] {
+        let scratch = Scratch::new();
+        fs::write(
+            scratch.0.join("ClientConfig.ini"),
+            "[Network]\nServer=lvsadp-old.example:20042\nIndirectServerAddress=http://old.example/assets\n\
+             [recap]\nAddress=http://old.example/recap\n[LiveGamer]\nAddress=lvsadp-old.example\n\
+             [Portrait]\nUploadUrl=http://old.example/image\n[WebResources]\n\
+             GameCrashUrl=http://freerealms.station.sony.com/knowledgebase/view.action?code=G\n\
+             GameLeaderBoardUrl=https://freerealms.station.sony.com/leaderboards\n",
+        )
+        .unwrap();
+        let plan = LaunchPlan::build(
+            &scratch.0,
+            realm,
+            None,
+            LaunchSettings::default(),
+            &mut FixedLogin,
+        )
+        .unwrap();
+        let baseline = plan
+            .changes
+            .iter()
+            .find(|c| c.relative == "Baseline.ini")
+            .unwrap();
+        let baseline = std::str::from_utf8(&baseline.contents).unwrap();
+        assert!(
+            !baseline.contains("old.example") && !baseline.contains("sony.com"),
+            "{baseline}"
+        );
+        assert!(
+            baseline.lines().any(|line| line == "GameCrashUrl="),
+            "blank, not missing"
+        );
+        for (at, mark) in baseline.match_indices("://") {
+            assert!(
+                baseline[at + mark.len()..].starts_with("127.0.0.1:"),
+                "{baseline}"
+            );
+        }
+    }
+}
+
+#[test]
+fn settings_a_realm_ruined_do_not_stop_the_next_launch() {
+    let scratch = Scratch::new();
+    for ruined in [&b"Mode=1\nMode=2\n"[..], b"\xff\xfe", &vec![b'a'; 2 << 20]] {
+        fs::write(scratch.0.join("UserOptions.ini"), ruined).unwrap();
+        let size = LaunchSettings::default();
+        let plan = LaunchPlan::build(&scratch.0, "127.0.0.1:20042", None, size, &mut FixedLogin);
+        let plan = plan.unwrap();
+        let options = plan.changes.iter().find(|c| c.relative == "UserOptions.ini");
+        let text = String::from_utf8(options.unwrap().contents.clone()).unwrap();
+        assert!(text.contains(&format!("WindowedWidth={}\n", size.width)), "{text}");
+    }
+}
+
+struct FixedLogin;
+impl LoginProvider for FixedLogin {
+    fn session(&mut self, _: &str) -> super::Result<SessionToken> {
+        SessionToken::new("test-session".into())
+    }
+}
+
 #[test]
 fn invalid_config_or_target_never_changes_files() {
     let scratch = Scratch::new();

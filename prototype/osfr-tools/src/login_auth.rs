@@ -385,6 +385,17 @@ fn binding_is_current(store: &AccountStore, id: u64, hash: &[u8; 32], key: &[u8;
         })
 }
 
+/// What a failed login counts against: one handle, tried from one address.
+pub fn failure_key(login_hash: &[u8; 32], peer: std::net::IpAddr) -> [u8; 32] {
+    let hash = Sha256::new().chain_update(login_hash);
+    match peer {
+        std::net::IpAddr::V4(ip) => hash.chain_update(ip.octets()),
+        std::net::IpAddr::V6(ip) => hash.chain_update(ip.octets()),
+    }
+    .finalize()
+    .into()
+}
+
 struct AccountFailures {
     bucket: crate::net_policy::Bucket,
     since: Instant,
@@ -394,6 +405,8 @@ struct AccountFailures {
 
 /// (R) Five failures in five minutes lock a handle hash for sixty seconds.
 /// Unknown handles use identical buckets. Success clears only that account.
+/// The key is [`failure_key`], not the handle alone: otherwise anyone who knows a player's handle
+/// could keep them locked out with five bad proofs a minute.
 /// IP admission uses the existing IpLimiter in the broker before any parsing.
 #[derive(Default)]
 pub struct LoginFailures {
@@ -446,5 +459,24 @@ impl LoginFailures {
 
     pub fn succeeded(&mut self, hash: &[u8; 32]) {
         self.accounts.remove(hash);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_stranger_cannot_lock_a_player_out_of_their_own_handle() {
+        let now = Instant::now();
+        let hash = login_handle_hash("known_player").unwrap();
+        let [stranger, player] = [1, 2].map(|n| failure_key(&hash, [203, 0, 113, n].into()));
+        let mut limits = LoginFailures::default();
+        for _ in 0..5 {
+            assert!(limits.allow(stranger, now));
+            limits.failed(stranger, now);
+        }
+        assert!(!limits.allow(stranger, now));
+        assert!(limits.allow(player, now));
     }
 }

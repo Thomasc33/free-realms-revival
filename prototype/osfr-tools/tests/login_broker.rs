@@ -731,6 +731,76 @@ fn account_lockout_unknown_lockout_ip_budget_and_malformed_replies_are_generic()
     }
 }
 
+/// Forged or abandoned handshakes take every slot; a real player still gets in seconds later.
+#[test]
+fn silent_connections_cannot_hold_every_login_slot() {
+    let server = Server::start(true);
+    let idle: Vec<_> = (0..32u32)
+        .map(|id| {
+            let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+            let mut hello = vec![0, 1];
+            for value in [2, id, 512] {
+                hello.extend(value.to_be_bytes());
+            }
+            hello.extend(b"LoginUdp_6\0");
+            socket.send_to(&hello, server.udp).unwrap();
+            socket.set_read_timeout(Some(PATIENCE)).unwrap();
+            assert_eq!(socket.recv(&mut [0; 64]).unwrap(), 21);
+            socket
+        })
+        .collect();
+    let started = Instant::now();
+    let token = token(&server, HANDLE, 7);
+    let mut player = NativeClient::connect(server.udp);
+    assert_eq!(player.login(&token), accepted(2));
+    assert!(started.elapsed() < Duration::from_secs(20), "before the 30 s deadline frees one");
+    drop(idle);
+}
+
+/// Every request reads the account store and writes a log line, so one player's flood is cut off.
+#[test]
+fn a_flood_of_login_requests_ends_only_that_session() {
+    let server = Server::start(true);
+    let (first, second) = (token(&server, HANDLE, 7), token(&server, "acct_002", 8));
+    let mut flooder = NativeClient::connect(server.udp);
+    assert_eq!(flooder.login(&first), accepted(2));
+    let mut player = NativeClient::connect(server.udp);
+    assert_eq!(player.login(&second), accepted(3));
+    let alive = |client: &NativeClient| {
+        client.socket.set_read_timeout(Some(Duration::from_millis(300))).unwrap();
+        let mut buffer = [0; 2048];
+        while client.socket.recv(&mut buffer).is_ok() {}
+        client.socket.send(&[0, 6]).unwrap();
+        let mut answers = std::iter::from_fn(|| client.socket.recv(&mut buffer).ok());
+        answers.any(|n| n == 2) // the only two-byte datagram; resends may come first
+    };
+    assert!(alive(&flooder));
+    for _ in 0..200 {
+        let mut body = vec![11];
+        flooder.tx.apply(&mut body);
+        let framed = login::frame_ciphertext(&body).unwrap();
+        flooder.sender.queue_message(&framed).unwrap();
+    }
+    for _ in 0..40 {
+        // Acknowledgements are left unread: the window's resends are part of the flood.
+        let now = flooder.start.elapsed().as_millis() as u64;
+        for wire in flooder.sender.poll(now).unwrap_or_default() {
+            flooder.socket.send(&wire).unwrap();
+        }
+        let mut buffer = [0; 2048];
+        flooder.socket.set_read_timeout(Some(Duration::from_millis(20))).unwrap();
+        while let Ok(n) = flooder.socket.recv(&mut buffer) {
+            for packet in decode_controls(&flooder.codec, &buffer[..n]).unwrap_or_default() {
+                if matches!(packet.opcode, CUMULATIVE_ACK | SELECTIVE_ACK) {
+                    let _ = flooder.sender.acknowledge(&packet);
+                }
+            }
+        }
+    }
+    assert!(!alive(&flooder), "the flooding session is gone");
+    assert_eq!(player.request(&[11])[0], 12);
+}
+
 fn accepted(slots: u32) -> Vec<u8> {
     let mut reply = login::login_reply(true);
     reply[12..16].copy_from_slice(&slots.to_le_bytes());

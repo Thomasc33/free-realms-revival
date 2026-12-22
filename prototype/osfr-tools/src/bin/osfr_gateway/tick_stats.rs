@@ -41,8 +41,7 @@ pub(super) fn recv_datagram(socket: &UdpSocket, buffer: &mut [u8], wait: bool) -
     };
     match read {
         Ok(datagram) => Ok(Some(datagram)),
-        // Windows can report a player who closed their UDP port on the next read.
-        Err(e) if matches!(e.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut | io::ErrorKind::ConnectionReset) => Ok(None),
+        Err(e) if osfr_tools::net_policy::nothing_received(&e) => Ok(None),
         Err(e) => Err(e),
     }
 }

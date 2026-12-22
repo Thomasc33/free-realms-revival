@@ -3,8 +3,9 @@
 //! allows private networks and the VPN range, never wildcard or public.
 
 use std::collections::BTreeMap;
+use std::io;
 use std::net::IpAddr;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// A private-network address: RFC 1918, link-local, IPv4 shared space
 /// 100.64.0.0/10 (Tailscale and other VPNs), or IPv6 unique-local.
@@ -33,6 +34,59 @@ pub fn bind_allowed(bind: IpAddr, allow_lan: bool, allow_public: bool) -> bool {
 /// `--allow-public`) admits every peer; otherwise the [`allowed`] rule applies.
 pub fn admits(bind: IpAddr, peer: IpAddr, allow_lan: bool) -> bool {
     bind.is_unspecified() || allowed(peer, allow_lan)
+}
+
+/// Whether a failed UDP receive only means "nothing to read now". On Windows an ICMP reply from
+/// any stranger surfaces as an error of the next read (WSAECONNRESET 10054 for a closed port,
+/// WSAENETRESET 10052 for an expired TTL), and a sleeping or roaming PC reports its network down.
+/// None of these may stop a server.
+pub fn nothing_received(error: &io::Error) -> bool {
+    use io::ErrorKind::{ConnectionReset, Interrupted, TimedOut, WouldBlock};
+    matches!(error.kind(), WouldBlock | TimedOut | ConnectionReset | Interrupted)
+        // WSAEMSGSIZE, WSAENETDOWN, WSAENETUNREACH, WSAENETRESET, WSAECONNABORTED, WSAEHOSTDOWN,
+        // WSAEHOSTUNREACH
+        || (cfg!(windows)
+            && matches!(
+                error.raw_os_error(),
+                Some(10040 | 10050 | 10051 | 10052 | 10053 | 10064 | 10065)
+            ))
+}
+
+/// What a server with bounded session slots does with one more peer.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Admission<K> {
+    Free,
+    /// End this session first: it holds a slot without having authenticated.
+    Evict(K),
+    Full,
+}
+
+/// (R) How long a connection may hold a slot others need before it has authenticated. The real
+/// client sends its login in the first round trip.
+pub const SLOT_GRACE: Duration = Duration::from_secs(2);
+
+/// Admission to `total` slots, at most `per_ip` of them for one address (this PC excepted).
+/// `held` lists each session's key, address and, until it has authenticated, its start. UDP source
+/// addresses can be forged, so silent half-open sessions must not keep players out: under pressure
+/// the oldest one past [`SLOT_GRACE`] makes room. An authenticated session never does.
+pub fn admission<K>(
+    held: impl Iterator<Item = (K, IpAddr, Option<Instant>)>,
+    (total, per_ip): (usize, usize),
+    ip: IpAddr,
+    now: Instant,
+) -> Admission<K> {
+    let held: Vec<_> = held.collect();
+    let same = held.iter().filter(|(_, held, _)| *held == ip).count();
+    let crowded = !ip.is_loopback() && same >= per_ip;
+    if held.len() < total && !crowded {
+        return Admission::Free;
+    }
+    held.into_iter()
+        .filter(|(_, held, _)| !crowded || *held == ip)
+        .filter_map(|(key, _, since)| Some((since?, key)))
+        .filter(|(since, _)| now.saturating_duration_since(*since) >= SLOT_GRACE)
+        .min_by_key(|(since, _)| *since)
+        .map_or(Admission::Full, |(_, key)| Admission::Evict(key))
 }
 
 /// Token bucket on a monotonic clock (Security Model L6).
@@ -161,6 +215,40 @@ mod tests {
         assert!(!bind_allowed(ip("8.8.8.8"), true, true));
         assert!(!admits(ip("192.168.1.20"), ip("8.8.8.8"), true));
         assert!(admits(ip("192.168.1.20"), ip("10.0.0.5"), true));
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn a_strangers_icmp_reply_or_a_sleeping_network_is_not_a_reason_to_stop() {
+        for code in [10035, 10040, 10050, 10051, 10052, 10053, 10054, 10060, 10064, 10065] {
+            assert!(nothing_received(&io::Error::from_raw_os_error(code)), "{code}");
+        }
+        for code in [10038, 10013, 10022] {
+            // Not a socket, access denied, invalid argument: a broken server should say so.
+            assert!(!nothing_received(&io::Error::from_raw_os_error(code)), "{code}");
+        }
+    }
+
+    #[test]
+    fn half_open_sessions_make_room_but_players_never_do() {
+        let start = Instant::now();
+        let ip = |n: u8| IpAddr::from([10, 0, 0, n]);
+        let ask = |held: &[(u8, IpAddr, Option<Instant>)], peer, after| {
+            admission(held.iter().copied(), (3, 2), peer, start + Duration::from_millis(after))
+        };
+        let later = start + Duration::from_millis(500);
+        let open = [(1, ip(1), None), (2, ip(2), Some(later)), (3, ip(3), Some(start))];
+        assert_eq!(ask(&open[..2], ip(4), 0), Admission::Free);
+        assert_eq!(ask(&open, ip(4), 1_999), Admission::Full, "a login in progress keeps its slot");
+        assert_eq!(ask(&open, ip(4), 2_000), Admission::Evict(3), "the oldest half-open one");
+        let players = [(1, ip(1), None), (2, ip(2), None), (3, ip(3), None)];
+        assert_eq!(ask(&players, ip(4), 60_000), Admission::Full);
+        // One address at its cap may only push out its own.
+        let mine = [(1, ip(9), None), (2, ip(9), Some(later)), (3, ip(3), Some(start))];
+        assert_eq!(ask(&mine, ip(9), 60_000), Admission::Evict(2));
+        assert_eq!(ask(&[(1, ip(9), None), (2, ip(9), None)], ip(9), 60_000), Admission::Full);
+        let local = IpAddr::from([127, 0, 0, 1]);
+        assert_eq!(ask(&[(1, local, None), (2, local, None)], local, 0), Admission::Free);
     }
 
     #[test]

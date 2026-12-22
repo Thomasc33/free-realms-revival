@@ -15,7 +15,8 @@ mod theme;
 use controller::{Controller, Navigation};
 use eframe::egui::{self, Color32, RichText, Vec2};
 use osfr_launcher::{
-    LaunchPlan, LaunchSettings, LocalLoginStub, LoginProvider, SessionToken,
+    Ending, Game, LaunchPlan, LaunchSettings, LocalLoginStub, LoginProvider, Protection, SessionToken,
+    UNPROTECTED,
     assets::Responder,
     auth::{self, AuthError},
     full_assets,
@@ -27,7 +28,6 @@ use std::{
     cell::Cell,
     fs::File,
     path::{Path, PathBuf},
-    process::Child,
     rc::Rc,
     sync::{
         Arc, Mutex,
@@ -291,7 +291,8 @@ fn start_local(
     locale: Option<&Path>,
     settings: LaunchSettings,
     original_files: bool,
-) -> Result<(Child, Option<Responder>, LocalRealm), String> {
+    protection: Protection,
+) -> Result<(Game, Option<Responder>, LocalRealm), String> {
     let realm_dir = auth::ensure_profile_directory(LOCAL_PROFILE)
         .map_err(auth_error_message)?
         .join("realm");
@@ -342,20 +343,20 @@ fn start_local(
     }
     extra_files(std::path::Path::new(&client));
     let realm = LocalRealm::start(local, client, &realm_dir).map_err(|e| e.to_string())?;
-    let mut login = RealmLogin {
+    let mut login = Box::new(RealmLogin {
         profile_id: LOCAL_PROFILE.into(),
         broker: Some(realm.broker),
-    };
+    });
     let plan = LaunchPlan::build(
         client,
         &realm.login.to_string(),
         locale,
         settings,
-        &mut login,
+        login.as_mut(),
     )?
     .with_portrait_upload(realm.gateway)?;
     plan.apply()?;
-    let (child, responder) = plan.launch()?;
+    let (child, responder) = plan.launch(protection, login)?;
     Ok((child, responder, realm))
 }
 
@@ -624,12 +625,18 @@ pub(crate) struct Launcher {
     controller_on: bool,
     controller: Option<Controller>,
     controller_status: String,
-    pending: Option<mpsc::Receiver<Result<(Child, Option<Responder>), String>>>,
+    pending: Option<mpsc::Receiver<Result<(Game, Option<Responder>), String>>>,
+    /// Host page: the names that may join (`whitelist.txt`); `None` lets anyone.
+    approved: Option<String>,
+    /// Settings: run the game in the sandbox (`sandbox.rs`). On unless the player turns it off.
+    sandbox: bool,
+    /// The realm whose sandbox could not be set up, and why: the player is asked what to do.
+    unprotected: Option<(String, String)>,
     /// The asset responder lives exactly as long as the client it serves.
-    child: Option<(Child, Option<Responder>)>,
+    child: Option<(Game, Option<Responder>)>,
     /// T771: the servers "Play locally" started; dropping it stops them when the client closes.
     local: Option<LocalRealm>,
-    pending_local: Option<mpsc::Receiver<Result<(Child, Option<Responder>, LocalRealm), String>>>,
+    pending_local: Option<mpsc::Receiver<Result<(Game, Option<Responder>, LocalRealm), String>>>,
     /// The folder holding `server/` (the launcher's own), and where its releases come from.
     launcher_dir: Option<PathBuf>,
     release: ReleaseSource,
@@ -776,6 +783,9 @@ impl Launcher {
             host_internet: false,
             host_public: String::new(),
             directx_missing: false,
+            approved: None,
+            sandbox: true,
+            unprotected: None,
             client_job: None,
             download_pending: false,
             download_preview: false,
@@ -815,6 +825,11 @@ impl Launcher {
     }
 
     fn play(&mut self) {
+        self.play_with(false);
+    }
+
+    /// `unprotected`: the player answered that they will play this realm without the sandbox.
+    fn play_with(&mut self, unprotected: bool) {
         // A screenshot run cannot prepare files or launch a child, even by pad.
         if self.screenshot.is_some()
             || self.update_installing()
@@ -882,6 +897,14 @@ impl Launcher {
             }
         }
         let settings = self.settings;
+        let on_this_pc = address
+            .parse::<std::net::SocketAddr>()
+            .is_ok_and(|a| a.ip().is_loopback());
+        let protection = match (self.sandbox && !unprotected, on_this_pc) {
+            (false, _) => Protection::Off,
+            (true, true) => Protection::Preferred,
+            (true, false) => Protection::Required,
+        };
         let original_files = self.original_files;
         let content = self
             .launcher_dir
@@ -923,7 +946,7 @@ impl Launcher {
             })
             .and_then(|plan| {
                 plan.apply()?;
-                plan.launch()
+                plan.launch(protection, login)
             });
             let _ = sender.send(result);
         });
@@ -1004,6 +1027,11 @@ impl Launcher {
         }
         let locale = (!self.locale.trim().is_empty()).then(|| PathBuf::from(&self.locale));
         let settings = self.settings;
+        let protection = if self.sandbox {
+            Protection::Preferred
+        } else {
+            Protection::Off
+        };
         let original_files = self.original_files;
         let (sender, receiver) = mpsc::channel();
         self.pending_local = Some(receiver);
@@ -1015,6 +1043,7 @@ impl Launcher {
                 locale.as_deref(),
                 settings,
                 original_files,
+                protection,
             ));
         });
     }
@@ -1917,6 +1946,12 @@ impl Launcher {
         self.record_focus(FocusTarget::OriginalFiles, &original);
         theme::focus_outline(ui, &original);
         ui.add_space(8.0);
+        ui.checkbox(
+            &mut self.sandbox,
+            "Run the game in a protective sandbox (recommended)",
+        )
+        .on_hover_text("Keeps the game away from your files and other programs, in case a server is hostile. Turn it off only if the game will not start, and then only play on servers whose host you know.");
+        ui.add_space(8.0);
         ui.label(RichText::new("Language and realm updates").font(theme::display(22.0)));
         let locale = theme::text_field(
             ui,
@@ -1933,7 +1968,7 @@ impl Launcher {
                 ui,
                 &self.art,
                 &mut self.servers[self.selected].patch.manifest_url,
-                "Realm patch manifest URL (HTTPS)",
+                "Patch manifest URL (this PC only)",
                 Vec2::new(width, field_height),
                 2048,
             );
@@ -2113,6 +2148,11 @@ impl eframe::App for Launcher {
                             self.child = Some(child);
                             self.message = "Client started. Keep the launcher open while you play. Backups are in its .friend-launcher-backups folder.".into();
                         }
+                        Err(error) if error.starts_with(UNPROTECTED) => {
+                            let realm = self.servers[self.selected].address.clone();
+                            self.message = "The game was not started.".into();
+                            self.unprotected = Some((realm, error));
+                        }
                         Err(error) => self.message = error,
                     }
                 }
@@ -2126,12 +2166,18 @@ impl eframe::App for Launcher {
         }
         if let Some((child, _)) = self.child.as_mut() {
             match child.try_wait() {
-                Ok(Some(_)) => {
+                Ok(Some(ending)) => {
                     self.stop_announcer();
                     self.child = None;
                     self.staff = admin::Panel::default();
                     self.local = None;
-                    self.message = "The client has closed.".into();
+                    self.message = match ending {
+                        Ending::Closed => "The client has closed.",
+                        Ending::NeverStarted => {
+                            "Free Realms closed while starting. Please press Play again."
+                        }
+                    }
+                    .into();
                 }
                 // Keep the client and its responder: it may still be running.
                 Err(_) => self.message = "Could not read client status.".into(),
