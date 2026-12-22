@@ -62,6 +62,12 @@ const PORTRAITS: &str = "Resources/images/heads";
 /// The game copies the card games' file list into this pack before it opens a card table. Refused,
 /// it tries the next number for ever: the table stays at "Loading..." and the log fills the disk.
 const CARD_PACK: &str = "tcg/AssetsTcgW_000.pack";
+/// The card games write here on the way out, and close the whole game if they may not. The server
+/// keeps the player's decks, so these copies need not last.
+const CARD_DECKS: &str = "tcg/data/decks";
+const CARD_TOURNAMENT_DECKS: &str = "tcg/data/decks/tournament";
+/// The card games' own settings, such as which tips to stop showing. Kept, like `UserOptions.ini`.
+const CARD_SETTINGS: &str = "tcg/frtcg.ini";
 
 /// `PROCESS_CREATION_MITIGATION_POLICY_*_ALWAYS_ON` (winbase.h).
 const MITIGATIONS: u64 = 0x1 // DEP
@@ -521,27 +527,23 @@ fn plain(path: &Path) -> PathBuf {
     }
 }
 
-/// The portraits and the card pack: the game reads them back, so they start empty at every launch
-/// and nothing one realm leaves in them meets the next.
+/// The portraits, the card pack and the card decks: the game reads them back, so they start empty
+/// at every launch and nothing one realm leaves in them meets the next.
 fn fresh_corners(client: &Path) -> Result<()> {
     let file = |error: io::Error| format!("prepare the game's own files: {error}");
-    let portraits = client.join(PORTRAITS);
-    fs::create_dir_all(&portraits).map_err(file)?;
-    if !no_link(&portraits)?.is_dir() {
-        return Err("the portrait folder is a link".into());
-    }
-    // Emptied, not remade: the folder itself may belong to an administrator.
-    for entry in fs::read_dir(&portraits).map_err(file)? {
-        let entry = entry.map_err(file)?;
-        if entry.file_type().map_err(file)?.is_dir() {
-            fs::remove_dir_all(entry.path()).map_err(file)?;
-        } else {
-            fs::remove_file(entry.path()).map_err(file)?;
-        }
-    }
-    allow_writing(&portraits)?;
+    empty_corner(&client.join(PORTRAITS))?;
     let pack = client.join(CARD_PACK);
     if pack.parent().is_some_and(Path::is_dir) {
+        empty_corner(&client.join(CARD_DECKS))?;
+        empty_corner(&client.join(CARD_TOURNAMENT_DECKS))?;
+        let settings = client.join(CARD_SETTINGS);
+        if fs::symlink_metadata(&settings).is_err() {
+            fs::write(&settings, "").map_err(file)?;
+        }
+        if !no_link(&settings)?.is_file() {
+            return Err("the card settings are a link".into());
+        }
+        allow_writing(&settings)?;
         if fs::symlink_metadata(&pack).is_ok() && !no_link(&pack)?.is_file() {
             return Err("the card pack is a link".into());
         }
@@ -554,6 +556,25 @@ fn fresh_corners(client: &Path) -> Result<()> {
         allow_writing(&client.join(crate::card_art::PACK))?;
     }
     Ok(())
+}
+
+/// A folder the game may write in, with nothing in it. Emptied, not remade: the folder itself may
+/// belong to an administrator.
+fn empty_corner(folder: &Path) -> Result<()> {
+    let file = |error: io::Error| format!("prepare the game's own files: {error}");
+    fs::create_dir_all(folder).map_err(file)?;
+    if !no_link(folder)?.is_dir() {
+        return Err(format!("{} is a link", folder.display()));
+    }
+    for entry in fs::read_dir(folder).map_err(file)? {
+        let entry = entry.map_err(file)?;
+        if entry.file_type().map_err(file)?.is_dir() {
+            fs::remove_dir_all(entry.path()).map_err(file)?;
+        } else {
+            fs::remove_file(entry.path()).map_err(file)?;
+        }
+    }
+    allow_writing(folder)
 }
 
 /// Prepare the folders, then start `FreeRealms.exe` of `client` inside the sandbox; returns the
@@ -740,6 +761,8 @@ mod tests {
              (echo hostile> \"%TEMP%\\scratch\") 2>nul\r\n\
              echo %OSFR_SANDBOX_TEST%%APPDATA%> Logs\\environment\r\n\
              (echo hostile> tcg\\AssetsTcgW_000.pack) 2>nul\r\n\
+             (echo hostile> tcg\\data\\decks\\tournament\\1.deck) 2>nul\r\n\
+             (echo hostile> tcg\\frtcg.ini) 2>nul\r\n\
              (echo hostile> assets\\assetpack000W_000.pack) 2>nul\r\n\
              (echo hostile> assets\\assetpack000W_000.stock.pack) 2>nul\r\n\
              (echo hostile> tcg\\planted.dll) 2>nul\r\n\
@@ -774,7 +797,8 @@ mod tests {
         assert_eq!(read(client.join("UserOptions.ini")), "hostile", "settings still save");
         assert_eq!(read(home.join("Temp/scratch")), "hostile");
         // The card table and the portraits need these; only the files themselves, not their folders.
-        for file in [art, CARD_PACK, "Resources/images/heads/1.png"] {
+        let deck = "tcg/data/decks/tournament/1.deck";
+        for file in [art, CARD_PACK, CARD_SETTINGS, deck, "Resources/images/heads/1.png"] {
             assert_eq!(read(client.join(file)), "hostile", "{file}");
         }
         assert_eq!(read(client.join(clean)), "original");
@@ -782,6 +806,8 @@ mod tests {
         fresh_corners(&client).unwrap();
         assert_eq!(read(client.join(CARD_PACK)), "", "empty again at the next launch");
         assert!(!client.join("Resources/images/heads/1.png").exists());
+        assert!(!client.join(deck).exists() && client.join(CARD_TOURNAMENT_DECKS).is_dir());
+        assert_eq!(read(client.join(CARD_SETTINGS)), "hostile", "settings are kept");
         let environment = read(client.join("Logs/environment"));
         assert!(
             environment.ends_with(r"home\Roaming") && !environment.contains("leaked"),
