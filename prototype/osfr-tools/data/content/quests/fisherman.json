@@ -274,10 +274,22 @@
           "count": 1,
           "text_string_id": 408266,
           "alternatives": [
-            { "kind": "collect_item", "item_id": 68041 },
-            { "kind": "collect_item", "item_id": 68042 },
-            { "kind": "collect_item", "item_id": 68043 },
-            { "kind": "collect_item", "item_id": 68044 }
+            {
+              "kind": "collect_item",
+              "item_id": 68041
+            },
+            {
+              "kind": "collect_item",
+              "item_id": 68042
+            },
+            {
+              "kind": "collect_item",
+              "item_id": 68043
+            },
+            {
+              "kind": "collect_item",
+              "item_id": 68044
+            }
           ],
           "source": [
             {
@@ -415,10 +427,131 @@
       "title_string_id": 408624,
       "giver_npc_id": 9000000157,
       "prerequisite_quest_ids": [
-        3070005
+        3070004
       ],
-      "objectives": [],
-      "rewards": [],
+      "objectives": [
+        {
+          "kind": "any_of",
+          "id": 1,
+          "text_string_id": 408632,
+          "count": 1,
+          "alternatives": [
+            {
+              "kind": "collect_item",
+              "item_id": 68152
+            },
+            {
+              "kind": "collect_item",
+              "item_id": 68153
+            },
+            {
+              "kind": "collect_item",
+              "item_id": 68154
+            },
+            {
+              "kind": "collect_item",
+              "item_id": 68155
+            },
+            {
+              "kind": "collect_item",
+              "item_id": 68156
+            },
+            {
+              "kind": "collect_item",
+              "item_id": 68157
+            },
+            {
+              "kind": "collect_item",
+              "item_id": 68158
+            },
+            {
+              "kind": "collect_item",
+              "item_id": 68159
+            },
+            {
+              "kind": "collect_item",
+              "item_id": 68160
+            },
+            {
+              "kind": "collect_item",
+              "item_id": 68161
+            },
+            {
+              "kind": "collect_item",
+              "item_id": 68162
+            },
+            {
+              "kind": "collect_item",
+              "item_id": 68163
+            },
+            {
+              "kind": "collect_item",
+              "item_id": 68164
+            }
+          ],
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 408632: this quest's goal line in the client's string table."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) any of the thirteen lures Guppie sells (vendors.json); an item already owned does not count"
+            }
+          ]
+        },
+        {
+          "kind": "any_of",
+          "id": 2,
+          "text_string_id": 408634,
+          "count": 1,
+          "alternatives": [
+            {
+              "kind": "collect_item",
+              "item_id": 68043
+            },
+            {
+              "kind": "collect_item",
+              "item_id": 68044
+            }
+          ],
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 408634: this quest's goal line in the client's string table."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) 'big' is the Large and Extra Large catch"
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 408560,
+          "npc_id": 9000000157,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 408560: this quest's goal line in the client's string table."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -451,12 +584,17 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) intro/description/end-text ids from the client locale block around the title (T-1/T+1/T+2), filled by scripts/quest_text_backfill.py where unambiguous"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
       "description_string_id": 408625,
       "intro_text_string_id": 408623,
       "end_text_string_id": 408626,
-      "enabled": false
+      "enabled": true,
+      "job": 137
     },
     {
       "id": 3070007,
@@ -560,9 +698,99 @@
       "id": 3070008,
       "title_string_id": 408684,
       "giver_npc_id": 9000000010,
-      "prerequisite_quest_ids": [],
-      "objectives": [],
-      "rewards": [],
+      "prerequisite_quest_ids": [
+        3070004
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 408689,
+          "npc_id": 9000000157,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 408689: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 2,
+          "text_string_id": 408691,
+          "node_type": "quest-fishing-pole-q3070008",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 408691: this quest's goal line in the client's string table."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) 408692 'somewhere near the shore': by the boats at Stillwater Crossing"
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 3,
+          "text_string_id": 408693,
+          "node_type": "quest-tackle-box-q3070008",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 408693: this quest's goal line in the client's string table."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) 408692 'somewhere near the shore': by the boats at Stillwater Crossing"
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 4,
+          "text_string_id": 408695,
+          "node_type": "quest-bait-q3070008",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 408695: this quest's goal line in the client's string table."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) 408692 'somewhere near the shore': by the boats at Stillwater Crossing"
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 5,
+          "text_string_id": 408697,
+          "npc_id": 9000000010,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 408697: this quest's goal line in the client's string table."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -595,12 +823,17 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) intro/description/end-text ids from the client locale block around the title (T-1/T+1/T+2), filled by scripts/quest_text_backfill.py where unambiguous"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
       "description_string_id": 408685,
       "intro_text_string_id": 408683,
       "end_text_string_id": 408686,
-      "enabled": false
+      "enabled": true,
+      "job": 137
     },
     {
       "id": 3070009,
@@ -1296,12 +1529,37 @@
     {
       "id": 3070016,
       "title_string_id": 409095,
-      "giver_npc_id": 9000000501,
+      "giver_npc_id": 9000000229,
       "prerequisite_quest_ids": [
         3070015
       ],
-      "objectives": [],
-      "rewards": [],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 409311,
+          "npc_id": 9000000181,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 409096 sends the player to Reed Stillwater; 409311 is the client's 'Speak to Reed Stillwater' line."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -1334,12 +1592,21 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) intro/description/end-text ids from the client locale block around the title (T-1/T+1/T+2), filled by scripts/quest_text_backfill.py where unambiguous"
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 409094 is spoken by the one the shark was brought to (409090 'Return to Vick Sapshot') and 409096 names Vick."
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
       "description_string_id": 409096,
       "intro_text_string_id": 409094,
       "end_text_string_id": 409097,
-      "enabled": false
+      "enabled": true,
+      "job": 137
     },
     {
       "id": 3070017,
@@ -1929,9 +2196,90 @@
       "id": 3070023,
       "title_string_id": 409453,
       "giver_npc_id": 9000000339,
-      "prerequisite_quest_ids": [],
-      "objectives": [],
-      "rewards": [],
+      "prerequisite_quest_ids": [
+        3070020
+      ],
+      "objectives": [
+        {
+          "kind": "any_of",
+          "id": 1,
+          "text_string_id": 409466,
+          "count": 1,
+          "alternatives": [
+            {
+              "kind": "collect_item",
+              "item_id": 68096
+            },
+            {
+              "kind": "collect_item",
+              "item_id": 68097
+            }
+          ],
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 409466: this quest's goal line in the client's string table."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) the catch's item rows of the fishing size table (fishing_spots.json); any size the line allows counts"
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 409309,
+          "npc_id": 9000000339,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 409470's neighbour 409469 'Take the Bitter Betas back to Gunther'; 409309 is his return line."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 409470,
+          "npc_id": 9500003079,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 409470 'Listen for information'; 409530 says from Dixie and those other fishermen."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) talking to Dixie stands for listening under the illusion potion, which the server does not have"
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 4,
+          "text_string_id": 409309,
+          "npc_id": 9000000339,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 409473 'Return to Gunther and let him know what you've found out'."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -1964,12 +2312,17 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) intro/description/end-text ids from the client locale block around the title (T-1/T+1/T+2), filled by scripts/quest_text_backfill.py where unambiguous"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
       "description_string_id": 409454,
       "intro_text_string_id": 409452,
       "end_text_string_id": 409455,
-      "enabled": false
+      "enabled": true,
+      "job": 137
     },
     {
       "id": 3070024,
@@ -2242,12 +2595,54 @@
     {
       "id": 3070027,
       "title_string_id": 412250,
-      "giver_npc_id": 9000000308,
+      "giver_npc_id": 9000000103,
       "prerequisite_quest_ids": [
-        3070026
+        3070039
       ],
-      "objectives": [],
-      "rewards": [],
+      "objectives": [
+        {
+          "kind": "collect_item",
+          "id": 1,
+          "text_string_id": 410080,
+          "item_id": 68040,
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 410080: this quest's goal line in the client's string table."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) 'large' is the Large catch; this fish has no Extra Large item"
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 116922,
+          "npc_id": 9000000103,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 412258 'Take the Spineless Stickleback to Helena'; 116922 is 'Return to Helena'."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -2280,22 +2675,94 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) intro/description/end-text ids from the client locale block around the title (T-1/T+1/T+2), filled by scripts/quest_text_backfill.py where unambiguous"
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 412251 'Helena hopes a large Spineless Stickleback will lure the creature'; the quest is Helena's, not Dooba's."
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
       "description_string_id": 412251,
       "intro_text_string_id": 412249,
       "end_text_string_id": 412252,
-      "enabled": false
+      "enabled": true,
+      "job": 137
     },
     {
       "id": 3070028,
       "title_string_id": 409246,
       "giver_npc_id": 9000000308,
       "prerequisite_quest_ids": [
-        3070027
+        3070026
       ],
-      "objectives": [],
-      "rewards": [],
+      "objectives": [
+        {
+          "kind": "any_of",
+          "id": 1,
+          "text_string_id": 409251,
+          "count": 1,
+          "alternatives": [
+            {
+              "kind": "collect_item",
+              "item_id": 68076
+            },
+            {
+              "kind": "collect_item",
+              "item_id": 68077
+            }
+          ],
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 409251: this quest's goal line in the client's string table."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) 'large' is the Large and Extra Large catch"
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 409253,
+          "npc_id": 9500000126,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 409253: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 409255,
+          "npc_id": 9000000308,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 409255: this quest's goal line in the client's string table."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -2328,12 +2795,17 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) intro/description/end-text ids from the client locale block around the title (T-1/T+1/T+2), filled by scripts/quest_text_backfill.py where unambiguous"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
       "description_string_id": 409247,
       "intro_text_string_id": 409245,
       "end_text_string_id": 409248,
-      "enabled": false
+      "enabled": true,
+      "job": 137
     },
     {
       "id": 3070029,
@@ -2342,8 +2814,95 @@
       "prerequisite_quest_ids": [
         3070028
       ],
-      "objectives": [],
-      "rewards": [],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 409273,
+          "npc_id": 9500000126,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 409273: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "any_of",
+          "id": 2,
+          "text_string_id": 409275,
+          "count": 3,
+          "alternatives": [
+            {
+              "kind": "collect_item",
+              "item_id": 68089
+            },
+            {
+              "kind": "collect_item",
+              "item_id": 68090
+            }
+          ],
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 409275: this quest's goal line in the client's string table."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) 'some' is three, as the live 3070007 counts it"
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 409277,
+          "npc_id": 9500000126,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 409277: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 4,
+          "text_string_id": 409279,
+          "npc_id": 9000000181,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 409279: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 5,
+          "text_string_id": 409281,
+          "npc_id": 9000000339,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 409281: this quest's goal line in the client's string table."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -2376,12 +2935,17 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) intro/description/end-text ids from the client locale block around the title (T-1/T+1/T+2), filled by scripts/quest_text_backfill.py where unambiguous"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
       "description_string_id": 409269,
       "intro_text_string_id": 409267,
       "end_text_string_id": 409270,
-      "enabled": false
+      "enabled": true,
+      "job": 137
     },
     {
       "id": 3070030,
@@ -3078,12 +3642,66 @@
     {
       "id": 3070036,
       "title_string_id": 410439,
-      "giver_npc_id": 9000000219,
+      "giver_npc_id": 9000000024,
       "prerequisite_quest_ids": [
         3070035
       ],
-      "objectives": [],
-      "rewards": [],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 410445,
+          "npc_id": 9000000206,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 410445: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 2,
+          "text_string_id": 410450,
+          "node_type": "quest-supplies-q3070036",
+          "quantity": 3,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 410450: this quest's goal line in the client's string table."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) 410451 'dropped the boxes along the road in Snowhill'; three boxes, count and spots not recovered"
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 92637,
+          "npc_id": 9000000024,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 410453 'Let Big J know you have all the supplies you need'; 92637 is 'Return to Big J'."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -3116,12 +3734,21 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) intro/description/end-text ids from the client locale block around the title (T-1/T+1/T+2), filled by scripts/quest_text_backfill.py where unambiguous"
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 410438 is spoken by the crew's owner ('on my team') and 410440 names Big J."
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
       "description_string_id": 410440,
       "intro_text_string_id": 410438,
       "end_text_string_id": 410441,
-      "enabled": false
+      "enabled": true,
+      "job": 137
     },
     {
       "id": 3070037,
@@ -3957,12 +4584,54 @@
     {
       "id": 3070044,
       "title_string_id": 409520,
-      "giver_npc_id": 9000000348,
+      "giver_npc_id": 9000000339,
       "prerequisite_quest_ids": [
-        3070043
+        3070023
       ],
-      "objectives": [],
-      "rewards": [],
+      "objectives": [
+        {
+          "kind": "collect_item",
+          "id": 1,
+          "text_string_id": 409597,
+          "item_id": 68009,
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 409597: this quest's goal line in the client's string table."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) the catch's item rows of the fishing size table (fishing_spots.json); any size the line allows counts"
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 409309,
+          "npc_id": 9000000339,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 409600 'Show off your amazing catch to Gunther!'; 409309 is 'Return to Gunther'."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -3995,12 +4664,21 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) intro/description/end-text ids from the client locale block around the title (T-1/T+1/T+2), filled by scripts/quest_text_backfill.py where unambiguous"
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 409521 'Gunther wants you to try and catch a Golden Scaled Nettler'."
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
       "description_string_id": 409521,
       "intro_text_string_id": 409519,
       "end_text_string_id": 409522,
-      "enabled": false
+      "enabled": true,
+      "job": 137
     },
     {
       "id": 3070045,
@@ -4053,12 +4731,54 @@
     {
       "id": 3070046,
       "title_string_id": 412290,
-      "giver_npc_id": 9000000319,
+      "giver_npc_id": 9500005645,
       "prerequisite_quest_ids": [
-        3070045
+        3070043
       ],
-      "objectives": [],
-      "rewards": [],
+      "objectives": [
+        {
+          "kind": "collect_node",
+          "id": 1,
+          "text_string_id": 412295,
+          "node_type": "quest-treasure-chest-q3070046",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 412295: this quest's goal line in the client's string table."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) the map (412291) points west of the robgoblin matron's camper; 412306 names Matron Murgla, so the chest lies west of her"
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 412297,
+          "npc_id": 9500005645,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 412297: this quest's goal line in the client's string table."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -4091,12 +4811,21 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) intro/description/end-text ids from the client locale block around the title (T-1/T+1/T+2), filled by scripts/quest_text_backfill.py where unambiguous"
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 412298 'Return to Ernest in the Wintery Basin'."
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
       "description_string_id": 412291,
       "intro_text_string_id": 412289,
       "end_text_string_id": 412292,
-      "enabled": false
+      "enabled": true,
+      "job": 137
     },
     {
       "id": 3070047,
@@ -4105,8 +4834,57 @@
       "prerequisite_quest_ids": [
         3070037
       ],
-      "objectives": [],
-      "rewards": [],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 410206,
+          "npc_id": 9500000736,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 410206: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 410208,
+          "npc_id": 9000000131,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 410208: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 410210,
+          "npc_id": 9500005995,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 410210: this quest's goal line in the client's string table."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -4139,22 +4917,112 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) intro/description/end-text ids from the client locale block around the title (T-1/T+1/T+2), filled by scripts/quest_text_backfill.py where unambiguous"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
       "description_string_id": 410202,
       "intro_text_string_id": 410200,
       "end_text_string_id": 410203,
-      "enabled": false
+      "enabled": true,
+      "job": 137
     },
     {
       "id": 3070048,
       "title_string_id": 410274,
-      "giver_npc_id": 9000000131,
+      "giver_npc_id": 9500000779,
       "prerequisite_quest_ids": [
-        3070047
+        3070041
       ],
-      "objectives": [],
-      "rewards": [],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 410280,
+          "npc_id": 9500005996,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 410280: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 410282,
+          "npc_id": 9500005997,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 410282: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 410284,
+          "npc_id": 9500005998,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 410284: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 4,
+          "text_string_id": 410291,
+          "npc_id": 9500005999,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 410291: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 5,
+          "text_string_id": 410293,
+          "npc_id": 9500006000,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 410293: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 6,
+          "text_string_id": 410295,
+          "npc_id": 9500000779,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 410295: this quest's goal line in the client's string table."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -4187,12 +5055,21 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) intro/description/end-text ids from the client locale block around the title (T-1/T+1/T+2), filled by scripts/quest_text_backfill.py where unambiguous"
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 410275 'You brought more Blue Thornfin than Valinda could carry! She's asked you'; Lenore's own quest 3070041 ends at Valinda."
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
       "description_string_id": 410275,
       "intro_text_string_id": 410273,
       "end_text_string_id": 410276,
-      "enabled": false
+      "enabled": true,
+      "job": 137
     },
     {
       "id": 3070049,
@@ -4245,12 +5122,73 @@
     {
       "id": 3070050,
       "title_string_id": 409058,
-      "giver_npc_id": 9000000401,
-      "prerequisite_quest_ids": [
-        3070047
+      "giver_npc_id": 9000000010,
+      "prerequisite_quest_ids": [],
+      "objectives": [
+        {
+          "kind": "any_of",
+          "id": 1,
+          "text_string_id": 409063,
+          "count": 1,
+          "alternatives": [
+            {
+              "kind": "collect_item",
+              "item_id": 68054
+            },
+            {
+              "kind": "collect_item",
+              "item_id": 68055
+            }
+          ],
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 409063: this quest's goal line in the client's string table."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) 'large' is the Large and Extra Large catch"
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 408697,
+          "npc_id": 9000000010,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 409066 'Take the butter flyfish to Anna Mudskipper'; 408697 is her return line."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 409067,
+          "npc_id": 9000000181,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 409067: this quest's goal line in the client's string table."
+            }
+          ]
+        }
       ],
-      "objectives": [],
-      "rewards": [],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -4283,12 +5221,17 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) intro/description/end-text ids from the client locale block around the title (T-1/T+1/T+2), filled by scripts/quest_text_backfill.py where unambiguous"
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 409059 'Anna Mudskipper needs some help reeling in a fat butter flyfish'."
         }
       ],
       "description_string_id": 409059,
       "intro_text_string_id": 409057,
       "end_text_string_id": 409060,
-      "enabled": false
+      "enabled": true,
+      "job": 137
     }
   ]
 }

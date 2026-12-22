@@ -1384,8 +1384,8 @@ fn geoffrey_offers_thugamugs_thievery_after_the_missing_sisters() {
     let mut session = fixture.quest_session(geoffrey_position(), 3_001, &[]);
     session.arm();
 
-    // Before the prerequisite: the only 49/1 is T279's chapter. The disabled
-    // middle records 3000030/3000031 are never offered either.
+    // Before the prerequisite: the only 49/1 is T279's chapter. The side
+    // errands 3000030/3000031 wait for it too.
     let dialogue = session.talk(GEOFFREY);
     assert!(replies(&dialogue).any(|packet| packet_family(packet, 26, 3)));
     let first = session.send(&dialogue_choice(QUEST_CHOICE));
@@ -1826,21 +1826,19 @@ fn the_chapter_text_giver_battle_and_reward_resolve() {
         "the record carries its (R) decision"
     );
 
-    // The skipped middle records stay disabled and hollow.
-    for disabled in [3_000_030u32, 3_000_031] {
+    // The middle records are side errands Geoffrey offers after this chapter.
+    for side in [3_000_030u32, 3_000_031] {
         let row = adventurer["records"]
             .as_array()
             .unwrap()
             .iter()
-            .find(|record| record["id"].as_u64() == Some(u64::from(disabled)))
-            .unwrap_or_else(|| panic!("the {disabled} record"));
-        assert_eq!(row["enabled"], false, "{disabled} must stay disabled");
-        assert_eq!(row["objectives"], json!([]));
-        // L926: wiki stars. A hollow stub gains only its star reward: 225 Adventurer XP, no
-        // coins or items.
+            .find(|record| record["id"].as_u64() == Some(u64::from(side)))
+            .unwrap_or_else(|| panic!("the {side} record"));
+        assert_eq!(row["enabled"], true);
+        // L926: wiki stars, and the few coins (R) of a small errand.
         let rewards = row["rewards"].as_array().unwrap();
         assert_eq!(rewards.len(), 1);
-        assert_eq!(rewards[0]["coins"], json!(0));
+        assert_eq!(rewards[0]["coins"], json!(5));
         assert_eq!(rewards[0]["items"], json!([]));
         assert_eq!(rewards[0]["job_xp"], json!({"1": 225}));
     }

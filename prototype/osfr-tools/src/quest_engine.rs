@@ -446,7 +446,7 @@ pub enum ObjectiveKind {
         client_id: u32,
         trigger: ClientTrigger,
     },
-    /// (R) T790: one counter over 2..=8 leaves of one family (`TalkToNpc`, `CollectItem`
+    /// (R) T790: one counter over 2..=16 leaves of one family (`TalkToNpc`, `CollectItem`
     /// or `GatherResource`). `event_matches` uses the first matching alternative only, so
     /// an event counts once even for a repeated leaf; both content loaders reject a
     /// repeated or mixed-family list, this is defense in depth.
@@ -4186,7 +4186,7 @@ fn valid_objective_kind(kind: &ObjectiveKind) -> bool {
                 && radius.is_finite()
                 && (0.1..=1000.0).contains(radius)
         }
-        // T790: 2..=8 leaves of one family. A repeated leaf is allowed here because
+        // T790: 2..=16 leaves of one family. A repeated leaf is allowed here because
         // `event_matches` uses the first match only; the content loaders reject it so an
         // author never ships one. A nested any_of is never a leaf.
         ObjectiveKind::AnyOf { alternatives } => {

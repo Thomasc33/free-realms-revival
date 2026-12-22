@@ -2561,46 +2561,6 @@
       ],
       "quests_given": [
         {
-          "quest_id": 3140013,
-          "title": "Soccer Star: Sidekicks Steal",
-          "title_string_id": 407412,
-          "relation": "gives",
-          "source": [
-            {
-              "kind": "client",
-              "evidence": "notes/Build Guides/Content/Jobs/Soccer Star.md: Quest line > Arc 2 - The season: Briarwood, mascot, Cheetahs, Mud Hoppers, row 10; name 'Soccer Star: Sidekicks Steal'; title id cell 622643944 ucdt; 614761418 ugdt (bare \"Sidekicks Steal\" 3904031094 ucdt, 2480801230 ugdt)"
-            },
-            {
-              "kind": "reconstructed",
-              "evidence": "(R) quest id 3140013 is a stable batch key; the guide does not provide a numeric server quest id"
-            },
-            {
-              "kind": "reconstructed",
-              "evidence": "(R) order is preserved by this records array; ContentDb v1 has no explicit order field"
-            },
-            {
-              "kind": "reconstructed",
-              "evidence": "(R) ContentDb v1 has no free-text objective field; no stable target IDs are inferred, so objectives is empty"
-            },
-            {
-              "kind": "reconstructed",
-              "evidence": "(R) ContentDb v1 cannot store a quest display name; exact page title is retained in the source evidence tags"
-            },
-            {
-              "kind": "reconstructed",
-              "evidence": "(R) no numeric predecessor was mapped; narrative/order-only prerequisites remain in the guide"
-            },
-            {
-              "kind": "reconstructed",
-              "evidence": "(R) reward values are unknown, qualitative, non-coin, or ambiguous in this schema; rewards left empty"
-            },
-            {
-              "kind": "client",
-              "evidence": "title_string_id corrected from raw locale hash 622643944 to Global.Text id 407412 (content_check text_raw_hash, 2026-10-15)"
-            }
-          ]
-        },
-        {
           "quest_id": 3957607,
           "title": "Unmasking the Bandits",
           "title_string_id": 37995,
@@ -2618,7 +2578,6 @@
         }
       ],
       "quest_ids_given": [
-        3140013,
         3957607
       ],
       "quests_given_text": [

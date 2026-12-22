@@ -215,12 +215,12 @@ const NEW_GREETINGS: [Greeting; 23] = [
     Greeting {
         npc_id: 9000000308,
         file: BRIARWOOD,
-        greeting: 412249,
-        hash: 1500179458,
-        dat_line: 39754,
+        greeting: 409245,
+        hash: 940256353,
+        dat_line: 24881,
         guide: FISHERMAN_GUIDE,
-        guide_line: 111,
-        quest: Some(("fisherman.json", 3070027)),
+        guide_line: 112,
+        quest: Some(("fisherman.json", 3070028)),
         proof: "first-person Fisherman quest offer",
     },
     Greeting {

@@ -301,11 +301,11 @@ impl AnyOfTarget {
     }
 }
 
-/// (R) T790: one `any_of` names 2 to 8 alternatives of one family.
+/// (R) T790: one `any_of` names 2 to 16 alternatives of one family (a lure shop sells 13).
 pub(crate) const MIN_ANY_OF_ALTERNATIVES: usize = 2;
-pub(crate) const MAX_ANY_OF_ALTERNATIVES: usize = 8;
+pub(crate) const MAX_ANY_OF_ALTERNATIVES: usize = 16;
 
-/// The authored `any_of` shape: 2..=8 alternatives of one family, each with a positive
+/// The authored `any_of` shape: 2..=16 alternatives of one family, each with a positive
 /// id, no repeated target. Both quest loaders call this, so the flat and split paths
 /// refuse the same JSON for the same reason.
 pub(crate) fn validate_any_of(
@@ -313,7 +313,7 @@ pub(crate) fn validate_any_of(
     count: u32,
 ) -> Result<(), &'static str> {
     if !(MIN_ANY_OF_ALTERNATIVES..=MAX_ANY_OF_ALTERNATIVES).contains(&alternatives.len()) {
-        return Err("any_of goal requires 2 to 8 alternatives");
+        return Err("any_of goal requires 2 to 16 alternatives");
     }
     if !(1..=crate::quest_engine::MAX_COUNT).contains(&count) {
         return Err("any_of goal count must be 1..=MAX_COUNT");
@@ -686,7 +686,7 @@ pub enum ContentGoal {
         count: u32,
         source: Vec<SourceTag>,
     },
-    /// (R) T790: one counter that accepts any one of 2..=8 same-family targets. Any
+    /// (R) T790: one counter that accepts any one of 2..=16 same-family targets. Any
     /// matching event counts toward the single `count`; an id outside the alternatives
     /// (or another family) counts nothing. A collect event of quantity 3 counts 3.
     AnyOf {

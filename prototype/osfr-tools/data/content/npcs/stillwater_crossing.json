@@ -130,7 +130,8 @@
       ],
       "quest_ids_given": [
         3070008,
-        3070040
+        3070040,
+        3070050
       ],
       "quests_given_text": [
         "Scouting variants, Fisherman: Stronger Equipment (retrieve her best gear from Muggup, 1534748619), a butter flyfish report (1791022783)."
@@ -6379,7 +6380,8 @@
         3050016,
         3070043,
         3070045,
-        3953730
+        3953730,
+        3070027
       ],
       "quests_given_text": [
         "Chef: Stillwater Inn (unlocks the job), Chef: Gavin Gone Missing. Reminder strings \"Stillwater - reminder:helena - stillwater inn(v2)\" (2667668579) are dev notes. Receives a flier (4062689597). Farmer's Market customer entries \"Farmer's Market - Helena\" (1773285688) and \"Helena's Shopping List\" (3414646744) exist; whether they are this Helena is unproven."
@@ -13483,7 +13485,8 @@
       ],
       "quest_ids_given": [
         3070014,
-        3070015
+        3070015,
+        3070016
       ],
       "quests_given_text": [
         "Fisherman: Picky Palettes, Fisherman: Beware of Sharks!; sends the player to Reed in Fisherman: What Is It?!; receives the fish in Fisherman: Good Enough to Eat!."

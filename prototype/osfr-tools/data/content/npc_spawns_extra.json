@@ -7802,7 +7802,6 @@
       ],
       "position_w": null
     },
-
     {
       "spawn_guid": 100000001755,
       "legacy_npc_id": 1755,
@@ -8303,7 +8302,6 @@
       "position_w": null,
       "texture_alias": "tanktop"
     },
-
     {
       "spawn_guid": 100000001796,
       "legacy_npc_id": 1796,
@@ -76300,7 +76298,11 @@
       "name": null,
       "name_string_id": null,
       "composite_effect_id": 16564,
-      "position": [-1321.7362, -38.02118, 311.88626],
+      "position": [
+        -1321.7362,
+        -38.02118,
+        311.88626
+      ],
       "heading": 0.355610004,
       "capture_match": null,
       "source": [
@@ -78864,7 +78866,8 @@
           "evidence": "(R) No wiki page and no video of him. Body humanchild_m_tshirtwithbeltbig.adr, a generic human child for a grandson (nearest other use 79 m), not checked by eye. Stands at Frostbitten Banks 3 m from Kiel and 9 m from Lenore's record spot, y copied from Kiel (terrain grid 23.44). Lenore's poi_anchor y is 3.2 m above the terrain grid, so it was not copied."
         }
       ],
-      "position_w": null
+      "position_w": null,
+      "content_key": 9500005995
     },
     {
       "spawn_guid": 100000090004,
@@ -78944,7 +78947,8 @@
           "evidence": "(R) Body fairy_royalguard_m.adr for the portrait's guard helmet. Stands south east of Sanctuary (south is -x and east is +z, from wiki compass statements) 11.6 m from Guard Verbi of the same quest and about 23 m from the street lamp at (-1493, -35, 372) on the road south; y copied from Verbi (terrain grid -35.06). A patrol route is not modelled."
         }
       ],
-      "position_w": null
+      "position_w": null,
+      "content_key": 9500005992
     },
     {
       "spawn_guid": 100000090007,
@@ -79167,7 +79171,8 @@
           "evidence": "(R) Body fairy_royalguard_m.adr, the same body as the palace door guards, from the earlier research row in npcs.json. Stands with them 3.2 m from door guard spawn 100000002336, y copied from it. No video frame checked shows him; the OCR hits inspected read Trusty Shovel, a quest marker."
         }
       ],
-      "position_w": null
+      "position_w": null,
+      "content_key": 9500005991
     },
     {
       "spawn_guid": 100000090015,
@@ -79555,7 +79560,8 @@
           "evidence": "(R) No video sighting of him (no OCR hit). Spot follows the wiki: 7 m from Hooligan 131000102004 at (-1779.5, -28.9, 562.8), east of the road (which runs near z 430 at this latitude) and about 8 m above it. The Hooligans are field_enemies.json rows named 'Hooligan' (the wiki says Hooligan Delinquent), themselves placed by earlier reconstruction; 131000102004 is a level 3-4 roamer. Probe: all directions open, no water, slope 5."
         }
       ],
-      "position_w": null
+      "position_w": null,
+      "content_key": 9500005993
     },
     {
       "spawn_guid": 100000090028,
@@ -79585,7 +79591,8 @@
           "evidence": "(R) No video sighting of him (no OCR hit). Sibling step: the tool stops at Forbi, so Nibbs is not yet in its list, but the quest needs him. Spot is beside Hooligans 131000102035/036, on the west side. The Hooligans are field_enemies.json rows named 'Hooligan' (the wiki says Hooligan Delinquent), themselves placed by earlier reconstruction; those two are level 19-20 elites, too strong for a Chapter 1 quest: consider moving them or him. Probe: all directions open, no water, slope 8."
         }
       ],
-      "position_w": null
+      "position_w": null,
+      "content_key": 9500005994
     },
     {
       "spawn_guid": 100000090029,
@@ -80033,7 +80040,8 @@
           "evidence": "(R) Neither the wiki nor the videos show this NPC, so a generic client body that fits; owner's reasoning for a body nobody documented: \"nobody remembers what they looked like\". No wiki page for this client-only quest and no video sighting. Stands in the yard between Valinda and the Penguin spawn. Probe: no water, walkable."
         }
       ],
-      "position_w": null
+      "position_w": null,
+      "content_key": 9500005996
     },
     {
       "spawn_guid": 100000090047,
@@ -80059,7 +80067,8 @@
           "evidence": "(R) Sibling step (the tool stops at the first). Neither the wiki nor the videos show this NPC, so a generic client body that fits; owner's reasoning for a body nobody documented: \"nobody remembers what they looked like\". No wiki page for this client-only quest and no video sighting. Stands in the yard between Valinda and the Penguin spawn. Probe: no water, walkable."
         }
       ],
-      "position_w": null
+      "position_w": null,
+      "content_key": 9500005997
     },
     {
       "spawn_guid": 100000090048,
@@ -80085,7 +80094,8 @@
           "evidence": "(R) Sibling step (the tool stops at the first). Neither the wiki nor the videos show this NPC, so a generic client body that fits; owner's reasoning for a body nobody documented: \"nobody remembers what they looked like\". No wiki page for this client-only quest and no video sighting. Stands in the yard between Valinda and the Penguin spawn. Probe: no water, walkable."
         }
       ],
-      "position_w": null
+      "position_w": null,
+      "content_key": 9500005998
     },
     {
       "spawn_guid": 100000090049,
@@ -80111,7 +80121,8 @@
           "evidence": "(R) Sibling step (the tool stops at the first). Neither the wiki nor the videos show this NPC, so a generic client body that fits; owner's reasoning for a body nobody documented: \"nobody remembers what they looked like\". No wiki page for this client-only quest and no video sighting. Stands in the yard between Valinda and the Penguin spawn. Probe: no water, walkable."
         }
       ],
-      "position_w": null
+      "position_w": null,
+      "content_key": 9500005999
     },
     {
       "spawn_guid": 100000090050,
@@ -80137,7 +80148,8 @@
           "evidence": "(R) Sibling step (the tool stops at the first). Neither the wiki nor the videos show this NPC, so a generic client body that fits; owner's reasoning for a body nobody documented: \"nobody remembers what they looked like\". No wiki page for this client-only quest and no video sighting. Stands in the yard between Valinda and the Penguin spawn. Probe: no water, walkable."
         }
       ],
-      "position_w": null
+      "position_w": null,
+      "content_key": 9500006000
     },
     {
       "legacy_npc_id": null,
@@ -81636,7 +81648,11 @@
       "name": "Sunstone Forge",
       "name_string_id": 439685,
       "terrain_object_id": 1345845074,
-      "position": [575.61096, 89.16068, 1980.0308],
+      "position": [
+        575.61096,
+        89.16068,
+        1980.0308
+      ],
       "heading": -2.827461,
       "capture_match": null,
       "position_w": null,
@@ -81659,7 +81675,11 @@
       "name": "Scrapsmith Forge",
       "name_string_id": 440187,
       "terrain_object_id": 1345845218,
-      "position": [904.0982, -0.76253283, 1978.6945],
+      "position": [
+        904.0982,
+        -0.76253283,
+        1978.6945
+      ],
       "heading": -2.3900154,
       "capture_match": null,
       "position_w": null,
@@ -81681,7 +81701,11 @@
       "model_file_name": "gw_anvil_01.adr",
       "name": "Scrapsmith Anvil",
       "name_string_id": 439984,
-      "position": [906.3, -0.9, 1975.5],
+      "position": [
+        906.3,
+        -0.9,
+        1975.5
+      ],
       "heading": 1.619224,
       "capture_match": null,
       "position_w": null,
@@ -81704,7 +81728,11 @@
       "name": "Practice Dummy",
       "name_string_id": 36173,
       "terrain_object_id": 1254797325,
-      "position": [-775.928, -69.68672, 2375.2317],
+      "position": [
+        -775.928,
+        -69.68672,
+        2375.2317
+      ],
       "heading": -3.1413918,
       "scale": 1.16,
       "capture_match": null,
@@ -81727,7 +81755,11 @@
       "model_file_name": "env_icon_snowhill.adr",
       "name": "Rare Exploration Coin",
       "name_string_id": 386170,
-      "position": [198.0, 95.95, 123.0],
+      "position": [
+        198.0,
+        95.95,
+        123.0
+      ],
       "heading": 0.0,
       "capture_match": null,
       "position_w": null,
@@ -81753,7 +81785,11 @@
       "model_file_name": "env_icon_snowhill.adr",
       "name": "Elite Exploration Coin",
       "name_string_id": 4412,
-      "position": [-242.6, -9.468, 187.6],
+      "position": [
+        -242.6,
+        -9.468,
+        187.6
+      ],
       "heading": 0.0,
       "capture_match": null,
       "position_w": null,
@@ -81870,11 +81906,20 @@
       "name": "Cooking Table",
       "name_string_id": 2061,
       "terrain_object_id": 1345842332,
-      "position": [88.896599, 41.131054, 1019.857056],
+      "position": [
+        88.896599,
+        41.131054,
+        1019.857056
+      ],
       "heading": -1.203425,
       "capture_match": null,
       "position_w": null,
-      "source": [{"kind": "client", "evidence": "FabledRealms_12_0.gcnk object 1345842332: bind the existing table at Atlas 11 (location 644)."}]
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "FabledRealms_12_0.gcnk object 1345842332: bind the existing table at Atlas 11 (location 644)."
+        }
+      ]
     },
     {
       "spawn_guid": 100000095455,
@@ -81884,11 +81929,20 @@
       "name": "Checkers & Chess",
       "name_string_id": 382885,
       "terrain_object_id": 1254787515,
-      "position": [92.765297, 31.587433, -466.547791],
+      "position": [
+        92.765297,
+        31.587433,
+        -466.547791
+      ],
       "heading": -1.5688854,
       "capture_match": null,
       "position_w": null,
-      "source": [{"kind": "client", "evidence": "FabledRealms_-8_0.gcnk object 1254787515: bind the existing table at Atlas 44 (location 200567)."}]
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "FabledRealms_-8_0.gcnk object 1254787515: bind the existing table at Atlas 44 (location 200567)."
+        }
+      ]
     },
     {
       "spawn_guid": 100000095456,
@@ -81898,11 +81952,20 @@
       "name": "Cooking Table",
       "name_string_id": 2061,
       "terrain_object_id": 1254768785,
-      "position": [-1830.416992, -42.160942, 431.24234],
+      "position": [
+        -1830.416992,
+        -42.160942,
+        431.24234
+      ],
       "heading": -2.2117014,
       "capture_match": null,
       "position_w": null,
-      "source": [{"kind": "client", "evidence": "FabledRealms_4_-32.gcnk object 1254768785: bind the existing table at Atlas 98 (location 8830)."}]
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "FabledRealms_4_-32.gcnk object 1254768785: bind the existing table at Atlas 98 (location 8830)."
+        }
+      ]
     },
     {
       "spawn_guid": 100000095457,
@@ -81912,12 +81975,21 @@
       "name": "Cooking Table",
       "name_string_id": 2061,
       "terrain_object_id": 1254798035,
-      "position": [-448.622742, -87.886032, 2296.877441],
+      "position": [
+        -448.622742,
+        -87.886032,
+        2296.877441
+      ],
       "heading": 1.2795565,
       "scale": 1.27,
       "capture_match": null,
       "position_w": null,
-      "source": [{"kind": "client", "evidence": "FabledRealms_32_-8.gcnk object 1254798035: bind the existing table at Atlas 101 (location 18815)."}]
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "FabledRealms_32_-8.gcnk object 1254798035: bind the existing table at Atlas 101 (location 18815)."
+        }
+      ]
     },
     {
       "spawn_guid": 100000095458,
@@ -81927,11 +81999,20 @@
       "name": "Cooking Table",
       "name_string_id": 2061,
       "terrain_object_id": 1374881820,
-      "position": [-507.296661, -5.597965, 165.280777],
+      "position": [
+        -507.296661,
+        -5.597965,
+        165.280777
+      ],
       "heading": -1.6439586,
       "capture_match": null,
       "position_w": null,
-      "source": [{"kind": "client", "evidence": "FabledRealms_0_-8.gcnk object 1374881820: bind the existing table at Atlas 102 (location 20102)."}]
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "FabledRealms_0_-8.gcnk object 1374881820: bind the existing table at Atlas 102 (location 20102)."
+        }
+      ]
     },
     {
       "spawn_guid": 100000095459,
@@ -81941,11 +82022,20 @@
       "name": "Cooking Table",
       "name_string_id": 2061,
       "terrain_object_id": 1254775960,
-      "position": [-1256.314575, -59.328835, 863.013977],
+      "position": [
+        -1256.314575,
+        -59.328835,
+        863.013977
+      ],
       "heading": 0.9097531,
       "capture_match": null,
       "position_w": null,
-      "source": [{"kind": "client", "evidence": "FabledRealms_12_-20.gcnk object 1254775960: bind the existing table at Atlas 103 (location 200707)."}]
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "FabledRealms_12_-20.gcnk object 1254775960: bind the existing table at Atlas 103 (location 200707)."
+        }
+      ]
     },
     {
       "spawn_guid": 100000095460,
@@ -81955,12 +82045,21 @@
       "name": "Cooking Table",
       "name_string_id": 2061,
       "terrain_object_id": 1254787517,
-      "position": [90.359474, 33.155796, -357.509125],
+      "position": [
+        90.359474,
+        33.155796,
+        -357.509125
+      ],
       "heading": -3.3850694,
       "scale": 1.37,
       "capture_match": null,
       "position_w": null,
-      "source": [{"kind": "client", "evidence": "FabledRealms_-8_0.gcnk object 1254787517: bind the existing table at Atlas 114 (location 12901)."}]
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "FabledRealms_-8_0.gcnk object 1254787517: bind the existing table at Atlas 114 (location 12901)."
+        }
+      ]
     },
     {
       "spawn_guid": 100000095462,
@@ -81970,11 +82069,20 @@
       "name": "Pirate's Plunder",
       "name_string_id": 427834,
       "terrain_object_id": 1266445326,
-      "position": [-476.307739, -45.008854, -1329.798462],
+      "position": [
+        -476.307739,
+        -45.008854,
+        -1329.798462
+      ],
       "heading": -3.4732058,
       "capture_match": null,
       "position_w": null,
-      "source": [{"kind": "client", "evidence": "FabledRealms_-24_-8.gcnk client terrain chunk object 1266445326 at Atlas 132. Jolly Roger (427889) directs players to this bookstand. The original dock frame shows the Pirate's Plunder prompt between the barrels facing the fence and ship."}]
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "FabledRealms_-24_-8.gcnk client terrain chunk object 1266445326 at Atlas 132. Jolly Roger (427889) directs players to this bookstand. The original dock frame shows the Pirate's Plunder prompt between the barrels facing the fence and ship."
+        }
+      ]
     },
     {
       "spawn_guid": 100000095461,

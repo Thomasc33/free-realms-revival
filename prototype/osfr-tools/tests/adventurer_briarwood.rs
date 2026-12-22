@@ -26,10 +26,9 @@
 //!   `0x00a864c0`.
 //! - 49/9 objective update `0x00c7af60`; 49/10 objective complete `0x00c7b070`.
 //!
-//! The E2/E3 records (`3000030`/`3000031`) stay disabled and hollow: their
-//! backfilled text describes gathering Ammi Lilies, and the shipped content has
-//! no Ammi Lily item or resource. E5 therefore chains from the playable E4
-//! (`3000032`), and E6 from E5.
+//! The E2/E3 records (`3000030`/`3000031`, the Ammi Lilies and the palace guards) are side
+//! errands Geoffrey offers after the chapter's own quests (`closed_quest_lines` plays them):
+//! E5 chains from E4 (`3000032`), and E6 from E5.
 
 #[path = "support/npc_quest_chain.rs"]
 mod npc_quest_chain;
@@ -64,8 +63,8 @@ const RUMORS: u32 = 3_000_033;
 const SHROUDED: u32 = 3_000_034;
 /// T502's Aiding our Allies: Camellia gives this one-goal quest at the same spot.
 const AIDING: u32 = 3_000_380;
-/// The hollow retail middle records this slice deliberately leaves disabled.
-const SKIPPED: [u32; 2] = [3_000_030, 3_000_031];
+/// The retail middle records: errands beside the chapter, never a gate on it.
+const SIDE: [u32; 2] = [3_000_030, 3_000_031];
 const ADVENTURER: i32 = 1;
 const MINER: i32 = 14;
 const BRAWLER: i32 = 43;
@@ -362,18 +361,15 @@ fn rumors_of_briarwood_is_offered_after_thugamugs_thievery() {
     );
     assert_eq!(row_position(&cargug), CARGUG_POSITION);
 
-    // E4 stays enabled; E2/E3 stay disabled and hollow, so the chain can only be
-    // E4 -> E5 rather than E2/E3 -> E5.
+    // The chain is E4 -> E5; E2/E3 are errands beside it.
     assert_eq!(quest_record(THIEVERY)["enabled"], json!(true));
-    for skipped in SKIPPED {
-        let row = quest_record(skipped);
-        assert_eq!(row["enabled"], json!(false), "{skipped} must stay disabled");
-        assert_eq!(row["objectives"], json!([]));
-        // L926: wiki stars. A hollow stub gains only its star reward: 225 Adventurer XP, no
-        // coins or items.
+    for side in SIDE {
+        let row = quest_record(side);
+        assert_eq!(row["enabled"], json!(true));
+        // L926: wiki stars, and the few coins (R) of a small errand.
         let rewards = row["rewards"].as_array().unwrap();
         assert_eq!(rewards.len(), 1);
-        assert_eq!(rewards[0]["coins"], json!(0));
+        assert_eq!(rewards[0]["coins"], json!(5));
         assert_eq!(rewards[0]["items"], json!([]));
         assert_eq!(rewards[0]["job_xp"], json!({"1": 225}));
     }

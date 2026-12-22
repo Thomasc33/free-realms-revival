@@ -1940,12 +1940,44 @@
     {
       "id": 3060019,
       "title_string_id": 403464,
-      "giver_npc_id": 9000000530,
-      "prerequisite_quest_ids": [],
-      "objectives": [],
+      "giver_npc_id": 9000000354,
+      "prerequisite_quest_ids": [
+        3060046
+      ],
+      "objectives": [
+        {
+          "kind": "finish_minigame",
+          "id": 1,
+          "text_string_id": 394090,
+          "minigame_id": 614,
+          "count": 1,
+          "require": {
+            "max_placement": 1,
+            "no_knockout": true
+          },
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 394090 'Take first place without getting knocked out'; its hint 394032 and row 614's description 394469 both name Claudio's minions."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 394089,
+          "npc_id": 9000000354,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 394089: this quest's goal line in the client's string table."
+            }
+          ]
+        }
+      ],
       "rewards": [
         {
-          "coins": 0,
+          "coins": 5,
           "items": [],
           "job_xp": {
             "49": 175
@@ -1954,6 +1986,10 @@
             {
               "kind": "wiki",
               "evidence": "L926: job XP 175 = the fanbyte wiki star reward (lab/kg/dossiers/jobs/demo-derby-driver.json, record 3060019)"
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
             }
           ]
         }
@@ -1990,9 +2026,20 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) reward values are unknown, qualitative, non-coin, or ambiguous in this schema; rewards left empty"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) 393428 is spoken by the teammate who volunteered the player at Frost Ridge; J. P. Screecher gives the quests before and after it."
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
-      "enabled": false
+      "enabled": true,
+      "intro_text_string_id": 393428,
+      "description_string_id": 394469,
+      "job": 49
     },
     {
       "id": 3060020,
@@ -2187,9 +2234,53 @@
       "id": 3060022,
       "title_string_id": 403462,
       "giver_npc_id": 9000000354,
-      "prerequisite_quest_ids": [],
-      "objectives": [],
-      "rewards": [],
+      "prerequisite_quest_ids": [
+        3060018
+      ],
+      "objectives": [
+        {
+          "kind": "collect_node",
+          "id": 1,
+          "text_string_id": 394087,
+          "node_type": "quest-scrap-metal-q3060022",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 394087: this quest's goal line in the client's string table."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) 'The Tank's camp outside of Frost Ridge' (394030) has no recovered spot; the scrap lies by his Pit Boss Buck, who 393427 says hoards it"
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 394089,
+          "npc_id": 9000000354,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 394089: this quest's goal line in the client's string table."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -2218,19 +2309,55 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) reward values are unknown, qualitative, non-coin, or ambiguous in this schema; rewards left empty"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
-      "enabled": false
+      "enabled": true,
+      "intro_text_string_id": 393387,
+      "description_string_id": 393347,
+      "end_text_string_id": 393427,
+      "job": 49
     },
     {
       "id": 3060023,
       "title_string_id": 403466,
-      "giver_npc_id": 9000000356,
-      "prerequisite_quest_ids": [],
-      "objectives": [],
+      "giver_npc_id": 9000000354,
+      "prerequisite_quest_ids": [
+        3060019
+      ],
+      "objectives": [
+        {
+          "kind": "finish_minigame",
+          "id": 1,
+          "text_string_id": 394094,
+          "minigame_id": 615,
+          "count": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 394094: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 394095,
+          "npc_id": 9000000354,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 394095: this quest's goal line in the client's string table."
+            }
+          ]
+        }
+      ],
       "rewards": [
         {
-          "coins": 0,
+          "coins": 5,
           "items": [],
           "job_xp": {
             "49": 188
@@ -2239,6 +2366,10 @@
             {
               "kind": "wiki",
               "evidence": "L926: job XP 188 = the fanbyte wiki star reward (lab/kg/dossiers/jobs/demo-derby-driver.json, record 3060023)"
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
             }
           ]
         }
@@ -2271,9 +2402,21 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) reward values are unknown, qualitative, non-coin, or ambiguous in this schema; rewards left empty"
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 394094 'Knock out the Tank' is followed by 394095 'Talk to J. P. Screecher'."
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
-      "enabled": false
+      "enabled": true,
+      "intro_text_string_id": 393391,
+      "description_string_id": 393351,
+      "end_text_string_id": 395773,
+      "job": 49
     },
     {
       "id": 3060024,
@@ -2473,10 +2616,38 @@
     {
       "id": 3060026,
       "title_string_id": 403486,
-      "giver_npc_id": 9500000731,
-      "prerequisite_quest_ids": [],
-      "objectives": [],
-      "rewards": [],
+      "giver_npc_id": 9000000289,
+      "prerequisite_quest_ids": [
+        3060044
+      ],
+      "objectives": [
+        {
+          "kind": "finish_minigame",
+          "id": 1,
+          "text_string_id": 394134,
+          "minigame_id": 627,
+          "count": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 394134: this quest's goal line in the client's string table."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -2505,9 +2676,20 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) reward values are unknown, qualitative, non-coin, or ambiguous in this schema; rewards left empty"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) 393411 is spoken by someone who sends the player on to Burt Crewe, so not by Burt; Crash Davis gives the other two Crash Cup derbies."
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
-      "enabled": false
+      "enabled": true,
+      "intro_text_string_id": 393411,
+      "description_string_id": 393371,
+      "job": 49
     },
     {
       "id": 3060027,
@@ -4273,11 +4455,27 @@
       "title_string_id": 403485,
       "intro_text_string_id": 393410,
       "giver_npc_id": 9000000289,
-      "prerequisite_quest_ids": [],
-      "objectives": [],
+      "prerequisite_quest_ids": [
+        3060012
+      ],
+      "objectives": [
+        {
+          "kind": "finish_minigame",
+          "id": 1,
+          "text_string_id": 394132,
+          "minigame_id": 626,
+          "count": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 394132: this quest's goal line in the client's string table."
+            }
+          ]
+        }
+      ],
       "rewards": [
         {
-          "coins": 0,
+          "coins": 5,
           "items": [],
           "job_xp": {
             "49": 200
@@ -4286,6 +4484,10 @@
             {
               "kind": "wiki",
               "evidence": "L926: job XP 200 = the fanbyte wiki star reward (lab/kg/dossiers/jobs/demo-derby-driver.json, record 3060044)"
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
             }
           ]
         }
@@ -4322,9 +4524,15 @@
         {
           "kind": "client",
           "evidence": "49/1 offer line (ShowQuestStartScreen 0x00a94be0 formats it as QuestNpcIntroTextMessage; 0 shows the client's default 'Can you help me?' 8125): the quest table matched the wiki offer line to client id 393410 (lab/reports/locale-id-to-text.json)."
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
-      "enabled": false
+      "enabled": true,
+      "description_string_id": 394481,
+      "job": 49
     },
     {
       "id": 3060045,
@@ -4437,12 +4645,40 @@
     {
       "id": 3060046,
       "title_string_id": 403463,
-      "giver_npc_id": 9000000535,
-      "prerequisite_quest_ids": [],
-      "objectives": [],
+      "giver_npc_id": 9000000354,
+      "prerequisite_quest_ids": [
+        3060022
+      ],
+      "objectives": [
+        {
+          "kind": "finish_minigame",
+          "id": 1,
+          "text_string_id": 394068,
+          "minigame_id": 613,
+          "count": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 394068 'Compete in the derby'; MiniGameData row 613 is 'Only the Strong'."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 394089,
+          "npc_id": 9000000354,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 394089: this quest's goal line in the client's string table."
+            }
+          ]
+        }
+      ],
       "rewards": [
         {
-          "coins": 0,
+          "coins": 5,
           "items": [],
           "job_xp": {
             "49": 163
@@ -4451,6 +4687,10 @@
             {
               "kind": "wiki",
               "evidence": "L926: job XP 163 = the fanbyte wiki star reward (lab/kg/dossiers/jobs/demo-derby-driver.json, record 3060046)"
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
             }
           ]
         }
@@ -4487,9 +4727,19 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) reward values are unknown, qualitative, non-coin, or ambiguous in this schema; rewards left empty"
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 393348, the description of MiniGameData row 613 'Only the Strong': 'Prove to J. P. Screecher that you're tough enough for his team'."
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
-      "enabled": false
+      "enabled": true,
+      "description_string_id": 393348,
+      "job": 49
     },
     {
       "id": 3060047,

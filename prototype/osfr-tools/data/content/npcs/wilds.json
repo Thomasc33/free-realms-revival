@@ -10720,7 +10720,20 @@
         3140011,
         3140010,
         3140017,
-        3140025
+        3140025,
+        3140012,
+        3140013,
+        3140015,
+        3140016,
+        3140018,
+        3140019,
+        3140020,
+        3140022,
+        3140023,
+        3140024,
+        3140026,
+        3140029,
+        3140030
       ],
       "quests_given_text": [
         "The Soccer Star line from Meeting The Team on: Soccer Star: The Perfect Mascot, Soccer Star: Achieve Level 2, Soccer Star: Slowing The Snowspurs, Soccer Star: Goal Stopper, Soccer Star: Power Game, Soccer Star: Achieve Level 5, Soccer Star: Briarwood's Fancy Feet, Soccer Star: Mascot Madness, Soccer Star: Achieve Level 8, Soccer Star: Cheetahs Double Challenge, Soccer Star: Missing Soccer Balls, Soccer Star: Mud Hopping, Soccer Star: Achieve Level 10, Soccer Star: Black Widows' Rematch, Soccer Star: Trophy Detective, Soccer Star: Returning The Trophy, Soccer Star: Achieve Level 13, Soccer Star: Making The Finals, Soccer Star: Twinkle Toes, Soccer Star: Achieve Level 15, Soccer Star: Ants In The Pants, Soccer Star: Robgoblin Troublemakers, Soccer Star: Achieve Level 19, Soccer Star: Tournament Champion."
@@ -12365,7 +12378,8 @@
         3060009,
         3060014,
         3060015,
-        3060007
+        3060007,
+        3060026
       ],
       "quests_given_text": [
         "Demo Derby: License to Drive (inferred), Demo Derby: Taking the Wheel (inferred), Demo Derby: Dealing Damage, Demo Derby: Spare Parts, Demo Derby: So Long, Betty!, Demo Derby: Thunder Falls Crash for Coin (inferred), Demo Derby: Tucker's Troubles (inferred), Demo Derby: Wildwood Derby 1000."
@@ -24685,7 +24699,10 @@
       ],
       "quest_ids_given": [
         3060022,
-        3060018
+        3060018,
+        3060019,
+        3060023,
+        3060046
       ],
       "quests_given_text": [
         "Demo Derby: Wear and Tear, Demo Derby: Getting Scrappy, Demo Derby: Taking on the Tank, Demo Derby: Dizzy Driver (inferred)."

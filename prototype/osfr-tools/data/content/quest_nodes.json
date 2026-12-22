@@ -7876,6 +7876,246 @@
         "placement_y_offset": "(R) Prone on the collision floor.",
         "drop_table": "(R) Personal quest credit only."
       }
+    },
+    {
+      "key": "quest-tournament-trophy-q3140022",
+      "name": "Tournament Trophy",
+      "model_id": 84,
+      "scale": 1.0,
+      "composite_effect_id": 5386,
+      "interact_range": 12,
+      "cursor_id": 17,
+      "placement_y_offset": 0.0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Cheetahs goalie and left wing, height copied from there. Body from the client models other quest pick-ups use.",
+        "name": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Cheetahs goalie and left wing, height copied from there. Body from the client models other quest pick-ups use.",
+        "model_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Cheetahs goalie and left wing, height copied from there. Body from the client models other quest pick-ups use.",
+        "scale": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Cheetahs goalie and left wing, height copied from there. Body from the client models other quest pick-ups use.",
+        "composite_effect_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Cheetahs goalie and left wing, height copied from there. Body from the client models other quest pick-ups use.",
+        "interact_range": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Cheetahs goalie and left wing, height copied from there. Body from the client models other quest pick-ups use.",
+        "cursor_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Cheetahs goalie and left wing, height copied from there. Body from the client models other quest pick-ups use.",
+        "placement_y_offset": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Cheetahs goalie and left wing, height copied from there. Body from the client models other quest pick-ups use.",
+        "drop_table": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Cheetahs goalie and left wing, height copied from there. Body from the client models other quest pick-ups use."
+      },
+      "name_id": 406612
+    },
+    {
+      "key": "quest-fishing-pole-q3070008",
+      "name": "Fishing Pole",
+      "model_id": 204,
+      "scale": 1.0,
+      "composite_effect_id": 5386,
+      "interact_range": 12,
+      "cursor_id": 17,
+      "placement_y_offset": 0.0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) quest pick-up: a client goal line names it and no capture places it; by Reed Stillwater's boat, height copied from there. Body from the client models other quest pick-ups use.",
+        "name": "(R) quest pick-up: a client goal line names it and no capture places it; by Reed Stillwater's boat, height copied from there. Body from the client models other quest pick-ups use.",
+        "model_id": "(R) quest pick-up: a client goal line names it and no capture places it; by Reed Stillwater's boat, height copied from there. Body from the client models other quest pick-ups use.",
+        "scale": "(R) quest pick-up: a client goal line names it and no capture places it; by Reed Stillwater's boat, height copied from there. Body from the client models other quest pick-ups use.",
+        "composite_effect_id": "(R) quest pick-up: a client goal line names it and no capture places it; by Reed Stillwater's boat, height copied from there. Body from the client models other quest pick-ups use.",
+        "interact_range": "(R) quest pick-up: a client goal line names it and no capture places it; by Reed Stillwater's boat, height copied from there. Body from the client models other quest pick-ups use.",
+        "cursor_id": "(R) quest pick-up: a client goal line names it and no capture places it; by Reed Stillwater's boat, height copied from there. Body from the client models other quest pick-ups use.",
+        "placement_y_offset": "(R) quest pick-up: a client goal line names it and no capture places it; by Reed Stillwater's boat, height copied from there. Body from the client models other quest pick-ups use.",
+        "drop_table": "(R) quest pick-up: a client goal line names it and no capture places it; by Reed Stillwater's boat, height copied from there. Body from the client models other quest pick-ups use."
+      },
+      "name_id": 412589
+    },
+    {
+      "key": "quest-tackle-box-q3070008",
+      "name": "Tackle Box",
+      "model_id": 84,
+      "scale": 1.0,
+      "composite_effect_id": 5386,
+      "interact_range": 12,
+      "cursor_id": 17,
+      "placement_y_offset": 0.0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) quest pick-up: a client goal line names it and no capture places it; by the drawn message board, height copied from there. Body from the client models other quest pick-ups use.",
+        "name": "(R) quest pick-up: a client goal line names it and no capture places it; by the drawn message board, height copied from there. Body from the client models other quest pick-ups use.",
+        "model_id": "(R) quest pick-up: a client goal line names it and no capture places it; by the drawn message board, height copied from there. Body from the client models other quest pick-ups use.",
+        "scale": "(R) quest pick-up: a client goal line names it and no capture places it; by the drawn message board, height copied from there. Body from the client models other quest pick-ups use.",
+        "composite_effect_id": "(R) quest pick-up: a client goal line names it and no capture places it; by the drawn message board, height copied from there. Body from the client models other quest pick-ups use.",
+        "interact_range": "(R) quest pick-up: a client goal line names it and no capture places it; by the drawn message board, height copied from there. Body from the client models other quest pick-ups use.",
+        "cursor_id": "(R) quest pick-up: a client goal line names it and no capture places it; by the drawn message board, height copied from there. Body from the client models other quest pick-ups use.",
+        "placement_y_offset": "(R) quest pick-up: a client goal line names it and no capture places it; by the drawn message board, height copied from there. Body from the client models other quest pick-ups use.",
+        "drop_table": "(R) quest pick-up: a client goal line names it and no capture places it; by the drawn message board, height copied from there. Body from the client models other quest pick-ups use."
+      },
+      "name_id": 412591
+    },
+    {
+      "key": "quest-bait-q3070008",
+      "name": "Bait",
+      "model_id": 1075,
+      "scale": 1.0,
+      "composite_effect_id": 5386,
+      "interact_range": 12,
+      "cursor_id": 17,
+      "placement_y_offset": 0.0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) quest pick-up: a client goal line names it and no capture places it; beside Muggup, height copied from there. Body from the client models other quest pick-ups use.",
+        "name": "(R) quest pick-up: a client goal line names it and no capture places it; beside Muggup, height copied from there. Body from the client models other quest pick-ups use.",
+        "model_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside Muggup, height copied from there. Body from the client models other quest pick-ups use.",
+        "scale": "(R) quest pick-up: a client goal line names it and no capture places it; beside Muggup, height copied from there. Body from the client models other quest pick-ups use.",
+        "composite_effect_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside Muggup, height copied from there. Body from the client models other quest pick-ups use.",
+        "interact_range": "(R) quest pick-up: a client goal line names it and no capture places it; beside Muggup, height copied from there. Body from the client models other quest pick-ups use.",
+        "cursor_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside Muggup, height copied from there. Body from the client models other quest pick-ups use.",
+        "placement_y_offset": "(R) quest pick-up: a client goal line names it and no capture places it; beside Muggup, height copied from there. Body from the client models other quest pick-ups use.",
+        "drop_table": "(R) quest pick-up: a client goal line names it and no capture places it; beside Muggup, height copied from there. Body from the client models other quest pick-ups use."
+      },
+      "name_id": 394789
+    },
+    {
+      "key": "quest-supplies-q3070036",
+      "name": "Supplies",
+      "model_id": 84,
+      "scale": 1.0,
+      "composite_effect_id": 5386,
+      "interact_range": 12,
+      "cursor_id": 17,
+      "placement_y_offset": 0.0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use.",
+        "name": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use.",
+        "model_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use.",
+        "scale": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use.",
+        "composite_effect_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use.",
+        "interact_range": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use.",
+        "cursor_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use.",
+        "placement_y_offset": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use.",
+        "drop_table": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use."
+      },
+      "name_id": 413180
+    },
+    {
+      "key": "quest-treasure-chest-q3070046",
+      "name": "Treasure Chest",
+      "model_id": 151,
+      "scale": 1.0,
+      "composite_effect_id": 5386,
+      "interact_range": 12,
+      "cursor_id": 17,
+      "placement_y_offset": 0.0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) quest pick-up: a client goal line names it and no capture places it; four metres west of Matron Murgla, height copied from there. Body from the client models other quest pick-ups use.",
+        "name": "(R) quest pick-up: a client goal line names it and no capture places it; four metres west of Matron Murgla, height copied from there. Body from the client models other quest pick-ups use.",
+        "model_id": "(R) quest pick-up: a client goal line names it and no capture places it; four metres west of Matron Murgla, height copied from there. Body from the client models other quest pick-ups use.",
+        "scale": "(R) quest pick-up: a client goal line names it and no capture places it; four metres west of Matron Murgla, height copied from there. Body from the client models other quest pick-ups use.",
+        "composite_effect_id": "(R) quest pick-up: a client goal line names it and no capture places it; four metres west of Matron Murgla, height copied from there. Body from the client models other quest pick-ups use.",
+        "interact_range": "(R) quest pick-up: a client goal line names it and no capture places it; four metres west of Matron Murgla, height copied from there. Body from the client models other quest pick-ups use.",
+        "cursor_id": "(R) quest pick-up: a client goal line names it and no capture places it; four metres west of Matron Murgla, height copied from there. Body from the client models other quest pick-ups use.",
+        "placement_y_offset": "(R) quest pick-up: a client goal line names it and no capture places it; four metres west of Matron Murgla, height copied from there. Body from the client models other quest pick-ups use.",
+        "drop_table": "(R) quest pick-up: a client goal line names it and no capture places it; four metres west of Matron Murgla, height copied from there. Body from the client models other quest pick-ups use."
+      },
+      "name_id": 5091
+    },
+    {
+      "key": "quest-scrap-metal-q3060022",
+      "name": "Scrap Metal",
+      "model_id": 1628,
+      "scale": 1.0,
+      "composite_effect_id": 5386,
+      "interact_range": 12,
+      "cursor_id": 17,
+      "placement_y_offset": 0.0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Pit Boss Buck, height copied from there. Body from the client models other quest pick-ups use.",
+        "name": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Pit Boss Buck, height copied from there. Body from the client models other quest pick-ups use.",
+        "model_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Pit Boss Buck, height copied from there. Body from the client models other quest pick-ups use.",
+        "scale": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Pit Boss Buck, height copied from there. Body from the client models other quest pick-ups use.",
+        "composite_effect_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Pit Boss Buck, height copied from there. Body from the client models other quest pick-ups use.",
+        "interact_range": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Pit Boss Buck, height copied from there. Body from the client models other quest pick-ups use.",
+        "cursor_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Pit Boss Buck, height copied from there. Body from the client models other quest pick-ups use.",
+        "placement_y_offset": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Pit Boss Buck, height copied from there. Body from the client models other quest pick-ups use.",
+        "drop_table": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Pit Boss Buck, height copied from there. Body from the client models other quest pick-ups use."
+      },
+      "name_id": 400816
+    },
+    {
+      "key": "quest-ammi-lily-q3000030",
+      "name": "Ammi Lily",
+      "model_id": 928,
+      "scale": 1.0,
+      "composite_effect_id": 5386,
+      "interact_range": 12,
+      "cursor_id": 17,
+      "placement_y_offset": 0.0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "name": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "model_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "scale": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "composite_effect_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "interact_range": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "cursor_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "placement_y_offset": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "drop_table": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use."
+      },
+      "name_id": 91053
+    },
+    {
+      "key": "quest-water-bucket-q3000054",
+      "name": "Bucket of Water",
+      "model_id": 521,
+      "scale": 1.0,
+      "composite_effect_id": 5386,
+      "interact_range": 12,
+      "cursor_id": 17,
+      "placement_y_offset": 0.0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) quest pick-up: a client goal line names it and no capture places it; 389993 'Next to Guard Reli is a pail of water', height copied from there. Body from the client models other quest pick-ups use.",
+        "name": "(R) quest pick-up: a client goal line names it and no capture places it; 389993 'Next to Guard Reli is a pail of water', height copied from there. Body from the client models other quest pick-ups use.",
+        "model_id": "(R) quest pick-up: a client goal line names it and no capture places it; 389993 'Next to Guard Reli is a pail of water', height copied from there. Body from the client models other quest pick-ups use.",
+        "scale": "(R) quest pick-up: a client goal line names it and no capture places it; 389993 'Next to Guard Reli is a pail of water', height copied from there. Body from the client models other quest pick-ups use.",
+        "composite_effect_id": "(R) quest pick-up: a client goal line names it and no capture places it; 389993 'Next to Guard Reli is a pail of water', height copied from there. Body from the client models other quest pick-ups use.",
+        "interact_range": "(R) quest pick-up: a client goal line names it and no capture places it; 389993 'Next to Guard Reli is a pail of water', height copied from there. Body from the client models other quest pick-ups use.",
+        "cursor_id": "(R) quest pick-up: a client goal line names it and no capture places it; 389993 'Next to Guard Reli is a pail of water', height copied from there. Body from the client models other quest pick-ups use.",
+        "placement_y_offset": "(R) quest pick-up: a client goal line names it and no capture places it; 389993 'Next to Guard Reli is a pail of water', height copied from there. Body from the client models other quest pick-ups use.",
+        "drop_table": "(R) quest pick-up: a client goal line names it and no capture places it; 389993 'Next to Guard Reli is a pail of water', height copied from there. Body from the client models other quest pick-ups use."
+      },
+      "name_id": 390055
+    },
+    {
+      "key": "quest-potted-mushroom-q3000054",
+      "name": "Potted Mushroom",
+      "model_id": 249,
+      "scale": 1.0,
+      "composite_effect_id": 5386,
+      "interact_range": 12,
+      "cursor_id": 17,
+      "placement_y_offset": 0.0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "name": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "model_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "scale": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "composite_effect_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "interact_range": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "cursor_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "placement_y_offset": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "drop_table": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use."
+      },
+      "name_id": 389965
     }
   ],
   "pools": [
@@ -12458,6 +12698,156 @@
         "zone_definition_id": "sg_bixie_hive, fight 13003, entry credit 12370.",
         "max_active_nodes": "(R) fr_quest_Medic_Operation_Revival_a4a326bb.html:11-19 says 0/10. Site count and mix are not shown in a single recording.",
         "respawn_seconds": "(R) Active journal retains each rescue across visits."
+      }
+    },
+    {
+      "key": "quest-tournament-trophy-q3140022",
+      "zone_definition_id": 1,
+      "node_type": "quest-tournament-trophy-q3140022",
+      "max_active_nodes": 1,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Cheetahs goalie and left wing, height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Cheetahs goalie and left wing, height copied from there. Body from the client models other quest pick-ups use.",
+        "node_type": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Cheetahs goalie and left wing, height copied from there. Body from the client models other quest pick-ups use.",
+        "max_active_nodes": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Cheetahs goalie and left wing, height copied from there. Body from the client models other quest pick-ups use.",
+        "respawn_seconds": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Cheetahs goalie and left wing, height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "key": "quest-fishing-pole-q3070008",
+      "zone_definition_id": 1,
+      "node_type": "quest-fishing-pole-q3070008",
+      "max_active_nodes": 1,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) quest pick-up: a client goal line names it and no capture places it; by Reed Stillwater's boat, height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; by Reed Stillwater's boat, height copied from there. Body from the client models other quest pick-ups use.",
+        "node_type": "(R) quest pick-up: a client goal line names it and no capture places it; by Reed Stillwater's boat, height copied from there. Body from the client models other quest pick-ups use.",
+        "max_active_nodes": "(R) quest pick-up: a client goal line names it and no capture places it; by Reed Stillwater's boat, height copied from there. Body from the client models other quest pick-ups use.",
+        "respawn_seconds": "(R) quest pick-up: a client goal line names it and no capture places it; by Reed Stillwater's boat, height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "key": "quest-tackle-box-q3070008",
+      "zone_definition_id": 1,
+      "node_type": "quest-tackle-box-q3070008",
+      "max_active_nodes": 1,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) quest pick-up: a client goal line names it and no capture places it; by the drawn message board, height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; by the drawn message board, height copied from there. Body from the client models other quest pick-ups use.",
+        "node_type": "(R) quest pick-up: a client goal line names it and no capture places it; by the drawn message board, height copied from there. Body from the client models other quest pick-ups use.",
+        "max_active_nodes": "(R) quest pick-up: a client goal line names it and no capture places it; by the drawn message board, height copied from there. Body from the client models other quest pick-ups use.",
+        "respawn_seconds": "(R) quest pick-up: a client goal line names it and no capture places it; by the drawn message board, height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "key": "quest-bait-q3070008",
+      "zone_definition_id": 1,
+      "node_type": "quest-bait-q3070008",
+      "max_active_nodes": 1,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) quest pick-up: a client goal line names it and no capture places it; beside Muggup, height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside Muggup, height copied from there. Body from the client models other quest pick-ups use.",
+        "node_type": "(R) quest pick-up: a client goal line names it and no capture places it; beside Muggup, height copied from there. Body from the client models other quest pick-ups use.",
+        "max_active_nodes": "(R) quest pick-up: a client goal line names it and no capture places it; beside Muggup, height copied from there. Body from the client models other quest pick-ups use.",
+        "respawn_seconds": "(R) quest pick-up: a client goal line names it and no capture places it; beside Muggup, height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "key": "quest-supplies-q3070036",
+      "zone_definition_id": 1,
+      "node_type": "quest-supplies-q3070036",
+      "max_active_nodes": 3,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use.",
+        "node_type": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use.",
+        "max_active_nodes": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use.",
+        "respawn_seconds": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "key": "quest-treasure-chest-q3070046",
+      "zone_definition_id": 1,
+      "node_type": "quest-treasure-chest-q3070046",
+      "max_active_nodes": 1,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) quest pick-up: a client goal line names it and no capture places it; four metres west of Matron Murgla, height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; four metres west of Matron Murgla, height copied from there. Body from the client models other quest pick-ups use.",
+        "node_type": "(R) quest pick-up: a client goal line names it and no capture places it; four metres west of Matron Murgla, height copied from there. Body from the client models other quest pick-ups use.",
+        "max_active_nodes": "(R) quest pick-up: a client goal line names it and no capture places it; four metres west of Matron Murgla, height copied from there. Body from the client models other quest pick-ups use.",
+        "respawn_seconds": "(R) quest pick-up: a client goal line names it and no capture places it; four metres west of Matron Murgla, height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "key": "quest-scrap-metal-q3060022",
+      "zone_definition_id": 1,
+      "node_type": "quest-scrap-metal-q3060022",
+      "max_active_nodes": 1,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Pit Boss Buck, height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Pit Boss Buck, height copied from there. Body from the client models other quest pick-ups use.",
+        "node_type": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Pit Boss Buck, height copied from there. Body from the client models other quest pick-ups use.",
+        "max_active_nodes": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Pit Boss Buck, height copied from there. Body from the client models other quest pick-ups use.",
+        "respawn_seconds": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Pit Boss Buck, height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "key": "quest-ammi-lily-q3000030",
+      "zone_definition_id": 1,
+      "node_type": "quest-ammi-lily-q3000030",
+      "max_active_nodes": 5,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "node_type": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "max_active_nodes": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "respawn_seconds": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "key": "quest-water-bucket-q3000054",
+      "zone_definition_id": 1,
+      "node_type": "quest-water-bucket-q3000054",
+      "max_active_nodes": 1,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) quest pick-up: a client goal line names it and no capture places it; 389993 'Next to Guard Reli is a pail of water', height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; 389993 'Next to Guard Reli is a pail of water', height copied from there. Body from the client models other quest pick-ups use.",
+        "node_type": "(R) quest pick-up: a client goal line names it and no capture places it; 389993 'Next to Guard Reli is a pail of water', height copied from there. Body from the client models other quest pick-ups use.",
+        "max_active_nodes": "(R) quest pick-up: a client goal line names it and no capture places it; 389993 'Next to Guard Reli is a pail of water', height copied from there. Body from the client models other quest pick-ups use.",
+        "respawn_seconds": "(R) quest pick-up: a client goal line names it and no capture places it; 389993 'Next to Guard Reli is a pail of water', height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "key": "quest-potted-mushroom-q3000054",
+      "zone_definition_id": 1,
+      "node_type": "quest-potted-mushroom-q3000054",
+      "max_active_nodes": 4,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "node_type": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "max_active_nodes": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "respawn_seconds": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use."
       }
     }
   ],
@@ -30732,6 +31122,367 @@
         "name": "Injured Elite",
         "name_id": 17053,
         "model_id": 218
+      }
+    },
+    {
+      "id": 100874,
+      "pool_key": "quest-tournament-trophy-q3140022",
+      "zone_definition_id": 1,
+      "position": [
+        -1348.6,
+        -36.3,
+        -590.5
+      ],
+      "heading": 0.0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "id": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Cheetahs goalie and left wing, height copied from there. Body from the client models other quest pick-ups use.",
+        "pool_key": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Cheetahs goalie and left wing, height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Cheetahs goalie and left wing, height copied from there. Body from the client models other quest pick-ups use.",
+        "position": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Cheetahs goalie and left wing, height copied from there. Body from the client models other quest pick-ups use.",
+        "heading": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Cheetahs goalie and left wing, height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "id": 100875,
+      "pool_key": "quest-fishing-pole-q3070008",
+      "zone_definition_id": 1,
+      "position": [
+        -1318.5,
+        -65.6,
+        900.2
+      ],
+      "heading": 0.0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "id": "(R) quest pick-up: a client goal line names it and no capture places it; by Reed Stillwater's boat, height copied from there. Body from the client models other quest pick-ups use.",
+        "pool_key": "(R) quest pick-up: a client goal line names it and no capture places it; by Reed Stillwater's boat, height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; by Reed Stillwater's boat, height copied from there. Body from the client models other quest pick-ups use.",
+        "position": "(R) quest pick-up: a client goal line names it and no capture places it; by Reed Stillwater's boat, height copied from there. Body from the client models other quest pick-ups use.",
+        "heading": "(R) quest pick-up: a client goal line names it and no capture places it; by Reed Stillwater's boat, height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "id": 100876,
+      "pool_key": "quest-tackle-box-q3070008",
+      "zone_definition_id": 1,
+      "position": [
+        -1314.6,
+        -65.1,
+        894.0
+      ],
+      "heading": 0.0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "id": "(R) quest pick-up: a client goal line names it and no capture places it; by the drawn message board, height copied from there. Body from the client models other quest pick-ups use.",
+        "pool_key": "(R) quest pick-up: a client goal line names it and no capture places it; by the drawn message board, height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; by the drawn message board, height copied from there. Body from the client models other quest pick-ups use.",
+        "position": "(R) quest pick-up: a client goal line names it and no capture places it; by the drawn message board, height copied from there. Body from the client models other quest pick-ups use.",
+        "heading": "(R) quest pick-up: a client goal line names it and no capture places it; by the drawn message board, height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "id": 100877,
+      "pool_key": "quest-bait-q3070008",
+      "zone_definition_id": 1,
+      "position": [
+        -1313.6,
+        -64.75,
+        909.2
+      ],
+      "heading": 0.0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "id": "(R) quest pick-up: a client goal line names it and no capture places it; beside Muggup, height copied from there. Body from the client models other quest pick-ups use.",
+        "pool_key": "(R) quest pick-up: a client goal line names it and no capture places it; beside Muggup, height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside Muggup, height copied from there. Body from the client models other quest pick-ups use.",
+        "position": "(R) quest pick-up: a client goal line names it and no capture places it; beside Muggup, height copied from there. Body from the client models other quest pick-ups use.",
+        "heading": "(R) quest pick-up: a client goal line names it and no capture places it; beside Muggup, height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "id": 100878,
+      "pool_key": "quest-supplies-q3070036",
+      "zone_definition_id": 1,
+      "position": [
+        304.0,
+        24.4,
+        336.6
+      ],
+      "heading": 0.0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use.",
+        "pool_key": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use.",
+        "position": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use.",
+        "heading": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "id": 100879,
+      "pool_key": "quest-supplies-q3070036",
+      "zone_definition_id": 1,
+      "position": [
+        302.8,
+        25.5,
+        347.3
+      ],
+      "heading": 0.0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use.",
+        "pool_key": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use.",
+        "position": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use.",
+        "heading": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "id": 100880,
+      "pool_key": "quest-supplies-q3070036",
+      "zone_definition_id": 1,
+      "position": [
+        325.5,
+        28.7,
+        344.4
+      ],
+      "heading": 0.0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use.",
+        "pool_key": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use.",
+        "position": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use.",
+        "heading": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn Snowhill road-side actors 100000033722, 100000033720 and 100000033752, height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "id": 100881,
+      "pool_key": "quest-treasure-chest-q3070046",
+      "zone_definition_id": 1,
+      "position": [
+        -1276.8,
+        -34.2,
+        -818.3
+      ],
+      "heading": 0.0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "id": "(R) quest pick-up: a client goal line names it and no capture places it; four metres west of Matron Murgla, height copied from there. Body from the client models other quest pick-ups use.",
+        "pool_key": "(R) quest pick-up: a client goal line names it and no capture places it; four metres west of Matron Murgla, height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; four metres west of Matron Murgla, height copied from there. Body from the client models other quest pick-ups use.",
+        "position": "(R) quest pick-up: a client goal line names it and no capture places it; four metres west of Matron Murgla, height copied from there. Body from the client models other quest pick-ups use.",
+        "heading": "(R) quest pick-up: a client goal line names it and no capture places it; four metres west of Matron Murgla, height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "id": 100882,
+      "pool_key": "quest-scrap-metal-q3060022",
+      "zone_definition_id": 1,
+      "position": [
+        -261.3,
+        0.2,
+        -21.9
+      ],
+      "heading": 0.0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "id": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Pit Boss Buck, height copied from there. Body from the client models other quest pick-ups use.",
+        "pool_key": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Pit Boss Buck, height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Pit Boss Buck, height copied from there. Body from the client models other quest pick-ups use.",
+        "position": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Pit Boss Buck, height copied from there. Body from the client models other quest pick-ups use.",
+        "heading": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Pit Boss Buck, height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "id": 100883,
+      "pool_key": "quest-ammi-lily-q3000030",
+      "zone_definition_id": 1,
+      "position": [
+        -1321.6,
+        -36.35,
+        433.5
+      ],
+      "heading": 0.0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "pool_key": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "position": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "heading": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "id": 100884,
+      "pool_key": "quest-ammi-lily-q3000030",
+      "zone_definition_id": 1,
+      "position": [
+        -1341.7,
+        -38.0,
+        372.0
+      ],
+      "heading": 0.0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "pool_key": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "position": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "heading": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "id": 100885,
+      "pool_key": "quest-ammi-lily-q3000030",
+      "zone_definition_id": 1,
+      "position": [
+        -1491.6,
+        -35.1,
+        406.4
+      ],
+      "heading": 0.0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "pool_key": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "position": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "heading": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "id": 100886,
+      "pool_key": "quest-ammi-lily-q3000030",
+      "zone_definition_id": 1,
+      "position": [
+        -1492.8,
+        -35.0,
+        396.2
+      ],
+      "heading": 0.0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "pool_key": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "position": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "heading": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "id": 100887,
+      "pool_key": "quest-ammi-lily-q3000030",
+      "zone_definition_id": 1,
+      "position": [
+        -1411.2,
+        -31.4,
+        341.2
+      ],
+      "heading": 0.0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "pool_key": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "position": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "heading": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "id": 100888,
+      "pool_key": "quest-water-bucket-q3000054",
+      "zone_definition_id": 1,
+      "position": [
+        39.2,
+        -31.4,
+        2800.4
+      ],
+      "heading": 0.0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "id": "(R) quest pick-up: a client goal line names it and no capture places it; 389993 'Next to Guard Reli is a pail of water', height copied from there. Body from the client models other quest pick-ups use.",
+        "pool_key": "(R) quest pick-up: a client goal line names it and no capture places it; 389993 'Next to Guard Reli is a pail of water', height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; 389993 'Next to Guard Reli is a pail of water', height copied from there. Body from the client models other quest pick-ups use.",
+        "position": "(R) quest pick-up: a client goal line names it and no capture places it; 389993 'Next to Guard Reli is a pail of water', height copied from there. Body from the client models other quest pick-ups use.",
+        "heading": "(R) quest pick-up: a client goal line names it and no capture places it; 389993 'Next to Guard Reli is a pail of water', height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "id": 100889,
+      "pool_key": "quest-potted-mushroom-q3000054",
+      "zone_definition_id": 1,
+      "position": [
+        37.7,
+        -31.6,
+        2806.6
+      ],
+      "heading": 0.0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "id": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "pool_key": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "position": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "heading": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "id": 100890,
+      "pool_key": "quest-potted-mushroom-q3000054",
+      "zone_definition_id": 1,
+      "position": [
+        45.2,
+        -31.2,
+        2812.2
+      ],
+      "heading": 0.0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "id": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "pool_key": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "position": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "heading": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "id": 100891,
+      "pool_key": "quest-potted-mushroom-q3000054",
+      "zone_definition_id": 1,
+      "position": [
+        51.1,
+        -31.2,
+        2793.6
+      ],
+      "heading": 0.0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "id": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "pool_key": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "position": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "heading": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "id": 100892,
+      "pool_key": "quest-potted-mushroom-q3000054",
+      "zone_definition_id": 1,
+      "position": [
+        57.2,
+        -30.3,
+        2797.2
+      ],
+      "heading": 0.0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "id": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "pool_key": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "position": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
+        "heading": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use."
       }
     }
   ]

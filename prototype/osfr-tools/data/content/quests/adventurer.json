@@ -2970,10 +2970,52 @@
       "prerequisite_quest_ids": [
         3000029
       ],
-      "objectives": [],
+      "objectives": [
+        {
+          "kind": "collect_node",
+          "id": 1,
+          "text_string_id": 90670,
+          "node_type": "quest-ammi-lily-q3000030",
+          "quantity": 5,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 90670: this quest's goal line in the client's string table."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) 90669 'from the countryside around Sanctuary'; five lilies, count and spots not recovered"
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 90672,
+          "npc_id": 9000000073,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 90672: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 90636,
+          "npc_id": 9000000330,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 90661 is Geoffrey's thanks; 90636 is his return line in every live quest of this chapter."
+            }
+          ]
+        }
+      ],
       "rewards": [
         {
-          "coins": 0,
+          "coins": 5,
           "items": [],
           "job_xp": {
             "1": 225
@@ -2982,6 +3024,10 @@
             {
               "kind": "wiki",
               "evidence": "L926: job XP 225 = the fanbyte wiki star reward (lab/kg/dossiers/jobs/adventurer.json, record 3000030)"
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
             }
           ]
         }
@@ -3022,12 +3068,16 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) intro/description/end-text ids from the client locale block around the title (T-1/T+1/T+2), filled by scripts/quest_text_backfill.py where unambiguous"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
       "description_string_id": 90660,
       "intro_text_string_id": 90658,
       "end_text_string_id": 90661,
-      "enabled": false
+      "enabled": true
     },
     {
       "id": 3000031,
@@ -3036,10 +3086,83 @@
       "prerequisite_quest_ids": [
         3000030
       ],
-      "objectives": [],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 90690,
+          "npc_id": 9000000097,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 90690: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 90692,
+          "npc_id": 9500005992,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 90692: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 90694,
+          "npc_id": 9500005993,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 90694: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 4,
+          "text_string_id": 90696,
+          "npc_id": 9500005994,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 90696: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 5,
+          "text_string_id": 90698,
+          "npc_id": 9500000491,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 90698: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 6,
+          "text_string_id": 90636,
+          "npc_id": 9000000330,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 90686 is Geoffrey's thanks; 90636 is his return line in every live quest of this chapter."
+            }
+          ]
+        }
+      ],
       "rewards": [
         {
-          "coins": 0,
+          "coins": 5,
           "items": [],
           "job_xp": {
             "1": 225
@@ -3048,6 +3171,10 @@
             {
               "kind": "wiki",
               "evidence": "L926: job XP 225 = the fanbyte wiki star reward (lab/kg/dossiers/jobs/adventurer.json, record 3000031)"
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
             }
           ]
         }
@@ -3092,12 +3219,16 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) intro/description/end-text ids from the client locale block around the title (T-1/T+1/T+2), filled by scripts/quest_text_backfill.py where unambiguous"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
       "description_string_id": 90685,
       "intro_text_string_id": 90683,
       "end_text_string_id": 90686,
-      "enabled": false
+      "enabled": true
     },
     {
       "id": 3000032,
@@ -4874,10 +5005,35 @@
       "prerequisite_quest_ids": [
         3000045
       ],
-      "objectives": [],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 90928,
+          "npc_id": 9000000268,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 90928: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 90930,
+          "npc_id": 9000000067,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 90930: this quest's goal line in the client's string table."
+            }
+          ]
+        }
+      ],
       "rewards": [
         {
-          "coins": 0,
+          "coins": 5,
           "items": [],
           "job_xp": {
             "1": 225
@@ -4886,6 +5042,10 @@
             {
               "kind": "wiki",
               "evidence": "L926: job XP 225 = the fanbyte wiki star reward (lab/kg/dossiers/jobs/adventurer.json, record 3000046)"
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
             }
           ]
         }
@@ -4926,12 +5086,16 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) intro/description/end-text ids from the client locale block around the title (T-1/T+1/T+2), filled by scripts/quest_text_backfill.py where unambiguous"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
       "description_string_id": 90923,
       "intro_text_string_id": 90921,
       "end_text_string_id": 90924,
-      "enabled": false
+      "enabled": true
     },
     {
       "id": 3000047,
@@ -4940,10 +5104,23 @@
       "prerequisite_quest_ids": [
         3000046
       ],
-      "objectives": [],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 90941,
+          "npc_id": 9500000047,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 90941: this quest's goal line in the client's string table."
+            }
+          ]
+        }
+      ],
       "rewards": [
         {
-          "coins": 0,
+          "coins": 5,
           "items": [],
           "job_xp": {
             "1": 225
@@ -4952,6 +5129,10 @@
             {
               "kind": "wiki",
               "evidence": "L926: job XP 225 = the fanbyte wiki star reward (lab/kg/dossiers/jobs/adventurer.json, record 3000047)"
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
             }
           ]
         }
@@ -4992,12 +5173,16 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) intro/description/end-text ids from the client locale block around the title (T-1/T+1/T+2), filled by scripts/quest_text_backfill.py where unambiguous"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
       "description_string_id": 90934,
       "intro_text_string_id": 90932,
       "end_text_string_id": 90935,
-      "enabled": false
+      "enabled": true
     },
     {
       "id": 3000048,
@@ -5317,10 +5502,35 @@
     {
       "id": 3000052,
       "title_string_id": 391247,
-      "giver_npc_id": 9000000445,
+      "giver_npc_id": 9500005991,
       "prerequisite_quest_ids": [],
-      "objectives": [],
-      "rewards": [],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 391252,
+          "npc_id": 9000000387,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 391252: this quest's goal line in the client's string table."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -5357,12 +5567,16 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) intro/description/end-text ids from the client locale block around the title (T-1/T+1/T+2), filled by scripts/quest_text_backfill.py where unambiguous"
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 391248 'Trusty forgot to stop by the Post Office. Now he's stuck on duty'."
         }
       ],
       "description_string_id": 391248,
       "intro_text_string_id": 391246,
       "end_text_string_id": 391249,
-      "enabled": false
+      "enabled": true
     },
     {
       "id": 3000053,
@@ -5473,9 +5687,66 @@
       "title_string_id": 389986,
       "intro_text_string_id": 390058,
       "giver_npc_id": 9500000143,
-      "prerequisite_quest_ids": [],
-      "objectives": [],
-      "rewards": [],
+      "prerequisite_quest_ids": [
+        3000046
+      ],
+      "objectives": [
+        {
+          "kind": "collect_node",
+          "id": 1,
+          "text_string_id": 389992,
+          "node_type": "quest-water-bucket-q3000054",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 389992: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 2,
+          "text_string_id": 389988,
+          "node_type": "quest-potted-mushroom-q3000054",
+          "quantity": 4,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 389988: this quest's goal line in the client's string table."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) four pots around Briarheart, count and spots not recovered; the original's time limit is not modelled"
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 390045,
+          "npc_id": 9500000143,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 390045: this quest's goal line in the client's string table."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -5520,10 +5791,14 @@
         {
           "kind": "client",
           "evidence": "49/1 offer line (ShowQuestStartScreen 0x00a94be0 formats it as QuestNpcIntroTextMessage; 0 shows the client's default 'Can you help me?' 8125): the quest table matched the wiki offer line to client id 390058 (lab/reports/locale-id-to-text.json)."
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
       "description_string_id": 389987,
-      "enabled": false
+      "enabled": true
     },
     {
       "id": 3000055,

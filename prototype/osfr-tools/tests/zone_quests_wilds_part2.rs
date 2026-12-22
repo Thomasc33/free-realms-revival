@@ -19,20 +19,17 @@
 
 #[path = "support/npc_quest_chain.rs"]
 mod npc_quest_chain;
-#[path = "support/placement.rs"]
-mod placement;
 #[path = "support/quest_records.rs"]
 mod quest_records;
 
 use npc_quest_chain::{
-    assert_no_offer, assert_packet_changes_nothing, coins, content_dir, counts,
+    assert_no_offer, assert_packet_changes_nothing, coins, counts,
     objective_activated, objective_complete, pending_turnin, quest_end_reply, quest_reply,
     quest_status, realm_level, saved, seed_active_profile, seed_quest, talk,
     zone_player_with_quests, Fixture, ZoneQuest, ZoneQuests, ADVENTURER, CHARACTER,
 };
-use osfr_tools::{gameplay::Gameplay, quest_engine::QuestStatus, world::NpcVisibility};
+use osfr_tools::{gameplay::Gameplay, quest_engine::QuestStatus};
 use quest_records::shipped_quest;
-use std::collections::BTreeSet;
 
 const CHEF: i32 = 45;
 const WIZARD: i32 = 12;
@@ -294,43 +291,23 @@ fn natali_before_the_offer_the_wrong_job_and_a_missing_prerequisite_change_nothi
     }
 }
 
-/// Wilds part 2 rows that stay disabled, each with the blockers this suite can check. The rest
-/// of the 33 rows need a mechanic or a fact the server lacks (see `notes/Autopilot/T667.md`).
+/// Wilds part 2 rows that were off when this suite was written (`notes/Autopilot/T667.md`) and
+/// are wired now.
 #[test]
-fn the_other_wilds_rows_stay_off_with_a_blocker() {
-    /// Quests that named an unresolved Coach Eddie slot until T898 pointed them at his drawn row
-    /// (9000000053); they stay off because no objectives are wired. Their siblings 3140006,
-    /// 3140010 and 3140011 got objectives and went live in d7b0b831 ("55 more quests",
-    /// 2026-11-09).
-    const NO_OBJECTIVES: [u32; 2] = [3_140_023, 3_140_026];
+fn the_wilds_rows_wired_since_part_two_are_live_behind_live_quests() {
     /// Combat quests wave 2 wired the Wizard line from Lightning Bolt! (3160006, behind the live
     /// Sticky Spell Book 3160005) through Student Profits (3160009); each waited on the one before.
-    const WIRED: [u32; 4] = [3_160_006, 3_160_007, 3_160_008, 3_160_009];
-    let root = content_dir();
-    let visibility = NpcVisibility::load(&root).unwrap();
-    let drawn: BTreeSet<u64> = placement::drawn_npcs(&visibility)
-        .into_iter()
-        .filter_map(|npc| npc.content_key)
-        .collect();
-    let off = |id: u32| {
-        let quest = shipped_quest(id);
-        assert!(!quest.enabled, "quest {id} is enabled, not blocked");
-        quest
-    };
-    for id in NO_OBJECTIVES {
-        let quest = off(id);
-        let giver = quest.giver_npc_id;
-        assert!(drawn.contains(&giver), "{id}: giver {giver} is not drawn");
-        assert!(
-            quest.objectives.is_empty(),
-            "{id} grew objectives; re-check it"
-        );
-    }
+    /// Coach Eddie's level quests 3140023 and 3140026 and J. P. Screecher's scrap (3060022)
+    /// followed with the rest of their lines (`closed_quest_lines`).
+    const WIRED: [u32; 8] = [
+        3_160_006, 3_160_007, 3_160_008, 3_160_009, 3_160_012, 3_140_023, 3_140_026,
+        3_060_022,
+    ];
     for id in WIRED {
         let quest = shipped_quest(id);
         assert!(
             quest.enabled && !quest.objectives.is_empty(),
-            "{id} went live in combat quests wave 2"
+            "{id} is wired and live"
         );
         let live = quest
             .prerequisite_quest_ids
@@ -342,11 +319,4 @@ fn the_other_wilds_rows_stay_off_with_a_blocker() {
     // behind the live Supply Recovery; the Medic suites cover it.
     let mission = shipped_quest(3_090_010);
     assert!(mission.enabled && !mission.objectives.is_empty());
-    // The rest of the list: still stubs nobody has wired.
-    for id in [3_060_022, 3_160_012] {
-        assert!(
-            off(id).objectives.is_empty(),
-            "{id} grew objectives; re-check it"
-        );
-    }
 }
