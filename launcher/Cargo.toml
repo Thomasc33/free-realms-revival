@@ -27,6 +27,11 @@ zeroize = "1.8"
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_JobObjects", "Win32_System_SystemServices", "Win32_System_Threading"] }
 
+# glutin 0.32.3 as published, plus a second try in Wine, in src/api/wgl/context.rs: without it no window opens
+# in Wine on macOS. Remove when upstream asks for a forward-compatible context itself.
+[patch.crates-io]
+glutin = { path = "vendor/glutin" }
+
 [profile.release]
 opt-level = "s"
 lto = "thin"

@@ -13,6 +13,11 @@ Windows GUI builds (W86b, 2026-10-16).
 | serde | 1.0.229 | MIT OR Apache-2.0 | Reuse the existing controller layout schema |
 | serde_json | 1.0.151 | MIT OR Apache-2.0 | Read existing `scripts/launcher/gamepad.json` |
 
+`vendor/glutin` is glutin 0.32.3 (Apache-2.0) as published on crates.io, used through `[patch.crates-io]`, with
+one addition in `src/api/wgl/context.rs`: when the OpenGL 3.3 core context that eframe asks for is refused, and the
+launcher runs in Wine, it takes a plain context instead. Wine on macOS always refuses the first one, and eframe has
+no setting for it. In Windows the code path is the same as before.
+
 eframe/gilrs/image metadata: [eframe](https://docs.rs/crate/eframe/0.33.3),
 [gilrs](https://docs.rs/crate/gilrs/0.11.0),
 [image](https://docs.rs/crate/image/0.25.9).
