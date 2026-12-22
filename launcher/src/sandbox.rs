@@ -258,7 +258,14 @@ fn token() -> Result<OwnedHandle> {
         let user = (*user.as_ptr().cast::<TOKEN_USER>()).User.Sid;
 
         // Everyone and Users: Windows' own files and the graphics driver grant no narrower group.
-        let sids = [sid(GAME_SID)?, sid("S-1-1-0")?, sid("S-1-5-32-545")?];
+        // Interactive: Windows' audio service lets nobody else open DirectSound, and the game is
+        // silent without it (waveOut alone would do with S-1-5-12). Personal files do not grant it.
+        let sids = [
+            sid(GAME_SID)?,
+            sid("S-1-1-0")?,
+            sid("S-1-5-32-545")?,
+            sid("S-1-5-4")?,
+        ];
         let allowed: Vec<_> = sids
             .iter()
             .map(|sid| sid.0)
@@ -362,6 +369,40 @@ fn job() -> Result<OwnedHandle> {
         }
         Ok(job)
     }
+}
+
+/// End `child` (a local server) with this launcher, however the launcher ends. A crashed launcher
+/// otherwise leaves its servers running, and the next Play stops at their log files and ports.
+pub(crate) fn end_with_launcher(child: &std::process::Child) -> Result<()> {
+    // Never closed by us: Windows closes it with the launcher, and that ends what is in it.
+    static JOB: std::sync::OnceLock<OwnedHandle> = std::sync::OnceLock::new();
+    // SAFETY: a fixed-size structure of the documented class and live handles.
+    unsafe {
+        if JOB.get().is_none() {
+            let job = CreateJobObjectW(null(), null());
+            if job.is_null() {
+                return Err(os_error("job"));
+            }
+            let job = OwnedHandle::from_raw_handle(job);
+            let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+            limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            if SetInformationJobObject(
+                job.as_raw_handle(),
+                JobObjectExtendedLimitInformation,
+                (&raw const limits).cast(),
+                size_of_val(&limits) as u32,
+            ) == 0
+            {
+                return Err(os_error("job limits"));
+            }
+            let _ = JOB.set(job);
+        }
+        let job = JOB.get().ok_or("job")?;
+        if AssignProcessToJobObject(job.as_raw_handle(), child.as_raw_handle()) == 0 {
+            return Err(os_error("join job"));
+        }
+    }
+    Ok(())
 }
 
 /// Only what Windows and the graphics driver need, with every personal folder pointing at `home`.
@@ -640,6 +681,52 @@ mod tests {
         drop(job);
         assert!(ended(5000));
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// Run twice: the first run starts a second copy of itself, which ties a child to its own life
+    /// and is then ended the hard way.
+    #[test]
+    fn a_killed_launcher_takes_its_servers_along() {
+        use std::process::{Command, Stdio};
+        const ROLE: &str = "OSFR_TEST_LAUNCHER_PID_FILE";
+        let ping = || {
+            let mut command = Command::new("ping");
+            command.args(["-n", "60", "127.0.0.1"]).stdout(Stdio::null());
+            command
+        };
+        if let Some(file) = std::env::var_os(ROLE) {
+            let child = ping().spawn().unwrap();
+            end_with_launcher(&child).unwrap();
+            fs::write(file, child.id().to_string()).unwrap();
+            std::thread::sleep(std::time::Duration::from_secs(60));
+            return;
+        }
+        let file = std::env::temp_dir().join(format!("osfr-leash-{}", std::process::id()));
+        let _ = fs::remove_file(&file);
+        let mut launcher = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "sandbox::tests::a_killed_launcher_takes_its_servers_along"])
+            .env(ROLE, &file)
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let id: u32 = (0..200)
+            .find_map(|_| {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                fs::read_to_string(&file).ok()?.parse().ok()
+            })
+            .unwrap();
+        // SAFETY: a handle owned at once; waits on a live handle.
+        let server = unsafe {
+            let handle = OpenProcess(PROCESS_SYNCHRONIZE, 0, id);
+            assert!(!handle.is_null());
+            OwnedHandle::from_raw_handle(handle)
+        };
+        let ended = |wait| unsafe { WaitForSingleObject(server.as_raw_handle(), wait) } == 0;
+        assert!(!ended(300), "runs while the launcher does");
+        launcher.kill().unwrap();
+        launcher.wait().unwrap();
+        assert!(ended(5000), "ends with it");
+        let _ = fs::remove_file(&file);
     }
 
     /// Prepares and starts a real client the way PLAY does, for `OSFR_SECONDS` (default 60) or

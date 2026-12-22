@@ -799,6 +799,13 @@ impl LocalRealm {
             command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
         }
         self.children.push(command.spawn()?);
+        #[cfg(windows)]
+        if let Some(child) = self.children.last() {
+            // Without it the server still runs and stops the ordinary way.
+            if let Err(error) = crate::sandbox::end_with_launcher(child) {
+                eprintln!("local {name}: {error}");
+            }
+        }
         Ok(())
     }
 
