@@ -484,9 +484,11 @@ impl SinglePlayerRecord {
 ///   client's own account it makes the group current (`10068cd0`) and adds the member
 ///   (`10155590`, role must not be 0).
 /// - 291 v1 (`1015e5f0`, execute `1015e400`): the group id; event 70 opens the lobby screen for it
-///   (`10372d70` -> `1037e5a0`).
-pub fn lobby_entry(account: i32, lobby: &crate::card_game::Lobby, name: &str) -> [Vec<u8>; 3] {
-    group_entry(account, [0, lobby.group_id, lobby.lobby_type], lobby.role, name)
+///   (`10372d70` -> `1037e5a0`). Not sent for the root group, whose Join opens the Welcome screen.
+pub fn lobby_entry(account: i32, lobby: &crate::card_game::Lobby, name: &str) -> [Vec<u8>; 2] {
+    let place = [0, lobby.group_id, lobby.lobby_type];
+    let [groups, join, _] = group_entry(account, place, lobby.role, name);
+    [groups, join]
 }
 
 /// The group "Play a Game" joins (`WALobbyChooser`; (R) the first group under the root).

@@ -26,7 +26,10 @@ use std::{
 const DLL: &str = "tcg/FreeRealmsTCG.dll";
 /// Time for the whole art pack (62.9 MB); the 30 s manifest limit needed 16.8+ Mbit/s.
 const ART_FETCH_TIME: Duration = Duration::from_secs(30 * 60);
-const PACK: &str = "assets/assetpack000W_000.pack";
+pub(crate) const PACK: &str = "assets/assetpack000W_000.pack";
+/// The pack as it shipped. The DLL opens `PACK` for writing and crashes the client if it may not, so
+/// the sandboxed game can change that file; this one it cannot, and every launch starts from it.
+pub(crate) const STOCK_PACK: &str = "assets/assetpack000W_000.stock.pack";
 const MANIFEST: &str = "assets/assetpack000_manifest.txt";
 /// The manifest as it shipped, kept once: the rows a later art pack brings back live here.
 const STOCK: &str = "assets/assetpack000_manifest.stock.txt";
@@ -64,6 +67,8 @@ pub fn fetch_art(client: &Path, cancel: &AtomicBool) -> Result<()> {
     if art_installed(client) || !client.join(PACK).is_file() {
         return Ok(());
     }
+    // `write` compares whole paths, and the launcher's setting is not in Windows' full form.
+    let client = &client.canonicalize().map_err(|e| e.to_string())?;
     let body = patch::fetch_optional(&Url::parse(ART_URL)?, ART_SIZE, ART_FETCH_TIME, cancel)?
         .ok_or("The card art is not on the server.")?;
     if body.len() as u64 != ART_SIZE || patch::sha256(&body)? != ART_SHA256 {
@@ -80,9 +85,20 @@ fn art_installed(client: &Path) -> bool {
 /// Prepares the card window, if this client has one. The DLL goes last: until then the client
 /// behaves as it did.
 pub fn install(client: &Path) -> Result<()> {
-    if !client.join(DLL).is_file() || !client.join(PACK).is_file() {
+    let packs = [PACK, STOCK_PACK].map(|pack| client.join(pack).is_file());
+    if !client.join(DLL).is_file() || packs == [false; 2] {
         return Ok(());
     }
+    let (pack, stock) = (safe_target(client, PACK)?, safe_target(client, STOCK_PACK)?);
+    if !packs[1] {
+        // Whole or not at all: this copy is trusted from now on.
+        let part = stock.with_extension("osfr-part");
+        fs::copy(&pack, &part).map_err(|e| e.to_string())?;
+        fs::rename(&part, &stock).map_err(|e| e.to_string())?;
+    }
+    // In place, for a folder where only administrators may replace files. Cut short, the next
+    // launch does it again.
+    fs::copy(&stock, &pack).map_err(|e| e.to_string())?;
     local_set(client)?;
     let held = pack_rows(&client.join(PACK)).map_err(|e| e.to_string())?;
     if !client.join(STOCK).is_file() {
@@ -141,6 +157,11 @@ fn write_changed(client: &Path, relative: &str, bytes: &[u8]) -> Result<()> {
         return Ok(());
     }
     write(client, relative, bytes)
+}
+
+/// After a download or repair has checked the pack: the next launch takes that one as shipped.
+pub fn accept_pack(client: &Path) {
+    let _ = fs::remove_file(client.join(STOCK_PACK));
 }
 
 /// A whole-file replace: a crash can leave the old file or the new one, never half of either.
@@ -291,6 +312,19 @@ mod tests {
         assert_eq!(patch::sha256(&body).unwrap(), ART_SHA256);
     }
 
+    /// What Play does: the pack lands in the client, once.
+    #[test]
+    #[ignore = "fetches 63 MB from the bucket"]
+    fn play_fetches_the_pinned_art() {
+        let client = client("fetch");
+        fs::create_dir_all(client.0.join("assets")).unwrap();
+        fs::write(client.0.join(PACK), b"pack").unwrap();
+        // As the launcher's settings hold it, not as `canonicalize` writes it.
+        let plain = client.0.to_str().unwrap().trim_start_matches(r"\\?\");
+        fetch_art(Path::new(plain), &AtomicBool::new(false)).unwrap();
+        assert!(art_installed(&client.0));
+    }
+
     /// By hand, on a real client: `CARD_ART_CLIENT=<folder>`, then run the ignored tests.
     #[test]
     #[ignore = "changes the client named by CARD_ART_CLIENT"]
@@ -311,6 +345,20 @@ mod tests {
         assert_eq!(manifest, b"a.png,1,10\r\nc.png,3,10\r\n");
         let crc = format!("{},{}\r\n", crc32(&manifest), manifest.len());
         assert_eq!(fs::read(client.0.join(CRC)).unwrap(), crc.into_bytes());
+    }
+
+    /// The game may write the pack, so what a realm left in it is gone at the next launch.
+    #[test]
+    fn a_changed_pack_is_put_back() {
+        let client = client("pack");
+        let shipped = fs::read(client.0.join(PACK)).unwrap();
+        install(&client.0).unwrap();
+        fs::write(client.0.join(PACK), "hostile").unwrap();
+        install(&client.0).unwrap();
+        assert_eq!(fs::read(client.0.join(PACK)).unwrap(), shipped);
+        fs::remove_file(client.0.join(PACK)).unwrap();
+        install(&client.0).unwrap();
+        assert_eq!(fs::read(client.0.join(PACK)).unwrap(), shipped);
     }
 
     /// The card set gets a real `.z` of the empty list, and a manifest that describes it.
@@ -335,6 +383,7 @@ mod tests {
         assert_eq!(fs::read(client.0.join(STOCK)).unwrap(), shipped);
         let chunks: &[&[(&str, u32)]] = &[&[("a.png", 1), ("c.png", 3), ("missing.png", 4)]];
         fs::write(client.0.join(PACK), pack(chunks)).unwrap();
+        accept_pack(&client.0);
         install(&client.0).unwrap();
         let manifest = fs::read(client.0.join(MANIFEST)).unwrap();
         assert_eq!(manifest, b"a.png,1,10\r\nc.png,3,10\r\nmissing.png,4,10\r\n");

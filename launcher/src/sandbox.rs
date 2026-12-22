@@ -8,7 +8,8 @@
 //!   [`GAME_SID`], a SID that exists for this alone.
 //! - **Write outside its own corner.** It runs at low integrity, so it can change only what carries
 //!   a low label: `Logs`, a handful of settings files, and a private folder emptied every launch.
-//!   It cannot change the game's own program files, so nothing it does survives into the next run.
+//!   The faces it draws and the two packs the card table opens for writing start afresh each time
+//!   too. It cannot change the game's own program files, so nothing it does survives there.
 //! - **Touch other programs.** Low integrity and the job object keep it from opening, hooking or
 //!   messaging them, from reading the clipboard, and from outliving the launcher.
 //!
@@ -55,6 +56,12 @@ const WRITABLE: [(&str, &str); 5] = [
     ("ActivityUserData.ini", ""),
     ("ThemeParseLog.txt", ""),
 ];
+
+/// Where the game keeps the pictures it takes of characters' faces; it makes them again itself.
+const PORTRAITS: &str = "Resources/images/heads";
+/// The game copies the card games' file list into this pack before it opens a card table. Refused,
+/// it tries the next number for ever: the table stays at "Loading..." and the log fills the disk.
+const CARD_PACK: &str = "tcg/AssetsTcgW_000.pack";
 
 /// `PROCESS_CREATION_MITIGATION_POLICY_*_ALWAYS_ON` (winbase.h).
 const MITIGATIONS: u64 = 0x1 // DEP
@@ -514,6 +521,41 @@ fn plain(path: &Path) -> PathBuf {
     }
 }
 
+/// The portraits and the card pack: the game reads them back, so they start empty at every launch
+/// and nothing one realm leaves in them meets the next.
+fn fresh_corners(client: &Path) -> Result<()> {
+    let file = |error: io::Error| format!("prepare the game's own files: {error}");
+    let portraits = client.join(PORTRAITS);
+    fs::create_dir_all(&portraits).map_err(file)?;
+    if !no_link(&portraits)?.is_dir() {
+        return Err("the portrait folder is a link".into());
+    }
+    // Emptied, not remade: the folder itself may belong to an administrator.
+    for entry in fs::read_dir(&portraits).map_err(file)? {
+        let entry = entry.map_err(file)?;
+        if entry.file_type().map_err(file)?.is_dir() {
+            fs::remove_dir_all(entry.path()).map_err(file)?;
+        } else {
+            fs::remove_file(entry.path()).map_err(file)?;
+        }
+    }
+    allow_writing(&portraits)?;
+    let pack = client.join(CARD_PACK);
+    if pack.parent().is_some_and(Path::is_dir) {
+        if fs::symlink_metadata(&pack).is_ok() && !no_link(&pack)?.is_file() {
+            return Err("the card pack is a link".into());
+        }
+        fs::write(&pack, "").map_err(file)?;
+        allow_writing(&pack)?;
+    }
+    // `card_art::install` has just put the shipped one back; without a clean copy to do that from,
+    // the only one there is stays read-only.
+    if client.join(crate::card_art::STOCK_PACK).is_file() {
+        allow_writing(&client.join(crate::card_art::PACK))?;
+    }
+    Ok(())
+}
+
 /// Prepare the folders, then start `FreeRealms.exe` of `client` inside the sandbox; returns the
 /// process and its job. `home` is the game's private folder: emptied here, so nothing one realm
 /// leaves in it meets the next.
@@ -544,6 +586,7 @@ pub(crate) fn start(
         }
         allow_writing(&path)?;
     }
+    fresh_corners(client)?;
 
     let (token, job) = (token()?, job()?);
     let jobs = [job.as_raw_handle()];
@@ -680,6 +723,11 @@ mod tests {
         let me = format!("*{}:F", account().unwrap());
         icacls(&root.join("secret.txt"), &["/inheritance:r", "/grant:r", &me]);
         fs::write(client.join("ScriptsBase.bin"), "original").unwrap();
+        let (art, clean) = ("assets/assetpack000W_000.pack", "assets/assetpack000W_000.stock.pack");
+        fs::create_dir_all(client.join("tcg")).unwrap();
+        fs::create_dir_all(client.join("assets")).unwrap();
+        fs::write(client.join(art), "original").unwrap();
+        fs::write(client.join(clean), "original").unwrap();
         // One output file per finding; the folder it may write is Logs.
         fs::write(
             client.join("try.bat"),
@@ -691,6 +739,11 @@ mod tests {
              (echo hostile> UserOptions.ini) 2>nul\r\n\
              (echo hostile> \"%TEMP%\\scratch\") 2>nul\r\n\
              echo %OSFR_SANDBOX_TEST%%APPDATA%> Logs\\environment\r\n\
+             (echo hostile> tcg\\AssetsTcgW_000.pack) 2>nul\r\n\
+             (echo hostile> assets\\assetpack000W_000.pack) 2>nul\r\n\
+             (echo hostile> assets\\assetpack000W_000.stock.pack) 2>nul\r\n\
+             (echo hostile> tcg\\planted.dll) 2>nul\r\n\
+             (echo hostile> Resources\\images\\heads\\1.png) 2>nul\r\n\
              echo done> Logs\\done\r\n",
         )
         .unwrap();
@@ -720,6 +773,15 @@ mod tests {
         assert!(!client.join("planted.dll").exists() && !root.join("planted.txt").exists());
         assert_eq!(read(client.join("UserOptions.ini")), "hostile", "settings still save");
         assert_eq!(read(home.join("Temp/scratch")), "hostile");
+        // The card table and the portraits need these; only the files themselves, not their folders.
+        for file in [art, CARD_PACK, "Resources/images/heads/1.png"] {
+            assert_eq!(read(client.join(file)), "hostile", "{file}");
+        }
+        assert_eq!(read(client.join(clean)), "original");
+        assert!(!client.join("tcg/planted.dll").exists());
+        fresh_corners(&client).unwrap();
+        assert_eq!(read(client.join(CARD_PACK)), "", "empty again at the next launch");
+        assert!(!client.join("Resources/images/heads/1.png").exists());
         let environment = read(client.join("Logs/environment"));
         assert!(
             environment.ends_with(r"home\Roaming") && !environment.contains("leaked"),

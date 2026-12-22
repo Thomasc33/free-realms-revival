@@ -4,7 +4,7 @@
 //! the ticket (T764/T765; a character id the 411 carries, if any, must name its owner, and the
 //! retail client sends none). T808: a refused login is closed once its 81 is
 //! written; after login the client's ping (112) is echoed. T813: a login pushes the launch
-//! block's lobby (94 -> 92 -> 291), which opens the lobby screen. T825: then the starter
+//! block's root group (94 -> 92), which opens the Welcome screen. T825: then the starter
 //! collection sync (83, and per client Update 84, 85, 86); the client's status (137) is echoed and
 //! its own Join requests (92) are logged, and one for the casual group is answered with it. L935: the single-player records of the
 //! card window (487; it plays Tutorials, Scenarios and Skirmishes itself) are queued by their
@@ -388,9 +388,11 @@ impl Connection {
         }
     }
 
-    /// T813: push the lobby after the first successful login (the 81 is already written): the
-    /// three frames of `card_service::lobby_entry`, then one `card_lobby` event. A deck row's
-    /// `scenario` swaps the lobby screen for its fight. False when the peer cannot take them.
+    /// T813: push the root group after the first successful login (the 81 is already written), then
+    /// one `card_lobby` event. The Join opens the Welcome screen, whose "Play a Game" and the Card
+    /// Hall lead to the lobby with the Learn, Practice and Two-Player buttons; showing the root
+    /// group itself (291) opens a lobby without them. A deck row's `scenario` starts its fight on
+    /// that screen. False when the peer cannot take them.
     fn enter_lobby(
         &mut self,
         character: u64,
@@ -404,10 +406,12 @@ impl Connection {
         // The fight waits for a saved deck, so without cards it would never start.
         let scenario = scenario.filter(|_| !lobby.collection.is_empty());
         let mut bodies = card_service::lobby_entry(account, lobby, name).to_vec();
-        // A deck row's fight replaces the lobby: ahead of the 92, whose map screen starts it.
+        // Ahead of the 92, whose map screen starts the fight.
         if let Some(scenario) = scenario {
-            bodies.pop();
             bodies.insert(1, card_service::initiate_challenge(account, scenario));
+        }
+        // "Practice Game" crashes the client when it has no deck to offer.
+        if !lobby.collection.is_empty() {
             bodies.push(card_service::online_decks(&lobby.collection, built));
         }
         // T825: the collection sync starts right after the lobby.
@@ -1069,7 +1073,7 @@ pub(super) mod tests {
         panic!("no free port for the card service");
     }
 
-    /// T813: login -> lobby over the real socket: after the 81 come 94, 92 and 291. F824 (T813
+    /// T813: login -> lobby over the real socket: after the 81 come 94 and 92. F824 (T813
     /// review findings 6 and 9): the listener comes from the production `open` path and the
     /// content names the lobby's type and role, while the expected bytes are spelled out again
     /// here in the readers' order, so this socket path is not checked against `lobby_entry`
@@ -1091,7 +1095,8 @@ pub(super) mod tests {
         let (ok, ..) = log_in(&mut card, &mut player, "", "78", Ok(guid));
         assert!(ok);
         let account = card_service::account_id(guid);
-        let pushed: Vec<_> = (0..3).map(|_| answer(&mut card, &mut player, 3)).collect();
+        let pushed: Vec<_> = (0..2).map(|_| answer(&mut card, &mut player, 3)).collect();
+        assert!(!waiting(&player), "no 291: it opens a lobby without the Practice button");
         // 94 v1 (`101583f0`): headers, account, one `Lobby` (`10155710`): class 103 v3, five
         // absent property sets, five empty role lists, containing group 0, group 1, type 5, no
         // deck, tournament round 0, sub-state 0.
@@ -1123,18 +1128,16 @@ pub(super) mod tests {
                 &[0x00],
             ]
             .concat(),
-            // 291 v1 (`1015e5f0`): headers, account, group 1.
-            [&headers(&[0x23, 0x12], 1)[..], &int(account)[..], &[0x01]].concat(),
         ];
         assert_eq!(
             pushed, expected,
-            "AddGroups, Join, ChangeLobbyDisplay, in that order"
+            "AddGroups, Join, in that order"
         );
         let classes: Vec<_> = pushed
             .iter()
             .map(|b| card_service::class_id(b).unwrap())
             .collect();
-        assert_eq!(classes, [94, 92, 291]);
+        assert_eq!(classes, [94, 92]);
         let lobbies: Vec<_> = card
             .events
             .iter()

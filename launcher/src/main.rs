@@ -1246,6 +1246,7 @@ impl Launcher {
             };
             // Owner 2026-11-04: every game asset is installed now, none streamed in play.
             let outcome = patch::download_client(&target, &stopping, &mut update).map(|client| {
+                osfr_launcher::card_art::accept_pack(&target);
                 let assets = full_assets::install(&target, &stopping, &mut update);
                 update(&Progress {
                     phase: "Finishing",
