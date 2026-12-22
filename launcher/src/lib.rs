@@ -83,6 +83,29 @@ pub fn directx_missing(client: &Path) -> bool {
         .iter()
         .any(|dir| dir.join("d3dx9_31.dll").is_file())
 }
+
+/// This Windows program is running in Wine (the Linux and macOS packages, `packaging/`). Wine's
+/// own ntdll exports this name; no Windows does.
+#[cfg(windows)]
+fn on_wine() -> bool {
+    use std::ffi::c_void;
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetModuleHandleA(name: *const u8) -> *mut c_void;
+        fn GetProcAddress(module: *mut c_void, name: *const u8) -> *mut c_void;
+    }
+    // SAFETY: both names are NUL terminated; ntdll is loaded in every process and never unloaded.
+    unsafe {
+        let ntdll = GetModuleHandleA(c"ntdll.dll".as_ptr().cast());
+        !ntdll.is_null() && !GetProcAddress(ntdll, c"wine_get_version".as_ptr().cast()).is_null()
+    }
+}
+
+#[cfg(not(windows))]
+fn on_wine() -> bool {
+    false
+}
+
 const CONFIG_LIMIT: u64 = 1024 * 1024;
 const LOCALE_LIMIT: u64 = 64 * 1024 * 1024;
 
@@ -219,7 +242,14 @@ fn io_error(error: io::Error) -> String {
 }
 
 fn no_link(path: &Path) -> Result<fs::Metadata> {
-    let metadata = fs::symlink_metadata(path).map_err(io_error)?;
+    // Wine shows the top of a drive other than C: as a link (it is one, in dosdevices/). Only the
+    // player can change that, so look at the folder behind it.
+    let metadata = if path.parent().is_none() && on_wine() {
+        fs::metadata(path)
+    } else {
+        fs::symlink_metadata(path)
+    }
+    .map_err(io_error)?;
     let linked = metadata.file_type().is_symlink();
     #[cfg(windows)]
     let linked = {

@@ -631,11 +631,25 @@ mod windows_private {
         }
     }
 
+    /// Wine keeps no DACL. It turns one into Unix permission bits by comparing each entry with the
+    /// file's owner, does not know OW, and so would lock everyone out. There, name the owner's SID.
+    fn wine_sddl(path: &Path, directory: bool) -> Result<String, AuthError> {
+        let owner = security_text(path.parent().ok_or(AuthError::KeyStorage)?, 1)?;
+        let owner = owner.strip_prefix("O:").ok_or(AuthError::KeyStorage)?;
+        Ok(sddl(directory).replace(";;;OW)", &format!(";;;{owner})")))
+    }
+
     fn with_descriptor<T>(
+        path: &Path,
         directory: bool,
         operation: impl FnOnce(*mut c_void) -> T,
     ) -> Result<T, AuthError> {
-        let text: Vec<u16> = sddl(directory).encode_utf16().chain([0]).collect();
+        let text = if crate::on_wine() {
+            wine_sddl(path, directory)?
+        } else {
+            sddl(directory).to_owned()
+        };
+        let text: Vec<u16> = text.encode_utf16().chain([0]).collect();
         let mut descriptor = ptr::null_mut();
         // SAFETY: Win32 allocates this descriptor from the valid UTF-16 SDDL;
         // it remains live through operation and is freed exactly once afterwards.
@@ -665,8 +679,9 @@ mod windows_private {
     }
 
     pub(super) fn create_directory(path: &Path) -> io::Result<()> {
+        let folder = path;
         let path = wide(path).map_err(io::Error::other)?;
-        with_descriptor(true, |descriptor| {
+        with_descriptor(folder, true, |descriptor| {
             let attributes = SecurityAttributes {
                 length: size_of::<SecurityAttributes>() as u32,
                 descriptor,
@@ -682,8 +697,9 @@ mod windows_private {
     }
 
     pub(super) fn create_file(path: &Path) -> Result<File, AuthError> {
+        let file = path;
         let path = wide(path)?;
-        with_descriptor(false, |descriptor| {
+        with_descriptor(file, false, |descriptor| {
             let attributes = SecurityAttributes {
                 length: size_of::<SecurityAttributes>() as u32,
                 descriptor,
@@ -710,11 +726,32 @@ mod windows_private {
     }
 
     pub(super) fn private_permissions(path: &Path, directory: bool) -> Result<(), AuthError> {
+        let value = security_text(path, 4)?;
+        let private = if crate::on_wine() {
+            // What Wine reads back from the permission bits: always SY, the owner, and WD if other
+            // users may get in. It never shows the group's bits; the packages start Wine with
+            // umask 077, which clears them.
+            let owner = security_text(path, 1)?;
+            let owner = owner.strip_prefix("O:").ok_or(AuthError::KeyStorage)?;
+            let entries = value.split_once('(').map_or("", |(_, entries)| entries);
+            !entries.is_empty()
+                && entries.trim_end_matches(')').split(")(").all(|entry| {
+                    let who = entry.rsplit(';').next().unwrap_or_default();
+                    who == owner || who == "SY"
+                })
+        } else {
+            value == sddl(directory)
+        };
+        if private { Ok(()) } else { Err(AuthError::KeyStorage) }
+    }
+
+    /// One part of a file's security descriptor as SDDL text: 1 its owner, 4 its DACL.
+    fn security_text(path: &Path, part: u32) -> Result<String, AuthError> {
         let path = wide(path)?;
         let mut needed = 0;
         // SAFETY: size probe writes only needed; no descriptor buffer supplied.
         unsafe {
-            GetFileSecurityW(path.as_ptr(), 4, ptr::null_mut(), 0, &mut needed);
+            GetFileSecurityW(path.as_ptr(), part, ptr::null_mut(), 0, &mut needed);
         }
         if needed == 0 || needed > 65536 {
             return Err(AuthError::KeyStorage);
@@ -728,7 +765,7 @@ mod windows_private {
         unsafe {
             if GetFileSecurityW(
                 path.as_ptr(),
-                4,
+                part,
                 descriptor.as_mut_ptr().cast(),
                 needed,
                 &mut needed,
@@ -736,7 +773,7 @@ mod windows_private {
                 || ConvertSecurityDescriptorToStringSecurityDescriptorW(
                     descriptor.as_ptr().cast(),
                     1,
-                    4,
+                    part,
                     &mut text,
                     &mut length,
                 ) == 0
@@ -745,11 +782,8 @@ mod windows_private {
             }
             let value = String::from_utf16_lossy(std::slice::from_raw_parts(text, length as usize));
             LocalFree(text.cast());
-            if value.trim_end_matches('\0') != sddl(directory) {
-                return Err(AuthError::KeyStorage);
-            }
+            Ok(value.trim_end_matches('\0').to_owned())
         }
-        Ok(())
     }
 }
 

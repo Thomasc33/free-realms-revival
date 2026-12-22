@@ -1078,7 +1078,10 @@ mod native {
             // trickles bytes inside the ordinary per-read timeout. Cap total
             // headers too, before WinHTTP buffers the response.
             for (option, value) in [(7, 3000_u32), (91, 8192_u32)] {
-                if WinHttpSetOption(session.0, option, (&value as *const u32).cast(), 4) == 0 {
+                // Wine has no option 91; there the timeouts alone bound the headers.
+                if WinHttpSetOption(session.0, option, (&value as *const u32).cast(), 4) == 0
+                    && !(option == 91 && crate::on_wine())
+                {
                     return Err("Could not bound patch response headers.".into());
                 }
             }
