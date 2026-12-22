@@ -31,9 +31,9 @@ Revive Free Realms as a fully playable game, with a Rust server for the original
 5. **Each change:** targeted tests, an independent review, then the full suite before merge.
 
 ## Publishing (this repository is public, history included)
-- Commits are authored `FadedSociety <FadedSociety@users.noreply.github.com>`.
+- Commit under your own GitHub identity with its noreply address. Never author commits as someone else, the upstream authors included.
 - Only the lead pushes, tags or publishes releases.
-- Run the upload gate (`../lab/autopilot/publish-check.sh`) over every new commit before a push.
+- Run the upload gate (`../lab/autopilot/publish-check.sh`, if you have it) over every new commit before a push.
 - Never commit:
   - secrets or keys;
   - per-device state;

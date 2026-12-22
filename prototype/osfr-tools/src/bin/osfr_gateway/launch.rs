@@ -5,15 +5,18 @@ pub(super) struct Launch {
     pub options: Options,
     pub max_sessions: usize,
     pub portrait_uploads: bool,
+    /// Save and stop when standard input ends (`osfr_tools::supervised`).
+    pub stop_with_stdin: bool,
 }
 
 impl Launch {
     pub(super) fn parse(mut args: impl Iterator<Item = String>) -> Result<Self, Box<dyn std::error::Error>> {
         let mut max_sessions = MAX_SESSIONS;
         let mut portrait_uploads = false;
+        let mut stop_with_stdin = false;
         let bind: SocketAddr = args
             .next()
-            .ok_or("usage: osfr-gateway 127.0.0.1:PORT --state FILE [--reference DIR] [--content DIR] [--identity FILE] [--account-store FILE] [--seconds N] [--max-sessions 1..1024] [--portrait-uploads] [--trace FILE] [--tick-stats-seconds N] [--security-log FILE] [--group-invite-ttl-ms N] [--guild-invite-ttl-ms N] [--dev-tools] [--admin-port N | --admin-bind IP:PORT] [--admin-web DIR] [--admin-client DIR]")?
+            .ok_or("usage: osfr-gateway 127.0.0.1:PORT --state FILE [--reference DIR] [--content DIR] [--identity FILE] [--account-store FILE] [--seconds N] [--max-sessions 1..1024] [--portrait-uploads] [--trace FILE] [--tick-stats-seconds N] [--security-log FILE] [--group-invite-ttl-ms N] [--guild-invite-ttl-ms N] [--stop-with-stdin] [--dev-tools] [--admin-port N | --admin-bind IP:PORT] [--admin-web DIR] [--admin-client DIR]")?
             .parse()?;
         let (mut reference, mut state, mut seconds, mut content, mut identity, mut account_store) =
             (None, None, 0, None, None, None);
@@ -36,6 +39,10 @@ impl Launch {
                     return Err("--portrait-uploads requires a loopback bind".into());
                 }
                 portrait_uploads = true;
+                continue;
+            }
+            if key == "--stop-with-stdin" {
+                stop_with_stdin = true;
                 continue;
             }
             if key == "--dev-tools" {
@@ -133,7 +140,7 @@ impl Launch {
             group_invite_ttl_ms,
             guild_invite_ttl_ms,
         };
-        Ok(Self { options, max_sessions, portrait_uploads })
+        Ok(Self { options, max_sessions, portrait_uploads, stop_with_stdin })
     }
 }
 

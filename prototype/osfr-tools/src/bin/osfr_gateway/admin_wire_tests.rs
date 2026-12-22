@@ -1176,4 +1176,16 @@ fn admin_command_runs_as_the_admins_own_character_and_returns_the_answer() {
     }
     assert_eq!(coins(&rig), before + 5);
     assert_eq!(rows_of(&files, "command").len(), 1);
+    // The console account names the admin character; no other character and no moderator may.
+    let named = |guid: u64| json!({"text": "coins 5", "character": guid});
+    let own = rig.server.sessions[&ada_key].character_guid;
+    let plain_key = rig.join(PIP).unwrap();
+    let plain = rig.server.sessions[&plain_key].character_guid;
+    ok(post(&mut rig, path, named(own), &ada));
+    assert_eq!(coins(&rig), before + 10);
+    for guid in [plain, 9_999_999] {
+        assert_eq!(post(&mut rig, path, named(guid), &ada).status, 403);
+    }
+    assert_eq!(post(&mut rig, path, named(own), &mo).status, 403);
+    assert_eq!(rows_of(&files, "command").len(), 2);
 }
