@@ -191,10 +191,12 @@ fn the_shipped_pairs_are_one_row_for_each_wearer() {
             .as_i64()
             .unwrap()
     };
-    // The Missing Sisters (and Battle Bry), Mail Marksman's Flat Rate shorts, then the three
-    // Winterwear quests (boys' Subarctic, girls' Alpine).
+    // The Missing Sisters (and Battle Bry), Helping the Healers, Failure is Not an Option, Mail
+    // Marksman's Flat Rate shorts, then the three Winterwear quests (boys' Subarctic, girls' Alpine).
     for (boys, girls) in [
         (199, 190),
+        (189, 428),
+        (423, 195),
         (75_967, 75_968),
         (76_589, 76_604),
         (76_590, 76_605),
