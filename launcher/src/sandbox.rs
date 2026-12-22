@@ -616,6 +616,7 @@ mod tests {
         assert!(private.status.success(), "{private:?}");
         fs::write(client.join("ScriptsBase.bin"), "original").unwrap();
         // One output file per finding; the folder it may write is Logs.
+        // The options file is new, so a virus scanner may hold it for a moment: that write is tried again.
         fs::write(
             client.join("try.bat"),
             "@echo off\r\n\
@@ -623,7 +624,7 @@ mod tests {
              (echo hostile> ScriptsBase.bin) 2>nul\r\n\
              (echo hostile> planted.dll) 2>nul\r\n\
              (echo hostile> ..\\planted.txt) 2>nul\r\n\
-             (echo hostile> UserOptions.ini) 2>nul\r\n\
+             for /l %%i in (1,1,8) do @(findstr hostile UserOptions.ini >nul 2>nul || ((echo hostile> UserOptions.ini) 2>nul || ping -n 2 127.0.0.1 >nul))\r\n\
              (echo hostile> \"%TEMP%\\scratch\") 2>nul\r\n\
              echo %OSFR_SANDBOX_TEST%%APPDATA%> Logs\\environment\r\n\
              echo done> Logs\\done\r\n",
