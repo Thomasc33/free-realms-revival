@@ -7,7 +7,7 @@
 //!   profiles and this launcher's keys grant the account only. The client folder grants
 //!   [`GAME_SID`], a SID that exists for this alone.
 //! - **Write outside its own corner.** It runs at low integrity, so it can change only what carries
-//!   a low label: `Logs`, a handful of settings files, and a private folder emptied every launch.
+//!   a low label: `Logs`, its photos, a handful of settings files, and a private folder emptied every launch.
 //!   The faces it draws and the two packs the card table opens for writing start afresh each time
 //!   too. It cannot change the game's own program files, so nothing it does survives there.
 //! - **Touch other programs.** Low integrity and the job object keep it from opening, hooking or
@@ -56,6 +56,10 @@ const WRITABLE: [(&str, &str); 5] = [
     ("ActivityUserData.ini", ""),
     ("ThemeParseLog.txt", ""),
 ];
+
+/// Its logs and the photos the camera button takes. These are kept. The video button saves in
+/// the player's own Videos folder, which stays closed: it reports an error.
+const WRITABLE_FOLDERS: [&str; 2] = ["Logs", "ImageCaptureOutput"];
 
 /// Where the game keeps the pictures it takes of characters' faces; it makes them again itself.
 const PORTRAITS: &str = "Resources/images/heads";
@@ -597,9 +601,11 @@ pub(crate) fn start(
     }
     allow_writing(home)?;
     allow(client, FILE_GENERIC_READ | FILE_GENERIC_EXECUTE)?;
-    let logs = client.join("Logs");
-    fs::create_dir_all(&logs).map_err(file)?;
-    allow_writing(&logs)?;
+    for folder in WRITABLE_FOLDERS {
+        let folder = client.join(folder);
+        fs::create_dir_all(&folder).map_err(file)?;
+        allow_writing(&folder)?;
+    }
     for (name, start) in WRITABLE {
         let path = client.join(name);
         if fs::symlink_metadata(&path).is_err() {

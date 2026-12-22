@@ -56,8 +56,9 @@ Your own realm uses it too, but may start without it.
 A game that has been taken over **cannot**:
 
 - read files that only your Windows account may read, such as Documents, browser data and the launcher's keys;
-- change its own program files, or write anywhere but its logs, its settings and a private folder that is
-  emptied at every start;
+- change its own program files, or write anywhere but its logs, its settings, its photos
+  (`ImageCaptureOutput` in the game folder), the card game's own files, and a private folder that is emptied
+  at every start. That also stops the game's own video button; Windows' Game Bar (Win+G) can record instead;
 - control other programs, read the clipboard, or keep running after the launcher closes.
 
 It **can still**:
@@ -66,7 +67,7 @@ It **can still**:
 - read files that every user of the PC may read. Folders you made outside your user folder, for example
   on a second drive, are often like that;
 - take pictures of the screen;
-- leave bad data in its settings and logs, which the next start reads (inside the sandbox again);
+- leave bad data in its settings, logs and photos, which the next start reads (inside the sandbox again);
 - use an unknown flaw in Windows or a driver to get out.
 
 ## What a host is protected from
