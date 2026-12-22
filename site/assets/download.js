@@ -7,7 +7,6 @@ const FILES = `https://github.com/${REPO}/releases/latest/download/`;
 const SYSTEMS = {
   windows: ["Windows", "FreeRealmsRevival-Setup-x64.exe", "For Windows 10 and 11, 64-bit."],
   linux: ["Linux", "FreeRealmsRevival-x86_64.AppImage", "Experimental. Runs through Wine."],
-  mac: ["Mac", "FreeRealmsRevival.dmg", "Experimental. Runs through Wine."],
 };
 
 function visitorSystem() {
@@ -48,7 +47,12 @@ function showHome(system, release) {
     return;
   }
   if (system === "phone") {
-    note.textContent = "You need a computer to play. Come back on a Windows, Linux or Mac computer.";
+    note.textContent = "You need a computer to play. Come back on a Windows or Linux computer.";
+    return;
+  }
+  if (system === "mac") {
+    button.textContent = "See all downloads";
+    note.textContent = "The Mac version does not work yet. We are on it. Windows works, and Linux is experimental.";
     return;
   }
   const choice = SYSTEMS[system];
