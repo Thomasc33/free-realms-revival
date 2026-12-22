@@ -489,7 +489,10 @@ mod tests {
         assert!(loaded.replies.iter().any(|p| p.starts_with(&[127, 0, 40, 0])));
         assert!(loaded.replies.iter().any(|p| p.starts_with(&[35, 0, 2, 0])));
         let edit = request(&mut gateway, &[127, 0, 6, 0, 1]);
-        assert!(edit.replies.iter().any(|p| p.starts_with(&[127, 0, 53, 0])));
+        // Refused with a reason on screen. 127/53 would show the client's "lot is full" text.
+        assert!(!edit.replies.is_empty());
+        assert!(!edit.replies.iter().any(|p| p.starts_with(&[127, 0, 53, 0])));
+        assert!(!edit.replies.iter().any(|p| p.starts_with(&[127, 0, 44, 0])));
         assert!(gateway.snapshot().gameplay.unwrap().housing.is_none());
         assert_eq!(fs::read(&path).unwrap(), original);
 
