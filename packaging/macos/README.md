@@ -2,14 +2,18 @@
 
 Unofficial fan project, not connected with or endorsed by the game's former publishers.
 
-**We have not seen the launcher open on a Mac yet, and the game has not been tested on one.** The app,
-its dialogs, the Wine download and Wine itself work on a virtual Apple Silicon Mac (macOS 15). There the
-launcher then stops, because it gets no OpenGL window from Wine:
-`NotSupported("extension to create ES context with wgl is not present")`. That message is about its second
-try. The first fails because the launcher's window library asks for OpenGL 3.3 without the "forward
-compatible" flag, which Wine's Mac driver refuses (`winemac.drv/opengl.c`). So expect the same on a real Mac.
-Asking again with the flag did not help on the virtual Mac, which has no graphics hardware; nobody has tried
-it on a real one. Until somebody has, this package is a preview for people who want to help.
+**The launcher window opens. The game itself has not been tested on a Mac.** It may run badly or not at all.
+
+What was seen, on GitHub's virtual Macs in December 2026, with the Wine 11.0 this app downloads:
+
+| Mac | Seen |
+|---|---|
+| Apple Silicon, macOS 15 and macOS 26 | The app from the disk image sets up Wine, and the launcher window opens and draws its first page |
+| Intel, macOS 15 and macOS 26 | It does not start. Wine 11.0 itself hangs while it makes its Windows folder: its desktop process waits for ever for a lock (in `win32u`), before any of our programs run. We do not know if real Intel Macs do the same |
+| Any real Mac | Not tried by us. A virtual Mac has no graphics chip, so the test lets Wine draw in software. A real Mac uses its own graphics |
+
+The window needs a small change in the launcher's window library (`launcher/vendor/glutin`): Wine on macOS
+refuses the OpenGL 3.3 it asks for, so there it takes plain OpenGL 2.1. Older launchers do not open here.
 
 `FreeRealmsRevival.dmg` holds an app that starts the same Windows launcher as on a PC, in Wine, in a
 folder of its own. How to install it and what Gatekeeper says is in
@@ -43,6 +47,8 @@ A newer app replaces the launcher in there only if it is really newer. A launche
 never replaced by an older one.
 
 **Not a safety cage:** a Windows program in Wine can read and change your files like any program you start.
+The launcher's own protective sandbox for the game does not work in Wine. Your own realm starts without it.
+For somebody else's realm the launcher asks you first: only go on if you trust that host.
 
 ## DirectX
 

@@ -52,7 +52,7 @@ function showHome(system, release) {
   }
   if (system === "mac") {
     button.textContent = "See all downloads";
-    note.textContent = "The Mac version does not work yet. We are on it. Windows works, and Linux is experimental.";
+    note.textContent = "Mac is experimental: the launcher opens, but nobody has tested the game on a Mac yet. Windows works best.";
     return;
   }
   const choice = SYSTEMS[system];

@@ -134,7 +134,7 @@ The game and its launcher are Windows programs. This app runs them with Wine, in
 
 The launcher then downloads the game itself, about 4.5 GB.
 
-Please know: this is a preview that probably does not work yet. In our only test, on a virtual Mac, the launcher did not open, and the game has not been tested on a Mac at all. Wine is not a safety cage: a Windows program in Wine can read your files like any other program." 'Set up' 'Cancel' || exit 0
+Please know: this is a preview. The launcher opens in our tests on Apple Silicon, but the game itself has not been tested on a Mac, so it may run badly or not at all. Wine is not a safety cage: a Windows program in Wine can read your files like any other program." 'Set up' 'Cancel' || exit 0
     : >"$DATA/welcomed"
 fi
 

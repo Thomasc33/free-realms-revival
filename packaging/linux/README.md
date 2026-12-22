@@ -63,6 +63,8 @@ never replaced by an older one.
 delete it. Your game and characters stay. To delete those too, delete the folder above.
 
 **Not a safety cage:** a Windows program in Wine can read and change your files like any program you start.
+The launcher's own protective sandbox for the game does not work in Wine. Your own realm starts without it.
+For somebody else's realm the launcher asks you first: only go on if you trust that host.
 
 ## What is tested
 
