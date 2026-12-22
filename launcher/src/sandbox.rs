@@ -36,7 +36,7 @@ use windows_sys::Win32::{
         TOKEN_DEFAULT_DACL, TOKEN_DUPLICATE, TOKEN_GROUPS, TOKEN_MANDATORY_LABEL, TOKEN_QUERY,
         TOKEN_USER, TokenDefaultDacl, TokenIntegrityLevel, TokenLogonSid, TokenUser,
     },
-    Storage::FileSystem::{DELETE, FILE_GENERIC_EXECUTE, FILE_GENERIC_READ, FILE_GENERIC_WRITE},
+    Storage::FileSystem::{DELETE, FILE_GENERIC_EXECUTE, FILE_GENERIC_READ, FILE_GENERIC_WRITE, WRITE_OWNER},
     System::{JobObjects::*, Threading::*},
 };
 
@@ -118,10 +118,41 @@ fn merge(entries: &[EXPLICIT_ACCESS_W], old: *const ACL) -> Result<Local> {
     }
 }
 
-/// Add an "allow" entry for the game to `path` (and what is below it), keeping every other entry.
-/// Does nothing when the entry is already there, so only the first launch walks the client folder.
+/// The player's own account, as SID text.
+fn account() -> Result<String> {
+    // SAFETY: every pointer names a live local; the token handle and the text are owned at once.
+    unsafe {
+        let mut own = null_mut();
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut own) == 0 {
+            return Err(os_error("open token"));
+        }
+        let own = OwnedHandle::from_raw_handle(own);
+        let (mut value, mut size) = ([0_u64; 32], 0);
+        let room = size_of_val(&value) as u32;
+        let handle = own.as_raw_handle();
+        if GetTokenInformation(handle, TokenUser, value.as_mut_ptr().cast(), room, &mut size) == 0 {
+            return Err(os_error("read token"));
+        }
+        let user = (*value.as_ptr().cast::<TOKEN_USER>()).User.Sid;
+        let mut text = null_mut();
+        if ConvertSidToStringSidW(user, &mut text) == 0 {
+            return Err(os_error("sid"));
+        }
+        let _text = Local(text.cast());
+        let length = (0..200).take_while(|&i| *text.add(i) != 0).count();
+        String::from_utf16(std::slice::from_raw_parts(text, length)).map_err(|_| "sid".into())
+    }
+}
+
+/// Add an "allow" entry for the game to `path` (and what is below it), keeping every other entry,
+/// and one for the player's account: Windows asks for both, and the game does not have the
+/// administrator rights that may be the account's only way in (a folder on a second drive).
+/// Does nothing when both are already there, so only the first launch walks the client folder.
 fn allow(path: &Path, rights: u32) -> Result<()> {
-    let game = sid(GAME_SID)?;
+    let writing = rights & FILE_GENERIC_WRITE == FILE_GENERIC_WRITE;
+    // The launcher needs WRITE_OWNER to set the low label. The game cannot use it: GAME_SID lacks it.
+    let own = rights | if writing { WRITE_OWNER } else { 0 };
+    let needed = [(sid(GAME_SID)?, rights), (sid(&account()?)?, own)];
     let name = wide(path);
     let (mut old, mut held): (*mut ACL, PSECURITY_DESCRIPTOR) = (null_mut(), null_mut());
     // SAFETY: `old` points into `held`, which `_held` frees after its last use; ACEs are read only
@@ -144,24 +175,31 @@ fn allow(path: &Path, rights: u32) -> Result<()> {
         if old.is_null() {
             return Err("the drive has no file permissions".into());
         }
+        let mut there = [false; 2];
         for index in 0..u32::from((*old).AceCount) {
             let mut ace = null_mut();
             if GetAce(old, index, &mut ace) != 0 {
                 let ace = ace.cast::<ACCESS_ALLOWED_ACE>();
                 if (*ace).Header.AceType == 0 // ACCESS_ALLOWED_ACE_TYPE
-                    && (*ace).Mask & rights == rights
-                    && EqualSid((&raw mut (*ace).SidStart).cast(), game.0) != 0
+                    && u32::from((*ace).Header.AceFlags) & INHERIT_ONLY_ACE == 0
                 {
-                    return Ok(());
+                    for ((sid, rights), there) in needed.iter().zip(&mut there) {
+                        *there |= (*ace).Mask & rights == *rights
+                            && EqualSid((&raw mut (*ace).SidStart).cast(), sid.0) != 0;
+                    }
                 }
             }
         }
+        if there == [true; 2] {
+            return Ok(());
+        }
         const BELOW: u32 = CONTAINER_INHERIT_ACE | OBJECT_INHERIT_ACE;
-        let mut entries = vec![trust(game.0, rights, if path.is_dir() { BELOW } else { 0 })];
-        if path.is_dir() && rights & FILE_GENERIC_WRITE == FILE_GENERIC_WRITE {
+        let below = if path.is_dir() { BELOW } else { 0 };
+        let mut entries = needed.each_ref().map(|(sid, rights)| trust(sid.0, *rights, below)).to_vec();
+        if path.is_dir() && writing {
             // What is inside may go, the folder may not. The client empties and remakes `Logs` as it
             // starts, cannot make it in the read-only client folder, and then crashes.
-            entries.push(trust(game.0, DELETE, BELOW | INHERIT_ONLY_ACE));
+            entries.extend(needed.each_ref().map(|(sid, _)| trust(sid.0, DELETE, BELOW | INHERIT_ONLY_ACE)));
         }
         let merged = merge(&entries, old)?;
         let error = SetNamedSecurityInfoW(
@@ -598,8 +636,40 @@ mod tests {
     /// script run plainly succeeds at each, so a refusal is the sandbox's doing.
     #[test]
     fn a_taken_over_game_cannot_read_the_player_or_change_the_game() {
-        let root = std::env::temp_dir().join(format!("osfr-sandbox-{}", std::process::id()));
+        taken_over("ordinary", &[]);
+    }
+
+    /// As on many second drives: accounts may read and create, only administrators may change.
+    #[test]
+    fn the_same_in_a_folder_where_only_administrators_may_change_files() {
+        taken_over(
+            "admin",
+            &[
+                "/inheritance:r",
+                "/grant:r",
+                "*S-1-5-32-544:(OI)(CI)F",
+                "*S-1-5-18:(OI)(CI)F",
+                "*S-1-5-32-545:(OI)(CI)RX",
+                "/grant",
+                "*S-1-5-32-545:(CI)(AD,WD)",
+            ],
+        );
+    }
+
+    fn icacls(path: &Path, arguments: &[&str]) {
+        let windows = PathBuf::from(std::env::var_os("SystemRoot").unwrap());
+        let done = std::process::Command::new(windows.join(r"System32\icacls.exe"))
+            .arg(path)
+            .args(arguments)
+            .output()
+            .unwrap();
+        assert!(done.status.success(), "{done:?}");
+    }
+
+    fn taken_over(name: &str, permissions: &[&str]) {
+        let root = std::env::temp_dir().join(format!("osfr-sandbox-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
         let client = root.join("client");
         fs::create_dir_all(client.join("Logs")).unwrap();
         let client = client.canonicalize().unwrap();
@@ -607,16 +677,10 @@ mod tests {
         fs::copy(windows.join(r"System32\cmd.exe"), client.join("FreeRealms.exe")).unwrap();
         fs::write(root.join("secret.txt"), "secret").unwrap();
         // Private to the account, as Documents is: the temp folder may be open to every account.
-        let private = std::process::Command::new(windows.join(r"System32\icacls.exe"))
-            .arg(root.join("secret.txt"))
-            .args(["/inheritance:r", "/grant:r"])
-            .arg(format!("{}:F", std::env::var("USERNAME").unwrap()))
-            .output()
-            .unwrap();
-        assert!(private.status.success(), "{private:?}");
+        let me = format!("*{}:F", account().unwrap());
+        icacls(&root.join("secret.txt"), &["/inheritance:r", "/grant:r", &me]);
         fs::write(client.join("ScriptsBase.bin"), "original").unwrap();
         // One output file per finding; the folder it may write is Logs.
-        // The options file is new, so a virus scanner may hold it for a moment: that write is tried again.
         fs::write(
             client.join("try.bat"),
             "@echo off\r\n\
@@ -624,13 +688,16 @@ mod tests {
              (echo hostile> ScriptsBase.bin) 2>nul\r\n\
              (echo hostile> planted.dll) 2>nul\r\n\
              (echo hostile> ..\\planted.txt) 2>nul\r\n\
-             for /l %%i in (1,1,8) do @(findstr hostile UserOptions.ini >nul 2>nul || ((echo hostile> UserOptions.ini) 2>nul || ping -n 2 127.0.0.1 >nul))\r\n\
+             (echo hostile> UserOptions.ini) 2>nul\r\n\
              (echo hostile> \"%TEMP%\\scratch\") 2>nul\r\n\
              echo %OSFR_SANDBOX_TEST%%APPDATA%> Logs\\environment\r\n\
              echo done> Logs\\done\r\n",
         )
         .unwrap();
-        // SAFETY: only this test uses the variable.
+        if !permissions.is_empty() {
+            icacls(&root, permissions);
+        }
+        // SAFETY: only these tests use the variable, with one value.
         unsafe { std::env::set_var("OSFR_SANDBOX_TEST", "leaked") };
         let arguments = ["/d", "/c", r".\try.bat"].map(str::to_owned);
         let read = |path: PathBuf| fs::read_to_string(path).unwrap_or_default().trim().to_owned();
@@ -659,6 +726,12 @@ mod tests {
             "{environment}"
         );
 
+        if !permissions.is_empty() {
+            // This test need not be an administrator, so the plain run could not change files here.
+            icacls(&root, &["/reset", "/t", "/q"]);
+            fs::remove_dir_all(&root).unwrap();
+            return;
+        }
         fs::remove_file(client.join("Logs/done")).unwrap();
         std::process::Command::new(client.join("FreeRealms.exe"))
             .args(&arguments)
