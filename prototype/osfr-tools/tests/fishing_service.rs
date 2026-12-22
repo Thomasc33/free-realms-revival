@@ -545,6 +545,25 @@ fn early_reel_escapes_without_grant() {
     );
 }
 
+/// The client's tip says to tug while the fish has a question mark over its head, and its state
+/// machine sends that tug once: it must catch the fish, not lose it.
+#[test]
+fn a_tug_on_the_question_mark_hooks_and_catches_the_fish() {
+    let (_fixture, mut service) = running();
+    service.handle(&register_request(), PLAYER, T0).unwrap();
+    service.handle(&cast_request(), PLAYER, T0).unwrap();
+    let mark = T0 + bite_ms();
+    service.tick(PLAYER, mark).unwrap();
+    assert_eq!(service.phase(PLAYER), Some(Phase::Hook), "the question mark shows");
+
+    let caught = service.handle(&reel_request(), PLAYER, mark + 400).unwrap();
+    assert!(caught.paid && !caught.quest_events.is_empty());
+    assert_eq!(packet_ids(&caught)[0], (138, 10), "the fish is hooked first");
+    assert_eq!(service.phase(PLAYER), Some(Phase::Idle));
+    let items = &service.reward_state(PLAYER).unwrap().inventory.state().items;
+    assert_eq!(items.iter().map(|item| item.count).sum::<u32>(), 1);
+}
+
 #[test]
 fn a_delayed_tick_preserves_the_full_signalled_reel_window() {
     let (_fixture, mut service) = running();

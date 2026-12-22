@@ -1125,9 +1125,49 @@
       "id": 3140012,
       "title_string_id": 407410,
       "giver_npc_id": 9000000053,
-      "prerequisite_quest_ids": [],
-      "objectives": [],
-      "rewards": [],
+      "prerequisite_quest_ids": [
+        3140010
+      ],
+      "objectives": [
+        {
+          "kind": "finish_minigame",
+          "id": 1,
+          "text_string_id": 402931,
+          "minigame_id": 324,
+          "count": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 402931: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 402698,
+          "npc_id": 9000000053,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 402698 'Return to Coach \"Golden Leg\" Eddie', the line every live Coach Eddie quest ends with."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -1156,17 +1196,65 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) reward values are unknown, qualitative, non-coin, or ambiguous in this schema; rewards left empty"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
-      "enabled": false
+      "enabled": true,
+      "intro_text_string_id": 402589,
+      "description_string_id": 402591,
+      "end_text_string_id": 402592,
+      "job": 52
     },
     {
       "id": 3140013,
       "title_string_id": 407412,
-      "giver_npc_id": 9000000104,
-      "prerequisite_quest_ids": [],
-      "objectives": [],
-      "rewards": [],
+      "giver_npc_id": 9000000053,
+      "prerequisite_quest_ids": [
+        3140018
+      ],
+      "objectives": [
+        {
+          "kind": "finish_minigame",
+          "id": 1,
+          "text_string_id": 402958,
+          "minigame_id": 325,
+          "count": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 402958: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 402698,
+          "npc_id": 9000000053,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 402698 'Return to Coach \"Golden Leg\" Eddie', the line every live Coach Eddie quest ends with."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -1195,9 +1283,21 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) reward values are unknown, qualitative, non-coin, or ambiguous in this schema; rewards left empty"
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 402597-402600 is this title's block (402598 'Sidekicks Steal'): Coach Eddie's match against the Mud Hoppers, MiniGameData row 325. The guide had tied the title to Henry's hooligan errand."
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
-      "enabled": false
+      "enabled": true,
+      "intro_text_string_id": 402597,
+      "description_string_id": 402599,
+      "end_text_string_id": 402600,
+      "job": 52
     },
     {
       "id": 3140014,
@@ -1242,9 +1342,49 @@
       "id": 3140015,
       "title_string_id": 409665,
       "giver_npc_id": 9000000053,
-      "prerequisite_quest_ids": [],
-      "objectives": [],
-      "rewards": [],
+      "prerequisite_quest_ids": [
+        3140011
+      ],
+      "objectives": [
+        {
+          "kind": "job_level",
+          "id": 1,
+          "text_string_id": 409850,
+          "profile_id": 52,
+          "level": 8,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 409850 'Coach Eddie wants you to reach level 8'; jobs.json profile 52 is Soccer Star."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 402698,
+          "npc_id": 9000000053,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 402698 'Return to Coach \"Golden Leg\" Eddie', the line every live Coach Eddie quest ends with."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -1277,20 +1417,78 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) intro/description/end-text ids from the client locale block around the title (T-1/T+1/T+2), filled by scripts/quest_text_backfill.py where unambiguous"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
       "description_string_id": 409666,
       "intro_text_string_id": 409664,
       "end_text_string_id": 409667,
-      "enabled": false
+      "enabled": true,
+      "job": 52
     },
     {
       "id": 3140016,
       "title_string_id": 414955,
       "giver_npc_id": 9000000053,
-      "prerequisite_quest_ids": [],
-      "objectives": [],
-      "rewards": [],
+      "prerequisite_quest_ids": [
+        3140015
+      ],
+      "objectives": [
+        {
+          "kind": "finish_minigame",
+          "id": 1,
+          "text_string_id": 415011,
+          "minigame_id": 333,
+          "count": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 415011: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "finish_minigame",
+          "id": 2,
+          "text_string_id": 415107,
+          "minigame_id": 333,
+          "count": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 415107: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 402698,
+          "npc_id": 9000000053,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 402698 'Return to Coach \"Golden Leg\" Eddie', the line every live Coach Eddie quest ends with."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -1323,12 +1521,17 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) intro/description/end-text ids from the client locale block around the title (T-1/T+1/T+2), filled by scripts/quest_text_backfill.py where unambiguous"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
       "description_string_id": 414956,
       "intro_text_string_id": 414954,
       "end_text_string_id": 414957,
-      "enabled": false
+      "enabled": true,
+      "job": 52
     },
     {
       "id": 3140017,
@@ -1410,9 +1613,49 @@
       "id": 3140018,
       "title_string_id": 414947,
       "giver_npc_id": 9000000053,
-      "prerequisite_quest_ids": [],
-      "objectives": [],
-      "rewards": [],
+      "prerequisite_quest_ids": [
+        3140016
+      ],
+      "objectives": [
+        {
+          "kind": "finish_minigame",
+          "id": 1,
+          "text_string_id": 402958,
+          "minigame_id": 331,
+          "count": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 402958 'Beat the Mud Hoppers'; row 331 is 'Mud Hopping'."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 402698,
+          "npc_id": 9000000053,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 402698 'Return to Coach \"Golden Leg\" Eddie', the line every live Coach Eddie quest ends with."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -1445,20 +1688,65 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) intro/description/end-text ids from the client locale block around the title (T-1/T+1/T+2), filled by scripts/quest_text_backfill.py where unambiguous"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
       "description_string_id": 414948,
       "intro_text_string_id": 414946,
       "end_text_string_id": 414949,
-      "enabled": false
+      "enabled": true,
+      "job": 52
     },
     {
       "id": 3140019,
       "title_string_id": 409669,
       "giver_npc_id": 9000000053,
-      "prerequisite_quest_ids": [],
-      "objectives": [],
-      "rewards": [],
+      "prerequisite_quest_ids": [
+        3140015
+      ],
+      "objectives": [
+        {
+          "kind": "job_level",
+          "id": 1,
+          "text_string_id": 409788,
+          "profile_id": 52,
+          "level": 10,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 409788 'Coach Eddie wants you to reach level 10'; jobs.json profile 52 is Soccer Star."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 402698,
+          "npc_id": 9000000053,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 402698 'Return to Coach \"Golden Leg\" Eddie', the line every live Coach Eddie quest ends with."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -1491,20 +1779,65 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) intro/description/end-text ids from the client locale block around the title (T-1/T+1/T+2), filled by scripts/quest_text_backfill.py where unambiguous"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
       "description_string_id": 409670,
       "intro_text_string_id": 409668,
       "end_text_string_id": 409671,
-      "enabled": false
+      "enabled": true,
+      "job": 52
     },
     {
       "id": 3140020,
       "title_string_id": 414939,
       "giver_npc_id": 9000000053,
-      "prerequisite_quest_ids": [],
-      "objectives": [],
-      "rewards": [],
+      "prerequisite_quest_ids": [
+        3140012
+      ],
+      "objectives": [
+        {
+          "kind": "finish_minigame",
+          "id": 1,
+          "text_string_id": 402931,
+          "minigame_id": 330,
+          "count": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 402931 'Beat the Black Widows'; row 330 is their rematch."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 402698,
+          "npc_id": 9000000053,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 402698 'Return to Coach \"Golden Leg\" Eddie', the line every live Coach Eddie quest ends with."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -1537,12 +1870,17 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) intro/description/end-text ids from the client locale block around the title (T-1/T+1/T+2), filled by scripts/quest_text_backfill.py where unambiguous"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
       "description_string_id": 414940,
       "intro_text_string_id": 414938,
       "end_text_string_id": 414941,
-      "enabled": false
+      "enabled": true,
+      "job": 52
     },
     {
       "id": 3140021,
@@ -1621,9 +1959,87 @@
       "id": 3140022,
       "title_string_id": 407411,
       "giver_npc_id": 9000000053,
-      "prerequisite_quest_ids": [],
-      "objectives": [],
-      "rewards": [],
+      "prerequisite_quest_ids": [
+        3140021
+      ],
+      "objectives": [
+        {
+          "kind": "visit_position",
+          "id": 1,
+          "text_string_id": 402999,
+          "zone_id": 0,
+          "position": [
+            -1350.0,
+            -36.4,
+            -592.0
+          ],
+          "radius": 15.0,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 402999: this quest's goal line in the client's string table."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) the camp is where the drawn Cheetahs goalie and wings stand (npc_spawns_extra.json 100000002521-100000002523), south of Merry Vale as 402593 says"
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 2,
+          "text_string_id": 406457,
+          "node_type": "quest-tournament-trophy-q3140022",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 406457: this quest's goal line in the client's string table."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) picked up among the Cheetahs; the robgoblins to distract (406615) are not modelled"
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 402946,
+          "npc_id": 9000000140,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 402946: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 4,
+          "text_string_id": 402698,
+          "npc_id": 9000000053,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 402698 'Return to Coach \"Golden Leg\" Eddie', the line every live Coach Eddie quest ends with."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -1652,17 +2068,65 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) reward values are unknown, qualitative, non-coin, or ambiguous in this schema; rewards left empty"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
-      "enabled": false
+      "enabled": true,
+      "intro_text_string_id": 402593,
+      "description_string_id": 402595,
+      "end_text_string_id": 402596,
+      "job": 52
     },
     {
       "id": 3140023,
       "title_string_id": 409673,
       "giver_npc_id": 9000000053,
-      "prerequisite_quest_ids": [],
-      "objectives": [],
-      "rewards": [],
+      "prerequisite_quest_ids": [
+        3140019
+      ],
+      "objectives": [
+        {
+          "kind": "job_level",
+          "id": 1,
+          "text_string_id": 409801,
+          "profile_id": 52,
+          "level": 13,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 409801 'Coach Eddie wants you to reach level 13'; jobs.json profile 52 is Soccer Star."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 402698,
+          "npc_id": 9000000053,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 402698 'Return to Coach \"Golden Leg\" Eddie', the line every live Coach Eddie quest ends with."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -1695,19 +2159,64 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) intro/description/end-text ids from the client locale block around the title (T-1/T+1/T+2), filled by scripts/quest_text_backfill.py where unambiguous"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
       "description_string_id": 409674,
       "end_text_string_id": 409675,
-      "enabled": false
+      "enabled": true,
+      "job": 52
     },
     {
       "id": 3140024,
       "title_string_id": 407415,
       "giver_npc_id": 9000000053,
-      "prerequisite_quest_ids": [],
-      "objectives": [],
-      "rewards": [],
+      "prerequisite_quest_ids": [
+        3140013
+      ],
+      "objectives": [
+        {
+          "kind": "finish_minigame",
+          "id": 1,
+          "text_string_id": 402995,
+          "minigame_id": 327,
+          "count": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 402995: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 402698,
+          "npc_id": 9000000053,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 402698 'Return to Coach \"Golden Leg\" Eddie', the line every live Coach Eddie quest ends with."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -1736,9 +2245,16 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) reward values are unknown, qualitative, non-coin, or ambiguous in this schema; rewards left empty"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
-      "enabled": false
+      "enabled": true,
+      "intro_text_string_id": 402609,
+      "description_string_id": 402611,
+      "job": 52
     },
     {
       "id": 3140025,
@@ -1832,9 +2348,49 @@
       "id": 3140026,
       "title_string_id": 409677,
       "giver_npc_id": 9000000053,
-      "prerequisite_quest_ids": [],
-      "objectives": [],
-      "rewards": [],
+      "prerequisite_quest_ids": [
+        3140023
+      ],
+      "objectives": [
+        {
+          "kind": "job_level",
+          "id": 1,
+          "text_string_id": 409811,
+          "profile_id": 52,
+          "level": 15,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 409811 'Coach Eddie wants you to reach level 15'; jobs.json profile 52 is Soccer Star."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 402698,
+          "npc_id": 9000000053,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 402698 'Return to Coach \"Golden Leg\" Eddie', the line every live Coach Eddie quest ends with."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -1867,11 +2423,16 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) intro/description/end-text ids from the client locale block around the title (T-1/T+1/T+2), filled by scripts/quest_text_backfill.py where unambiguous"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
       "description_string_id": 409678,
       "end_text_string_id": 409679,
-      "enabled": false
+      "enabled": true,
+      "job": 52
     },
     {
       "id": 3140027,
@@ -1955,9 +2516,49 @@
       "id": 3140029,
       "title_string_id": 409681,
       "giver_npc_id": 9000000053,
-      "prerequisite_quest_ids": [],
-      "objectives": [],
-      "rewards": [],
+      "prerequisite_quest_ids": [
+        3140026
+      ],
+      "objectives": [
+        {
+          "kind": "job_level",
+          "id": 1,
+          "text_string_id": 409817,
+          "profile_id": 52,
+          "level": 19,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 409817 'Coach Eddie wants you to reach level 19'; jobs.json profile 52 is Soccer Star."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 402698,
+          "npc_id": 9000000053,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 402698 'Return to Coach \"Golden Leg\" Eddie', the line every live Coach Eddie quest ends with."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -1990,20 +2591,65 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) intro/description/end-text ids from the client locale block around the title (T-1/T+1/T+2), filled by scripts/quest_text_backfill.py where unambiguous"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
       "description_string_id": 409682,
       "intro_text_string_id": 409680,
       "end_text_string_id": 409683,
-      "enabled": false
+      "enabled": true,
+      "job": 52
     },
     {
       "id": 3140030,
       "title_string_id": 407417,
       "giver_npc_id": 9000000053,
-      "prerequisite_quest_ids": [],
-      "objectives": [],
-      "rewards": [],
+      "prerequisite_quest_ids": [
+        3140029
+      ],
+      "objectives": [
+        {
+          "kind": "finish_minigame",
+          "id": 1,
+          "text_string_id": 403026,
+          "minigame_id": 328,
+          "count": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 403026: this quest's goal line in the client's string table."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 402698,
+          "npc_id": 9000000053,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 402698 'Return to Coach \"Golden Leg\" Eddie', the line every live Coach Eddie quest ends with."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No source gives this quest's reward; it pays the usual few coins of the live client-only quests."
+            }
+          ]
+        }
+      ],
       "source": [
         {
           "kind": "client",
@@ -2036,9 +2682,17 @@
         {
           "kind": "reconstructed",
           "evidence": "(R) reward values are unknown, qualitative, non-coin, or ambiguous in this schema; rewards left empty"
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) prerequisite order only: the client states it in its lines or the guide lists it so; no original prerequisite table was recovered"
         }
       ],
-      "enabled": false
+      "enabled": true,
+      "intro_text_string_id": 402617,
+      "description_string_id": 402619,
+      "end_text_string_id": 402620,
+      "job": 52
     }
   ]
 }

@@ -1297,10 +1297,10 @@ class Checker:
     }
 
     def check_any_of(self, field, alternatives, error):
-        """The shape both Rust loaders enforce: 2..=8 same-family alternatives with
+        """The shape both Rust loaders enforce: 2..=16 same-family alternatives with
         positive unique targets."""
-        if not isinstance(alternatives, list) or not (2 <= len(alternatives) <= 8):
-            error(field + ".alternatives", alternatives, "any_of requires 2..=8 alternatives")
+        if not isinstance(alternatives, list) or not (2 <= len(alternatives) <= 16):
+            error(field + ".alternatives", alternatives, "any_of requires 2..=16 alternatives")
             return
         families, targets = set(), []
         for index, alternative in enumerate(alternatives):

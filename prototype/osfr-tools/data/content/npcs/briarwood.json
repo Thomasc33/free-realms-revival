@@ -22246,46 +22246,6 @@
       ],
       "quests_given": [
         {
-          "quest_id": 3070027,
-          "title": "Fisherman: Live Bait!",
-          "title_string_id": 412250,
-          "relation": "gives",
-          "source": [
-            {
-              "kind": "client",
-              "evidence": "notes/Build Guides/Content/Jobs/Fisherman.md: Quest line > Cluster E - Dooba, Estelle and Darklit Lagoon (Briarwood), row 23; name 'Fisherman: Live Bait!'; title id cell 3169546093 / 4245194083"
-            },
-            {
-              "kind": "reconstructed",
-              "evidence": "(R) quest id 3070027 is a stable batch key; the guide does not provide a numeric server quest id"
-            },
-            {
-              "kind": "reconstructed",
-              "evidence": "(R) order is preserved by this records array; ContentDb v1 has no explicit order field"
-            },
-            {
-              "kind": "reconstructed",
-              "evidence": "(R) ContentDb v1 has no free-text objective field; no stable target IDs are inferred, so objectives is empty"
-            },
-            {
-              "kind": "reconstructed",
-              "evidence": "(R) ContentDb v1 cannot store a quest display name; exact page title is retained in the source evidence tags"
-            },
-            {
-              "kind": "reconstructed",
-              "evidence": "(R) source explicitly says after row 22; mapped that page label to the preceding batch content key"
-            },
-            {
-              "kind": "reconstructed",
-              "evidence": "(R) reward values are unknown, qualitative, non-coin, or ambiguous in this schema; rewards left empty"
-            },
-            {
-              "kind": "client",
-              "evidence": "title_string_id corrected from raw locale hash 3169546093 to Global.Text id 412250 (content_check text_raw_hash, 2026-10-15)"
-            }
-          ]
-        },
-        {
           "quest_id": 3070028,
           "title": "Fisherman: Taking the Bait",
           "title_string_id": 409246,
@@ -22391,7 +22351,6 @@
         }
       ],
       "quest_ids_given": [
-        3070027,
         3070028,
         3070029,
         3951276,
@@ -22808,7 +22767,7 @@
         "greeting_string_id": [
           {
             "kind": "client",
-            "evidence": "Global.Text.412249, JenkinsLookup2 hash 1500179458, en_us_data.dat line 39754. Speaker proof: first-person Fisherman quest offer; data/content/quests/fisherman.json quest 3070027 binds giver 9000000308 and intro_text_string_id 412249. Guide: notes/Build Guides/Content/Jobs/Fisherman.md line 111."
+            "evidence": "Global.Text.409245, JenkinsLookup2 hash 940256353, en_us_data.dat line 24881. Speaker proof: first-person Fisherman quest offer; data/content/quests/fisherman.json quest 3070028 binds giver 9000000308 and intro_text_string_id 409245. Guide: notes/Build Guides/Content/Jobs/Fisherman.md line 112."
           },
           {
             "kind": "reconstructed",
@@ -22819,7 +22778,7 @@
       "heading": -0.04487,
       "model_id": 221,
       "model_file_name": "chugawug_m_02.adr",
-      "greeting_string_id": 412249
+      "greeting_string_id": 409245
     },
     {
       "npc_id": 9500000124,
@@ -31043,7 +31002,9 @@
         "Briarheart Palace (client 2797610098)."
       ],
       "quests_given": [],
-      "quest_ids_given": [],
+      "quest_ids_given": [
+        3000054
+      ],
       "quests_given_text": [
         "Water the potted mushrooms (client 507442319, 1252717626). Picks a taste tester for Darkthorne in the Chef line (3382179465)."
       ],
@@ -32120,6 +32081,8 @@
         }
       ],
       "quest_ids_given": [
+        3070023,
+        3070044,
         3953698,
         3070020,
         3070025,

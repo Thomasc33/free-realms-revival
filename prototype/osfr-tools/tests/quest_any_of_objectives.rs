@@ -284,31 +284,31 @@ fn mixed_family_is_rejected_at_load() {
 
 #[test]
 fn too_many_alternatives_is_rejected_at_load() {
-    let eight: Vec<Value> = (0..8).map(|offset| collect(ITEM_A + offset)).collect();
-    let nine: Vec<Value> = (0..9).map(|offset| collect(ITEM_A + offset)).collect();
-    let split_control = split_tree(json!([any_of(1, 1, json!(eight))]));
+    let most: Vec<Value> = (0..16).map(|offset| collect(ITEM_A + offset)).collect();
+    let over: Vec<Value> = (0..17).map(|offset| collect(ITEM_A + offset)).collect();
+    let split_control = split_tree(json!([any_of(1, 1, json!(most))]));
     assert!(
         split_load(&split_control).is_ok(),
-        "eight split alternatives are the bound and must load"
+        "sixteen split alternatives are the bound and must load"
     );
-    let split = split_tree(json!([any_of(1, 1, json!(nine))]));
+    let split = split_tree(json!([any_of(1, 1, json!(over))]));
     assert!(
         split_load(&split).is_err(),
-        "the split loader accepted nine any_of alternatives"
+        "the split loader accepted seventeen any_of alternatives"
     );
 
-    let ids: Vec<i32> = (0..9).map(|offset| ITEM_A + offset).collect();
+    let ids: Vec<i32> = (0..17).map(|offset| ITEM_A + offset).collect();
     let flat_control = flat_tree(
         json!([any_of(
             1,
             1,
-            json!(ids[..8].iter().map(|id| collect(*id)).collect::<Vec<_>>())
+            json!(ids[..16].iter().map(|id| collect(*id)).collect::<Vec<_>>())
         )]),
         &ids,
     );
     assert!(
         ContentDb::load(flat_control.path()).is_ok(),
-        "eight flat alternatives must load"
+        "sixteen flat alternatives must load"
     );
     let flat = flat_tree(
         json!([any_of(
@@ -320,7 +320,7 @@ fn too_many_alternatives_is_rejected_at_load() {
     );
     assert!(
         ContentDb::load(flat.path()).is_err(),
-        "the flat loader accepted nine any_of alternatives"
+        "the flat loader accepted seventeen any_of alternatives"
     );
 }
 

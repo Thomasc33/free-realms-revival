@@ -29480,7 +29480,9 @@
           ]
         }
       ],
-      "quest_ids_given": [],
+      "quest_ids_given": [
+        3160014
+      ],
       "quests_given_text": [
         "Wizard: Merry Magical Story (Yaren Sunstare and Morgulg send the player here, 1865305324, 1155246064); Wizard: Feeding the Storyteller; Yvelle's Got a Tale to Tell (title 3376437174; sweet bun from Fenwink, sasparilla from Rimpadun, a sunflower from Alvie; story text 30950484, 1104210890, 3792470178; a cut twin \"NOT LIVE - Yvelle's Got a Tale to Tell\" exists, 1865743833); Festival: A Tale of Two Hearts (the missing diary pages, 2332588223) and Potent Love Potion (wiki givers)."
       ],

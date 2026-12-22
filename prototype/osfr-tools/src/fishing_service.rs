@@ -234,7 +234,7 @@ struct Attempt {
 #[derive(Clone, Copy)]
 enum AttemptStage {
     Casting { approach_ms: u64 },
-    Nibbling,
+    Nibbling { since_ms: u64 },
     Hooked { since_ms: u64 },
 }
 
@@ -1002,8 +1002,19 @@ impl FishingService {
             ClientRequest::ReelIn { flag, .. } => {
                 debug_assert_eq!(flag, 1);
                 let attempt = tracked.attempt.ok_or(Error::OutOfOrder)?;
-                if let AttemptStage::Hooked { since_ms } = attempt.stage
-                    && (since_ms..attempt.next_at_ms).contains(&now_ms)
+                // The client's tip: "tug on your line. It works best if the fish has a question
+                // mark over its head" (interest, sub 10 false/true). Its state 4 sends one sub 7
+                // per cast and then only waits for the result, so a tug the player was shown the
+                // mark for hooks and lands the fish (R). One before the mark still scares it off.
+                let tugged = matches!(attempt.stage,
+                    AttemptStage::Nibbling { since_ms } if since_ms < now_ms);
+                if tugged {
+                    tracked.session.hooked();
+                    change.replies.push(update_fish(actor, attempt.fish_key, true, false));
+                }
+                if tugged
+                    || matches!(attempt.stage, AttemptStage::Hooked { since_ms }
+                        if (since_ms..attempt.next_at_ms).contains(&now_ms))
                 {
                     tracked.session.request(&request)?;
                     settle_catch(
@@ -1072,12 +1083,12 @@ fn advance(tracked: &mut Tracked, now_ms: u64) -> Result<Change, Error> {
     // Give the player the entire reel window starting when the hook is sent.
     let replies = match attempt.stage {
         AttemptStage::Casting { approach_ms } => {
-            attempt.stage = AttemptStage::Nibbling;
+            attempt.stage = AttemptStage::Nibbling { since_ms: now_ms };
             attempt.next_at_ms = now_ms.saturating_add(approach_ms);
             tracked.session.nibbling();
             vec![update_fish(actor, attempt.fish_key, false, true)]
         }
-        AttemptStage::Nibbling => {
+        AttemptStage::Nibbling { .. } => {
             attempt.stage = AttemptStage::Hooked { since_ms: now_ms };
             attempt.next_at_ms = now_ms.saturating_add(CONTENT.timing.reel_window_ms);
             tracked.session.hooked();

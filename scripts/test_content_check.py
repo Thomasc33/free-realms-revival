@@ -43,10 +43,10 @@ assert any_of_findings(1, [gather(1), gather(2)]) == []
 assert any_of_findings(1, [dungeon(14013), dungeon(14045)]) == []
 assert any_of_findings(1, [dungeon(14013), dungeon(0)]) == [prefix + ".alternatives[1].encounter_id"]
 assert any_of_findings(1, [dungeon(14013), gather(14045)]) == [prefix + ".alternatives"]
-# One or nine alternatives, a mixed family, an unknown leaf, a repeated or non-positive
+# One or seventeen alternatives, a mixed family, an unknown leaf, a repeated or non-positive
 # target, and a count outside 1..=1000000 are refused with their field path.
 assert any_of_findings(1, [collect(500)]) == [prefix + ".alternatives"]
-assert any_of_findings(1, [collect(500 + i) for i in range(9)]) == [prefix + ".alternatives"]
+assert any_of_findings(1, [collect(500 + i) for i in range(17)]) == [prefix + ".alternatives"]
 assert any_of_findings(1, [collect(500), talk(5)]) == [prefix + ".alternatives"]
 assert any_of_findings(1, [{"kind": "finish_minigame", "minigame_id": 1}, collect(500)]) == \
     [prefix + ".alternatives[0]"]

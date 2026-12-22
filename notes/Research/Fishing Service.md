@@ -79,8 +79,9 @@ was recovered.
 
 The service validates the cast against reconstructed min/max distance from
 the server-owned anchor. It selects an eligible fish at cast time, then emits
-sub 10 for nibble and hook as server timers expire. Reel before hook, or after
-the reel deadline, produces sub 10 escape flags and a sub 14 kind-0 result;
+sub 10 for nibble and hook as server timers expire. A tug while the nibble mark
+shows hooks and lands the fish (the client sends one sub 7 per cast and then
+waits for the result). Reel before the nibble, or after the reel deadline, produces sub 10 escape flags and a sub 14 kind-0 result;
 neither path grants an item or quest event. A valid reel after hook settles a
 kind-5 fish result from server-selected species, size, weight and score data.
 No client-supplied catch outcome is accepted.
