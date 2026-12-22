@@ -109,11 +109,11 @@ Balance is the other open area. Every combat number is a fit to limited evidence
 
 ## 10. The Card Duelist card game
 
-**What works today.** The original card game ran as a separate online service reached from the client's own card module. The server now speaks the service's login and gateway protocol (worked out from the client's module) and checks one-time launch tickets. The card-game entries appear in the Games window, and two Card Duelist quests are bound to their original records. All of this is tests only.
+**What works today.** The original card game ran as a separate online service. Our server speaks its login and lobby protocol, hands out a starter deck and keeps your collection and decks. The client's card module holds the rules, so practice duels against Kai run in full: we played one from the first draw to the result in the real client, with every card picture in place.
 
-**What is missing, and why.** The game itself is missing: no deck, no rules, no duel. The client's card module tells us how to log in and how its messages are framed, but the rules and the duel messages are not worked out yet. Treasure War is a different card client with its own service and is further off. About 124 duel entries and the whole Card Duelist quest line, all 63 quests, wait for this. There is a detailed design in [Card Game](notes/Research/Card%20Game.md).
+**What is missing, and why.** Duels between two players need a server that referees them, which is not built. Trading, tournaments and booster packs are untested. Treasure War is a different card client with its own service and is further off. There is a detailed design in [Card Game](notes/Research/Card%20Game.md).
 
-**How you can help.** Anything about the card game rules would unblock design. That means the full card list with stats and effects, starter decks and the tutorial, how a turn works and how a duel is won, how cards were won or bought, and what the Card Duelist job's duels offered. Screen recordings of duels are very helpful. A packet capture of the card service from the original servers would be the single most valuable item.
+**How you can help.** Play it and tell us what breaks. A recording of a duel between two players, or of a tournament, would help most.
 
 ## 11. Tools for builders and moderators
 

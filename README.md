@@ -79,8 +79,8 @@ Details on what is still missing in each area are in [ROADMAP.md](ROADMAP.md).
 
 ### The Card Duelist card game
 
-- **Tests only:** the card game was a separate online service in the original, so the server now speaks that service's login and gateway protocol (worked out from the client's own card module) and checks one-time launch tickets. The card-game entries appear in the Games window, and two Card Duelist quests are bound to their original records.
-- **Not built:** the card game itself. No duels can be played yet.
+- **Seen in the real client:** the card game opens on its Welcome screen. We played a whole practice duel against Kai with the starter deck, to the end; the collection shows every card with its picture, the card shop opens, and leaving brings you back to the world.
+- **Not tried yet:** the tutorial, building a deck, trading, and a duel between two players.
 
 ### Housing
 
