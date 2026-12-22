@@ -19,6 +19,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 from cryptography.exceptions import InvalidSignature
@@ -34,16 +35,19 @@ PUBLIC_KEY = ROOT / "launcher" / "release-key.pub"
 
 LAUNCHER = "osfr-launcher.exe"
 PROGRAMS = ("osfr-gateway.exe", "osfr-login.exe", "osfr-account.exe")
+ZIP_PROGRAMS = ("freerealms-server.exe", *PROGRAMS)
+SERVER_ZIP = "free-realms-server-windows-x86_64.zip"
 PACKAGES = (
     "FreeRealmsRevival-Setup-x64.exe", "FreeRealmsRevival-x64.msi",
     "FreeRealmsRevival-x86_64.AppImage", "free-realms-revival_amd64.deb",
     "free-realms-server-linux-x86_64.tar.gz", "FreeRealmsRevival.dmg",
 )
-BUILT = (LAUNCHER, *PROGRAMS, *PACKAGES)
+BUILT = (LAUNCHER, *PROGRAMS, SERVER_ZIP, *PACKAGES)
 LAUNCHER_MANIFEST, SERVER_MANIFEST, SUMS = "launcher-manifest.json", "server-manifest.json", "SHA256SUMS.txt"
 # Repository folders and files that a server release carries, and where they sit in it.
 SERVER_FILES = {
     "prototype/osfr-tools/data/content/": "content/",
+    "prototype/osfr-tools/data/release/": "content/",
     "prototype/osfr-tools/admin-web/": "bin/admin-web/",
     "LICENSE": "LICENSE", "LICENSE-Apache-2.0.txt": "LICENSE-Apache-2.0.txt", "NOTICE": "NOTICE",
 }
@@ -222,8 +226,26 @@ def write_manifests(tag, upstream, commit, launcher, server, out):
     for path in changed:
         print(f"  ours: {path}")
     unknown = [p for p in entries if p.startswith("content/") and p not in repository]
-    print(f"  {len(unknown)} content files exist only in upstream's release (it generates them there)")
+    print(f"  {len(unknown)} content files exist only in upstream's release: {', '.join(unknown[:5]) or 'none'}")
     return sorted(written)
+
+
+def check_server_zip(path, programs, entries):
+    """The server zip holds only what this release signs: the very programs that launchers get, from
+    one build, and the content of the manifest. So no game file, key or stray file can be in it."""
+    top = "free-realms-server/"
+    ours = {e["path"].removeprefix("bin/"): e["sha256"] for e in entries if not e["path"].startswith("terrain/")}
+    ours |= {name: sha256(Path(programs, name).read_bytes()) for name in PROGRAMS}
+    free = {"freerealms-server.exe", "Host-from-the-command-line.md", "VERSION"}
+    with zipfile.ZipFile(path) as archive:
+        found = {name.removeprefix(top): sha256(archive.read(name)) for name in archive.namelist() if name.startswith(top)}
+        odd = [name for name in archive.namelist() if not name.startswith(top)]
+    odd += [name for name, digest in found.items() if name not in free and ours.get(name) != digest]
+    if odd:
+        raise Refused(f"{SERVER_ZIP} holds files that this release does not sign: {', '.join(sorted(odd)[:10])}")
+    lacks = sorted(name for name in ours.keys() | free if name not in found)
+    if lacks:
+        raise Refused(f"{SERVER_ZIP} lacks {', '.join(lacks[:10])}")
 
 
 # --- publish ------------------------------------------------------------------------------------
@@ -304,6 +326,7 @@ def publish(args):
               else "Every built file is attested by our release workflow at this commit.")
 
         made = write_manifests(args.tag, upstream, commit, out / LAUNCHER, out, out)
+        check_server_zip(out / SERVER_ZIP, out, json.loads((out / SERVER_MANIFEST).read_bytes())["files"])
         made += [sign_file(key, out / name).name for name in (LAUNCHER_MANIFEST, SERVER_MANIFEST)]
         listed = sorted(present + made)
         sums = "".join(f"{sha256((out / name).read_bytes())}  {name}\n" for name in listed)

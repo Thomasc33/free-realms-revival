@@ -288,7 +288,12 @@ fn content(world: &World, args: &Arguments) -> Result<(), String> {
         },
     };
     println!("Copying the world from {}. This can take a few minutes ...", from.display());
-    let terrain = from.with_file_name("terrain");
+    // The server download has no terrain, it is too big; the launcher's copy does as well.
+    let terrain = [Some(from.with_file_name("terrain")), launcher_folder("server").map(|dir| dir.join("terrain"))]
+        .into_iter()
+        .flatten()
+        .find(|dir| dir.is_dir())
+        .unwrap_or_default();
     for (source, place, keep) in [(from, world.content(), true), (terrain, world.terrain(), false)] {
         if source.is_dir() {
             let fresh = place.with_extension("new");

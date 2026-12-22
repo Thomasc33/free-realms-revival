@@ -86,8 +86,8 @@ fn files(world: &World, found: &mut Vec<Finding>) {
         found.push(good("World content is there."));
     } else {
         found.push(bad(format!(
-            "The world content is missing from {}. On Windows, press Play once in the launcher so that it downloads \
-             the server, then run setup again. On Linux, run prepare.py from the server download. Or name a folder \
+            "The world content is missing from {}. On Windows, unpack the whole server download again, keep its files \
+             together, and run setup again. On Linux, run prepare.py from the server download. Or name a folder \
              that has it: freerealms-server setup --content DIR",
             world.content().display()
         )));

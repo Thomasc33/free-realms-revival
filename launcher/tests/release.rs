@@ -529,6 +529,9 @@ fn a_signed_release_installs_with_live_upstream_files() {
     println!("{:?}", run(false));
     assert_eq!(run(true).files_downloaded, 0, "every file verifies again");
     assert!(folder.server().join("bin/osfr-gateway.exe").is_file());
+    let settings = fs::read(folder.server().join("content/housing_settings.json")).unwrap();
+    let settings: serde_json::Value = serde_json::from_slice(&settings).unwrap();
+    assert_eq!(settings["creative_catalog"], false, "upstream's `true` breaks decorating");
 }
 
 #[test]
@@ -560,29 +563,38 @@ fn an_upstream_install_with_a_changed_gateway_moves_to_our_release_and_keeps_sav
         let theirs = serde_json::json!({"version": 1, "tag": tag, "files": [
             {"path": "bin/osfr-gateway.exe", "size": 1, "sha256": "11".repeat(32), "asset": "g"},
             {"path": "content/quests.json", "size": 6, "sha256": "22".repeat(32), "asset": "q"},
+            {"path": "content/housing_settings.json", "size": 2, "sha256": "44".repeat(32), "asset": "h"},
             {"path": "content/old.json", "size": 3, "sha256": "33".repeat(32), "asset": "o"}]});
         for (path, bytes) in [
             (".osfr-release.json", theirs.to_string().as_bytes()),
             ("bin/osfr-gateway.exe", b"patched by hand"),
             ("content/quests.json", b"quests"),
             ("content/old.json", b"old"),
+            ("content/housing_settings.json", b"{}"),
             ("keys/client-login-key.bin", b"player key"),
             ("state/character.json", b"my character"),
         ] {
             fs::write(server.join(path), bytes).unwrap();
         }
         let _ = fs::remove_file(server.join(".osfr-release.json.sig"));
-        site.publish("v0.4.0", &[("bin/osfr-gateway.exe", b"our gateway")], None);
-        let ours = serde_json::json!({"path": "bin/osfr-gateway.exe", "size": 11,
-            "sha256": patch::sha256(b"our gateway").unwrap(), "asset": "bin_osfr-gateway.exe"});
-        site.publish_raw("v0.4.0", serde_json::json!([ours,
+        // The repository's own file: decorating does not work without it.
+        let settings = include_bytes!("../../prototype/osfr-tools/data/content/housing_settings.json");
+        let ours: [(&str, &[u8]); 2] =
+            [("bin/osfr-gateway.exe", b"our gateway"), ("content/housing_settings.json", settings)];
+        site.publish("v0.4.0", &ours, None);
+        let [gateway, housing] = ours.map(|(path, bytes)| {
+            serde_json::json!({"path": path, "size": bytes.len(),
+                "sha256": patch::sha256(bytes).unwrap(), "asset": path.replace('/', "_")})
+        });
+        site.publish_raw("v0.4.0", serde_json::json!([gateway, housing,
             upstream_entry(&site, "v0.1.52", "content/quests.json", b"quests"),
             upstream_entry(&site, "v0.1.52", "keys/client-login-key.bin", b"their key")]));
         let outcome = site.sync(&server).unwrap();
         assert!(outcome.installed, "{tag}");
-        assert_eq!(outcome.files_downloaded, 1, "only the gateway differs");
+        assert_eq!(outcome.files_downloaded, 2, "only what we changed");
         let read = |path: &str| fs::read(server.join(path)).unwrap();
         assert_eq!(read("bin/osfr-gateway.exe"), b"our gateway");
+        assert_eq!(read("content/housing_settings.json"), settings);
         assert_eq!(read("state/character.json"), b"my character");
         assert_eq!(read("keys/client-login-key.bin"), b"player key");
         assert!(!server.join("content/old.json").exists());

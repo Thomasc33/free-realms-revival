@@ -154,7 +154,7 @@ one per line, in `server/state/whitelist.txt`. Your own account is the realm's a
 ### Host on the internet (port forwarding or a server host)
 
 Tick **On the internet** under Host for friends and enter your public IP (search "what is my IP"). Then forward
-these ports from your router to this PC, or open them at your server host: **UDP 20041 and 20042, TCP 20041 and
+these ports from your router to this PC, or open them at your server host: **UDP 20041 and 20042, and TCP
 20043**. The realm listens on every network address, players join at `<your public IP>:20042` with the server
 identity from **Copy join details**, and your own game keeps using this PC directly, so it works even when the
 router cannot loop back to its own public address. The same account limits, whitelist and key-pair logins apply.

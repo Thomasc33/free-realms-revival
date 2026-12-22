@@ -26,6 +26,7 @@ details. The launcher downloads the game from the community host, as the origina
 |---|---|
 | `osfr-launcher.exe`, `launcher-manifest.json`, `launcher-manifest.json.sig` | release workflow, then signed |
 | `osfr-gateway.exe`, `osfr-login.exe`, `osfr-account.exe`, `server-manifest.json`, `server-manifest.json.sig` | same |
+| `free-realms-server-windows-x86_64.zip`: the three server programs above, `freerealms-server.exe`, `admin-web`, our world content, licences and the guide | release workflow, `packaging/server_zip.py` |
 | `FreeRealmsRevival-Setup-x64.exe`, `FreeRealmsRevival-x64.msi` | `packaging/windows/` |
 | `FreeRealmsRevival-x86_64.AppImage`, `free-realms-revival_amd64.deb`, `free-realms-server-linux-x86_64.tar.gz` | `packaging/linux/` |
 | `FreeRealmsRevival.dmg` | `packaging/macos/` |

@@ -11,15 +11,17 @@ This is an unofficial fan project, not affiliated with Daybreak Game Company or 
 
 ## What you need
 
-- `freerealms-server`, `osfr-gateway` and `osfr-login` from the same release, in one folder.
+- **The server download** for your system, from our
+  [download page](https://thomasc33.github.io/free-realms-revival/download.html). Unpack all of it and keep its files
+  together: the programs only work with others from the same version.
 - **Your own copy of the game**, installed by the launcher. The server copies a few things out of it: the
   `Resources` folder, the English text and a login key. We may not give you these. Your game is never changed.
-- **The world content**, about 650 MB. On Windows, press Play in the launcher once and it is there. On Linux,
-  `prepare.py` in the server download fetches it.
+- **The world content.** The Windows download has it. On Linux, `prepare.py` in the server download fetches it (about
+  650 MB).
 
 ## Windows
 
-Open PowerShell in the folder with the programs.
+Unpack `free-realms-server-windows-x86_64.zip`, then open PowerShell in the folder with the programs.
 
 ```powershell
 .\freerealms-server setup
@@ -30,6 +32,18 @@ Open PowerShell in the folder with the programs.
 somewhere else, add `--game "D:\Games\Free Realms"`.
 
 Keep the window open while people play. **Ctrl+C** saves everything and stops. Type other commands in a second window.
+
+The download leaves out the shape of the land (570 MB). Without it creatures may walk through hills. If the launcher on
+this computer has played once, `setup` copies the land from it. Otherwise copy the folder
+`%LOCALAPPDATA%\FreeRealmsExpanded\server\terrain` from a computer that has it into your server folder.
+
+**To update:** stop the server, unpack the new download over the old one, and bring in the new world content. Your
+players and settings stay.
+
+```powershell
+.\freerealms-server stop
+.\freerealms-server setup --yes --content content
+```
 
 ## Linux
 

@@ -17,15 +17,16 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: prototype/osfr-tools
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: rustup toolchain install 1.99.0 --profile minimal
-      - run: cargo +1.99.0 check --locked --bin osfr-gateway --bin osfr-login --bin osfr-account
+      - run: cargo +1.99.0 check --locked --bin osfr-gateway --bin osfr-login --bin osfr-account --bin freerealms-server
       - run: cargo +1.99.0 test --locked --test players
+      - run: cargo +1.99.0 test --locked --test freerealms_server --bin freerealms-server
       - run: cargo +1.99.0 test --locked --bin osfr-gateway launch::tests

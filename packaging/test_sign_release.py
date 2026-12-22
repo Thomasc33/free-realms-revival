@@ -12,9 +12,11 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest import mock
 
+import server_zip
 import sign_release as tool
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
@@ -78,6 +80,18 @@ class FakeGitHub:
 
 
 class SignRelease(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        """What the workflow built, with stand-ins for the programs. Packing the content is slow: once."""
+        cls.repository = tool.repository_files("HEAD")
+        cls.built = {name: b"MZ ours " + name.encode() for name in (*tool.BUILT, "freerealms-server.exe")}
+        with tempfile.TemporaryDirectory() as temp, contextlib.redirect_stdout(io.StringIO()):
+            for name in tool.ZIP_PROGRAMS:
+                Path(temp, name).write_bytes(cls.built[name])
+            server_zip.pack(TAG[1:], temp, Path(temp, tool.SERVER_ZIP))
+            cls.built[tool.SERVER_ZIP] = Path(temp, tool.SERVER_ZIP).read_bytes()
+        del cls.built["freerealms-server.exe"]  # only inside the zip
+
     def setUp(self):
         self.temp = Path(tempfile.mkdtemp(prefix="osfr-sign-test-"))
         self.addCleanup(shutil.rmtree, self.temp)
@@ -91,20 +105,20 @@ class SignRelease(unittest.TestCase):
         public.write_bytes(self.key.public_key().public_bytes_raw().hex().encode() + b"\r\n")
         upstream = Ed25519PrivateKey.generate()
 
-        # Upstream's release: our unchanged bank.json, another chess.json, a file it generates, and
-        # its own gateway.
-        bank = tool.repository_files("HEAD")["content/bank.json"]
+        # Upstream's release: our unchanged bank.json, other settings and tips, and its own gateway.
+        bank = self.repository["content/bank.json"]
         files = [tool.entry_for(p, d, a) for p, d, a in [
             ("bin/osfr-gateway.exe", b"MZ theirs", "g"), ("bin/osfr-login.exe", b"MZ theirs", "l"),
             ("bin/osfr-account.exe", b"MZ theirs", "a"), ("content/bank.json", bank, "bank"),
-            ("content/chess.json", b"theirs", "chess"), ("content/generated.json", b"theirs", "made"),
+            ("content/housing_settings.json", b"{}", "housing"), ("content/splash_screens.json", b"old", "splash"),
             ("terrain/zone_0.hgt", b"land", "land")]]
         self.theirs = self.temp / "upstream"
         self.theirs.mkdir()
         raw = json.dumps({"version": 1, "tag": UPSTREAM, "files": files}).encode()
         (self.theirs / tool.SERVER_MANIFEST).write_bytes(raw)
         (self.theirs / f"{tool.SERVER_MANIFEST}.sig").write_bytes(upstream.sign(raw))
-        self.built = {name: b"MZ ours " + name.encode() for name in tool.BUILT}
+        for name, data in self.built.items():
+            (self.temp / name).write_bytes(data)
 
         verified = tool.upstream_manifest
         for name, value in {"PUBLIC_KEY": public,
@@ -124,25 +138,28 @@ class SignRelease(unittest.TestCase):
         self.assertIn(text, str(stop.exception))
 
     def test_manifests_take_ours_where_it_differs_and_upstream_elsewhere(self):
-        for name in self.built:
-            (self.temp / name).write_bytes(self.built[name])
         out = self.temp / "out"
         tool.main(["manifest", "--tag", TAG, "--upstream-tag", UPSTREAM, "--launcher",
                    str(self.temp / tool.LAUNCHER), "--server", str(self.temp), "--out", str(out)])
         manifest = json.loads((out / tool.SERVER_MANIFEST).read_bytes())
         self.assertEqual((manifest["version"], manifest["tag"]), (1, TAG))
         entries = {e["path"]: e for e in manifest["files"]}
-        for path in ("content/bank.json", "content/generated.json", "terrain/zone_0.hgt"):
+        for path in ("content/bank.json", "terrain/zone_0.hgt"):
             self.assertEqual(entries[path]["upstream"], UPSTREAM, path)
         gateway = entries["bin/osfr-gateway.exe"]
         self.assertNotIn("upstream", gateway)
         self.assertEqual(gateway["asset"], "osfr-gateway.exe")
         self.assertEqual(gateway["sha256"], tool.sha256(self.built["osfr-gateway.exe"]))
-        chess = entries["content/chess.json"]
-        self.assertNotIn("upstream", chess)
-        data = (out / chess["asset"]).read_bytes()
-        self.assertEqual((chess["size"], chess["sha256"]), (len(data), tool.sha256(data)))
-        self.assertNotIn(b"\r\n", data, "git's bytes, not a Windows checkout's")
+        # Decorating needs the first, and the second is the tips without the membership offers.
+        for path in ("content/housing_settings.json", "content/splash_screens.json"):
+            self.assertNotIn("upstream", entries[path], path)
+            data = (out / entries[path]["asset"]).read_bytes()
+            self.assertEqual(data, self.repository[path])
+            self.assertEqual((entries[path]["size"], entries[path]["sha256"]), (len(data), tool.sha256(data)))
+            self.assertNotIn(b"\r\n", data, "git's bytes, not a Windows checkout's")
+        settings = json.loads(self.repository["content/housing_settings.json"])
+        self.assertIs(settings["creative_catalog"], False)  # upstream's `true` breaks decorating
+        self.assertIn("content/item-table.json", entries, "data/release belongs to the content too")
         self.assertFalse(any("admin-web/test" in path for path in entries))
         launcher = json.loads((out / tool.LAUNCHER_MANIFEST).read_bytes())
         self.assertEqual([e["path"] for e in launcher["files"]], [tool.LAUNCHER])
@@ -210,6 +227,24 @@ class SignRelease(unittest.TestCase):
         self.publish(some, "--allow-missing")
         no_launcher = hub(assets={n: b for n, b in self.built.items() if n != tool.LAUNCHER})
         self.refused("lacks osfr-launcher.exe", self.publish, no_launcher, "--allow-missing")
+
+    def test_the_server_zip_holds_exactly_what_the_release_signs(self):
+        def check(change):
+            with zipfile.ZipFile(self.temp / tool.SERVER_ZIP) as old:
+                files = {name.removeprefix(server_zip.TOP): old.read(name) for name in old.namelist()}
+            change(files)
+            with zipfile.ZipFile(self.temp / "changed.zip", "w") as new:
+                for name, data in files.items():
+                    new.writestr(server_zip.TOP + name, data)
+            entries = [tool.entry_for(p, d, "x") for p, d in self.repository.items()]
+            tool.check_server_zip(self.temp / "changed.zip", self.temp, entries)
+        check(lambda files: None)
+        for name in ("osfr-gateway.exe", "content/housing_settings.json", "keys/server.id", "client/Resources/Models.txt"):
+            with self.assertRaisesRegex(tool.Refused, "does not sign: " + name):
+                check(lambda files: files.update({name: b"other"}))
+        for name in ("freerealms-server.exe", "content/quests.json", "admin-web/index.html", "NOTICE"):
+            with self.assertRaisesRegex(tool.Refused, "lacks " + name):
+                check(lambda files: files.pop(name))
 
     def test_the_launcher_accepts_these_signatures(self):
         launcher = tool.ROOT / "launcher"

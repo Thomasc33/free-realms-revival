@@ -109,13 +109,13 @@ jobs:
         run: |
           $env:CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER = "$env:LLVM_MINGW_ROOT\bin\x86_64-w64-mingw32-clang.exe"
           $env:CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_RUSTFLAGS = '-C target-feature=+crt-static'
-          cargo build --release --locked --target $env:TARGET --bin osfr-gateway --bin osfr-login --bin osfr-account
+          cargo build --release --locked --target $env:TARGET --bin osfr-gateway --bin osfr-login --bin osfr-account --bin freerealms-server
       - name: Check that the programs need nothing but Windows
         run: |
           $windows = 'advapi32 bcrypt bcryptprimitives comctl32 comdlg32 crypt32 dwmapi gdi32 imm32 iphlpapi kernel32 ntdll ole32 oleaut32 opengl32 propsys secur32 setupapi shell32 shlwapi uiautomationcore user32 userenv uxtheme version winhttp winmm ws2_32' -split ' '
           New-Item -ItemType Directory launcher-windows, server-windows | Out-Null
           Copy-Item "launcher/target/$env:TARGET/release/osfr-launcher.exe" launcher-windows
-          foreach ($name in 'osfr-gateway', 'osfr-login', 'osfr-account') {
+          foreach ($name in 'osfr-gateway', 'osfr-login', 'osfr-account', 'freerealms-server') {
             $exe = Copy-Item "prototype/osfr-tools/target/$env:TARGET/release/$name.exe" server-windows -PassThru
             if ($exe.VersionInfo.ProductVersion -ne $env:OSFR_RELEASE_VERSION) { throw "$name.exe has no matching version resource" }
           }
@@ -127,6 +127,21 @@ jobs:
             if ($missing) { throw "$($exe.Name) needs DLLs that Windows does not have: $missing" }
             "$((Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower())  $($exe.Name)"
           }
+      - name: Pack the server for Windows computers without the launcher
+        run: |
+          $zip = 'server-windows/free-realms-server-windows-x86_64.zip'
+          python packaging/server_zip.py --version $env:OSFR_RELEASE_VERSION --programs server-windows --out $zip
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Expand-Archive $zip unpacked
+          # The one thing a fresh setup may miss is the host's own game. Its exit code says so.
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'no-launcher'
+          $said = & ./unpacked/free-realms-server/freerealms-server.exe setup --yes --name Test --data "$env:RUNNER_TEMP/realm" 2>&1 | Out-String
+          $said
+          foreach ($line in 'Server programs are there', 'World content is there') {
+            if (-not $said.Contains($line)) { throw "the unpacked server does not say: $line" }
+          }
+          if ($said -split 'PROBLEM' | Select-Object -Skip 1 | Where-Object { $_ -notmatch 'your own copy of the game' }) { throw 'the unpacked server has another problem' }
+          exit 0
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: launcher-windows
@@ -135,7 +150,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: server-windows
-          path: server-windows/*.exe
+          path: server-windows/*
           if-no-files-found: error
 
   # Attesting is a job of its own, so that no build script ever runs beside an identity token.
@@ -227,7 +242,7 @@ jobs:
           mkdir assets
           for wanted in \
             launcher-windows/osfr-launcher.exe \
-            server-windows/{osfr-gateway,osfr-login,osfr-account}.exe \
+            server-windows/{osfr-gateway.exe,osfr-login.exe,osfr-account.exe,free-realms-server-windows-x86_64.zip} \
             package-windows/{FreeRealmsRevival-Setup-x64.exe,FreeRealmsRevival-x64.msi} \
             package-linux/{FreeRealmsRevival-x86_64.AppImage,free-realms-revival_amd64.deb,free-realms-server-linux-x86_64.tar.gz} \
             package-macos/FreeRealmsRevival.dmg
