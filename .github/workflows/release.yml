@@ -133,14 +133,17 @@ jobs:
           python packaging/server_zip.py --version $env:OSFR_RELEASE_VERSION --programs server-windows --out $zip
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Expand-Archive $zip unpacked
-          # The one thing a fresh setup may miss is the host's own game. Its exit code says so.
+          # The one thing a fresh setup may miss is the host's own game.
           $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'no-launcher'
-          $said = & ./unpacked/free-realms-server/freerealms-server.exe setup --yes --name Test --data "$env:RUNNER_TEMP/realm" 2>&1 | Out-String
+          $server = './unpacked/free-realms-server/freerealms-server.exe'
+          & $server setup --yes --name Test --data "$env:RUNNER_TEMP/realm" 2>&1 | Out-String
+          $said = & $server doctor --data "$env:RUNNER_TEMP/realm"
           $said
           foreach ($line in 'Server programs are there', 'World content is there') {
-            if (-not $said.Contains($line)) { throw "the unpacked server does not say: $line" }
+            if (-not ($said -match $line)) { throw "the unpacked server does not say: $line" }
           }
-          if ($said -split 'PROBLEM' | Select-Object -Skip 1 | Where-Object { $_ -notmatch 'your own copy of the game' }) { throw 'the unpacked server has another problem' }
+          $problems = $said | Where-Object { $_ -match '^PROBLEM' -and $_ -notmatch 'your own copy of the game' }
+          if ($problems) { throw "the unpacked server has another problem: $problems" }
           exit 0
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
