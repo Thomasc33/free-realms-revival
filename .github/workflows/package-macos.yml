@@ -1,0 +1,52 @@
+# The macOS disk image. Called by the release workflow, which must have uploaded osfr-launcher.exe
+# as the artifact "launcher-windows". macOS minutes count tenfold on a private repository.
+name: Package for macOS
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Release version without the "v"
+        required: true
+        type: string
+      with-wine:
+        description: Also download the pinned Wine and try to start the launcher
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: launcher-windows
+          path: launcher-windows
+      - name: Scripts in bash 3.2
+        run: /bin/bash packaging/tests/core-test.sh
+      - name: Build
+        env:
+          VERSION: ${{ inputs.version }}
+        run: /bin/bash packaging/macos/build.sh launcher-windows/osfr-launcher.exe "$VERSION" dist
+      - name: Mount, inspect, and run it without Wine
+        env:
+          WITH_WINE: ${{ inputs.with-wine && '1' || '' }}
+        run: /bin/bash packaging/tests/macos.sh dist results
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: package-macos-test-results
+          path: results
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-macos
+          path: dist/FreeRealmsRevival.dmg
+          if-no-files-found: error

@@ -6,8 +6,9 @@ the launcher: that is easier.
 
 This is an unofficial fan project, not affiliated with Daybreak Game Company or Sony.
 
-> This is new. It was tested on Windows, on one computer, without friends on other computers. The Linux version has
-> only been checked by the compiler so far, not run. The same goes for macOS, and there is no download for that.
+> This is new. It was tested on Windows, on one computer, without friends on other computers. On Linux automatic tests
+> run it on Ubuntu, but nobody has played on it with the real game yet. The macOS version has only been checked by the
+> compiler, and there is no download for it.
 
 ## What you need
 
@@ -40,43 +41,23 @@ sudo useradd --system --home-dir /var/lib/free-realms-server --shell /usr/sbin/n
 sudo install -d -m 700 -o free-realms -g free-realms /var/lib/free-realms-server
 
 cd /opt/free-realms-server
-sudo -u free-realms python3 prepare.py /var/lib/free-realms-server --client /path/to/game/folder
-sudo -u free-realms bin/freerealms-server setup --data /var/lib/free-realms-server
+sudo -u free-realms python3 prepare.py /var/lib/free-realms-server
+sudo -u free-realms bin/freerealms-server setup --data /var/lib/free-realms-server --game /path/to/game/folder
 sudo -u free-realms bin/freerealms-server run --data /var/lib/free-realms-server
 ```
 
-It refuses to run as root. To start it with the computer, save this as
-`/etc/systemd/system/free-realms-server.service`:
-
-```ini
-[Unit]
-Description=Free Realms Revival server
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-User=free-realms
-ExecStart=/opt/free-realms-server/bin/freerealms-server run --data /var/lib/free-realms-server
-KillMode=mixed
-TimeoutStopSec=90
-Restart=on-failure
-NoNewPrivileges=yes
-ProtectSystem=strict
-ProtectHome=yes
-PrivateTmp=yes
-ReadWritePaths=/var/lib/free-realms-server
-
-[Install]
-WantedBy=multi-user.target
-```
+It refuses to run as root. To start it with the computer, use the systemd service from the download. It runs without
+any privilege and can write only to the server's own folder:
 
 ```sh
+sudo cp free-realms-server.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now free-realms-server
 journalctl -u free-realms-server -f
 ```
 
-`KillMode=mixed` matters: it lets the server save before it stops.
+`sudo systemctl stop free-realms-server` saves everything first. If you write your own service, keep its
+`KillMode=mixed` and `TimeoutStopSec=90`: they give the server time to save.
 
 ## How to type the commands
 

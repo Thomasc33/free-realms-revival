@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Build free-realms-server-linux-x86_64.tar.gz. Build on the oldest distribution to support: the
+# programs need at least its glibc. Usage: packaging/linux/build-server.sh VERSION OUTPUT-FOLDER
+# SPDX-License-Identifier: AGPL-3.0-or-later
+set -euo pipefail
+if [ $# -ne 2 ] || ! [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "Usage: $0 VERSION(x.y.z) OUTPUT-FOLDER" >&2
+    exit 2
+fi
+version="$1"
+mkdir -p "$2"
+out="$(readlink -f "$2")"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo="$(cd "$here/../.." && pwd)"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+umask 022
+
+cd "$repo/prototype/osfr-tools"
+OSFR_RELEASE_VERSION="$version" cargo "+${RUST_TOOLCHAIN:-1.99.0}" build --release --locked \
+    --bin freerealms-server --bin osfr-gateway --bin osfr-login
+
+top="$work/free-realms-server"
+mkdir -p "$top/bin"
+install -m 755 target/release/freerealms-server target/release/osfr-gateway target/release/osfr-login "$top/bin/"
+strip "$top/bin/"*
+install -m 644 "$here/server/"* "$repo/LICENSE" "$repo/LICENSE-Apache-2.0.txt" "$repo/NOTICE" "$repo/launcher/release-key.pub" "$top/"
+printf '%s\n' "$version" >"$top/VERSION"
+tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@${SOURCE_DATE_EPOCH:-$(git -C "$repo" log -1 --format=%ct)}" \
+    -C "$work" -cf - free-realms-server | gzip -n9 >"$out/free-realms-server-linux-x86_64.tar.gz"
+ls -l "$out"

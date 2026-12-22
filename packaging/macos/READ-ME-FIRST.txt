@@ -1,0 +1,41 @@
+FREE REALMS REVIVAL FOR MAC
+Unofficial fan project, not connected with or endorsed by the game's former publishers.
+
+THIS IS A PREVIEW THAT PROBABLY DOES NOT WORK YET. In our only test, on a virtual Mac, the
+launcher did not open. The game has not been tested on a Mac at all.
+
+INSTALL
+Drag "Free Realms Revival" onto "Applications". Then open it from there.
+
+MACOS WILL STOP YOU THE FIRST TIME
+We have no Apple developer account, so Apple has not checked this app. macOS 15 and later say:
+
+    "Free Realms Revival" Not Opened
+    Apple could not verify "Free Realms Revival" is free of malware that may harm your Mac
+    or compromise your privacy.
+
+That is true: Apple has not looked at it. Open it only if you got it from
+https://github.com/Thomasc33/free-realms-revival/releases and the checksum matches. In Terminal:
+
+    shasum -a 256 ~/Downloads/FreeRealmsRevival.dmg
+
+must print the same letters and digits as the line for FreeRealmsRevival.dmg in SHA256SUMS.txt on
+that page. If it does and you trust the project:
+
+ 1. In that message, click Done. Not "Move to Trash".
+ 2. Open System Settings, then Privacy & Security. Scroll down to Security.
+ 3. Next to "Free Realms Revival" was blocked, click Open Anyway. The button is there for about an hour.
+ 4. Click Open Anyway once more and enter your password.
+
+macOS 12 to 14: hold Control, click the app, choose Open, then Open again.
+
+You do this once. Do not turn Gatekeeper off, and do not paste commands from the internet that
+promise to do this for you. If macOS says the app "is damaged", the download is broken or was
+changed: delete it and download it again.
+
+WINE
+The game is a Windows program. Wine runs it. The app looks for Wine and, if there is none, offers to
+download a fixed, checksum-checked build (185 MB) into its own folder. Apple has not checked that
+build either. On Apple Silicon (M1 and later) Wine also needs Apple's Rosetta 2. The app tells you how.
+
+More, including CrossOver: packaging/macos/README.md in the project.
