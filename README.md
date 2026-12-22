@@ -100,7 +100,7 @@ Details on what is still missing in each area are in [ROADMAP.md](ROADMAP.md).
 ### Quests, NPCs and dialog
 
 - **Seen in the real client:** quest offer, accept, tracker pin, talk objectives, and the quest goal text. NPCs tied to an enabled quest greet you with a line recovered from the client's own text.
-- **Tests only:** about 94 quests are switched on out of 678 quest records, across the job lines (Warrior, Wizard, Medic, Archer, Brawler, Ninja, Miner, Chef and others) and several regions. Objectives can be talk, kill, collect, gather, craft, visit a place, finish a minigame or dungeon, or reach a job level. Quest markers over NPCs, the Job Browser's quest list, and idle and emote animations for townsfolk, critters and children are in too. Several hundred NPCs were drawn from community spawn lists.
+- **Tests only:** about 1,135 of the 1,239 quest records are switched on, across the opening story, the job lines and the regions. A sample was played in the real client; most were not. Objectives can be talk, kill, collect, gather, craft, visit a place, finish a minigame or dungeon, or reach a job level. Quest markers over NPCs, the Job Browser's quest list, and idle and emote animations for townsfolk, critters and children are in too. Several hundred NPCs were drawn from community spawn lists.
 
 ### Travel and zones
 

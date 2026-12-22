@@ -23,6 +23,12 @@ use std::{
     sync::Arc,
 };
 
+/// Bound on scene metadata kept for the life of the process. Scene ids come only from this
+/// server's own content, never from a client, so it only has to exceed what the content holds.
+const MAX_RUNTIME_ZONES: usize = 4096;
+/// Dungeons, houses and arenas open at once. A realm holds up to 1,024 sessions, each in at most
+/// one, and an empty one stays for `empty_instance_grace_ms`.
+const MAX_PRIVATE_INSTANCES: usize = 4096;
 const NPC_VISIBILITY_RADIUS: f64 = 100.0; // (R) Reuses the local player-interest radius.
 const NPC_VISIBILITY_LIMIT: usize = 64; // (R) Reuses the local player-interest cap.
 const MAX_NPC_DATA_BYTES: u64 = 16 * 1024 * 1024;
@@ -2065,8 +2071,8 @@ impl World {
 
     pub fn register_runtime_zone(&mut self, zone: Zone) -> Result<(), WorldError> {
         i32::try_from(zone.id).map_err(|_| WorldError::NumericRange("zone id"))?;
-        if !self.zones.contains_key(&zone.id) && self.zones.len() >= 16 {
-            return Err(WorldError::NumericRange("runtime scene count")); // (R) bounded host metadata.
+        if !self.zones.contains_key(&zone.id) && self.zones.len() >= MAX_RUNTIME_ZONES {
+            return Err(WorldError::NumericRange("runtime scene count"));
         }
         self.zones.insert(zone.id, zone);
         Ok(())
@@ -2600,7 +2606,7 @@ impl World {
             .values()
             .filter(|row| row.kind != InstanceKind::Public)
             .count()
-            >= 16
+            >= MAX_PRIVATE_INSTANCES
         {
             return Err(WorldError::InstanceIdsExhausted);
         }
@@ -2906,6 +2912,37 @@ mod tests {
             world.instance_id_free(1),
             "the zone may still take its own id for its public instance"
         );
+    }
+
+    /// A realm that stays up opens far more than 16 scenes: there are 58 dungeon scenes alone,
+    /// plus houses and arenas. A lower bound locked everyone out of every new scene, without a
+    /// word, until the server restarted.
+    #[test]
+    fn a_long_running_realm_keeps_opening_new_scenes() {
+        let mut world = World::runtime();
+        for id in 1..=1_000 {
+            world.register_runtime_zone(zone(id)).unwrap();
+            let change = world
+                .prepare_membership(1, id, None, WorldPose::ORIGIN, false, u64::from(id) * 1_000)
+                .unwrap();
+            world.commit_membership(change);
+            world.collect_empty_instances(u64::from(id) * 1_000);
+        }
+        assert!(world.instances.len() < 100, "empty scenes are still collected");
+    }
+
+    /// Every session of a full realm can be in a dungeon or house of its own.
+    #[test]
+    fn every_player_of_a_full_realm_can_have_a_private_scene() {
+        let mut world = World::runtime();
+        world.register_runtime_zone(zone(7)).unwrap();
+        for player in 1..=1_024 {
+            let change = world
+                .prepare_membership(player, 7, None, WorldPose::ORIGIN, false, 0)
+                .unwrap();
+            world.commit_membership(change);
+        }
+        assert_eq!(world.instances.len(), 1_025);
     }
 
     /// T872: the owner and a visitor of one lot share its instance; another lot of the same
