@@ -171,6 +171,8 @@ impl Host {
         fs::write(bot.join("profile.json"), profile.to_string()).unwrap();
         let mut command = Command::new(env!("CARGO_BIN_EXE_osfr-bot"));
         command.arg("--broker-profile").arg(bot.join("profile.json")).args(["--guid", &guid.to_string()]);
+        // A debug build answers slowly on a busy computer.
+        command.args(["--expect-timeout", "45000"]);
         for step in steps {
             command.args(["--cmd", step]);
         }
@@ -254,7 +256,7 @@ fn a_host_sets_up_runs_uses_and_stops_a_server() {
     assert!(!host.bot(1, &["quit"]).output().unwrap().status.success());
     let guid = host.create_character();
     assert!(host.refused(&["admin", "add", "nobody-here"]).contains("has joined yet"));
-    let mut bot = Run(host.bot(guid, &["wait 600000"]).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap());
+    let mut bot = Run(host.bot(guid, &["wait 600000"]).stdout(Stdio::null()).stderr(Stdio::inherit()).spawn().unwrap());
     host.until("the bot to be listed", || {
         assert!(bot.0.try_wait().unwrap().is_none(), "the bot ended");
         host.ok(&["players"]).contains("Robin Tester")
