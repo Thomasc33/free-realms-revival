@@ -1,8 +1,8 @@
 FREE REALMS REVIVAL FOR MAC
 Unofficial fan project, not connected with or endorsed by the game's former publishers.
 
-THIS IS A PREVIEW THAT PROBABLY DOES NOT WORK YET. In our only test, on a virtual Mac, the
-launcher did not open. The game has not been tested on a Mac at all.
+THE GAME HAS NOT BEEN TESTED ON A MAC. It may run badly or not at all. What we have seen: the
+launcher window opens on virtual Apple Silicon Macs. On a virtual Intel Mac Wine did not start.
 
 INSTALL
 Drag "Free Realms Revival" onto "Applications". Then open it from there.

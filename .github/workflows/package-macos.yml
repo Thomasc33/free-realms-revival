@@ -1,5 +1,5 @@
 # The macOS disk image. Called by the release workflow, which must have uploaded osfr-launcher.exe
-# as the artifact "launcher-windows". macOS minutes count tenfold on a private repository.
+# as the artifact "launcher-windows".
 name: Package for macOS
 
 on:
@@ -10,7 +10,7 @@ on:
         required: true
         type: string
       with-wine:
-        description: Also download the pinned Wine and try to start the launcher
+        description: Also download the pinned Wine and open the launcher in it
         type: boolean
         default: false
 

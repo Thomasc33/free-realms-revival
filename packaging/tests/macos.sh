@@ -60,26 +60,35 @@ grep -q 'No usable Wine was found' "$results/no-wine.txt"
 for left in wine prefix lock; do [ ! -e "$data/$left" ]; done
 
 if [ -n "${WITH_WINE:-}" ]; then
-    say 'pinned Wine: download, prefix, launcher. Reported, not required'
-    if printf 'y\n' | FRR_UI=terminal "$main" --setup-only; then
-        echo 'setup: worked' | tee "$results/wine.txt"
-        # A virtual Mac has no OpenGL hardware. Real ones do, so the app itself does not set this.
-        WINEDEBUG=-all WINEPREFIX="$data/prefix" "$data/wine/Contents/Resources/wine/bin/wine" \
-            reg add 'HKCU\Software\Wine\Mac Driver' /v AllowSoftwareRendering /d y /f
-        "$main" --screenshot "Z:${results//\//\\}\\launcher.png" &
-        job=$!
-        for _ in $(seq 90); do
-            kill -0 "$job" 2>/dev/null || break
-            sleep 1
-        done
-        screencapture -x "$results/screen.png" || true
-        kill "$job" 2>/dev/null || true
-        if [ -s "$results/launcher.png" ]; then echo 'launcher screenshot: worked'; else echo 'launcher screenshot: FAILED'; fi | tee -a "$results/wine.txt"
-    else
-        echo 'setup: FAILED' | tee "$results/wine.txt"
-    fi
-    cp "$data/setup.log" "$results/" || true
-    cp "$data/launcher.log" "$results/" 2>/dev/null || true
-    tail -n 40 "$results"/*.log || true
+    wine="$data/wine/Contents/Resources/wine/bin/wine"
+    save_logs() { cp "$data"/*.log "$results/" 2>/dev/null || true; }
+    trap 'save_logs; tail -n 40 "$results"/*.log; hdiutil detach "$mount" -force >/dev/null || true' EXIT
+
+    say 'pinned Wine: download, private Windows folder, 32-bit test'
+    printf 'y\n' | FRR_UI=terminal "$main" --setup-only
+    # A virtual Mac has no OpenGL hardware. Real ones do, so the app itself does not set this.
+    WINEDEBUG=-all WINEPREFIX="$data/prefix" "$wine" \
+        reg add 'HKCU\Software\Wine\Mac Driver' /v AllowSoftwareRendering /d y /f
+    WINEPREFIX="$data/prefix" "$(dirname "$wine")/wineserver" -w
+
+    say 'the launcher draws its own screenshot'
+    FRR_UI=terminal "$main" --screenshot "Z:${results//\//\\}\\launcher.png" &
+    job=$!
+    for _ in $(seq 120); do
+        kill -0 "$job" 2>/dev/null || break
+        sleep 1
+    done
+    kill "$job" 2>/dev/null || true
+    file "$results/launcher.png" | tee /dev/stderr | grep -q 'PNG image data'
+
+    say 'opened like from the Finder: the launcher window'
+    open "$app"
+    sleep 45
+    screencapture -x "$results/window.png"
+    pgrep -f osfr-launcher.exe
+    if pgrep -x osascript; then echo 'the app shows a dialog instead' >&2; exit 1; fi
+    WINEPREFIX="$data/prefix" "$(dirname "$wine")/wineserver" -k || true
+    sleep 3
+    pkill -x osascript || true
 fi
 echo 'All macOS checks passed.'

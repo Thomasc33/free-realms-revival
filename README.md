@@ -27,6 +27,7 @@ Discord Link: https://discord.gg/nDvu45Mxa
 ### Here's where we're at (13 November 2026)
 
 - **You can play today.** Install through the [launcher](https://github.com/FadedSociety/free-realms-launcher), host your own realm and invite your friends. The latest server is [v0.1.37](https://github.com/FadedSociety/free-realms-expanded/releases) and the latest launcher is [v0.3.13](https://github.com/FadedSociety/free-realms-launcher/releases).
+- **Linux and Mac are experimental.** The Windows launcher runs there through Wine. In our tests its window opens on Ubuntu and on Macs with an Apple chip. Nobody has tested the game itself there yet. More for [Linux](packaging/linux/README.md) and [Mac](packaging/macos/README.md).
 - **798 quests are switched on.** That includes the opening chapter, from the Royal Courier and Quills all the way to Queen Valerian, the Brawler chain, and the Demo Derby quests at Thunder Falls.
 - **Your class picks your prize.** Most battles and dungeons (54 of 62) spin their own prize wheel for your class, straight from the original reward lists.
 - **Combat is getting a big pass right now.** In testing: enemies back on the original 2014 numbers, a few seconds of safety after you're knocked out, and 13 more dungeons the Games window can start.
