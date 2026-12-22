@@ -1,0 +1,58 @@
+# The Free Realms Revival server as a systemd service: both servers under one supervisor.
+# Install to /etc/systemd/system/, see README.md. The settings are in server.conf in the data folder.
+[Unit]
+Description=Free Realms Revival server (unofficial fan project)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+User=free-realms
+Group=free-realms
+StateDirectory=free-realms-server
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/free-realms-server
+ExecStart=/opt/free-realms-server/bin/freerealms-server run --data /var/lib/free-realms-server
+# "mixed" tells only the supervisor to stop, so that both servers can save first.
+KillMode=mixed
+TimeoutStopSec=90
+Restart=on-failure
+RestartSec=5
+
+# Hardening: no new rights, no devices, a read-only system, no homes, only its own state folder.
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateUsers=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+# For the supervisor and both servers together. With nobody playing they use well under 1 GB.
+MemoryMax=2560M
+TasksMax=256
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

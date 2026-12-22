@@ -1,0 +1,102 @@
+# Builds the launcher from this commit, runs its tests in Wine, and builds and tests the packages.
+# macOS runs only when asked for: its minutes count tenfold on a private repository.
+name: Packaging checks
+
+on:
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: Also build and test the macOS disk image
+        type: boolean
+        default: false
+  push:
+    branches: [ci/packaging]
+  pull_request:
+    paths:
+      - 'packaging/**'
+      - 'prototype/osfr-tools/src/bin/freerealms*'
+      - 'prototype/osfr-tools/src/bin/freerealms_server/**'
+      - '.github/workflows/packag*.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  launcher:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq mingw-w64
+          rustup toolchain install 1.99.0 --profile minimal --target x86_64-pc-windows-gnu
+      - name: Build
+        working-directory: launcher
+        run: cargo +1.99.0 build --release --locked --target x86_64-pc-windows-gnu
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: launcher-windows
+          path: launcher/target/x86_64-pc-windows-gnu/release/osfr-launcher.exe
+          if-no-files-found: error
+
+  launcher-tests-in-wine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq mingw-w64 xvfb
+          rustup toolchain install 1.99.0 --profile minimal --target x86_64-pc-windows-gnu
+      - name: The launcher's own tests in the pinned Wine
+        run: |
+          DATA="$HOME/frr" PACKAGE=''
+          mkdir -p "$DATA"
+          . packaging/common/pins.sh
+          . packaging/common/core.sh
+          download_wine "$WINE_LINUX_URL" "$WINE_LINUX_SHA256" || { cat "$LOG"; exit 1; }
+          export WINEPREFIX="$DATA/prefix" WINEDEBUG=-all WINEDLLOVERRIDES='mscoree,mshtml='
+          export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUNNER="$DATA/wine/bin/wine"
+          xvfb-run -a "$DATA/wine/bin/wine" wineboot -i
+          cd launcher
+          # Left out because the test needs what Wine lacks, not the launcher: tests/auth.rs asks
+          # PowerShell and uses a Unix path as APPDATA (packaging/tests/linux.sh checks the key
+          # files instead), junction_* need mklink, and Wine lets a folder in use be renamed.
+          cargo +1.99.0 test --locked --target x86_64-pc-windows-gnu --no-fail-fast \
+              --lib --test broker_endpoints --test patch --test release --test ui -- \
+              --skip junction_ --skip an_install_beside_the_exe_moves_home_unless_its_server_is_in_use
+
+  linux:
+    needs: launcher
+    uses: ./.github/workflows/package-linux.yml
+    with:
+      version: 0.4.0
+
+  macos:
+    needs: launcher
+    if: inputs.macos
+    uses: ./.github/workflows/package-macos.yml
+    with:
+      version: 0.4.0
+      with-wine: true
+
+  server-command:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.99.0 --profile minimal
+      - name: freerealms-server on Linux, with a bot as the player
+        working-directory: prototype/osfr-tools
+        run: |
+          cargo +1.99.0 test --locked --bin freerealms-server
+          cargo +1.99.0 test --locked --test freerealms_server

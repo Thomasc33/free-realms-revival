@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Free Realms Revival
+GenericName=Game launcher
+Comment=Unofficial fan project. Runs the Windows launcher in Wine
+Exec=free-realms-revival
+Icon=free-realms-revival
+Terminal=false
+Categories=Game;RolePlaying;
+Keywords=MMO;Wine;
+StartupWMClass=osfr-launcher.exe
+Actions=directx;
+
+[Desktop Action directx]
+Name=Install Microsoft DirectX files (only for broken graphics)
+Exec=free-realms-revival --directx
