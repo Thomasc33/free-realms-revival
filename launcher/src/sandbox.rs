@@ -606,6 +606,14 @@ mod tests {
         let windows = PathBuf::from(std::env::var_os("SystemRoot").unwrap());
         fs::copy(windows.join(r"System32\cmd.exe"), client.join("FreeRealms.exe")).unwrap();
         fs::write(root.join("secret.txt"), "secret").unwrap();
+        // Private to the account, as Documents is: the temp folder may be open to every account.
+        let private = std::process::Command::new(windows.join(r"System32\icacls.exe"))
+            .arg(root.join("secret.txt"))
+            .args(["/inheritance:r", "/grant:r"])
+            .arg(format!("{}:F", std::env::var("USERNAME").unwrap()))
+            .output()
+            .unwrap();
+        assert!(private.status.success(), "{private:?}");
         fs::write(client.join("ScriptsBase.bin"), "original").unwrap();
         // One output file per finding; the folder it may write is Logs.
         fs::write(
