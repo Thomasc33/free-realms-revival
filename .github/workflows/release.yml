@@ -96,7 +96,7 @@ jobs:
             "TMP=$env:RUNNER_TEMP"
           ) | Out-File $env:GITHUB_ENV -Append -Encoding utf8
       - name: Launcher tests
-        run: ./launcher/build.ps1 test
+        run: ./launcher/build.ps1 test -TestArgs "--no-fail-fast"
       - name: Release signing tests (throwaway key, checked by the launcher's own verifier)
         run: |
           python -m pip install --disable-pip-version-check cryptography==51.0.1
