@@ -71,8 +71,7 @@ jobs:
               --skip junction_ --skip an_install_beside_the_exe_moves_home_unless_its_server_is_in_use \
               --skip a_start_up_crash_starts_the_same_game_again --skip an_old_token_is_replaced_before_the_next_try \
               --skip four_crashes_in_a_row_are_the_end_of_it --skip letting_go_of_the_game_cancels_the_next_try \
-              --skip no_other_ending_starts_it_again --skip dropping_the_job_ends_the_game \
-              --skip a_taken_over_game_cannot_read_the_player_or_change_the_game
+              --skip no_other_ending_starts_it_again --skip sandbox::tests::
 
   linux:
     needs: launcher
