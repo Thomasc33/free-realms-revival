@@ -61,6 +61,8 @@ struct Options {
     listing_key_file: Option<PathBuf>,
     /// L078: the role open enrollment gives a new account (player, tester or builder).
     new_account_role: AccountRole,
+    /// Stop when standard input ends (`osfr_tools::supervised`).
+    stop_with_stdin: bool,
 }
 impl Options {
     fn parse() -> Result<Self, Box<dyn std::error::Error>> {
@@ -85,6 +87,7 @@ impl Options {
         );
         let (mut max_characters, mut underage, mut open_chat) = (6, false, true);
         let (mut allow_lan, mut allow_public, mut advertise) = (false, false, None);
+        let mut stop_with_stdin = false;
         let mut auth_bind: SocketAddr = "127.0.0.1:20043".parse()?;
         let mut server_id_file = None;
         let (mut open_enrollment, mut enroll_handles, mut max_accounts) = (false, None, 64);
@@ -95,6 +98,10 @@ impl Options {
             }
             if flag == "--allow-public" {
                 (allow_lan, allow_public) = (true, true);
+                continue;
+            }
+            if flag == "--stop-with-stdin" {
+                stop_with_stdin = true;
                 continue;
             }
             if flag == "--open-enrollment" {
@@ -216,6 +223,7 @@ impl Options {
             auth_bind,
             listing_key_file,
             new_account_role,
+            stop_with_stdin,
             server_id,
             open_enrollment,
             enroll_handles,
@@ -967,6 +975,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             "protocol":"AUTH2"})
         );
     }
+    let stop = options.stop_with_stdin.then(osfr_tools::supervised::stop_with_stdin).transpose()?;
     let start = Instant::now();
     let mut sessions: HashMap<SocketAddr, Session> = HashMap::new();
     let mut handshakes = IpLimiter::new(20.0, 32.0, 1024);
@@ -976,6 +985,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let instant = Instant::now();
         let now = start.elapsed().as_millis() as u64;
         if options.seconds > 0 && start.elapsed() >= Duration::from_secs(options.seconds) {
+            break;
+        }
+        if stop.as_ref().is_some_and(|stop| stop.load(std::sync::atomic::Ordering::Relaxed)) {
             break;
         }
         if let Some(broker) = &mut broker {

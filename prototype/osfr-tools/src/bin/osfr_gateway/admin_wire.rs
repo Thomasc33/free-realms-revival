@@ -964,21 +964,38 @@ pub(super) fn power(shared: &Shared, caller: &Caller, request: &Request) -> Answ
 #[serde(deny_unknown_fields)]
 struct CommandBody {
     text: String,
+    /// The online admin character that runs it, for an admin with no character of its own (the
+    /// console account of `freerealms-server`). Absent: the caller's own character.
+    #[serde(default)]
+    character: Option<u64>,
 }
 
 /// One `realm` command, run by the admin's own character exactly as if typed in chat, with the
 /// chat lines it answered. The session's role still decides what may run.
 pub(super) fn command(shared: &Shared, caller: &Caller, request: &Request) -> Answer {
     caller.need("powers")?;
-    let CommandBody { text } = parse(request)?;
+    let CommandBody { text, character } = parse(request)?;
     let text = text.trim().to_owned();
     if text.is_empty() || text.len() > 200 || text.chars().any(char::is_control) {
         return Err(error(400, "Type one command of up to 200 characters."));
     }
+    // Only a character whose account is an admin: this hands no player a staff command.
+    if let Some(guid) = character {
+        let store = load_store(shared)?;
+        let owner = store.character(guid).map(|record| record.owner_account_id);
+        if owner.and_then(|id| store.account_role(id)) != Some(AccountRole::Admin) {
+            return Err(error(403, "That character does not belong to an admin."));
+        }
+    }
     let (account, typed) = (caller.account, format!("realm {text}"));
     let (guid, lines) = world_within(shared, EDIT_WAIT, move |server| {
-        let key = staff_session(&server.sessions, account)
-            .ok_or("Enter the world with your character first.")?;
+        let key = match character {
+            None => staff_session(&server.sessions, account),
+            Some(guid) => server.sessions.iter()
+                .find(|(_, session)| session.selected_character && session.character_guid == guid)
+                .map(|(key, _)| *key),
+        }
+        .ok_or("Enter the world with your character first.")?;
         let mut session = server.sessions.remove(&key).ok_or("Your session is gone.")?;
         let inner = osfr_tools::chat::local_request(&typed);
         let mut message = vec![5, 0, 1];
