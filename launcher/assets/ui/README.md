@@ -15,15 +15,14 @@ bottom. Pixie on top, goblin below. The launcher uses nearest-neighbor sampling.
 
 ## Play scenery
 
-One backdrop fills the entire window behind the tabs, news, and Play controls. For a motion
-build, set `LAUNCHER_FLIGHT` to the absolute path of a silent, looping 24 fps MJPEG
-before running `build.ps1`. The launcher embeds it and needs no external player or media files.
-Playback pauses while the game runs, on other tabs and when minimized. Unset the variable to
-build with the still again. The v0.3.21 release provides `Sacred-Grove.mjpg` separately.
-This project-recorded gameplay video is not part of the code license. Free Realms artwork
-belongs to its respective owners. Keep recordings outside the Git repository.
+One backdrop fills the entire window behind the tabs, news, and Play controls. `flight.mjpg` is a
+silent, looping 24 fps MJPEG of Sanctuary and Briarwood, recorded in the game; the launcher embeds
+it and needs no external player or media files. Playback pauses while the game runs, on other tabs
+and when minimized. To build with another recording or a still, set `LAUNCHER_FLIGHT` to its absolute
+path before running `build.ps1`. The recording is not part of the code license. Free Realms artwork
+belongs to its respective owners. Keep it under 10 MB.
 
-Export from a seamless 16:9 video with `ffmpeg -i loop.mp4 -an -vf fps=24,scale=960:540:flags=lanczos -pix_fmt yuvj420p -q:v 5 -c:v mjpeg -f mjpeg flight.mjpg`.
+Export from a seamless 16:9 video with `ffmpeg -i loop.mp4 -an -vf fps=24,scale=1280:720:flags=lanczos,crop=1080:720 -pix_fmt yuvj420p -q:v 11 -c:v mjpeg -f mjpeg flight.mjpg`.
 Keep points of interest near the upper center: the viewport crops the sides in narrow windows and
 the controls cover the lower third.
 

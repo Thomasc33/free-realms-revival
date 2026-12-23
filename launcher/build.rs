@@ -5,11 +5,11 @@ use std::{env, fs, path::PathBuf};
 
 fn main() {
     println!("cargo:rerun-if-env-changed=LAUNCHER_FLIGHT");
-    // Keep the private capture outside the checkout. Index once at build time,
-    // not on every launch. The stock still uses the same single-frame path.
+    // The moving scenery behind the window; `assets/ui/backdrop.png` works here too, as a still.
+    // Index once at build time, not on every launch.
     let path = env::var_os("LAUNCHER_FLIGHT")
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("assets/ui/backdrop.png"));
+        .unwrap_or_else(|| PathBuf::from("assets/ui/flight.mjpg"));
     let path = path.canonicalize().expect("missing launcher backdrop");
     println!("cargo:rerun-if-changed={}", path.display());
     println!("cargo:rustc-env=BACKDROP_PATH={}", path.display());

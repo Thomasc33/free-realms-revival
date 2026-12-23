@@ -57,10 +57,9 @@ The game runs in a sandbox (`src/sandbox.rs`): a restricted, low-integrity token
 a job that ends with the launcher. If it cannot be set up for someone else's realm,
 the launcher asks before playing without it.
 
-The woodland controls and lettering are drawn in `assets/ui/woodland.svg`. The signed v0.3.21
-launcher includes the Sacred Grove flyover. To reproduce its background, download `Sacred-Grove.mjpg`
-from that release and set `LAUNCHER_FLIGHT` to its absolute path before building. Without that file
-the default build uses the illustrated landscape. Click the logo on Play to let
+The woodland controls and lettering are drawn in `assets/ui/woodland.svg`. The moving scenery behind
+them, `assets/ui/flight.mjpg`, was recorded in the game. To build with something else, set
+`LAUNCHER_FLIGHT` to its absolute path; `assets/ui/backdrop.png` is an illustrated still. Click the logo on Play to let
 the runners out, or click the sky for fireflies.
 
 **Admin** beside **Get started** opens staff tools inside the launcher. Start a local realm,

@@ -30,6 +30,11 @@ Not covered by our licence (it stays under its own terms):
   its Apache License 2.0 terms (LICENSE-Apache-2.0.txt).
   Copyright 2019 Google LLC & Bastiaan Konings
 
+Pictures of the game
+
+- site/assets/game/, site/assets/img/social.png and launcher/assets/ui/flight.mjpg were recorded in the running
+  game. They are not covered by this project's license: Free Realms and its art belong to their owners.
+
 Credits
 
 - Sanctuary (Open-Source-Free-Realms) and FreeRealms-Legacy, the community Free Realms server projects: read as
