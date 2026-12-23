@@ -15,6 +15,21 @@ Change it here first.
 | First release | `v0.4.0`: one tag for launcher and server. `launcher/Cargo.toml` carries the same version |
 | Saves and settings folder | unchanged: `%APPDATA%\FreeRealmsExpanded` and `%LOCALAPPDATA%\FreeRealmsExpanded` |
 
+## Changing the address
+
+`address.json` holds the current website and repository. To move to another one:
+
+1. **Get the new address ready.** For your own domain, add it under Settings > Pages in the repository, and wait
+   until it opens with HTTPS. GitHub then forwards the old website.
+2. **Rewrite everything:** `python scripts/address.py --website https://example.com`. A new repository or owner
+   name goes in with `--repository Owner/name`. Add `--dry-run` to see the files first.
+3. **Release a new version** and publish the website again.
+
+Launchers people already have keep getting updates after GitHub renames a repository, because GitHub forwards the
+old name and every update is checked with our release key. So never give the old repository name to something else.
+Until such a launcher has updated, its Join page says that the community list cannot be reached. Players' saves and settings do not
+depend on the address.
+
 ## What is never in this repository, a release, an installer or the website
 
 Game client files, game art, screenshots with a player's name, saves, private keys, passwords, and personal

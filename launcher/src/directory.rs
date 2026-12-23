@@ -344,6 +344,17 @@ fn send(base: &str, path: &str, body: &serde_json::Value) -> Result<()> {
 mod tests {
     use super::*;
 
+    /// `scripts/address.py` changes them together.
+    #[test]
+    fn every_address_is_the_one_in_address_json() {
+        let now: serde_json::Value =
+            serde_json::from_str(include_str!("../../address.json")).unwrap();
+        let (site, repo) = (now["website"].as_str().unwrap(), now["repository"].as_str().unwrap());
+        assert_eq!(LIST_URL, format!("{site}/servers.json"));
+        assert_eq!(crate::release::REPO, repo);
+        assert!(ADD_URL.starts_with(&format!("https://github.com/{repo}/issues/")));
+    }
+
     #[test]
     fn the_signed_announce_matches_the_directory_format() {
         // directory.py: b"osfr-announce-v1\n" + "\n".join([name, description, address, broker,
