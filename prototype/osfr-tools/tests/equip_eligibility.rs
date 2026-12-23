@@ -419,16 +419,33 @@ fn unequip_needs_an_unlocked_profile_and_keeps_inactive_outfits() {
         vec![chat::system("That class is not unlocked.")]
     );
     assert_eq!(inventory.state(), &before);
-    // Canary: unlocked, the same request empties the slot with 38/6.
+    // Unlocked, the chest and legs still stay on: without them the client draws a body with holes.
     player.profile_ranks.insert(3, 1);
+    for slot in [3, 4] {
+        let kept = inventory
+            .handle_with(&request(2, &[slot, 3]), &player)
+            .unwrap();
+        assert!(!kept.changed);
+        assert_eq!(
+            kept.replies,
+            vec![chat::system(
+                "You can't take that off. Put on something else instead."
+            )]
+        );
+        assert_eq!(inventory.state(), &before);
+    }
+    // Canary: a slot the body does not need still empties, with 38/6.
+    player.profile_ranks.insert(1, 10);
+    inventory
+        .handle_with(&equip_by_id(14, 1, 14), &player)
+        .unwrap();
+    assert_ne!(worn(&inventory, 1, 14), 0);
     let ok = inventory
-        .handle_with(&request(2, &[3, 3]), &player)
+        .handle_with(&request(2, &[14, 1]), &player)
         .unwrap();
     assert!(ok.changed);
-    assert_eq!(ok.replies, vec![vec![38, 0, 6, 0, 3, 0, 0, 0, 3, 0, 0, 0]]);
-    assert_eq!(worn(&inventory, 3, 3), 0);
-    // Required slots are not banned: the original server rule is unknown.
-    assert!(inventory.handle_with(&request(2, &[3, 2]), &player).is_ok());
+    assert_eq!(ok.replies, vec![vec![38, 0, 6, 0, 14, 0, 0, 0, 1, 0, 0, 0]]);
+    assert_eq!(worn(&inventory, 1, 14), 0);
 }
 
 #[test]
