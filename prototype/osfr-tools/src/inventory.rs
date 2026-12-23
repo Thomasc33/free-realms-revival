@@ -1915,6 +1915,13 @@ impl Inventory {
                 if player.is_some_and(|p| !p.profile_ranks.contains_key(&profile)) {
                     return Ok(refused("That class is not unlocked."));
                 }
+                // The client hides the body under Chest and Legs and draws nothing in its place:
+                // taking either off leaves holes (native 2026-12-23), so they are only swapped.
+                if player.is_some() && REQUIRED_PROFILE_SLOTS.contains(&slot) {
+                    return Ok(refused(
+                        "You can't take that off. Put on something else instead.",
+                    ));
+                }
                 let entry = self
                     .state
                     .equipment

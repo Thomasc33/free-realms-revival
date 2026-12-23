@@ -25,7 +25,7 @@ impl Gameplay {
                     "character identity differs from this progression save",
                 ));
             }
-            return Ok(false);
+            return Ok(self.dress_active_job());
         }
         for attachment in &identity.attachments {
             self.inventory
@@ -34,6 +34,18 @@ impl Gameplay {
                 .equip_owned_definition(attachment.definition, 1)?;
         }
         self.identity_fingerprint = Some(fingerprint);
+        self.dress_active_job();
         Ok(true)
+    }
+
+    /// A save whose active job lacks Chest or Legs shows a body with holes in it (`InventoryState`
+    /// unequip); such a player logs in with the job's starter outfit on. Never refuses a login.
+    fn dress_active_job(&mut self) -> bool {
+        let job = self.profiles.as_ref().map_or(0, |profiles| profiles.active());
+        if job == 0 || self.inventory.has_required_profile_slots(job) {
+            return false;
+        }
+        let mut out = Outcome::default();
+        self.grant_starter_outfit(job, true, &mut out).is_ok() && out.changed
     }
 }
