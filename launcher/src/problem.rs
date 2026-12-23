@@ -66,8 +66,15 @@ fn character_names(root: &Path, known: &mut Known) {
 fn editor(ui: &mut egui::Ui, text: &mut String, hint: &str, rows: usize, limit: usize) {
     egui::Frame::new().fill(Color32::from_rgb(250, 249, 255)).corner_radius(8).inner_margin(10).show(ui, |ui| {
         ui.visuals_mut().override_text_color = Some(theme::DARK_INK);
-        let edit = if rows == 1 { egui::TextEdit::singleline(text) } else { egui::TextEdit::multiline(text) };
+        // One line of text still wraps: the player must see all of what becomes public.
+        let mut edit = egui::TextEdit::multiline(text);
+        if rows == 1 {
+            edit = edit.return_key(None);
+        }
         ui.add(edit.hint_text(hint).desired_rows(rows).desired_width(f32::INFINITY).char_limit(limit).frame(false));
+        if rows == 1 && text.contains(['\n', '\r']) {
+            *text = text.replace(['\n', '\r'], " ");
+        }
     });
 }
 

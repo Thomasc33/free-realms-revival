@@ -2,6 +2,7 @@
 //! small logo and plank tabs; Play = news and a play dock over full-window scenery;
 //! Host = mode cards and fields beside a setup check; Settings in the same woodland panel.
 use super::*;
+use book::{Row, Tab};
 use theme::Piece;
 
 const INK: Color32 = theme::DARK_INK;
@@ -183,13 +184,16 @@ impl Launcher {
                 } else {
                     0
                 };
+                // The row is as wide as the bar of a small window at most.
+                let gaps = 4.0 * ui.spacing().item_spacing.x;
+                let fit = ((ui.available_width() - gaps) / (3.0 * 104.0 + 2.0 * 142.0)).min(1.0);
                 for (page, label) in [(0, "Play"), (1, "Host"), (3, "Servers"), (5, "Mods"), (2, "Settings")] {
                     let enabled = page != 1 || self.launcher_dir.is_some();
                     let tab = theme::button(
                         ui,
                         &self.art,
                         label,
-                        Vec2::new(if matches!(page, 2 | 3) { 142.0 } else { 104.0 }, 52.0),
+                        Vec2::new(fit * if matches!(page, 2 | 3) { 142.0 } else { 104.0 }, 52.0),
                         enabled,
                         theme::ButtonSkin::Tab {
                             selected: current == page,
@@ -304,7 +308,7 @@ impl Launcher {
             "test_realm": self.test_realm,
             "realm_name": self.realm_name.trim(),
             "realm_description": self.realm_description.trim(),
-            "favorites": self.favorites,
+            "kept_servers": self.book.saved(),
             "directory_url": self.directory_url.trim(),
             "download_pending": self.download_pending,
             "width": self.settings.width,
@@ -326,6 +330,7 @@ impl Launcher {
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default();
         self.apply_prefs(&prefs);
+        self.restore_servers(auth::profiles());
     }
 
     fn apply_prefs(&mut self, prefs: &serde_json::Value) {
@@ -374,15 +379,7 @@ impl Launcher {
         self.realm_name = text_of("realm_name");
         self.realm_description = text_of("realm_description");
         self.directory_url = text_of("directory_url");
-        self.favorites = prefs
-            .get("favorites")
-            .and_then(|v| v.as_array())
-            .map(|ids| {
-                ids.iter()
-                    .filter_map(|v| v.as_str().map(str::to_owned))
-                    .collect()
-            })
-            .unwrap_or_default();
+        self.book.load(&prefs["kept_servers"], &prefs["favorites"]);
         self.approved = self
             .launcher_dir
             .as_deref()
@@ -419,8 +416,21 @@ impl Launcher {
 
     fn news_cards(&mut self, ui: &mut egui::Ui) {
         for item in self.news.clone() {
+            let title = short_title(&item.title);
+            let width = ui.available_width() - 68.0 - 16.0;
+            let fit = |text: String, size: f32, ink: Color32, rows: usize| {
+                let mut job = egui::text::LayoutJob::simple(text, egui::FontId::proportional(size), ink, width);
+                job.wrap.max_rows = rows;
+                ui.painter().layout_job(job)
+            };
+            // Every release has the project's name; the version and day are the news.
+            let version = title.trim_start_matches("Free Realms Revival ");
+            let tag = fit(format!("{} \u{b7} {}", version, item.date), 11.5, TEAL_INK, 1);
+            let headline = if item.headline.is_empty() { title.clone() } else { item.headline.clone() };
+            let line = fit(headline, 15.0, INK, 2);
+            let height = 70.0_f32.max(14.0 + 18.0 + line.size().y + 14.0);
             let (card, response) =
-                ui.allocate_exact_size(Vec2::new(ui.available_width(), 70.0), egui::Sense::click());
+                ui.allocate_exact_size(Vec2::new(ui.available_width(), height), egui::Sense::click());
             self.art.piece(ui.painter(), Piece::Card, card);
             let ring = egui::Rect::from_center_size(
                 egui::pos2(card.left() + 36.0, card.center().y),
@@ -429,28 +439,8 @@ impl Launcher {
             self.art.piece(ui.painter(), Piece::ThumbRing, ring);
             self.art.icon(ui.painter(), 2, ring.shrink(9.0));
             let text = egui::pos2(card.left() + 68.0, card.top() + 14.0);
-            let clip = ui.painter().with_clip_rect(card.shrink(10.0));
-            let title = short_title(&item.title);
-            let tag = format!("{} \u{b7} {}", title.to_uppercase(), item.date);
-            clip.text(
-                text,
-                egui::Align2::LEFT_TOP,
-                tag,
-                egui::FontId::proportional(11.5),
-                TEAL_INK,
-            );
-            let line = if item.headline.is_empty() {
-                title
-            } else {
-                item.headline.clone()
-            };
-            let mut job = egui::text::LayoutJob::simple_singleline(
-                line,
-                egui::FontId::proportional(15.0),
-                INK,
-            );
-            job.wrap = egui::text::TextWrapping::truncate_at_width(card.right() - text.x - 16.0);
-            clip.galley(text + Vec2::new(0.0, 18.0), clip.layout_job(job), INK);
+            ui.painter().galley(text, tag, TEAL_INK);
+            ui.painter().galley(text + Vec2::new(0.0, 18.0), line, INK);
             if response.clicked() {
                 self.news_open = Some(item);
             }
@@ -666,14 +656,22 @@ impl Launcher {
                 .retain(|s| !(s.profile_id.is_empty() && s.address == address));
             self.selected = self.selected.min(self.servers.len().saturating_sub(1));
             self.join_public_key = None;
-            self.create_join_profile();
-            if self.join_public_key.is_none() {
-                return false;
+            if !identity.is_some_and(|id| self.reuse_login(id)) {
+                self.create_join_profile();
+                if self.join_public_key.is_none() {
+                    return false;
+                }
             }
         }
         // v0.3.4: Join goes straight in; the first login makes the account there.
         self.play();
         true
+    }
+
+    /// The name a server is listed under, or the one made when it was joined.
+    fn server_name(&self, index: usize) -> &str {
+        let server = &self.servers[index];
+        self.book.name(&server.profile_id).unwrap_or(&server.name)
     }
 
     fn directory(&self) -> String {
@@ -791,7 +789,7 @@ impl Launcher {
         self.browser_rx = Some(rx);
     }
 
-    /// The Servers tab: listed realms, favourites first, search, Join through the Join window.
+    /// The Servers tab: listed realms, favorites and recently played ones, search, Join.
     fn servers_screen(&mut self, ui: &mut egui::Ui) {
         let rect = ui.available_rect_before_wrap();
         ui.allocate_rect(rect, egui::Sense::hover());
@@ -815,63 +813,72 @@ impl Launcher {
                     self.refresh_servers(ui.ctx());
                 }
             });
-            ui.add_space(8.0);
-            let needle = self.browser_search.trim().to_lowercase();
-            let mut rows: Vec<_> = self
-                .browser
-                .iter()
-                .filter(|l| {
-                    needle.is_empty()
-                        || l.name.to_lowercase().contains(&needle)
-                        || l.description.to_lowercase().contains(&needle)
-                })
-                .cloned()
-                .collect();
-            rows.sort_by_key(|l| {
-                let favorite = self.favorites.contains(&l.identity);
-                (!favorite, l.stale, l.online == Some(false), l.name.to_lowercase())
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                for (tab, label, width) in [
+                    (Tab::All, "All servers", 140.0),
+                    (Tab::Favorites, "Favorites", 130.0),
+                    (Tab::Recent, "Recently played", 180.0),
+                ] {
+                    let skin = theme::ButtonSkin::Tab { selected: self.book.tab == tab };
+                    if theme::button(ui, &self.art, label, Vec2::new(width, 40.0), true, skin).clicked() {
+                        self.book.tab = tab;
+                    }
+                }
+                if self.book.tab == Tab::Recent && self.book.any_recent() {
+                    let clear = theme::button(
+                        ui,
+                        &self.art,
+                        "Clear",
+                        Vec2::new(90.0, 40.0),
+                        true,
+                        theme::ButtonSkin::Standard,
+                    );
+                    if clear.on_hover_text("Forget which servers you played on. Favorites stay.").clicked() {
+                        self.book.forget_recent();
+                    }
+                }
             });
+            ui.add_space(8.0);
+            let rows = self.book.rows(&self.browser, &self.browser_search);
+            let now = book::now();
             for problem in &self.browser_problems {
                 ui.label(RichText::new(problem).size(14.0).color(Color32::WHITE));
             }
             if rows.is_empty() {
-                let note = if self.browser_rx.is_some() {
-                    "Loading servers..."
-                } else if self.browser.is_empty() {
-                    "No servers are listed right now. To add yours, see the Host tab."
-                } else {
+                let note = if !self.browser_search.trim().is_empty() {
                     "No servers match your search."
+                } else if self.book.tab == Tab::Recent {
+                    "Servers you play on show up here, also the ones you join with a friend's details."
+                } else if self.browser_rx.is_some() {
+                    "Loading servers..."
+                } else if self.book.tab == Tab::Favorites {
+                    "No favorites yet. Press the star beside a server to keep it here."
+                } else {
+                    "No servers are listed right now. To add yours, see the Host tab."
                 };
                 ui.label(RichText::new(note).color(Color32::WHITE));
             }
             ui.scope(|ui| {
                 themed_scroll(ui);
                 egui::ScrollArea::vertical().auto_shrink([false, true]).show(ui, |ui| {
-                    for listing in rows {
+                    for Row { listing, favorite, played, listed } in rows {
                         let (row, _) =
                             ui.allocate_exact_size(Vec2::new(ui.available_width(), 64.0), egui::Sense::hover());
                         self.art.piece(ui.painter(), Piece::Card, row);
-                        let favorite = self.favorites.contains(&listing.identity);
                         let dot = egui::Rect::from_center_size(
                             egui::pos2(row.left() + 32.0, row.center().y),
                             Vec2::splat(32.0),
                         );
                         let star = ui.interact(dot, ui.id().with(("favorite", &listing.identity)), egui::Sense::click());
-                        let gold = Color32::from_rgb(196, 132, 0);
-                        ui.painter().circle(
-                            dot.center(),
-                            9.0,
-                            if favorite { gold } else { Color32::TRANSPARENT },
-                            egui::Stroke::new(2.5_f32, gold),
-                        );
+                        let grown = if star.hovered() || star.has_focus() { 15.0 } else { 13.0 };
+                        book::star(ui.painter(), dot.center(), grown, favorite);
                         if star.clicked() {
-                            if favorite {
-                                self.favorites.retain(|id| id != &listing.identity);
-                            } else {
-                                self.favorites.push(listing.identity.clone());
-                            }
+                            self.book.toggle(&listing);
                         }
-                        star.on_hover_text(if favorite { "Remove from favorites" } else { "Add to favorites" });
+                        let hint = if favorite { "Remove from favorites" } else { "Add to favorites" };
+                        star.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, favorite, hint));
+                        star.on_hover_text(hint);
                         // Two lines each side: name and description, then who listed it and whether it is up.
                         let line = |text: &str, font, color, width: f32| {
                             let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), font, color);
@@ -881,10 +888,15 @@ impl Launcher {
                         let (left, right) = (row.left() + 58.0, row.right() - 146.0);
                         let small = || egui::FontId::proportional(13.0);
                         let source = match listing.owner.as_str() {
+                            _ if self.book.tab == Tab::Recent => book::when(played, now),
+                            "" if !listed => "Saved by you".to_owned(),
                             "" => "Live list".to_owned(),
                             owner => format!("GitHub: {owner}"),
                         };
                         let status = match listing.online {
+                            // The lists may still come in, or one of them did not.
+                            _ if !listed && (self.browser_rx.is_some() || !self.browser_problems.is_empty()) => "Not checked lately",
+                            _ if !listed => "Not on the public list",
                             _ if listing.stale => "Offline for weeks",
                             Some(true) => "Online",
                             Some(false) => "Offline",
@@ -916,7 +928,15 @@ impl Launcher {
                         let join = ui.put(join_rect, |ui: &mut egui::Ui| {
                             theme::button(ui, &self.art, "Join", Vec2::new(116.0, 42.0), true, theme::ButtonSkin::Standard)
                         });
-                        if join.clicked() {
+                        // Played before at this address: the login is there, so go straight in.
+                        let known = self.book.profile(&listing.identity).and_then(|id| {
+                            self.servers.iter().position(|s| s.profile_id == id && s.address == listing.address)
+                        });
+                        if let (true, Some(index)) = (join.clicked(), known) {
+                            self.selected = index;
+                            self.servers_page = false;
+                            self.play();
+                        } else if join.clicked() {
                             self.join_address = listing.address.clone();
                             self.join_identity = listing.identity.clone();
                             self.join_broker = listing.broker.clone();
@@ -1211,7 +1231,7 @@ impl Launcher {
     /// Cheats belong to this PC's own world, so the button hides while another server is chosen.
     fn cheats_button(&mut self, ui: &mut egui::Ui, scene: egui::Rect) {
         let own = self.local.is_some()
-            || self.servers.get(self.selected).is_some_and(|s| s.address.starts_with("127.0.0.1"));
+            || self.servers.get(self.selected).is_some_and(Server::is_local);
         if !own {
             return;
         }
@@ -1345,11 +1365,10 @@ impl Launcher {
     }
 
     fn play_dock_v2(&mut self, ui: &mut egui::Ui, width: f32) {
-        let name = self
-            .servers
-            .get(self.selected)
-            .map(|s| s.name.clone())
-            .unwrap_or_default();
+        let name = match self.servers.get(self.selected) {
+            Some(_) => self.server_name(self.selected).to_owned(),
+            None => String::new(),
+        };
         // Realm chip: a white pill sized to its text, 14 points of side padding (contrast.py).
         let mut job = egui::text::LayoutJob::simple_singleline(name, theme::display(16.0), INK);
         job.wrap = egui::text::TextWrapping::truncate_at_width(width - 130.0);
@@ -1438,7 +1457,7 @@ impl Launcher {
             let local = self
                 .servers
                 .get(self.selected)
-                .is_some_and(|s| s.address.starts_with("127.0.0.1"));
+                .is_some_and(Server::is_local);
             if local && self.launcher_dir.is_some() {
                 self.play_locally();
             } else {
@@ -1488,7 +1507,7 @@ impl Launcher {
     fn realm_chooser(&mut self, ui: &mut egui::Ui, scene: egui::Rect) {
         let rect = egui::Rect::from_min_size(
             scene.min + Vec2::new(16.0, 16.0),
-            Vec2::new(scene.width().min(420.0) - 32.0, 300.0),
+            Vec2::new(scene.width().min(468.0) - 32.0, (scene.height() - 32.0).clamp(300.0, 350.0)),
         );
         egui::Area::new(egui::Id::new("rd-realms"))
             .fixed_pos(rect.min)
@@ -1498,26 +1517,31 @@ impl Launcher {
                     egui::UiBuilder::new().max_rect(rect.shrink(PANEL_PAD)),
                     |ui| {
                         panel_title(ui, "Choose a realm");
+                        let style = ui.style().clone();
+                        themed_scroll(ui);
+                        egui::ScrollArea::vertical().id_salt("realms").auto_shrink([false, false]).max_height(rect.height() - 200.0).show(ui, |ui| {
+                        ui.set_style(style);
+                        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
                         for index in 0..self.servers.len() {
-                            let text = format!(
-                                "{}  ·  {}",
-                                self.servers[index].name, self.servers[index].address
-                            );
+                            let text = self.server_name(index).to_owned();
                             let row = ui.selectable_label(
                                 index == self.selected,
                                 RichText::new(text).color(Color32::WHITE),
                             );
+                            let row = row.on_hover_text(&self.servers[index].address);
                             self.record_focus(FocusTarget::RealmRow(index), &row);
                             if row.clicked() {
                                 self.selected = index;
                             }
                         }
+                        });
+                        ui.horizontal(|ui| {
                         let join = theme::button(
                             ui,
                             &self.art,
                             "Join a friend's realm",
-                            Vec2::new(ui.available_width().min(280.0), 44.0),
-                            self.servers.len() < 16,
+                            Vec2::new((ui.available_width() - 100.0).min(280.0), 44.0),
+                            true,
                             theme::ButtonSkin::Standard,
                         );
                         self.record_focus(FocusTarget::AddRealm, &join);
@@ -1525,10 +1549,16 @@ impl Launcher {
                             self.join_open = true;
                             self.realm_popup = false;
                         }
+                        if ui.button("Done").clicked() {
+                            self.realm_popup = false;
+                        }
+                        });
                         if let Some(server) = self.servers.get_mut(self.selected) {
                             let label =
                                 profile_label(&server.profile_id, &self.profiles).to_owned();
                             let profile = egui::ComboBox::from_id_salt("login-profile")
+                                .width(ui.available_width())
+                                .truncate()
                                 .selected_text(label)
                                 .show_ui(ui, |ui| {
                                     ui.selectable_value(
@@ -1545,9 +1575,6 @@ impl Launcher {
                                     }
                                 });
                             self.record_focus(FocusTarget::LoginProfile, &profile.response);
-                        }
-                        if ui.button("Done").clicked() {
-                            self.realm_popup = false;
                         }
                     },
                 );
@@ -1674,7 +1701,7 @@ impl Launcher {
                         art,
                         value,
                         "e.g. 203.0.113.7",
-                        Vec2::new((ui.available_width() - 112.0).clamp(110.0, 200.0), 42.0),
+                        Vec2::new((ui.available_width() - 112.0).clamp(110.0, 320.0), 42.0),
                         45,
                     )
                 });
@@ -1699,10 +1726,6 @@ impl Launcher {
                 c = osfr_launcher::CARD_PORT
             );
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Forward").strong().color(Color32::WHITE));
-                let mut shown = ports.clone();
-                let width = (ui.available_width() - 102.0).clamp(110.0, 240.0);
-                theme::read_only_text_field(ui, &self.art, &shown, "", Vec2::new(width, 42.0));
                 if theme::button(
                     ui,
                     &self.art,
@@ -1713,8 +1736,13 @@ impl Launcher {
                 )
                 .clicked()
                 {
-                    ui.ctx().copy_text(std::mem::take(&mut shown));
+                    ui.ctx().copy_text(ports.clone());
                 }
+                ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    ui.label(RichText::new("Forward these ports").strong().color(Color32::WHITE));
+                    ui.label(RichText::new(&ports).size(13.0).color(Color32::WHITE));
+                });
             });
             ui.label(RichText::new("Your router sends these ports to this PC, and only these. Never open the admin page's port. Not sure how? Search your router's name + \"port forwarding\".").color(Color32::WHITE));
             ui.add_space(8.0);
@@ -1813,7 +1841,7 @@ impl Launcher {
                 if client_ok {
                     "ready"
                 } else {
-                    "choose it in Settings"
+                    "see Settings"
                 }
                 .to_owned(),
             ),
@@ -1821,7 +1849,7 @@ impl Launcher {
                 self.host,
                 "Hosting chosen",
                 match (self.host, self.host_internet) {
-                    (false, _) => "pick Friends nearby or Internet",
+                    (false, _) => "pick who can join",
                     (true, true) => "Internet",
                     (true, false) => "Friends nearby",
                 }
@@ -1858,20 +1886,19 @@ impl Launcher {
                     egui::Stroke::new(2.5_f32, Color32::from_rgb(0, 120, 60)),
                 );
             }
-            ui.painter().text(
+            let left = ui.painter().text(
                 egui::pos2(row.left() + 42.0, row.center().y),
                 egui::Align2::LEFT_CENTER,
                 text,
                 egui::FontId::proportional(14.0),
                 INK,
             );
-            ui.painter().text(
-                egui::pos2(row.right() - 16.0, row.center().y),
-                egui::Align2::RIGHT_CENTER,
-                note,
-                egui::FontId::proportional(12.0),
-                Color32::from_rgb(74, 90, 112),
-            );
+            let ink = Color32::from_rgb(74, 90, 112);
+            let mut job = egui::text::LayoutJob::simple_singleline(note, egui::FontId::proportional(12.0), ink);
+            job.wrap = egui::text::TextWrapping::truncate_at_width(row.right() - 16.0 - left.right() - 8.0);
+            let note = ui.painter().layout_job(job);
+            let at = egui::pos2(row.right() - 16.0 - note.size().x, row.center().y - note.size().y / 2.0);
+            ui.painter().galley(at, note, ink);
             ui.add_space(6.0);
         }
         ui.add_space(6.0);
@@ -1885,18 +1912,19 @@ impl Launcher {
             Some(_) => "DOWNLOADING...",
             None => "HOST & PLAY",
         };
+        let go = theme::button(
+            ui,
+            &self.art,
+            host_label,
+            Vec2::new(250.0, 70.0),
+            idle && self.host,
+            theme::ButtonSkin::Play,
+        );
+        if go.clicked() {
+            self.play_locally();
+        }
+        // The two small buttons fit side by side in the panel of the smallest window.
         ui.horizontal(|ui| {
-            let go = theme::button(
-                ui,
-                &self.art,
-                host_label,
-                Vec2::new(250.0, 70.0),
-                idle && self.host,
-                theme::ButtonSkin::Play,
-            );
-            if go.clicked() {
-                self.play_locally();
-            }
             let details = self.local.as_ref().map(|realm| {
                 let address = match self.host_public.trim().parse::<std::net::IpAddr>() {
                     Ok(ip) if self.host_internet => {
@@ -1929,21 +1957,17 @@ impl Launcher {
                     }
                 }
             }
-        });
-        ui.add_space(8.0);
-        ui.horizontal(|ui| {
             let cheats = theme::button(
-                ui, &self.art, "Cheats", Vec2::new(140.0, 44.0), true, theme::ButtonSkin::Standard,
+                ui, &self.art, "Cheats", Vec2::new(120.0, 44.0), true, theme::ButtonSkin::Standard,
             );
             if cheats.clicked() {
                 self.open_cheats();
             }
-            ui.label(RichText::new("Coins, items, travel and\nmore while you play here").color(Color32::WHITE));
         });
+        ui.label(RichText::new("Cheats: coins, items, travel and more.").color(Color32::WHITE));
         if self.host {
-            ui.add_space(12.0);
-            panel_title(ui, "Realm options");
             ui.add_space(4.0);
+            panel_title(ui, "Realm options");
             if let Some(root) = self.launcher_dir.clone() {
                 let local = LocalSettings::packaged(&root);
                 let mut only = self.approved.is_some();
@@ -2329,6 +2353,146 @@ mod update_popup_tests {
         )));
         assert!(caption(&magic, "DOWNLOAD CLIENT").is_some());
         assert!(app.client_job.is_none());
+    }
+
+    /// Every painted text must be whole from left to right: inside the window and its clip, clear
+    /// of the panels' rims, and not over other text.
+    fn sideways(frame: &egui::FullOutput, size: Vec2) -> Vec<String> {
+        fn texts(shape: &egui::Shape, clip: egui::Rect, out: &mut Vec<(String, egui::Rect, egui::Rect)>) {
+            match shape {
+                egui::Shape::Text(text) if !text.galley.text().trim().is_empty() => {
+                    out.push((text.galley.text().to_owned(), text.visual_bounding_rect(), clip));
+                }
+                egui::Shape::Vec(shapes) => shapes.iter().for_each(|s| texts(s, clip, out)),
+                _ => (),
+            }
+        }
+        let mut all = Vec::new();
+        frame.shapes.iter().for_each(|s| texts(&s.shape, s.clip_rect, &mut all));
+        all.retain(|(_, rect, clip)| rect.intersect(*clip).height() > 2.0 && rect.is_positive());
+        let mut bad = Vec::new();
+        for (i, (text, rect, clip)) in all.iter().enumerate() {
+            // A field scrolls to its cursor, so a long value in one may be cut.
+            if text.len() == 64 && text.bytes().all(|b| b.is_ascii_hexdigit()) {
+                continue;
+            }
+            let room = clip.expand(1.0).intersect(egui::Rect::from_min_size(egui::Pos2::ZERO, size).shrink(24.0));
+            if rect.left() < room.left() || rect.right() > room.right() {
+                bad.push(format!("cut: {text:?} {:.0}..{:.0} of {:.0}..{:.0}", rect.left(), rect.right(), room.left(), room.right()));
+            }
+            for (other, at, under) in &all[..i] {
+                let both = rect.intersect(*clip).intersect(at.intersect(*under));
+                // A button paints its caption's outline under it; a window covers the page.
+                if other != text && both.width() > 2.0 && both.height() > 4.0 {
+                    bad.push(format!("over: {text:?} and {other:?}"));
+                }
+            }
+        }
+        bad.dedup();
+        bad
+    }
+
+    #[test]
+    fn nothing_runs_off_the_side_of_any_page() {
+        type Page = fn(&mut Launcher);
+        let hosting: Page = |app| {
+            (app.host_page, app.host, app.host_internet, app.list_realm, app.list_warned) = (true, true, true, true, true);
+            app.host_public = "203.0.113.200".into();
+        };
+        let pages: [(&str, Page); 14] = [
+            ("play", |_| ()),
+            ("play installed", |app| app.client = "C:\\Games\\Free Realms\\client".into()),
+            ("realms", |app| {
+                let profile = auth::Profile::new("realm-1", "a_long_name_here (AB12-CD34-EF56-7890)", "203.0.113.200:20043", [1; 32], "a_long_name_here").unwrap();
+                app.add_server(&JoinedRealm { profile, address: "203.0.113.200:20042".into(), public_key: String::new() });
+                app.realm_popup = true;
+            }),
+            ("settings", |app| app.settings_page = true),
+            ("advanced", |app| (app.settings_page, app.advanced_open) = (true, true)),
+            ("admin", |app| app.admin_page = true),
+            ("host", |app| app.host_page = true),
+            ("host nearby", |app| (app.host_page, app.host) = (true, true)),
+            ("host internet", hosting),
+            ("servers", |app| {
+                app.servers_page = true;
+                app.browser = vec![osfr_launcher::directory::Listing {
+                    name: "A name of thirty-two characters!".into(),
+                    description: "This description uses all of the one hundred characters that the list allows a host to write in here.".into(),
+                    owner: "a-github-name-of-thirty-nine-characters".into(),
+                    address: "203.0.113.200:20042".into(),
+                    identity: "ab".repeat(32),
+                    region: "South America".into(),
+                    ..Default::default()
+                }];
+            }),
+            ("mods", |app| app.preview_mods(false)),
+            ("report", |app| app.preview_report(false)),
+            ("report text", |app| app.preview_report(true)),
+            ("download", |app| app.download_preview = true),
+        ];
+        let mut bad = Vec::new();
+        for (name, open) in pages {
+            let ctx = egui::Context::default();
+            let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+            let mut app = Launcher::new(&cc, Some("preview.png".into()), false, Rc::new(Cell::new(false)), false, Some(1.0)).unwrap();
+            app.launcher_dir = Some(std::env::temp_dir().join("osfr-no-server-here"));
+            app.news = vec![osfr_launcher::release::NewsItem {
+                title: "Free Realms Revival v0.5.0 (early preview)".into(),
+                date: "2026-12-23".into(),
+                headline: "Download the game in about 3 GB with prebuilt asset packs and more".into(),
+                body: String::new(),
+                url: String::new(),
+            }];
+            open(&mut app);
+            // The game's own font, used once the client is there, is wider than the built-in one.
+            let mut fonts = egui::FontDefinitions::default();
+            for font in fonts.font_data.values_mut() {
+                Arc::make_mut(font).tweak.scale *= 1.15;
+            }
+            let lilita = egui::FontData::from_static(include_bytes!("../assets/fonts/LilitaOne-Regular.ttf"));
+            fonts.font_data.insert("Lilita One".into(), lilita.into());
+            fonts.families.insert(egui::FontFamily::Name("Lilita One".into()), vec!["Lilita One".into()]);
+            ctx.set_fonts(fonts);
+            for size in [Vec2::new(800.0, 600.0), Vec2::new(940.0, 790.0), Vec2::new(1280.0, 720.0)] {
+                for _ in 0..3 {
+                    frame_at(&ctx, &mut app, vec![], size);
+                }
+                let view = frame_at(&ctx, &mut app, vec![], size);
+                bad.extend(sideways(&view, size).into_iter().map(|b| format!("{name} {:.0}: {b}", size.x)));
+            }
+        }
+        assert!(bad.is_empty(), "\n{}", bad.join("\n"));
+    }
+
+    #[test]
+    fn a_starred_server_is_on_the_favorites_tab_without_the_list() {
+        let ctx = egui::Context::default();
+        let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+        let mut app = Launcher::new(&cc, Some("preview.png".into()), false, Rc::new(Cell::new(false)), false, Some(1.0)).unwrap();
+        app.servers_page = true;
+        app.browser = vec![osfr_launcher::directory::Listing {
+            name: "Kart Night".into(),
+            address: "203.0.113.7:20042".into(),
+            identity: "ab".repeat(32),
+            ..Default::default()
+        }];
+        let view = frame(&ctx, &mut app, vec![]);
+        let name = caption(&view, "Kart Night").unwrap();
+        click(&ctx, &mut app, egui::pos2(name.left() - 26.0, name.center().y + 8.0));
+        app.browser.clear();
+        let tab = caption(&frame(&ctx, &mut app, vec![]), "Favorites").unwrap().center();
+        click(&ctx, &mut app, tab);
+        let view = frame(&ctx, &mut app, vec![]);
+        assert!(caption(&view, "Kart Night").is_some() && caption(&view, "Not on the public list").is_some());
+        // Joining it goes through the Join window, and so past the warning about strangers.
+        let join = caption(&view, "Join").unwrap().center();
+        click(&ctx, &mut app, join);
+        assert!(app.join_open && app.join_identity == "ab".repeat(32));
+        app.join_open = false;
+        frame(&ctx, &mut app, vec![]);
+        let tab = caption(&view, "Recently played").unwrap().center();
+        click(&ctx, &mut app, tab);
+        assert!(caption(&frame(&ctx, &mut app, vec![]), "Kart Night").is_none());
     }
 
     #[test]

@@ -357,6 +357,19 @@ pub fn load_profile(id: &str) -> Result<Profile, AuthError> {
     Ok(profile)
 }
 
+/// Every login saved on this PC; one that cannot be read is left out.
+pub fn profiles() -> Vec<Profile> {
+    let Ok(entries) = app_root().and_then(|root| {
+        std::fs::read_dir(root.join("profiles")).map_err(|_| AuthError::KeyStorage)
+    }) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .filter_map(|entry| load_profile(entry.file_name().to_str()?).ok())
+        .collect()
+}
+
 fn network_error(error: io::Error) -> AuthError {
     match error.kind() {
         io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock => AuthError::Timeout,

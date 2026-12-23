@@ -2,6 +2,7 @@
 
 mod admin;
 mod admin_api;
+mod book;
 mod controller;
 mod diagnostics;
 mod download;
@@ -79,6 +80,15 @@ pub(crate) struct Server {
     pub(crate) address: String,
     pub(crate) profile_id: String,
     pub(crate) patch: PatchSource,
+}
+
+impl Server {
+    /// The realm the launcher runs itself. A realm joined at 127.0.0.1 is not it: that is a
+    /// dedicated server on this PC, or the near end of a tunnel.
+    fn is_local(&self) -> bool {
+        let own = self.profile_id.is_empty() || self.profile_id == LOCAL_PROFILE;
+        own && self.address.starts_with("127.0.0.1")
+    }
 }
 
 pub(crate) struct JoinedRealm {
@@ -175,20 +185,7 @@ fn server_message(
 // (R) Discovery selects existing trusted profiles through auth's validation;
 // it never reads private keys or learns trust metadata from the network.
 fn saved_profiles() -> Vec<(String, String)> {
-    let mut profiles = Vec::new();
-    if let Ok(path) = auth::profile_directory("discovery") {
-        if let Some(parent) = path.parent() {
-            if let Ok(entries) = std::fs::read_dir(parent) {
-                for entry in entries.take(128).flatten() {
-                    if let Some(id) = entry.file_name().to_str() {
-                        if let Ok(profile) = auth::load_profile(id) {
-                            profiles.push((profile.id, profile.display_name));
-                        }
-                    }
-                }
-            }
-        }
-    }
+    let mut profiles: Vec<_> = auth::profiles().into_iter().map(|p| (p.id, p.display_name)).collect();
     profiles.sort_by(|a, b| a.1.cmp(&b.1));
     profiles
 }
@@ -594,7 +591,7 @@ pub(crate) struct Launcher {
     test_realm: bool,
     realm_name: String,
     realm_description: String,
-    /// Server browser: the Servers tab, its list, search and favourites (realm identities).
+    /// Server browser: the Servers tab, its list and search.
     servers_page: bool,
     browser: Vec<osfr_launcher::directory::Listing>,
     browser_rx: Option<mpsc::Receiver<osfr_launcher::directory::Listings>>,
@@ -609,7 +606,8 @@ pub(crate) struct Launcher {
     problem: problem::Problem,
     /// The host has read that listing shows their home address.
     list_warned: bool,
-    favorites: Vec<String>,
+    /// Favorite and recently played servers.
+    book: book::Book,
     /// The directory to use; empty = osfr_launcher::directory::DIRECTORY_URL.
     directory_url: String,
     /// The running announce thread's stop flag and its status lines.
@@ -749,7 +747,7 @@ impl Launcher {
             join_proof: None,
             strangers: strangers::Strangers::default(),
             list_warned: false,
-            favorites: Vec::new(),
+            book: book::Book::default(),
             directory_url: String::new(),
             announcer: None,
             announce_rx: None,
@@ -841,6 +839,14 @@ impl Launcher {
 
     fn play(&mut self) {
         self.play_with(false);
+    }
+
+    /// The game started on someone's server: it goes to the recently played ones.
+    fn note_played(&mut self) {
+        let server = &self.servers[self.selected];
+        if let Ok(profile) = auth::load_profile(&server.profile_id) {
+            self.book.played(&profile, &server.address, &server.name, book::now());
+        }
     }
 
     /// `unprotected`: the player answered that they will play this realm without the sandbox.
@@ -1378,12 +1384,48 @@ impl Launcher {
         self.patch_job.is_some() || self.patch_preview
     }
 
-    fn create_join_profile(&mut self) {
-        if self.servers.len() >= 16 {
-            self.message =
-                "This launcher already has 16 realms. Remove one before adding another.".into();
-            return;
+    /// The servers joined before, also by launchers up to 0.4, which forgot them on closing: the
+    /// logins are on this PC.
+    fn restore_servers(&mut self, logins: Vec<auth::Profile>) {
+        for (profile, address) in self.book.logins(logins) {
+            let joined = JoinedRealm { profile, address, public_key: String::new() };
+            register_joined_profile(&joined, &mut self.servers, &mut self.profiles);
         }
+    }
+
+    /// Put a joined server in this run's list; the oldest one makes room.
+    fn add_server(&mut self, joined: &JoinedRealm) {
+        while self.servers.len() >= 16 {
+            self.servers.remove(1);
+        }
+        self.selected = register_joined_profile(joined, &mut self.servers, &mut self.profiles);
+        let name = self.servers[self.selected].name.clone();
+        self.book.joined(&joined.profile, &joined.address, &name);
+    }
+
+    /// Go on with the login this PC already has there. A second key for the same name would lock
+    /// the player out of their own character.
+    fn reuse_login(&mut self, identity: [u8; 32]) -> bool {
+        let handle = self.join_handle.trim();
+        let Some(mut profile) = book::login(auth::profiles(), &self.book, identity, handle) else {
+            return false;
+        };
+        let broker = self.join_broker.trim();
+        if profile.broker_endpoint != broker && osfr_launcher::validate_endpoint(broker).is_ok() {
+            // The host moved: same server, new address.
+            profile.broker_endpoint = broker.to_owned();
+            if let Err(error) = auth::save_profile(&profile) {
+                self.message = auth_error_message(error);
+                return false;
+            }
+        }
+        self.servers.retain(|s| s.profile_id != profile.id);
+        let address = self.join_address.trim().to_owned();
+        self.add_server(&JoinedRealm { profile, address, public_key: String::new() });
+        true
+    }
+
+    fn create_join_profile(&mut self) {
         let profile_id = next_profile_id(&self.profiles);
         match create_join_profile_with(
             self.join_address.trim(),
@@ -1395,8 +1437,7 @@ impl Launcher {
             auth::save_profile,
         ) {
             Ok(joined) => {
-                self.selected =
-                    register_joined_profile(&joined, &mut self.servers, &mut self.profiles);
+                self.add_server(&joined);
                 self.join_public_key = Some(joined.public_key);
                 self.message =
                     "Key created. Send the public key shown here to your host for enrollment."
@@ -2132,6 +2173,7 @@ impl eframe::App for Launcher {
         if let Some(result) = take_reply(&mut self.browser_rx) {
             // With both lists out of reach, the rows from before are still worth showing.
             if result.problems.len() < 2 {
+                self.book.learn(&result.servers);
                 self.browser = result.servers;
             }
             self.browser_problems = result.problems;
@@ -2189,6 +2231,7 @@ impl eframe::App for Launcher {
                     match result {
                         Ok(child) => {
                             self.child = Some(child);
+                            self.note_played();
                             self.message = "Client started. Keep the launcher open while you play. Backups are in its .friend-launcher-backups folder.".into();
                         }
                         Err(error) if error.starts_with(UNPROTECTED) => {
@@ -2526,7 +2569,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 })
                 .collect();
                 launcher.browser_problems = vec!["The live list cannot be reached right now.".into()];
-                launcher.favorites = vec!["01".repeat(32)];
+                launcher.book.toggle(&launcher.browser[1].clone());
+                for (n, name, days) in [(1, "", 0), (9, "Robin's realm", 1), (0, "", 12)] {
+                    let broker = format!("203.0.113.{}:20043", n + 7);
+                    if let Ok(profile) = auth::Profile::new(&format!("realm-{n}"), "Realm", &broker, [n; 32], "Rowan") {
+                        let at = book::now() - days * 86_400;
+                        launcher.book.played(&profile, &format!("203.0.113.{}:20042", n + 7), name, at);
+                    }
+                }
+                launcher.book.learn(&launcher.browser);
             }
             launcher.strangers.caution = caution_preview;
             if let Some(offer) = mods_preview {
@@ -2872,6 +2923,18 @@ mod tests {
             "changed pin must invalidate readiness"
         );
         std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_realm_joined_on_this_pc_is_not_the_launchers_own() {
+        let at = |address: &str, profile_id: &str| Server {
+            name: "Realm".into(),
+            address: address.into(),
+            profile_id: profile_id.into(),
+            patch: PatchSource::default(),
+        };
+        assert!(at("127.0.0.1:20042", "").is_local() && at("127.0.0.1:20042", LOCAL_PROFILE).is_local());
+        assert!(!at("127.0.0.1:20042", "realm-1").is_local() && !at("192.0.2.1:20042", "").is_local());
     }
 
     #[test]
