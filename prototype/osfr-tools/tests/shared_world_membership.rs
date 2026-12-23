@@ -671,7 +671,7 @@ fn chat_scope_derives_zone_and_position_from_the_live_registry() {
 }
 
 #[test]
-fn conversions_cap_and_ready_mismatch() {
+fn conversions_many_places_and_ready_mismatch() {
     assert!(ZoneInstance::from_world(0, -1).is_err());
     assert!(
         ZoneInstance {
@@ -715,7 +715,8 @@ fn conversions_cap_and_ready_mismatch() {
                 osfr_tools::world::InstanceKind::Encounter { encounter_id: 0 },
                 0
             )
-            .is_err()
+            .is_ok(),
+        "places keep opening after the sixteenth"
     );
     assert_eq!(world.player_location(101).unwrap().instance_id, 0);
     let mut overflow = osfr_tools::world::World::new(
