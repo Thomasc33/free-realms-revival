@@ -674,6 +674,24 @@ fn audit_duplicate_snapshot_cannot_overwrite_progress_on_shutdown() {
     check_duplicate_snapshot(true);
 }
 
+/// A client that crashed says no goodbye. Its player's next login replaces the silent session,
+/// with its progress, instead of being refused until that session times out.
+#[test]
+fn a_new_login_replaces_its_own_silent_session() {
+    let temp = TempDir::new();
+    let (mut server, store) = start_server(&temp);
+    let (mut crashed, _) = log_in(&mut server, 221, 2, &store);
+    move_player(&mut crashed, &mut server, 2, 4.0);
+    std::thread::sleep(std::time::Duration::from_millis(5_100));
+    let mut back = Client::connect(&mut server, 222);
+    let replies = back.send(&mut server, &login(2, &store));
+    assert!(replies.iter().any(|m| is_opcode(m, 12)), "the player is in again");
+    assert_eq!(server.active_session_count(), 1, "the old session is gone");
+    let saved: serde_json::Value =
+        serde_json::from_slice(&fs::read(temp.0.join("characters/2.json")).unwrap()).unwrap();
+    assert_eq!(saved["character"]["position"][0], 4.0);
+}
+
 #[test]
 fn audit_duplicate_account_is_rejected_before_loading_another_character_save() {
     let temp = TempDir::new();

@@ -459,6 +459,8 @@ struct Session {
     position_saved_ms: Option<u64>,
     position_dirty: bool,
     last_activity: Instant,
+    /// A checked login that waits for its account's silent session to be ended (`silent_owner`).
+    held_login: Option<(SessionKey, Vec<u8>)>,
     packets: Bucket,
     refusals: Bucket,
     /// L965: direct (unreliable) datagrams draw on their own budget, so a fast client's
@@ -1128,6 +1130,7 @@ impl Session {
             position_saved_ms: None,
             position_dirty: false,
             last_activity: Instant::now(),
+            held_login: None,
             packets: Bucket::full(PACKET_BUDGET.1, Instant::now()),
             refusals: Bucket::full(50.0, Instant::now()),
             direct: Bucket::full(DIRECT_BUDGET.1, Instant::now()),
@@ -1141,6 +1144,36 @@ impl Session {
             kicked: false,
             portrait_crc: None,
         })
+    }
+
+    /// The session a valid new login may replace: the account's own, once it has been silent for
+    /// `SILENT_OWNER`. A client that crashed never says goodbye, and its session lives on for a
+    /// minute; without this its player could not come back until then.
+    fn silent_owner(
+        &self,
+        options: &Options,
+        message: &[u8],
+        sessions: &SessionMap,
+    ) -> Result<Option<SessionKey>, Box<dyn std::error::Error>> {
+        let (false, Some(store)) = (self.selected_character, &options.account_store) else {
+            return Ok(None);
+        };
+        let Some((guid, ticket)) = login_character_binding(message)? else {
+            return Ok(None);
+        };
+        let store = AccountStore::load(store)?;
+        let Some(account) =
+            store.character(guid).and_then(|record| store.account(record.owner_account_id))
+        else {
+            return Ok(None);
+        };
+        // Only checked here: the login claims its ticket when it is handled.
+        if !login::verify_gateway_binding_ticket(&options.handoff_key, account, guid, &ticket) {
+            return Ok(None);
+        }
+        Ok(owning_session(sessions, account.id, guid).filter(|key| {
+            sessions.get(key).is_some_and(|s| s.last_activity.elapsed() >= SILENT_OWNER)
+        }))
     }
 
     fn select_character_from_login(
@@ -1610,6 +1643,10 @@ impl Session {
                 )?;
             }
             return Err("account character selection is required before gateway use".into());
+        }
+        if let Some(owner) = self.silent_owner(options, message, sessions)? {
+            self.held_login = Some((owner, message.to_vec()));
+            return Ok(());
         }
         if let Err(error) = self.select_character_from_login(options, message, sessions, world)
         {
@@ -2838,6 +2875,8 @@ fn parse_social_request(bytes: &[u8]) -> io::Result<Option<SocialRequest>> {
 const MAX_SESSIONS: usize = 16;
 const MAX_SESSIONS_PER_IP: usize = 4;
 const HANDSHAKES_PER_IP: (f64, f64) = (5.0, 10.0); // per second, burst
+/// (R) A running client is never this quiet: it answers the clock and the packets it is sent.
+const SILENT_OWNER: Duration = Duration::from_secs(5);
 const LOGIN_DEADLINE: Duration = Duration::from_secs(5);
 const PACKET_BUDGET: (f64, f64) = (200.0, 400.0);
 /// (R) L965: direct datagrams per second and burst, as for reliable ones, so neither crowds out the
@@ -3493,6 +3532,10 @@ impl Server {
                                         &mut self.membership,
                                         &mut self.sessions,
                                     )
+                                })
+                                .and_then(|done| {
+                                    self.admit_held_login(&mut current)?;
+                                    Ok(done)
                                 });
                                 match result {
                                     Ok(false) => {
@@ -4230,6 +4273,23 @@ impl Server {
 
     /// Never fails: a stage that errors is logged and the rest still run, so a failed save
     /// cannot leave a ghost player in the world or stop the server.
+    /// Ends (and saves) the silent session a held login replaces, then handles that login.
+    fn admit_held_login(&mut self, current: &mut Session) -> Result<(), Box<dyn std::error::Error>> {
+        while let Some((owner, message)) = current.held_login.take() {
+            if let Some(silent) = self.sessions.remove(&owner) {
+                self.end_session(owner, silent, "replaced_by_a_new_login");
+            }
+            let now_ms = self.start.elapsed().as_millis() as u64;
+            contain(|| {
+                current.dispatch_message(
+                    &message, &self.options, now_ms, &mut self.world, &mut self.membership,
+                    &mut self.sessions, None,
+                )
+            })?;
+        }
+        Ok(())
+    }
+
     fn end_session(&mut self, key: SessionKey, mut session: Session, reason: &str) {
         if let Some(totals) = &mut self.tick_stats.sessions {
             totals.ended += 1;
