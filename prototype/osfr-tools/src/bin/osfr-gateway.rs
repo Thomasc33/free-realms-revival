@@ -96,6 +96,8 @@ mod startup_source;
 mod t006_guilds;
 #[path = "osfr_gateway/travel_routing.rs"]
 mod travel_routing;
+#[path = "osfr_gateway/loop_pace.rs"]
+mod loop_pace;
 #[path = "osfr_gateway/tick_stats.rs"]
 mod tick_stats;
 #[path = "osfr_gateway/room_routing.rs"]
@@ -938,6 +940,7 @@ fn load_gateway_from(
         fs::create_dir_all(parent)?;
     }
     let mut initial = initial;
+    let _pass = options.content.as_deref().map(osfr_tools::content_cache::pass);
     if let Some(content) = &options.content {
         initial = Gameplay::initial_character(content, initial)?;
     }
@@ -2894,6 +2897,7 @@ pub struct Server {
     refusal_logged: Option<Instant>,
     security_flushed: Instant,
     next_tick_ms: u64,
+    pace: loop_pace::LoopPace,
     retired_handshakes: BTreeMap<SessionKey, Instant>,
     socket: UdpSocket,
     sessions: SessionMap,
@@ -3271,7 +3275,8 @@ impl Server {
                 AccountStore::load(account_store)?;
             }
             osfr_tools::gifts::claim::recover(account_store, |guid| character_state_path(&options.state, guid))?;
-            load_gateway_template(&options)?;
+            // Placing the shared content on the terrain now keeps it out of the first login.
+            load_gateway_template(&options)?.set_terrain(options.terrain.clone());
         } else {
             let checked = load_gateway(&options)?;
             save(&options.state, &checked.snapshot())?;
@@ -3325,6 +3330,7 @@ impl Server {
             socket,
             sessions: BTreeMap::new(),
             next_tick_ms: 0,
+            pace: loop_pace::LoopPace::new(),
             retired_handshakes: BTreeMap::new(),
             world,
             membership,
@@ -3419,7 +3425,9 @@ impl Server {
         let (mut buffer, bind, lan) = ([0; 65_535], self.options.bind.ip(), self.options.allow_lan);
         let (can_wait, yield_at) = tick_stats::receive_window(clock_ms(), self.next_tick_ms);
         for index in 0..tick_stats::INPUT_BATCH {
-            match recv(&self.socket, &mut buffer, index == 0 && can_wait)? {
+            let read = recv(&self.socket, &mut buffer, index == 0 && can_wait)?;
+            let began = Instant::now();
+            match read {
                 Some((length, peer)) if osfr_tools::net_policy::admits(bind, peer.ip(), lan) => {
                     let wire = &buffer[..length];
                     if wire.starts_with(&[0, 1])
@@ -3502,7 +3510,7 @@ impl Server {
                 Some(_) => {}
                 None => break,
             }
-            if clock_ms() >= yield_at { break; }
+            if clock_ms() >= yield_at || began.elapsed() >= loop_pace::SLOW_DATAGRAM { break; }
         }
         Ok(())
     }
@@ -3530,6 +3538,7 @@ impl Server {
         let start = self.start;
         self.drain_input(recv, || start.elapsed().as_millis() as u64)?;
         let now_ms = self.start.elapsed().as_millis() as u64;
+        let peer_ms = self.settle_stall(step_started, now_ms);
         // (R) 20 Hz simulation; ACK/retry flushing still runs every step.
         let tick_due = now_ms >= self.next_tick_ms;
         let tick_started = tick_due.then(Instant::now);
@@ -3562,7 +3571,7 @@ impl Server {
                         &mut self.sessions,
                     )?;
                 }
-                current.flush(&self.socket, now_ms)
+                current.flush(&self.socket, peer_ms)
             });
             if let Err(error) = result {
                 self.end_session(key, current, &error.to_string());
@@ -3570,9 +3579,7 @@ impl Server {
                 // A fragmented message left incomplete past its fixed deadline
                 // (KeepAlive cannot extend it; Security Model L7).
                 self.end_session(key, current, "reassembly_timeout");
-            } else if !current.selected_character
-                && current.session_start.elapsed() > LOGIN_DEADLINE
-            {
+            } else if self.login_overdue(&current) {
                 // Not logged in yet: KeepAlive does not extend this (Security Model L6).
                 self.end_session(key, current, "login_deadline");
             } else if current.last_activity.elapsed() > Duration::from_secs(60) {
@@ -3583,6 +3590,7 @@ impl Server {
                 self.sessions.insert(key, current);
             }
         }
+        self.pace.pass_ended();
         self.tick_stats
             .record(step_started, tick_started, self.sessions.len());
         Ok(())

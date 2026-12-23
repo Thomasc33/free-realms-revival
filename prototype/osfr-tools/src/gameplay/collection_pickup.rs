@@ -46,6 +46,9 @@ use crate::{
     world::{NpcVisibility, OPEN_WORLD_ZONE},
 };
 
+/// `load`'s files: the catalogue, the shipped coins and the exploration spots.
+type Files = (CollectionCatalogueContent, CollectionCoins, Arc<[Place]>);
+
 /// The collection catalogue and the coins bound to it: read-only content shared by staged clones.
 pub(super) struct CollectionWorld {
     catalogue: CollectionCatalogueContent,
@@ -135,15 +138,23 @@ impl CollectionWorld {
 /// every coin `extras` has already collected, so a relog never sends it. The live overlay is
 /// not read here: `Gameplay::set_world_dir` owns it, from the live-world folder.
 pub(super) fn load(
+    directory: &Path,
     content_dir: &Path,
     extras: &ProgressionExtras,
     visibility: &mut Option<NpcVisibility>,
     item_known: impl Fn(i32) -> bool,
 ) -> io::Result<Option<Arc<CollectionWorld>>> {
-    let Some(catalogue) = CollectionCatalogueContent::load(content_dir)? else {
-        return Ok(None);
-    };
-    let Some(content) = CollectionCoins::load(content_dir, &catalogue)? else {
+    let files = cloned(directory, "collections", || -> io::Result<Option<Files>> {
+        let Some(catalogue) = CollectionCatalogueContent::load(content_dir)? else {
+            return Ok(None);
+        };
+        let Some(content) = CollectionCoins::load(content_dir, &catalogue)? else {
+            return Ok(None);
+        };
+        let places = load_places(content_dir, &catalogue)?;
+        Ok(Some((catalogue, content, places)))
+    })?;
+    let Some((catalogue, content, places)) = files else {
         return Ok(None);
     };
     // A reward item without a definition is never granted; say which, once per load.
@@ -173,7 +184,7 @@ pub(super) fn load(
         }));
     }
     let world = CollectionWorld {
-        places: load_places(content_dir, &catalogue)?,
+        places,
         visit: Default::default(),
         catalogue,
         coins: content.clone(),

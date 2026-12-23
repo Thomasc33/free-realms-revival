@@ -9,19 +9,21 @@ use super::{
     Gateway, MAX_REFERENCE, invalid, load_profile_rank_offsets, load_reference, read_bounded,
 };
 use crate::character_store::CharacterState;
+use crate::content_cache;
 use crate::gameplay::{Gameplay, GameplayState};
 use crate::startup_selfdata::{self, SelfData};
-use crate::startup_snapshot::configured_path;
+use crate::startup_snapshot::{StartupSnapshot, configured_path};
 use serde::Deserialize;
-use std::collections::BTreeMap;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::sync::Arc;
 
 /// What `Gateway::load_internal` takes from either source.
+#[derive(Clone)]
 pub(super) struct Base {
     pub version: String,
     pub initial_state: CharacterState,
-    pub self_data: SelfData,
+    pub self_data: Arc<SelfData>,
 }
 
 #[derive(Clone, Copy)]
@@ -75,10 +77,10 @@ impl Source<'_> {
                 Ok(Base {
                     version: manifest.client_version,
                     initial_state: manifest.initial_state,
-                    self_data,
+                    self_data: Arc::new(self_data),
                 })
             }
-            Source::Content(content) => {
+            Source::Content(content) => content_cache::cloned(content, "startup_base", || {
                 let (version, initial_state) = content_manifest(content)?;
                 let bytes = read_bounded(&content.join("startup/self_data.json"), MAX_REFERENCE)?;
                 let self_data: SelfData = serde_json::from_slice(&bytes).map_err(|error| {
@@ -91,17 +93,21 @@ impl Source<'_> {
                 Ok(Base {
                     version,
                     initial_state,
-                    self_data,
+                    self_data: Arc::new(self_data),
                 })
-            }
+            }),
         }
     }
 
-    /// The typed startup snapshot file. Content mode never reads `OSFR_GATEWAY_STARTUP_SNAPSHOT`.
-    pub(super) fn snapshot_path(self) -> io::Result<PathBuf> {
+    /// The typed startup snapshot. Content mode never reads `OSFR_GATEWAY_STARTUP_SNAPSHOT`.
+    pub(super) fn snapshot(self) -> io::Result<Arc<StartupSnapshot>> {
         match self {
-            Source::Reference(directory) => configured_path(directory),
-            Source::Content(content) => Ok(content.join("startup/snapshot.json")),
+            Source::Reference(directory) => {
+                StartupSnapshot::load(&configured_path(directory)?).map(Arc::new)
+            }
+            Source::Content(content) => content_cache::cloned(content, "startup_snapshot", || {
+                StartupSnapshot::load(&content.join("startup/snapshot.json")).map(Arc::new)
+            }),
         }
     }
 }
@@ -115,7 +121,7 @@ impl Gateway {
 
     /// `load`, with every startup message built from `<content>/startup/`.
     pub fn load_from_content(content: &Path, state: CharacterState) -> io::Result<Self> {
-        Self::load_internal(Source::Content(content), state, None, None, BTreeMap::new())
+        Self::load_internal(Source::Content(content), state, None, None, Arc::default())
     }
 
     /// `load_gameplay`, with every startup message built from `<content>/startup/`.
@@ -158,12 +164,15 @@ impl Gateway {
         saved: Option<GameplayState>,
         live: bool,
     ) -> io::Result<Self> {
+        let _pass = content_cache::pass(content);
         let mut gameplay = Gameplay::load(content, saved)?;
         gameplay.bind_npc_quest_catalogue(content, state.guid)?;
         if live {
             gameplay.open_quests_directly();
         }
-        let offsets = load_profile_rank_offsets(content)?;
+        let offsets = content_cache::cloned(content, "rank_offsets", || {
+            load_profile_rank_offsets(content).map(Arc::new)
+        })?;
         Self::load_internal(source, state, Some(gameplay), None, offsets)
     }
 }

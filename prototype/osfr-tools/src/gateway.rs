@@ -23,6 +23,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Read};
 use std::path::{Component, Path};
+use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 mod admin_move;
@@ -98,9 +99,10 @@ struct ProfileLayout {
 pub struct Gateway {
     state: CharacterState,
     version: String,
-    startup_snapshot: StartupSnapshot,
-    self_data_template: SelfData,
-    profile_rank_offsets: BTreeMap<i32, usize>,
+    // Shared: every staged message and tick clones the gateway.
+    startup_snapshot: Arc<StartupSnapshot>,
+    self_data_template: Arc<SelfData>,
+    profile_rank_offsets: Arc<BTreeMap<i32, usize>>,
     logged_in: bool,
     ready: bool,
     loaded: bool,
@@ -111,10 +113,10 @@ pub struct Gateway {
     /// Developer-only chat commands; off unless the launcher opts in.
     dev_tools: bool,
     role_commands: bool,
-    terrain: Option<std::sync::Arc<crate::terrain::Terrain>>,
-    style_tables: Option<std::sync::Arc<crate::style_cards::ClientTables>>,
+    terrain: Option<Arc<crate::terrain::Terrain>>,
+    style_tables: Option<Arc<crate::style_cards::ClientTables>>,
     world_dir: Option<std::path::PathBuf>,
-    stock_text: Option<std::sync::Arc<std::collections::HashSet<u32>>>,
+    stock_text: Option<Arc<std::collections::HashSet<u32>>>,
     role: crate::account_store::AccountRole,
     /// L048: the AddPc referee flag, fixed at login (`bind_account_role`); display only. L052:
     /// the same decision grants the session's staff jobs (`Gameplay::set_staff_jobs`).
@@ -839,7 +841,7 @@ impl Gateway {
     }
 
     pub fn load(directory: &Path, state: CharacterState) -> io::Result<Self> {
-        Self::load_internal(directory, state, None, None, BTreeMap::new())
+        Self::load_internal(directory, state, None, None, Arc::default())
     }
 
     /// Load with an explicit typed startup snapshot, primarily for synthetic tests.
@@ -848,7 +850,7 @@ impl Gateway {
         state: CharacterState,
         snapshot: StartupSnapshot,
     ) -> io::Result<Self> {
-        Self::load_internal(directory, state, None, Some(snapshot), BTreeMap::new())
+        Self::load_internal(directory, state, None, Some(snapshot), Arc::default())
     }
 
     pub fn load_gameplay(
@@ -865,7 +867,7 @@ impl Gateway {
         mut state: CharacterState,
         mut gameplay: Option<Gameplay>,
         snapshot_override: Option<StartupSnapshot>,
-        profile_rank_offsets: BTreeMap<i32, usize>,
+        profile_rank_offsets: Arc<BTreeMap<i32, usize>>,
     ) -> io::Result<Self> {
         state.validate()?;
         let source = source.into();
@@ -874,9 +876,9 @@ impl Gateway {
         // the shared startup template is patched with that GUID at send time.
         let mut startup_snapshot = if let Some(snapshot) = snapshot_override {
             snapshot.validate()?;
-            snapshot
+            Arc::new(snapshot)
         } else {
-            let snapshot = StartupSnapshot::load(&source.snapshot_path()?)?;
+            let snapshot = source.snapshot()?;
             if snapshot.login.zone.zone_id != base.initial_state.zone_id {
                 return Err(invalid("startup snapshot belongs to another initial zone"));
             }
@@ -890,7 +892,8 @@ impl Gateway {
                     .iter()
                     .map(|npc| npc.actor_id),
             );
-            game.adopt_coin_store_lists(&mut startup_snapshot.catalogues.coin_store);
+            let lists = &mut Arc::make_mut(&mut startup_snapshot).catalogues.coin_store;
+            game.adopt_coin_store_lists(lists);
             if let Some(return_location) = game.abandon_battle_for_reconnect() {
                 if state.guid != return_location.guid {
                     return Err(invalid("battle reconnect character ownership differs"));
@@ -1153,7 +1156,8 @@ impl Gateway {
         gameplay.set_terrain(self.terrain.clone());
         gameplay.set_style_tables(self.style_tables.clone());
         gameplay.set_world_dir(self.world_dir.clone())?;
-        gameplay.adopt_coin_store_lists(&mut self.startup_snapshot.catalogues.coin_store);
+        let lists = &mut Arc::make_mut(&mut self.startup_snapshot).catalogues.coin_store;
+        gameplay.adopt_coin_store_lists(lists);
         gameplay.set_stock_text(self.stock_text.clone());
         gameplay.set_role(self.role);
         if let Some(identity) = &self.identity {
@@ -1231,7 +1235,7 @@ impl Gateway {
     /// Stock locale row keys for World Builder text ids.
     pub fn set_stock_text(
         &mut self,
-        hashes: Option<std::sync::Arc<std::collections::HashSet<u32>>>,
+        hashes: Option<Arc<std::collections::HashSet<u32>>>,
     ) {
         if let Some(gameplay) = self.gameplay.as_deref_mut() {
             gameplay.set_stock_text(hashes.clone());
@@ -1251,7 +1255,7 @@ impl Gateway {
     /// The client tables style cards resolve through; without them every use is refused.
     pub fn set_style_tables(
         &mut self,
-        tables: Option<std::sync::Arc<crate::style_cards::ClientTables>>,
+        tables: Option<Arc<crate::style_cards::ClientTables>>,
     ) {
         if let Some(gameplay) = self.gameplay.as_deref_mut() {
             gameplay.set_style_tables(tables.clone());
@@ -1270,7 +1274,7 @@ impl Gateway {
     }
 
     /// Ground heights for enemy movement and developer teleports.
-    pub fn set_terrain(&mut self, terrain: Option<std::sync::Arc<crate::terrain::Terrain>>) {
+    pub fn set_terrain(&mut self, terrain: Option<Arc<crate::terrain::Terrain>>) {
         if let Some(gameplay) = self.gameplay.as_deref_mut() {
             gameplay.set_terrain(terrain.clone());
         }

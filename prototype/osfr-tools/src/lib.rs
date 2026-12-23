@@ -27,6 +27,7 @@ pub mod collection_coins;
 pub mod combat;
 pub mod consumable_effects;
 pub mod content;
+pub mod content_cache;
 pub mod cooking;
 pub mod daily_wheel;
 pub mod derby;

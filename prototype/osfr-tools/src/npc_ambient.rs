@@ -225,6 +225,13 @@ impl NpcAmbient {
             })
     }
 
+    /// Whether this actor has any part in the table: a row, a line or a conversation.
+    pub(crate) fn names(&self, guid: u64, model_id: u32) -> bool {
+        self.rows.contains_key(&model_id)
+            || self.speakers.contains_key(&guid)
+            || self.pairs.iter().any(|pair| pair.actors.iter().any(|actor| actor.guid == guid))
+    }
+
     /// Take these actors off the idle-loop schedule (their own pose row names the idle); they
     /// keep their emotes, conversation turns and look-at.
     pub fn clear_idles(&mut self, guids: impl Iterator<Item = u64>) {

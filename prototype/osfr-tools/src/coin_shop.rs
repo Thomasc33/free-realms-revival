@@ -923,19 +923,27 @@ impl CoinShop {
         wallet: Option<Wallet>,
     ) -> io::Result<Option<Self>> {
         let shop = if shop_enabled {
-            let catalogue = StoreCatalogue::load(&npc_content.join("stores.json"))?;
-            // (R) Local bag capacity is 100 occupied stacks until an account capacity is wired.
-            let mut shop = Self::new(
-                inventory_content,
-                inventory,
-                catalogue,
-                crate::inventory::BAG_STACKS,
-                profiles,
-                wallet.clone().unwrap_or_default(),
-            )?;
-            // T229: the earn table ships beside the NPC/store content (the same fallback the
-            // Marketplace catalogue uses). A missing file keeps earning off.
-            shop.sc_earn = station_cash::EarnTable::load(&npc_content.join("sc_rewards.json"))?;
+            let mut shop = crate::content_cache::cloned(inventory_content, "coin_shop", || {
+                let catalogue = StoreCatalogue::load(&npc_content.join("stores.json"))?;
+                // (R) Local bag capacity is 100 occupied stacks until an account capacity is
+                // wired.
+                let mut shop = Self::new(
+                    inventory_content,
+                    inventory.emptied(),
+                    catalogue,
+                    crate::inventory::BAG_STACKS,
+                    profiles,
+                    Wallet::default(),
+                )?;
+                // T229: the earn table ships beside the NPC/store content (the same fallback the
+                // Marketplace catalogue uses). A missing file keeps earning off.
+                shop.sc_earn =
+                    station_cash::EarnTable::load(&npc_content.join("sc_rewards.json"))?;
+                Ok(shop)
+            })?;
+            shop.inventory = inventory;
+            shop.sc_wallet =
+                Wallet::restore(Some(wallet.clone().unwrap_or_default()), shop.sc_all.config());
             Some(shop)
         } else {
             None

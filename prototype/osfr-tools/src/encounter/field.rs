@@ -593,7 +593,7 @@ impl EncounterEngine {
         self.field_combat = false;
         let mut packets = Vec::new();
         let mut alive = Vec::new();
-        for f in &self.field_sim.enemies {
+        for f in self.field_sim.enemies.iter() {
             if f.present && f.state.health > 0 {
                 f.append_spawn(
                     &self.content.template,
@@ -617,7 +617,7 @@ impl EncounterEngine {
         out: &mut EncounterOutcome,
     ) {
         let ground = self.ground();
-        for b in &self.battles {
+        for b in self.battles.iter() {
             let doors = &self.fight_state.doors;
             if doors.fixed(b.spawner.guid) || doors.replaces(b) {
                 continue;
@@ -1127,7 +1127,7 @@ impl EncounterEngine {
                     .get(&first)
                     .map(|b| b.brain.tags.clone())
                     .unwrap_or_default();
-                for f in &mut self.field_sim.enemies {
+                for f in self.field_sim.enemies.iter_mut() {
                     let near = distance(f.state.position, at);
                     if f.actor.guid == first
                         || f.is_starter()

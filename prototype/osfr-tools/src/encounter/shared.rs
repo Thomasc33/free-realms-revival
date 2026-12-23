@@ -10,7 +10,8 @@ use super::*;
 #[derive(Clone, Default)]
 pub(super) struct FieldSim {
     /// Field enemies: health, presence, motion, roam/leash and respawn clocks.
-    pub(super) enemies: Vec<FieldEnemy>,
+    /// A login gets the content's own list and hands it over unread, so it is not copied.
+    pub(super) enemies: CopyOnWrite<Vec<FieldEnemy>>,
     /// Patrols belong to physical actors, not to the battle several of them can start.
     pub(super) wander: BTreeMap<u64, Wander>,
     /// Enemy GUID to its last attack time. `tick_encounter` and `tick_field`
@@ -40,7 +41,24 @@ pub(super) struct FieldSim {
     /// `realm goto` rows for the enemies this session handed to the shared field, where
     /// each stood then (its camp), quest-gated ones too: the session no longer holds them
     /// (rc-0137: `realm goto list kaboomer` found nothing).
-    pub(super) homes: Vec<crate::dev_teleport::Target>,
+    pub(super) homes: Arc<Vec<crate::dev_teleport::Target>>,
+}
+
+/// A value that sessions share until one of them changes its copy.
+#[derive(Clone, Debug, Default)]
+pub(super) struct CopyOnWrite<T>(pub(super) Arc<T>);
+
+impl<T> std::ops::Deref for CopyOnWrite<T> {
+    type Target = T;
+    fn deref(&self) -> &T {
+        &self.0
+    }
+}
+
+impl<T: Clone> std::ops::DerefMut for CopyOnWrite<T> {
+    fn deref_mut(&mut self) -> &mut T {
+        Arc::make_mut(&mut self.0)
+    }
 }
 
 impl FieldSim {
@@ -144,6 +162,8 @@ pub struct SharedFieldState {
     pub(super) last_tick: Option<u64>,
     pub(super) template: Arc<Content>,
     enemy_name_scale: f32,
+    /// Every battle, shared with the sessions. A `field_only` one has no separate world actor
+    /// (its field enemy is the actor): it is no second prompt or interaction target here.
     pub(super) battles: Arc<Vec<FieldBattle>>,
     /// Heading and scale of the entrances among `battles` (`director/entrances.rs`).
     pub(super) doors: Arc<director::entrances::Doors>,
@@ -197,7 +217,7 @@ impl SharedFieldState {
             .or_else(|| {
                 self.battles
                     .iter()
-                    .find(|b| b.spawner.guid == guid)
+                    .find(|b| !b.field_only && b.spawner.guid == guid)
                     .map(|b| {
                         self.field_sim
                             .wander
@@ -284,7 +304,7 @@ impl SharedFieldState {
     /// outside them is gone at once, mid-chase or not, so nothing of an ended event stays.
     pub fn set_active_quests(&mut self, active: &BTreeSet<u32>, events: &BTreeSet<String>) {
         self.events.clone_from(events);
-        for f in &mut self.field_sim.enemies {
+        for f in self.field_sim.enemies.iter_mut() {
             let on = in_event(&f.actor, events);
             let eligible =
                 f.quest_ids.is_empty() || f.quest_ids.iter().any(|id| active.contains(id));
@@ -297,7 +317,7 @@ impl SharedFieldState {
     }
     /// EV: the battle starters and entrances whose event runs (all the untagged ones).
     fn open_battles(&self) -> impl Iterator<Item = &FieldBattle> {
-        self.battles.iter().filter(|b| in_event(&b.spawner, &self.events))
+        (self.battles.iter()).filter(|b| !b.field_only && in_event(&b.spawner, &self.events))
     }
     /// (R) Candidates for the common NPC budget. Dead rows are retained only
     /// for existing observers until their committed lethal HP delta is flushed.
@@ -387,7 +407,7 @@ impl EncounterEngine {
         if self.shared_fields.is_some() {
             return None;
         }
-        self.field_sim.homes = (self.field_sim.enemies.iter())
+        let homes = (self.field_sim.enemies.iter())
             .map(|f| crate::dev_teleport::Target {
                 guid: f.actor.guid,
                 name: f.actor.name.clone(),
@@ -397,17 +417,14 @@ impl EncounterEngine {
                 kind: "enemy".into(),
             })
             .collect();
-        // Field-only battles have no separate world actor. Keep their actual
-        // field GUIDs, not a second prompt or interaction target for the spawner.
-        let battles: Vec<_> = self.battles.iter().filter(|b| !b.field_only).cloned().collect();
-        self.shared_fields = Some(
-            self.field_sim
-                .enemies
-                .iter()
-                .map(|f| f.actor.guid)
-                .chain(battles.iter().map(|b| b.spawner.guid))
-                .collect(),
-        );
+        self.field_sim.homes = Arc::new(homes);
+        let guids = self.field_sim
+            .enemies
+            .iter()
+            .map(|f| f.actor.guid)
+            .chain(self.battles.iter().filter(|b| !b.field_only).map(|b| b.spawner.guid))
+            .collect();
+        self.shared_fields = Some(Arc::new(guids));
         Some(SharedFieldState {
             field_sim: FieldSim {
                 enemies: std::mem::take(&mut self.field_sim.enemies),
@@ -421,7 +438,7 @@ impl EncounterEngine {
             last_tick: None,
             template: self.content.clone(),
             enemy_name_scale: self.wire_state.data.enemy_name_scale,
-            battles: Arc::new(battles),
+            battles: Arc::clone(&self.battles),
             doors: self.fight_state.doors.clone(),
             // Closed until the host's first tick names the running events.
             events: BTreeSet::new(),
@@ -561,7 +578,7 @@ impl EncounterEngine {
         std::mem::swap(&mut self.field_sim, &mut runtime.field_sim);
         self.shared_sender = old_sender;
         // Evade/defeat invalidates every caster's effects on that incarnation.
-        for f in &runtime.field_sim.enemies {
+        for f in runtime.field_sim.enemies.iter() {
             if f.state.health == 0
                 || f.motion == FieldMotion::Returning
                 || resets.get(&f.actor.guid) != Some(&f.reset_serial)
@@ -728,6 +745,19 @@ pub(super) mod tests {
             .load_field_enemies(&dir.join("field_enemies.json"))
             .unwrap();
         (dir, engine)
+    }
+
+    #[test]
+    fn logins_share_the_field_until_one_changes_it() {
+        let (dir, engine) = engine();
+        let (mut first, mut second) = (engine.clone(), engine.clone());
+        let field = first.take_shared_fields().unwrap();
+        assert!(Arc::ptr_eq(&field.field_sim.enemies.0, &engine.field_sim.enemies.0), "not copied");
+        let full = engine.field_sim.enemies[0].state.health;
+        second.field_sim.enemies[0].state.health = 1;
+        assert!(full > 1 && field.field_sim.enemies[0].state.health == full);
+        assert_eq!(engine.field_sim.enemies[0].state.health, full);
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

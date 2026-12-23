@@ -207,6 +207,10 @@ impl EarnSession {
         }
     }
 
+    pub(super) fn adoption_items(&self) -> Arc<BTreeSet<i32>> {
+        Arc::clone(&self.adoption_items)
+    }
+
     pub(super) fn reset(&mut self) {
         self.check = true;
         self.full_told = false;

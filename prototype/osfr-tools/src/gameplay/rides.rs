@@ -327,10 +327,7 @@ impl Gameplay {
     /// S17: the saved roster comes from the character document (`Snapshot::pets`) before
     /// world entry; `pets_document` hands it back for every save of that document.
     pub fn adopt_pets(&mut self, pets: Option<serde_json::Value>) -> io::Result<()> {
-        let content = crate::pets::PetService::bundled_content()?;
-        let mut next = crate::pets::PetService::from_document(content, pets)?;
-        next.keep_earn_rules_of(&self.pets);
-        self.pets = next;
+        self.pets = self.pets.for_document(pets)?;
         Ok(())
     }
 

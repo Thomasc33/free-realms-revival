@@ -496,6 +496,13 @@ pub struct Inventory {
     state: InventoryState,
 }
 
+impl Inventory {
+    /// The same item catalogue with nobody's bag.
+    pub(crate) fn emptied(&self) -> Self {
+        Self { content: Arc::clone(&self.content), state: empty_state() }
+    }
+}
+
 /// Parsed content is shared by every session and Coin Store transaction that
 /// loads the same files: parsing the generated catalogue (~58k rows) per login
 /// or per purchase cost seconds and ~50 MiB each. The key includes each file's

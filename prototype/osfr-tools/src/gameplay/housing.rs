@@ -43,17 +43,20 @@ impl HousingSession {
         if !path.is_file() {
             return Ok(None);
         }
-        let content = HousingContent::load(&path).map_err(|e| invalid(format!("{e:?}")))?;
-        // The generated table (T518) when the content directory ships it; the historical captured
-        // rows stay the fallback for content packages without one.
-        let fixtures = directory.join("housing_fixtures.json");
-        let config = if fixtures.is_file() {
-            FixtureConfig::load(&fixtures).map_err(|e| invalid(format!("{e:?}")))?
-        } else {
-            FixtureConfig::capture_defaults()
-        };
-        let creative = crate::housing_service::creative::catalog_setting(directory)
-            .map_err(|e| invalid(format!("{e:?}")))?;
+        let (content, config, creative) = cloned(directory, "housing", || {
+            let content = HousingContent::load(&path).map_err(|e| invalid(format!("{e:?}")))?;
+            // The generated table (T518) when the content directory ships it; the historical captured
+            // rows stay the fallback for content packages without one.
+            let fixtures = directory.join("housing_fixtures.json");
+            let config = if fixtures.is_file() {
+                FixtureConfig::load(&fixtures).map_err(|e| invalid(format!("{e:?}")))?
+            } else {
+                FixtureConfig::capture_defaults()
+            };
+            let creative = crate::housing_service::creative::catalog_setting(directory)
+                .map_err(|e| invalid(format!("{e:?}")))?;
+            Ok((content, config, creative))
+        })?;
         let service = match saved {
             Some(state) => {
                 HousingService::from_state_with_content(config, content, state, inventory)

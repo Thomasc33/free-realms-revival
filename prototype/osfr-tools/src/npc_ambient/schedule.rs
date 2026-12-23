@@ -8,7 +8,7 @@ use super::*;
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Pair {
-    actors: [Participant; 2],
+    pub(super) actors: [Participant; 2],
     /// (index in actors, Global.Text id); consecutive turns can have the same speaker.
     turns: Vec<(usize, i32)>,
     interval_ms: u64,
@@ -19,8 +19,8 @@ pub(super) struct Pair {
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Participant {
-    guid: u64,
+pub(super) struct Participant {
+    pub(super) guid: u64,
     model_id: u32,
     animation_id: i32,
     #[serde(skip)]

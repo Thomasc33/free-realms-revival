@@ -27,7 +27,7 @@ pub struct SenderConfig {
     /// Sequence span, including selectively acknowledged holes. Must be <32768.
     pub window: usize,
     pub max_message: usize,
-    /// Retained encoded bytes across both unsent and in-flight packets.
+    /// Retained bytes: in-flight packets as encoded, unsent messages as if sent uncompressed.
     pub max_queued_bytes: usize,
     /// Wait before the first retries; it doubles while nothing is acknowledged.
     pub retry_ms: u64,
@@ -72,9 +72,12 @@ impl fmt::Display for SendError {
 
 impl std::error::Error for SendError {}
 
+/// An unsent message. Its packets are encoded when the window has room for them: a login queues
+/// hundreds, and compressing them all at once held up every other session.
 struct Queued {
-    sequence: u16,
-    wire: Vec<u8>,
+    message: Vec<u8>,
+    /// Message bytes already sent as fragments.
+    offset: usize,
 }
 
 struct Pending {
@@ -147,10 +150,8 @@ impl ReliableSender {
         })
     }
 
-    /// Queue a logical application message atomically. Sequencing and memory
-    /// counters change only after every fragment fits both the wire and queue
-    /// limits. Fragment boundaries can differ from legacy LibSOE's 512-byte
-    /// slices; their total-length prefix and ordered bytes remain equivalent.
+    /// Queue a logical application message whole or not at all; `poll` splits it.
+    /// Fragment boundaries can differ from legacy LibSOE's 512-byte slices; their total-length prefix and ordered bytes remain equivalent.
     pub fn queue_message(&mut self, message: &[u8]) -> Result<(), SendError> {
         if self.failed {
             return Err(SendError::SenderFailed);
@@ -161,66 +162,90 @@ impl ReliableSender {
         if message.len() > self.config.max_message || message.len() > u32::MAX as usize {
             return Err(SendError::MessageTooLarge);
         }
-        let available = self.config.max_queued_bytes - self.retained_bytes;
-        let mut frames = VecDeque::new();
-        let mut bytes = 0;
-        let mut sequence = self.next_sequence;
-        if message.len() <= self.data_capacity {
+        let charge = self.unsent_bytes(message.len());
+        if charge > self.config.max_queued_bytes.saturating_sub(self.retained_bytes) {
+            return Err(SendError::QueueFull);
+        }
+        self.retained_bytes += charge;
+        self.queued.push_back(Queued {
+            message: message.to_vec(),
+            offset: 0,
+        });
+        Ok(())
+    }
+
+    /// Packets `length` message bytes need if none has to shrink.
+    fn packets_for(&self, length: usize) -> usize {
+        length.div_ceil(self.data_capacity)
+    }
+
+    fn unsent_bytes(&self, length: usize) -> usize {
+        length + self.packets_for(length) * (self.config.datagram_limit - self.data_capacity)
+    }
+
+    /// Encode the next packet of the oldest unsent message.
+    fn next_packet(&mut self) -> Result<Option<(u16, Vec<u8>)>, SendError> {
+        let Some(queued) = self.queued.front() else {
+            return Ok(None);
+        };
+        let (message, offset) = (&queued.message, queued.offset);
+        let sequence = self.next_sequence;
+        let mut whole = None;
+        if offset == 0 && message.len() <= self.data_capacity {
             let mut payload = sequence.to_be_bytes().to_vec();
             payload.extend_from_slice(message);
             match self.codec.encode(RELIABLE_DATA, &payload) {
-                Ok(wire) if wire.len() <= self.config.datagram_limit => {
-                    if wire.len() > available {
-                        return Err(SendError::QueueFull);
-                    }
-                    bytes = wire.len();
-                    frames.push_back(Queued { sequence, wire });
-                    sequence = sequence.wrapping_add(1);
-                }
+                Ok(wire) if wire.len() <= self.config.datagram_limit => whole = Some(wire),
                 Ok(_) | Err(Error::PayloadTooLarge | Error::DatagramTooLarge) => {}
                 Err(error) => return Err(SendError::Codec(error)),
             }
         }
-        if frames.is_empty() {
-            let mut offset = 0;
-            while offset < message.len() {
-                let first = offset == 0;
-                let capacity = self.data_capacity - if first { 4 } else { 0 };
-                let mut take = capacity.min(message.len() - offset);
-                let wire = loop {
-                    if take == 0 {
-                        return Err(SendError::InvalidConfiguration);
-                    }
-                    let mut payload = sequence.to_be_bytes().to_vec();
-                    if first {
-                        payload.extend_from_slice(&(message.len() as u32).to_be_bytes());
-                    }
-                    payload.extend_from_slice(&message[offset..offset + take]);
-                    match self.codec.encode(RELIABLE_FRAGMENT, &payload) {
-                        Ok(wire) if wire.len() <= self.config.datagram_limit => break wire,
-                        Ok(wire) => {
-                            // Zlib can expand incompressible data. Shrink by at
-                            // least the observed excess, then verify again.
-                            take = take
-                                .saturating_sub((wire.len() - self.config.datagram_limit).max(1));
-                        }
-                        Err(Error::PayloadTooLarge | Error::DatagramTooLarge) => take /= 2,
-                        Err(error) => return Err(SendError::Codec(error)),
-                    }
-                };
-                if wire.len() > available - bytes {
-                    return Err(SendError::QueueFull);
+        let (wire, take) = match whole {
+            Some(wire) => (wire, message.len()),
+            None => self.fragment(message, offset, sequence)?,
+        };
+        let (length, sent) = (message.len(), offset + take);
+        self.retained_bytes -= self.unsent_bytes(length - offset);
+        self.retained_bytes += self.unsent_bytes(length - sent) + wire.len();
+        self.next_sequence = sequence.wrapping_add(1);
+        if sent == length {
+            self.queued.pop_front();
+        } else if let Some(queued) = self.queued.front_mut() {
+            queued.offset = sent;
+        }
+        Ok(Some((sequence, wire)))
+    }
+
+    /// The fragment at `offset` and how many message bytes it carries.
+    fn fragment(
+        &self,
+        message: &[u8],
+        offset: usize,
+        sequence: u16,
+    ) -> Result<(Vec<u8>, usize), SendError> {
+        let first = offset == 0;
+        let capacity = self.data_capacity - if first { 4 } else { 0 };
+        let mut take = capacity.min(message.len() - offset);
+        loop {
+            if take == 0 {
+                return Err(SendError::InvalidConfiguration);
+            }
+            let mut payload = sequence.to_be_bytes().to_vec();
+            if first {
+                payload.extend_from_slice(&(message.len() as u32).to_be_bytes());
+            }
+            payload.extend_from_slice(&message[offset..offset + take]);
+            match self.codec.encode(RELIABLE_FRAGMENT, &payload) {
+                Ok(wire) if wire.len() <= self.config.datagram_limit => return Ok((wire, take)),
+                Ok(wire) => {
+                    // Zlib can expand incompressible data. Shrink by at
+                    // least the observed excess, then verify again.
+                    take = take.saturating_sub((wire.len() - self.config.datagram_limit).max(1));
                 }
-                bytes += wire.len();
-                frames.push_back(Queued { sequence, wire });
-                sequence = sequence.wrapping_add(1);
-                offset += take;
+                Err(Error::PayloadTooLarge | Error::DatagramTooLarge) => take /= 2,
+                Err(error) => return Err(SendError::Codec(error)),
             }
         }
-        self.retained_bytes += bytes;
-        self.next_sequence = sequence;
-        self.queued.append(&mut frames);
-        Ok(())
     }
 
     /// Return due retries and newly available window packets. Polling does not
@@ -256,13 +281,14 @@ impl ReliableSender {
             }
         }
         while self.pending.len() < self.config.window {
-            let Some(packet) = self.queued.pop_front() else {
+            let next = self.next_packet().inspect_err(|_| self.failed = true)?;
+            let Some((sequence, wire)) = next else {
                 break;
             };
-            output.push(packet.wire.clone());
+            output.push(wire.clone());
             self.pending.push_back(Pending {
-                sequence: packet.sequence,
-                wire: Some(packet.wire),
+                sequence,
+                wire: Some(wire),
                 sent_at: now_ms,
                 retries: 0,
             });
@@ -316,7 +342,10 @@ impl ReliableSender {
 
     /// Includes unsent packets and sent packets still awaiting acknowledgement.
     pub fn pending_packets(&self) -> usize {
-        self.queued.len()
+        self.queued
+            .iter()
+            .map(|queued| self.packets_for(queued.message.len() - queued.offset))
+            .sum::<usize>()
             + self
                 .pending
                 .iter()

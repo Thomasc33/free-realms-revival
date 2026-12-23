@@ -201,7 +201,7 @@ pub type SmeltingOutcome = crate::recipe_book::CraftOutcome;
 pub struct Smelting {
     content: Arc<Content>,
     offers: Arc<BTreeMap<i32, OfferText>>,
-    recipes: HashMap<String, Recipe>,
+    recipes: Arc<HashMap<String, Recipe>>,
     state: SmeltingState,
     results_presented: bool,
     /// `minigame_rewards.json` from the content directory; empty without it (C4, C9).
@@ -212,6 +212,11 @@ pub struct Smelting {
 
 impl Smelting {
     pub fn load(directory: &Path, state: Option<SmeltingState>) -> io::Result<Self> {
+        crate::content_cache::cloned(directory, "smelting", || Self::load_content(directory))?
+            .restore(state.unwrap_or_default())
+    }
+
+    fn load_content(directory: &Path) -> io::Result<Self> {
         let path = directory.join("smelting.json");
         if fs::metadata(&path)?.len() > MAX_CONTENT {
             return Err(invalid("smelting content too large"));
@@ -226,31 +231,35 @@ impl Smelting {
         let content: Content = serde_json::from_slice(&bytes).map_err(invalid)?;
         let recipes = load_recipes(directory)?;
         validate_content(&content, &recipes)?;
-        let state = state.unwrap_or_default();
+        Ok(Self {
+            content: Arc::new(content),
+            offers: Arc::new(crate::activity_portal::offer_texts(directory)?),
+            recipes: Arc::new(recipes),
+            state: SmeltingState::default(),
+            results_presented: false,
+            rewards: Arc::new(crate::minigame::MinigameRewards::load(directory)?),
+            wearer: 0,
+        })
+    }
+
+    /// This content with one character's save, checked against it.
+    fn restore(mut self, state: SmeltingState) -> io::Result<Self> {
         Self::validate_state(&state)?;
         if state
             .active_recipe_key
             .as_ref()
-            .is_some_and(|key| !recipes.contains_key(key))
+            .is_some_and(|key| !self.recipes.contains_key(key))
         {
             return Err(invalid("saved smelting recipe is unavailable"));
         }
-        let service = Self {
-            content: Arc::new(content),
-            offers: Arc::new(crate::activity_portal::offer_texts(directory)?),
-            recipes,
-            state,
-            results_presented: false,
-            rewards: Arc::new(crate::minigame::MinigameRewards::load(directory)?),
-            wearer: 0,
-        };
-        if let Some(run) = &service.state.active {
+        self.state = state;
+        if let Some(run) = &self.state.active {
             // Old terminal runs may have no mold report. They can only close, not pay again.
             if run.phase == SmeltingPhase::Playing || run.mold_score.is_some() {
-                service.validate_mold(run, (run.phase == SmeltingPhase::Won).then_some(run.score))?;
+                self.validate_mold(run, (run.phase == SmeltingPhase::Won).then_some(run.score))?;
             }
         }
-        Ok(service)
+        Ok(self)
     }
     pub fn state(&self) -> &SmeltingState {
         &self.state

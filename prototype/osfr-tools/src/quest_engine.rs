@@ -1314,15 +1314,15 @@ pub struct QuestEngine {
     character_id: u64,
     eligibility: CharacterEligibility,
     definitions: Arc<BTreeMap<u32, QuestDefinition>>,
-    split_locale_fields: BTreeMap<u32, QuestLocaleFields>,
+    split_locale_fields: Arc<BTreeMap<u32, QuestLocaleFields>>,
     /// (quest id, objective id) -> what the NPC says when that talk step is done.
-    step_dialogue: BTreeMap<(u32, u32), u32>,
+    step_dialogue: Arc<BTreeMap<(u32, u32), u32>>,
     /// T543: (quest id, objective id) -> the talk step's conversation and whether it
     /// completes when the lines end. One entry per step, so the two facts cannot drift.
-    conversations: BTreeMap<(u32, u32), StepConversation>,
+    conversations: Arc<BTreeMap<(u32, u32), StepConversation>>,
     /// (quest id, objective id) -> goal line locale id (content `text_string_id`).
-    objective_text: BTreeMap<(u32, u32), u32>,
-    job_profile_ids: BTreeMap<String, i32>,
+    objective_text: Arc<BTreeMap<(u32, u32), u32>>,
+    job_profile_ids: Arc<BTreeMap<String, i32>>,
     state: QuestState,
     options: EngineOptions,
     /// Quest offered by the developer `realm offer` command; its accept skips
@@ -1330,23 +1330,23 @@ pub struct QuestEngine {
     /// current `pending_offer` only: a successful accept, a decline or a later
     /// ordinary offer clears it, so it can never bypass a later offer's gates.
     dev_offer: Option<u32>,
-    disabled: BTreeSet<u32>,
+    disabled: Arc<BTreeSet<u32>>,
     /// T418: `live_event` quests and whether an admin has them open
     /// (`gameplay/live_events.rs`). A closed one is neither offered nor
     /// accepted, but it is not `disabled`: saves, progress and turn-ins keep it.
     live_events: BTreeMap<u32, bool>,
     /// T465: split content `excludes_quest_ids`, validated symmetric at load.
-    exclusions: BTreeMap<u32, Vec<u32>>,
+    exclusions: Arc<BTreeMap<u32, Vec<u32>>>,
     /// Quests that need any one of a list completed (`Quest::prerequisite_any_quest_ids`).
-    any_prerequisites: BTreeMap<u32, Vec<u32>>,
-    location_quests: BTreeMap<u32, BTreeSet<u32>>,
-    poi_locations: BTreeMap<u32, (u32, [f32; 3], f32)>,
+    any_prerequisites: Arc<BTreeMap<u32, Vec<u32>>>,
+    location_quests: Arc<BTreeMap<u32, BTreeSet<u32>>>,
+    poi_locations: Arc<BTreeMap<u32, (u32, [f32; 3], f32)>>,
     /// T499: moves whenever anything `quest_markers::marker_for` reads changes (a method's
     /// `changed` outcome, a new eligibility, a live event opening or closing). Not saved; it
     /// restarts at 0 on load, and a live rebind continues from the old engine's value.
     revision: u64,
     /// T499: every NPC that gives, takes in or is a talk target of any quest. Built once.
-    quest_npcs: BTreeSet<u64>,
+    quest_npcs: Arc<BTreeSet<u64>>,
     /// Repeats, calendar event keys and completion counts (`quest_repeat.rs`).
     rules: Box<repeat::Rules>,
 }
@@ -1365,6 +1365,9 @@ fn put_end_screen_ids(bytes: &mut Vec<u8>, quest_id: i32, actor_id: u64, end_tex
     bytes.extend([0; 4]);
 }
 
+/// Stands in for the player in the shared catalogue; `for_character` replaces it.
+const NO_CHARACTER: u64 = 1;
+
 impl QuestEngine {
     /// Build the regional quest catalogue from the split authored data. The
     /// files provide definitions and NPC bindings; eligibility defaults and
@@ -1375,6 +1378,11 @@ impl QuestEngine {
         eligibility: CharacterEligibility,
         state: Option<QuestState>,
     ) -> io::Result<Self> {
+        Self::split_content(directory)?.for_character(character_id, eligibility, state)
+    }
+
+    /// The parsed split catalogue with no character's progress, which logins share.
+    pub(crate) fn split_content(directory: &Path) -> io::Result<Self> {
         let quest_dir = directory.join("quests");
         let npc_dir = directory.join("npcs");
         if !quest_dir.is_dir() || !npc_dir.is_dir() {
@@ -1595,7 +1603,7 @@ impl QuestEngine {
         }
         let mut definitions = quests
             .iter()
-            .map(|quest| definition_from_content(quest, character_id, &job_profile_ids))
+            .map(|quest| definition_from_content(quest, NO_CHARACTER, &job_profile_ids))
             .collect::<io::Result<Vec<_>>>()?;
         for definition in &mut definitions {
             if let Some(extras) = runtime_goals.remove(&definition.id) {
@@ -1632,8 +1640,8 @@ impl QuestEngine {
             .collect();
         let conversations = conversation_steps(&quests);
         let mut engine =
-            Self::new_with_disabled(character_id, definitions, eligibility, state, disabled)?;
-        engine.poi_locations = poi_locations;
+            Self::new_with_disabled(NO_CHARACTER, definitions, Default::default(), None, disabled)?;
+        engine.poi_locations = Arc::new(poi_locations);
         // An admin event (T418) and a calendar event start closed; the session opens them.
         engine.live_events = quests
             .iter()
@@ -1641,7 +1649,36 @@ impl QuestEngine {
             .map(|quest| (quest.id, false))
             .collect();
         engine.set_rules(&quests)?;
-        engine.exclusions = exclusions;
+        engine.exclusions = Arc::new(exclusions);
+        let any_prerequisites: BTreeMap<u32, Vec<u32>> = quests
+            .iter()
+            .filter(|quest| !quest.prerequisite_any_quest_ids.is_empty())
+            .map(|quest| (quest.id, quest.prerequisite_any_quest_ids.clone()))
+            .collect();
+        for (id, any) in &any_prerequisites {
+            if any.iter().any(|other| other == id || !quest_ids.contains(other)) {
+                return Err(invalid("quest any-of prerequisite names itself or an unknown quest"));
+            }
+        }
+        engine.any_prerequisites = Arc::new(any_prerequisites);
+        engine.index_location_quests();
+        engine.job_profile_ids = Arc::new(job_profile_ids);
+        engine.split_locale_fields = Arc::new(split_locale_fields);
+        engine.step_dialogue = Arc::new(step_dialogue);
+        engine.conversations = Arc::new(conversations);
+        engine.objective_text = Arc::new(objective_text);
+        Ok(engine)
+    }
+
+    /// This catalogue for one character, with its saved progress checked against it.
+    pub(crate) fn for_character(
+        &self,
+        character_id: u64,
+        eligibility: CharacterEligibility,
+        state: Option<QuestState>,
+    ) -> io::Result<Self> {
+        let state = checked_state(state, character_id, &self.definitions, &self.disabled)?;
+        let mut engine = Self { character_id, eligibility, state, ..self.clone() };
         // Older journals could carry two alternate introductions to Petra.
         // Keep paid history, otherwise the open reward or one active referral.
         if engine.exclusions.contains_key(&3_030_009) {
@@ -1666,17 +1703,6 @@ impl QuestEngine {
                 if state.selected_quest_id == Some(id) { state.selected_quest_id = None; }
             }
         }
-        engine.any_prerequisites = quests
-            .iter()
-            .filter(|quest| !quest.prerequisite_any_quest_ids.is_empty())
-            .map(|quest| (quest.id, quest.prerequisite_any_quest_ids.clone()))
-            .collect();
-        for (id, any) in &engine.any_prerequisites {
-            if any.iter().any(|other| other == id || !quest_ids.contains(other)) {
-                return Err(invalid("quest any-of prerequisite names itself or an unknown quest"));
-            }
-        }
-        engine.index_location_quests();
         if let Some(id) = engine
             .state
             .pending_offer
@@ -1684,11 +1710,6 @@ impl QuestEngine {
         {
             engine.decline(id);
         }
-        engine.job_profile_ids = job_profile_ids;
-        engine.split_locale_fields = split_locale_fields;
-        engine.step_dialogue = step_dialogue;
-        engine.conversations = conversations;
-        engine.objective_text = objective_text;
         Ok(engine)
     }
 
@@ -1710,7 +1731,7 @@ impl QuestEngine {
             .collect::<io::Result<Vec<_>>>()?;
         let conversations = conversation_steps(&content.quests);
         let mut engine = Self::new(character_id, definitions, eligibility, state)?;
-        engine.conversations = conversations;
+        engine.conversations = Arc::new(conversations);
         engine.set_rules(&content.quests)?;
         Ok(engine)
     }
@@ -1835,32 +1856,7 @@ impl QuestEngine {
                 }
             }
         }
-        let mut state = state.unwrap_or_else(|| QuestState {
-            version: 1,
-            character_id,
-            quests: BTreeMap::new(),
-            pending_offer: None,
-            pending_turnin: None,
-            pending_turnin_actor: None,
-            selected_quest_id: None,
-            auto_switch_selected: false,
-            repeats: Repeats::default(),
-            rescues: Vec::new(),
-            provisioned: BTreeSet::new(),
-            treats: None,
-        });
-        if state.version != 1
-            || state.character_id != character_id
-            || state.quests.len() > MAX_QUESTS
-            || state.repeats.len() > MAX_QUESTS
-            || state.provisioned.len() > MAX_QUESTS
-        {
-            return Err(invalid("saved quest identity, version or count is invalid"));
-        }
-        repair_counters(&mut state, &indexed, &disabled);
-        state.rescues.retain(|(id, _)| state.quests.get(id).is_some_and(|p| p.status == QuestStatus::Active));
-        validate_state(&state, character_id, &indexed, &disabled)?;
-        state.restore_treats()?;
+        let state = checked_state(state, character_id, &indexed, &disabled)?;
         let quest_npcs = indexed
             .values()
             .flat_map(|definition| {
@@ -1875,20 +1871,20 @@ impl QuestEngine {
             character_id,
             eligibility,
             definitions: Arc::new(indexed),
-            split_locale_fields: BTreeMap::new(),
-            step_dialogue: BTreeMap::new(),
-            conversations: BTreeMap::new(),
-            objective_text: BTreeMap::new(),
-            job_profile_ids: BTreeMap::new(),
+            split_locale_fields: Arc::default(),
+            step_dialogue: Arc::default(),
+            conversations: Arc::default(),
+            objective_text: Arc::default(),
+            job_profile_ids: Arc::default(),
             dev_offer: None,
-            disabled,
+            disabled: Arc::new(disabled),
             live_events: BTreeMap::new(),
-            exclusions: BTreeMap::new(),
-            any_prerequisites: BTreeMap::new(),
-            location_quests: BTreeMap::new(),
-            poi_locations: BTreeMap::new(),
+            exclusions: Arc::default(),
+            any_prerequisites: Arc::default(),
+            location_quests: Arc::default(),
+            poi_locations: Arc::default(),
             revision: 0,
-            quest_npcs,
+            quest_npcs: Arc::new(quest_npcs),
             state,
             options: EngineOptions {
                 opening_order: None,
@@ -1900,7 +1896,7 @@ impl QuestEngine {
     }
 
     fn index_location_quests(&mut self) {
-        self.location_quests.clear();
+        let mut location_quests = BTreeMap::<u32, BTreeSet<u32>>::new();
         for definition in self.definitions.values() {
             for objective in &definition.objectives {
                 let zone = match &objective.kind {
@@ -1912,13 +1908,14 @@ impl QuestEngine {
                     _ => None,
                 };
                 if let Some(zone) = zone {
-                    self.location_quests
+                    location_quests
                         .entry(zone)
                         .or_default()
                         .insert(definition.id);
                 }
             }
         }
+        self.location_quests = Arc::new(location_quests);
     }
 
     pub fn state(&self) -> &QuestState {
@@ -1974,6 +1971,10 @@ impl QuestEngine {
     /// mutate the shared definition: its name is also the journal title.
     fn run_reward<'a>(&self, quest: &'a QuestDefinition) -> std::borrow::Cow<'a, RewardGrant> {
         let mut reward = std::borrow::Cow::Borrowed(&quest.reward);
+        // Characters share the definitions, so none names its player.
+        if reward.display.player_guid != self.character_id {
+            reward.to_mut().display.player_guid = self.character_id;
+        }
         if quest.id == 3_958_631 {
             // (R) The three reported Sunstone samples, not confirmed Harley odds.
             // Retries and reconnects keep the same draw until the grant commits.
@@ -3226,6 +3227,43 @@ fn conversation_steps(quests: &[crate::content::Quest]) -> BTreeMap<(u32, u32), 
         }
     }
     conversations
+}
+
+/// A save checked against (and repaired for) these definitions, or a new character's.
+fn checked_state(
+    state: Option<QuestState>,
+    character_id: u64,
+    definitions: &BTreeMap<u32, QuestDefinition>,
+    disabled: &BTreeSet<u32>,
+) -> io::Result<QuestState> {
+    let mut state = state.unwrap_or_else(|| QuestState {
+        version: 1,
+        character_id,
+        quests: BTreeMap::new(),
+        pending_offer: None,
+        pending_turnin: None,
+        pending_turnin_actor: None,
+        selected_quest_id: None,
+        auto_switch_selected: false,
+        repeats: Repeats::default(),
+        rescues: Vec::new(),
+        provisioned: BTreeSet::new(),
+        treats: None,
+    });
+    if character_id == 0
+        || state.version != 1
+        || state.character_id != character_id
+        || state.quests.len() > MAX_QUESTS
+        || state.repeats.len() > MAX_QUESTS
+        || state.provisioned.len() > MAX_QUESTS
+    {
+        return Err(invalid("saved quest identity, version or count is invalid"));
+    }
+    repair_counters(&mut state, definitions, disabled);
+    state.rescues.retain(|(id, _)| state.quests.get(id).is_some_and(|p| p.status == QuestStatus::Active));
+    validate_state(&state, character_id, definitions, disabled)?;
+    state.restore_treats()?;
+    Ok(state)
 }
 
 fn definition_from_content(
