@@ -175,7 +175,7 @@ pub type CookingOutcome = crate::recipe_book::CraftOutcome;
 pub struct Cooking {
     content: Arc<Content>,
     offers: Arc<BTreeMap<i32, OfferText>>,
-    recipes: HashMap<String, Recipe>,
+    recipes: Arc<HashMap<String, Recipe>>,
     state: CookingState,
     // Native results are connection-local; persisted recipe progress is unchanged.
     results_presented: bool,
@@ -187,6 +187,11 @@ pub struct Cooking {
 
 impl Cooking {
     pub fn load(directory: &Path, state: Option<CookingState>) -> io::Result<Self> {
+        crate::content_cache::cloned(directory, "cooking", || Self::load_content(directory))?
+            .restore(state.unwrap_or_default())
+    }
+
+    fn load_content(directory: &Path) -> io::Result<Self> {
         let path = directory.join("cooking.json");
         if fs::metadata(&path)?.len() > MAX_CONTENT {
             return Err(invalid("cooking content too large"));
@@ -201,24 +206,29 @@ impl Cooking {
         let content: Content = serde_json::from_slice(&bytes).map_err(invalid)?;
         let recipes = load_recipes(directory)?;
         validate_content(&content, &recipes)?;
-        let state = state.unwrap_or_default();
-        Self::validate_state(&state)?;
-        if state
-            .active_recipe_key
-            .as_ref()
-            .is_some_and(|key| !recipes.contains_key(key))
-        {
-            return Err(invalid("saved cooking recipe is unavailable"));
-        }
         Ok(Self {
             content: Arc::new(content),
             offers: Arc::new(crate::activity_portal::offer_texts(directory)?),
-            recipes,
-            state,
+            recipes: Arc::new(recipes),
+            state: CookingState::default(),
             results_presented: false,
             rewards: Arc::new(crate::minigame::MinigameRewards::load(directory)?),
             wearer: 0,
         })
+    }
+
+    /// This content with one character's save, checked against it.
+    fn restore(mut self, state: CookingState) -> io::Result<Self> {
+        Self::validate_state(&state)?;
+        if state
+            .active_recipe_key
+            .as_ref()
+            .is_some_and(|key| !self.recipes.contains_key(key))
+        {
+            return Err(invalid("saved cooking recipe is unavailable"));
+        }
+        self.state = state;
+        Ok(self)
     }
     pub fn state(&self) -> &CookingState {
         &self.state

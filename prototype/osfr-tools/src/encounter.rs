@@ -62,6 +62,7 @@ pub use self::card::MAX_PRIZE_QUANTITY;
 use self::card::{Prize, details_packet, prize_bundle, wheel_rows};
 use self::field_marker::MarkerSetting;
 use self::shared::FieldSim;
+pub use self::load::EncounterTemplate;
 pub use self::shared::{SharedFieldAction, SharedFieldState};
 use self::skills::{SkillBuff, SkillDot, SkillEffects};
 pub use self::wire::{animation, zone_begin_packet};
@@ -643,7 +644,7 @@ pub struct EncounterEngine {
     // encounter until the player closes it; the client's 39/7 is only an ack.
     results_presented: bool,
     // (R) Metadata only after World takes ownership. No local HP copy remains.
-    shared_fields: Option<BTreeSet<u64>>,
+    shared_fields: Option<Arc<BTreeSet<u64>>>,
     shared_sender: Option<u64>,
     // Combat rules are on while a field enemy is engaged.
     field_combat: bool,
@@ -653,7 +654,8 @@ pub struct EncounterEngine {
     knocked_out_at: Option<u64>,
     /// Coins a paid revive costs (`field_enemies.json` `paid_revive`).
     paid_revive_cost: u32,
-    battles: Vec<FieldBattle>,
+    // Shared, as `behaviour_of`: every staged message and tick clones the engine.
+    battles: Arc<Vec<FieldBattle>>,
     skirmishes: Option<Arc<skirmish::Policy>>,
     /// Start screen shown for (battle id, instance id); Go (41/108) starts it.
     /// Session-local: cleared by a successful `begin`, by a close/leave
@@ -664,7 +666,7 @@ pub struct EncounterEngine {
     terrain: Option<Arc<Terrain>>,
     // Named behaviour presets and every enemy's resolved behaviour by GUID
     // (rebuilt whenever content or presets load; shared, as the engine is cloned every tick).
-    behaviour_presets: BTreeMap<String, Behaviour>,
+    behaviour_presets: Arc<BTreeMap<String, Behaviour>>,
     behaviour_of: Arc<BTreeMap<u64, Behaviour>>,
     // Combat power-ups (session only, never saved: a pickup lasts seconds and
     // the held kind is not a bag item, so it cannot be traded or duplicated).

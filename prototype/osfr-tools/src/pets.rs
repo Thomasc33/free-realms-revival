@@ -604,8 +604,14 @@ enum SourceTag {
 }
 
 impl PetContent {
+    /// The embedded table, parsed once: every login and shop asks for it.
     pub fn bundled() -> io::Result<Self> {
-        Self::from_json(PET_CONTENT.as_bytes())
+        static PARSED: std::sync::OnceLock<PetContent> = std::sync::OnceLock::new();
+        if let Some(content) = PARSED.get() {
+            return Ok(content.clone());
+        }
+        let content = Self::from_json(PET_CONTENT.as_bytes())?;
+        Ok(PARSED.get_or_init(|| content).clone())
     }
 
     pub fn from_json(bytes: &[u8]) -> io::Result<Self> {
@@ -1577,14 +1583,30 @@ impl PetService {
         })
     }
 
+    /// This content and earn table with another character's saved roster and a session of its own.
+    pub fn for_document(&self, pets: Option<serde_json::Value>) -> io::Result<Self> {
+        let roster = document_roster(pets)?;
+        validate_roster(&self.content, &roster)?;
+        let mut next = Self {
+            earn: Box::new(earn::EarnSession::new(self.earn.adoption_items())),
+            content: Arc::clone(&self.content),
+            roster,
+            active: None,
+            trial: None,
+            ui_mode: 0,
+            remembered: None,
+            idle_seed: IDLE_SEED,
+            treasure: treasure::State::new(),
+            happy: None,
+        };
+        next.keep_earn_rules_of(self);
+        Ok(next)
+    }
+
     /// S17: rebuild from the character document's `pets` value (`game_store::Snapshot::pets`).
     /// The roster is validated against the content before any session uses it.
     pub fn from_document(content: PetContent, pets: Option<serde_json::Value>) -> io::Result<Self> {
-        let roster = pets
-            .map(serde_json::from_value)
-            .transpose()
-            .map_err(|_| invalid("unreadable pet roster snapshot"))?;
-        Self::from_saved(content, roster)
+        Self::from_saved(content, Some(document_roster(pets)?))
     }
 
     /// The persisted roster without the session-only active actor.
@@ -3509,6 +3531,14 @@ fn insert_pet(
         updated_at: now,
     });
     Ok(id)
+}
+
+fn document_roster(pets: Option<serde_json::Value>) -> io::Result<PetRoster> {
+    let roster = pets
+        .map(serde_json::from_value)
+        .transpose()
+        .map_err(|_| invalid("unreadable pet roster snapshot"))?;
+    Ok(roster.unwrap_or_default())
 }
 
 fn validate_roster(content: &PetContent, roster: &PetRoster) -> io::Result<()> {

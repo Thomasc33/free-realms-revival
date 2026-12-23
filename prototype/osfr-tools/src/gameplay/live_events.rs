@@ -344,7 +344,8 @@ impl Gameplay {
         let clock = self.event_watch.clock;
         // The season table the NPC view reads (`Gameplay::load`), so both follow one calendar.
         let content = crate::content::npc_content(&self.content_dir);
-        let seasons = match ClientAreas::load(&content) {
+        let areas = cloned(&self.content_dir, "client_areas", || ClientAreas::load(&content));
+        let seasons = match areas {
             Ok(areas) => Some(areas.watching(&self.live_dir())),
             Err(error) => {
                 npc_event(serde_json::json!({

@@ -10,6 +10,7 @@ use crate::{
     encounter::{EncounterEngine, EncounterOutcome, EncounterState, ZoneTransition},
     forging::{Forging, ForgingState},
     game_rules::GameRuleSet,
+    content_cache::{self, cloned},
     harvest_nodes::{Gather, apply_node_changes},
     harvesting,
     identity::CharacterIdentity,
@@ -60,6 +61,7 @@ mod developer_chat;
 mod collection_pickup;
 mod content_presence;
 mod content_reload;
+mod shared_content;
 mod crafting;
 mod daily_wheel;
 mod dance_off;
@@ -697,6 +699,10 @@ impl Gameplay {
     }
 
     pub fn load(directory: &Path, state: Option<GameplayState>) -> io::Result<Self> {
+        let _pass = content_cache::pass(directory);
+        let bundled_npc_content = crate::content::bundled_content();
+        let npc_content = crate::content::npc_content(directory);
+        let npc_content = npc_content.as_path();
         let mut presence = content_presence::Presence::default();
         let mut dormant = content_presence::Dormant::default();
         let saved_upgrades = state
@@ -704,7 +710,7 @@ impl Gameplay {
             .map(|s| s.upgraded_rides.clone())
             .unwrap_or_default();
         let earned_cards = state.as_ref().map(|s| s.earned_cards.clone()).unwrap_or_default();
-        let mut warp = Box::new(travel::registry(directory)?);
+        let mut warp = Box::new(cloned(directory, "travel", || travel::registry(directory))?);
         let saved_derby = state.as_ref().and_then(|s| s.derby.clone());
         let saved_hunt = state.as_ref().and_then(|s| s.artifact_hunt.clone());
         let saved_chess = state.as_ref().and_then(|s| s.chess);
@@ -721,8 +727,9 @@ impl Gameplay {
         let progression_extras = crate::progression_extras::ProgressionExtras::load(
             state.as_ref().and_then(|s| s.progression_extras.clone()),
         )?;
-        let achievement_bindings =
-            Arc::new(crate::progression_extras::AchievementBindings::load(directory)?);
+        let achievement_bindings = cloned(directory, "achievements", || {
+            crate::progression_extras::AchievementBindings::load(directory).map(Arc::new)
+        })?;
         let (
             inventory,
             quests,
@@ -790,20 +797,24 @@ impl Gameplay {
             dormant.profiles = profiles;
             None
         };
-        let (mut opening, encounter, world, journal, mut abilities) =
-            if presence.has(directory, "opening", content_presence::OPENING) {
-                (
-                    Some(OpeningEngine::load(directory, opening)?),
-                    Some(EncounterEngine::load(directory, encounter)?),
-                    Some(OpeningWorld::load(directory)?),
-                    Some(OpeningJournal::load(directory)?),
-                    Some(OpeningAbilities::load(directory)?),
-                )
-            } else {
-                dormant.opening = opening;
-                dormant.encounter = encounter;
-                (None, None, None, None, None)
-            };
+        let campaign = if presence.has(directory, "opening", content_presence::OPENING) {
+            Some(shared_content::campaign(directory, npc_content)?)
+        } else {
+            None
+        };
+        let (mut opening, encounter, world, journal, abilities) = if let Some(shared) = &campaign {
+            (
+                Some(shared.opening.restore(opening)?),
+                Some(shared.encounter.restore(encounter)?),
+                Some(shared.world.clone()),
+                Some(shared.journal.clone()),
+                Some(shared.abilities.clone()),
+            )
+        } else {
+            dormant.opening = opening;
+            dormant.encounter = encounter;
+            (None, None, None, None, None)
+        };
         let smelting =
             if presence.minigame(directory, "smelting", "smelting.json", opening.is_some()) {
                 Some(Smelting::load(directory, smelting)?)
@@ -821,79 +832,10 @@ impl Gameplay {
             "forging-campaign.json",
             opening.is_some(),
         ) {
-            if std::fs::metadata(&enabled)?.len() > 4096 {
-                return Err(invalid("forging campaign marker too large"));
-            }
-            let bytes = std::fs::read(enabled)?;
-            if bytes.len() > 4096 {
-                return Err(invalid("forging campaign marker too large"));
-            }
-            let marker: serde_json::Value = serde_json::from_slice(&bytes).map_err(invalid)?;
-            if marker["schema_version"] != 1
-                || marker["opening_sha256"].as_str()
-                    != opening.as_ref().map(|o| o.state().content_sha256.as_str())
-            {
-                return Err(invalid(
-                    "forging campaign marker does not match opening content",
-                ));
-            }
-            let bindings: Vec<DisappearBinding> = serde_json::from_value(
-                marker
-                    .get("disappear_after_interaction")
-                    .cloned()
-                    .unwrap_or_else(|| serde_json::json!([])),
-            )
-            .map_err(invalid)?;
-            if bindings.len() > 16 {
-                return Err(invalid("too many disappearing actor bindings"));
-            }
-            let engine = opening.as_ref().ok_or_else(|| unloaded("opening"))?;
-            let journal = engine.journal_entries();
-            let mut proof = Vec::new();
-            std::fs::File::open(directory.join("opening.json"))?
-                .take(524_289)
-                .read_to_end(&mut proof)?;
-            if proof.len() > 524_288
-                || format!("{:x}", Sha256::digest(&proof)) != engine.state().content_sha256
-            {
-                return Err(invalid(
-                    "opening content changed while loading visibility bindings",
-                ));
-            }
-            let proof: serde_json::Value = serde_json::from_slice(&proof).map_err(invalid)?;
-            let mut seen = BTreeSet::new();
-            for binding in bindings {
-                if !seen.insert(binding.actor_guid) || !engine.actors().iter().any(|a|
-                    a.guid == binding.actor_guid && a.kind == "resource"
-                    && matches!(a.action, Some(crate::opening::OpeningTrigger::Interact {actor_guid}) if actor_guid == a.guid)) {
-                    return Err(invalid("invalid disappearing resource binding"));
-                }
-                let entry = journal
-                    .iter()
-                    .find(|e| e.quest_id == binding.stage_id)
-                    .ok_or_else(|| invalid("disappearing actor stage missing"))?;
-                if !entry.objectives.iter().any(|g| g.id == binding.objective_id) {
-                    return Err(invalid("disappearing actor objective missing"));
-                }
-                let matched = proof["stages"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .find(|s| s["id"].as_u64() == Some(u64::from(binding.stage_id)))
-                    .and_then(|s| s["objectives"].as_array())
-                    .into_iter()
-                    .flatten()
-                    .find(|g| g["id"].as_u64() == Some(u64::from(binding.objective_id)))
-                    .is_some_and(|g| {
-                        g["trigger"]["kind"] == "interact"
-                            && g["trigger"]["actor_guid"].as_u64() == Some(binding.actor_guid)
-                    });
-                if !matched {
-                    return Err(invalid(
-                        "disappearing actor does not match interaction objective",
-                    ));
-                }
-            }
+            let campaign = campaign.as_ref().ok_or_else(|| unloaded("opening"))?;
+            let seen = cloned(directory, "forging_campaign", || {
+                shared_content::disappearing_actors(&enabled, directory, &campaign.opening)
+            })?;
             (Some(Forging::load(directory, forging)?), seen)
         } else {
             dormant.forging = forging;
@@ -937,13 +879,15 @@ impl Gameplay {
         // without the opening campaign skips it and keeps a saved run in the save (T852).
         let mining =
             if presence.minigame(directory, "mining", mining::CONTENT_FILE, opening.is_some()) {
-                let engine = Type8Engine::load(
-                    directory,
-                    mining::CONTENT_FILE,
-                    mining::MINING_GAME_ID,
-                    mining::FIRST_MINING_INSTANCE,
-                    mining,
-                )?;
+                let engine = cloned(directory, mining::CONTENT_FILE, || {
+                    Type8Engine::load_content(
+                        directory,
+                        mining::CONTENT_FILE,
+                        mining::MINING_GAME_ID,
+                        mining::FIRST_MINING_INSTANCE,
+                    )
+                })?;
+                let engine = engine.restore(mining)?;
                 if engine.profile_id() != mining::MINER_PROFILE_ID {
                     return Err(invalid("mining content does not bind the Miner job"));
                 }
@@ -958,7 +902,9 @@ impl Gameplay {
         if let Some(saved) = &saved_derby {
             derby_session::restore_saved_derby_job(saved, &mut profiles);
         }
-        let recipe_catalog = crate::recipes::RecipeCatalog::load_runtime(directory)?;
+        let recipe_catalog = cloned(directory, "recipes", || {
+            crate::recipes::RecipeCatalog::load_runtime(directory).map(Arc::new)
+        })?;
         recipe_catalog.restore_pattern_ids(&mut learned_recipes);
         // (R) The opening campaign historically has no recovered recipe-learn
         // packet sequence. Seed its two supplied starter patterns, the client
@@ -967,33 +913,25 @@ impl Gameplay {
         if opening.is_some() {
             learned_recipes.extend([11, 70, 4, 2002]);
         }
-        let bundled_npc_content = crate::content::bundled_content();
-        let npc_content = crate::content::npc_content(directory);
-        let npc_content = npc_content.as_path();
-        let boomboxes = Arc::new(crate::boombox::Catalogue::load(npc_content)?);
+        let boomboxes = cloned(directory, "boomboxes", || {
+            crate::boombox::Catalogue::load(npc_content).map(Arc::new)
+        })?;
         let item_bar = crate::item_bar::ItemBar::load(npc_content, boomboxes, saved_item_bar)?;
         // W162: the ride catalogue ships with the bundled content; a set without it has no rides.
         let mounts = if npc_content.join("mounts.json").is_file() {
             let path = npc_content.join("mounts.json");
-            Some(
-                crate::mounts::MountService::load(&path, &inventory)?.with_upgraded(saved_upgrades),
-            )
+            let service = cloned(directory, "mounts", || {
+                crate::mounts::MountService::load(&path, &inventory)
+            })?;
+            Some(service.with_upgraded(saved_upgrades))
         } else {
             None
         };
-        let mut npc_visibility = if npc_content.join("npc_spawns_extra.json").is_file()
-            && npc_content.join("npcs").is_dir()
-        {
-            Some(crate::world::NpcVisibility::load_in_season(npc_content)?)
-        } else {
-            None
-        };
-        // The private escort owns both the home and the valley representation.
-        if let Some(view) = &mut npc_visibility {
-            view.exclude_actor_guids([harley::HARLEY]);
-        }
-        let opening_twins = (opening.as_mut().zip(npc_visibility.as_ref()))
-            .map_or_else(BTreeSet::new, |(o, v)| crate::opening_world::share_world_npcs(o, v));
+        let population = shared_content::population(directory, npc_content, campaign.as_deref())?;
+        let mut npc_visibility = population.visibility.clone();
+        let opening_twins = opening.as_mut().map_or_else(BTreeSet::new, |opening| {
+            crate::opening_world::share_twins(opening, &population.twins)
+        });
         // Only the local copper prop is tutorial scenery (-zp-94_-ImE 02:24,
         // A_LhgXB7bS4 13:12). The Chef plants are wild even in a campaign
         // package that does not include the regional spawn tables.
@@ -1007,61 +945,18 @@ impl Gameplay {
             }
         }
         let collections =
-            collection_pickup::load(npc_content, &progression_extras, &mut npc_visibility, |id| {
+            collection_pickup::load(directory, npc_content, &progression_extras, &mut npc_visibility, |id| {
                 inventory.has_definition(id)
             })?;
-        // Overworld enemies replace their passive Legacy copies (same GUIDs).
-        let mut encounter = encounter;
-        if let Some(engine) = encounter.as_mut() {
-            let behaviours = npc_content.join("behaviours.json");
-            if npc_content != directory && behaviours.is_file() {
-                engine.load_behaviours(&behaviours)?;
-            }
-            let path = npc_content.join("field_enemies.json");
-            if path.is_file() {
-                engine.load_field_enemies(&path)?;
-                engine.load_field_camps(npc_content)?;
-                if let Some(visibility) = npc_visibility.as_mut() {
-                    visibility.exclude_actor_guids(engine.field_guids());
-                }
-            }
-            // W158: combat power-up drop tables (slice 1 data, slice 2 drops).
-            let power_ups = npc_content.join("power_ups.json");
-            if power_ups.is_file() {
-                engine.load_power_ups(&power_ups)?;
-            }
-            let job_abilities = npc_content.join("job_abilities.json");
-            if job_abilities.is_file() {
-                if let Some(abilities) = abilities.as_mut() {
-                    abilities.load_job_abilities(&job_abilities)?;
-                }
-            }
-            let battles = npc_content.join("field_battles.json");
-            if battles.is_file() {
-                engine.load_field_battles(&battles)?;
-                engine.load_object_links(npc_content)?;
-                if let Some(visibility) = npc_visibility.as_mut() {
-                    visibility.add_battle_spawners(engine);
-                }
-            }
-        }
-        let ambient_actors: Vec<_> = npc_visibility
-            .as_ref()
-            .map(|visibility| visibility.ambient_actors().collect())
-            .unwrap_or_default();
-        let npc_ambient = crate::npc_ambient::NpcAmbient::load(npc_content, &ambient_actors)?
-            .map(|mut ambient| {
-                if let Some(visibility) = npc_visibility.as_ref() {
-                    ambient.clear_idles(visibility.pose_row_actors());
-                }
-                std::sync::Arc::new(ambient)
-            });
+        let npc_ambient = population.ambient_for(npc_content, npc_visibility.as_ref())?;
         let battle_file = npc_content.join("field_battles.json");
         // T022: optional chess rows; an absent file publishes none.
         let chess_path = npc_content.join(crate::chess_service::CONTENT_FILE);
         let chess = if chess_path.is_file() {
             Some(ChessService::with_state(
-                crate::chess_service::ChessContent::load(&chess_path)?,
+                cloned(directory, "chess", || {
+                    crate::chess_service::ChessContent::load(&chess_path)
+                })?,
                 saved_chess,
             )?)
         } else {
@@ -1072,24 +967,30 @@ impl Gameplay {
             .map(|base| base.join(crate::soccer_entry::CONTENT_FILE))
             .find(|path| path.is_file());
         let soccer_content = match soccer_path {
-            Some(path) => Some(Arc::new(crate::soccer_entry::Content::load(&path)?)),
+            Some(path) => Some(cloned(directory, "soccer", || {
+                crate::soccer_entry::Content::load(&path).map(Arc::new)
+            })?),
             None => None,
         };
+        let cards =
+            cloned(directory, "cards", || crate::card_game::Content::load_optional(npc_content))?;
         let daily_wheel = crate::daily_wheel::DailyWheel::load(npc_content, saved_wheel_spins)?;
         let activities = crate::activity_portal::Catalogue::assemble(
             content_presence::battle_rows(&battle_file, encounter.as_ref()),
             chess.as_ref(),
             soccer_content.as_ref(),
-            crate::card_game::Content::load_optional(npc_content)?.as_ref(),
+            cards.as_ref(),
         )?;
         let card_launches = (activities.cards().and_then(|cards| cards.launch()))
             .map(crate::card_game::Launches::new)
             .transpose()?;
         let mut npc_interaction = if crate::content::npc_shop_enabled(npc_content) {
-            Some(NpcInteraction::load(
-                &npc_content.join("npcs"),
-                &npc_content.join("stores.json"),
-            )?)
+            Some(cloned(directory, "npc_interaction", || {
+                NpcInteraction::load(
+                    &npc_content.join("npcs"),
+                    &npc_content.join("stores.json"),
+                )
+            })?)
         } else {
             None
         };
@@ -1109,13 +1010,15 @@ impl Gameplay {
             harvesting::CONTENT_FILE,
             opening.is_some(),
         ) {
-            let engine = Type8Engine::load(
-                directory,
-                harvesting::CONTENT_FILE,
-                HARVESTING_GAME_ID,
-                harvesting::FIRST_INSTANCE_ID,
-                harvesting,
-            )?;
+            let engine = cloned(directory, harvesting::CONTENT_FILE, || {
+                Type8Engine::load_content(
+                    directory,
+                    harvesting::CONTENT_FILE,
+                    HARVESTING_GAME_ID,
+                    harvesting::FIRST_INSTANCE_ID,
+                )
+            })?;
+            let engine = engine.restore(harvesting)?;
             harvesting::validate_engine(&engine, &inventory).map_err(invalid)?;
             Some(engine)
         } else {
@@ -1126,7 +1029,8 @@ impl Gameplay {
         let file = crate::mail_sorting::CONTENT_FILE;
         let mail_sorting = if presence.minigame(directory, "mail_sorting", file, opening.is_some())
         {
-            Some(crate::mail_sorting::load(directory, mail_sorting)?)
+            let engine = cloned(directory, file, || crate::mail_sorting::load(directory, None))?;
+            Some(engine.restore(mail_sorting)?)
         } else {
             dormant.mail_sorting = mail_sorting;
             None
@@ -1134,7 +1038,8 @@ impl Gameplay {
         let file = crate::artifact_hunt::CONTENT_FILE;
         let artifact_hunt = if presence.minigame(directory, "artifact_hunt", file, opening.is_some())
         {
-            Some(crate::artifact_hunt::load(directory, saved_hunt)?)
+            let engine = cloned(directory, file, || crate::artifact_hunt::load(directory, None))?;
+            Some(engine.restore(saved_hunt)?)
         } else {
             dormant.artifact_hunt = saved_hunt;
             None
@@ -1182,7 +1087,9 @@ impl Gameplay {
                 ))
             }
         };
-        let mystery_chests = MysteryChests::load(directory, &inventory)?.map(Arc::new);
+        let mystery_chests = cloned(directory, "mystery_chests", || {
+            Ok(MysteryChests::load(directory, &inventory)?.map(Arc::new))
+        })?;
         let kart_entry = crate::kart_gateway::KartGateway::load(directory, kart_entry)?.map(Box::new);
         if let (Some(kart), Some(interaction)) = (&kart_entry, &mut npc_interaction) {
             let unknown = interaction.set_race_gates(kart.gate_npcs(), kart.menu_string_id());
@@ -1219,7 +1126,6 @@ impl Gameplay {
         }
         // (R) Each deck's own NPC offers it (`card_game.json` `npc_decks`).
         if let Some(interaction) = &mut npc_interaction {
-            let cards = crate::card_game::Content::load_optional(npc_content)?;
             let packs = cards.as_ref().map_or_else(Vec::new, |c| c.pack_sales());
             for npc in interaction.set_card_duels(cards.map_or_else(Vec::new, |c| c.npc_decks())) {
                 npc_event(serde_json::json!({"event": "card_duel_unknown_npc", "content_key": npc}));
@@ -1242,13 +1148,19 @@ impl Gameplay {
         let (kart, derby_ref) = (kart_entry.as_deref(), derby.as_ref());
         let hunt = artifact_hunt.as_ref();
         let type8 = [mining.as_ref(), harvesting.as_ref(), mail_sorting.as_ref(), hunt];
-        let fishing_spots = crate::fishing_service::FishingSpots::load(directory)?.map(Arc::new);
+        let fishing_spots = cloned(directory, "fishing", || {
+            Ok(crate::fishing_service::FishingSpots::load(directory)?.map(Arc::new))
+        })?;
         let fishing = fishing_spots.as_deref();
-        let music = music_table::load_music(npc_content)?;
-        let (sword, spot) = (sword_table::load_sword(npc_content)?, spot_table::load_spot(npc_content)?);
-        let tower_defense = tower_defense_table::load_tower_defense(npc_content)?;
+        let music = cloned(directory, "music", || music_table::load_music(npc_content))?;
+        let sword = cloned(directory, "sword", || sword_table::load_sword(npc_content))?;
+        let spot = cloned(directory, "spot", || spot_table::load_spot(npc_content))?;
+        let tower_defense =
+            cloned(directory, "tower_defense", || tower_defense_table::load_tower_defense(npc_content))?;
         let treasure_war = treasure_war_table::load_treasure_war(npc_content)?;
-        let ship_combat = crate::ship_combat::Content::load(npc_content)?.map(Arc::new);
+        let ship_combat = cloned(directory, "ship_combat", || {
+            Ok(crate::ship_combat::Content::load(npc_content)?.map(Arc::new))
+        })?;
         let (menus, drawn) = (&mut npc_interaction, &mut npc_visibility);
         let bound = (&tower_defense, &ship_combat, &sword, &spot, &music, &treasure_war);
         tower_defense_table::bind_tables(npc_content, bound, menus, drawn)?;
@@ -1273,20 +1185,8 @@ impl Gameplay {
                 );
             }
         }
-        let mut gathering_nodes = crate::harvest_nodes::GatheringNodes::load(npc_content)?;
-        if let (Some(nodes), Some(visibility)) = (gathering_nodes.as_mut(), npc_visibility.as_mut())
-        {
-            apply_node_changes(visibility, nodes.sync(0, false));
-        }
-        let station_content = if npc_content.join("crafting_stations.json").is_file() {
-            npc_content
-        } else {
-            bundled_npc_content.as_path()
-        };
-        let world_station_rules = crate::recipe_book::load_world_station_rules(station_content)?;
-        if let Some(visibility) = npc_visibility.as_mut() {
-            visibility.set_station_reach(&world_station_rules);
-        }
+        let gathering_nodes =
+            population.nodes.as_ref().map(|nodes| nodes.for_player()).transpose()?;
         if let (Some(profiles), Some(interaction)) = (&profiles, &mut npc_interaction) {
             let trainers = profiles.load_trainers(directory)?;
             let unknown = interaction.set_job_trainers(trainers);
@@ -1338,7 +1238,7 @@ impl Gameplay {
                 .join("profiles.json")
                 .is_file()
                 .then(|| directory.to_path_buf()),
-            recipe_catalog: Arc::new(recipe_catalog),
+            recipe_catalog,
             learned_recipes,
             warp,
             lent_friend: None,
@@ -1346,8 +1246,11 @@ impl Gameplay {
             item_bar,
             mounts,
             field_engaged: false,
-            pets: crate::pets::PetService::new(crate::pets::PetService::bundled_content()?)?
-                .with_earn_rules_in(directory),
+            pets: content_cache::cloned(directory, "pets", || {
+                let content = crate::pets::PetService::bundled_content()?;
+                Ok(crate::pets::PetService::new(content)?.with_earn_rules_in(directory))
+            })?
+            .for_document(None)?,
             progression_extras,
             gift_settlement: None,
             achievement_bindings,
@@ -1386,7 +1289,9 @@ impl Gameplay {
             dev_tools: false,
             terrain: None,
             pathing: crate::pathing::Pathing::default(),
-            road_graph: crate::road_graph::RoadGraph::load(npc_content)?.map(Arc::new),
+            road_graph: cloned(directory, "roads", || {
+                Ok(crate::road_graph::RoadGraph::load(npc_content)?.map(Arc::new))
+            })?,
             world_dir: None,
             stock_text: None,
             role: crate::account_store::AccountRole::Player,
@@ -1397,7 +1302,11 @@ impl Gameplay {
             soccer: None,
             soccer_room: None,
             chess,
-            checkers: crate::checkers::CheckersTable::fresh()?.with_rewards(crate::minigame::MinigameRewards::load(npc_content)?),
+            checkers: crate::checkers::CheckersTable::fresh()?.with_rewards(cloned(
+                directory,
+                "minigame_rewards",
+                || crate::minigame::MinigameRewards::load(npc_content),
+            )?),
             music,
             sword,
             spot,
@@ -1423,7 +1332,7 @@ impl Gameplay {
             quest_escort: None,
             grexan: None,
             noggle_flight: None,
-            world_station_rules,
+            world_station_rules: population.station_rules.clone(),
             game_clock: crate::game_clock::GameClock::load(npc_content)?,
             group_credit: None,
             consumable_effects: Default::default(),
@@ -1841,10 +1750,12 @@ impl Gameplay {
         mut reference: CharacterState,
     ) -> io::Result<CharacterState> {
         if directory.join("opening.json").is_file() {
-            let encounter = EncounterEngine::load(directory, None)?;
-            reference.zone_id = encounter.world().zone_id;
-            reference.position = encounter.world().position;
-            reference.rotation = encounter.world().rotation;
+            let start = cloned(directory, "start", || {
+                let encounter = EncounterEngine::load(directory, None)?;
+                let world = encounter.world();
+                Ok((world.zone_id, world.position, world.rotation))
+            })?;
+            (reference.zone_id, reference.position, reference.rotation) = start;
         }
         Ok(reference)
     }

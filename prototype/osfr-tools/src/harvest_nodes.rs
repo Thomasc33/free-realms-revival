@@ -573,6 +573,11 @@ impl GatheringNodes {
         }))
     }
 
+    /// The same nodes for another player, with a roll stream of their own.
+    pub(crate) fn for_player(&self) -> io::Result<Self> {
+        Ok(Self { rolls: Rng::from_entropy()?, ..self.clone() })
+    }
+
     /// Event gates close immediately for clicks. The next sync reconciles the actors
     /// without interrupting the cooldown of an already gathered site.
     pub fn set_running_events(&mut self, running: &BTreeSet<String>) {

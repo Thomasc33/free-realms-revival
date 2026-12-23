@@ -555,6 +555,16 @@ impl Type8Engine {
         first_instance_id: i32,
         state: Option<Type8State>,
     ) -> io::Result<Self> {
+        Self::load_content(directory, content_file, game_id, first_instance_id)?.restore(state)
+    }
+
+    /// The parsed file with nobody's runs, which logins share.
+    pub(crate) fn load_content(
+        directory: &Path,
+        content_file: &str,
+        game_id: i32,
+        first_instance_id: i32,
+    ) -> io::Result<Self> {
         if content_file.is_empty() || content_file.contains(['/', '\\']) {
             return Err(invalid("invalid content file name"));
         }
@@ -588,33 +598,6 @@ impl Type8Engine {
             }
             games.insert(game.game_id, Arc::new(content.variant(game)?));
         }
-        let mut state = state.unwrap_or(Type8State {
-            version: 1,
-            next_instance_id: first_instance_id,
-            completed: 0,
-            active: None,
-        });
-        // A board saved on another shape cannot go on, and must not stop the character loading.
-        // Games and levels each have their own, and a saved run does not say which, so a board
-        // that fits none of them goes.
-        let shapes = std::iter::once(&content.spec.shape)
-            .chain(games.values().map(|game: &Arc<Content>| &game.spec.shape))
-            .chain(content.levels.iter().filter_map(|level| level.shape.as_ref()));
-        let shapes: Vec<&Vec<i32>> = shapes.collect();
-        if (state.active.as_ref())
-            .is_some_and(|run| !run.board.is_empty() && !shapes.iter().any(|shape| fits(&run.board, shape)))
-        {
-            state.active = None;
-        }
-        Self::validate_state(&state)?;
-        if state.next_instance_id < first_instance_id
-            || state.completed > (state.next_instance_id - first_instance_id) as u32
-        {
-            return Err(invalid("mining state outside its instance namespace"));
-        }
-        if let Some(run) = &state.active {
-            validate_run(run, &content.spec)?;
-        }
         let content = Arc::new(content);
         games.insert(game_id, content.clone());
         let rewards = Arc::new(osfr_tools::minigame::MinigameRewards::load(directory)?);
@@ -624,13 +607,48 @@ impl Type8Engine {
             home: game_id,
             game_id,
             first_instance_id,
-            state,
+            state: Type8State {
+                version: 1,
+                next_instance_id: first_instance_id,
+                completed: 0,
+                active: None,
+            },
             rewards,
             wearer: 0,
             played_ms: 0,
             banked_bowls: 0,
             unlocked: 0,
         })
+    }
+
+    /// This content with one player's saved runs, checked against it.
+    pub(crate) fn restore(mut self, state: Option<Type8State>) -> io::Result<Self> {
+        let Some(mut state) = state else {
+            return Ok(self);
+        };
+        // A board saved on another shape cannot go on, and must not stop the character loading.
+        // Games and levels each have their own, and a saved run does not say which, so a board
+        // that fits none of them goes.
+        let shapes = std::iter::once(&self.content.spec.shape)
+            .chain(self.games.values().map(|game: &Arc<Content>| &game.spec.shape))
+            .chain(self.content.levels.iter().filter_map(|level| level.shape.as_ref()));
+        let shapes: Vec<&Vec<i32>> = shapes.collect();
+        if (state.active.as_ref())
+            .is_some_and(|run| !run.board.is_empty() && !shapes.iter().any(|shape| fits(&run.board, shape)))
+        {
+            state.active = None;
+        }
+        Self::validate_state(&state)?;
+        if state.next_instance_id < self.first_instance_id
+            || state.completed > (state.next_instance_id - self.first_instance_id) as u32
+        {
+            return Err(invalid("mining state outside its instance namespace"));
+        }
+        if let Some(run) = &state.active {
+            validate_run(run, &self.content.spec)?;
+        }
+        self.state = state;
+        Ok(self)
     }
 
     /// The player's gender (1 boy, 2 girl), so the next run's wheel shows and lands on what they

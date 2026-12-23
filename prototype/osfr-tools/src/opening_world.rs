@@ -15,7 +15,13 @@ pub fn share_world_npcs(
     opening: &mut OpeningEngine,
     visibility: &NpcVisibility,
 ) -> BTreeSet<u64> {
-    let twins: Vec<_> = opening
+    let twins = world_twins(opening, visibility);
+    share_twins(opening, &twins)
+}
+
+/// The (opening actor, world NPC) pairs that stand on one spot.
+pub(crate) fn world_twins(opening: &OpeningEngine, visibility: &NpcVisibility) -> Vec<(u64, u64)> {
+    opening
         .actors()
         .iter()
         .filter_map(|actor| {
@@ -31,11 +37,14 @@ pub fn share_world_npcs(
             }
             Some((actor.guid, world))
         })
-        .collect();
-    for &(guid, world) in &twins {
+        .collect()
+}
+
+pub(crate) fn share_twins(opening: &mut OpeningEngine, twins: &[(u64, u64)]) -> BTreeSet<u64> {
+    for &(guid, world) in twins {
         opening.rebind_actor(guid, world);
     }
-    twins.into_iter().map(|(_, world)| world).collect()
+    twins.iter().map(|&(_, world)| world).collect()
 }
 
 #[derive(Deserialize)]

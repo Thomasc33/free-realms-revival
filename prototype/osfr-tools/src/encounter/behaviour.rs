@@ -551,7 +551,7 @@ impl EncounterEngine {
             return Err(invalid("restart the rehearsal to reload its behaviours"));
         }
         let (presets, data) = read_presets(path)?;
-        let previous = std::mem::replace(&mut self.behaviour_presets, presets);
+        let previous = std::mem::replace(&mut self.behaviour_presets, Arc::new(presets));
         let previous_data = std::mem::replace(&mut self.brain_state.data, data);
         if let Err(error) = self.rebuild_behaviours() {
             self.behaviour_presets = previous;

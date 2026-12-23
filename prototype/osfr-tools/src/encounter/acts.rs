@@ -852,7 +852,7 @@ impl EncounterEngine {
         let Some(target) = target else {
             return;
         };
-        for f in &mut self.field_sim.enemies {
+        for f in self.field_sim.enemies.iter_mut() {
             let tagged = self
                 .behaviour_of
                 .get(&f.actor.guid)

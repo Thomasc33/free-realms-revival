@@ -76,7 +76,7 @@ impl Gateway {
         state: &CharacterState,
         gameplay: Option<&Gameplay>,
     ) -> io::Result<Vec<u8>> {
-        let mut data = self.self_data_template.clone();
+        let mut data = SelfData::clone(&self.self_data_template);
         data.identity.guid = state.guid;
         for index in 0..3 {
             data.transform.position[index] = state.position[index].to_bits();

@@ -583,6 +583,15 @@ impl DerbyGateway {
     /// ledger. Absent content leaves the route disabled; malformed present content or ledger
     /// rejects the world load instead of degrading silently.
     pub fn load(directory: &Path, saved: Option<&DerbyGatewayState>) -> io::Result<Option<Self>> {
+        let content = crate::content_cache::cloned(directory, "derby", || Self::load_content(directory))?;
+        let Some(mut gateway) = content else {
+            return Ok(None);
+        };
+        gateway.restore_ledger(saved)?;
+        Ok(Some(gateway))
+    }
+
+    fn load_content(directory: &Path) -> io::Result<Option<Self>> {
         let path = directory.join("derby_entry.json");
         let Some(bytes) = read_regular_limited(&path, MAX_CONTENT_BYTES, "derby content")? else {
             return Ok(None);
@@ -616,7 +625,6 @@ impl DerbyGateway {
                 row.surface = Some(Arc::clone(&surface));
             }
         }
-        gateway.restore_ledger(saved)?;
         gateway.lobby = hosted::load_lobby(directory)?;
         Ok(Some(gateway))
     }

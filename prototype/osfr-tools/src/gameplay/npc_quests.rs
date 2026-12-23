@@ -35,26 +35,29 @@ impl Gameplay {
             content_presence::record_skip(&mut self.presence, "regional_quests", "quests/");
             return Ok(());
         };
-        let (mut crosswalk, listed) = crate::quest_journal::read_crosswalk(source)?;
-        let job_browser = crate::job_browser::load(source, &listed)?;
-        crosswalk.extend(job_browser.crosswalk);
-        let markers = source.join(crate::quest_markers::CONTENT_FILE);
-        let markers = markers
-            .is_file()
-            .then(|| crate::quest_markers::QuestMarkerContent::load(&markers))
-            .transpose()?;
-        let state = self.npc_quest_state();
-        let mut engine = crate::quest_engine::QuestEngine::from_split_content(
-            source,
+        let shared = cloned(content_dir, "npc_quests", || {
+            let (mut crosswalk, listed) = crate::quest_journal::read_crosswalk(source)?;
+            let job_browser = crate::job_browser::load(source, &listed)?;
+            crosswalk.extend(job_browser.crosswalk);
+            let markers = source.join(crate::quest_markers::CONTENT_FILE);
+            let markers = markers
+                .is_file()
+                .then(|| crate::quest_markers::QuestMarkerContent::load(&markers).map(Arc::new))
+                .transpose()?;
+            let mut engine = crate::quest_engine::QuestEngine::split_content(source)?;
+            engine.set_job_referrals(job_browser.referrals);
+            Ok(Arc::new((crosswalk, job_browser.packet, markers, engine)))
+        })?;
+        let (crosswalk, job_browser_packet, markers, engine) = &*shared;
+        let mut engine = engine.for_character(
             character_id,
             crate::quest_engine::CharacterEligibility::default(),
-            state,
+            self.npc_quest_state(),
         )?;
-        engine.set_job_referrals(job_browser.referrals);
         // Restore held-item progress before the login journal is sent.
         engine.sync_inventory_turnins(self.inventory.state(), &mut Vec::new());
         engine.continue_revision(self.quest_marker_revision());
-        self.quest_markers.content = markers.map(Arc::new);
+        self.quest_markers.content.clone_from(markers);
         self.npc_quests = Some(engine);
         self.sync_quest_actors();
         self.saved_npc_quests = None;
@@ -67,8 +70,8 @@ impl Gameplay {
         });
         self.settle_opening_twins(finished);
         self.load_live_events(); // T418: before any Talk, not on the first tick
-        self.register_breadcrumb_crosswalk(crosswalk);
-        self.job_browser_packet = job_browser.packet;
+        self.register_breadcrumb_crosswalk(crosswalk.clone());
+        self.job_browser_packet.clone_from(job_browser_packet);
         self.refresh_npc_quest_eligibility(current_unix_seconds());
         // Bind is the load-time level-change notification. The login packet sync
         // (`append_npc_quest_login_sync`) rebuilds the 49/3 + completion frames from

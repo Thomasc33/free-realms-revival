@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{self, Read};
 use std::path::Path;
+use std::sync::Arc;
 
 fn invalid(message: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message)
@@ -215,7 +216,7 @@ pub struct OpeningJournalEntry {
 
 #[derive(Clone, Debug)]
 pub struct OpeningEngine {
-    content: OpeningContent,
+    content: Arc<OpeningContent>,
     state: OpeningState,
     location: Option<(u32, [f32; 3])>,
     selected_profile: Option<i32>,
@@ -232,6 +233,11 @@ fn reward_valid(reward: &OpeningReward) -> bool {
 
 impl OpeningEngine {
     pub fn load(content_directory: &Path, state: Option<OpeningState>) -> io::Result<Self> {
+        Self::load_content(content_directory)?.restore(state)
+    }
+
+    /// The parsed content at its default state, which logins share.
+    pub(crate) fn load_content(content_directory: &Path) -> io::Result<Self> {
         let path = content_directory.join("opening.json");
         let metadata = fs::symlink_metadata(&path)?;
         if !metadata.is_file() || metadata.file_type().is_symlink() || metadata.len() > 524_288 {
@@ -248,9 +254,9 @@ impl OpeningEngine {
             serde_json::from_slice(&bytes).map_err(|_| invalid("invalid opening content JSON"))?;
         Self::validate_content(&content)?;
         let hash = format!("{:x}", Sha256::digest(&bytes));
-        let state = state.unwrap_or_else(|| OpeningState {
+        let state = OpeningState {
             version: 1,
-            content_sha256: hash.clone(),
+            content_sha256: hash,
             discoveries: BTreeSet::new(),
             stages: content
                 .stages
@@ -267,9 +273,21 @@ impl OpeningEngine {
                     )
                 })
                 .collect(),
-        });
+        };
+        Ok(Self {
+            content: Arc::new(content),
+            state,
+            location: None,
+            selected_profile: None,
+        })
+    }
+
+    /// One character's engine: this content, with its save checked against it.
+    pub(crate) fn restore(&self, state: Option<OpeningState>) -> io::Result<Self> {
+        let content = &self.content;
+        let state = state.unwrap_or_else(|| self.state.clone());
         if state.version != 1
-            || state.content_sha256 != hash
+            || state.content_sha256 != self.state.content_sha256
             || state.stages.len() != content.stages.len()
         {
             return Err(invalid("opening save does not match this content version"));
@@ -308,7 +326,7 @@ impl OpeningEngine {
             return Err(invalid("opening save contains an unknown discovery"));
         }
         Ok(Self {
-            content,
+            content: Arc::clone(content),
             state,
             location: None,
             selected_profile: None,
@@ -433,11 +451,12 @@ impl OpeningEngine {
                 swap(actor_guid);
             }
         };
-        for actor in &mut self.content.actors {
+        let content = Arc::make_mut(&mut self.content);
+        for actor in &mut content.actors {
             swap(&mut actor.guid);
             actor.action.as_mut().map(swap_trigger);
         }
-        for stage in &mut self.content.stages {
+        for stage in &mut content.stages {
             swap(&mut stage.giver_guid);
             swap(&mut stage.turnin_guid);
             for goal in &mut stage.objectives {

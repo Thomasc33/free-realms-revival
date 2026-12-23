@@ -109,7 +109,7 @@ impl EncounterEngine {
             .iter()
             .map(|f| (f.actor.definition_id, f.actor.guid, f.actor.position, f.instance))
             .collect();
-        self.field_sim.enemies = field;
+        self.field_sim.enemies = shared::CopyOnWrite(Arc::new(field));
         self.paid_revive_cost = paid_revive_cost;
         self.bind_skirmishes()?;
         self.rebuild_behaviours()
@@ -375,7 +375,7 @@ impl EncounterEngine {
                 .resolve(file.combat_marker, b.spawner.name_id)?;
         }
         content.dungeons.extend(battles.iter().map(FieldBattle::dungeon));
-        self.battles = battles;
+        self.battles = Arc::new(battles);
         // The doors and starters of `entrances.json` beside this file join the list.
         if let Some(directory) = path.parent() {
             self.place_entrances(directory)?;
@@ -418,9 +418,9 @@ impl EncounterEngine {
             Arc::make_mut(&mut engine.content)
                 .dungeons
                 .retain(|d| !old.contains(&d.id));
-            engine.battles.clear();
+            engine.battles = Arc::default();
             Arc::make_mut(&mut engine.content).opening_starters.clear();
-            for f in &mut engine.field_sim.enemies {
+            for f in engine.field_sim.enemies.iter_mut() {
                 f.starter = None;
             }
             engine.load_field_battles(path)?;

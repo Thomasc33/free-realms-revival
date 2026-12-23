@@ -524,78 +524,156 @@ impl KartGateway {
             Err(e) => return Err(e),
             Ok(m) => m,
         };
-        const MAX: usize = 512 * 1024;
-        if !metadata.is_file() || metadata.file_type().is_symlink() {
-            return Err(invalid("kart entry content must be a regular file"));
-        }
-        let mut bytes = Vec::new();
-        std::fs::File::open(path)?
-            .take((MAX + 1) as u64)
-            .read_to_end(&mut bytes)?;
-        if bytes.len() > MAX {
-            return Err(invalid("kart entry content exceeds 512 KiB"));
-        }
-        let mut content: KartGatewayContent = serde_json::from_slice(&bytes).map_err(invalid)?;
-        if content.schema_version != 1 {
-            return Err(invalid("unsupported kart entry content"));
-        }
-        // L927: the Kart Driver's `activity_xp` per race (`job_xp_curve.json`) replaces the price
-        // row's XP; the race and the reward registry below both read the one price.
-        let rate = crate::profiles::load_curves(directory)?
-            .get(&crate::kart_rewards::KART_DRIVER_JOB_ID)
-            .and_then(crate::profiles::RankCurve::activity_xp);
-        if let Some(price) = content.race.as_mut().and_then(|race| race.reward.as_mut())
-            && let Some(xp) = rate
-        {
-            price.xp = xp;
-        }
-        if content.race.as_ref().is_some_and(|race| {
-            !race
-                .schedule
-                .iter()
-                .any(|step| step.frame == crate::kart_service::ScheduledFrame::Countdown(0))
-        }) {
-            return Err(invalid("kart race schedule never reaches countdown zero"));
-        }
-        KartEntryHandler::new(content.entry.clone()).map_err(invalid)?;
-        // This starter binding owns one kart. AI racers need separate progress,
-        // transforms and identities before they can be included here.
-        if content.entry.entry_vehicles.len() != 1 {
-            return Err(invalid(
-                "kart starter entry requires exactly one owned vehicle",
-            ));
-        }
-        zone_transition::encode(&content.context.scene)?;
-        for (frame, state) in [(&content.details_loading, 2), (&content.details_ready, 4)] {
-            if !(65..=4096).contains(&frame.len())
-                || frame[..4] != [41, 0, 114, 0]
-                || le::u32(frame, 4) != Some(content.context.encounter_id)
-                || le::u32(frame, 8) != Some(content.context.instance_id)
-                || le::u32(frame, 12) != Some(content.context.encounter_id)
-                || le::u32(frame, 16) != Some(state)
-                || le::u64(frame, 32) != Some(content.context.session)
-            {
-                return Err(invalid("kart encounter template proof differs"));
+        // The package's files alone, which logins share; the save is checked against them below.
+        let shared = crate::content_cache::cloned(directory, "kart", || {
+            const MAX: usize = 512 * 1024;
+            if !metadata.is_file() || metadata.file_type().is_symlink() {
+                return Err(invalid("kart entry content must be a regular file"));
             }
-            for index in 0..3 {
-                if frame[51 + index * 4..55 + index * 4]
-                    != content.context.scene.position[index].to_le_bytes()
+            let mut bytes = Vec::new();
+            std::fs::File::open(path)?
+                .take((MAX + 1) as u64)
+                .read_to_end(&mut bytes)?;
+            if bytes.len() > MAX {
+                return Err(invalid("kart entry content exceeds 512 KiB"));
+            }
+            let mut content: KartGatewayContent = serde_json::from_slice(&bytes).map_err(invalid)?;
+            if content.schema_version != 1 {
+                return Err(invalid("unsupported kart entry content"));
+            }
+            // L927: the Kart Driver's `activity_xp` per race (`job_xp_curve.json`) replaces the price
+            // row's XP; the race and the reward registry below both read the one price.
+            let rate = crate::profiles::load_curves(directory)?
+                .get(&crate::kart_rewards::KART_DRIVER_JOB_ID)
+                .and_then(crate::profiles::RankCurve::activity_xp);
+            if let Some(price) = content.race.as_mut().and_then(|race| race.reward.as_mut())
+                && let Some(xp) = rate
+            {
+                price.xp = xp;
+            }
+            if content.race.as_ref().is_some_and(|race| {
+                !race
+                    .schedule
+                    .iter()
+                    .any(|step| step.frame == crate::kart_service::ScheduledFrame::Countdown(0))
+            }) {
+                return Err(invalid("kart race schedule never reaches countdown zero"));
+            }
+            KartEntryHandler::new(content.entry.clone()).map_err(invalid)?;
+            // This starter binding owns one kart. AI racers need separate progress,
+            // transforms and identities before they can be included here.
+            if content.entry.entry_vehicles.len() != 1 {
+                return Err(invalid(
+                    "kart starter entry requires exactly one owned vehicle",
+                ));
+            }
+            zone_transition::encode(&content.context.scene)?;
+            for (frame, state) in [(&content.details_loading, 2), (&content.details_ready, 4)] {
+                if !(65..=4096).contains(&frame.len())
+                    || frame[..4] != [41, 0, 114, 0]
+                    || le::u32(frame, 4) != Some(content.context.encounter_id)
+                    || le::u32(frame, 8) != Some(content.context.instance_id)
+                    || le::u32(frame, 12) != Some(content.context.encounter_id)
+                    || le::u32(frame, 16) != Some(state)
+                    || le::u64(frame, 32) != Some(content.context.session)
                 {
-                    return Err(invalid("kart scene and encounter spawn differ"));
+                    return Err(invalid("kart encounter template proof differs"));
+                }
+                for index in 0..3 {
+                    if frame[51 + index * 4..55 + index * 4]
+                        != content.context.scene.position[index].to_le_bytes()
+                    {
+                        return Err(invalid("kart scene and encounter spawn differ"));
+                    }
                 }
             }
-        }
-        if le::u64(
-            &content.entry.entry_vehicles[0].attribute_block,
-            content.vehicle_guid_offset,
-        ) != Some(content.context.session)
-            || !content.entry.progress.iter().any(|p| {
-                p.racer_guid == content.context.session && p.tail_0x29 == content.context.session
-            })
-        {
-            return Err(invalid("kart vehicle or progress ownership proof differs"));
-        }
-        let hash = format!("{:x}", Sha256::digest(&bytes));
+            if le::u64(
+                &content.entry.entry_vehicles[0].attribute_block,
+                content.vehicle_guid_offset,
+            ) != Some(content.context.session)
+                || !content.entry.progress.iter().any(|p| {
+                    p.racer_guid == content.context.session && p.tail_0x29 == content.context.session
+                })
+            {
+                return Err(invalid("kart vehicle or progress ownership proof differs"));
+            }
+            let hash = format!("{:x}", Sha256::digest(&bytes));
+            let gates = load_gates(directory)?.map(Arc::new);
+            // Every track pays the one registered price (the base package's, with the Kart Driver's
+            // `activity_xp` already applied above) and reports the base speedway to the registry.
+            let mut tracks = kart_tracks::load(directory)?;
+            let ai = crate::kart_ai::KartAi::load(directory)?.map(Arc::new);
+            if let Some(field) = &ai {
+                for track in tracks.values_mut() {
+                    field.orient_grid(track)?;
+                }
+            }
+            if let Some(base) = &content.race {
+                for track in tracks.values_mut() {
+                    track.race.reward = base.reward;
+                    track.race.speedway = base.speedway;
+                }
+            }
+            let tracks: Arc<Tracks> = Arc::new(
+                tracks
+                    .into_iter()
+                    .map(|(scene, track)| (scene, Arc::new(track)))
+                    .collect(),
+            );
+            let scenes: BTreeSet<String> = std::iter::once(content.context.scene.scene.clone())
+                .chain(tracks.keys().cloned())
+                .collect();
+            let rows = KartRows::load(directory, scenes)?.map(Arc::new);
+            if let (Some(rows), Some(base)) = (&rows, &content.race) {
+                // Every row that can run must build a valid race, and the gates' row must be one.
+                for id in rows.playable_ids() {
+                    let race = race_for(Some(rows), &tracks, base, Some(id))?;
+                    crate::kart_service::KartService::new(race).map_err(invalid)?;
+                }
+                if let Some(id) = gates.as_ref().and_then(|g| g.minigame_id)
+                    && !rows.is_playable(id)
+                {
+                    return Err(invalid("the kart gates' row cannot run"));
+                }
+            }
+            // Races on another track move the kart to that track's grid, so the captured bodies must
+            // carry the Wildwood grid where `rebuild_entry` writes: the 33/5 body's head and the 33/11
+            // block right after the owner guid. The MiniGameInfo texts of the captured details are
+            // found by the default row's texts; without them the frames stay as captured.
+            if !tracks.is_empty()
+                && !content.race.as_ref().is_some_and(|race| {
+                    pose_at(&content.entry.client_data, CLIENT_DATA_POSE, race.start_position)
+                        && pose_at(
+                            &content.entry.entry_vehicles[0].attribute_block,
+                            content.vehicle_guid_offset + VEHICLE_POSE_AFTER_GUID,
+                            race.start_position,
+                        )
+                })
+            {
+                return Err(invalid("kart track packages need the package's grid pose"));
+            }
+            let texts_offset = gates
+                .as_ref()
+                .and_then(|g| g.minigame_id)
+                .and_then(|id| rows.as_ref()?.texts(id))
+                .and_then(|texts| {
+                    let frame = &content.details_loading;
+                    (0..frame.len().saturating_sub(16)).find(|&at| {
+                        le::u32(frame, at) == Some(texts.name_id)
+                            && le::u32(frame, at + 4) == Some(texts.icon_id)
+                            && le::u32(frame, at + 8) == Some(texts.description_id)
+                            && le::u32(frame, at + 12) == Some(texts.difficulty)
+                    })
+                });
+            Ok((
+                Arc::new(content),
+                hash,
+                (gates, tracks, ai, rows, texts_offset),
+                (Vehicles::load(directory)?, Looks::load(directory)?, GarageContent::load(directory)?),
+            ))
+        })?;
+        let (content, hash, (gates, tracks, ai, rows, texts_offset), (vehicles, looks, garage_content)) =
+            shared;
         let state = saved.unwrap_or(KartGatewayState {
             version: 1,
             content_sha256: hash.clone(),
@@ -622,32 +700,6 @@ impl KartGateway {
         {
             return Err(invalid("invalid vehicle loadout identity"));
         }
-        let gates = load_gates(directory)?.map(Arc::new);
-        // Every track pays the one registered price (the base package's, with the Kart Driver's
-        // `activity_xp` already applied above) and reports the base speedway to the registry.
-        let mut tracks = kart_tracks::load(directory)?;
-        let ai = crate::kart_ai::KartAi::load(directory)?.map(Arc::new);
-        if let Some(field) = &ai {
-            for track in tracks.values_mut() {
-                field.orient_grid(track)?;
-            }
-        }
-        if let Some(base) = &content.race {
-            for track in tracks.values_mut() {
-                track.race.reward = base.reward;
-                track.race.speedway = base.speedway;
-            }
-        }
-        let tracks: Arc<Tracks> = Arc::new(
-            tracks
-                .into_iter()
-                .map(|(scene, track)| (scene, Arc::new(track)))
-                .collect(),
-        );
-        let scenes: BTreeSet<String> = std::iter::once(content.context.scene.scene.clone())
-            .chain(tracks.keys().cloned())
-            .collect();
-        let rows = KartRows::load(directory, scenes)?.map(Arc::new);
         // A saved race on a track whose package is gone (content moved on) keeps its entry so
         // the login abandon returns the player (`Gameplay::abandon_kart_for_reconnect`), but its
         // race is dropped: nothing can judge or pay it.
@@ -680,47 +732,6 @@ impl KartGateway {
                 return Err(invalid("invalid active kart entry snapshot"));
             }
         }
-        if let (Some(rows), Some(base)) = (&rows, &content.race) {
-            // Every row that can run must build a valid race, and the gates' row must be one.
-            for id in rows.playable_ids() {
-                let race = race_for(Some(rows), &tracks, base, Some(id))?;
-                crate::kart_service::KartService::new(race).map_err(invalid)?;
-            }
-            if let Some(id) = gates.as_ref().and_then(|g| g.minigame_id)
-                && !rows.is_playable(id)
-            {
-                return Err(invalid("the kart gates' row cannot run"));
-            }
-        }
-        // Races on another track move the kart to that track's grid, so the captured bodies must
-        // carry the Wildwood grid where `rebuild_entry` writes: the 33/5 body's head and the 33/11
-        // block right after the owner guid. The MiniGameInfo texts of the captured details are
-        // found by the default row's texts; without them the frames stay as captured.
-        if !tracks.is_empty()
-            && !content.race.as_ref().is_some_and(|race| {
-                pose_at(&content.entry.client_data, CLIENT_DATA_POSE, race.start_position)
-                    && pose_at(
-                        &content.entry.entry_vehicles[0].attribute_block,
-                        content.vehicle_guid_offset + VEHICLE_POSE_AFTER_GUID,
-                        race.start_position,
-                    )
-            })
-        {
-            return Err(invalid("kart track packages need the package's grid pose"));
-        }
-        let texts_offset = gates
-            .as_ref()
-            .and_then(|g| g.minigame_id)
-            .and_then(|id| rows.as_ref()?.texts(id))
-            .and_then(|texts| {
-                let frame = &content.details_loading;
-                (0..frame.len().saturating_sub(16)).find(|&at| {
-                    le::u32(frame, at) == Some(texts.name_id)
-                        && le::u32(frame, at + 4) == Some(texts.icon_id)
-                        && le::u32(frame, at + 8) == Some(texts.description_id)
-                        && le::u32(frame, at + 12) == Some(texts.difficulty)
-                })
-            });
         let mut state = state;
         if orphaned {
             state.race = None;
@@ -790,7 +801,7 @@ impl KartGateway {
                 .map_err(|e| invalid(format!("invalid kart reward registration: {e:?}")))?,
         );
         let mut result = Self {
-            content: Arc::new(content),
+            content,
             state,
             entry: None,
             race,
@@ -800,9 +811,9 @@ impl KartGateway {
             tracks,
             texts_offset,
             next_row: None,
-            vehicles: Vehicles::load(directory)?,
-            looks: Looks::load(directory)?,
-            garage_content: GarageContent::load(directory)?,
+            vehicles,
+            looks,
+            garage_content,
             ai,
         };
         if result.state.active.is_some() {

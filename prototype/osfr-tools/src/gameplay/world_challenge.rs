@@ -48,7 +48,8 @@ impl State {
         directory: &Path,
         interaction: Option<&mut npc_interaction::NpcInteraction>,
     ) -> io::Result<Box<Self>> {
-        let content = Challenges::load(directory)?.map(Arc::new);
+        let content =
+            cloned(directory, "challenges", || Ok(Challenges::load(directory)?.map(Arc::new)))?;
         if let (Some(content), Some(interaction)) = (&content, interaction) {
             let offers: Vec<(u64, u32, u32)> = content
                 .rows()

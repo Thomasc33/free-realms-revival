@@ -20,7 +20,7 @@ use std::{
     fs,
     io::{self, Read},
     path::Path,
-    sync::Arc,
+    sync::{Arc, Mutex, PoisonError},
 };
 
 /// Bound on scene metadata kept for the life of the process. Scene ids come only from this
@@ -1176,14 +1176,30 @@ impl NpcVisibility {
         let Some(terrain) = terrain.filter(|_| !self.life.has_floor()) else {
             return;
         };
-        Arc::make_mut(&mut self.life).set_floor(terrain);
+        self.revision = self.revision.wrapping_add(1);
+        // Every login grounds the same shared rows on the same terrain: keep the last answer.
+        type Grounding = (Arc<BTreeMap<u32, Vec<VisibleNpc>>>, Arc<Life>);
+        static LAST: Mutex<Option<(Grounding, Arc<crate::terrain::Terrain>, Grounding)>> =
+            Mutex::new(None);
+        let authored = (Arc::clone(&self.by_zone), Arc::clone(&self.life));
+        if let Some((rows, floor, grounded)) =
+            &*LAST.lock().unwrap_or_else(PoisonError::into_inner)
+            && Arc::ptr_eq(&rows.0, &authored.0)
+            && Arc::ptr_eq(&rows.1, &authored.1)
+            && Arc::ptr_eq(floor, &terrain)
+        {
+            (self.by_zone, self.life) = grounded.clone();
+            return;
+        }
+        Arc::make_mut(&mut self.life).set_floor(Arc::clone(&terrain));
         let life = Arc::clone(&self.life);
         for (zone, npcs) in Arc::make_mut(&mut self.by_zone).iter_mut() {
             for npc in npcs {
                 npc.ground(&life, *zone);
             }
         }
-        self.revision = self.revision.wrapping_add(1);
+        let grounded = (Arc::clone(&self.by_zone), life);
+        *LAST.lock().unwrap_or_else(PoisonError::into_inner) = Some((authored, terrain, grounded));
     }
 
     /// Catalogue-only tools see all placements. A bound viewer sees the matching stage,
@@ -1513,6 +1529,10 @@ impl NpcVisibility {
     /// [`Self::update`] sends their 35/3 (a coin the client already drew).
     /// `exclude_actor_guids` forgets them silently, which only suits actors the client
     /// never received or removes itself.
+    pub(crate) fn is_excluded(&self, actor_id: u64) -> bool {
+        self.excluded.contains(&actor_id)
+    }
+
     pub fn hide_actor_guids(&mut self, actor_guids: impl IntoIterator<Item = u64>) {
         self.revision = self.revision.wrapping_add(1);
         self.excluded.extend(actor_guids);

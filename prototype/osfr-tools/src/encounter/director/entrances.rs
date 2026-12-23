@@ -588,7 +588,7 @@ impl EncounterEngine {
                     fixed: row.roam <= 0.0,
                 },
             );
-            self.battles.push(battle);
+            Arc::make_mut(&mut self.battles).push(battle);
         }
         doors.table = Some(table);
         self.fight_state.doors = Arc::new(doors);

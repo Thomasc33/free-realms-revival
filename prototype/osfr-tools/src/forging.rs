@@ -145,7 +145,7 @@ pub type ForgingOutcome = crate::recipe_book::CraftOutcome;
 pub struct Forging {
     content: Arc<Content>,
     offers: Arc<BTreeMap<i32, OfferText>>,
-    recipes: HashMap<String, Recipe>,
+    recipes: Arc<HashMap<String, Recipe>>,
     state: ForgingState,
     results_presented: bool,
     /// `minigame_rewards.json` from the content directory; empty without it (C4, C9).
@@ -156,6 +156,11 @@ pub struct Forging {
 
 impl Forging {
     pub fn load(directory: &Path, state: Option<ForgingState>) -> io::Result<Self> {
+        crate::content_cache::cloned(directory, "forging", || Self::load_content(directory))?
+            .restore(state.unwrap_or_default())
+    }
+
+    fn load_content(directory: &Path) -> io::Result<Self> {
         let path = directory.join("forging.json");
         if fs::metadata(&path)?.len() > MAX_CONTENT {
             return Err(invalid("forging content too large"));
@@ -170,18 +175,6 @@ impl Forging {
         let content: Content = serde_json::from_slice(&bytes).map_err(invalid)?;
         let recipes = load_recipes(directory)?;
         validate_content(&content, &recipes)?;
-        let state = state.unwrap_or_default();
-        Self::validate_state(&state)?;
-        if state
-            .active_recipe_key
-            .as_ref()
-            .is_some_and(|key| !recipes.contains_key(key))
-        {
-            return Err(invalid("saved forging recipe is unavailable"));
-        }
-        if let Some(a) = &state.active {
-            validate_run(a, &content.board)?;
-        }
         let mut offers = crate::activity_portal::offer_texts(directory)?;
         // PC MiniGameData 1047 is an anvil recipe, not a Games window tile.
         offers.entry(1047).or_insert(OfferText {
@@ -192,12 +185,29 @@ impl Forging {
         Ok(Self {
             content: Arc::new(content),
             offers: Arc::new(offers),
-            recipes,
-            state,
+            recipes: Arc::new(recipes),
+            state: ForgingState::default(),
             results_presented: false,
             rewards: Arc::new(crate::minigame::MinigameRewards::load(directory)?),
             wearer: 0,
         })
+    }
+
+    /// This content with one character's save, checked against it.
+    fn restore(mut self, state: ForgingState) -> io::Result<Self> {
+        Self::validate_state(&state)?;
+        if state
+            .active_recipe_key
+            .as_ref()
+            .is_some_and(|key| !self.recipes.contains_key(key))
+        {
+            return Err(invalid("saved forging recipe is unavailable"));
+        }
+        if let Some(a) = &state.active {
+            validate_run(a, &self.content.board)?;
+        }
+        self.state = state;
+        Ok(self)
     }
 
     pub fn state(&self) -> &ForgingState {

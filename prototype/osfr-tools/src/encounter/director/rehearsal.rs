@@ -177,7 +177,7 @@ impl EncounterEngine {
         let presets = path.try_exists()?.then(|| behaviour::read_presets(&path)).transpose()?;
         let (presets, brain) = match &presets {
             Some((rows, data)) => (rows, data.clone()),
-            None => (&self.behaviour_presets, self.brain_data()),
+            None => (&*self.behaviour_presets, self.brain_data()),
         };
         let mut behaviours = BTreeMap::new();
         for actor in &dungeon.enemies {
