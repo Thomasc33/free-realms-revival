@@ -2,6 +2,8 @@
 //! Remote bytes remain untrusted until the manifest pin and each file hash pass.
 //! Use a private client copy: hostile concurrent same-user filesystem mutation
 //! is outside the existing launcher's isolation boundary.
+mod r2;
+
 use crate::{Result, hard_link, io_error, no_link, safe_target};
 use serde::Deserialize;
 use std::{
@@ -38,6 +40,8 @@ pub struct Progress {
 
 #[derive(Debug, Default)]
 pub struct PatchReport {
+    /// R2 snapshots include the completed asset packs.
+    pub includes_assets: bool,
     pub files_downloaded: usize,
     pub bytes_downloaded: u64,
     /// Full asset install: manifest rows the community host does not have (HTTP 404).
@@ -614,7 +618,7 @@ const CLIENT_LIMITS: Limits = Limits {
     total: 16 * 1024 * 1024 * 1024,
 };
 
-/// L070: install or repair the whole client in `client`, resuming partial files. The first
+/// Prefer a pinned snapshot with all packs. For an empty folder with the index offline, the first
 /// manifest that answers is used; each file comes from the first host whose copy passes that
 /// manifest's size and XXH64. (R) XXH64 catches corruption, not a hostile host: the HTTPS hosts
 /// are trusted, as they are for the executable they serve.
@@ -626,6 +630,11 @@ pub fn download_client(
     cancelled(cancel)?;
     fs::create_dir_all(client).map_err(io_error)?;
     let root = root(client)?;
+    let empty = fs::read_dir(&root).map_err(io_error)?.next().is_none();
+    if let Some(index) = r2::load(cancel, empty)? {
+        return r2::install_index(&root, &index, cancel, progress);
+    }
+    cancelled(cancel)?;
     let manifests = CLIENT_MANIFEST_URLS.map(Url::parse);
     let mut error = "Could not fetch the client manifest.".to_owned();
     let mut files = None;

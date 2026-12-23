@@ -167,15 +167,15 @@ The game's own network traffic is not encrypted (the original client's protocol)
 
 ### No client yet?
 
-**Play → Download Client** fetches the community's client files and every game file it has (about 4.5 GB)
-into `client/` in `%LOCALAPPDATA%\FreeRealmsExpanded`. Since v0.3.20 both come from the project's Google Cloud
-bucket, a copy of the community download (`clientmanifest.xml`, the source the community launcher uses) and of the
-community asset host, which went offline in December 2026. The client files fall back to the community host when
-the bucket cannot supply one. That manifest leaves out most game assets, so the launcher then installs the rest into
-new `Assets_NNN.pack` files, and the game has them from its first start instead of streaming them in play.
-Files the host does not have are skipped; the game could not get those either.
-It checks every file against the manifest's XXH64 hash, resumes an interrupted download, and points the client
-folder setting there when done. Use **Pause** and **Resume Download** to take a break. When the button changes to **Play Now!**, press it to start. Click either runner to make them jump.
+**Play → Download Client** installs the game and its completed asset packs into
+`%LOCALAPPDATA%\FreeRealmsExpanded\client`. Allow about 3 GB of downloads and 5 GB on disk.
+The launcher checks the Cloudflare R2 index against a built-in SHA-256 digest, verifies each
+downloaded chunk and checks every file before replacing it. Resume and repair reuse verified
+chunks from partial and installed packs. If the index is unreachable on an empty install, the
+launcher can use the older community mirrors and assemble the packs locally.
+See [publishing a client snapshot](R2.md) for the format and operator commands.
+
+Use **Pause** and **Resume Download** to take a break. When the button changes to **Play Now!**, press it to start. Click either runner to make them jump.
 
 **Settings** keeps window size, controller navigation and the game folder up front. Open **Advanced settings** at the bottom for manual realm enrollment, language overlays, patch configuration and admin tools. Our releases never carry client files. If PLAY reports that DirectX is missing
 (`d3dx9_31.dll`), the link under the message opens Microsoft's DirectX End-User Runtime page.
