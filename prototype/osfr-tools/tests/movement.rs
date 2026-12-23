@@ -187,7 +187,7 @@ fn post_teleport_suppression_expires_and_does_not_authorize_a_hack() {
         &target,
         update([900.0, 0.0, 0.0]),
         0,
-        Duration::from_millis(4_900),
+        Duration::from_millis(19_900),
         test_policy(),
         Some(ExpectedDiscontinuity::developer_teleport(
             0,
@@ -195,13 +195,34 @@ fn post_teleport_suppression_expires_and_does_not_authorize_a_hack() {
         )),
     );
     assert_eq!(pending.decision, Decision::Ignore);
-    let expired = validate(
+    // The target is named once more, exactly, before ordinary checks resume.
+    let again = validate(
         &target,
         update([900.0, 0.0, 0.0]),
         0,
         Duration::from_millis(100),
         test_policy(),
         pending.expected_discontinuity,
+    );
+    assert_eq!(again.decision, Decision::RejectAndSnapBack);
+    assert_eq!(again.reason, Reason::ExpectedDeveloperTeleport);
+    assert_eq!(again.state, target);
+    let waiting = validate(
+        &target,
+        update([900.0, 0.0, 0.0]),
+        0,
+        Duration::from_millis(19_900),
+        test_policy(),
+        again.expected_discontinuity,
+    );
+    assert_eq!(waiting.decision, Decision::Ignore);
+    let expired = validate(
+        &target,
+        update([900.0, 0.0, 0.0]),
+        0,
+        Duration::from_millis(100),
+        test_policy(),
+        waiting.expected_discontinuity,
     );
     assert_eq!(expired.decision, Decision::RejectAndSnapBack);
     assert_eq!(expired.reason, Reason::GrossHorizontalOverspeed);

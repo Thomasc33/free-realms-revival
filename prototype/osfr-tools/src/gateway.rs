@@ -1575,6 +1575,8 @@ impl Gateway {
                                 Some(format!("{:?}", validated.reason)),
                                 Some("ignore"),
                             );
+                            // The token adds up the time between reports: count each once.
+                            last_movement_ms = Some(now_ms);
                             continue;
                         }
                         MovementDecision::RejectAndSnapBack => {

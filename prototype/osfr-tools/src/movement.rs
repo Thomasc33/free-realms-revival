@@ -25,8 +25,10 @@ const VERTICAL_SOFT_MULTIPLIER: f64 = 3.0;
 const VERTICAL_HARD_MULTIPLIER: f64 = 12.0;
 /// Reconstructed positional match tolerance for an authorized discontinuity (R).
 const DISCONTINUITY_RADIUS: f64 = 16.0;
-/// Let client zone/teleport state settle before normal checks resume (R).
-const DISCONTINUITY_TIMEOUT: Duration = Duration::from_secs(5);
+/// Let client zone/teleport state settle before normal checks resume (R). The client keeps
+/// reporting its old pose until the ground at the target has loaded: 19 s were measured on a busy
+/// PC (its log's `WaitForWorldReady`).
+const DISCONTINUITY_TIMEOUT: Duration = Duration::from_secs(20);
 /// The largest ride factor (R): 24 units/s over the 10 units/s base, the fastest glide any
 /// known ride data sends (the shipped rows top out at 22, the community's at 24). The wiki's "up
 /// to 150%" is a ground figure and a gliding ride is sent faster stats than that, so the factor
@@ -177,6 +179,8 @@ pub struct ExpectedDiscontinuity {
     zone_id: u32,
     position: [f32; 3],
     elapsed: Duration,
+    /// The target was sent a second time.
+    repeated: bool,
 }
 
 impl ExpectedDiscontinuity {
@@ -186,6 +190,7 @@ impl ExpectedDiscontinuity {
             zone_id,
             position,
             elapsed: Duration::ZERO,
+            repeated: false,
         }
     }
 
@@ -195,6 +200,7 @@ impl ExpectedDiscontinuity {
             zone_id,
             position,
             elapsed: Duration::ZERO,
+            repeated: false,
         }
     }
 
@@ -205,6 +211,7 @@ impl ExpectedDiscontinuity {
             zone_id,
             position,
             elapsed: Duration::ZERO,
+            repeated: false,
         }
     }
 
@@ -265,7 +272,8 @@ pub struct ValidationResult {
 ///
 /// `elapsed` is server time since the previous client position report. A
 /// matching discontinuity pose is accepted. Far reports are ignored until the
-/// first in-radius report or the reconstructed five-second timeout. The server
+/// first in-radius report or the reconstructed timeout; a teleport that has not arrived by then
+/// is sent once more. The server
 /// must commit its own transition target when issuing the token; `Ignore` means
 /// neither commit the client pose nor send a correction. Clear canceled tokens.
 pub fn validate(
@@ -358,6 +366,16 @@ pub fn validate(
                 reason,
                 expected_discontinuity: Some(token),
             };
+        }
+        // A clamp here would leave the player part of the way back to the old pose: under the
+        // ground, after a rescue from a fall. Name the target again instead.
+        if token.kind == DiscontinuityKind::DeveloperTeleport && !token.repeated {
+            let again = ExpectedDiscontinuity {
+                elapsed: Duration::ZERO,
+                repeated: true,
+                ..token
+            };
+            return rejected(previous, reason, Some(again));
         }
         // (R) Expiry ends suppression. Continue against the server-committed
         // target held in `previous`, with ordinary movement and hack limits.

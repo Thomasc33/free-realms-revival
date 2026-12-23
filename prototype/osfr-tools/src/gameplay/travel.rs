@@ -377,9 +377,14 @@ impl Gameplay {
             )?;
             context.position = target.position;
             self.visit_warpstones(&context, &mut out);
-        } else if opcode == Some(piece_077::ZONE_TELEPORT_REQUEST_OPCODE) {
+        } else if matches!(
+            opcode,
+            Some(piece_077::ZONE_TELEPORT_REQUEST_OPCODE | ZONE_SAFE_TELEPORT_REQUEST_OPCODE)
+        ) {
             // The Atlas starts loading before it knows whether the server will allow the trip.
-            // Finish the load in place, without staging movement or discovering a stone.
+            // Finish the load in place, without staging movement or discovering a stone. A client
+            // that falls under the world (op 122) while the server has it on the ground missed its
+            // last move: the same answer puts it back.
             out.replies.push(dev_teleport::location_packet(
                 character.position,
                 character.rotation,
