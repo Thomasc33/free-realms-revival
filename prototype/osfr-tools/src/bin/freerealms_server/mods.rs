@@ -119,7 +119,7 @@ pub fn command(world: &World, args: &Arguments) -> Result<u8, String> {
                 .and_then(|()| fs::write(note(world, id), serde_json::to_vec_pretty(&pack)?))
                 .map_err(|error| format!("Cannot write {}: {error}", file.display()))?;
             println!("Made {} ({} KB)", file.display(), zip.len().div_ceil(1024));
-            println!("Put this file on the web unchanged, for example in a GitHub release. Then: freerealms-server mods link {id} https://...");
+            println!("Put this file on the web unchanged, for example on GitHub Pages (a GitHub release does not work). Then: freerealms-server mods link {id} https://...");
             Ok(0)
         }
         ["link", id, url] => {
