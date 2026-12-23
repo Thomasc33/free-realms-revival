@@ -8318,7 +8318,7 @@
       "name": "Fast Blast Bow",
       "candidate_recipe_id": null,
       "minigame_type_id": 8,
-      "minigame_id": 138,
+      "minigame_id": 143,
       "source": [
         {
           "kind": "client",
@@ -8359,8 +8359,8 @@
           "evidence": "lab/references/FreeRealms-Legacy/src/Resources/ClientItemDefinitions.json; revision 9e082025391177d5a33ee18c714ddd06b457a695; SHA-256 40a3cc79cfd8adfd50dc689e58de18dc14e21bedd73993b6eab0a43d3d95f025: MinProfileRank 1."
         },
         "minigame_id": {
-          "kind": "reconstructed",
-          "evidence": "(R) Reconstructed 2026-11-07 (the recipe rows were server side): output and rank are the client's item 30310 (MinProfileRank 4); ingredients, minigame and XP follow Quick Shot Bow (rank 1, same family, at or below this rank)."
+          "kind": "client",
+          "evidence": "MiniGameData row 143 is TYPE 8 'Forging: Fast Blast Bow' (name 386085), the recipe's own forging row, as 367 is Tempest Woven Wand's (the 2026-11-07 reconstruction had borrowed 138)."
         },
         "recipe_id": {
           "kind": "reconstructed",
@@ -8457,7 +8457,7 @@
       "name": "Field Support Scalpel",
       "candidate_recipe_id": null,
       "minigame_type_id": 8,
-      "minigame_id": 169,
+      "minigame_id": 145,
       "source": [
         {
           "kind": "client",
@@ -8486,8 +8486,8 @@
           "evidence": "(R) Reconstructed 2026-11-07 (the recipe rows were server side): output and rank are the client's item 30330 (MinProfileRank 4); ingredients, minigame and XP follow Trauma Support Shockrod (rank 1, same family, at or below this rank)."
         },
         "minigame_id": {
-          "kind": "reconstructed",
-          "evidence": "(R) Reconstructed 2026-11-07 (the recipe rows were server side): output and rank are the client's item 30330 (MinProfileRank 4); ingredients, minigame and XP follow Trauma Support Shockrod (rank 1, same family, at or below this rank)."
+          "kind": "client",
+          "evidence": "MiniGameData row 145 is TYPE 8 'Forging: Field Support Scalpel' (name 386087), the recipe's own forging row, as 367 is Tempest Woven Wand's (the 2026-11-07 reconstruction had borrowed 169)."
         },
         "recipe_id": {
           "kind": "reconstructed",
@@ -8584,7 +8584,7 @@
       "name": "First Aid Hammer",
       "candidate_recipe_id": null,
       "minigame_type_id": 8,
-      "minigame_id": 167,
+      "minigame_id": 140,
       "source": [
         {
           "kind": "client",
@@ -8613,8 +8613,8 @@
           "evidence": "(R) Reconstructed 2026-11-07 (the recipe rows were server side): output and rank are the client's item 30270 (MinProfileRank 1); ingredients, minigame and XP follow Stalwart Protector Hammer (rank 1, same family, at or below this rank)."
         },
         "minigame_id": {
-          "kind": "reconstructed",
-          "evidence": "(R) Reconstructed 2026-11-07 (the recipe rows were server side): output and rank are the client's item 30270 (MinProfileRank 1); ingredients, minigame and XP follow Stalwart Protector Hammer (rank 1, same family, at or below this rank)."
+          "kind": "client",
+          "evidence": "MiniGameData row 140 is TYPE 8 'Forging: First Aid Hammer' (name 386082), the recipe's own forging row, as 367 is Tempest Woven Wand's (the 2026-11-07 reconstruction had borrowed 167)."
         },
         "recipe_id": {
           "kind": "reconstructed",
@@ -8723,7 +8723,7 @@
       "name": "Focus Fire Bow",
       "candidate_recipe_id": null,
       "minigame_type_id": 8,
-      "minigame_id": 138,
+      "minigame_id": 364,
       "source": [
         {
           "kind": "client",
@@ -8752,8 +8752,8 @@
           "evidence": "(R) Reconstructed 2026-11-07 (the recipe rows were server side): output and rank are the client's item 30370 (MinProfileRank 8); ingredients, minigame and XP follow Quick Shot Bow (rank 1, same family, at or below this rank)."
         },
         "minigame_id": {
-          "kind": "reconstructed",
-          "evidence": "(R) Reconstructed 2026-11-07 (the recipe rows were server side): output and rank are the client's item 30370 (MinProfileRank 8); ingredients, minigame and XP follow Quick Shot Bow (rank 1, same family, at or below this rank)."
+          "kind": "client",
+          "evidence": "MiniGameData row 364 is TYPE 8 'Forging: Focus Fire Bow' (name 386112), the recipe's own forging row, as 367 is Tempest Woven Wand's (the 2026-11-07 reconstruction had borrowed 138)."
         },
         "recipe_id": {
           "kind": "reconstructed",
@@ -8850,7 +8850,7 @@
       "name": "Frenzy Fighter Hammer",
       "candidate_recipe_id": null,
       "minigame_type_id": 8,
-      "minigame_id": 164,
+      "minigame_id": 168,
       "source": [
         {
           "kind": "client",
@@ -8887,8 +8887,8 @@
           "evidence": "lab/references/FreeRealms-Legacy/src/Resources/ClientItemDefinitions.json; revision 9e082025391177d5a33ee18c714ddd06b457a695; SHA-256 40a3cc79cfd8adfd50dc689e58de18dc14e21bedd73993b6eab0a43d3d95f025: MinProfileRank 20."
         },
         "minigame_id": {
-          "kind": "reconstructed",
-          "evidence": "(R) Reconstructed 2026-11-07 (the recipe rows were server side): output and rank are the client's item 30520 (MinProfileRank 16); ingredients, minigame and XP follow Strong Scrapper Hammer (rank 15, same family, at or below this rank)."
+          "kind": "client",
+          "evidence": "MiniGameData row 168 is TYPE 8 'Forging: Frenzy Fighter Hammer' (name 386102), the recipe's own forging row, as 367 is Tempest Woven Wand's (the 2026-11-07 reconstruction had borrowed 164)."
         },
         "recipe_id": {
           "kind": "client",
@@ -10918,7 +10918,7 @@
       "name": "Spirited Protector Axe",
       "candidate_recipe_id": null,
       "minigame_type_id": 8,
-      "minigame_id": 171,
+      "minigame_id": 363,
       "source": [
         {
           "kind": "client",
@@ -10947,8 +10947,8 @@
           "evidence": "(R) Reconstructed 2026-11-07 (the recipe rows were server side): output and rank are the client's item 30320 (MinProfileRank 4); ingredients, minigame and XP follow Intrepid Protector Axe (rank 1, same family, at or below this rank)."
         },
         "minigame_id": {
-          "kind": "reconstructed",
-          "evidence": "(R) Reconstructed 2026-11-07 (the recipe rows were server side): output and rank are the client's item 30320 (MinProfileRank 4); ingredients, minigame and XP follow Intrepid Protector Axe (rank 1, same family, at or below this rank)."
+          "kind": "client",
+          "evidence": "MiniGameData row 363 is TYPE 8 'Forging: Spirited Protector Axe' (name 386109), the recipe's own forging row, as 367 is Tempest Woven Wand's (the 2026-11-07 reconstruction had borrowed 171)."
         },
         "recipe_id": {
           "kind": "reconstructed",
@@ -11553,7 +11553,7 @@
       "name": "Valiant Guardian Cudgel",
       "candidate_recipe_id": null,
       "minigame_type_id": 8,
-      "minigame_id": 167,
+      "minigame_id": 362,
       "source": [
         {
           "kind": "client",
@@ -11582,8 +11582,8 @@
           "evidence": "(R) Reconstructed 2026-11-07 (the recipe rows were server side): output and rank are the client's item 30260 (MinProfileRank 1); ingredients, minigame and XP follow Stalwart Protector Hammer (rank 1, same family, at or below this rank)."
         },
         "minigame_id": {
-          "kind": "reconstructed",
-          "evidence": "(R) Reconstructed 2026-11-07 (the recipe rows were server side): output and rank are the client's item 30260 (MinProfileRank 1); ingredients, minigame and XP follow Stalwart Protector Hammer (rank 1, same family, at or below this rank)."
+          "kind": "client",
+          "evidence": "MiniGameData row 362 is TYPE 8 'Forging: Valiant Guardian Cudgel' (name 386106), the recipe's own forging row, as 367 is Tempest Woven Wand's (the 2026-11-07 reconstruction had borrowed 167)."
         },
         "recipe_id": {
           "kind": "reconstructed",

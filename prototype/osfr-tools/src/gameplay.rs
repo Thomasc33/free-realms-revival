@@ -3857,6 +3857,12 @@ impl Gameplay {
                     return Ok(out);
                 }
                 match command {
+                    // Inside a lot it is the client's own 127/10, so both ways out are one.
+                    "exit" if self.is_occupied(occupation::Occupation::Housing) => {
+                        if let Some(left) = self.handle_housing(&travel::LEAVE_HOUSE, character)? {
+                            out.absorb(left);
+                        }
+                    }
                     "exit" => self.developer_exit(&mut out)?,
                     "retry" => self.developer_retry(now_ms, &mut out)?,
                     "mine" => {
