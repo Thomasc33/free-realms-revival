@@ -7,6 +7,23 @@ page choose **Security**, then **Report a vulnerability**. Only the maintainers 
 what happened and which version you used. This is a small volunteer project: we read every report, but
 we cannot promise a date. Only the newest release gets fixes.
 
+## What a problem report contains
+
+**Report a problem** in the launcher is for everything that is not a security problem. Reports are public, for good.
+
+- Your words and the kind of problem. If you tick **Add technical details**, also: the versions of the launcher, server and
+  Windows, the name of your graphics card, how the last game ended, and up to 45 log lines. A log line is rebuilt from
+  known, harmless parts: no chat, names or addresses.
+- The launcher takes out what looks private: user folders, your Windows account and computer name, email and internet
+  addresses, phone numbers, keys, tokens and passwords, your character names, and the servers you joined or host. It works by
+  patterns and **can miss some**, so it shows you the exact text first and you can change it. Nothing leaves your PC before
+  you press the button.
+- **Open on GitHub** opens GitHub's form with your account. If this project runs a report service, the launcher can also send
+  the report without an account. The service, at Cloudflare, sees your internet address like every website does; it
+  keeps only a scrambled form of it, for a day, to stop floods ([relay/README.md](relay/README.md#what-protects-it)).
+- Issues written on GitHub are cleaned after they are public. The old text stays in the issue's edit history until somebody
+  deletes it there.
+
 ## The short version
 
 - Free Realms is a program from 2014 that nobody can repair. Treat every server run by someone you do

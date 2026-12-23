@@ -17,7 +17,8 @@ Change it here first.
 
 ## Changing the address
 
-`address.json` holds the current website and repository. To move to another one:
+`address.json` holds the current website and repository, and where the launcher sends problem reports (empty: nowhere;
+`--reports` changes it, see [relay/README.md](../relay/README.md)). To move to another one:
 
 1. **Get the new address ready.** For your own domain, add it under Settings > Pages in the repository, and wait
    until it opens with HTTPS. GitHub then forwards the old website.

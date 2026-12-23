@@ -495,12 +495,16 @@ pub fn server_supports_listing(root: &Path) -> bool {
 
 /// The installed server's release tag (`server/.osfr-release.json`) is at least `min`.
 pub fn server_release_at_least(root: &Path, min: (u32, u32, u32)) -> bool {
+    release_at_least(&server_release(root), min)
+}
+
+/// The installed server's release tag, or nothing.
+pub fn server_release(root: &Path) -> String {
     let text = fs::read_to_string(root.join("server").join(".osfr-release.json")).unwrap_or_default();
-    let tag = serde_json::from_str::<serde_json::Value>(&text)
+    serde_json::from_str::<serde_json::Value>(&text)
         .ok()
         .and_then(|v| v.get("tag")?.as_str().map(str::to_owned))
-        .unwrap_or_default();
-    release_at_least(&tag, min)
+        .unwrap_or_default()
 }
 
 /// v0.3.5: the logs of earlier sessions stay as `<name>-<unix seconds>.log`, the last ten per

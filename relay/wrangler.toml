@@ -1,0 +1,28 @@
+# The problem-report relay as a Cloudflare Worker. README.md has the steps. The GitHub token is never here:
+# `npx wrangler secret put GITHUB_TOKEN`.
+name = "problem-reports"
+main = "worker.js"
+compatibility_date = "2026-06-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+REPOSITORY = "Thomasc33/free-realms-revival"
+# "no" switches the relay off; the launcher then offers GitHub's own form.
+REPORTS_OPEN = "yes"
+# Reports a day from one internet connection, and from everyone together.
+PER_SENDER = "5"
+PER_DAY = "100"
+
+[[durable_objects.bindings]]
+name = "GATE"
+class_name = "Gate"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Gate"]
+
+# Cloudflare's own request logs would hold senders' internet addresses.
+[observability]
+enabled = false
+head_sampling_rate = 0

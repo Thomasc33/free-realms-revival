@@ -1,0 +1,26 @@
+# The tests of the problem-report relay and of the issue clean-up. The launcher's half of the same rules is
+# tested with the launcher.
+name: Report checks
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'relay/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/workflows/issue-privacy.yml'
+      - '.github/workflows/report-checks.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - working-directory: relay
+        run: node --test

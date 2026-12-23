@@ -6,6 +6,7 @@ mod controller;
 mod diagnostics;
 mod download;
 mod modding;
+mod problem;
 mod redesign;
 mod strangers;
 
@@ -605,6 +606,7 @@ pub(crate) struct Launcher {
     /// The warning about servers run by strangers, and the ones the player said yes to.
     strangers: strangers::Strangers,
     modding: modding::Modding,
+    problem: problem::Problem,
     /// The host has read that listing shows their home address.
     list_warned: bool,
     favorites: Vec<String>,
@@ -739,6 +741,7 @@ impl Launcher {
             realm_description: String::new(),
             servers_page: false,
             modding: modding::Modding::default(),
+            problem: problem::Problem::new(cc),
             browser: Vec::new(),
             browser_rx: None,
             browser_problems: Vec::new(),
@@ -863,6 +866,7 @@ impl Launcher {
             self.settings_page = false;
             self.servers_page = false;
             self.modding.page = false;
+            self.problem.page = false;
             self.host_page = false;
             self.message = if self.client.trim().is_empty() {
                 "Choose Download Client on the Play tab.".into()
@@ -1040,6 +1044,7 @@ impl Launcher {
             self.settings_page = false;
             self.servers_page = false;
             self.modding.page = false;
+            self.problem.page = false;
             self.host_page = false;
             self.message = if self.client.trim().is_empty() {
                 "Choose Download Client on the Play tab.".into()
@@ -1903,6 +1908,7 @@ impl Launcher {
                 self.host_page = false;
                 self.servers_page = false;
                 self.modding.page = false;
+                self.problem.page = false;
             }
     
             let label = if self.advanced_open {
@@ -2146,6 +2152,7 @@ impl eframe::App for Launcher {
         self.poll_server();
         self.poll_client();
         self.poll_mods(ctx);
+        self.poll_report(ctx);
         if let Some(receiver) = &self.pending_local {
             match receiver.try_recv() {
                 Ok(result) => {
@@ -2199,6 +2206,7 @@ impl eframe::App for Launcher {
         if let Some((child, _)) = self.child.as_mut() {
             match child.try_wait() {
                 Ok(Some(ending)) => {
+                    self.problem.last_exit = child.exit_code();
                     self.stop_announcer();
                     self.child = None;
                     self.staff = admin::Panel::default();
@@ -2217,7 +2225,7 @@ impl eframe::App for Launcher {
             }
         }
         self.focus_targets.clear();
-        if self.child.is_none() && !self.admin_page && !self.settings_page && !self.servers_page && !self.host_page && !self.modding.page {
+        if self.child.is_none() && !self.admin_page && !self.settings_page && !self.servers_page && !self.host_page && !self.modding.page && !self.problem.page {
             self.art.advance_flight(ctx);
         }
         self.art.draw_backdrop(
@@ -2322,6 +2330,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut cheats_preview = None;
     let mut caution_preview = None;
     let mut mods_preview = None;
+    let mut report_preview = None;
     let mut listed_preview = false;
     let mut window_size = [940.0, 790.0];
     let mut args = raw_args.into_iter();
@@ -2381,6 +2390,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             mods_preview = Some(false);
         } else if arg == "--test-mod-offer" {
             mods_preview = Some(true);
+        } else if arg == "--test-report" {
+            report_preview = Some(false);
+        } else if arg == "--test-report-text" {
+            report_preview = Some(true);
         } else if arg == "--test-list-realm" {
             host_page = true;
             caution_preview = Some(strangers::Caution::ListRealm);
@@ -2514,6 +2527,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             launcher.strangers.caution = caution_preview;
             if let Some(offer) = mods_preview {
                 launcher.preview_mods(offer);
+            }
+            if let Some(read) = report_preview {
+                launcher.preview_report(read);
             }
             if listed_preview {
                 launcher.host = true;

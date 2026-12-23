@@ -562,9 +562,9 @@ pub(crate) fn download(
     fs::rename(&partial, destination).map_err(io_error)
 }
 
-/// Server browser: POST a JSON body (at most 4 KiB) and return the status and the reply (at most 64 KiB).
+/// Server browser and problem reports: POST a JSON body (at most 32 KiB) and return the status and the reply (at most 64 KiB).
 pub(crate) fn post_json(url: &Url, body: &[u8]) -> Result<(u32, Vec<u8>)> {
-    if body.len() > 4096 {
+    if body.len() > 32 * 1024 {
         return Err("Request too large.".into());
     }
     let mut response = native::send(url, 0, Some(body))?;
@@ -1178,6 +1178,14 @@ mod native {
             let disabled = 7_u32;
             if WinHttpSetOption(request.0, 63, (&disabled as *const u32).cast(), 4) == 0 {
                 return Err("Could not secure patch request.".into());
+            }
+            // Whoever takes a POST may have to ask another server first.
+            let wait = 15_000_u32;
+            if body.is_some()
+                && (WinHttpSetTimeouts(request.0, 3000, 3000, 3000, wait as i32) == 0
+                    || WinHttpSetOption(request.0, 7, (&wait as *const u32).cast(), 4) == 0)
+            {
+                return Err("Could not set patch timeouts.".into());
             }
             let range = if offset > 0 {
                 format!("Range: bytes={offset}-\r\n")
