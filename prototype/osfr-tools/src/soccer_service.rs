@@ -1464,6 +1464,7 @@ impl SoccerService {
         session: u64,
         packet: &[u8],
     ) -> io::Result<LifecycleChange> {
+        let results = self.forfeit_results(session);
         let runs = &mut self
             .runs
             .get_mut(&session)
@@ -1479,7 +1480,9 @@ impl SoccerService {
         };
         let forfeited = forfeit.accepted;
         let outcome = if forfeited {
-            forfeit
+            let mut outcome = forfeit;
+            outcome.replies.splice(0..0, results);
+            outcome
         } else {
             runs.handle_client(packet)?
         };
@@ -1493,6 +1496,33 @@ impl SoccerService {
             run: outcome,
             soccer_events,
         })
+    }
+
+    /// The results step (76/5, step 10) for a player who leaves in play, naming the other team as
+    /// the winner. The client opens the soccer results board on that step alone, never on the
+    /// shared 39/18..39/19 set: without it a Leave froze the pitch for good (native 2026-12-22).
+    /// In the first half this half's counters go ahead in play step 12, and the results name the
+    /// second half with zeros: the client shows both halves and never clears one it was not sent.
+    fn forfeit_results(&self, session: u64) -> Vec<Vec<u8>> {
+        let Some(team) = self.runs.get(&session).map(|run| run.team) else { return Vec::new() };
+        if self.setup.is_none() {
+            return Vec::new();
+        }
+        let players = self.player_count();
+        let ServiceEvent::Setup(SoccerPacket::UpdateGameState { mut words }) =
+            self.step(10, players)
+        else {
+            return Vec::new();
+        };
+        let mut replies = Vec::new();
+        if words[1] == 0 {
+            replies.push(self.step(12, players).inner());
+            words[1] = 1;
+            words[4..12].fill(0);
+        }
+        words[0] = 1 - (team as u32).min(1);
+        replies.push(ServiceEvent::Setup(SoccerPacket::UpdateGameState { words }).inner());
+        replies
     }
 
     /// R adapter: complete the generic start handshake. The match begins when

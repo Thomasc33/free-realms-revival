@@ -826,6 +826,33 @@ fn a_quit_in_play_forfeits_and_a_quit_before_play_cancels() {
     assert_eq!(early.run.state, Some(RunState::Cancelled));
 }
 
+/// The client opens the soccer results board on 76/5 step 10 only, so a Leave in play sends it to
+/// the leaver ahead of the shared end set, with the other team as the winner.
+#[test]
+fn a_quit_in_play_opens_the_results_board_as_a_loss() {
+    for team in [0, 1] {
+        let mut service = service();
+        service.set_setup(Setup { match_config: vec![7; 221], teams: vec![8; 38], roles: Default::default() });
+        service.join(KICKER, team, 0).expect("join");
+        service.fill_bots_for_solo(KICKER).expect("fill solo roster");
+        service.offer_minigame(KICKER, 1201, 1, reward_grant(KICKER, 1)).expect("offer");
+        let instance = service.instance_id(KICKER).unwrap();
+        service.handle_minigame_lifecycle(KICKER, &minigame_request(5, instance)).expect("start");
+        service.mark_started(KICKER).expect("start match");
+        let quit = service.handle_minigame_lifecycle(KICKER, &minigame_request(6, instance)).expect("quit");
+        assert_eq!(quit.run.state, Some(RunState::Lost));
+        let board = &quit.run.replies[1];
+        assert_eq!(board[..4], [76, 0, 5, 0]);
+        let word = |i: usize| u32::from_le_bytes(board[4 + 4 * i..8 + 4 * i].try_into().unwrap());
+        assert_eq!(word(12), 10, "the results step");
+        assert_eq!(word(0), 1 - team as u32, "the other team wins");
+        assert_eq!((word(1), word(4), word(11)), (1, 0, 0), "an unplayed second half is all zeros");
+        assert_eq!(quit.run.replies[0][52..56], [12, 0, 0, 0], "the first half's counters go ahead");
+        let subs: Vec<u8> = quit.run.replies[2..].iter().map(|reply| reply[2]).collect();
+        assert_eq!(subs, [14, 18, 47, 19]);
+    }
+}
+
 #[test]
 fn disconnect_mid_match_cancels_run_and_never_pays() {
     let mut service = service();
