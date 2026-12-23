@@ -1081,9 +1081,9 @@ impl Session {
                 max_message: MAX_MESSAGE,
                 max_queued_bytes: 32 * 1024 * 1024,
                 retry_ms: 250,
-                // One minute, like the idle limit: a PC that stands still behind a loading screen
-                // answers nothing for a while.
-                max_retries: 240,
+                // One minute without progress, like the idle limit: a PC that stands still behind a
+                // loading screen answers nothing for a while.
+                max_retries: 33,
             },
         )?;
         Ok(Self {

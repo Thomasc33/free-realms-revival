@@ -14,6 +14,13 @@ use crate::soe::{
     SELECTIVE_ACK,
 };
 
+/// Packets sent again at once, and how many groups fit in one `retry_ms`. A client that is busy drawing
+/// reads its small socket buffer late: the whole window at once only fills it with copies.
+const RESEND_GROUP: usize = 8;
+const RESEND_GROUPS: u64 = 5;
+/// Retries at the full rate; then each waits twice as long as the last, up to eight times `retry_ms`.
+const QUICK_RETRIES: u32 = 2;
+
 #[derive(Debug, Clone, Copy)]
 pub struct SenderConfig {
     pub datagram_limit: usize,
@@ -22,8 +29,9 @@ pub struct SenderConfig {
     pub max_message: usize,
     /// Retained encoded bytes across both unsent and in-flight packets.
     pub max_queued_bytes: usize,
+    /// Wait before the first retries; it doubles while nothing is acknowledged.
     pub retry_ms: u64,
-    /// Retransmissions after the first send. Zero allows only the initial send.
+    /// Retransmissions after the first send with no progress. Zero allows only the initial send.
     pub max_retries: u32,
 }
 
@@ -78,6 +86,13 @@ struct Pending {
     retries: u32,
 }
 
+impl Pending {
+    fn due(&self, now_ms: u64, retry_ms: u64) -> bool {
+        let doubled = self.retries.saturating_sub(QUICK_RETRIES).min(3);
+        self.wire.is_some() && now_ms.saturating_sub(self.sent_at) >= retry_ms << doubled
+    }
+}
+
 pub struct ReliableSender {
     codec: Codec,
     config: SenderConfig,
@@ -87,6 +102,7 @@ pub struct ReliableSender {
     queued: VecDeque<Queued>,
     pending: VecDeque<Pending>,
     last_poll: Option<u64>,
+    last_resend: Option<u64>,
     failed: bool,
 }
 
@@ -126,6 +142,7 @@ impl ReliableSender {
             queued: VecDeque::new(),
             pending: VecDeque::new(),
             last_poll: None,
+            last_resend: None,
             failed: false,
         })
     }
@@ -217,8 +234,7 @@ impl ReliableSender {
             return Err(SendError::ClockWentBackwards);
         }
         for packet in &self.pending {
-            if packet.wire.is_some()
-                && now_ms.saturating_sub(packet.sent_at) >= self.config.retry_ms
+            if packet.due(now_ms, self.config.retry_ms)
                 && packet.retries >= self.config.max_retries
             {
                 self.failed = true;
@@ -229,13 +245,14 @@ impl ReliableSender {
         }
         self.last_poll = Some(now_ms);
         let mut output = Vec::new();
-        for packet in &mut self.pending {
-            if let Some(wire) = &packet.wire {
-                if now_ms.saturating_sub(packet.sent_at) >= self.config.retry_ms {
-                    output.push(wire.clone());
-                    packet.sent_at = now_ms;
-                    packet.retries += 1;
-                }
+        let gap = self.config.retry_ms / RESEND_GROUPS;
+        if self.last_resend.is_none_or(|last| now_ms.saturating_sub(last) >= gap) {
+            let due = |packet: &&mut Pending| packet.due(now_ms, self.config.retry_ms);
+            for packet in self.pending.iter_mut().filter(due).take(RESEND_GROUP) {
+                output.extend(packet.wire.clone());
+                packet.sent_at = now_ms;
+                packet.retries += 1;
+                self.last_resend = Some(now_ms);
             }
         }
         while self.pending.len() < self.config.window {
@@ -281,6 +298,10 @@ impl ReliableSender {
                 if let Some(wire) = acknowledged.wire {
                     self.retained_bytes -= wire.len();
                 }
+            }
+            // The other side is slow, not gone.
+            for packet in &mut self.pending {
+                packet.retries = packet.retries.min(QUICK_RETRIES);
             }
         }
         while self

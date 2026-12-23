@@ -355,3 +355,39 @@ fn malformed_ack_clock_and_configuration_errors_do_not_mutate_sender() {
     sender.acknowledge(&ack(CUMULATIVE_ACK, 0)).unwrap();
     assert!(sender.is_idle());
 }
+
+/// A game that stands still behind a loading screen, then reads eight packets a second.
+#[test]
+fn a_slow_client_is_not_flooded_and_not_dropped() {
+    let slow = SenderConfig {
+        retry_ms: 250,
+        max_retries: 33,
+        ..config()
+    };
+    let mut sender = ReliableSender::new(codec(), slow).unwrap();
+    for message in 0..64 {
+        sender.queue_message(&[message]).unwrap();
+    }
+    let mut sent = sender.poll(0).unwrap().len();
+    assert_eq!(sent, 32);
+    for now in (10..50_000).step_by(10) {
+        let again = sender.poll(now).unwrap().len();
+        assert!(again <= 8, "{again} at once");
+        sent += again;
+    }
+    assert!(sent < 32 * 35, "{sent} packets to a client that reads nothing");
+
+    // Every step forward starts the minute again.
+    for (step, read) in (7u16..64).step_by(8).enumerate() {
+        sender.acknowledge(&ack(CUMULATIVE_ACK, read)).unwrap();
+        for now in (0..40_000).step_by(10) {
+            sender.poll(50_000 + step as u64 * 40_000 + now).unwrap();
+        }
+    }
+    assert!(sender.is_idle());
+
+    sender.queue_message(&[1]).unwrap();
+    let start = 1_000_000;
+    let gone = (start..).step_by(10).find(|now| sender.poll(*now).is_err()).unwrap();
+    assert!((55_000..65_000).contains(&(gone - start)), "{gone}");
+}
