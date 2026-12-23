@@ -4,6 +4,12 @@
 //! violation at 0x00D7FB45 within seconds, before any network traffic (measured 2026-12-21; the same
 //! without our sandbox or art). The launcher starts FreeRealms.exe itself, with no batch file or
 //! `cmd` between them, so it sees that exit code and tries again.
+//!
+//! The cause: the client's crash reporter (`00d7d4e0`) starts a thread, does not find its uploader
+//! program, and clears the pointer (`01bf328c`) that thread is about to read. A file of that name is
+//! enough: it only asks whether there is one. Held on one processor the client died in 9 of 10 starts
+//! without the file and in none of 4 with it (measured 2026-12-22). The retries stay for a folder
+//! that cannot be written.
 use crate::{LoginProvider, Result, regular};
 use std::{
     fs,
@@ -39,6 +45,11 @@ pub enum Protection {
 /// Starts the error of a launch refused because the sandbox could not be set up, so the launcher
 /// can ask the player instead.
 pub const UNPROTECTED: &str = "Your PC could not put the game in its protective sandbox.";
+
+/// What the client's crash reporter looks for beside `FreeRealms.exe` (`00d7d0c0`).
+const UPLOADER: &str = "wws_crashreport_uploader.exe";
+const UPLOADER_TEXT: &str = "Not a program. Free Realms looks for a file with this name when it starts, \
+and can crash without one. The launcher made it.\r\n";
 
 const CRASHED: u32 = 0xC000_0005;
 /// (R) A crash later than this is not the start-up race.
@@ -81,6 +92,12 @@ pub(crate) struct Start {
 impl Start {
     fn run(&self) -> Result<Running> {
         let executable = regular(&self.root, "FreeRealms.exe")?;
+        let uploader = self.root.join(UPLOADER);
+        if fs::symlink_metadata(&uploader).is_err()
+            && let Err(error) = fs::write(&uploader, UPLOADER_TEXT)
+        {
+            log::warn!("{UPLOADER}: {error}; the game may need a few tries to start");
+        }
         if self.protection != Protection::Off {
             match crate::sandbox::start(&self.root, &self.arguments, &self.root.join(".sandbox")) {
                 Ok((process, job)) => {
@@ -344,6 +361,8 @@ mod tests {
             let mut game = fake.start(protection, Instant::now());
             assert_eq!(end(&mut game), Ending::Closed);
             assert_eq!(fake.starts(), ["SessionId=first"; 3], "{protection:?}");
+            let uploader = fs::read_to_string(fake.root.join(UPLOADER)).unwrap();
+            assert_eq!(uploader, UPLOADER_TEXT, "the crash reporter finds its file");
             assert_eq!(fake.logins.load(Ordering::Relaxed), 0, "the unused token still works");
         }
     }
