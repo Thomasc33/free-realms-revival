@@ -60,8 +60,21 @@ impl Launcher {
                         self.settings_page = false;
                         self.servers_page = false;
                         self.modding.page = false;
+                        self.problem.page = false;
                         self.host_page = false;
                         self.realm_popup = false;
+                    }
+                    let report = theme::button(
+                        ui, &self.art, "Report a problem", Vec2::new(190.0, 44.0), true, theme::ButtonSkin::Standard,
+                    );
+                    if report.clicked() {
+                        self.admin_page = false;
+                        self.settings_page = false;
+                        self.servers_page = false;
+                        self.modding.page = false;
+                        self.host_page = false;
+                        self.realm_popup = false;
+                        self.problem.page = true;
                     }
                     // The intro line is what the guide explains; real news (errors, progress) still shows.
                     if self.message != INTRO {
@@ -102,6 +115,8 @@ impl Launcher {
                     self.servers_screen(ui);
                 } else if self.modding.page {
                     self.mods_screen(ui);
+                } else if self.problem.page {
+                    self.report_screen(ui);
                 } else if self.host_page {
                     self.host_screen(ui);
                 } else {
@@ -146,6 +161,7 @@ impl Launcher {
                     self.settings_page = false;
                     self.servers_page = false;
                     self.modding.page = false;
+                    self.problem.page = false;
                     self.host_page = false;
                     self.parade = Some(ui.input(|i| i.time));
                 }
@@ -160,6 +176,8 @@ impl Launcher {
                     3
                 } else if self.modding.page {
                     5
+                } else if self.problem.page {
+                    6
                 } else if self.host_page {
                     1
                 } else {
@@ -188,6 +206,7 @@ impl Launcher {
                         self.host_page = page == 1;
                         self.servers_page = page == 3;
                         self.modding.page = page == 5;
+                        self.problem.page = false;
                         if page == 5 {
                             self.open_mods();
                         }
@@ -1078,6 +1097,7 @@ impl Launcher {
                                 self.admin_page = false;
                                 self.settings_page = true;
                                 self.modding.page = false;
+                                self.problem.page = false;
                                 self.host_page = false;
                                 self.servers_page = false;
                                 close = true;
@@ -1183,6 +1203,7 @@ impl Launcher {
         self.settings_page = false;
         self.servers_page = false;
         self.modding.page = false;
+        self.problem.page = false;
         self.host_page = false;
         self.realm_popup = false;
     }
@@ -2088,7 +2109,7 @@ It's an early preview. Hundreds of quests, the combat jobs, battles, dungeons an
 **3.** Want company? The **Host** tab sets up a realm for your friends, and the **Servers** tab lists realms you can join.
 
 ### Here's how you can help
-Tell us what breaks! Open an issue on the Free Realms Expanded page on GitHub with what you did and what happened; a screenshot helps a lot. Old screenshots, videos and memories of where things stood help us put the world back together too.
+Tell us what breaks! Press **Report a problem** at the bottom of the launcher and write what you did and what happened. Old screenshots, videos and memories of where things stood help us put the world back together too.
 
 The **Get started** button at the bottom of the launcher has the full guide any time. Have fun!
 ";

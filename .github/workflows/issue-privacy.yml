@@ -1,0 +1,38 @@
+# Takes private details (internet addresses, emails, folders with a user name, keys) out of issues that people
+# write on GitHub, and says so. It cannot remove the old text from the issue's edit history: only the author or
+# a maintainer can, by hand, and the comment says how.
+#
+# Issue text is hostile input. No step puts it into a command, an expression or a message: relay/issue.js asks
+# GitHub's API for it. The "Add my server" form is left alone, because it needs its addresses and keys.
+name: Issue privacy
+
+on:
+  issues:
+    types: [opened, edited]
+
+permissions: {}
+
+concurrency:
+  group: issue-privacy-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  clean:
+    if: ${{ !startsWith(github.event.issue.title, '[Server]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: relay
+      - name: Take private details out
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: node relay/issue.js

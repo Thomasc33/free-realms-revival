@@ -1,0 +1,36 @@
+# The launcher fills in "title" and "what" by name (launcher/src/reports.rs, form_link).
+name: Report a problem
+description: Something crashed, looks wrong or does not work
+title: "Problem: "
+labels: ["player report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is the tracker of Free Realms Revival, an unofficial fan project.
+
+        **Everything you write here is public, for good.** Even text you edit out later can stay visible. Leave out names (your character's too), your age, where you live, passwords, internet addresses and ways to contact you. Your GitHub name is shown.
+        Look at your pictures too: names, chat and other windows can be on them.
+
+        Found a way to harm players or hosts? Do not write it here. Choose **Security**, then **Report a vulnerability**.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Versions
+      description: The launcher's version, Windows version and graphics card, if you know them. The launcher's "Report a problem" page can write them for you.
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Please confirm
+      options:
+        - label: I left out names, addresses, passwords and other private things, also in pictures.
+          required: true
+        - label: I am an adult, or a parent or guardian has read this and agreed.
+          required: true

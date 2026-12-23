@@ -172,6 +172,8 @@ pub enum Ending {
 pub struct Game {
     state: State,
     tries: u32,
+    /// How the client last ended, for a problem report.
+    code: Option<u32>,
     dropped: Arc<AtomicBool>,
 }
 
@@ -193,6 +195,7 @@ impl Game {
                 clock,
             },
             tries: 1,
+            code: None,
             dropped: Arc::default(),
         })
     }
@@ -228,8 +231,13 @@ impl Game {
         })
     }
 
+    pub fn exit_code(&self) -> Option<u32> {
+        self.code
+    }
+
     /// What follows the running client's exit with `code`.
     fn after(&mut self, code: u32) -> State {
+        self.code = Some(code);
         let State::Running {
             now,
             mut start,

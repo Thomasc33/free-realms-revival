@@ -1,0 +1,362 @@
+{
+ "public": [
+  {
+   "in": "C:\\Users\\Rowan Smith\\AppData\\Local\\x.log",
+   "out": "C:\\Users\\[name]\\AppData\\Local\\x.log"
+  },
+  {
+   "in": "C:\\Users\\Rowan Smith",
+   "out": "C:\\Users\\[name]"
+  },
+  {
+   "in": "c:/users/rowan/AppData",
+   "out": "c:/users/[name]/AppData"
+  },
+  {
+   "in": "\"path\":\"C:\\\\Users\\\\Rowan\\\\AppData\"",
+   "out": "\"path\":\"C:\\\\Users\\\\[name]\\\\AppData\""
+  },
+  {
+   "in": "C:\\u005cUsers\\u005cRowan\\u005cx",
+   "out": "C:\\u005cUsers\\[name]\\u005cx"
+  },
+  {
+   "in": "file:///C%3A%5CUsers%5CRowan%20Smith%5Cx.log",
+   "out": "file:///C%3A%5CUsers%5C[name]%5Cx.log"
+  },
+  {
+   "in": "C%253A%255CUsers%255CRowan%255Cx",
+   "out": "C%253A%255CUsers%255C[name]%255Cx"
+  },
+  {
+   "in": "/home/rowan/.wine/x and /Users/rowan/Library",
+   "out": "/home/[name]/.wine/x and /Users/[name]/Library"
+  },
+  {
+   "in": "\\\\ROWAN-PC\\share\\x and \\\\\\\\ROWAN-PC\\\\share",
+   "out": "\\\\[name]\\share\\x and \\\\\\\\[name]\\\\share"
+  },
+  {
+   "in": "//ROWAN-PC/share",
+   "out": "//[name]/share"
+  },
+  {
+   "in": "D:\\OneDrive - Smith Family\\Games",
+   "out": "D:\\OneDrive\\Games"
+  },
+  {
+   "in": "mail rowan.smith+game@example.co.uk now",
+   "out": "mail [email] now"
+  },
+  {
+   "in": "rowan (at) example (dot) com",
+   "out": "[email]"
+  },
+  {
+   "in": "rowan at gmail dot com",
+   "out": "[email]"
+  },
+  {
+   "in": "rowan%40example.com",
+   "out": "[email]"
+  },
+  {
+   "in": "I joined 203.0.113.7:20042 and 203[.]0[.]113[.]7, local 127.0.0.1:20043 fine",
+   "out": "I joined [address] and [address], local 127.0.0.1:20043 fine"
+  },
+  {
+   "in": "Version 0.4.2, client 1.910.1.530630, Windows 10.0.26300.1742, build v1.2.3.4",
+   "out": "Version 0.4.2, client 1.910.1.530630, Windows 10.0.26300.1742, build v1.2.3.4"
+  },
+  {
+   "in": "2001:db8::7 and [2001:db8::1]:20042 and fe80::1%eth0 loop ::1 [::1]:80 at 12:34:56",
+   "out": "[address] and [address] and [address] loop ::1 [::1] :80 at 12:34:56"
+  },
+  {
+   "in": "2001:db8:0:0:1:2:3:4",
+   "out": "[address]"
+  },
+  {
+   "in": "::ffff:203.0.113.7",
+   "out": "[address]"
+  },
+  {
+   "in": "std::fs::read core::fmt",
+   "out": "std::fs::read core::fmt"
+  },
+  {
+   "in": "c-203-0-113-7.hsd1.example.net",
+   "out": "c-[address]"
+  },
+  {
+   "in": "play.example.org:20042 and src/main.rs:1234 and rowan.duckdns.org",
+   "out": "[address] and src/main.rs:1234 and [address]"
+  },
+  {
+   "in": "AA:BB:CC:DD:EE:FF aa-bb-cc-dd-ee-ff",
+   "out": "[address] [address]"
+  },
+  {
+   "in": "+44 20 7946 0958, (555) 010-1234, 555-010-1234, 555-0123, 020 7946 0958",
+   "out": "[number], [number], [number], [number], [number]"
+  },
+  {
+   "in": "S-1-5-21-1004336348-1177238915-682003330-1001",
+   "out": "[id]"
+  },
+  {
+   "in": "{3F2504E0-4F89-11D3-9A0C-0305E82C3301}",
+   "out": "{[id]}"
+  },
+  {
+   "in": "SessionId=abc123 Server=1.2.3.4 Locale=en",
+   "out": "SessionId= [removed] Server=[address] Locale=en"
+  },
+  {
+   "in": "\"session_token\": \"s3cr3t\", \"x\": 1",
+   "out": "\"session_token\": [removed], \"x\": 1"
+  },
+  {
+   "in": "password: correct horse battery",
+   "out": "password: [removed]"
+  },
+  {
+   "in": "{\"password\":\"hun\\\"ter2\"}",
+   "out": "{\"password\": [removed]"
+  },
+  {
+   "in": "my password is hunter2",
+   "out": "my password is [removed]"
+  },
+  {
+   "in": "Authorization: Bearer abc.def",
+   "out": "Authorization: [removed]"
+  },
+  {
+   "in": "ticket=7Hj2 key: 9f8a",
+   "out": "ticket= [removed] key: [removed]"
+  },
+  {
+   "in": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc-_",
+   "out": "[removed]"
+  },
+  {
+   "in": "ghp_abcdefghijklmnop1234",
+   "out": "[removed]"
+  },
+  {
+   "in": "0123456789abcdef0123456789abcdef",
+   "out": "[id]"
+  },
+  {
+   "in": "QmFzZTY0IHN0cmluZyB3aXRoIDEyMw==",
+   "out": "[removed]"
+  },
+  {
+   "in": "exit code 0xC0000005 (3221225) at 0x00D7FB45",
+   "out": "exit code 0xC0000005 (3221225) at 0x00D7FB45"
+  },
+  {
+   "in": "https://user:pw@example.com/a/b?token=abc#x",
+   "out": "example.com/a/b"
+  },
+  {
+   "in": "see https://example.com/page and www.example.org",
+   "out": "see example.com/page and example.org"
+  },
+  {
+   "in": "@octocat #12 octo/repo#34 GH-56 octo@abc",
+   "out": "[name] No. 12 octo/repoNo. 34 GH 56 octo(at)abc"
+  },
+  {
+   "in": "<script>x</script> <!-- hidden --> a < b and 1 <2",
+   "out": "< script>x< /script> < !-- hidden --> a < b and 1 <2"
+  },
+  {
+   "in": "[//]: # (hidden)",
+   "out": "[//] : # (hidden)"
+  },
+  {
+   "in": "[text](https://example.com) ![pic](https://example.com/x.png)",
+   "out": "[text] (example.com) ![pic] (example.com/x.png)"
+  },
+  {
+   "in": "&#64;octocat &lt;b&gt;",
+   "out": "& No. 64;octocat & lt;b& gt;"
+  },
+  {
+   "in": "\"character_name\":\"Rowan Spiritglade\", \"content_key\":\"npc_12\"",
+   "out": "\"character_name\": [name], \"content_key\": [removed]"
+  },
+  {
+   "in": "Character name: Rowan Spiritglade",
+   "out": "Character name: [name]"
+  },
+  {
+   "in": "My name is Rowan Smith and it broke",
+   "out": "My name is [name] and it broke"
+  },
+  {
+   "in": "I am 9 years old",
+   "out": "I am [age]"
+  },
+  {
+   "in": "discord: rowan#1234",
+   "out": "discord: [name]"
+  },
+  {
+   "in": "[Chat] Rowan: hello",
+   "out": "[line removed]"
+  },
+  {
+   "in": "Rowan says: meet me",
+   "out": "[line removed]"
+  },
+  {
+   "in": "{\"event\":\"chat\",\"message\":\"hi all\"}",
+   "out": "[line removed]"
+  },
+  {
+   "in": "The spin: the wheel stops. The quest marker is missing after I talk to the npc.",
+   "out": "The spin: the wheel stops. The quest marker is missing after I talk to the npc."
+  },
+  {
+   "in": "My coins went from 100 to 0 at position -1284.8258 -14.957 337.167",
+   "out": "My coins went from 100 to 0 at position -1284.8258 -14.957 337.167"
+  },
+  {
+   "in": "2026-12-21 14:30:05 it crashed on 21/12",
+   "out": "2026-12-21 14:30:05 it crashed on 21/12"
+  },
+  {
+   "in": "costs $5 $$\\color{white}{x}$$",
+   "out": "costs (dollar)5 (dollar)(dollar)\\color{white}{x}(dollar)(dollar)"
+  },
+  {
+   "in": "OneDrive - Smith",
+   "out": "OneDrive"
+  },
+  {
+   "in": "NVIDIA GeForce RTX 4070/PCIe/SSE2",
+   "out": "NVIDIA GeForce RTX 4070/PCIe/SSE2"
+  },
+  {
+   "in": "bug in quests: I can't turn in \"Bixie Trouble\", level 12, 3 times",
+   "out": "bug in quests: I can't turn in \"Bixie Trouble\", level 12, 3 times"
+  },
+  {
+   "in": "a\r\n\r\n\r\n\r\nb",
+   "out": "a\n\nb"
+  },
+  {
+   "in": "pay​load‮x ＠octocat",
+   "out": "payloadx [name]"
+  },
+  {
+   "in": "x́́́́́́́́́",
+   "out": "x́́"
+  },
+  {
+   "in": "```js hidden words\ncode\n```",
+   "out": "```\njs hidden words\ncode\n```"
+  },
+  {
+   "in": "<img width=\"5\" alt=\"Rowan\" src=\"https://github.com/user-attachments/assets/3f2504e0-4f89-11d3-9a0c-0305e82c3301\" />",
+   "out": "![screenshot](https://github.com/user-attachments/assets/3f2504e0-4f89-11d3-9a0c-0305e82c3301)"
+  },
+  {
+   "in": "![Rowan at home](https://github.com/user-attachments/assets/3f2504e0-4f89-11d3-9a0c-0305e82c3301)",
+   "out": "![screenshot](https://github.com/user-attachments/assets/3f2504e0-4f89-11d3-9a0c-0305e82c3301)"
+  },
+  {
+   "in": "hthttps://tps://example.com",
+   "out": "example.com"
+  },
+  {
+   "in": "0011-2233-4455-6677 and 12 34 56 78 9a bc de f0",
+   "out": "[number] and [removed]"
+  },
+  {
+   "in": "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2Vw\nabc=\n-----END PRIVATE KEY-----\nafter",
+   "out": "[removed]\nafter"
+  },
+  {
+   "in": "password:\nhunter2\nnext line",
+   "out": "password: [removed]\nnext line"
+  },
+  {
+   "in": "![a](https://example.com/x.png \"b\")",
+   "out": "![a] (example.com/x.png \"b\")"
+  },
+  {
+   "in": "key-----BEGIN",
+   "out": "key[removed]"
+  },
+  {
+   "in": "token: [1, 2, 3]",
+   "out": "token: [removed]"
+  },
+  {
+   "in": "Bearer abc123",
+   "out": "Bearer [removed]"
+  },
+  {
+   "in": "tcp 203.0.113.7.443 > 10.0.0.2.5000",
+   "out": "tcp [address] > [address]"
+  },
+  {
+   "in": "C:\\Users\\Rowan\\OneDrive - Smith\\x \"D:\\Users\\Zoë\\\"",
+   "out": "C:\\Users\\[name]\\OneDrive\\x \"D:\\Users\\[name]\\\""
+  },
+  {
+   "in": "call me +49 (0)30 123456",
+   "out": "call me [number]"
+  },
+  {
+   "in": "born 04.05.2015",
+   "out": "born [number]"
+  },
+  {
+   "in": "file.txt 2026-12-21T14:30:05Z",
+   "out": "file.txt 2026-12-21T14:30:05Z"
+  },
+  {
+   "in": "ws://example.org:20042/x",
+   "out": "[address]/x"
+  },
+  {
+   "in": "[​Server] my realm",
+   "out": "Server: my realm"
+  },
+  {
+   "in": "Fishing: the free-realms-server-windows zip",
+   "out": "Fishing: the free-realms-server-windows zip"
+  },
+  {
+   "in": "[a\nb]: hidden",
+   "out": "[a\nb] : hidden"
+  },
+  {
+   "in": "### What happened?\n\nThe launcher (v0.4.2) crashed when I pressed **PLAY NOW!**\n\n- [x] I left out names",
+   "out": "### What happened?\n\nThe launcher (v0.4.2) crashed when I pressed **PLAY NOW!**\n\n- [x] I left out names"
+  },
+  {
+   "in": "[Server] my realm",
+   "out": "Server: my realm"
+  }
+ ],
+ "private": [
+  {
+   "in": "Hi @octocat, see #12 and https://example.com/page?id=5 from 203.0.113.7",
+   "out": "Hi @octocat, see #12 and https://example.com/page from [address]"
+  },
+  {
+   "in": "<b>C:\\Users\\Rowan\\x</b> ![pic](https://github.com/user-attachments/assets/3f2504e0-4f89-11d3-9a0c-0305e82c3301)",
+   "out": "<b>C:\\Users\\[name]\\x</b> ![pic](https://github.com/user-attachments/assets/3f2504e0-4f89-11d3-9a0c-0305e82c3301)"
+  },
+  {
+   "in": "Fine as it is: https://github.com/octo/repo/issues/12 ❤️",
+   "out": "Fine as it is: https://github.com/octo/repo/issues/12 ❤️"
+  }
+ ]
+}
