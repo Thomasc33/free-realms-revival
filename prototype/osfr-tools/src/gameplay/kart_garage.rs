@@ -14,8 +14,9 @@ use crate::startup_selfdata::SelfData;
 use crate::vehicle_parts::{self, DECAL, LOGIN_TAIL, Request, SLOTS, Vehicle};
 use std::sync::atomic::{AtomicI32, Ordering};
 
-/// The Games window row: it joins by its own id, as ContentId 121 is a dead row.
-pub(super) const GARAGE_ROW: u32 = 1079;
+/// The ContentId of the Games window row (1079). MiniGameData 121 starts nothing else; the row's own
+/// id is also a Wildwood race's MiniGameData id, and that race's join key would shut the garage out.
+pub(super) const GARAGE_ROW: u32 = 121;
 /// (R) The ids the row itself shows, and the race's icon.
 const TEXT: [u32; 6] = [393_460, 9_870, 403_317, 1, 0, 0];
 /// Locale 407742, for a player with no car.

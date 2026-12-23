@@ -49,7 +49,7 @@ const MAX_COORD: f32 = 100_000.0;
 /// Client text 2019045072.
 const EXIT_MINIGAME: &str = "You cannot teleport now. Exit the current minigame.";
 /// The housing family's leave request (127/10, no body).
-const LEAVE_HOUSE: [u8; 4] = [127, 0, 10, 0];
+pub(super) const LEAVE_HOUSE: [u8; 4] = [127, 0, 10, 0];
 /// `sg_warpstone_01.adr`: the body of all 18 stone actors of `npc_spawns_extra.json`, and of
 /// no other content actor.
 const STONE_MODEL: u32 = 280;

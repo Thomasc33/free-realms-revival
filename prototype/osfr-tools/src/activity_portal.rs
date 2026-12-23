@@ -162,7 +162,7 @@ pub enum Kind {
     /// MiniGameData row and only a live Games window row lists them.
     Kart,
     Derby,
-    /// The Kart & Demo Derby Garage: row 1079 joins by its own id, as ContentId 121 is a dead row.
+    /// The Kart & Demo Derby Garage: the world-tunnel row 1079, joined by its ContentId 121.
     Garage,
     /// L098: a recipe's minigame (cooking, forging, smelting); the row's id is its MiniGameData
     /// row and Play starts `recipe_id` through the recipe book, anywhere (R). L100: `job` is the
@@ -890,7 +890,7 @@ fn runs(row: &LiveRow, a: &Activity) -> bool {
         Kind::Battle => row.category == COMBAT_CATEGORY && row.name_id == a.name_id,
         Kind::Soccer => row.category == SOCCER_CATEGORY && row.name_id == a.name_id,
         Kind::Chess { row_id } => row.entry_type == ENTRY_CLIENT_TUNNEL && row.content_id == row_id,
-        Kind::CardGame { .. } | Kind::Garage => row.id == a.id,
+        Kind::CardGame { .. } => row.id == a.id,
         Kind::Kart
         | Kind::Derby
         | Kind::Recipe { .. }
@@ -901,7 +901,9 @@ fn runs(row: &LiveRow, a: &Activity) -> bool {
         | Kind::Sword
         | Kind::Spot
         | Kind::TowerDefense => row.entry_type == ENTRY_CLIENT_TUNNEL && row.content_id == a.id,
-        Kind::Pirates => row.entry_type == ENTRY_WORLD_TUNNEL && row.content_id == a.id,
+        Kind::Pirates | Kind::Garage => {
+            row.entry_type == ENTRY_WORLD_TUNNEL && row.content_id == a.id
+        }
     }
 }
 
