@@ -9,6 +9,7 @@ use super::api::Session;
 use super::config::{Access, Config};
 use super::doctor::{self, Level, SERVERS};
 use super::files::{Running, World, fingerprint, random};
+use super::mods;
 use super::system::{self, FINISHED, STOP, clean, write_private};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -50,6 +51,8 @@ struct Supervisor<'a> {
     admin: Option<SocketAddr>,
     started: u64,
     restarts: usize,
+    /// The mod folders for the game server, and the look packs for the login server.
+    mods: (Vec<PathBuf>, Option<PathBuf>),
 }
 
 /// One line for the person at the terminal or `journalctl`, with the time in UTC.
@@ -69,6 +72,7 @@ pub fn run(world: &World) -> Result<u8, String> {
         return Err(format!("The server cannot start yet:{}", list.concat()));
     }
     let _lock = world.lock_run()?;
+    let mods = mods::prepare(world)?;
     for old in [world.stop_note(), world.session(), world.run().join("server.json")] {
         let _ = fs::remove_file(old);
     }
@@ -96,6 +100,7 @@ pub fn run(world: &World) -> Result<u8, String> {
         admin: None,
         started: admin::now(),
         restarts: 0,
+        mods,
     };
     let outcome = supervisor.serve(&identity);
     let clean_stop = supervisor.stop();
@@ -225,8 +230,8 @@ impl Supervisor<'_> {
         server.read = log.metadata().map_err(failed)?.len();
         server.ready = false;
         let arguments = match which {
-            GAME => gateway_arguments(self.world, self.config),
-            _ => login_arguments(self.world, self.config),
+            GAME => gateway_arguments(self.world, self.config, &self.mods.0),
+            _ => login_arguments(self.world, self.config, self.mods.1.clone()),
         };
         let mut command = Command::new(doctor::program(self.config, server.name)?);
         command
@@ -364,7 +369,7 @@ fn roll(log: &std::path::Path) -> std::io::Result<()> {
     Ok(())
 }
 
-fn gateway_arguments(world: &World, config: &Config) -> Vec<String> {
+fn gateway_arguments(world: &World, config: &Config, mods: &[PathBuf]) -> Vec<String> {
     let path = |path: PathBuf| path.display().to_string();
     let mut arguments = vec![
         config.listen(0).to_string(),
@@ -393,6 +398,9 @@ fn gateway_arguments(world: &World, config: &Config) -> Vec<String> {
         "0".into(),
         "--stop-with-stdin".into(),
     ];
+    for folder in mods {
+        arguments.extend(["--mod".into(), path(folder.clone())]);
+    }
     if world.terrain().is_dir() {
         arguments.extend(["--terrain".into(), path(world.terrain())]);
     }
@@ -400,7 +408,7 @@ fn gateway_arguments(world: &World, config: &Config) -> Vec<String> {
     arguments
 }
 
-fn login_arguments(world: &World, config: &Config) -> Vec<String> {
+fn login_arguments(world: &World, config: &Config, look_packs: Option<PathBuf>) -> Vec<String> {
     let path = |path: PathBuf| path.display().to_string();
     let game = match config.access {
         // Players outside get --advertise; this computer uses loopback.
@@ -435,6 +443,9 @@ fn login_arguments(world: &World, config: &Config) -> Vec<String> {
         "0".into(),
         "--stop-with-stdin".into(),
     ];
+    if let Some(list) = look_packs {
+        arguments.extend(["--mod-list".into(), path(list)]);
+    }
     if config.invited_only {
         arguments.extend(["--enroll-handles".into(), path(world.whitelist())]);
     } else {
@@ -555,7 +566,7 @@ mod tests {
             ("access = public\naddress = 8.8.4.4", "0.0.0.0", Some("--allow-public")),
         ] {
             let config = Config::parse(text).unwrap();
-            for arguments in [gateway_arguments(&world, &config), login_arguments(&world, &config)] {
+            for arguments in [gateway_arguments(&world, &config, &[]), login_arguments(&world, &config, None)] {
                 assert!(arguments.iter().any(|a| a.starts_with(listen)), "{arguments:?}");
                 let flags: Vec<_> = arguments.iter().filter(|a| a.starts_with("--allow")).map(String::as_str).collect();
                 assert_eq!(flags, flag.into_iter().collect::<Vec<_>>());

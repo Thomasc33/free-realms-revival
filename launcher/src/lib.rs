@@ -11,6 +11,7 @@ pub mod fill;
 pub mod full_assets;
 pub mod gm_tools;
 pub mod local;
+pub mod mods;
 pub mod patch;
 pub mod release;
 mod game;

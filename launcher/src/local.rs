@@ -193,6 +193,8 @@ pub struct LocalSettings {
     /// v0.3.5 (server v0.1.7+): accounts made by enrollment are testers (every realm command
     /// except moderation), so players on a test realm give themselves what they need.
     pub test_realm: bool,
+    /// Mod folders whose `server/` part the gateway loads (server v0.5.0+; docs/Modding.md).
+    pub mods: Vec<PathBuf>,
 }
 
 impl LocalSettings {
@@ -213,6 +215,7 @@ impl LocalSettings {
             public: None,
             listing_key: None,
             test_realm: false,
+            mods: Vec::new(),
         }
     }
 
@@ -395,6 +398,9 @@ pub fn gateway_args(settings: &LocalSettings, client: &Path, plan: &RunPlan) -> 
     ];
     if let Some(terrain) = &settings.terrain {
         args.extend(["--terrain".into(), path(terrain)]);
+    }
+    for folder in &settings.mods {
+        args.extend(["--mod".into(), path(folder)]);
     }
     // v0.1.37 shipped the admin API. Unknown and older installs must still boot.
     // The gateway binds loopback even when the game itself is hosted publicly.

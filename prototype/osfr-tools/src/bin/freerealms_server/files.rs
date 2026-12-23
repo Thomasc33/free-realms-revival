@@ -86,6 +86,13 @@ impl World {
     pub fn content(&self) -> PathBuf {
         self.data.join("content")
     }
+    pub fn mods(&self) -> PathBuf {
+        self.data.join("mods")
+    }
+    /// The zips made by `mods pack`, and where players get them.
+    pub fn packs(&self) -> PathBuf {
+        self.data.join("mod-packs")
+    }
     pub fn terrain(&self) -> PathBuf {
         self.data.join("terrain")
     }

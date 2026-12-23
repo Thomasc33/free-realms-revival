@@ -59,6 +59,8 @@ struct Options {
     /// L077: the realm's listing key (a 32-byte Ed25519 seed); the broker then proves the realm to the
     /// server browser directory (AUTH2 type 3). Without it the broker refuses listing checks.
     listing_key_file: Option<PathBuf>,
+    /// The look packs players are offered (`mods::pack_list`).
+    mod_list: Option<PathBuf>,
     /// L078: the role open enrollment gives a new account (player, tester or builder).
     new_account_role: AccountRole,
     tables: Resources,
@@ -79,6 +81,7 @@ impl Options {
             mut gateway,
         ) = (None, None, None, None, None, None, None);
         let mut listing_key_file = None;
+        let mut mod_list = None;
         let mut new_account_role = AccountRole::Player;
         let (mut session, mut ticket, mut seconds, mut trace_file) = (
             "local-session".to_owned(),
@@ -123,6 +126,7 @@ impl Options {
                 "--gateway" => gateway = Some(value),
                 "--advertise" => advertise = Some(value),
                 "--listing-key-file" => listing_key_file = Some(PathBuf::from(value)),
+                "--mod-list" => mod_list = Some(PathBuf::from(value)),
                 "--new-account-role" => {
                     new_account_role = match AccountRole::parse(&value) {
                         Some(role @ (AccountRole::Player | AccountRole::Tester | AccountRole::Builder)) => role,
@@ -223,6 +227,7 @@ impl Options {
             authenticated,
             auth_bind,
             listing_key_file,
+            mod_list,
             new_account_role,
             stop_with_stdin,
             server_id,
@@ -254,14 +259,15 @@ impl Options {
     }
 }
 
-// (R) Launcher-only AUTH2 broker. Fixed 69-byte replies never echo credentials.
+// (R) Launcher-only AUTH2 broker. Fixed 69-byte replies never echo credentials; only the list of
+// look packs (type 4), the same for everyone, is longer.
 // One request/connection, at most 192 body bytes and 16 sockets, 3 s total.
 struct BrokerPeer {
     stream: TcpStream,
     ip: IpAddr,
     started: Instant,
     input: Vec<u8>,
-    reply: Option<[u8; 69]>,
+    reply: Option<Vec<u8>>,
     written: usize,
 }
 
@@ -282,6 +288,8 @@ struct Broker {
     claims: IpLimiter,
     /// L077: signs listing checks for the server browser directory.
     listing: Option<SigningKey>,
+    /// `--mod-list`: the look packs this server uses, as checked JSON (`mods::pack_list`).
+    mods: Vec<u8>,
 }
 
 impl Broker {
@@ -327,7 +335,21 @@ impl Broker {
                 )),
                 None => None,
             },
+            mods: match &options.mod_list {
+                Some(path) => osfr_tools::mods::pack_list(&fs::read(path)?)?,
+                None => Vec::new(),
+            },
         })
+    }
+
+    /// Type 4 asks for the look packs: 1, a u32 length and the JSON list. A server without any, or
+    /// from before type 4, gives the usual refusal, which the launcher reads as none.
+    fn reply(&mut self, path: &std::path::Path, body: &[u8], peer: IpAddr, now: Instant) -> Vec<u8> {
+        if body == b"AUTH2\x04\0\0\0\0" && !self.mods.is_empty() {
+            let length = self.mods.len() as u32;
+            return [&[1][..], &length.to_le_bytes(), &self.mods].concat();
+        }
+        self.answer(path, body, peer, now).to_vec()
     }
 
     fn answer(
@@ -452,7 +474,7 @@ impl Broker {
                         started: now,
                         input: Vec::new(),
                         written: 0,
-                        reply: if admitted { None } else { Some([0; 69]) },
+                        reply: if admitted { None } else { Some(vec![0; 69]) },
                     });
                 }
                 // Nothing waiting, or a peer that reset before it was accepted: neither may
@@ -478,13 +500,13 @@ impl Broker {
                 if let Some(length) = osfr_tools::le::u32(&peer.input, 0) {
                     let length = length as usize;
                     if !(10..=192).contains(&length) || peer.input.len() > length + 4 {
-                        peer.reply = Some([0; 69]);
+                        peer.reply = Some(vec![0; 69]);
                     } else if peer.input.len() == length + 4 {
-                        peer.reply = Some(self.answer(path, &peer.input[4..], peer.ip, now));
+                        peer.reply = Some(self.reply(path, &peer.input[4..], peer.ip, now));
                     }
                 }
             }
-            if let Some(reply) = peer.reply {
+            if let Some(reply) = &peer.reply {
                 match peer.stream.write(&reply[peer.written..]) {
                     Ok(0) => continue,
                     Ok(n) => peer.written += n,
@@ -1178,6 +1200,7 @@ mod tests {
             enrollment: None,
             claims: IpLimiter::new(1.0, 1.0, 1),
             listing: None,
+            mods: Vec::new(),
         };
         for round in 0..20_000 {
             let mut bytes = match round % 4 {

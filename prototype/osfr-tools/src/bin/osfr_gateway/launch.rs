@@ -7,6 +7,8 @@ pub(super) struct Launch {
     pub portrait_uploads: bool,
     /// Save and stop when standard input ends (`osfr_tools::supervised`).
     pub stop_with_stdin: bool,
+    /// `--mod`, once per world mod folder, in order (`osfr_tools::mods`).
+    pub mods: Vec<PathBuf>,
 }
 
 impl Launch {
@@ -14,6 +16,7 @@ impl Launch {
         let mut max_sessions = MAX_SESSIONS;
         let mut portrait_uploads = false;
         let mut stop_with_stdin = false;
+        let mut mods = Vec::new();
         let bind: SocketAddr = args
             .next()
             .ok_or("usage: osfr-gateway 127.0.0.1:PORT --state FILE [--reference DIR] [--content DIR] [--identity FILE] [--account-store FILE] [--seconds N] [--max-sessions 1..1024] [--portrait-uploads] [--trace FILE] [--tick-stats-seconds N] [--security-log FILE] [--group-invite-ttl-ms N] [--guild-invite-ttl-ms N] [--stop-with-stdin] [--dev-tools] [--admin-port N | --admin-bind IP:PORT] [--admin-web DIR] [--admin-client DIR]")?
@@ -58,6 +61,7 @@ impl Launch {
                 "--reference" => reference = Some(PathBuf::from(value)),
                 "--state" => state = Some(PathBuf::from(value)),
                 "--content" => content = Some(PathBuf::from(value)),
+                "--mod" => mods.push(PathBuf::from(value)),
                 "--identity" => identity = Some(PathBuf::from(value)),
                 "--account-store" => account_store = Some(PathBuf::from(value)),
                 "--ticket" => gateway_ticket = value,
@@ -140,7 +144,26 @@ impl Launch {
             group_invite_ttl_ms,
             guild_invite_ttl_ms,
         };
-        Ok(Self { options, max_sessions, portrait_uploads, stop_with_stdin })
+        if !mods.is_empty() && options.content.is_none() {
+            return Err("--mod changes the world content, so it needs --content".into());
+        }
+        Ok(Self { options, max_sessions, portrait_uploads, stop_with_stdin, mods })
+    }
+
+    /// Play from a copy of the content with the mods laid over it. What builders place in the
+    /// running world keeps going to the original folder, so it outlives the copy.
+    pub(super) fn apply_mods(&mut self) -> Result<(), Box<dyn std::error::Error>> {
+        let Some(content) = self.options.content.clone().filter(|_| !self.mods.is_empty()) else {
+            return Ok(());
+        };
+        let out = content.with_file_name("modded-content");
+        for done in osfr_tools::mods::build(&content, &self.mods, &out)? {
+            let (id, version) = (done.manifest.id, done.manifest.version);
+            event(json!({"event":"mod_loaded","id":id,"version":version,"files":done.files}));
+        }
+        self.options.world.get_or_insert(content);
+        self.options.content = Some(out);
+        Ok(())
     }
 }
 

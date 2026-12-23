@@ -94,6 +94,7 @@ pub mod matchmaking;
 pub mod minigame;
 pub mod mining;
 pub mod moderation;
+pub mod mods;
 pub mod mounts;
 pub mod movement;
 pub mod music_game;

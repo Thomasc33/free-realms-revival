@@ -457,6 +457,46 @@ pub fn fetch_identity(broker: &str) -> Result<[u8; 32], AuthError> {
     reply[1..33].try_into().map_err(|_| AuthError::InvalidReply)
 }
 
+/// The look packs a server offers, as the JSON its operator wrote; empty from one without any or
+/// from an older one, which answers with its usual refusal.
+pub fn fetch_look_packs(broker: &str) -> Result<Vec<u8>, AuthError> {
+    const MOST: usize = 16 * 1024;
+    let address: SocketAddr = broker.trim().parse().map_err(|_| AuthError::InvalidProfile)?;
+    if !broker_ip_allowed(address.ip()) {
+        return Err(AuthError::InvalidProfile);
+    }
+    let mut stream = TcpStream::connect_timeout(&address, CONNECT_TIMEOUT)
+        .map_err(|_| AuthError::ServerUnreachable)?;
+    let start = Instant::now();
+    stream.set_write_timeout(Some(remaining(start)?)).map_err(network_error)?;
+    stream.write_all(b"\x0a\0\0\0AUTH2\x04\0\0\0\0").map_err(network_error)?;
+    let mut read = |bytes: &mut [u8]| {
+        let mut done = 0;
+        while done < bytes.len() {
+            stream.set_read_timeout(Some(remaining(start)?)).map_err(network_error)?;
+            match stream.read(&mut bytes[done..]) {
+                Ok(0) => return Err(AuthError::TryLater),
+                Ok(n) => done += n,
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+                Err(e) => return Err(network_error(e)),
+            }
+        }
+        Ok(())
+    };
+    let mut head = [0; 5];
+    read(&mut head)?;
+    let size = u32::from_le_bytes([head[1], head[2], head[3], head[4]]) as usize;
+    match head[0] {
+        0 => Ok(Vec::new()),
+        1 if size <= MOST => {
+            let mut packs = vec![0; size];
+            read(&mut packs)?;
+            Ok(packs)
+        }
+        _ => Err(AuthError::InvalidReply),
+    }
+}
+
 fn login_at(profile: &Profile, address: SocketAddr) -> Result<SessionToken, AuthError> {
     let mut request = b"AUTH2\x01".to_vec();
     request.extend((profile.account_handle.len() as u32).to_le_bytes());

@@ -4350,7 +4350,8 @@ fn contain<T>(
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let trace_path = trace_path_from_args();
     let tick_window = tick_stats::TickStats::window_from_args(env::args().skip(1))?;
-    let launch = launch::Launch::parse(env::args().skip(1))?;
+    let mut launch = launch::Launch::parse(env::args().skip(1))?;
+    launch.apply_mods()?;
     let stop = launch.stop_with_stdin.then(osfr_tools::supervised::stop_with_stdin).transpose()?;
     let mut server = Server::with_limit(launch.options, launch.max_sessions)?;
     if launch.portrait_uploads {

@@ -139,6 +139,20 @@ freerealms-server cheat "coins 1000"
 An admin can do everything, so do not give this to people you do not know well. `cheat` works on your own character,
 and only while you are playing.
 
+## Mods
+
+Mods change your world, and can give players new pictures and sounds. They go in the `mods` folder of your server
+folder and count from the next start.
+
+```sh
+freerealms-server mods
+freerealms-server mods new my-first-mod
+freerealms-server mods off my-first-mod
+freerealms-server mods on my-first-mod
+```
+
+[Make and use mods](Modding.md) explains how to make one, and how players get its pictures.
+
 ## Backups
 
 Stop the server first.

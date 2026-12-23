@@ -42,6 +42,7 @@ we cannot promise a date. Only the newest release gets fixes.
 | What | Today |
 |---|---|
 | Change your game's files | Refused. Game files come only from the launcher's fixed sources. A patch manifest works only when it is served from your own PC, and must match its SHA-256. |
+| Offer its own pictures and sounds (mods) | Only after you say yes in the launcher. Then it downloads them over `https` from the website it named, which sees your internet address. The file must match its SHA-256 and hold only pictures and sounds; the launcher checks each one. They go in a folder of their own that is emptied before each start. Nobody has looked at what they show. See [docs/Modding.md](docs/Modding.md#is-it-safe). |
 | Send game data | Yes: this is how the game works, and where a flaw in the 2014 client could be used. That is why the sandbox exists. |
 | Choose addresses the game connects to | Yes. It hands the game its world address, and the card window connects to the server you joined. |
 | Open your web browser | Not through the game's old links: the launcher blanks or redirects them. |

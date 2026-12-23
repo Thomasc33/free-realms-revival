@@ -9,7 +9,7 @@
 use std::{
     fs::{self, File},
     io::{self, BufReader, Read, Seek, SeekFrom},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 const MOVIE: &str = "characterSelectV2.gfx";
@@ -60,9 +60,17 @@ fn flip_title(movie: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// A file from the client's `Assets_*.pack` chain: big-endian chunks of (next chunk, count), then
-/// per entry name length, name, offset, length, crc.
+/// A file from the client's `Assets_*.pack` chain.
 pub(crate) fn pack_entry(client: &Path, wanted: &str) -> io::Result<Option<Vec<u8>>> {
+    for pack in pack_files(client)? {
+        if let Some((_, offset, size)) = directory(&pack)?.into_iter().find(|(name, ..)| name == wanted) {
+            return read_at(&pack, offset, size).map(Some);
+        }
+    }
+    Ok(None)
+}
+
+pub(crate) fn pack_files(client: &Path) -> io::Result<Vec<PathBuf>> {
     let mut packs: Vec<_> = fs::read_dir(client)?
         .filter_map(|entry| entry.ok().map(|entry| entry.path()))
         .filter(|path| {
@@ -72,41 +80,50 @@ pub(crate) fn pack_entry(client: &Path, wanted: &str) -> io::Result<Option<Vec<u
         })
         .collect();
     packs.sort();
-    let invalid = |what: &str| io::Error::new(io::ErrorKind::InvalidData, what.to_owned());
-    for pack in packs {
-        let mut file = BufReader::new(File::open(&pack)?);
-        let mut chunk = 0u64;
-        loop {
-            file.seek(SeekFrom::Start(chunk))?;
-            let (next, count) = (be(&mut file)?, be(&mut file)?);
-            if count > 100_000 {
-                return Err(invalid("pack chunk lists too many files"));
-            }
-            for _ in 0..count {
-                let length = be(&mut file)? as usize;
-                if length > 1024 {
-                    return Err(invalid("pack entry name too long"));
-                }
-                let mut name = vec![0; length];
-                file.read_exact(&mut name)?;
-                let (offset, size, _crc) = (be(&mut file)?, be(&mut file)?, be(&mut file)?);
-                if name == wanted.as_bytes() {
-                    if size > MOVIE_LIMIT {
-                        return Err(invalid("pack entry too large"));
-                    }
-                    file.seek(SeekFrom::Start(offset.into()))?;
-                    let mut body = vec![0; size as usize];
-                    file.read_exact(&mut body)?;
-                    return Ok(Some(body));
-                }
-            }
-            if next == 0 || u64::from(next) <= chunk {
-                break;
-            }
-            chunk = next.into();
+    Ok(packs)
+}
+
+fn invalid(what: &str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, what.to_owned())
+}
+
+/// The name, offset and size of everything in a pack: big-endian chunks of (next chunk, count), then
+/// per entry name length, name, offset, length, crc.
+pub(crate) fn directory(pack: &Path) -> io::Result<Vec<(String, u32, u32)>> {
+    let mut file = BufReader::new(File::open(pack)?);
+    let (mut chunk, mut out) = (0u64, Vec::new());
+    loop {
+        file.seek(SeekFrom::Start(chunk))?;
+        let (next, count) = (be(&mut file)?, be(&mut file)?);
+        if count > 100_000 {
+            return Err(invalid("pack chunk lists too many files"));
         }
+        for _ in 0..count {
+            let length = be(&mut file)? as usize;
+            if length > 1024 {
+                return Err(invalid("pack entry name too long"));
+            }
+            let mut name = vec![0; length];
+            file.read_exact(&mut name)?;
+            let (offset, size, _crc) = (be(&mut file)?, be(&mut file)?, be(&mut file)?);
+            out.push((String::from_utf8_lossy(&name).into_owned(), offset, size));
+        }
+        if next == 0 || u64::from(next) <= chunk {
+            return Ok(out);
+        }
+        chunk = next.into();
     }
-    Ok(None)
+}
+
+pub(crate) fn read_at(pack: &Path, offset: u32, size: u32) -> io::Result<Vec<u8>> {
+    if size > MOVIE_LIMIT {
+        return Err(invalid("pack entry too large"));
+    }
+    let mut file = File::open(pack)?;
+    file.seek(SeekFrom::Start(offset.into()))?;
+    let mut body = vec![0; size as usize];
+    file.read_exact(&mut body)?;
+    Ok(body)
 }
 
 fn be(reader: &mut impl Read) -> io::Result<u32> {
@@ -118,7 +135,6 @@ fn be(reader: &mut impl Read) -> io::Result<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
 
     fn scratch(name: &str) -> PathBuf {
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))

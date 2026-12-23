@@ -5,6 +5,7 @@ mod admin_api;
 mod controller;
 mod diagnostics;
 mod download;
+mod modding;
 mod redesign;
 mod strangers;
 
@@ -292,6 +293,7 @@ fn start_local(
     settings: LaunchSettings,
     original_files: bool,
     protection: Protection,
+    looks: modding::Start,
 ) -> Result<(Game, Option<Responder>, LocalRealm), String> {
     let realm_dir = auth::ensure_profile_directory(LOCAL_PROFILE)
         .map_err(auth_error_message)?
@@ -342,7 +344,15 @@ fn start_local(
         std::fs::write(&admin, b"").map_err(|e| e.to_string())?;
     }
     extra_files(std::path::Path::new(&client));
-    let realm = LocalRealm::start(local, client, &realm_dir).map_err(|e| e.to_string())?;
+    looks.dress(client);
+    let realm = LocalRealm::start(local, client, &realm_dir).map_err(|e| {
+        let hint = if local.mods.is_empty() {
+            ""
+        } else {
+            " Mods that change your world are on; if one of them is the cause, turn it off on the Mods page."
+        };
+        format!("{e}{hint}")
+    })?;
     let mut login = Box::new(RealmLogin {
         profile_id: LOCAL_PROFILE.into(),
         broker: Some(realm.broker),
@@ -594,6 +604,7 @@ pub(crate) struct Launcher {
     join_proof: Option<(String, String)>,
     /// The warning about servers run by strangers, and the ones the player said yes to.
     strangers: strangers::Strangers,
+    modding: modding::Modding,
     /// The host has read that listing shows their home address.
     list_warned: bool,
     favorites: Vec<String>,
@@ -727,6 +738,7 @@ impl Launcher {
             realm_name: String::new(),
             realm_description: String::new(),
             servers_page: false,
+            modding: modding::Modding::default(),
             browser: Vec::new(),
             browser_rx: None,
             browser_problems: Vec::new(),
@@ -834,6 +846,7 @@ impl Launcher {
         if self.screenshot.is_some()
             || self.update_installing()
             || self.pending.is_some()
+            || self.modding.busy()
             || self.child.is_some()
         {
             return;
@@ -849,6 +862,7 @@ impl Launcher {
         if self.needs_client() {
             self.settings_page = false;
             self.servers_page = false;
+            self.modding.page = false;
             self.host_page = false;
             self.message = if self.client.trim().is_empty() {
                 "Choose Download Client on the Play tab.".into()
@@ -877,6 +891,7 @@ impl Launcher {
                     .into();
             return;
         }
+        let mut packs = Vec::new();
         if !profile_id.is_empty() {
             let profile = match auth::load_profile(&profile_id) {
                 Ok(profile) => profile,
@@ -895,7 +910,16 @@ impl Launcher {
             if !self.strangers.may_connect(peer, identity, strangers::Next::Play) {
                 return;
             }
+            let agreed = self.modding.agreed(&profile.broker_endpoint, |broker, sender| {
+                std::thread::spawn(move || sender.send(osfr_launcher::mods::offered(&broker)));
+            });
+            let Some(agreed) = agreed else {
+                self.message = "Asking the server which mods it uses...".into();
+                return;
+            };
+            packs = agreed;
         }
+        let looks = self.mods_start(packs);
         let settings = self.settings;
         let on_this_pc = address
             .parse::<std::net::SocketAddr>()
@@ -921,6 +945,7 @@ impl Launcher {
             }
             osfr_launcher::client_fixes::apply(&client, original_files);
             extra_files(std::path::Path::new(&client));
+            looks.dress(&client);
             let mut login: Box<dyn LoginProvider + Send> = Box::new(RealmLogin {
                 profile_id,
                 broker: None,
@@ -987,6 +1012,7 @@ impl Launcher {
         local.test_realm = self.host
             && self.test_realm
             && osfr_launcher::local::server_release_at_least(&root, (0, 1, 7));
+        local.mods = self.world_mods(&root);
         if self.host && self.host_internet {
             match self.host_public.trim().parse::<std::net::IpAddr>() {
                 Ok(ip) if !ip.is_unspecified() && !ip.is_loopback() && !ip.is_multicast() => {
@@ -1013,6 +1039,7 @@ impl Launcher {
         if self.needs_client() {
             self.settings_page = false;
             self.servers_page = false;
+            self.modding.page = false;
             self.host_page = false;
             self.message = if self.client.trim().is_empty() {
                 "Choose Download Client on the Play tab.".into()
@@ -1033,6 +1060,7 @@ impl Launcher {
             Protection::Off
         };
         let original_files = self.original_files;
+        let looks = self.mods_start(Vec::new());
         let (sender, receiver) = mpsc::channel();
         self.pending_local = Some(receiver);
         self.message = "Starting the local realm...".into();
@@ -1044,6 +1072,7 @@ impl Launcher {
                 settings,
                 original_files,
                 protection,
+                looks,
             ));
         });
     }
@@ -1873,6 +1902,7 @@ impl Launcher {
                 self.settings_page = false;
                 self.host_page = false;
                 self.servers_page = false;
+                self.modding.page = false;
             }
     
             let label = if self.advanced_open {
@@ -2115,6 +2145,7 @@ impl eframe::App for Launcher {
         self.poll_patch();
         self.poll_server();
         self.poll_client();
+        self.poll_mods(ctx);
         if let Some(receiver) = &self.pending_local {
             match receiver.try_recv() {
                 Ok(result) => {
@@ -2186,7 +2217,7 @@ impl eframe::App for Launcher {
             }
         }
         self.focus_targets.clear();
-        if self.child.is_none() && !self.admin_page && !self.settings_page && !self.servers_page && !self.host_page {
+        if self.child.is_none() && !self.admin_page && !self.settings_page && !self.servers_page && !self.host_page && !self.modding.page {
             self.art.advance_flight(ctx);
         }
         self.art.draw_backdrop(
@@ -2290,6 +2321,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut servers_preview = false;
     let mut cheats_preview = None;
     let mut caution_preview = None;
+    let mut mods_preview = None;
     let mut listed_preview = false;
     let mut window_size = [940.0, 790.0];
     let mut args = raw_args.into_iter();
@@ -2345,6 +2377,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 old: "3fa9".repeat(16),
                 new: "71c4".repeat(16),
             });
+        } else if arg == "--test-mods" {
+            mods_preview = Some(false);
+        } else if arg == "--test-mod-offer" {
+            mods_preview = Some(true);
         } else if arg == "--test-list-realm" {
             host_page = true;
             caution_preview = Some(strangers::Caution::ListRealm);
@@ -2476,6 +2512,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 launcher.favorites = vec!["01".repeat(32)];
             }
             launcher.strangers.caution = caution_preview;
+            if let Some(offer) = mods_preview {
+                launcher.preview_mods(offer);
+            }
             if listed_preview {
                 launcher.host = true;
                 launcher.host_internet = true;

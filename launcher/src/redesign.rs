@@ -59,6 +59,7 @@ impl Launcher {
                         self.admin_page = !self.admin_page;
                         self.settings_page = false;
                         self.servers_page = false;
+                        self.modding.page = false;
                         self.host_page = false;
                         self.realm_popup = false;
                     }
@@ -99,6 +100,8 @@ impl Launcher {
                     );
                 } else if self.servers_page {
                     self.servers_screen(ui);
+                } else if self.modding.page {
+                    self.mods_screen(ui);
                 } else if self.host_page {
                     self.host_screen(ui);
                 } else {
@@ -114,6 +117,7 @@ impl Launcher {
             self.join_window(ctx);
             self.welcome_window(ctx);
             self.caution_window(ctx);
+            self.offer_window(ctx);
         }
     }
 
@@ -141,6 +145,7 @@ impl Launcher {
                     self.admin_page = false;
                     self.settings_page = false;
                     self.servers_page = false;
+                    self.modding.page = false;
                     self.host_page = false;
                     self.parade = Some(ui.input(|i| i.time));
                 }
@@ -153,18 +158,20 @@ impl Launcher {
                     2
                 } else if self.servers_page {
                     3
+                } else if self.modding.page {
+                    5
                 } else if self.host_page {
                     1
                 } else {
                     0
                 };
-                for (page, label) in [(0, "Play"), (1, "Host"), (3, "Servers"), (2, "Settings")] {
+                for (page, label) in [(0, "Play"), (1, "Host"), (3, "Servers"), (5, "Mods"), (2, "Settings")] {
                     let enabled = page != 1 || self.launcher_dir.is_some();
                     let tab = theme::button(
                         ui,
                         &self.art,
                         label,
-                        Vec2::new(if page >= 2 { 150.0 } else { 124.0 }, 52.0),
+                        Vec2::new(if matches!(page, 2 | 3) { 142.0 } else { 104.0 }, 52.0),
                         enabled,
                         theme::ButtonSkin::Tab {
                             selected: current == page,
@@ -180,6 +187,10 @@ impl Launcher {
                         self.settings_page = page == 2;
                         self.host_page = page == 1;
                         self.servers_page = page == 3;
+                        self.modding.page = page == 5;
+                        if page == 5 {
+                            self.open_mods();
+                        }
                         if page == 3 {
                             self.refresh_servers(ui.ctx());
                         }
@@ -270,6 +281,7 @@ impl Launcher {
             "list_realm": self.list_realm,
             "list_warned": self.list_warned,
             "known_servers": self.strangers.known,
+            "server_mods": self.modding.saved(),
             "test_realm": self.test_realm,
             "realm_name": self.realm_name.trim(),
             "realm_description": self.realm_description.trim(),
@@ -335,6 +347,7 @@ impl Launcher {
         self.list_warned = prefs["list_warned"].as_bool().unwrap_or(false);
         self.list_realm = self.list_warned && prefs["list_realm"].as_bool().unwrap_or(false);
         self.strangers.load(&prefs["known_servers"]);
+        self.modding.load(&prefs["server_mods"]);
         self.test_realm = prefs
             .get("test_realm")
             .and_then(|v| v.as_bool())
@@ -1064,6 +1077,7 @@ impl Launcher {
                             if button(ui, &self.art, "Go to Settings", 190.0) {
                                 self.admin_page = false;
                                 self.settings_page = true;
+                                self.modding.page = false;
                                 self.host_page = false;
                                 self.servers_page = false;
                                 close = true;
@@ -1168,6 +1182,7 @@ impl Launcher {
         self.admin_page = true;
         self.settings_page = false;
         self.servers_page = false;
+        self.modding.page = false;
         self.host_page = false;
         self.realm_popup = false;
     }

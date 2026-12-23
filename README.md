@@ -133,6 +133,8 @@ Building an MMO's worth of content takes good tools. The server includes a devel
 - **Packets, Saves, Report, Client log:** a live message inspector with send, save states, a content checker, and the client's own errors.
 - **Bot client:** a scripted player for automated end-to-end tests, such as logging in, entering a battle arena and winning.
 
+**Mods** change pictures, sounds and world rules without touching the game's own files, and need no programming. See [Make and use mods](docs/Modding.md) and the example in [examples/mods/first-autumn](examples/mods/first-autumn).
+
 **World Builder** (in progress) lets trusted builders place NPCs and exploration coins in the running world, start and stop live events, and persist what they build. Placing NPCs and starting events are in place. Quest authoring and a review step for finished content are still planned. Design: [World Builder](notes/Design/World%20Builder.md) and [Studio Toolkit](notes/Design/Studio%20Toolkit.md).
 
 ## What this repository contains
@@ -185,6 +187,8 @@ A few things to know:
 
 ## Documentation
 
+- [Make and use mods](docs/Modding.md): new pictures, sounds and world rules, without programming
+- [Host a server from the command line](docs/Host-from-the-command-line.md)
 - [Roadmap](ROADMAP.md): what still needs doing, known bugs, and how to help
 - [Start Here](notes/Start%20Here.md): how the repository and the work are organised
 - [Security Model](notes/Design/Security%20Model.md) and [Public Transport](notes/Design/Public%20Transport.md): how login and networking are meant to be secured

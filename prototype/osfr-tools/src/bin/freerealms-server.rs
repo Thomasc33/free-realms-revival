@@ -18,6 +18,8 @@ mod config;
 mod doctor;
 #[path = "freerealms_server/files.rs"]
 mod files;
+#[path = "freerealms_server/mods.rs"]
+mod mods;
 #[path = "freerealms_server/run.rs"]
 mod run;
 #[path = "freerealms_server/setup.rs"]
@@ -48,6 +50,8 @@ While it runs (from a second window):
   cheat \"coins 1000\"    run a realm command as your admin character
 
 Any time:
+  mods                  your mods; also: mods new ID, mods on ID, mods off ID
+  mods pack ID          zip a mod's pictures for players, then: mods link ID https://...
   admin add NAME        give someone every power; also: admin remove NAME, admin list
   allow-key NAME KEY    let a new computer play an account
   backup [FOLDER]       copy players, settings and keys (stop the server first)
@@ -208,6 +212,7 @@ fn command(arguments: &[String]) -> Result<u8, String> {
         "unban" | "unmute" => (&[], 1, usize::MAX),
         "cheat" => (&[("--as", true)], 1, usize::MAX),
         "admin" => (&[], 0, usize::MAX),
+        "mods" => (&[], 0, 3),
         "allow-key" => (&[], 2, 2),
         "registry-entry" => (REGISTRY_FLAGS, 0, 0),
         other => return Err(format!("There is no command {}. See: freerealms-server help", system::clean(other))),
@@ -240,6 +245,7 @@ fn command(arguments: &[String]) -> Result<u8, String> {
         "restore" => backup::restore(&world, &args),
         "registry-entry" => admin::registry_entry(&world, &args),
         "doctor" => check(&world),
+        "mods" => mods::command(&world, &args),
         op => admin::moderate(&world, op, &args),
     }
 }
