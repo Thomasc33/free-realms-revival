@@ -78,7 +78,10 @@
      "kind": "reconstructed",
      "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
     }
-   ]
+   ],
+   "quest_gate": {
+    "after_completed": 4110001
+   }
   },
   {
    "npc_id": 9790100003,
@@ -103,9 +106,7 @@
    "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
    "greeting_string_id": 7320021,
    "quest_ids_given": [
-    4110006,
-    4110023,
-    4110028
+    4110006
    ],
    "quests_given": [],
    "quests_accepted": [],
@@ -116,7 +117,11 @@
      "kind": "reconstructed",
      "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
     }
-   ]
+   ],
+   "quest_gate": {
+    "after_completed": 4110004,
+    "until_completed": 4110013
+   }
   },
   {
    "npc_id": 9790100004,
@@ -230,7 +235,10 @@
      "kind": "reconstructed",
      "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
     }
-   ]
+   ],
+   "quest_gate": {
+    "after_completed": 4110007
+   }
   },
   {
    "npc_id": 9790100008,
@@ -267,7 +275,11 @@
      "kind": "reconstructed",
      "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
     }
-   ]
+   ],
+   "quest_gate": {
+    "after_completed": 4110009,
+    "until_completed": 4110013
+   }
   },
   {
    "npc_id": 9790100009,
@@ -303,7 +315,11 @@
      "kind": "reconstructed",
      "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
     }
-   ]
+   ],
+   "quest_gate": {
+    "after_completed": 4110012,
+    "until_completed": 4110014
+   }
   },
   {
    "npc_id": 9790100010,
@@ -342,7 +358,10 @@
      "kind": "reconstructed",
      "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
     }
-   ]
+   ],
+   "quest_gate": {
+    "after_completed": 4110013
+   }
   },
   {
    "npc_id": 9790100011,
@@ -383,7 +402,10 @@
      "kind": "reconstructed",
      "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
     }
-   ]
+   ],
+   "quest_gate": {
+    "after_completed": 4110017
+   }
   },
   {
    "npc_id": 9790100012,
@@ -420,7 +442,11 @@
      "kind": "reconstructed",
      "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
     }
-   ]
+   ],
+   "quest_gate": {
+    "after_completed": 4110017,
+    "until_completed": 4110023
+   }
   },
   {
    "npc_id": 9790100013,
@@ -456,7 +482,11 @@
      "kind": "reconstructed",
      "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
     }
-   ]
+   ],
+   "quest_gate": {
+    "after_completed": 4110025,
+    "until_completed": 4110027
+   }
   },
   {
    "npc_id": 9790100014,
@@ -492,7 +522,91 @@
      "kind": "reconstructed",
      "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
     }
-   ]
+   ],
+   "quest_gate": {
+    "after_completed": 4110029
+   }
+  },
+  {
+   "npc_id": 9790100015,
+   "name": "Sprig",
+   "name_string_id": 7321140,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 4469,
+   "position": [
+    -1279.2,
+    -14.4,
+    377.8
+   ],
+   "heading": 1.2,
+   "scale": 0.8,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "greeting_string_id": 7321141,
+   "quest_ids_given": [],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ],
+   "quest_gate": {
+    "quest": 4110001,
+    "objectives": [
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "npc_id": 9790100016,
+   "name": "Murk",
+   "name_string_id": 7321150,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 4201,
+   "position": [
+    -1002.4,
+    -52.5,
+    296.9
+   ],
+   "heading": 0.0,
+   "scale": 0.8,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "greeting_string_id": 7321151,
+   "quest_ids_given": [
+    4110023,
+    4110028
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ],
+   "quest_gate": {
+    "after_completed": 4110022
+   }
   },
   {
    "npc_id": 9790100005,

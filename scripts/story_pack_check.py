@@ -2,7 +2,7 @@
 
 It reads the pack's quests, NPCs, pick-ups, job list and text, lays them over data/content, and reports:
 missing NPCs, items, enemies, minigames, pick-ups and texts; ids used twice or outside the pack's ranges; quests nobody
-can reach; talks that cannot end; texts nothing uses; texts too long for the window or too hard to read; and anything a
+can reach; people who are away when a quest needs them; what mod format 2 refuses; talks that cannot end; texts nothing uses; texts too long for the window or too hard to read; and anything a
 level 1 player alone cannot do: levels, jobs, strong enemies, long walks. It lists the STAND-IN rows. With --client it also checks models and text-id clashes against a
 client folder (read only). Exit code 1 when something is wrong.
 
@@ -22,7 +22,14 @@ TOOLS = Path(__file__).resolve().parents[1] / "prototype" / "osfr-tools" / "data
 CONTENT = TOOLS / "content"
 RANGES = {"text": (7300000, 7499999), "small": (3512000, 3514999), "quest": (4110000, 4119999),
           "npc": (9790100000, 9790199999)}
-MAX_TOTAL_BYTES = 32 << 20  # quest_engine.rs: quests, NPCs and jobs.json together
+# Mod format 2 (prototype/osfr-tools/src/mods.rs and mods/basics.rs hold a pack to the same numbers).
+MAX_STORY_BYTES = 4 << 20  # quests, NPCs and jobs.json of one pack, apart from the world's own
+MAX_TEXTS, MAX_LETTERS, MAX_TEXT_BYTES = 5000, 1000, 1 << 20
+TAKEN_TEXT = {7009498, 7063109, 7081077, 7164032, 7204182, 7238629, 7257356, 7285976, 7360431, 7389062, 7398415, 7430430,
+              7533989, 7552530, 7617981, 7649613, 7681115, 7791623, 7810730}
+TAG = re.compile(r'</?[biu]>|<br>|<font color="#[0-9a-fA-F]{6}">|</font>')
+ODD = re.compile("[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069\ufffe-\U0010ffff]")
+GATES = ({"after_completed"}, {"until_completed"}, {"after_completed", "until_completed"}, {"quest", "objectives"})
 MAX_LINES, MAX_CHOICES, MAX_DEPTH = 16, 5, 2  # quest_dialogue.rs
 # The longest texts the shipped quests and trainers show: an answer has 26 letters, a line 420, an introduction 534.
 MAX_ANSWER, MAX_LINE, MAX_BODY, MAX_LABEL, MAX_GOAL = 26, 420, 534, 49, 60
@@ -215,6 +222,67 @@ class Checker:
         if self.models is not None and model not in self.models:
             self.fail(where, f"model {model} is not in the client")
 
+    def format(self):
+        """What the server and the launcher ask of a format 2 pack."""
+        pack, manifest = self.pack, read(self.pack / "mod.json")
+        if manifest["format"] != 2 or manifest["id"] != pack.name:
+            self.fail("mod.json", "needs format 2, and the folder's name as its id")
+        story = [pack / "server" / "jobs.json"]
+        for part in ("quests", "npcs"):
+            found = sorted((pack / "server" / part).glob("*.json"))
+            story += found
+            if [path.name for path in found] != [f"{pack.name}.json"]:
+                self.fail(part, f"must be one file called {pack.name}.json, so that it never meets another pack's")
+        self.size = sum(path.stat().st_size for path in story)
+        if self.size > MAX_STORY_BYTES:
+            self.fail("size", "quests, NPCs and jobs.json are over 4 MB")
+        if len(self.text) > MAX_TEXTS or (pack / "text" / "en_us.json").stat().st_size > MAX_TEXT_BYTES:
+            self.fail("text", "is too much for one pack")
+        for text_id, text in self.text.items():
+            where = f"text {text_id}"
+            if text_id in TAKEN_TEXT:
+                self.fail(where, "the game already uses this number")
+            if not text.strip() or len(text) > MAX_LETTERS:
+                self.fail(where, f"is empty, or longer than {MAX_LETTERS} letters")
+            if ODD.search(text):
+                self.fail(where, "has a line break or a sign the game cannot show")
+            if re.search("[<>]", TAG.sub("", text)):
+                self.fail(where, "uses a tag the format does not allow")
+            if re.search(r"%[%A-Za-z0-9]", text):
+                self.fail(where, "has a % before a letter, a digit or another %")
+            if "://" in text or "www." in text.lower():
+                self.fail(where, "has a web address")
+
+    def gates(self):
+        """Everybody a quest needs must be there whenever a player can be doing it, however late."""
+        quests, before = {q["id"]: q for q in self.quests}, {}
+
+        def done_before(quest_id):  # every quest that is surely finished before this one can start
+            if quest_id not in before:
+                before[quest_id] = set()  # also ends a circle, which `reach` reports
+                for need in quests[quest_id]["prerequisite_quest_ids"] if quest_id in quests else []:
+                    before[quest_id] |= {need} | done_before(need)
+            return before[quest_id]
+
+        gates = {n["npc_id"]: n["quest_gate"] for n in self.npcs if "quest_gate" in n}
+        for npc, gate in list(gates.items()):
+            named = {gate[k] for k in ("after_completed", "until_completed", "quest") if k in gate}
+            goals = {goal["id"] for goal in quests.get(gate.get("quest"), {}).get("objectives", [])}
+            if set(gate) not in GATES or not named <= quests.keys() or not set(gate.get("objectives", [])) <= goals:
+                self.fail(f"npc {npc}", "has a quest_gate the format does not know, or one for a quest or goal that is not here")
+                del gates[npc]
+        for quest in self.quests:
+            needs = [(quest["giver_npc_id"], None)] + [(g["npc_id"], g["id"]) for g in quest["objectives"] if "npc_id" in g]
+            for npc, goal in needs:
+                gate = gates.get(npc, {})
+                if "quest" in gate and (gate["quest"] != quest["id"] or goal not in gate["objectives"]):
+                    self.fail(f"quest {quest['id']}", f"npc {npc} is not there for it")
+                if "after_completed" in gate and gate["after_completed"] not in done_before(quest["id"]):
+                    self.fail(f"quest {quest['id']}", f"npc {npc} may not have come yet")
+                if "until_completed" in gate and (quest.get("repeatable") or quest["id"] not in done_before(gate["until_completed"])):
+                    self.fail(f"quest {quest['id']}", f"npc {npc} may already have left")
+        return len(gates)
+
     def reach(self):
         """Quests a new player can get to, by following prerequisites; and the ones nothing follows."""
         quests, done = {q["id"]: q for q in self.quests}, set()
@@ -326,6 +394,8 @@ class Checker:
         if sorted(listed) != sorted(q["id"] for q in self.quests):
             self.fail("jobs.json", "must list every quest of the pack, or the server does not start")
         ends = self.reach()
+        self.format()
+        gated = self.gates()
         self.new_player()
         self.stand_ins += [f"spawn {row['id']}: {row['source_tags']['position'].split('STAND-IN ')[1]}"
                            for row in self.nodes["spawns"] if "STAND-IN" in row["source_tags"]["position"]]
@@ -335,18 +405,13 @@ class Checker:
                 self.fail(f"text {text_id}", "is never shown")
             if self.client_keys and jenkins_lookup2(f"Global.Text.{text_id}") in self.client_keys:
                 self.fail(f"text {text_id}", "its key is taken by a text of the client")
-        files = [*(CONTENT / "quests").glob("*.json"), *(CONTENT / "npcs").glob("*.json"), CONTENT / "jobs.json",
-                 *(self.pack / "server" / "quests").glob("*.json"), *(self.pack / "server" / "npcs").glob("*.json")]
-        size = sum(path.stat().st_size for path in files)
-        if size > MAX_TOTAL_BYTES:
-            self.fail("size", "quests, NPCs and jobs together are over 32 MB")
-        print(f"{len(self.quests)} quests, {len(self.npcs)} NPCs, {len(self.nodes['spawns'])} pick-ups, {len(self.text)} texts")
+        print(f"{len(self.quests)} quests, {len(self.npcs)} NPCs ({gated} come or go with the story), {len(self.nodes['spawns'])} pick-ups, {len(self.text)} texts")
         print(f"quests nothing follows yet (ends of a chapter or side quests): {ends}")
         print(f"longest walks in metres: {sorted(self.legs, reverse=True)[:4]}")
         print(f"rows that stand in for another lane: {len(self.stand_ins)}")
         if self.show:
             print(*self.stand_ins, sep="\n")
-        print(f"room left for all packs together: {MAX_TOTAL_BYTES - size:,} bytes")
+        print(f"quests, NPCs and jobs.json: {self.size:,} of {MAX_STORY_BYTES:,} bytes")
         print("models and text keys checked against the client" if self.client else "no --client: models and text keys not checked")
         return self.errors
 

@@ -47,7 +47,7 @@
      "kind": "talk_to_npc",
      "id": 3,
      "text_string_id": 7300116,
-     "npc_id": 9790100002,
+     "npc_id": 9790100015,
      "lines": [
       {
        "text_id": 7300112,
@@ -2634,7 +2634,7 @@
   {
    "id": 4110023,
    "title_string_id": 7302300,
-   "giver_npc_id": 9790100003,
+   "giver_npc_id": 9790100016,
    "prerequisite_quest_ids": [
     4110022
    ],
@@ -2656,7 +2656,7 @@
      "kind": "talk_to_npc",
      "id": 2,
      "text_string_id": 7302315,
-     "npc_id": 9790100003,
+     "npc_id": 9790100016,
      "lines": [
       {
        "text_id": 7302311,
@@ -3187,7 +3187,7 @@
   {
    "id": 4110028,
    "title_string_id": 7302800,
-   "giver_npc_id": 9790100003,
+   "giver_npc_id": 9790100016,
    "prerequisite_quest_ids": [
     4110027
    ],
@@ -3272,7 +3272,7 @@
      "kind": "talk_to_npc",
      "id": 5,
      "text_string_id": 7302816,
-     "npc_id": 9790100003,
+     "npc_id": 9790100016,
      "lines": [
       {
        "text_id": 7302814,

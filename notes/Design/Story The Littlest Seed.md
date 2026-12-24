@@ -53,6 +53,26 @@ Sanctuary and the Memorial Caverns, Queensfields, the cultist woods near Merry V
 Blackspore, and one new place: **the Gleam Council's Lost Property Room**, behind a waterfall (area lane). Until that exists,
 chapter 4 plays in the Memorial Caverns under Sanctuary.
 
+### Who stands where, and when
+
+People come and go with the story, for each player on their own (`quest_gate` in the pack). Whoever gives a side quest stays,
+so that it can still be done late; Tuppence, Sprig, Quibble and Bogwin therefore stand in two places for a while.
+
+| Who | Comes | Goes |
+|---|---|---|
+| Sprig, as a pea beside Tuppence | with the third goal of quest 1 | when quest 1 is finished; the hatched Sprig takes its place |
+| Murk in the caverns | after quest 4 | after 13, when he leaves for Blackspore; he is back after 22 |
+| Bogwin in Wugachug | after 7 | stays |
+| Tuppence in Seaside | after 9 | after 13 |
+| Quibble in Snowhill | after 12 | after 14 |
+| Murk in Blackspore | after 13 | stays |
+| Mister Hush | after 17 | stays |
+| Sprig in the caverns | after 17 | after 23 |
+| Nana Gasket in Sanctuary | after 25 | after 27 |
+| Sprig on the hill | after 29 | stays |
+
+When the pack is taken off, a running quest waits and goes on once the pack is back; finished quests stay finished.
+
 ### Rules we keep
 
 - **A new player can start at once**, level 1, without the opening or Chapter 1. Whoever played them gets more out of it.
