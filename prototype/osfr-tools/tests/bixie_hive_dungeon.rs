@@ -90,7 +90,6 @@ const NAMEPLATE: i32 = 11970;
 const ICON: i32 = 662;
 const ARENA_ZONE: u32 = 9600;
 const ARENA_ARRIVAL: [f32; 3] = [136.0, -0.5, 155.0];
-const ADVENTURER: i32 = 1;
 const BRAWLER: i32 = 43;
 const BATTLE_JOB_XP: u32 = 50;
 /// The existing Bixie field actors whose GUIDs and homes the loader also
@@ -1305,17 +1304,17 @@ fn a_failing_start_does_not_stop_the_other_session() {
     let row = battle(&file, BIXIE_HIVE);
     let prizes = prize_ids(row);
 
-    let (mut failing, bag) = fixture.gateway_with_bag(MARKER, 9501, MAX_ITEMS);
+    // In the job it starts with: with a full bag there is no room to switch.
+    let (mut failing, bag) = fixture.gateway_with_bag_seeded(MARKER, 9501, MAX_ITEMS, BIXIE_HIVE, |_| {});
     assert_eq!(bag.items.len(), MAX_ITEMS);
     let mut healthy = fixture.gateway(MARKER, 9502);
     assert!(send(&mut healthy, &switch_job(BRAWLER), 300).state_changed);
 
     // Session one has no room for the prize.
-    assert!(send(&mut failing, &switch_job(ADVENTURER), 300).state_changed);
     let screen = open_battle(&mut failing, MARKER_GUID, row, 400);
     let failed_before = (failing.snapshot(), saved_bytes(&failing));
     let job = active_profile(&failing);
-    assert_eq!(job, ADVENTURER, "a start would switch the job");
+    assert_ne!(job, BRAWLER, "a start would switch the job");
     let refused = send(&mut failing, &go(&screen), 500);
     assert_eq!(active_profile(&failing), job, "a refused start switches no job");
     assert!(!refused.began_zoning && !refused.state_changed);
