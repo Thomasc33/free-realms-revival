@@ -249,13 +249,14 @@ mod tests {
         let joined = connect(&mut server, 2, 14);
         assert!(server.sessions.contains_key(&joined) && server.sessions.contains_key(&second));
         assert!(!server.sessions.contains_key(&first));
-        let mut key = joined;
+        // Each round replays the ended handshake from its own address: the first one is peer 2's.
+        let (mut key, mut index) = (joined, 2);
         for id in 4..=13 {
             let old = server.sessions.remove(&key).unwrap();
             server.end_session(key, old, "login_deadline");
-            connect(&mut server, 0, key.connection_id);
+            connect(&mut server, index, key.connection_id);
             assert!(!server.sessions.contains_key(&key));
-            key = connect(&mut server, 0, id);
+            (key, index) = (connect(&mut server, 0, id), 0);
             assert_eq!(server.sessions.len(), 2);
             assert_eq!(server.world.session_keys.len(), 2);
         }
@@ -264,7 +265,7 @@ mod tests {
         let report = server.tick_stats.sessions.as_ref().unwrap().report();
         assert_eq!(report, json!({
             "event": "session_totals", "started": 13, "ended": 11, "peak": 2,
-            "refused": 1, "close_faults": 0, "datagrams_sent": 10, "datagrams_received": 0,
+            "refused": 1, "close_faults": 0, "datagrams_sent": 11, "datagrams_received": 0,
         }));
         server.shutdown().unwrap();
         assert!(server.tick_stats.sessions.is_none());

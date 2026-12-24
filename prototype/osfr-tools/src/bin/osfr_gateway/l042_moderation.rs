@@ -161,6 +161,8 @@ pub(crate) fn chat_on(channel: u16, text: &str) -> Vec<u8> {
 pub(crate) struct Rig {
     pub(crate) server: Server,
     next: u32,
+    /// The client side of each session's reliable stream.
+    receivers: std::collections::BTreeMap<SessionKey, ReliableReceiver>,
 }
 
 impl Rig {
@@ -172,17 +174,16 @@ impl Rig {
         Self {
             server: Server::new(options).unwrap(),
             next: 0,
+            receivers: Default::default(),
         }
     }
 
     /// `Server::step`, the production close path, with the idle budget kept alive
     /// (`test_support::step`: `send` enters at `dispatch_message`, past the packet path that
     /// refreshes it). It ticks and flushes every session, and nothing here acknowledges those
-    /// sends: wait out the sender's 250 ms retry interval (`Session::new`) so `drain` takes
-    /// them back as resends and acknowledges them.
+    /// sends: `drain` waits for the resends.
     pub(crate) fn step(&mut self) {
         test_support::step(&mut self.server).unwrap();
-        std::thread::sleep(Duration::from_millis(300));
         for key in self.server.sessions.keys().copied().collect::<Vec<_>>() {
             self.drain(key);
         }
@@ -269,9 +270,9 @@ impl Rig {
     }
 
     pub(crate) fn drain(&mut self, key: SessionKey) -> Vec<Vec<u8>> {
-        let now = self.now();
         let session = self.server.sessions.get_mut(&key).unwrap();
-        super::super::f120_fishing_hour_reconnect::drain_replies(session, now)
+        let receiver = self.receivers.entry(key).or_insert_with(test_support::receiver);
+        test_support::read_all(session, receiver, self.server.start)
     }
 
     pub(crate) fn live(&self, key: SessionKey) -> bool {

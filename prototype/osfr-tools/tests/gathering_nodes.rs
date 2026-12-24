@@ -1838,9 +1838,34 @@ fn every_placed_plant_and_node_is_clickable_and_answers() {
     };
     let left_out = nodes.actors().filter(|actor| is_seasonal(actor.position)).count();
     assert_eq!(left_out, seasonal.len(), "every event spawn is a placed node");
+    // Nodes that stand only inside a run: the crates of a fight (a pool with a `job_materials`
+    // node type), and Tommy's research, drawn once Mac's artifact on the same dais is found.
+    let sites = json::read(&data.join("content/collection_nodes.json"));
+    let list = |key: &str| sites[key].as_array().unwrap().iter();
+    let crates: Vec<&str> = list("node_types")
+        .filter(|kind| !kind["job_materials"].is_null())
+        .map(|kind| kind["key"].as_str().unwrap())
+        .collect();
+    let in_a_fight: Vec<(u64, [f64; 2])> = list("spawns")
+        .filter(|spawn| {
+            let pool = list("pools").find(|pool| pool["key"] == spawn["pool_key"]).unwrap();
+            crates.contains(&pool["node_type"].as_str().unwrap())
+        })
+        .map(|spawn| {
+            let at = |i: usize| spawn["position"][i].as_f64().unwrap();
+            (spawn["zone_definition_id"].as_u64().unwrap(), [at(0), at(2)])
+        })
+        .collect();
+    let only_in_a_run = |guid: u64, zone: u32, at: [f32; 3]| {
+        nodes.pickup_kind(guid) == Some("quest-temple-tommy-research")
+            || (in_a_fight.iter()).any(|(z, p)| {
+                *z == u64::from(zone) && (p[0] as f32 - at[0]).abs() < 1e-3 && (p[1] as f32 - at[2]).abs() < 1e-3
+            })
+    };
     let mut rows: Vec<_> = nodes
         .actors()
         .filter(|actor| !is_seasonal(actor.position))
+        .filter(|actor| !only_in_a_run(actor.guid, actor.zone_id, actor.position))
         .map(|actor| (actor.guid, actor.position, actor.name.clone(), false, actor.zone_id))
         .collect();
     let extras = json::read(&data.join("content/npc_spawns_extra.json"));

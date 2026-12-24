@@ -43,6 +43,8 @@ fn action(state: u8, counter: u32, direction: [f32; 4]) -> Vec<u8> {
 
 impl Client {
     pub(super) fn play_soccer(&mut self, quest: u32, index: usize, game: &Game) {
+        // With two soccer quests open, the journal's choice decides which one the match is for.
+        self.send([&[47, 0, 12][..], &quest.to_le_bytes()].concat()).unwrap();
         // Enter by the listed arena, never by a quest-only game id.
         let entry = CONTENT.games().iter().find(|g| !g.quest_only && g.arena == game.arena).unwrap();
         static FILE: LazyLock<serde_json::Value> =

@@ -69,7 +69,7 @@ impl Client {
             };
             let scene = opened.scene_zoning.unwrap_or_else(|| panic!("quest {} row {row}: no arena", q.id));
             assert_eq!(scene.scene, match row {
-                40 | 612 | 616 => "sh_dm_arena", 622..=624 => "bw_dm_arena", _ => "sg_dm_arena",
+                40 | 612 | 615 | 616 | 627 => "sh_dm_arena", 622..=624 => "bw_dm_arena", _ => "sg_dm_arena",
             });
             self.at.zone_id = scene.id.try_into().unwrap();
             self.now += 50;

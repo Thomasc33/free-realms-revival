@@ -90,11 +90,19 @@ pub(super) fn hole(step: &Value) -> Option<u32> {
         .copied()
 }
 
+/// The lure that opens "So A-Luring": any one Guppie sells will do.
+pub(super) fn lure(step: &Value) -> Option<i32> {
+    let item = alternatives(step).first()?["item_id"].as_i64()? as i32;
+    (68_152..=68_164).contains(&item).then_some(item)
+}
+
 pub(super) fn route(q: &RawQuest) -> bool {
     q.objectives.iter().any(|s| hole(s).is_some())
 }
 
 pub(super) fn train(state: &mut GameplayState, fixture: &Fixture) {
+    // Lures are bought, not seeded.
+    state.inventory.coins = 1_000;
     // Include level-20 species (Ferocious Fangler) without giving the player any fish.
     let curves = osfr_tools::profiles::load_curves(fixture.path()).unwrap();
     let profiles = state.profiles.as_mut().unwrap();

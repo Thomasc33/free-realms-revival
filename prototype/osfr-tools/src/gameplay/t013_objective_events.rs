@@ -1796,7 +1796,14 @@ fn staged_state(
 fn restage(game: &mut Gameplay, step: TutorialStep, accepted: bool) {
     let state = game.opening.as_ref().unwrap().state().clone();
     let (state, _, _) = staged_state(state, step, accepted);
-    game.opening = Some(OpeningEngine::load(&reference(), Some(state)).unwrap());
+    let mut opening = OpeningEngine::load(&reference(), Some(state)).unwrap();
+    // `Gameplay::load` gives a tutorial actor the guid of its twin in the world; keep it.
+    let bound: Vec<u64> = game.opening.as_ref().unwrap().actors().iter().map(|a| a.guid).collect();
+    let own: Vec<u64> = opening.actors().iter().map(|a| a.guid).collect();
+    for (own, bound) in own.into_iter().zip(bound) {
+        opening.rebind_actor(own, bound);
+    }
+    game.opening = Some(opening);
 }
 
 /// One active opening stage for a tutorial step.
@@ -2109,6 +2116,21 @@ fn local_gather_drop_is_gated_on_service_job_and_new_count() {
 
     case.game.profiles.as_mut().unwrap().activate(45).unwrap();
     case.game.initialize_world(&case.character, 1_000).unwrap();
+    // Out of range while the plant still stands: a spent one is hidden and says nothing.
+    let here = case.character.position;
+    case.character.position = [case.character.position[0] + 100.0, 0.0, 0.0];
+    let (state, save) = snapshot(&case.game);
+    let out = case
+        .game
+        .handle_in_world(&choose(case.actor), &case.character, 1_000)
+        .unwrap();
+    assert_eq!(
+        chat_texts(&out.replies),
+        vec!["Move closer to interact.".to_owned()]
+    );
+    assert_refusal_changed_nothing(&case, &state, &save);
+    case.character.position = here;
+
     case.game
         .handle_in_world(&choose(case.actor), &case.character, 1_000)
         .unwrap();
@@ -2129,18 +2151,6 @@ fn local_gather_drop_is_gated_on_service_job_and_new_count() {
         .unwrap();
     assert_refusal_changed_nothing(&case, &state, &save);
     assert_eq!(item_count(&case.game, 2884), 4);
-
-    case.character.position = [case.character.position[0] + 100.0, 0.0, 0.0];
-    let (state, save) = snapshot(&case.game);
-    let out = case
-        .game
-        .handle_in_world(&choose(case.actor), &case.character, 1_100)
-        .unwrap();
-    assert_eq!(
-        chat_texts(&out.replies),
-        vec!["Move closer to interact.".to_owned()]
-    );
-    assert_refusal_changed_nothing(&case, &state, &save);
 
     // The fruit and ore drops use the same service/job gate.
     let mut case = tutorial_case(TutorialStep::Gather(1002), 45, true);
