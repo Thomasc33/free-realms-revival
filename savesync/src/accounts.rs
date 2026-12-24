@@ -1,6 +1,6 @@
 //! `identity.accounts.json`, as far as this crate must touch it: which public keys may log in.
 //! A snapshot carries none for the player's own account; each device puts its own in.
-use crate::{Error, Result, sha256, shown};
+use crate::{Error, Result, sha256, shown, snapshot::Entry};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
@@ -55,6 +55,27 @@ impl Accounts {
     /// (guid, displayed name) of the player's own characters.
     pub fn characters(&self) -> Vec<(u64, String)> {
         self.characters_of(&self.owner.to_string())
+    }
+
+    /// Nobody who is listed here had a save in an earlier revision of this world, `before`, and has none
+    /// in `files`. Only that tells a lost save from a character who never entered the world: even one
+    /// of those has other files, such as a friend's request.
+    pub fn check_saves(&self, files: &[Entry], before: &[Entry]) -> Result<()> {
+        let saves = |files: &[Entry]| -> BTreeSet<u64> {
+            let guid = |file: &Entry| {
+                let name = file.path.strip_prefix("characters/")?;
+                // The server restores a save from its last good copy.
+                name.strip_suffix(".last-good").unwrap_or(name).strip_suffix(".json")?.parse().ok()
+            };
+            files.iter().filter_map(guid).collect()
+        };
+        let lost = &saves(before) - &saves(files);
+        let accounts = self.document["store"]["accounts"].as_object();
+        let listed = accounts.into_iter().flatten().flat_map(|(id, _)| self.characters_of(id));
+        match listed.into_iter().find(|(guid, _)| lost.contains(guid)) {
+            Some((_, name)) => Err(Error::SaveMissing(shown(&name, 80))),
+            None => Ok(()),
+        }
     }
 
     fn characters_of(&self, account: &str) -> Vec<(u64, String)> {

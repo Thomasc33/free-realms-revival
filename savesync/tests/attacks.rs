@@ -516,30 +516,13 @@ fn a_world_that_cannot_be_put_away_after_all_comes_back() {
     assert_eq!(coins(&root), before + 1);
 }
 
-/// The app died just before the old world moved aside.
-#[test]
-fn a_world_that_still_waits_is_never_deleted() {
-    let scratch = Scratch::new();
-    let (pc, phone) = pc_and_phone(&scratch);
-    let root = scratch.join("phone");
-    phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
-    let old = coins(&root);
-    play(&scratch.join("pc"), 11);
-    let done = phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
-    fs::rename(root.join("state"), root.join("state.ready")).unwrap();
-    fs::rename(done.backup.unwrap(), root.join("state")).unwrap();
-    let kept = quick(&root).backups().unwrap();
-    assert_eq!((coins(&root), kept.len()), (old, 1));
-    assert_eq!(coins_in(&root.join("state-backups").join(&kept[0].name)), old + 11);
-}
-
 /// Killed, it could not tidy up itself.
 #[test]
 fn a_killed_first_import_leaves_no_empty_world() {
     let scratch = Scratch::new();
     let root = scratch.join("phone");
     fs::create_dir_all(root.join("state/characters")).unwrap();
-    for name in ["characters/.osfr-gateway.lock", "character.json.gateway.lock"] {
+    for name in ["characters/.osfr-gateway.lock", "character.json.gateway.lock", "savesync-try.tmp"] {
         fs::write(root.join("state").join(name), "").unwrap();
     }
     quick(&root);
@@ -823,6 +806,43 @@ fn a_world_without_its_accounts_is_not_taken_for_none() {
     assert!(matches!(phone.snapshot(), Err(Error::Damaged(_))));
     assert!(matches!(phone.import(&snapshot(&pc), Replace::IfNewer), Err(Error::Damaged(_))));
     assert_eq!(coins(&scratch.join("phone")), played);
+}
+
+/// Half deleted, a world still lists its characters. Who never entered the world has no save either.
+#[test]
+fn a_world_that_lost_a_save_is_neither_sent_nor_taken() {
+    let scratch = Scratch::new();
+    let (pc, _) = pc_and_phone(&scratch);
+    let (pc_root, root) = (scratch.join("pc"), scratch.join("phone"));
+    // The phone app's check takes a missing save for a new character, so this one has none.
+    let phone = quick(&root);
+    let lost = |answer: Option<Error>| answer.is_some_and(|error| error.to_string().contains("The save of Ari Vale is missing"));
+    let save = fs::read(save_path(&pc_root)).unwrap();
+    fs::remove_file(save_path(&pc_root)).unwrap();
+    phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+    assert!(!save_path(&root).exists());
+    fs::write(save_path(&pc_root), save).unwrap();
+    phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+    let (mine, before) = (snapshot(&phone), coins(&root));
+
+    for entry in fs::read_dir(pc_root.join("state/characters")).unwrap() {
+        fs::remove_file(entry.unwrap().path()).unwrap();
+    }
+    // A sender that does not notice.
+    let half = scratch.join("half");
+    fs::create_dir_all(half.join("state")).unwrap();
+    fs::copy(pc_root.join("state/identity.accounts.json"), half.join("state/identity.accounts.json")).unwrap();
+    let half = forge(&snapshot(&quick(&half)), |header| {
+        (header.world, header.ancestors) = (mine.header().world, vec![mine.header().revision]);
+    });
+    assert!(lost(phone.import(&Snapshot::decode(&half).unwrap(), Replace::IfNewer).err()));
+    assert!(lost(pc.snapshot().err()));
+    assert_eq!(coins(&root), before);
+
+    fs::create_dir_all(root.join("state-backups")).unwrap();
+    fs::rename(pc_root.join("state"), root.join("state-backups/half")).unwrap();
+    assert!(lost(phone.restore("half").err()));
+    assert_eq!(coins(&root), before);
 }
 
 /// The accounts file was lost and the launcher enrolled its player again: the saves are still there.

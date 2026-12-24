@@ -200,7 +200,10 @@ fn an_import_that_is_cut_off_ends_whole_on_one_side() {
 
         let phone = open(&root, "Phone", 2);
         assert_eq!(coins(&root), old + if used { 11 } else { 0 }, "{step}");
-        assert_eq!(phone.backups().unwrap().len(), usize::from(used), "{step}");
+        // The other of the two is kept, unless it was not yet written.
+        let kept: Vec<u32> = phone.backups().unwrap().iter().map(|kept| coins_in(&root.join("state-backups").join(&kept.name))).collect();
+        let other = (new_at != "state.incoming").then_some(old + if used { 0 } else { 11 });
+        assert_eq!(kept, Vec::from_iter(other), "{step}");
         for left in ["state.incoming", "state.ready", "state.replaced"] {
             assert!(!root.join(left).exists(), "{step}: {left}");
         }

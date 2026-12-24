@@ -15,6 +15,8 @@ pub enum Error {
     NoWorld,
     /// The world has no player with the local handle.
     NoLocalPlayer,
+    /// This character is still listed, but had a save once and has none now: a half deleted world.
+    SaveMissing(String),
     /// A state file this version does not know: refusing beats leaving progress behind.
     UnknownFile(String),
     /// The other world was saved by a newer server than this device has.
@@ -57,6 +59,7 @@ impl fmt::Display for Error {
             Self::HostedServer => f.write_str("That folder is a hosted server. A solo world cannot be copied into it."),
             Self::NoWorld => f.write_str("There is no world here yet."),
             Self::NoLocalPlayer => f.write_str("This world has no player that belongs to this app."),
+            Self::SaveMissing(name) => write!(f, "The save of {name} is missing from that world, so it cannot be used. Nothing was changed."),
             Self::UnknownFile(name) => write!(f, "This world has a file this version cannot carry ({name}). Update the app, then try again."),
             Self::NewerServer { theirs, mine } => write!(f, "That world was played with game version {theirs}, and this device has {mine}. Update this device first. Nothing was changed."),
             Self::NewerFormat(_) => f.write_str("That world was saved by a newer app. Update this device first. Nothing was changed."),
@@ -87,7 +90,7 @@ impl Error {
     /// hosted server or a failing disk: those pass, and the world is as good as before. Nor a world of
     /// a newer app: it could not come back from the backups before the update that also repairs this.
     pub(crate) fn unreadable(&self) -> bool {
-        matches!(self, Self::Unfinished | Self::Damaged(_) | Self::NoLocalPlayer | Self::UnknownFile(_))
+        matches!(self, Self::Unfinished | Self::Damaged(_) | Self::NoLocalPlayer | Self::SaveMissing(_) | Self::UnknownFile(_))
     }
 }
 

@@ -229,13 +229,14 @@ impl World {
     }
 
     /// The folder that [`Self::guard_for`] made for the locks goes again if no world came: the apps would
-    /// take it for one. Only while they are held, and never more than these.
+    /// take it for one. Only while they are held, and never more than these and what a trial left.
     fn tidy(&self) {
         let state = self.state();
         let waits = [READY, REPLACED].iter().any(|name| beside(&state, name).exists());
-        let empty = walk(&state).is_ok_and(|files| files.iter().all(|(path, _)| INSIDE.contains(&path.as_str())));
-        if !waits && empty {
-            INSIDE.iter().for_each(|name| drop(fs::remove_file(state.join(name))));
+        let Ok(files) = walk(&state) else { return };
+        let ours = |path: &str| INSIDE.contains(&path) || path.rsplit('/').next() == Some(TRIAL);
+        if !waits && files.iter().all(|(path, _)| ours(path)) {
+            files.iter().for_each(|(path, _)| drop(fs::remove_file(state.join(path))));
             // Each only if nothing is in it.
             [state.join("characters"), state].iter().for_each(|folder| drop(fs::remove_dir(folder)));
         }
@@ -284,7 +285,10 @@ impl World {
             rename(&state, &incoming)?;
         }
         // Before the old world is back: beside that one, a copy that waits is kept.
-        remove(&ready)?;
+        if ready.exists() {
+            rename(&ready, &incoming)?;
+            remove(&incoming)?;
+        }
         if replaced.exists() {
             rename(&replaced, &state)?;
         }
@@ -399,7 +403,11 @@ impl World {
         // With none of its characters left it is no later state of that world but another one, so
         // the player is asked before either replaces the other.
         let same = |tip: &Header| tip.characters.is_empty() || tip.characters.iter().any(|old| characters.iter().any(|new| new.name == old.name));
-        let (world, ancestors, played_seconds) = match before.filter(|before| same(&before.tip)) {
+        let before = before.filter(|before| same(&before.tip));
+        if let Some(before) = &before {
+            accounts.check_saves(&entries, &before.tip.files)?;
+        }
+        let (world, ancestors, played_seconds) = match before {
             Some(Lineage { tip, since, .. }) => {
                 let ancestors = [tip.revision].into_iter().chain(tip.ancestors).collect();
                 (tip.world, ancestors, tip.played_seconds.saturating_add(since))
@@ -463,6 +471,7 @@ impl World {
                 }
                 tip = settle(&theirs.header, &[&mine.header])?;
             }
+            continues(theirs, mine)?;
             if tip.files == mine.header.files {
                 // The same world after a choice made elsewhere: only its history is new.
                 self.set_tip(&tip)?;
@@ -499,6 +508,7 @@ impl World {
             if !theirs.header.replaces(&mine.header) {
                 return Err(Error::NeedsChoice);
             }
+            continues(theirs, mine)?;
         }
         let before = mine.as_ref().map(Snapshot::accounts).transpose()?;
         Ok(Some(Change {
@@ -620,7 +630,12 @@ impl World {
     fn restore_held(&self, name: &str) -> Result<Imported> {
         let from = self.backup(name)?;
         // As it is now: it may have been played after its last revision, or never have had one.
-        let Ok(Some((kept, _))) = self.describe(&from, 0) else { return self.restore_as_it_is(&from) };
+        let kept = match self.describe(&from, 0) {
+            Ok(Some((kept, _))) => kept,
+            // No server can repair this, and it would look like a world with a new character.
+            Err(error @ Error::SaveMissing(_)) => return Err(error),
+            _ => return self.restore_as_it_is(&from),
+        };
         self.accepts(&kept.header)?;
         let mine = self.revise(0).ok().flatten();
         let others: Vec<&Header> = mine.iter().map(|mine| &mine.header).collect();
@@ -731,7 +746,9 @@ impl World {
         rename(&staging, &ready)?;
         // No flush between the two moves, so that the time without a world is short.
         if had && let Err(error) = move_now(&state, &replaced) {
-            remove(&ready)?;
+            // In one step: half deleted, it could still be taken for a world.
+            rename(&ready, &staging)?;
+            remove(&staging)?;
             return Err(error.into());
         }
         let done = rename(&ready, &state).map_err(Error::from).and_then(|()| self.finish());
@@ -842,6 +859,12 @@ fn settle(chosen: &Header, others: &[&Header]) -> Result<Header> {
         }
     }
     Header { ancestors, saved_at: now(), ..chosen.clone() }.seal()
+}
+
+/// The sender may have lost files without knowing: a later revision of the same world has all of its saves.
+fn continues(theirs: &Snapshot, mine: &Snapshot) -> Result<()> {
+    let later = theirs.header.world == mine.header.world && theirs.header.replaces(&mine.header);
+    if later { theirs.accounts()?.check_saves(&theirs.header.files, &mine.header.files) } else { Ok(()) }
 }
 
 fn entries(files: &Files) -> Vec<Entry> {

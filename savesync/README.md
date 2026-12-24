@@ -115,6 +115,11 @@ app's `Check` first, as an import does.
 launcher has made a new one, the saves are still there but belong to nobody: that counts as a world of its own, related to
 no other, so the player chooses.
 
+**Nor is a half deleted world taken for a whole one.** If a character is still listed and had a save in the revision before,
+but has neither that nor its last good copy now, the world is refused with `SaveMissing`: where it would be sent, where a
+later revision of a device's own world arrives, and in `restore`. A character who never entered the world has no save in any
+revision and passes. The app's own `Check` sees one folder only, so it cannot tell the two apart.
+
 **The server must be stopped.** Players, accounts and gifts are separate files, and only then do they belong together.
 One file, `state.lock` beside `state/`, stands for the whole world and never moves. The gateway holds it while it runs
 (`osfr_tools::save_lease`), and this crate holds it for the whole of every operation. A server that starts meanwhile
