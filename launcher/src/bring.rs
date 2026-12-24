@@ -68,7 +68,9 @@ impl Making {
     fn take(root: &Path) -> Result<Self> {
         let disk = |error: std::io::Error| format!("Could not make the launcher's folder: {error}");
         fs::create_dir_all(root).map_err(disk)?;
-        let file = File::options().create(true).append(true).open(root.join("world.lock")).map_err(disk)?;
+        let lock = root.join("world.lock");
+        platform::make_writable(&lock); // a copied folder may have it read-only
+        let file = File::options().create(true).append(true).open(lock).map_err(disk)?;
         match file.try_lock() {
             Ok(()) => Ok(Self(Some(file))),
             Err(fs::TryLockError::WouldBlock) => Err("Another launcher window is copying, starting or moving your world right now. Wait until it is done, then try again.".into()),

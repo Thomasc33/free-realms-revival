@@ -300,13 +300,15 @@ pub(crate) mod tests {
     fn play_works_with_locks_that_may_only_be_read() {
         let (root, own) = launcher("locks");
         own.prepare().unwrap();
-        for lock in ["state.lock", "savesync.lock"] {
-            let path = own.server.join(lock);
+        drop(bring::starting(&root, false).unwrap());
+        for lock in ["server/state.lock", "server/savesync.lock", "world.lock"] {
+            let path = root.join(lock);
             let mut access = fs::metadata(&path).unwrap().permissions();
             access.set_readonly(true);
             fs::set_permissions(path, access).unwrap();
         }
         own.prepare().unwrap();
+        assert!(bring::starting(&root, false).is_ok());
         fs::remove_dir_all(root).unwrap();
     }
 
