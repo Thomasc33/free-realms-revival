@@ -781,6 +781,31 @@ fn name_checks_follow_other_accounts_without_reserving_a_cancelled_pick() {
     assert!(store.account(2).unwrap().character_guids.is_empty());
 }
 
+// The original client stays on "Loading..." after a refused creation; the answer to a name check
+// that follows leads it back to the name screen (client 0x0070fdc0, 0x00710e20).
+#[test]
+fn a_refused_creation_is_followed_by_the_reason_as_a_name_check() {
+    let t = Temp::new();
+    let mut service = service(&t);
+    service.handle(&login_request()).unwrap();
+    let made = service.handle(&create_request("Ari", "Vale")).unwrap();
+    assert_eq!(made.replies.len(), 1);
+    let mut elsewhere = create_request("Pip", "Lake");
+    elsewhere[1..5].copy_from_slice(&2i32.to_le_bytes());
+    for (request, code, status, name) in [
+        (create_request("Ari", "Vale"), 4, 2, "Ari"),
+        (create_request("Ari", "Lake"), 5, 2, "AriT"),
+        (elsewhere, 2, 6, "Pip"),
+    ] {
+        let refused = service.handle(&request).unwrap();
+        assert_eq!(refused.replies[0], login::create_reply(code, 0));
+        assert_eq!(name_check_status(&refused.replies[1]), status);
+        let size = refused.replies[1][11] as usize;
+        assert_eq!(&refused.replies[1][15..15 + size], name.as_bytes());
+        assert!(!refused.created);
+    }
+}
+
 #[test]
 fn only_servers_that_accept_creation_can_approve_a_name() {
     let t = Temp::new();
