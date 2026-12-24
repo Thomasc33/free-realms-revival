@@ -328,21 +328,21 @@ fn losing_the_ride_item_puts_the_ride_away() {
     }
 }
 
-/// Its mod is off, so the ride is not in the catalogue. The training was paid for and stays, as long
-/// as the item is owned.
+/// Its mod is off, or it is of a newer release that another device of the player has, so the ride is
+/// not in the catalogue. The training was paid for and stays, as long as the item is owned.
 #[test]
-fn a_trained_ride_of_a_mod_that_is_off_keeps_its_training() {
+fn a_trained_ride_that_is_unknown_here_keeps_its_training() {
     let catalog = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/content/mounts.json");
     let trained = BTreeSet::from([1, 2, 3]);
     let mut service = MountService::new(MountCatalog::load(catalog).unwrap()).with_upgraded(trained);
     let mut owned = InventoryState {
         coins: 0,
-        items: stacks(1, &[3_500_100, 3_400_000]).collect(),
+        items: stacks(1, &[3_500_100, 33_000]).collect(),
         equipment: Vec::new(),
         next_instance_id: None,
     };
     service.list_packet(&owned);
-    assert_eq!(service.saved_upgrades(&owned), BTreeSet::from([1]));
+    assert_eq!(service.saved_upgrades(&owned), BTreeSet::from([1, 2]));
     owned.items.clear();
     assert!(service.saved_upgrades(&owned).is_empty());
 }
