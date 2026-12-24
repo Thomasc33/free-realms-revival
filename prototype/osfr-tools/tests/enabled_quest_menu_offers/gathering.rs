@@ -306,6 +306,10 @@ impl Client {
         let next = self.run(b.job);
         let seen = |r: &Type8Run| (r.board.clone(), r.score, r.collected.clone());
         assert!(seen(&next) != seen(run), "the board refused {action}");
+        if next.reshuffles != run.reshuffles {
+            // The movie takes no move while it lays out the new board.
+            self.now += 1_500;
+        }
         next
     }
 
@@ -510,9 +514,9 @@ impl Client {
                     self.send(text(&format!("FRServer_StatUpdate\t{stage}\t{kind}\t1)"))).unwrap();
                 }
             }
-            // The movie reports its bars before the win.
+            // The movie reports its bars before the win; the mold pays 500 points for each.
             self.send(text("FRServer_StatUpdate\t-1\t8\t5)")).unwrap();
-            let score = if graded { 19_998 + round } else { 900 };
+            let score = if graded { 19_998 + round } else { 3_400 };
             self.send(text(&format!("FRServer_GameWon\t{score}\t10"))).unwrap();
             self.send(vec![26, 0, 42, 0]).unwrap();
             assert_eq!(bag(self, ore), stock[0] - 5);
