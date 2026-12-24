@@ -7,6 +7,7 @@
     ]
   },
   "source": {
+    "condo_blocks": "(R) 32647, the four red blocks that stand in a new Wilds Condo (houses.json, starter_kit): without a row the server refused to take them back. All columns from its twin 2705 (same model hsg_block_01.adr, texture fun-block-L1 and tint 227; client text 6552/4183), except the Cost of 5 that stores.json names, rarity 0, and the flags NoSale and ForceDisablePreview in place of MembersOnly.",
     "sunstone": "(R) Local ingredient 910227. PC text 847/848, ImageSet 7890 icon_sunstone; stack, price and item class from the Malachite row (2746). Fanbyte fr_item:Sunstone: mined only in Sunstone Valley.",
     "rescue_in_the_ruins": "Fanbyte fr_item_Cactoid_c07cabed and fr_quest_Rescue_in_the_Ruins_63742b32: Cactoid Pet Pal. PC 33880/33881, ImageSets 7951 item_vanitypet_cactaur_m_basic, Models 1515. The DMA supplies the basic texture, not the metal variant or housing toy. (R) Local item 910228, common non-saleable Type 2 like the Road Runner (38788), without dye or an inferred Param1.",
     "sunstone_mystery_rewards": "Fanbyte fr_quest_Sabotage_for_Safety_49652888, fr_quest_Robot_Woes_ed52bc03 and fr_quest_Committed_to_the_Plan_d492e606 report Studded Short Pants, Combat Boots and Skull Beanie respectively. PC 34034, 33998, 34018; ImageSets 2054, 2039, 2048 match the freestyle ADRs and brawler textures (not the beanie with goggles). (R) Pants 38863 follow 38862/34032 by one text pair; fr_item_Studded_Short_Pants_5d0e4b7b gives level 1, Any Job, Legs. Local IDs 910229/910230 for boots and beanie; rank and other gear fields follow the Sunstone freestyle set.",
@@ -17259,6 +17260,37 @@
       ],
       "",
       "",
+      "dyetint"
+    ],
+    [
+      32647,
+      [
+        6552,
+        4183,
+        5599,
+        227,
+        5,
+        0,
+        0,
+        0,
+        0,
+        1,
+        147,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        -1,
+        10,
+        0,
+        0,
+        66
+      ],
+      "hsg_block_01.adr",
+      "fun-block-L1",
       "dyetint"
     ]
   ]
