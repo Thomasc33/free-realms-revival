@@ -16,6 +16,7 @@ pub mod patch;
 mod pattern;
 pub mod release;
 pub mod reports;
+pub mod rules;
 pub mod scrub;
 mod game;
 mod sandbox;

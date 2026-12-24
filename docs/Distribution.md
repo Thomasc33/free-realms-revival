@@ -75,9 +75,15 @@ players. The workflow builds a **draft** release; `packaging/sign_release.py` ch
   "listing_key": "<64 lowercase hex digits: public half of the Ed25519 key that proves the identity>",
   "owner": "<GitHub login>",
   "region": "NA | EU | AS | OC | SA | AF",
-  "website": "https://... (optional)"
+  "website": "https://... (optional)",
+  "terms": "<accepted version of docs/Server-operator-terms.md>",
+  "rules": {"cheats": false, "cheats_used": false, "starting_coins": 0, "starting_station_cash": 0, "coin_rate": 100, "xp_rate": 100}
 }
 ```
+
+`rules` is optional: older entries, launchers and announces lack it, and every reader treats it as not said. It is the
+host's own word. A changed server can lie, so it is shown as "The host says" and nothing depends on it. The live
+directory takes the same object with its own signature, so older directories still accept the announce.
 
 Addresses are public IP literals, the same for both, on ports 20042 and 20043. DNS names are refused: the launcher's
 login takes only an IP, and a name could be pointed at a private address after the check.

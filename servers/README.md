@@ -22,8 +22,10 @@ If you are not an adult, ask a parent or guardian first.
 2. Tick **List my realm**, then press **HOST & PLAY**. Leave it running: GitHub asks your server for proof that
    it is yours.
 3. Press **Copy for GitHub**.
-4. Open the [Add my server form](https://github.com/Thomasc33/free-realms-revival/issues/new?template=add-server.yml),
-   paste what you copied, fill in the rest and send it.
+4. Read the [server operator terms](../docs/Server-operator-terms.md). In short: no selling of anything, and no
+   benefit in the game for a donation.
+5. Open the [Add my server form](https://github.com/Thomasc33/free-realms-revival/issues/new?template=add-server.yml),
+   paste what you copied, fill in the rest, tick the boxes and send it.
 
 A few minutes later the form answers. If something is wrong, it says what: edit your form and it is checked
 again. If all is well, it makes a pull request, and a person reads that before your server appears.
@@ -52,11 +54,20 @@ example, not a real server:
   "listing_key": "ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100",
   "owner": "your-github-name",
   "region": "EU",
-  "website": "https://example.org"
+  "website": "https://example.org",
+  "terms": "2026-12-23",
+  "rules": {
+    "cheats": false,
+    "cheats_used": false,
+    "starting_coins": 500,
+    "starting_station_cash": 0,
+    "coin_rate": 100,
+    "xp_rate": 200
+  }
 }
 ```
 
-Leave `website` out if you have none; `description` may be `""`. Check your file with
+`freerealms-server registry-entry` prints this file for your own server. Leave `website` out if you have none; `description` may be `""`. Check your file with
 `python scripts/servers.py check`.
 
 ## The rules
@@ -68,6 +79,16 @@ Leave `website` out if you have none; `description` may be `""`. Check your file
   login on port 20042 and the login broker on port 20043.
 - The server proves its identity: it signs a fresh random number with its listing key.
 - At most three servers per person.
+- `terms`: the version of the [server operator terms](../docs/Server-operator-terms.md) that you accept. A listing
+  needs it. The terms are a condition of this list, not of the software: its licence is the AGPL, and you may run
+  a server without being listed.
+- `rules` (you may leave it out): what players should know before they join. `cheats`: every player may cheat on
+  their own character. `cheats_used`: cheats were on at some time; once this is true it stays true.
+  `starting_coins` and `starting_station_cash`: what a new character gets. `coin_rate` and `xp_rate`: percent of
+  the usual game, 200 is double.
+
+**The rules are what the host says, not proof.** Anyone can change their server's code, so a server can lie about
+all of this. The check only looks at whether the values make sense.
 
 ## What happens after that
 

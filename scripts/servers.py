@@ -31,8 +31,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PUBLISHED = "https://thomasc33.github.io/free-realms-revival/servers.json"
 
-REQUIRED = ("name", "description", "address", "broker", "identity", "listing_key", "owner", "region")
-OPTIONAL = ("website",)
+REQUIRED = ("name", "description", "address", "broker", "identity", "listing_key", "owner", "region", "terms")
+OPTIONAL = ("website", "rules")
+# docs/Server-operator-terms.md: the versions an entry may have accepted; the form writes the last one.
+TERMS = ("2026-12-23",)
+# What the host says about the server; missing means not said. (type, least, most); the same as
+# prototype/osfr-tools/src/server_rules.rs.
+RULES = {
+    "cheats": (bool, False, True),
+    "cheats_used": (bool, False, True),
+    "starting_coins": (int, 0, 1_000_000),
+    "starting_station_cash": (int, 0, 1_000_000),
+    "coin_rate": (int, 100, 1000),
+    "xp_rate": (int, 100, 1000),
+}
+RULES_OPTIONAL = ("starting_coins", "starting_station_cash")
 REGIONS = ("NA", "EU", "AS", "OC", "SA", "AF")
 LOGIN_PORT, BROKER_PORT = 20042, 20043  # launcher/src/local.rs
 
@@ -115,8 +128,12 @@ def check_entry(entry):
         raise Refused("Missing: " + ", ".join(k for k in REQUIRED if k not in entry) + ".")
     if set(entry) - set(REQUIRED) - set(OPTIONAL):
         raise Refused("There is a field that the list does not have. See servers/README.md.")
-    if not all(isinstance(v, str) for v in entry.values()):
-        raise Refused("Every value must be text in quotes.")
+    if not all(isinstance(v, str) for k, v in entry.items() if k != "rules"):
+        raise Refused("Every value except the rules must be text in quotes.")
+    if entry["terms"] not in TERMS:
+        raise Refused("Read docs/Server-operator-terms.md; the terms field names the version you accept: " + TERMS[-1] + ".")
+    if "rules" in entry:
+        check_rules(entry["rules"])
     for field, pattern, rule in (
         ("name", NAME, "The name must be 3 to 32 plain letters, digits, spaces and simple punctuation."),
         ("description", TEXT, "The description may be up to 100 plain letters, digits and simple punctuation."),
@@ -146,6 +163,27 @@ def check_entry(entry):
         site = entry["website"]
         if len(site) > 200 or not WEBSITE.fullmatch(site) or "xn--" in site:
             raise Refused("The website must be a plain https:// address, or left out.")
+
+
+def check_rules(rules):
+    """The host's own words about the server. Only the shape can be checked: a changed server can lie."""
+    wanted = set(RULES) - set(RULES_OPTIONAL)
+    if not isinstance(rules, dict) or wanted - set(rules) or set(rules) - set(RULES):
+        raise Refused("The rules need " + ", ".join(sorted(wanted)) + ", and may have " + " and ".join(RULES_OPTIONAL) + ".")
+    for key, value in rules.items():
+        kind, least, most = RULES[key]
+        # In Python True is a number too, so the type must be exactly this one.
+        if type(value) is not kind or not least <= value <= most:
+            raise Refused(f"The rule {key} must be " + ("true or false." if kind is bool else f"a whole number from {least} to {most}."))
+    if rules["cheats"] and not rules["cheats_used"]:
+        raise Refused("With cheats on, cheats_used must be true as well.")
+
+
+def keep_mark(old, new):
+    """A server that once had cheats on keeps saying so, for as long as it has the same identity."""
+    used = lambda entry: bool(entry.get("rules", {}).get("cheats_used"))
+    if old and new and old["identity"] == new["identity"] and used(old) and not used(new):
+        raise Refused("This server was listed as one where cheats have been used. That label stays.")
 
 
 def check_slug(slug):
@@ -213,6 +251,10 @@ def check_owner(base, head, author, maintainer):
         for side, entry in (("belongs to", base.get(slug)), ("names as owner", head.get(slug))):
             if entry and entry["owner"].lower() != author and not maintainer:
                 raise Refused(f"{slug}.json {side} someone else. Only the owner or a maintainer may do this.")
+    known = {entry["identity"]: entry for entry in base.values()}
+    for slug in slugs:
+        if slug in head:
+            keep_mark(known.get(head[slug]["identity"]), head[slug])
     return slugs
 
 
@@ -385,6 +427,7 @@ FORM = {  # heading in .github/ISSUE_TEMPLATE/add-server.yml -> key
     "Please confirm": "confirm",
 }
 ADD, REMOVE = "Add or change my server", "Remove my server"
+BOXES = 4  # the last one accepts docs/Server-operator-terms.md
 DETAILS = ("address", "broker", "identity", "listing_key")
 
 
@@ -410,13 +453,18 @@ def read_form(body):
 
 
 def read_details(text):
-    """The four `name: value` lines that the launcher's Host tab copies."""
+    """The lines that the launcher's Host tab copies: DETAILS, and `rules` from a newer launcher."""
     found = {}
     for line in filter(None, (line.strip() for line in text.split("\n"))):
         key, _, value = line.partition(":")
-        if key not in DETAILS or key in found:
-            raise Refused("The launcher details must be the four lines that the launcher copies, and nothing else.")
+        if key not in (*DETAILS, "rules") or key in found:
+            raise Refused("The launcher details must be the lines that the launcher copies, and nothing else.")
         found[key] = value.strip()
+    if "rules" in found:
+        try:
+            found["rules"] = json.loads(found["rules"], object_pairs_hook=once)
+        except (ValueError, RecursionError):
+            raise Refused("The rules line was changed. Copy the details from the launcher again.") from None
     return found
 
 
@@ -435,7 +483,7 @@ def apply_form(entries, body, author):
     if answers["action"] != ADD:
         raise Refused("Choose what you want to do.")
     boxes = [line for line in answers["confirm"].split("\n") if line.strip()]
-    if len(boxes) != 3 or not all(re.match(r"- \[[xX]\] ", box) for box in boxes):
+    if len(boxes) != BOXES or not all(re.match(r"- \[[xX]\] ", box) for box in boxes):
         raise Refused("Please tick every box.")
     entry = {
         "name": " ".join(answers["name"].split()),
@@ -443,10 +491,14 @@ def apply_form(entries, body, author):
         **{key: details.get(key, "") for key in DETAILS},
         "owner": author,
         "region": answers["region"][:2],
+        "terms": TERMS[-1],
     }
+    if "rules" in details:
+        entry["rules"] = details["rules"]
     if answers["website"]:
         entry["website"] = answers["website"]
     check_entry(entry)
+    keep_mark(entries.get(slug), entry)
     if not slug:
         base = re.sub(r"[^a-z0-9]+", "-", entry["name"].lower()).strip("-")
         slug = next(s for s in (base, *(f"{base}-{n}" for n in range(2, 1000)))

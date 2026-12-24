@@ -302,7 +302,7 @@ impl Launcher {
             "host_internet": self.host_internet,
             "host_public": self.host_public.trim(),
             "list_realm": self.list_realm,
-            "list_warned": self.list_warned,
+            "list_terms": if self.list_warned { osfr_launcher::directory::TERMS } else { "" },
             "known_servers": self.strangers.known,
             "server_mods": self.modding.saved(),
             "test_realm": self.test_realm,
@@ -367,8 +367,8 @@ impl Launcher {
             }
         }
         self.host_public = text_of("host_public");
-        // A host who ticked this before the warning existed reads it first.
-        self.list_warned = prefs["list_warned"].as_bool().unwrap_or(false);
+        // A host who ticked this before the warning, or before these terms, reads them first.
+        self.list_warned = prefs["list_terms"] == osfr_launcher::directory::TERMS;
         self.list_realm = self.list_warned && prefs["list_realm"].as_bool().unwrap_or(false);
         self.strangers.load(&prefs["known_servers"]);
         self.modding.load(&prefs["server_mods"]);
@@ -681,6 +681,13 @@ impl Launcher {
         }
     }
 
+    /// A realm hosted here plays by the usual rules; a world that once had cheats on keeps its mark
+    /// (`freerealms-server` and the gateway write it).
+    fn hosted_rules(&self) -> osfr_launcher::rules::Rules {
+        let mark = |root: &PathBuf| root.join("server").join("state").join("cheats-used.json").exists();
+        osfr_launcher::rules::Rules::usual(self.launcher_dir.as_ref().is_some_and(mark))
+    }
+
     /// Announce the hosted realm every minute while it runs (Internet hosting with List my realm on);
     /// the directory checks it through the realm's broker. Stopping takes it off the list.
     pub(super) fn start_announcer(&mut self) {
@@ -712,6 +719,7 @@ impl Launcher {
             std::net::SocketAddr::new(public, osfr_launcher::local::LOGIN_PORT).to_string();
         let broker =
             std::net::SocketAddr::new(public, osfr_launcher::local::BROKER_PORT).to_string();
+        let rules = self.hosted_rules();
         let base = self.directory();
         let stop = std::sync::Arc::new(AtomicBool::new(false));
         let stopped = stop.clone();
@@ -723,6 +731,7 @@ impl Launcher {
                 address: &address,
                 broker: &broker,
                 identity: &identity,
+                rules,
             };
             let mut last = None;
             while !stopped.load(Ordering::SeqCst) {
@@ -747,7 +756,7 @@ impl Launcher {
         self.announce_rx = Some(rx);
     }
 
-    /// The four lines for the "Add my server" form. The realm must run, so that GitHub can check it.
+    /// The lines for the "Add my server" form. The realm must run, so that GitHub can check it.
     fn copy_for_github(&mut self, ctx: &egui::Context) {
         let public = self.host_public.trim().parse::<std::net::IpAddr>().ok();
         let seed = listing_key_path()
@@ -762,6 +771,7 @@ impl Launcher {
                     &at(osfr_launcher::local::BROKER_PORT),
                     &identity,
                     &ed25519_dalek::SigningKey::from_bytes(&seed),
+                    &self.hosted_rules(),
                 ));
                 "Copied. Press Add my server, paste it into the form, and leave your realm running."
             }
@@ -864,7 +874,7 @@ impl Launcher {
                 egui::ScrollArea::vertical().auto_shrink([false, true]).show(ui, |ui| {
                     for Row { listing, favorite, played, listed } in rows {
                         let (row, _) =
-                            ui.allocate_exact_size(Vec2::new(ui.available_width(), 64.0), egui::Sense::hover());
+                            ui.allocate_exact_size(Vec2::new(ui.available_width(), if listing.rules.is_some() { 84.0 } else { 64.0 }), egui::Sense::hover());
                         self.art.piece(ui.painter(), Piece::Card, row);
                         let dot = egui::Rect::from_center_size(
                             egui::pos2(row.left() + 32.0, row.center().y),
@@ -920,6 +930,13 @@ impl Launcher {
                             (line(detail, small(), TEAL_INK, room), 37.0),
                         ] {
                             ui.painter().galley(egui::pos2(left, row.top() + y), text, INK);
+                        }
+                        if let Some(rules) = &listing.rules {
+                            let said = line(&format!("The host says: {}", rules.label()), small(), INK, right - left);
+                            let at = egui::Rect::from_min_size(egui::pos2(left, row.top() + 58.0), said.size());
+                            ui.painter().galley(at.min, said, INK);
+                            ui.interact(at, ui.id().with(("rules", &listing.identity)), egui::Sense::hover())
+                                .on_hover_text("Nobody checks this. A changed server can say anything about itself.");
                         }
                         let join_rect = egui::Rect::from_min_size(
                             egui::pos2(row.right() - 134.0, row.center().y - 21.0),
@@ -2422,6 +2439,9 @@ mod update_popup_tests {
                     address: "203.0.113.200:20042".into(),
                     identity: "ab".repeat(32),
                     region: "South America".into(),
+                    rules: osfr_launcher::rules::Rules::read(&serde_json::json!({
+                        "cheats": false, "cheats_used": true, "starting_coins": 1_000_000, "starting_station_cash": 1_000_000, "coin_rate": 999, "xp_rate": 999,
+                    })),
                     ..Default::default()
                 }];
             }),
@@ -2477,6 +2497,11 @@ mod update_popup_tests {
             ..Default::default()
         }];
         let view = frame(&ctx, &mut app, vec![]);
+        // Nothing was said about its rules, so nothing is shown.
+        assert!(caption(&view, "The host says: No cheats \u{b7} Fresh start").is_none());
+        app.browser[0].rules = Some(osfr_launcher::rules::Rules::usual(false));
+        let view = frame(&ctx, &mut app, vec![]);
+        assert!(caption(&view, "The host says: No cheats \u{b7} Fresh start").is_some());
         let name = caption(&view, "Kart Night").unwrap();
         click(&ctx, &mut app, egui::pos2(name.left() - 26.0, name.center().y + 8.0));
         app.browser.clear();
@@ -2543,12 +2568,14 @@ mod update_popup_tests {
         let ctx = egui::Context::default();
         let cc = eframe::CreationContext::_new_kittest(ctx.clone());
         let mut app = Launcher::new(&cc, Some("preview.png".into()), false, Rc::new(Cell::new(false)), false, Some(1.0)).unwrap();
-        app.apply_prefs(&serde_json::json!({"list_realm": true}));
-        assert!(!app.list_realm);
+        for old in [serde_json::json!({"list_realm": true}), serde_json::json!({"list_realm": true, "list_warned": true}), serde_json::json!({"list_realm": true, "list_terms": "2020-01-01"})] {
+            app.apply_prefs(&old);
+            assert!(!app.list_realm, "{old}");
+        }
         app.strangers.ask(strangers::Caution::ListRealm);
         frame(&ctx, &mut app, vec![]); // a new window measures itself first
         let view = frame(&ctx, &mut app, vec![]);
-        click(&ctx, &mut app, caption(&view, "I have read this").unwrap().center());
+        click(&ctx, &mut app, caption(&view, "I have read this and accept the terms").unwrap().center());
         click(&ctx, &mut app, caption(&view, "List my realm").unwrap().center());
         assert!(app.list_realm);
         let saved = serde_json::from_str(&app.prefs_json()).unwrap();

@@ -57,8 +57,13 @@ def entry(n=0, **changes):
         "listing_key": KEYS[n],
         "owner": "some-host",
         "region": "EU",
+        "terms": servers.TERMS[-1],
         **changes,
     }
+
+
+def rules(**changes):
+    return {"cheats": False, "cheats_used": False, "starting_coins": 500, "coin_rate": 100, "xp_rate": 200, **changes}
 
 
 def refused(test, call, *args):
@@ -87,6 +92,14 @@ class Rules(Folder):
         self.assertEqual(tuple(schema["required"]), servers.REQUIRED)
         self.assertEqual(set(schema["properties"]), {*servers.REQUIRED, *servers.OPTIONAL})
         self.assertEqual(tuple(schema["properties"]["region"]["enum"]), servers.REGIONS)
+        self.assertEqual(tuple(schema["properties"]["terms"]["enum"]), servers.TERMS)
+        shape = schema["properties"]["rules"]
+        self.assertEqual(set(shape["required"]), set(servers.RULES) - set(servers.RULES_OPTIONAL))
+        self.assertEqual({k: v["type"] for k, v in shape["properties"].items()},
+                         {k: "boolean" if v[0] is bool else "integer" for k, v in servers.RULES.items()})
+        for key, (kind, least, most) in servers.RULES.items():
+            if kind is int:
+                self.assertEqual([shape["properties"][key][k] for k in ("minimum", "maximum")], [least, most])
         for field, pattern in {
             "name": servers.NAME, "description": servers.TEXT, "identity": servers.HEX32,
             "listing_key": servers.HEX32, "owner": servers.OWNER, "website": servers.WEBSITE,
@@ -113,6 +126,39 @@ class Rules(Folder):
             refused(self, servers.check_entry, bad)
         for field in servers.REQUIRED:
             self.assertIn(field, refused(self, servers.check_entry, {k: v for k, v in entry().items() if k != field}))
+
+    def test_a_listing_needs_the_current_terms(self):
+        text = (ROOT / "docs/Server-operator-terms.md").read_text(encoding="utf-8")
+        form_text = (ROOT / ".github/ISSUE_TEMPLATE/add-server.yml").read_text(encoding="utf-8")
+        host = (ROOT / "prototype/osfr-tools/src/bin/freerealms_server/admin.rs").read_text(encoding="utf-8")
+        launcher = (ROOT / "launcher/src/directory.rs").read_text(encoding="utf-8")
+        for place in (text, form_text, host, launcher):
+            self.assertIn(servers.TERMS[-1], place)
+        for bad in ("", "2020-01-01", "yes", None, True):
+            refused(self, servers.check_entry, entry(terms=bad))
+
+    def test_rules_are_optional_and_every_wrong_value_is_refused(self):
+        servers.check_entry(entry())
+        servers.check_entry(entry(rules=rules()))
+        servers.check_entry(entry(rules=rules(cheats=True, cheats_used=True, starting_station_cash=0)))
+        for bad in (None, [], "x", {}, rules(extra=1), rules(cheats="off"), rules(cheats=1), rules(cheats=0),
+                    rules(cheats_used=None), rules(cheats=True), rules(starting_coins=-1), rules(starting_coins=1000001),
+                    rules(starting_coins=1.5), rules(starting_coins=True), rules(starting_coins="5"),
+                    rules(starting_station_cash=10**30), rules(coin_rate=0), rules(coin_rate=99), rules(xp_rate=1001),
+                    rules(xp_rate=float("nan")), rules(xp_rate={"a": 1}),
+                    {k: v for k, v in rules().items() if k != "cheats"}):
+            with self.subTest(bad):
+                refused(self, servers.check_entry, entry(rules=bad))
+        self.put("twice", json.dumps(entry(rules=rules()))[:-2] + ', "cheats": true}}')
+        refused(self, servers.load, self.folder)
+
+    def test_a_server_keeps_saying_that_cheats_were_used(self):
+        used, clean = entry(rules=rules(cheats_used=True)), entry(rules=rules())
+        for head in ({"a": clean}, {"a": entry()}, {"b": clean}):
+            self.assertIn("label stays", refused(self, servers.check_owner, {"a": used}, head, "some-host", False))
+        servers.check_owner({"a": used}, {"a": {**used, "description": "New"}}, "some-host", False)
+        servers.check_owner({"a": clean}, {"a": used}, "some-host", False)
+        servers.check_owner({"a": used}, {}, "some-host", False)
 
     def test_only_plain_text_without_links_or_official_claims(self):
         for name in ("ab", "a" * 33, "Party\n", "Party\x00x", "Par‮ty", "Pаrty", "<b>Party</b>", " Party",
@@ -306,16 +352,17 @@ class Publish(Folder):
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(servers.main(command), 0)
             self.assertEqual(json.loads(out.read_text())["servers"], [])
-            (self.folder / "servers/a.json").write_text(json.dumps(entry()))
+            (self.folder / "servers/a.json").write_text(json.dumps(entry(rules=rules())))
             self.assertEqual(servers.main([*command, "--no-probe"]), 0)
         row, = json.loads(out.read_text())["servers"]
-        self.assertEqual({k: row[k] for k in entry()}, entry())
+        self.assertEqual({k: row[k] for k in entry(rules=rules())}, entry(rules=rules()))
 
 
 def form(action=servers.ADD, name="Housing Party", details=None, website="_No response_", confirm=None, row=None):
     row = row or entry()
-    details = details or "\n".join(f"{key}: {row[key]}" for key in servers.DETAILS)
-    confirm = confirm or "\n".join(["- [X] yes"] * 3)
+    details = details or "\n".join(
+        [f"{key}: {row[key]}" for key in servers.DETAILS] + ([f"rules: {json.dumps(row['rules'])}"] if "rules" in row else []))
+    confirm = confirm or "\n".join(["- [X] yes"] * servers.BOXES)
     answers = (action, name, "Come decorate", details, "EU - Europe", website, confirm)
     return "\r\n\r\n".join(f"### {title}\r\n\r\n{text}" for title, text in zip(servers.FORM, answers))
 
@@ -327,7 +374,7 @@ class Form(Folder):
         self.assertEqual([label.strip('"') for label in labels], list(servers.FORM))
         for option in (servers.ADD, servers.REMOVE, *servers.REGIONS):
             self.assertRegex(text, rf"(?m)^        - {option}\b")
-        self.assertEqual(text.count("- label: "), 3)
+        self.assertEqual(text.count("- label: "), servers.BOXES)
 
     def test_add_change_and_remove(self):
         slug, new = servers.apply_form({}, form(), "some-host")
@@ -338,6 +385,12 @@ class Form(Folder):
         self.assertEqual(servers.apply_form(listed, form(row=entry(1)), "bob")[0], "housing-party-2")
         for body in (form(name="Stolen"), form(action=servers.REMOVE)):
             self.assertIn("another GitHub account", refused(self, servers.apply_form, listed, body, "mallory"))
+        # A newer launcher also says the rules; the label for used cheats cannot be taken back.
+        cheated = entry(rules=rules(cheats_used=True))
+        _, after = servers.apply_form(listed, form(row=cheated), "some-host")
+        self.assertEqual(after["rules"], cheated["rules"])
+        for row in (entry(), entry(rules=rules())):
+            self.assertIn("label stays", refused(self, servers.apply_form, {slug: after}, form(row=row), "some-host"))
         refused(self, servers.apply_form, listed, form(), "some-host")
         refused(self, servers.apply_form, {}, form(action=servers.REMOVE), "some-host")
 
@@ -346,7 +399,9 @@ class Form(Folder):
         for body in (None, "", evil, "x" * 9000, form(name=evil), form(name="Party\r\n### Region\r\n\r\nNA"),
                      form(name="Party\r\n### " + evil), form(details="owner: root"), form(details=evil),
                      form(details="address: 127.0.0.1:20042"), form(website=evil), form(action=evil),
-                     form(confirm="- [ ] yes\n- [X] yes\n- [X] yes"), form(confirm="- [X] yes")):
+                     form(confirm="- [ ] yes\n- [X] yes\n- [X] yes\n- [X] yes"),
+                     form(confirm="- [X] yes"), form(confirm="- [X] yes\n- [X] yes\n- [X] yes"),
+                     form(row=entry(rules=evil)), form(row=entry(rules=rules(cheats=evil)))):
             message = refused(self, servers.apply_form, {}, body, "some-host")
             for part in ("curl", "everyone", "script>", "root"):
                 self.assertNotIn(part, message)
