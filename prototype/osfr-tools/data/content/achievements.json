@@ -5785,7 +5785,7 @@
       "name": "The Big Brawler",
       "description": "Complete the Brawler Questline.",
       "threshold": 1,
-      "counter_key": "waiting:quest_title:Brawler: Prized Brawlers",
+      "counter_key": "quest_done:3958573",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Gold Trophy - 15 Points; Title: Street Fighter",
@@ -6019,7 +6019,7 @@
       "name": "Dwarven Smithy",
       "description": "Complete the Rumble Ridge Blacksmith Questline.",
       "threshold": 1,
-      "counter_key": "waiting:quest_title:The Search for Golmie Greasebeard",
+      "counter_key": "quest_done:3958680",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points; Title: Desert Smith",
