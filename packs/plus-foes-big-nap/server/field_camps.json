@@ -7,7 +7,8 @@
    "respawn_seconds": 60,
    "aggro_range": 8.0,
    "leash_radius": 20.0,
-   "behaviour": "nap_goat_field",
+   "behaviour": "nap_goat",
+   "attacks_in_overworld": false,
    "members": [
     9790061001,
     9790061002,
@@ -27,7 +28,8 @@
    "respawn_seconds": 60,
    "aggro_range": 8.0,
    "leash_radius": 20.0,
-   "behaviour": "nap_goat_field",
+   "behaviour": "nap_goat",
+   "attacks_in_overworld": false,
    "members": [
     9790061004,
     9790061005,
@@ -47,7 +49,8 @@
    "respawn_seconds": 60,
    "aggro_range": 8.0,
    "leash_radius": 20.0,
-   "behaviour": "nap_snatcher_field",
+   "behaviour": "nap_snatcher",
+   "attacks_in_overworld": false,
    "members": [
     9790061007,
     9790061008,
@@ -67,7 +70,8 @@
    "respawn_seconds": 60,
    "aggro_range": 8.0,
    "leash_radius": 20.0,
-   "behaviour": "nap_snatcher_field",
+   "behaviour": "nap_snatcher",
+   "attacks_in_overworld": false,
    "members": [
     9790061010,
     9790061011,
@@ -87,7 +91,8 @@
    "respawn_seconds": 60,
    "aggro_range": 8.0,
    "leash_radius": 20.0,
-   "behaviour": "nap_owl_field",
+   "behaviour": "nap_owl",
+   "attacks_in_overworld": false,
    "members": [
     9790061013,
     9790061014,
@@ -107,7 +112,8 @@
    "respawn_seconds": 60,
    "aggro_range": 8.0,
    "leash_radius": 20.0,
-   "behaviour": "nap_owl_field",
+   "behaviour": "nap_owl",
+   "attacks_in_overworld": false,
    "members": [
     9790061016,
     9790061017,
@@ -127,7 +133,8 @@
    "respawn_seconds": 60,
    "aggro_range": 8.0,
    "leash_radius": 20.0,
-   "behaviour": "nap_grump_field",
+   "behaviour": "nap_grump",
+   "attacks_in_overworld": false,
    "members": [
     9790061019,
     9790061020,
@@ -147,7 +154,8 @@
    "respawn_seconds": 60,
    "aggro_range": 8.0,
    "leash_radius": 20.0,
-   "behaviour": "nap_grump_field",
+   "behaviour": "nap_grump",
+   "attacks_in_overworld": false,
    "members": [
     9790061022,
     9790061023,
@@ -167,7 +175,8 @@
    "respawn_seconds": 60,
    "aggro_range": 8.0,
    "leash_radius": 20.0,
-   "behaviour": "nap_snack_field",
+   "behaviour": "nap_snack",
+   "attacks_in_overworld": false,
    "members": [
     9790061025,
     9790061026
@@ -186,7 +195,8 @@
    "respawn_seconds": 60,
    "aggro_range": 8.0,
    "leash_radius": 20.0,
-   "behaviour": "nap_snack_field",
+   "behaviour": "nap_snack",
+   "attacks_in_overworld": false,
    "members": [
     9790061027,
     9790061028,
@@ -206,7 +216,8 @@
    "respawn_seconds": 60,
    "aggro_range": 8.0,
    "leash_radius": 20.0,
-   "behaviour": "nap_bear_field",
+   "behaviour": "nap_bear",
+   "attacks_in_overworld": false,
    "members": [
     9790061030,
     9790061031
@@ -225,7 +236,8 @@
    "respawn_seconds": 60,
    "aggro_range": 8.0,
    "leash_radius": 20.0,
-   "behaviour": "nap_bear_field",
+   "behaviour": "nap_bear",
+   "attacks_in_overworld": false,
    "members": [
     9790061032,
     9790061033
@@ -244,7 +256,8 @@
    "respawn_seconds": 60,
    "aggro_range": 8.0,
    "leash_radius": 20.0,
-   "behaviour": "nap_bear_field",
+   "behaviour": "nap_bear",
+   "attacks_in_overworld": false,
    "members": [
     9790061034,
     9790061035

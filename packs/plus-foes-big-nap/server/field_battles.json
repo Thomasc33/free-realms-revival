@@ -1,0 +1,64 @@
+{
+ "skirmishes": {
+  "patrols": {
+   "3515101": 4.0,
+   "3515102": 4.0,
+   "3515103": 4.0,
+   "3515104": 4.0,
+   "3515105": 4.0,
+   "3515106": 4.0
+  },
+  "panel_by_definition": {
+   "3515101": 674,
+   "3515102": 674,
+   "3515103": 674,
+   "3515104": 674,
+   "3515105": 674,
+   "3515106": 674
+  },
+  "encounters": {
+   "3515101": {
+    "name": "Uncounted Goat",
+    "name_id": 7070000,
+    "title_id": 7070037,
+    "objective_id": 7070038,
+    "count": 3
+   },
+   "3515102": {
+    "name": "Pillow Snatcher",
+    "name_id": 7070001,
+    "title_id": 7070039,
+    "objective_id": 7070040,
+    "count": 3
+   },
+   "3515103": {
+    "name": "Night Shift Owl",
+    "name_id": 7070002,
+    "title_id": 7070041,
+    "objective_id": 7070042,
+    "count": 3
+   },
+   "3515104": {
+    "name": "Under-the-Bed Grump",
+    "name_id": 7070003,
+    "title_id": 7070043,
+    "objective_id": 7070044,
+    "count": 3
+   },
+   "3515105": {
+    "name": "Midnight Snack",
+    "name_id": 7070004,
+    "title_id": 7070045,
+    "objective_id": 7070046,
+    "count": 2
+   },
+   "3515106": {
+    "name": "Unslept Bear",
+    "name_id": 7070005,
+    "title_id": 7070047,
+    "objective_id": 7070048,
+    "count": 2
+   }
+  }
+ }
+}

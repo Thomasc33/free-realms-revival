@@ -3,14 +3,14 @@
  "records": [
   {
    "id": 4105001,
-   "title_string_id": 7070061,
+   "title_string_id": 7070073,
    "giver_npc_id": 9790060001,
    "prerequisite_quest_ids": [],
    "objectives": [
     {
      "kind": "defeat",
      "id": 1,
-     "text_string_id": 7070055,
+     "text_string_id": 7070067,
      "kinds": [
       3515101
      ],
@@ -25,16 +25,16 @@
     {
      "kind": "talk_to_npc",
      "id": 2,
-     "text_string_id": 7070056,
+     "text_string_id": 7070068,
      "npc_id": 9790060001,
      "lines": [
       {
-       "text_id": 7070057,
-       "response_text_id": 7070058
+       "text_id": 7070069,
+       "response_text_id": 7070070
       },
       {
-       "text_id": 7070059,
-       "response_text_id": 7070060
+       "text_id": 7070071,
+       "response_text_id": 7070072
       }
      ],
      "complete_after_dialogue": true,
@@ -76,14 +76,14 @@
      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. "
     }
    ],
-   "description_string_id": 7070062,
-   "intro_text_string_id": 7070063,
-   "end_text_string_id": 7070064,
+   "description_string_id": 7070074,
+   "intro_text_string_id": 7070075,
+   "end_text_string_id": 7070076,
    "enabled": true
   },
   {
    "id": 4105002,
-   "title_string_id": 7070073,
+   "title_string_id": 7070085,
    "giver_npc_id": 9790060001,
    "prerequisite_quest_ids": [
     4105001
@@ -92,7 +92,7 @@
     {
      "kind": "defeat",
      "id": 1,
-     "text_string_id": 7070065,
+     "text_string_id": 7070077,
      "kinds": [
       3515102
      ],
@@ -107,20 +107,20 @@
     {
      "kind": "talk_to_npc",
      "id": 2,
-     "text_string_id": 7070066,
+     "text_string_id": 7070078,
      "npc_id": 9790060001,
      "lines": [
       {
-       "text_id": 7070067,
-       "response_text_id": 7070068
+       "text_id": 7070079,
+       "response_text_id": 7070080
       },
       {
-       "text_id": 7070069,
-       "response_text_id": 7070070
+       "text_id": 7070081,
+       "response_text_id": 7070082
       },
       {
-       "text_id": 7070071,
-       "response_text_id": 7070072
+       "text_id": 7070083,
+       "response_text_id": 7070084
       }
      ],
      "complete_after_dialogue": true,
@@ -162,14 +162,14 @@
      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. "
     }
    ],
-   "description_string_id": 7070074,
-   "intro_text_string_id": 7070075,
-   "end_text_string_id": 7070076,
+   "description_string_id": 7070086,
+   "intro_text_string_id": 7070087,
+   "end_text_string_id": 7070088,
    "enabled": true
   },
   {
    "id": 4105003,
-   "title_string_id": 7070086,
+   "title_string_id": 7070098,
    "giver_npc_id": 9790060002,
    "prerequisite_quest_ids": [
     4105002
@@ -178,24 +178,24 @@
     {
      "kind": "talk_to_npc",
      "id": 1,
-     "text_string_id": 7070077,
+     "text_string_id": 7070089,
      "npc_id": 9790060002,
      "lines": [
       {
-       "text_id": 7070078,
-       "response_text_id": 7070079
+       "text_id": 7070090,
+       "response_text_id": 7070091
       },
       {
-       "text_id": 7070080,
-       "response_text_id": 7070081
+       "text_id": 7070092,
+       "response_text_id": 7070093
       },
       {
-       "text_id": 7070082,
-       "response_text_id": 7070083
+       "text_id": 7070094,
+       "response_text_id": 7070095
       },
       {
-       "text_id": 7070084,
-       "response_text_id": 7070085
+       "text_id": 7070096,
+       "response_text_id": 7070097
       }
      ],
      "complete_after_dialogue": true,
@@ -226,14 +226,14 @@
      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. "
     }
    ],
-   "description_string_id": 7070087,
-   "intro_text_string_id": 7070088,
-   "end_text_string_id": 7070089,
+   "description_string_id": 7070099,
+   "intro_text_string_id": 7070100,
+   "end_text_string_id": 7070101,
    "enabled": true
   },
   {
    "id": 4105004,
-   "title_string_id": 7070096,
+   "title_string_id": 7070108,
    "giver_npc_id": 9790060002,
    "prerequisite_quest_ids": [
     4105003
@@ -242,7 +242,7 @@
     {
      "kind": "complete_dungeon",
      "id": 1,
-     "text_string_id": 7070090,
+     "text_string_id": 7070102,
      "encounter_id": 3515001,
      "source": [
       {
@@ -254,16 +254,16 @@
     {
      "kind": "talk_to_npc",
      "id": 2,
-     "text_string_id": 7070091,
+     "text_string_id": 7070103,
      "npc_id": 9790060002,
      "lines": [
       {
-       "text_id": 7070092,
-       "response_text_id": 7070093
+       "text_id": 7070104,
+       "response_text_id": 7070105
       },
       {
-       "text_id": 7070094,
-       "response_text_id": 7070095
+       "text_id": 7070106,
+       "response_text_id": 7070107
       }
      ],
      "complete_after_dialogue": true,
@@ -305,14 +305,14 @@
      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. "
     }
    ],
-   "description_string_id": 7070097,
-   "intro_text_string_id": 7070098,
-   "end_text_string_id": 7070099,
+   "description_string_id": 7070109,
+   "intro_text_string_id": 7070110,
+   "end_text_string_id": 7070111,
    "enabled": true
   },
   {
    "id": 4105005,
-   "title_string_id": 7070107,
+   "title_string_id": 7070119,
    "giver_npc_id": 9790060001,
    "prerequisite_quest_ids": [
     4105004
@@ -321,7 +321,7 @@
     {
      "kind": "defeat",
      "id": 1,
-     "text_string_id": 7070100,
+     "text_string_id": 7070112,
      "kinds": [
       3515103
      ],
@@ -336,7 +336,7 @@
     {
      "kind": "defeat",
      "id": 2,
-     "text_string_id": 7070101,
+     "text_string_id": 7070113,
      "kinds": [
       3515104
      ],
@@ -351,16 +351,16 @@
     {
      "kind": "talk_to_npc",
      "id": 3,
-     "text_string_id": 7070102,
+     "text_string_id": 7070114,
      "npc_id": 9790060001,
      "lines": [
       {
-       "text_id": 7070103,
-       "response_text_id": 7070104
+       "text_id": 7070115,
+       "response_text_id": 7070116
       },
       {
-       "text_id": 7070105,
-       "response_text_id": 7070106
+       "text_id": 7070117,
+       "response_text_id": 7070118
       }
      ],
      "complete_after_dialogue": true,
@@ -412,9 +412,9 @@
      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. "
     }
    ],
-   "description_string_id": 7070108,
-   "intro_text_string_id": 7070109,
-   "end_text_string_id": 7070110,
+   "description_string_id": 7070120,
+   "intro_text_string_id": 7070121,
+   "end_text_string_id": 7070122,
    "enabled": true
   }
  ]

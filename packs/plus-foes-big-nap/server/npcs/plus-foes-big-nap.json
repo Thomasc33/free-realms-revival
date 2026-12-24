@@ -4,7 +4,7 @@
   {
    "npc_id": 9790060001,
    "name": "Nanny Nodwell",
-   "name_string_id": 7070051,
+   "name_string_id": 7070063,
    "zone": "Snowhill",
    "zone_id": 13,
    "roles": [
@@ -22,7 +22,7 @@
    "placement_source": "plus-foes",
    "placement_confidence": "low",
    "position_reason": "(R) Chosen by us; on open ground by the server's own terrain files.",
-   "greeting_string_id": 7070052,
+   "greeting_string_id": 7070064,
    "quest_ids_given": [
     4105001,
     4105002,
@@ -42,7 +42,7 @@
   {
    "npc_id": 9790060002,
    "name": "Otto Nodwell",
-   "name_string_id": 7070053,
+   "name_string_id": 7070065,
    "zone": "Snowhill",
    "zone_id": 13,
    "roles": [
@@ -60,7 +60,7 @@
    "placement_source": "plus-foes",
    "placement_confidence": "low",
    "position_reason": "(R) Chosen by us; on open ground by the server's own terrain files.",
-   "greeting_string_id": 7070054,
+   "greeting_string_id": 7070066,
    "quest_ids_given": [
     4105003,
     4105004

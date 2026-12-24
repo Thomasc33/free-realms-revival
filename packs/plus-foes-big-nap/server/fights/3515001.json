@@ -2,8 +2,8 @@
  "schema_version": 1,
  "id": 3515001,
  "kind": "battle",
- "title_id": 7070037,
- "description_id": 7070038,
+ "title_id": 7070049,
+ "description_id": 7070050,
  "icon_id": 674,
  "difficulty": 2,
  "entry": {
@@ -96,8 +96,13 @@
    "rank": "dungeon_boss",
    "boss": true,
    "scale": 1.4,
+   "max_health": 10500,
    "behaviour": {
     "use": "melee",
+    "stance": {
+     "move": "chase",
+     "attack": "nap_swat"
+    },
     "reach": 4,
     "move_speed": 4.0,
     "rules": [
@@ -223,7 +228,7 @@
        {
         "stance": {
          "move": "chase",
-         "attack": "melee",
+         "attack": "nap_swat",
          "wait_ms": 3000
         }
        },
@@ -264,6 +269,11 @@
         }
        },
        {
+        "drop": {
+         "table": "big_nap_present"
+        }
+       },
+       {
         "status": {
          "id": "stun",
          "to": "self",
@@ -273,13 +283,30 @@
        {
         "stance": {
          "move": "chase",
-         "attack": "melee",
+         "attack": "nap_swat",
          "wait_ms": 7000
         }
        },
        {
         "phase": {
          "n": 0
+        }
+       }
+      ]
+     },
+     {
+      "id": "half",
+      "when": {
+       "health_below": {
+        "pct": 50
+       }
+      },
+      "once": true,
+      "do": [
+       {
+        "say": {
+         "text_id": 7070033,
+         "how": "bubble"
         }
        }
       ]
@@ -308,7 +335,7 @@
   "nap_buttons": {
    "definition_id": 3515111,
    "name": "Buttons",
-   "name_id": 7070050,
+   "name_id": 7070062,
    "model_id": 2033,
    "rank": "normal"
   }
@@ -464,7 +491,7 @@
   {
    "id": "waves",
    "kind": "defeat",
-   "text_id": 7070039,
+   "text_id": 7070051,
    "target": {
     "waves": [
      "w1",
@@ -477,7 +504,7 @@
   {
    "id": "boss",
    "kind": "defeat",
-   "text_id": 7070040,
+   "text_id": 7070052,
    "target": {
     "actor": "boss"
    },
@@ -486,7 +513,7 @@
   {
    "id": "nap",
    "kind": "collect",
-   "text_id": 7070041,
+   "text_id": 7070053,
    "target": {
     "pickup": "nap"
    },
@@ -600,22 +627,22 @@
   "wheel": [
    {
     "item_id": 3515201,
-    "name_id": 7070042,
+    "name_id": 7070054,
     "icon_id": 5690
    },
    {
     "item_id": 3515202,
-    "name_id": 7070044,
+    "name_id": 7070056,
     "icon_id": 6266
    },
    {
     "item_id": 3515203,
-    "name_id": 7070046,
+    "name_id": 7070058,
     "icon_id": 189
    },
    {
     "item_id": 3515204,
-    "name_id": 7070048,
+    "name_id": 7070060,
     "icon_id": 4065
    },
    {

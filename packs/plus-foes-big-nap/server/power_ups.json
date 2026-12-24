@@ -1,0 +1,10 @@
+{
+ "tables": {
+  "big_nap_present": {
+   "guaranteed": [
+    "health_big"
+   ],
+   "source": "(R) The Big Nap: he drops a heart when he wakes up rested."
+  }
+ }
+}
