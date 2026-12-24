@@ -1277,12 +1277,15 @@
           "kind": "defeat",
           "text_string_id": 388542,
           "count": 14,
-          "in_fight": 14085,
           "with": {
             "job": 32
           },
-          "model_id": 930056,
+          "kinds": [930056, 930010],
           "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Goal 388542 names Fairy Cultists (441992, kind 930010, the camps by the Den of Secrets) while the film shows Cruel ones (141196, kind 930056, battle 14085). Both count, in the field and in battle."
+            },
             {
               "kind": "video",
               "evidence": "x4Zl6ewtmPI 20s target Cruel Fairy Cultist, goal Handle some Fairy Cultists 1/14; 50/106s Cruel Fairy Cultist next to Shambler Enforcer; 164s 7/14. A kill, not the Macannis victory. The observed 7 is not evidence that every 14085 clear spawns 7."
