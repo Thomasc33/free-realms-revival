@@ -1,5 +1,22 @@
 extern crate self as osfr_tools;
 
+// These stand in for the standard ones in every module below, which panic when nobody reads the
+// output any more: that would end a world on a phone. Tests keep theirs, which cargo captures.
+#[cfg(not(test))]
+macro_rules! println {
+    ($($text:tt)*) => {{
+        use std::io::Write as _;
+        let _ = writeln!(std::io::stdout(), $($text)*);
+    }};
+}
+#[cfg(not(test))]
+macro_rules! eprintln {
+    ($($text:tt)*) => {{
+        use std::io::Write as _;
+        let _ = writeln!(std::io::stderr(), $($text)*);
+    }};
+}
+
 pub mod abilities;
 pub mod account;
 pub mod account_store;
