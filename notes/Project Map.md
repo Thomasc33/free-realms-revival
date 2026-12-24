@@ -1,6 +1,6 @@
 # Project Map
 
-Generated from the code at `6b777c9e` by `scripts/project_map.py`; rerun it after a merge instead of editing by hand.
+Generated from the code at `514696ff` by `scripts/project_map.py`; rerun it after a merge instead of editing by hand.
 System status (what works in the client) is not here: it lives in the per-game checklist sheets and native runs.
 
 Columns: module, lines, used by the gateway/gameplay hub/a binary, test files naming it, purpose (its first doc line).
@@ -142,7 +142,7 @@ Columns: module, lines, used by the gateway/gameplay hub/a binary, test files na
 | `quest_markers.rs` | 194 | yes | 4 | Quest markers: the 35/10 and 35/11 packets and the rule that picks each NPC's marker. |
 | `quest_offer_block.rs` | 210 |  | 0 | Why a quest giver cannot offer a quest now: the one gate list `offer_denial` and `accept` read, kept finer than [`QuestDenial`] so an NPC click that offers noth |
 | `quest_repeat.rs` | 297 |  | 0 | Repeatable quests and completion counts (owner 2026-11-11: a "Repeatable" checkbox and "every N hours", 24 being daily; fanbyte: Going Batty "is repeatable once |
-| `quests.rs` | 714 | yes | 199 | Persistent local quest counters and a reconstructed checkpoint activity. |
+| `quests.rs` | 714 | yes | 200 | Persistent local quest counters and a reconstructed checkpoint activity. |
 | `recipe_book.rs` | 425 | yes | 3 | Recipe-book start (client request 26/24) at a real crafting station, and the recipe window a station interaction opens (server command 26/25, [`open_window`]). |
 | `recipes.rs` | 769 | yes | 28 | Crafting recipe content. |
 | `redeem_codes.rs` | 484 | yes | 2 | L081: redeem codes (owner 2026-10-31: kept for handing out items, including the realm's own assets later). |
@@ -263,14 +263,14 @@ Columns: module, lines, used by the gateway/gameplay hub/a binary, test files na
 | `bin/osfr_gateway/f161_pet_adoption_persist.rs` | 455 | yes | 1 | F161: a pet adoption spends an inventory certificate and adds a pet in one session commit. |
 | `bin/osfr_gateway/f261_pickup_reload.rs` | 235 | yes | 0 | F261: every opcode-31 begin-zoning makes the client reload its scene, so `Session::commit_outcome` passes that fact into `Gateway::bind_run_instance` and the st |
 | `bin/osfr_gateway/f276_field_session_save.rs` | 219 | yes | 1 | F276: a refused field action through the real session writes no character save. |
-| `bin/osfr_gateway/f3_derby_pose.rs` | 430 | yes | 0 | F3 (rc-0136 m-derby): a solo derby driven the way the client drives it. |
+| `bin/osfr_gateway/f3_derby_pose.rs` | 435 | yes | 0 | F3 (rc-0136 m-derby): a solo derby driven the way the client drives it. |
 | `bin/osfr_gateway/f4_world_dressing.rs` | 160 | yes | 1 | rc-0136 F4: world dressing answers a click, through the socket path (`test_support::Table`, the shipped `data/content` with `data/release` laid over it, as a re |
 | `bin/osfr_gateway/fishing_fixtures.rs` | 74 | yes | 3 | Wire builders shared by the gateway fishing regressions. |
 | `bin/osfr_gateway/fotomat_routing.rs` | 296 | yes | 1 | T519: the Fotomat 156/2 and 115 through `Session::dispatch_message`, the same staging/commit/route path a socket datagram takes. |
 | `bin/osfr_gateway/friends_routing.rs` | 892 | yes | 0 | Friends window requests: add (26/14), remove (26/15), answer a request (26/17) and ignore (26/30), read as the client writes them, with the target found among l |
 | `bin/osfr_gateway/g3_character_admin.rs` | 754 | yes | 0 | G3: character and inventory editing through the production path, in account-store mode: a real `Server`, sessions bound by login tickets, chat through `Session: |
 | `bin/osfr_gateway/gift_routing.rs` | 78 | yes | 0 | gifts-codes: the host half of the Claim window's gifts, ticked from `mail_routing::tick` (the realm's post, one parent, so the hub keeps no line for it). |
-| `bin/osfr_gateway/gift_routing_tests.rs` | 462 | yes | 0 | gifts-codes through the production path: the L042 cast's account store, sessions bound by a real handoff ticket, Claim window packets and `realm redeem` through |
+| `bin/osfr_gateway/gift_routing_tests.rs` | 437 | yes | 0 | gifts-codes through the production path: the L042 cast's account store, sessions bound by a real handoff ticket, Claim window packets and `realm redeem` through |
 | `bin/osfr_gateway/gm_menu_routing.rs` | 223 | yes | 0 | L081: carry out an admin's GM wheel choice (`osfr_tools::player_gm_menu`) once the admin's message commits. |
 | `bin/osfr_gateway/gm_panel_routing.rs` | 248 | yes | 0 | L072: the referee panel's `!gm` lines, answered here because only the gateway sees every player. |
 | `bin/osfr_gateway/gm_powers_routing.rs` | 995 | yes | 0 | G5: carry out the staff powers (`osfr_tools::gm_powers`) on live sessions. |
@@ -283,13 +283,13 @@ Columns: module, lines, used by the gateway/gameplay hub/a binary, test files na
 | `bin/osfr_gateway/isolation.rs` | 217 | yes | 7 | The isolation boundary: one session's panic ends that session alone. |
 | `bin/osfr_gateway/l011_vendor_save_failure.rs` | 534 | yes | 0 | L011 (Security Model S12/L8): a vendor purchase whose character save fails changes nothing and ends only that session. |
 | `bin/osfr_gateway/l039_login_pose.rs` | 146 | yes | 0 | L039: a save whose open-world pose is off the map or deep under the terrain loads at the nearest warpstone through the production load (`Session::new` -> `load_ |
-| `bin/osfr_gateway/l042_moderation.rs` | 723 | yes | 0 | L042 moderation through the production path: account-store sessions bound by a real handoff ticket, `realm` chat through `Session::dispatch_message` (gateway ro |
+| `bin/osfr_gateway/l042_moderation.rs` | 724 | yes | 0 | L042 moderation through the production path: account-store sessions bound by a real handoff ticket, `realm` chat through `Session::dispatch_message` (gateway ro |
 | `bin/osfr_gateway/l043_admin_move.rs` | 723 | yes | 0 | L043: admin `realm move` through the production path, in account-store mode: a real `Server` (its security log opened by `Server::new`), sessions bound by login |
-| `bin/osfr_gateway/launch.rs` | 289 | yes | 49 |  |
+| `bin/osfr_gateway/launch.rs` | 290 | yes | 49 |  |
 | `bin/osfr_gateway/lead_trade_commit.rs` | 352 | yes | 0 |  |
 | `bin/osfr_gateway/loop_pace.rs` | 95 | yes | 0 | Time the server's only loop took for itself. |
 | `bin/osfr_gateway/mail_routing.rs` | 157 | yes | 0 | gm-panel G2: the host half of mail. |
-| `bin/osfr_gateway/mail_routing_tests.rs` | 667 | yes | 0 | gm-panel G2: mail through the production path. |
+| `bin/osfr_gateway/mail_routing_tests.rs` | 669 | yes | 0 | gm-panel G2: mail through the production path. |
 | `bin/osfr_gateway/map_privacy_tests.rs` | 246 | yes | 0 |  |
 | `bin/osfr_gateway/moderation.rs` | 138 | yes | 4 | L042: the host half of moderation. |
 | `bin/osfr_gateway/offer_routing.rs` | 84 | yes | 0 | P-games-window: the one place every outgoing reply passes (`commit_outcome`) gives each minigame offer its Marketplace panel (`osfr_tools::offer_boosts`). |
@@ -321,7 +321,7 @@ Columns: module, lines, used by the gateway/gameplay hub/a binary, test files na
 | `bin/osfr_gateway/t852_content_presence.rs` | 253 | yes | 0 | T852: a release server starts with the repository's `data/content` alone. |
 | `bin/osfr_gateway/t889_shared_gateway.rs` | 946 | yes | 0 | T889: what two clients on one shared gateway get from a field enemy click, from the derby trainer, from the kart race NPC and from Pirate's Plunder's line. |
 | `bin/osfr_gateway/test_access.rs` | 186 | yes | 0 |  |
-| `bin/osfr_gateway/test_support.rs` | 948 | yes | 0 | Shared setup for the gateway binary's `#[cfg(test)]` session modules: one scratch directory, one `Options` initializer and one socket-less session fixture, so a |
+| `bin/osfr_gateway/test_support.rs` | 979 | yes | 0 | Shared setup for the gateway binary's `#[cfg(test)]` session modules: one scratch directory, one `Options` initializer and one socket-less session fixture, so a |
 | `bin/osfr_gateway/tests.rs` | 1988 | yes | 297 |  |
 | `bin/osfr_gateway/tick_stats.rs` | 366 | yes | 0 | Gateway tick timing for the stress gate (T431, plan 3.6). |
 | `bin/osfr_gateway/travel_routing.rs` | 231 | yes | 0 | Friend teleport (op 58): the host's side. |
@@ -383,7 +383,7 @@ Columns: module, lines, used by the gateway/gameplay hub/a binary, test files na
 | `encounter/combat_scale.rs` | 561 |  | 32 | The combat scale: how hard players hit, how tough they are, which levels open each weapon tier, and how enemy rows follow. |
 | `encounter/director/bind.rs` | 2120 |  | 63 | The engine side of a fight: loading the files, turning a roster into engine rows, and carrying out what a run asks for (spawns, the exit door, goal rows, the sc |
 | `encounter/director/entrances.rs` | 770 |  | 24 | The actors a player clicks to open a dungeon or a battle (`entrances.json`): a dungeon's door at its point of interest, a wandering battle's starter creature, a |
-| `encounter/director/fight.rs` | 2316 | yes | 79 | One fight file (`data/content/fights/<id>.json`, combat design section 10): its shape, the load-time checks and the roster every run of it uses. |
+| `encounter/director/fight.rs` | 2316 | yes | 80 | One fight file (`data/content/fights/<id>.json`, combat design section 10): its shape, the load-time checks and the roster every run of it uses. |
 | `encounter/director/grexan.rs` | 190 | yes | 0 | Fanbyte FR_Place_Grexan_s_Camp_7403b385: Buttercup's rescued pet fights and can die. |
 | `encounter/director/rehearsal.rs` | 345 |  | 1 | Studio runs the edited roster in a private arena. |
 | `encounter/director/run.rs` | 1252 | yes | 271 | One fight in progress, as a pure state machine (combat design sections 10 and 11): it reads facts (`on_fact`) and the clock (`tick`) and answers with what the e |
@@ -505,15 +505,15 @@ Columns: module, lines, used by the gateway/gameplay hub/a binary, test files na
 | `gameplay/spot_table.rs` | 92 | yes | 0 | Spot the Difference's glue for `Gameplay`: Play on a Games window row or a telescope offers that game, and its lifecycle and movie packets route to it. |
 | `gameplay/startup_health.rs` | 34 | yes | 0 | The active job's level sets the encounter's max health, and a world reload's startup stream (index 33, 38/1) reports that health instead of the captured 400/400 |
 | `gameplay/style_card_use.rs` | 175 | yes | 2 | Style cards: 42/10 UseStyleCard and 42/12 UseStyleCardByItemRecord change the character's look, consume one card, and tell the player and everyone nearby (35/39 |
-| `gameplay/style_card_use_tests.rs` | 488 | yes | 0 | T478: 42/10 and 42/12 through `Gameplay::handle_in_world`, the router the gateway calls, on both content shapes: the open world (`Gameplay::handle`) and the ope |
+| `gameplay/style_card_use_tests.rs` | 492 | yes | 0 | T478: 42/10 and 42/12 through `Gameplay::handle_in_world`, the router the gateway calls, on both content shapes: the open world (`Gameplay::handle`) and the ope |
 | `gameplay/sword_table.rs` | 97 | yes | 0 | Hack 'n' Slash's glue for `Gameplay`: Play on the Games window row offers the game, and its lifecycle and movie packets route to it. |
-| `gameplay/t013_objective_events.rs` | 2651 | yes | 2 |  |
+| `gameplay/t013_objective_events.rs` | 2661 | yes | 2 |  |
 | `gameplay/t018_station_refresh.rs` | 272 | yes | 0 |  |
 | `gameplay/tower_defense_table.rs` | 131 | yes | 0 | L962: Tower Defense's glue for `Gameplay`: Play on a Games window row offers that game, and its lifecycle and movie packets route to it. |
 | `gameplay/travel.rs` | 808 | yes | 23 | Travel: the Atlas table as content, the friend teleport and the rescues that keep a player from being stranded. |
 | `gameplay/treasure_war_table.rs` | 167 | yes | 1 | Treasure War's glue for `Gameplay`: Play on the Games window row, the client's own card doors (they send the same join) or the arena keeper offers a game agains |
 | `gameplay/w104_quest_tests.rs` | 505 | yes | 0 |  |
-| `gameplay/w64_regional_quest_tests.rs` | 3276 | yes | 0 |  |
+| `gameplay/w64_regional_quest_tests.rs` | 3280 | yes | 0 |  |
 | `gameplay/w95_vendor_coin_store_regressions.rs` | 175 | yes | 0 |  |
 | `gameplay/world_challenge/tests.rs` | 1274 | yes | 297 | L937: the in-world challenge through the real packet path: the giver's 26/8 menu, the 26/10 choice, the client's Go (39/5), clicks (26/8), the tick, and the end |
 | `gameplay/world_challenge.rs` | 632 | yes | 5 | L937: in-world timed challenges (client minigame TYPE 1) in `Gameplay`. |
