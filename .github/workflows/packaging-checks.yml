@@ -8,9 +8,9 @@ on:
   pull_request:
     paths:
       - 'packaging/**'
+      - 'launcher/**'
+      - 'savesync/**'
       - '**/Cargo.lock'
-      - 'launcher/vendor/**'
-      - 'launcher/src/platform.rs'
       - 'prototype/osfr-tools/src/bin/freerealms*'
       - 'prototype/osfr-tools/src/bin/freerealms_server/**'
       - '.github/workflows/packag*.yml'
@@ -97,28 +97,42 @@ jobs:
     with:
       version: ${{ needs.version.outputs.version }}
 
-  # The Windows on ARM launcher's own tests, on such a computer. The sandbox tests start real programs with the
-  # game's limits. native-launchers.yml builds the one that is released.
-  launcher-tests-windows-arm64:
-    runs-on: windows-11-arm
+  # The launcher's own tests in Windows, on a PC and on ARM: its pages, moving a world to another device, and the sandbox,
+  # which starts real programs with the game's limits. The released programs are built elsewhere (release.yml for PCs,
+  # native-launchers.yml for ARM).
+  launcher-tests-windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-latest, target: x86_64-pc-windows-msvc }
+          - { runner: windows-11-arm, target: aarch64-pc-windows-msvc }
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     defaults:
       run:
         shell: pwsh
-        working-directory: launcher
     env:
       RUSTUP_TOOLCHAIN: 1.99.0
       RUSTFLAGS: -C target-feature=+crt-static
+      TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --target aarch64-pc-windows-msvc --no-self-update
-      - name: Its tests
+      - run: rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --target $env:TARGET --no-self-update
+      - name: The launcher
+        working-directory: launcher
         run: |
           # The tests refuse a shortened temp folder such as C:\Users\RUNNER~1.
           $env:TEMP = $env:TMP = $env:RUNNER_TEMP
-          cargo test --locked --target aarch64-pc-windows-msvc --no-fail-fast
+          cargo test --locked --target $env:TARGET --no-fail-fast
+      - name: Carrying a world to another device (savesync, once that folder is here)
+        if: ${{ !cancelled() && hashFiles('savesync/Cargo.toml') != '' }}
+        working-directory: savesync
+        run: |
+          $env:TEMP = $env:TMP = $env:RUNNER_TEMP
+          cargo test --locked --target $env:TARGET --no-fail-fast
 
   macos:
     needs: [version, launchers]
