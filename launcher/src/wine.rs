@@ -34,6 +34,8 @@ const BOTTLE: &str = "Free Realms Revival";
 const CLOSED: &str = "closed-by-package";
 const MAKER: &str = "made-by-wine";
 const PRIVATE: &str = "private";
+/// There while the game gets a Retina screen's real pixels.
+const SHARP: &str = "retina.reg";
 const WHICH: &str = "which-wine";
 /// The folders that Wine makes as links to the player's own, for each Windows user (`WINE_LINKS`).
 const LINKS: [&str; 7] =
@@ -401,12 +403,35 @@ impl Wine {
         }
     }
 
+    /// Give the game a Retina screen's real pixels, or the plain ones again. Wine then tells it of a display
+    /// scale of 200 %, by which our program makes its window and interface (`interface_size`); the game's own
+    /// program would open at half the size. Only Mach9: the other Wine draws too slowly for four times the pixels (R).
+    fn sharpen(&self, on: bool) {
+        let marker = self.prefix().join(SHARP);
+        if self.kind != Kind::Mach9 || self.crossover || on == marker.is_file() {
+            return;
+        }
+        let (retina, scale) = if on { ("\"y\"", "dword:000000c0") } else { ("-", "-") };
+        let text = format!(
+            "REGEDIT4\r\n\r\n[HKEY_CURRENT_USER\\Software\\Wine\\Mac Driver]\r\n\"RetinaMode\"={retina}\r\n\r\n\
+             [HKEY_CURRENT_USER\\Control Panel\\Desktop]\r\n\"LogPixels\"={scale}\r\n"
+        );
+        let file = self.prefix().join("drive_c").join(SHARP);
+        let done = fs::write(&file, text)
+            .and_then(|()| self.command("").args(["regedit", "/S", &format!(r"C:\{SHARP}")]).output())
+            .is_ok_and(|out| out.status.success());
+        let _ = fs::remove_file(&file);
+        let kept = done && if on { fs::write(&marker, "").is_ok() } else { fs::remove_file(&marker).is_ok() };
+        log::info!("wine: Retina pixels {}: {kept}", if on { "on" } else { "off" });
+    }
+
     /// The command that starts the client. Wine takes the Unix path and shows the game the same
     /// file on the drive that holds it. What Wine says goes to `game.log`.
     pub fn game(&self, executable: &Path, folder: &Path, arguments: &[String]) -> std::io::Result<Command> {
         if !self.crossover {
             mount(&self.prefix(), folder)?;
         }
+        self.sharpen(platform::retina() && crate::interface_size::applied(folder));
         let mut command = self.command("");
         command.arg(executable).args(arguments).current_dir(folder);
         if let Ok(log) = File::create(self.data.join("game.log"))
@@ -770,6 +795,27 @@ mod tests {
         fs::write(&program, script).unwrap();
         platform::make_runnable(&program).unwrap();
         Wine::new(program, data, Kind::Normal).unwrap()
+    }
+    /// Retina pixels are set once, taken back once, and only Mach9 gets them.
+    #[cfg(unix)]
+    #[test]
+    fn retina_pixels_are_set_once_and_taken_back() {
+        let mut wine = stand_in("retina", "unused");
+        let script = "#!/bin/sh\ncat \"$WINEPREFIX/drive_c/retina.reg\" >>\"$WINEPREFIX/seen\"\n";
+        fs::create_dir_all(wine.prefix().join("drive_c")).unwrap();
+        fs::write(&wine.program, script).unwrap();
+        let seen = |wine: &Wine| fs::read_to_string(wine.prefix().join("seen")).unwrap_or_default();
+        wine.kind = Kind::Normal;
+        wine.sharpen(true);
+        assert_eq!(seen(&wine), "");
+        wine.kind = Kind::Mach9;
+        fs::create_dir_all(wine.prefix().join("drive_c")).unwrap();
+        for (on, set) in [(false, 0), (true, 1), (true, 1), (false, 1)] {
+            wine.sharpen(on);
+            assert_eq!(seen(&wine).matches("\"LogPixels\"=dword:000000c0").count(), set);
+        }
+        assert_eq!(seen(&wine).matches("\"RetinaMode\"=-").count(), 1);
+        fs::remove_dir_all(&wine.data).unwrap();
     }
     /// The links that show the game the player's own files.
     #[cfg(unix)]

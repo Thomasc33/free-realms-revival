@@ -64,6 +64,12 @@ pub(crate) fn apply(client: &Path, size: InterfaceSize) -> Result<bool> {
     Ok(changed)
 }
 
+/// Whether the program in `client` is the one that sizes its interface and its window by the display scale.
+#[cfg(unix)]
+pub(crate) fn applied(client: &Path) -> bool {
+    std::fs::read(client.join(PROGRAM.path)).is_ok_and(|bytes| patch::sha256(&bytes).is_ok_and(|hash| hash == PROGRAM.fixed))
+}
+
 fn patched(program: &[u8], patch: &[u8]) -> Option<Vec<u8>> {
     let mut new = program.to_vec();
     let mut rest = patch;

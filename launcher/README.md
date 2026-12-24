@@ -311,6 +311,8 @@ What differs by system is in `src/platform.rs` and those files.
 - **Window size:** the game must fit between the Mac's menu bar and Dock, or macOS shrinks its window and the picture is
   squeezed. The launcher makes the size fit at every start and says so in Settings. *Fill the screen* leaves it to the
   game's own maximised window, which fits by itself.
+- **Retina screens:** with Mach9 and the larger interface the game draws every pixel of the screen: the launcher turns on
+  Wine's Retina mode with a display scale of 200 %, and off again for the game's own program (`src/wine.rs`, `sharpen`).
 - **No sandbox:** Wine does not protect the player's files. For another person's realm the launcher shows the same
   warning and asks for the same consent as in Windows when the sandbox fails. It never starts the game unprotected by itself.
 - **Apple Silicon:** with macOS 27 or later the launcher asks which Wine to use, as the package does. Mach9 0.8.1, a young
