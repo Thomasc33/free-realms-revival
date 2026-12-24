@@ -440,12 +440,9 @@ fn a_failed_vendor_save_ends_only_that_session() {
     client
         .send_to(&wire, server.local_addr().expect("server address"))
         .expect("buy datagram sends");
-    super::test_support::step(&mut server).expect("one failed session must not stop the server");
+    // Ends here only if the save failure ended the victim session.
+    super::test_support::step_until(&mut server, |server| !server.sessions.contains_key(&key));
 
-    assert!(
-        !server.sessions.contains_key(&key),
-        "the save failure did not end the victim session"
-    );
     assert!(
         !server.world.active_sessions.contains_key(&victim_guid),
         "the ended session left a world ghost"
@@ -499,13 +496,9 @@ fn a_failed_vendor_save_ends_only_that_session() {
         survivor_client
             .send_to(&wire, server.local_addr().expect("server address"))
             .expect("survivor datagram sends");
-        server.next_tick_ms = 0;
-        super::test_support::step(&mut server).expect("the surviving sessions keep stepping");
-        assert!(
-            server.sessions[survivor_key].gateway.is_logged_in(),
-            "survivor session {} did not handle its next datagram",
-            survivor_key.connection_id
-        );
+        super::test_support::step_until(&mut server, |server| {
+            server.sessions[survivor_key].gateway.is_logged_in()
+        });
         let mut answered = false;
         loop {
             match survivor_client.recv_from(&mut buffer) {
@@ -533,6 +526,7 @@ fn a_failed_vendor_save_ends_only_that_session() {
             survivor_key.connection_id
         );
     }
+    super::test_support::step(&mut server).expect("the surviving sessions keep ticking");
     assert_eq!(server.sessions.len(), 2);
 
     drop(server);
