@@ -4208,7 +4208,8 @@ impl Gameplay {
         }
         // F576: only an unlock or a reward changes profiles; a plain footstep scans nothing.
         for reward in result.rewards {
-            self.grant_reward(reward.coins, &reward.items, out)?;
+            self.grant_earned(reward.coins, &reward.items, out)?;
+            let xp = self.payout_boost().stars(25);
             let profiles = self.profiles_mut()?;
             let previous_xp = profiles
                 .state()
@@ -4216,7 +4217,7 @@ impl Gameplay {
                 .get(&profiles.active())
                 .copied()
                 .unwrap_or(0);
-            out.changed |= profiles.add_experience(25)?;
+            out.changed |= profiles.add_experience(xp)?;
             out.replies.extend(profiles.experience_packets(previous_xp));
             self.npc_quest_profiles_changed(out)?;
         }

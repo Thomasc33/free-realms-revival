@@ -69,6 +69,14 @@ impl Gameplay {
         let policy = &self.game_rules.policy;
         self.consumable_effects.boost().at_rates(policy.xp_rate, policy.coin_rate)
     }
+
+    /// `grant_reward` for coins a player earned by playing: crafts, gathering, the opening. Trades,
+    /// sales, refunds, codes and gifts call `grant_reward` itself.
+    /// (R) A coin booster counts here too. Its text only says "earning extra money"; no source
+    /// shows whether the original game raised the coins of a craft or a gathering game.
+    pub(super) fn grant_earned(&mut self, coins: u32, items: &[(i32, u32)], out: &mut Outcome) -> io::Result<()> {
+        self.grant_reward(self.payout_boost().coins(coins), items, out)
+    }
 }
 
 #[cfg(test)]
@@ -97,11 +105,15 @@ mod tests {
                 ..Default::default()
             };
             game.apply_quest(quest, &mut out).unwrap();
+            // Mining, harvesting, mail and hunts pay their coins through here, crafts the same way.
+            let win = crate::minigame::WinPayout { coins: 100, ..Default::default() };
+            let won = crate::mining::Type8Outcome { completed: true, payout: Some(win), ..Default::default() };
+            game.apply_type8(super::super::Gather::Artifact, won, &mut out).unwrap();
             let earned = game.inventory.state().coins;
             game.grant_reward(10, &[], &mut out).unwrap();
             (earned, game.inventory.state().coins - earned)
         };
-        assert_eq!(paid("100"), (100, 10));
-        assert_eq!(paid("250"), (250, 10));
+        assert_eq!(paid("100"), (200, 10));
+        assert_eq!(paid("250"), (500, 10));
     }
 }
