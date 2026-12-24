@@ -378,7 +378,7 @@ fn work(root: &Path, task: Task, stop: &AtomicBool, tell: &dyn Fn(Note)) -> Resu
             own.room_for_earlier()?;
             let said = match world.restore(&name) {
                 Ok(_) => {
-                    changed(&own, &world, tell)?;
+                    changed(&own, &world, tell);
                     let mut said = "You are back in that world. PLAY starts it. The one you had is kept here.".to_owned();
                     if !closed_before && own.local.whitelist().is_file() {
                         said = format!("{said} {NOBODY_NEW}");
@@ -399,10 +399,12 @@ const UNFINISHED: &str = "The other world is here, but the last step did not wor
 const NOBODY_NEW: &str = "Others play in this world too. If you host it, nobody new can join until you add their names on the Host page.";
 
 /// Another world is here: the next start must know its account, and the window who may join.
-fn changed(own: &Own, world: &World, tell: &dyn Fn(Note)) -> Result<(), String> {
-    let marked = own.mark(world, true).map_err(|error| error.to_string());
+fn changed(own: &Own, world: &World, tell: &dyn Fn(Note)) {
+    // The world is here all the same, and the next start notes it again.
+    if let Err(error) = own.mark(world, true) {
+        log::warn!("the account of the world that came in: {error}");
+    }
     tell(Note::Changed);
-    marked
 }
 
 fn serve(own: &Own, world: &World, stop: &AtomicBool, tell: &dyn Fn(Note)) -> Result<(), String> {
@@ -473,7 +475,7 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
     let mut lines = Vec::new();
     if received {
         // It is here, however the connection ended.
-        changed(own, world, tell)?;
+        changed(own, world, tell);
         lines.push(format!("Your {HERE} now has the progress from {device}."));
         if kept {
             lines.push("Your earlier world is kept under Earlier worlds.".into());
@@ -738,6 +740,19 @@ mod tests {
         own.prepare().unwrap();
         assert!(has("Ari") && !own.cut_off() && fs::read_dir(&kept).unwrap().count() == 1);
         [here, there].into_iter().for_each(|root| fs::remove_dir_all(root).unwrap());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_world_that_came_in_is_no_failure_because_of_a_marker() {
+        let ((here, own), (there, phone)) = (own_world::tests::launcher("marker"), own_world::tests::played("marker-phone", "Ari"));
+        std::fs::create_dir(here.join("realm/enrolled")).unwrap(); // the write of it fails
+        let said = bring(&own, &phone, || ());
+        assert!(said[0].starts_with("Your ") && said[0].contains("now has the progress"), "{said:?}");
+        std::fs::remove_dir(here.join("realm/enrolled")).unwrap();
+        own.prepare().unwrap();
+        assert_eq!(std::fs::read_to_string(here.join("realm/enrolled")).unwrap(), "7");
+        [here, there].into_iter().for_each(|root| std::fs::remove_dir_all(root).unwrap());
     }
 
     /// The window is closed, or the launcher ends, while the phone waits for an answer.
