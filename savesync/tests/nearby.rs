@@ -23,7 +23,7 @@ fn offer(life: Duration) -> Offer {
 
 fn serve(offer: Offer, pc: &World) -> (Result<(), Error>, Vec<Event>) {
     let mut events = Vec::new();
-    let done = offer.serve(pc, &AtomicBool::new(false), &mut |event| events.push(event));
+    let done = offer.serve(pc, &AtomicBool::new(false), &mut |event| events.push(event), &mut |_| true);
     (done, events)
 }
 
@@ -155,7 +155,7 @@ fn an_expired_or_stopped_offer_is_gone() {
     let code = short.code().to_owned();
     assert!(matches!(serve(short, &pc).0, Err(Error::OfferClosed)));
     assert_eq!(said(phone(&scratch.join("phone"), &code, "")), "OfferClosed");
-    assert!(matches!(offer(LONG).serve(&pc, &AtomicBool::new(true), &mut |_| ()), Err(Error::Stopped)));
+    assert!(matches!(offer(LONG).serve(&pc, &AtomicBool::new(true), &mut |_| (), &mut |_| true), Err(Error::Stopped)));
 }
 
 #[test]
@@ -165,16 +165,20 @@ fn noise_from_the_network_does_not_end_or_hold_an_offer() {
     let offer = offer(LONG);
     let code = offer.code().to_owned();
     let place = code.split('/').nth(1).unwrap().to_owned();
-    let root = scratch.join("phone");
+    let (root, thief) = (scratch.join("phone"), scratch.join("thief"));
     let others = std::thread::spawn(move || {
         TcpStream::connect(&place).unwrap().write_all(&[0xFF; 70_000]).ok();
         TcpStream::connect(&place).unwrap().write_all(b"GET / HTTP/1.1\r\n\r\n").ok();
         drop(TcpStream::connect(&place).unwrap());
+        // Many that say nothing do not hold up the phone, more than are greeted at once.
+        let _idle: Vec<_> = (0..40).map(|_| TcpStream::connect(&place).unwrap()).collect();
+        assert_eq!(said(phone(&thief, &code.replace(&code[code.len() - 64..], &"0".repeat(64)), "")), "OfferClosed");
         // One that says nothing is dropped after a few seconds.
         let mut silent = TcpStream::connect(&place).unwrap();
         let since = Instant::now();
         assert_eq!(silent.read(&mut [0; 8]).unwrap_or(0), 0);
         assert!(since.elapsed() < Duration::from_secs(12));
+        let _idle: Vec<_> = (0..5).map(|_| TcpStream::connect(&place).unwrap()).collect();
         said(phone(&root, &code, ""))
     });
     serve(offer, &pc).0.unwrap();

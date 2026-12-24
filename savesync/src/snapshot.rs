@@ -14,7 +14,7 @@ pub(crate) const FORMAT: u32 = 1;
 // (R) Local bounds: a new solo world is 0.1 MB in 7 files, a busy one a few MB.
 pub const MAX_BYTES: usize = 32 << 20;
 const MAX_FILES: usize = 4096;
-const MAX_HEADER: usize = 1 << 20;
+pub(crate) const MAX_HEADER: usize = 1 << 20;
 /// Longer than this many saves apart, two copies count as separate and the player is asked.
 pub(crate) const MAX_ANCESTORS: usize = 512;
 
@@ -249,14 +249,16 @@ pub(crate) enum Kind {
 
 /// `path` is relative to `state/`, with `/`.
 pub(crate) fn kind(path: &str) -> Kind {
-    let parts: Vec<&str> = path.split('/').collect();
+    // Without case: `Savesync.json` is this crate's own file on Windows, macOS, Android and iOS.
+    let plain = path.to_ascii_lowercase();
+    let parts: Vec<&str> = plain.split('/').collect();
     let name = parts[parts.len() - 1];
     let folder = |name: &str| parts[..parts.len() - 1].contains(&name);
-    if name.ends_with(".lock") || name.ends_with(".tmp") || matches!(name, "Thumbs.db" | "desktop.ini" | ".DS_Store" | LINEAGE) {
+    if name.ends_with(".lock") || name.ends_with(".tmp") || matches!(name, "thumbs.db" | "desktop.ini" | ".ds_store" | LINEAGE) {
         return Kind::Junk;
     }
     if folder("admin-audit") || folder("admin-backups") || folder("savestates")
-        || matches!(path, "whitelist.txt" | "whitelist-off.txt")
+        || matches!(plain.as_str(), "whitelist.txt" | "whitelist-off.txt")
         || name.contains(".corrupt-")
     {
         return Kind::Local;
@@ -265,9 +267,9 @@ pub(crate) fn kind(path: &str) -> Kind {
         return Kind::Unfinished;
     }
     let safe = |part: &&str| {
-        let stem = part.split('.').next().unwrap_or_default().to_ascii_uppercase();
-        let device = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-            || (stem.len() == 4 && (stem.starts_with("COM") || stem.starts_with("LPT")));
+        let stem = part.split('.').next().unwrap_or_default();
+        let device = matches!(stem, "con" | "prn" | "aux" | "nul")
+            || (stem.len() == 4 && (stem.starts_with("com") || stem.starts_with("lpt")));
         (1..=100).contains(&part.len())
             && part.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
             && !part.starts_with('.')
@@ -275,7 +277,11 @@ pub(crate) fn kind(path: &str) -> Kind {
             && !device
     };
     let saved = name.ends_with(".json") || name.ends_with(".json.last-good");
-    if saved && parts.len() <= 4 && parts.iter().all(safe) { Kind::Progress } else { Kind::Unknown }
+    // The server's folders are lower case and have no dot. Another spelling could be a second
+    // name for one of them, or a file and a folder of one name.
+    let folders = path.rsplit_once('/').map_or("", |(folders, _)| folders);
+    let ours = !folders.contains(|c: char| c == '.' || c.is_ascii_uppercase());
+    if saved && ours && parts.len() <= 4 && parts.iter().all(safe) { Kind::Progress } else { Kind::Unknown }
 }
 
 /// Beside the progress, so that both always move together.
@@ -293,16 +299,18 @@ mod tests {
         for path in ["whitelist.txt", "admin-audit/1.json", "characters/savestates/a.json", "characters/1.json.corrupt-5"] {
             assert_eq!(kind(path), Kind::Local, "{path}");
         }
-        for path in ["characters/.osfr-gateway.lock", "character.json.gateway.lock", "savesync.json", "a.json.1.2.tmp"] {
+        for path in ["characters/.osfr-gateway.lock", "character.json.gateway.lock", "savesync.json", "Savesync.JSON", "a.json.1.2.tmp"] {
             assert_eq!(kind(path), Kind::Junk, "{path}");
         }
         for path in [
             "", "/a.json", "../a.json", "a/../b.json", "a\\b.json", "C:/a.json", "C:a.json", "a.json:x.json", "nul.json",
-            "com1.json", ".hidden.json", "a./b.json", "a//b.json", "1/2/3/4/5.json", "a.exe", "a.json\0", "é.json",
+            "com1.json", ".hidden.json", "a./b.json", "a//b.json", "1/2/3/4/5.json", "Characters/1.json", "a.json/b.json", "a.exe", "a.json\0", "é.json",
         ] {
             assert_eq!(kind(path), Kind::Unknown, "{path:?}");
         }
-        assert_eq!(kind("characters/trade-1-1-2.trade-journal"), Kind::Unfinished);
+        for path in ["characters/trade-1-1-2.trade-journal", "gifts/Claim-Undo.json"] {
+            assert_eq!(kind(path), Kind::Unfinished, "{path}");
+        }
     }
 
     fn world(files: &[(&str, &[u8])]) -> Snapshot {

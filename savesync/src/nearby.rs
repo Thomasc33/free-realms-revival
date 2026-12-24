@@ -5,16 +5,22 @@
 //! code carries the PC's public key, made for this one offer, and a 256-bit secret: the phone
 //! knows it talks to that PC, the PC knows it talks to someone who saw the code, and nobody on
 //! the network can read or change anything. The code dies with its first use, or when it expires.
+//! A session ends when the PC says so or its time is up, and brings the PC at most one world, which
+//! its player accepts first.
 use crate::{
-    Error, Header, Id, Replace, Result, Snapshot, Transport, World, hex, random, shown,
-    snapshot::MAX_BYTES, unhex,
+    Access, Error, Header, Id, Replace, Result, Snapshot, Transport, World, hex, random, shown,
+    snapshot::{MAX_BYTES, MAX_HEADER}, unhex,
 };
 use snow::{Builder, HandshakeState, TransportState};
 use std::{
     fmt,
     io::{self, Read, Write},
-    net::{IpAddr, SocketAddr, TcpListener, TcpStream},
-    sync::atomic::{AtomicBool, Ordering},
+    net::{IpAddr, Shutdown, SocketAddr, TcpListener, TcpStream},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc,
+    },
+    thread,
     time::{Duration, Instant},
 };
 use zeroize::Zeroizing;
@@ -30,6 +36,13 @@ const CONNECT: Duration = Duration::from_secs(3);
 const MESSAGE: Duration = Duration::from_secs(60);
 /// The player may be reading the choice screen.
 const THINKING: Duration = Duration::from_secs(5 * 60);
+/// (R) The whole session on the PC's side, both players' thinking included.
+const SESSION: Duration = Duration::from_secs(15 * 60);
+/// How soon a waiting read or write notices that the window was closed.
+const GLANCE: Duration = Duration::from_millis(200);
+/// (R) Connections greeted at once. One more, and the oldest goes: a phone with the code needs
+/// milliseconds, so only those that say nothing get old.
+const GREETED: usize = 32;
 /// Noise allows 65535 bytes in a frame, 16 of them its seal.
 const CHUNK: usize = 65_000;
 const MAX_MESSAGE: usize = 2 * MAX_BYTES;
@@ -77,6 +90,17 @@ pub enum Event {
     Received,
 }
 
+/// A world the phone wants to put in place of the PC's.
+#[derive(Debug)]
+pub struct Incoming<'a> {
+    /// The phone's own word for itself.
+    pub device: &'a str,
+    pub world: &'a Header,
+    /// Who else could come in, or do more, once this PC hosts that world. Show it: whoever saw the
+    /// code may have added themselves.
+    pub access: Vec<Access>,
+}
+
 impl Offer {
     /// Listen on this device's own `addresses` (`launcher/src/local.rs` `host_addresses`).
     pub fn open(addresses: &[IpAddr], life: Duration) -> Result<Self> {
@@ -108,9 +132,19 @@ impl Offer {
         &self.code
     }
 
-    /// Wait for the phone and serve it until it is done. `stop` ends the wait early.
-    pub fn serve(self, world: &World, stop: &AtomicBool, on: &mut dyn FnMut(Event)) -> Result<()> {
+    /// Wait for the phone and serve it until it is done. `stop` ends the wait or the session early.
+    /// `accept` asks the player whether this PC takes the phone's world; it may block, and should
+    /// answer `false` once `stop` is set.
+    pub fn serve(
+        self,
+        world: &World,
+        stop: &AtomicBool,
+        on: &mut dyn FnMut(Event),
+        accept: &mut dyn FnMut(&Incoming) -> bool,
+    ) -> Result<()> {
         let mut wire = self.wait(stop, on)?;
+        wire.ends = Some(Instant::now() + SESSION);
+        let mut stored = false;
         // The first message proves the phone holds the secret now and is not an echo of an old
         // connection. From here the code is used up: the listeners are gone.
         on(Event::Connected { device: wire.device.clone() });
@@ -120,40 +154,72 @@ impl Offer {
             if what == BYE {
                 return Ok(());
             }
-            match answer(world, what, &body) {
-                Ok((reply, event)) => {
+            let answer = match what {
+                STORE if stored => Err(Error::OneWorld),
+                STORE => take(world, &wire, &body, accept).map(|()| {
+                    stored = true;
+                    // Before the answer: the world is here even if the phone has gone.
+                    on(Event::Received);
+                    Vec::new()
+                }),
+                _ => answer(world, what, &body),
+            };
+            match answer {
+                Ok(reply) => {
                     wire.send(what, &reply)?;
-                    if let Some(event) = event {
-                        on(event);
+                    if what == FETCH {
+                        on(Event::Sent);
                     }
                 }
-                Err(error) => wire.send(FAILED, error.to_string().as_bytes())?,
+                Err(error) => {
+                    wire.send(FAILED, error.to_string().as_bytes())?;
+                    if matches!(error, Error::Declined) {
+                        return Err(error);
+                    }
+                }
             }
         }
     }
 
-    fn wait(self, stop: &AtomicBool, on: &mut dyn FnMut(Event)) -> Result<Wire> {
-        while Instant::now() < self.expires {
-            for listener in &self.listeners {
+    fn wait<'a>(self, stop: &'a AtomicBool, on: &mut dyn FnMut(Event)) -> Result<Wire<'a>> {
+        // Greeted side by side, so that a connection that says nothing does not hold up the phone.
+        thread::scope(|threads| {
+            let (tell, answers) = mpsc::channel();
+            let mut greeting = Vec::new();
+            let done = loop {
                 if stop.load(Ordering::Relaxed) {
-                    return Err(Error::Stopped);
+                    break Err(Error::Stopped);
                 }
-                match listener.accept() {
-                    Ok((stream, _)) => match self.greet(stream) {
-                        Ok(wire) => return Ok(wire),
-                        Err(_) => on(Event::Refused),
-                    },
-                    Err(error) if error.kind() == io::ErrorKind::WouldBlock => {}
+                if Instant::now() >= self.expires {
+                    break Err(Error::OfferClosed);
+                }
+                // A failed one's socket closes with its handle.
+                greeting.retain(|(thread, ..): &(thread::ScopedJoinHandle<()>, _, _)| !thread.is_finished());
+                for listener in &self.listeners {
                     // One connection that broke off early must not end the offer.
-                    Err(_) => {}
+                    let Ok((stream, from)) = listener.accept() else { continue };
+                    let Ok(handle) = stream.try_clone() else { continue };
+                    let (tell, offer) = (tell.clone(), &self);
+                    let greet = move || drop(tell.send(offer.greet(stream, stop)));
+                    let Ok(thread) = thread::Builder::new().spawn_scoped(threads, greet) else { continue };
+                    if greeting.len() >= GREETED {
+                        hang_up(&greeting.remove(0).1);
+                    }
+                    greeting.push((thread, handle, from));
                 }
-            }
-            std::thread::sleep(Duration::from_millis(30));
-        }
-        Err(Error::OfferClosed)
+                match answers.try_recv() {
+                    Ok(Ok(wire)) => break Ok(wire),
+                    Ok(Err(_)) => on(Event::Refused),
+                    Err(_) => thread::sleep(Duration::from_millis(20)),
+                }
+            };
+            let phone = done.as_ref().ok().and_then(|wire: &Wire| wire.stream.peer_addr().ok());
+            greeting.iter().filter(|(.., from)| Some(*from) != phone).for_each(|(_, other, _)| hang_up(other));
+            done
+        })
     }
 
-    fn greet(&self, stream: TcpStream) -> Result<Wire> {
+    fn greet<'a>(&self, stream: TcpStream, stop: &'a AtomicBool) -> Result<Wire<'a>> {
         let noise = Builder::new(suite()?)
             .prologue(PROLOGUE)
             .and_then(|b| b.local_private_key(&self.key))
@@ -161,7 +227,7 @@ impl Offer {
             .and_then(Builder::build_responder)
             .map_err(noise_failed)?;
         stream.set_nonblocking(false)?;
-        let mut wire = Wire::shake(stream, noise, false)?;
+        let mut wire = Wire::shake(stream, noise, false, stop)?;
         let (what, name) = wire.receive(HANDSHAKE)?;
         if what != HELLO {
             return Err(Error::OfferClosed);
@@ -171,31 +237,43 @@ impl Offer {
     }
 }
 
-fn answer(world: &World, what: u8, body: &[u8]) -> Result<(Vec<u8>, Option<Event>)> {
+fn hang_up(stream: &TcpStream) {
+    let _ = stream.shutdown(Shutdown::Both);
+}
+
+fn take(world: &World, wire: &Wire, body: &[u8], accept: &mut dyn FnMut(&Incoming) -> bool) -> Result<()> {
+    let theirs = Snapshot::decode(body)?;
+    // Without a change to any file there is nothing to ask: the phone chose this PC's world.
+    if let Some(access) = world.incoming(&theirs)?
+        && !accept(&Incoming { device: &wire.device, world: theirs.header(), access })
+    {
+        return Err(Error::Declined);
+    }
+    wire.left(Instant::now() + MESSAGE)?;
+    // Never `Chosen`: a choice made on the phone arrives as a revision that names this PC's among
+    // its ancestors, or not at all.
+    world.import(&theirs, Replace::IfNewer).map(drop)
+}
+
+fn answer(world: &World, what: u8, body: &[u8]) -> Result<Vec<u8>> {
     match what {
         HEADS => {
             let heads: Vec<Header> = world.snapshot()?.map(|mine| mine.header).into_iter().collect();
-            Ok((serde_json::to_vec(&heads).map_err(|_| Error::Damaged("the header"))?, None))
+            serde_json::to_vec(&heads).map_err(|_| Error::Damaged("the header"))
         }
         FETCH => {
             let mine = world.snapshot()?.ok_or(Error::NoWorld)?;
             if mine.header.revision.0 != *body {
                 return Err(Error::Changed);
             }
-            Ok((mine.encode()?, Some(Event::Sent)))
-        }
-        STORE => {
-            // Never `Chosen`: a choice made on the phone arrives as a revision that names this
-            // PC's among its ancestors, or not at all.
-            world.import(&Snapshot::decode(body)?, Replace::IfNewer)?;
-            Ok((Vec::new(), Some(Event::Received)))
+            mine.encode()
         }
         _ => Err(Error::Damaged("an unknown request")),
     }
 }
 
 /// The phone's side, once it has read the code. Dropping it ends the session.
-pub struct Joined(Wire);
+pub struct Joined(Wire<'static>);
 
 /// Connect to the device that shows `code`. `device` is this device's name, for its screen.
 pub fn join(code: &str, device: &str) -> Result<Joined> {
@@ -222,7 +300,8 @@ pub fn join(code: &str, device: &str) -> Result<Joined> {
     Err(last)
 }
 
-fn greet_offer(stream: TcpStream, key: &[u8; 32], secret: &[u8; 32], device: &str) -> Result<Wire> {
+fn greet_offer(stream: TcpStream, key: &[u8; 32], secret: &[u8; 32], device: &str) -> Result<Wire<'static>> {
+    static NEVER: AtomicBool = AtomicBool::new(false);
     let noise = Builder::new(suite()?)
         .prologue(PROLOGUE)
         .and_then(|b| b.remote_public_key(key))
@@ -230,7 +309,7 @@ fn greet_offer(stream: TcpStream, key: &[u8; 32], secret: &[u8; 32], device: &st
         .and_then(Builder::build_initiator)
         .map_err(noise_failed)?;
     // The PC hangs up without a word on a wrong secret.
-    let mut wire = Wire::shake(stream, noise, true).map_err(|_| Error::OfferClosed)?;
+    let mut wire = Wire::shake(stream, noise, true, &NEVER).map_err(|_| Error::OfferClosed)?;
     wire.send(HELLO, shown(device, 40).as_bytes())?;
     let (what, name) = wire.receive(MESSAGE)?;
     if what != HELLO {
@@ -248,7 +327,8 @@ impl Joined {
 
     fn ask(&mut self, what: u8, body: &[u8]) -> Result<Vec<u8>> {
         self.0.send(what, body)?;
-        match self.0.receive(MESSAGE)? {
+        // Before it takes a world, the player there is asked.
+        match self.0.receive(if what == STORE { THINKING } else { MESSAGE })? {
             (FAILED, why) => Err(Error::Remote(shown(&String::from_utf8_lossy(&why), 200))),
             (reply, body) if reply == what => Ok(body),
             _ => Err(Error::Damaged("an unknown answer")),
@@ -292,28 +372,36 @@ fn named(name: &[u8]) -> String {
 
 /// Frames are a big-endian u16 length and one Noise message. A message is a frame holding its
 /// kind and its length, then its bytes in as many frames as they need.
-struct Wire {
+struct Wire<'a> {
     stream: TcpStream,
     noise: TransportState,
     device: String,
+    stop: &'a AtomicBool,
+    /// The end of the whole session.
+    ends: Option<Instant>,
 }
 
-impl Wire {
-    fn shake(mut stream: TcpStream, mut noise: HandshakeState, first: bool) -> Result<Self> {
+impl<'a> Wire<'a> {
+    fn shake(stream: TcpStream, mut noise: HandshakeState, first: bool, stop: &'a AtomicBool) -> Result<Self> {
         let by = Instant::now() + HANDSHAKE;
         stream.set_nodelay(true)?;
         let mut buffer = vec![0; usize::from(u16::MAX)];
         for writing in [first, !first] {
             if writing {
                 let length = noise.write_message(&[], &mut buffer).map_err(noise_failed)?;
-                write_frame(&mut stream, &buffer[..length], by)?;
+                write_frame(&mut &stream, &buffer[..length], || left(by, stop))?;
             } else {
-                let frame = read_frame(&mut stream, by)?;
+                let frame = read_frame(&mut &stream, || left(by, stop))?;
                 noise.read_message(&frame, &mut buffer).map_err(noise_failed)?;
             }
         }
         let noise = noise.into_transport_mode().map_err(noise_failed)?;
-        Ok(Self { stream, noise, device: String::new() })
+        Ok(Self { stream, noise, device: String::new(), stop, ends: None })
+    }
+
+    /// The time until `by` or the end of the session, unless the window was closed.
+    fn left(&self, by: Instant) -> Result<Duration> {
+        left(self.ends.map_or(by, |ends| by.min(ends)), self.stop)
     }
 
     fn send(&mut self, what: u8, body: &[u8]) -> Result<()> {
@@ -323,7 +411,7 @@ impl Wire {
         for part in [head.as_slice()].into_iter().chain(body.chunks(CHUNK)) {
             let mut frame = vec![0; part.len() + 16];
             let length = self.noise.write_message(part, &mut frame).map_err(noise_failed)?;
-            write_frame(&mut self.stream, &frame[..length], by)?;
+            write_frame(&mut &self.stream, &frame[..length], || self.left(by))?;
         }
         Ok(())
     }
@@ -332,7 +420,9 @@ impl Wire {
         let head = self.open_frame(Instant::now() + patience)?;
         let Some((&what, length)) = head.split_first() else { return Err(Error::Damaged("a message")) };
         let length = length.try_into().map(u64::from_be_bytes).map_err(|_| Error::Damaged("a message"))?;
-        if length > MAX_MESSAGE as u64 {
+        // Only a world is large.
+        let most = if matches!(what, FETCH | STORE) { MAX_MESSAGE } else { 2 * MAX_HEADER };
+        if length > most as u64 {
             return Err(Error::Damaged("a message is too long"));
         }
         let by = Instant::now() + MESSAGE;
@@ -348,7 +438,7 @@ impl Wire {
     }
 
     fn open_frame(&mut self, by: Instant) -> Result<Vec<u8>> {
-        let frame = read_frame(&mut self.stream, by)?;
+        let frame = read_frame(&mut &self.stream, || self.left(by))?;
         let mut plain = vec![0; frame.len()];
         let length = self.noise.read_message(&frame, &mut plain).map_err(noise_failed)?;
         plain.truncate(length);
@@ -356,34 +446,51 @@ impl Wire {
     }
 }
 
-fn left(by: Instant) -> Result<Duration> {
+fn left(by: Instant, stop: &AtomicBool) -> Result<Duration> {
+    if stop.load(Ordering::Relaxed) {
+        return Err(Error::Stopped);
+    }
     by.checked_duration_since(Instant::now()).filter(|left| !left.is_zero()).ok_or(Error::TimedOut)
 }
 
-fn write_frame(stream: &mut TcpStream, bytes: &[u8], by: Instant) -> Result<()> {
+/// A read or write that ran into [`GLANCE`]: look at the time and the window, then go on.
+fn again(error: &io::Error) -> bool {
+    matches!(error.kind(), io::ErrorKind::Interrupted | io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut)
+}
+
+fn write_frame(stream: &mut &TcpStream, bytes: &[u8], left: impl Fn() -> Result<Duration>) -> Result<()> {
     let length = u16::try_from(bytes.len()).map_err(|_| Error::Damaged("a message is too long"))?;
     let mut frame = length.to_be_bytes().to_vec();
     frame.extend(bytes);
-    stream.set_write_timeout(Some(left(by)?))?;
-    Ok(stream.write_all(&frame)?)
+    let mut rest = frame.as_slice();
+    while !rest.is_empty() {
+        stream.set_write_timeout(Some(left()?.min(GLANCE)))?;
+        match stream.write(rest) {
+            Ok(0) => return Err(Error::Io(io::ErrorKind::WriteZero.into())),
+            Ok(count) => rest = &rest[count..],
+            Err(error) if again(&error) => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Ok(())
 }
 
-fn read_frame(stream: &mut TcpStream, by: Instant) -> Result<Vec<u8>> {
+fn read_frame(stream: &mut &TcpStream, left: impl Fn() -> Result<Duration>) -> Result<Vec<u8>> {
     let mut length = [0; 2];
-    read_by(stream, &mut length, by)?;
+    read_all(stream, &mut length, &left)?;
     let mut frame = vec![0; u16::from_be_bytes(length) as usize];
-    read_by(stream, &mut frame, by)?;
+    read_all(stream, &mut frame, &left)?;
     Ok(frame)
 }
 
 /// `read_exact` with one deadline for all of it, so that a byte now and then does not hold the line.
-fn read_by(stream: &mut TcpStream, mut into: &mut [u8], by: Instant) -> Result<()> {
+fn read_all(stream: &mut &TcpStream, mut into: &mut [u8], left: impl Fn() -> Result<Duration>) -> Result<()> {
     while !into.is_empty() {
-        stream.set_read_timeout(Some(left(by)?))?;
+        stream.set_read_timeout(Some(left()?.min(GLANCE)))?;
         match stream.read(into) {
             Ok(0) => return Err(Error::Io(io::ErrorKind::UnexpectedEof.into())),
             Ok(count) => into = &mut into[count..],
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+            Err(error) if again(&error) => {}
             Err(error) => return Err(error.into()),
         }
     }

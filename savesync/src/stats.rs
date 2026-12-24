@@ -36,7 +36,8 @@ impl Curves {
 
     /// `save` is `characters/<guid>.json`; a missing one is a character that never entered the world.
     pub fn character(&self, name: &str, save: Option<&[u8]>) -> Character {
-        let save: Value = save.and_then(|bytes| serde_json::from_slice(bytes).ok()).unwrap_or_default();
+        // The server reads no larger save (`game_store::MAX_SNAPSHOT_BYTES`), and parsed it could fill the memory.
+        let save: Value = save.filter(|bytes| bytes.len() <= 1 << 20).and_then(|bytes| serde_json::from_slice(bytes).ok()).unwrap_or_default();
         let profiles = &save["gameplay"]["profiles"];
         let id = profiles["active"].as_i64().unwrap_or(1);
         let xp = profiles["experience"][id.to_string()].as_u64().unwrap_or(0);

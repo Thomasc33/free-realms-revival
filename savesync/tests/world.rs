@@ -48,7 +48,7 @@ fn a_world_goes_to_the_phone_and_back() {
     assert_eq!(from.character(1), to.character(1));
     assert_eq!((from.account(1), from.account_role(1)), (to.account(1), to.account_role(1)));
     assert_eq!(fs::read(save_path(&pc_root)).unwrap(), fs::read(save_path(&phone_root)).unwrap());
-    assert!(!phone_root.join("state/whitelist.txt").exists() && !phone_root.join("keys").exists());
+    assert!(!phone_root.join("state/whitelist.txt").exists() && !phone_root.join("keys").exists() && !done.closed);
     // A new key is not progress.
     assert_eq!(snapshot(&phone).header().revision, sent.header().revision);
 
@@ -95,7 +95,7 @@ fn an_older_copy_or_a_fork_never_replaces_a_world_by_itself() {
     phone.import(&snapshot(&pc), Replace::Chosen).unwrap();
     assert_eq!(coins(&phone_root), coins(&pc_root));
     let kept = phone.backups().unwrap();
-    assert_eq!((kept.len(), kept[0].header.device.as_str()), (1, "Phone"));
+    assert_eq!((kept.len(), kept[0].header.as_ref().unwrap().device.as_str()), (1, "Phone"));
     let settled = snapshot(&phone);
     phone.restore(&kept[0].name).unwrap();
     assert_eq!(coins(&phone_root), before);

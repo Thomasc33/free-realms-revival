@@ -29,6 +29,12 @@ pub enum Error {
     /// The world changed between looking and acting.
     Changed,
     BadCode,
+    /// The earlier worlds kept here take this many MB. None is deleted without the player.
+    BackupsFull(u64),
+    /// The player at the device that shows the code did not want the other world.
+    Declined,
+    /// One code carries one world to the device that shows it.
+    OneWorld,
     /// The code expired, was used already, or is not this PC's.
     OfferClosed,
     WrongKey,
@@ -55,6 +61,9 @@ impl fmt::Display for Error {
             Self::Refused(why) => write!(f, "That copy of the world cannot be used: {why}. Nothing was changed."),
             Self::NeedsChoice => f.write_str("Both devices have progress the other does not. Choose which one to continue."),
             Self::Changed => f.write_str("The world changed in the meantime. Look again."),
+            Self::BackupsFull(size) => write!(f, "The earlier worlds kept on this device take up {size} MB. Delete some of them first. Nothing was changed."),
+            Self::Declined => f.write_str("The other world was not accepted. Nothing was changed."),
+            Self::OneWorld => f.write_str("This code has already brought a world. Show a new code."),
             Self::BadCode => f.write_str("That is not a Free Realms code."),
             Self::OfferClosed => f.write_str("That code no longer works. Show a new one on the other device."),
             Self::WrongKey => f.write_str("The saved worlds in this folder cannot be opened. Check the sync code; if it is right, wait until the folder has finished downloading."),

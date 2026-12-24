@@ -180,8 +180,9 @@ impl<F: Files> CloudFolder<F> {
         let mut names = self.files.list()?;
         names.retain(|name| name.to_ascii_lowercase().ends_with(ENDING));
         names.sort();
-        names.truncate(MAX_FILES);
-        let (mut found, mut closed): (Vec<Found>, Vec<String>) = (Vec::new(), Vec::new());
+        // Those past the limit were not looked at: they count as unreadable.
+        let mut closed = names.split_off(names.len().min(MAX_FILES));
+        let mut found: Vec<Found> = Vec::new();
         for name in names {
             let opened = self.files.read(&name, MAX_FILE).map_err(Error::from).and_then(|bytes| self.open(&bytes));
             match opened {

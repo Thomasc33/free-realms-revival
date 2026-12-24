@@ -16,6 +16,7 @@ mod stats;
 mod sync;
 mod world;
 
+pub use accounts::Access;
 pub use error::{Error, Result};
 pub use snapshot::{Character, Header, Id, Snapshot, Version};
 pub use sync::{Choice, Done, Plan, Transport, carry_out, plan};
