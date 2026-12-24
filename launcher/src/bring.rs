@@ -76,12 +76,11 @@ fn in_use() -> bool {
 /// nothing, and only while there is no world here. Returns the Windows launcher's settings that also make sense here.
 pub fn copy(found: &Found, root: &Path, config: &Path) -> Result<serde_json::Value> {
     const RUNNING: &str = "Free Realms is running in the other app. Close the game and its launcher first, then try again.";
-    if in_use() {
-        return Err(RUNNING.into());
-    }
     copy_then(found, root, config, || if in_use() { Err(RUNNING.into()) } else { Ok(()) })
 }
 
+/// `still_good` is asked before the copy and after it. A world that is here comes first: the game that runs
+/// may be the one that another launcher window started in it.
 fn copy_then(found: &Found, root: &Path, config: &Path, still_good: impl Fn() -> Result<()>) -> Result<serde_json::Value> {
     let _making = Making::take(root)?;
     let state = root.join("server/state");
@@ -90,6 +89,7 @@ fn copy_then(found: &Found, root: &Path, config: &Path, still_good: impl Fn() ->
         false => Ok(()),
     };
     still_none()?;
+    still_good()?;
     let own = config.join("profiles").join(LOCAL_PROFILE);
     let mut parts = vec![
         (found.local.join("client"), root.join("client")),
@@ -259,6 +259,15 @@ mod tests {
         write(root.join("server/state/1.json"), "new");
         drop(making);
         assert!(copy_then(&found, &root, &config, || Ok(())).unwrap_err().starts_with("Nothing was copied."));
+        // Also while the game runs in that new world: it is not the other app that runs.
+        #[cfg(unix)]
+        {
+            let mut game = Command::new("sh").args(["-c", "read end; :", "FreeRealms.exe"]).stdin(std::process::Stdio::piped()).spawn().unwrap();
+            let refused = copy(&found, &root, &config);
+            drop(game.stdin.take());
+            game.wait().unwrap();
+            assert!(refused.unwrap_err().starts_with("Nothing was copied."));
+        }
         assert_eq!((read(root.join("server/state/1.json")), read(config.join("profiles/local-realm/key"))), ("new".into(), "new".into()));
 
         // Real threads at once: exactly one of three.
