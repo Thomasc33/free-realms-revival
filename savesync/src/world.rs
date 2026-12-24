@@ -89,6 +89,7 @@ pub struct World {
     root: PathBuf,
     device: Device,
     check: Option<Check>,
+    content: PathBuf,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -132,9 +133,14 @@ impl World {
             device.name = "My device".into();
         }
         fs::create_dir_all(root)?;
-        let world = Self { root: root.into(), device, check };
+        let world = Self { root: root.into(), device, check, content: root.join("content") };
         world.guard()?;
         Ok(world)
+    }
+
+    /// Where the names of jobs come from, if this device keeps its content elsewhere than the launcher.
+    pub fn with_content(self, content: PathBuf) -> Self {
+        Self { content, ..self }
     }
 
     pub fn device(&self) -> &Device {
@@ -299,7 +305,7 @@ impl World {
 
     /// The characters of a header, with the job names and levels of this device's content.
     pub fn characters(&self, header: &Header) -> Vec<Sheet> {
-        let curves = Curves::load(&self.root.join("content"));
+        let curves = Curves::load(&self.content);
         header.characters.iter().map(|character| curves.sheet(character)).collect()
     }
 
@@ -429,6 +435,27 @@ impl World {
             access: theirs.accounts()?.access_since(before.as_ref()),
             only_history: mine.is_some_and(|mine| mine.header.files == theirs.header.files),
         }))
+    }
+
+    /// Everyone who could do more or less in `theirs` than in the world that is here, also when the
+    /// two are not related. Nobody without a world here.
+    pub fn access(&self, theirs: &Snapshot) -> Result<Vec<Access>> {
+        let _guard = self.guard()?;
+        self.access_guarded(theirs)
+    }
+
+    /// The same for an earlier world, before [`World::restore`]. It may be another device's that was
+    /// never played here. None when it cannot be read.
+    pub fn access_to(&self, backup: &str) -> Result<Option<Vec<Access>>> {
+        let _guard = self.guard()?;
+        let Ok(Some((kept, _))) = self.describe(&self.backup(backup)?, 0) else { return Ok(None) };
+        Ok(self.access_guarded(&kept).ok())
+    }
+
+    fn access_guarded(&self, theirs: &Snapshot) -> Result<Vec<Access>> {
+        // A broken world here can still be replaced.
+        let Some(mine) = self.revise(0).ok().flatten() else { return Ok(Vec::new()) };
+        Ok(theirs.accounts()?.access_since(Some(&mine.accounts()?)))
     }
 
     /// A newer server may keep things an older one would refuse or drop.

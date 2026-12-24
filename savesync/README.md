@@ -3,7 +3,7 @@
 A player plays solo on the PC, goes on with the same world on the phone, and comes back. No account, no server of
 ours, and no silent loss: when both devices were played, the player chooses, and the other world is kept.
 
-This crate is the core. It has no user interface and is not yet used by the launcher or the phone app;
+This crate is the core. It has no user interface. The phone app uses it (not published yet);
 [Integration](#integration) says exactly what each must add.
 
 | Part | State |
@@ -12,7 +12,8 @@ This crate is the core. It has no user interface and is not yet used by the laun
 | Nearby transfer with a QR code (`nearby`) | built, tested between two processes on one PC |
 | The player's own cloud folder (`folder`) | built, tested with an ordinary folder. Not in the first release (owner, 2026-12-23): nearby transfer ships first |
 | Sync through the optional sign-in service | specified below, not built |
-| Launcher and phone screens, QR drawing and scanning | specified below, not built |
+| Phone screens on iOS, QR scanning | built, tested in the simulator; the camera not yet |
+| Launcher screens, QR drawing | specified below |
 | Saves whose game content differs ([design](#when-the-game-content-changes)) | designed, not built |
 
 ## What travels
@@ -367,7 +368,10 @@ let seen = plan(&world, &mut pc)?;
 let done = carry_out(&world, &mut pc, &seen, choice)?;
 ```
 
-`World::characters(&header)` gives name, job and level for a screen, from this device's content.
+`World::characters(&header)` gives name, job and level for a screen, from this device's content. That is `content/` beside
+`state/`, or the folder given to `World::with_content`. `World::access(&theirs)` says who could do more or less in another
+world, for the device that decides; the PC gets the same in `Incoming`. Ask the same before `World::restore`, with
+`World::access_to(&name)`: an earlier world may be the other device's, which was kept but never played here.
 
 ### Launcher
 
