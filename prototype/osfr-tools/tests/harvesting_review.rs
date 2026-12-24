@@ -294,6 +294,7 @@ fn harvested_bundles_grant_once_from_a_serialized_completion_state() {
         board,
         idle: vec![true; width * height],
         order: Vec::new(),
+        rest: Vec::new(),
         tile_queue: Vec::new(),
         random_queue: Vec::new(),
         rng: 1,

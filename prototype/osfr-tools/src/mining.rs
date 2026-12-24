@@ -91,6 +91,10 @@ pub const MINING_ICON_ID: i32 = 909;
 pub const SIDE: usize = 14;
 /// Bound for `Type8Run::order` in a saved run.
 const MAX_TILE_ORDER: u32 = 1 << 30;
+const NO_REST: u32 = u32::MAX;
+/// (R) The movie takes no input while it lays a board out, 0.13 s a row (`Grid.buildMap`), so
+/// input that comes sooner after a resent board was made on the board before it.
+const BOARD_LAID_MS: u32 = 1_500;
 pub const TILE_EMPTY: u16 = 0;
 pub const TILE_DROPZONE: u16 = 100;
 pub const TILE_WILDCARD: u16 = 200;
@@ -235,6 +239,11 @@ pub struct Type8Run {
     /// Empty in runs saved before this field: those count as board order.
     #[serde(default)]
     pub order: Vec<u32>,
+    /// For a tile still falling, the cell it last rested in: the movie names it by that
+    /// cell until it lands (`Tile.getPositionString`). `NO_REST` for a tile that never
+    /// rested; without meaning while the cell is idle.
+    #[serde(default)]
+    pub rest: Vec<u32>,
     pub tile_queue: Vec<u16>,
     pub random_queue: Vec<u16>,
     pub rng: u32,
@@ -549,6 +558,10 @@ pub struct Type8Engine {
     wearer: i32,
     /// Actual play time across levels, excluding pauses and movie setup, not timer bonuses.
     played_ms: u32,
+    /// The last move this board took, as sent.
+    last_move: Vec<u8>,
+    /// The run's `wall_ms` when the movie was last sent the board again.
+    resent_at: Option<u32>,
     /// Unsettled quest progress, session-local like the board itself on reconnect.
     pub(crate) banked_bowls: u32,
     /// Locked tiles this run has unlocked. A reconnect drops the run, so it is not saved.
@@ -624,6 +637,8 @@ impl Type8Engine {
             rewards,
             wearer: 0,
             played_ms: 0,
+            last_move: Vec::new(),
+            resent_at: None,
             banked_bowls: 0,
             unlocked: 0,
         })
@@ -893,6 +908,7 @@ impl Type8Engine {
             board: Vec::new(),
             idle: Vec::new(),
             order: Vec::new(),
+            rest: Vec::new(),
             tile_queue: Vec::new(),
             random_queue: Vec::new(),
             rng: rng.max(1),
@@ -910,6 +926,8 @@ impl Type8Engine {
         self.state.active = Some(run);
         self.unlocked = 0;
         self.played_ms = 0;
+        self.last_move.clear();
+        self.resent_at = None;
         self.banked_bowls = 0;
         Ok(Type8Outcome {
             replies: vec![self.info_packet(id)],
@@ -1159,7 +1177,7 @@ impl Type8Engine {
                         if run.paused {
                             return Err(invalid("mining is paused"));
                         }
-                        let chain_value =
+                        let (chain, chain_value) =
                             validate_chain(run, &chain, &self.content.spec)?;
                         let width = self.content.spec.width;
                         // `ServerGrid.doMatch3` adopts the chain color into every wildcard
@@ -1401,6 +1419,81 @@ impl Type8Engine {
             self.report_goals(&before, &mut out);
         }
         Ok(out)
+    }
+
+    /// [`Self::handle_elapsed`] for a live movie. The movie has already played a move this board
+    /// refuses, so the two boards differ from then on and every later move is refused as well.
+    /// The original ends the game there (`GameLevel.OnChainMsg`, `StopGame`); here the movie is
+    /// sent this board again, as at a reshuffle: no new tiles, no score, and the clock runs on.
+    pub(crate) fn handle_or_resend(&mut self, inner: &[u8], elapsed_ms: u32) -> io::Result<Type8Outcome> {
+        let Some(draws) = self.move_draws(inner) else {
+            return self.handle_elapsed(inner, elapsed_ms);
+        };
+        let now = self.state.active.as_ref().map_or(0, |run| run.wall_ms.saturating_add(elapsed_ms));
+        let stale = self.resent_at.is_some_and(|at| now.checked_sub(at).is_some_and(|ms| ms < BOARD_LAID_MS));
+        if !stale {
+            let refused = match self.handle_elapsed(inner, elapsed_ms) {
+                Ok(out) => {
+                    self.last_move = inner.to_vec();
+                    return Ok(out);
+                }
+                Err(refused) => refused,
+            };
+            // The same move twice over: the movie made it once and the board has it.
+            if self.last_move == inner {
+                return Err(refused);
+            }
+        }
+        let before = self.panel_facts();
+        let mut next = self.state.clone();
+        let Some(run) = next.active.as_mut() else {
+            return Ok(Type8Outcome::default());
+        };
+        let mut out = Type8Outcome { changed: true, ..Default::default() };
+        // The movie drew this power-up's targets from its own copy of the random queue.
+        for _ in 0..draws {
+            action_draw(run, &mut out, self.game_id)?;
+        }
+        if !stale {
+            resend_board(run, &self.content, &mut out, self.game_id)?;
+        }
+        let played = elapsed_ms.min(run.remaining_ms);
+        run.wall_ms = run.wall_ms.saturating_add(elapsed_ms).min(MAX_WALL_MS);
+        run.remaining_ms -= played;
+        validate_run(run, &self.content.spec)?;
+        if !stale {
+            self.resent_at = Some(now);
+        }
+        self.played_ms += played;
+        self.state = next;
+        self.report_goals(&before, &mut out);
+        Ok(out)
+    }
+
+    /// For a well-formed chain, power-up or bottom-row fall of the round in play: how many
+    /// numbers the movie drew for it. `None` for every other packet.
+    fn move_draws(&self, inner: &[u8]) -> Option<usize> {
+        let run = self.state.active.as_ref()?;
+        if inner.len() < 15 || inner[..2] != TYPE8_GAME_FAMILY.to_le_bytes() || inner[2] != 14
+            || run.phase != Type8Phase::Playing || run.paused
+            || read_i32(inner, 3) != run.instance_id || read_i32(inner, 7) != -1
+            || !(read_i32(inner, 11) == -1 || read_i32(inner, 11) == self.game_id)
+        {
+            return None;
+        }
+        let fields: Vec<_> = decode_payload(inner).ok()?.split('\t').collect();
+        match fields.as_slice() {
+            ["OnChainMsg", list] => coordinates(list).ok().map(|_| 0),
+            ["OnActionMsg", index, list] => {
+                let index = number(index).ok()?;
+                let mut known = self.content.spawns().powerups.iter();
+                let power = known.find(|known| i64::from(known.value) == index)?.power as usize;
+                // The pressed tile is named first and is not drawn.
+                Some((powerup_points(list).ok()?.len() - 1).min(power))
+            }
+            ["OnLevelEventMsg", "50", x, y] => number(x).and(number(y)).ok().map(|_| 0),
+            _ => None,
+        }
     }
 
     /// The Goals panel's rows, numbered from 1.
@@ -1860,9 +1953,6 @@ fn initialize_board(
         message(out, run.instance_id, game_id, "OnLevelEventMsg\t11\t1")?;
     }
     run.board = vec![TILE_EMPTY; spec.width * spec.height];
-    run.idle = vec![true; spec.width * spec.height];
-    // `buildMap` appends row by row, which is the board order.
-    run.order = (0..run.board.len() as u32).collect();
     run.tile_queue.clear();
     for y in 0..spec.height {
         for x in 0..spec.width {
@@ -1928,6 +2018,29 @@ fn initialize_board(
             run.random_queue.push(value);
         }
     }
+    send_board(run, spec, out, game_id)?;
+    if !reshuffle {
+        message(
+            out,
+            run.instance_id,
+            game_id,
+            &format!("OnRandomQueueMsg\t{}", csv(&run.random_queue)),
+        )?;
+    }
+    Ok(())
+}
+
+/// The movie lays out this board, every tile at rest, and takes over the tile queue.
+fn send_board(
+    run: &mut Type8Run,
+    spec: &Type8BoardSpec,
+    out: &mut Type8Outcome,
+    game_id: i32,
+) -> io::Result<()> {
+    run.idle = vec![true; run.board.len()];
+    run.rest = vec![NO_REST; run.board.len()];
+    // `buildMap` appends row by row, which is the board order.
+    run.order = (0..run.board.len() as u32).collect();
     message(
         out,
         run.instance_id,
@@ -1950,16 +2063,7 @@ fn initialize_board(
         run.instance_id,
         game_id,
         &format!("OnTileQueueMsg\t-1\t{}", csv(&run.tile_queue)),
-    )?;
-    if !reshuffle {
-        message(
-            out,
-            run.instance_id,
-            game_id,
-            &format!("OnRandomQueueMsg\t{}", csv(&run.random_queue)),
-        )?;
-    }
-    Ok(())
+    )
 }
 
 fn category_tile(run: &mut Type8Run, spec: &Type8BoardSpec, category: u16) -> io::Result<u16> {
@@ -2037,6 +2141,9 @@ fn ensure_order(run: &mut Type8Run) {
     if run.order.len() != run.board.len() {
         run.order = (0..run.board.len() as u32).collect();
     }
+    if run.rest.len() != run.board.len() {
+        run.rest = vec![NO_REST; run.board.len()];
+    }
 }
 
 /// The tile in this cell is new: it goes to the end of the original's list.
@@ -2051,6 +2158,7 @@ fn append_tile(run: &mut Type8Run, cell: usize) {
     }
     let last = run.order.iter().max().copied().unwrap_or(0);
     run.order[cell] = last + 1;
+    run.rest[cell] = NO_REST;
 }
 
 /// `ServerGrid.doWildTiles`: the tile leaves the list and a wildcard, not idle
@@ -2088,6 +2196,7 @@ fn gravity(
             if target != y {
                 run.board[target * spec.width + x] = value;
                 run.board[i] = TILE_EMPTY;
+                run.rest[target * spec.width + x] = if run.idle[i] { i as u32 } else { run.rest[i] };
                 run.idle[target * spec.width + x] = false;
                 run.order.swap(target * spec.width + x, i);
             }
@@ -2222,6 +2331,34 @@ fn collect_chain_goals(
     Ok(())
 }
 
+/// Lays the movie's board out anew as this one, for a movie whose board has parted from it.
+fn resend_board(
+    run: &mut Type8Run,
+    content: &Content,
+    out: &mut Type8Outcome,
+    game_id: i32,
+) -> io::Result<()> {
+    let spec = &content.spec;
+    let reshuffles = run.reshuffles;
+    ensure_order(run);
+    // Ore on the bottom row is on its way out, but the movie drops it only as it lands there:
+    // laid out at rest it would stay for ever. So it is collected first.
+    while let Some((x, y)) = (0..spec.width).find_map(|x| {
+        let (_, y) = column_span(spec, x)?;
+        let value = run.board[board_index(spec, (x, y))];
+        let falls = spec.collectable.contains(&value) && spec.goals.iter().any(|g| g.value == value);
+        falls.then_some((x, y))
+    }) {
+        collect_fall(run, content, out, game_id, x, y)?;
+        // The level is over, or a dead board was just replaced, which sends the new one.
+        if run.phase != Type8Phase::Playing || run.reshuffles != reshuffles {
+            return Ok(());
+        }
+    }
+    message(out, run.instance_id, game_id, "OnLevelEventMsg\t11\t1")?;
+    send_board(run, spec, out, game_id)
+}
+
 fn quotas_met(run: &Type8Run, spec: &Type8BoardSpec) -> bool {
     spec.goals.iter().any(|g| g.quota > 0)
         && spec.goals.iter().zip(&run.collected).all(|(g, &n)| n >= g.quota)
@@ -2284,33 +2421,54 @@ fn reward_transaction(
     }))
 }
 
+/// The cell where the tile the movie names by `at` stands now. A tile already in the
+/// player's chain can fall before the finger lets go, and the movie sends the chain with
+/// the cell it fell from.
+fn standing(run: &Type8Run, spec: &Type8BoardSpec, at: (usize, usize)) -> Option<(usize, usize)> {
+    let named = board_index(spec, at);
+    if run.idle[named] {
+        return Some(at);
+    }
+    (at.1 + 1..spec.height).map(|y| (at.0, y)).find(|&cell| {
+        let cell = board_index(spec, cell);
+        !run.idle[cell] && run.rest.get(cell) == Some(&(named as u32))
+    })
+}
+
+/// The cells of the chain's tiles on this board, and the value they match as.
 fn validate_chain(
     run: &Type8Run,
     points: &[(usize, usize)],
     spec: &Type8BoardSpec,
-) -> io::Result<Option<u16>> {
+) -> io::Result<(Vec<(usize, usize)>, Option<u16>)> {
     if points.len() < 3 {
         return Err(invalid("mining chain needs at least 3 tiles"));
     }
     let mut seen = HashSet::new();
     let mut value: Option<u16> = None;
-    let mut previous: Option<(usize, usize)> = None;
-    for &(x, y) in points {
-        if !in_board(x, y, spec) || !seen.insert((x, y)) {
+    let mut previous: Option<((usize, usize), (usize, usize))> = None;
+    let mut cells = Vec::with_capacity(points.len());
+    let beside = |a: (usize, usize), b: (usize, usize)| a.0.abs_diff(b.0) + a.1.abs_diff(b.1) == 1;
+    for &named in points {
+        if !in_board(named.0, named.1, spec) {
             return Err(invalid("mining chain outside board or repeated tile"));
         }
-        if let Some((px, py)) = previous {
-            if x.abs_diff(px) + y.abs_diff(py) != 1 {
-                return Err(invalid("mining chain is not orthogonal"));
-            }
+        let cell = standing(run, spec, named);
+        // The movie joins two tiles where they stand at that moment, before or after a fall.
+        if let Some((last_named, last_cell)) = previous
+            && !beside(last_named, named)
+            && !cell.is_some_and(|cell| beside(last_cell, cell))
+        {
+            return Err(invalid("mining chain is not orthogonal"));
         }
-        let i = y * spec.width + x;
-        if !run.idle[i] {
-            return Err(invalid("mining chain tile is not idle"));
+        let cell = cell.ok_or_else(|| invalid("mining chain tile is not idle"))?;
+        if !seen.insert(cell) {
+            return Err(invalid("mining chain outside board or repeated tile"));
         }
-        let v = unlocked_value(run.board[i]);
+        previous = Some((named, cell));
+        cells.push(cell);
+        let v = unlocked_value(run.board[board_index(spec, cell)]);
         if v == TILE_WILDCARD {
-            previous = Some((x, y));
             continue;
         }
         if !(TILE_SELECTABLE_START..TILE_SELECTABLE_START + 100).contains(&v) {
@@ -2320,11 +2478,10 @@ fn validate_chain(
             return Err(invalid("mining chain colors differ"));
         }
         value = Some(v);
-        previous = Some((x, y));
     }
     // The chain's matching value (wildcards adopt it in `doMatch3`); `None` for a
     // chain made only of wildcards.
-    Ok(value)
+    Ok((cells, value))
 }
 
 /// Applies one clickable-powerup action. The four effects mirror the originals
@@ -2514,6 +2671,7 @@ fn shuffle_tiles(
         run.board[board_index(spec, destinations[index])] = mover;
         // `setState(sSTATE_APPEAR)`: not a target again before the client says it rests.
         run.idle[board_index(spec, destinations[index])] = false;
+        run.rest[board_index(spec, destinations[index])] = NO_REST;
         run.order[board_index(spec, destinations[index])] = drawn_order[(index + n - 1) % n];
     }
     Ok(())
@@ -3057,6 +3215,7 @@ mod shape_tests {
             board: spec.shape.iter().map(fill).collect(),
             idle: vec![true; spec.shape.len()],
             order: Vec::new(),
+            rest: Vec::new(),
             tile_queue: (0..200).map(|i| 401 + i % 4).collect(),
             random_queue: Vec::new(),
             rng: 1,
@@ -3167,6 +3326,62 @@ mod shape_tests {
 
         engine.state.active = None;
         assert!(engine.handle(&[39, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]).is_ok(), "no run, no panic");
+    }
+
+    /// A chain whose tiles fell in the player's hand is taken by the tiles it means. Any other
+    /// refused move brings the board back to the movie, and pays nothing.
+    #[test]
+    fn a_held_chain_may_fall_and_a_refused_move_resends_the_board() {
+        let directory = std::env::temp_dir().join(format!("type8-held-{}", std::process::id()));
+        fs::create_dir_all(&directory).unwrap();
+        let path = write_content(&directory, 18).unwrap();
+        let file = path.file_name().unwrap().to_str().unwrap().to_owned();
+        let engine = Type8Engine::load(&directory, &file, 18, FIRST_MINING_INSTANCE, None);
+        fs::remove_dir_all(&directory).unwrap();
+        let mut engine = engine.unwrap();
+        engine.begin(engine.profile_id()).unwrap();
+        let spec = engine.content.spec.clone();
+        let mut run = Type8Run { instance_id: FIRST_MINING_INSTANCE, remaining_ms: 60_000, ..run_on(&spec) };
+        run.random_queue = vec![0; QUEUE_TARGET];
+        run.tile_queue = vec![401; QUEUE_TARGET];
+        let ore = spec.goals.iter().find(|goal| spec.collectable.contains(&goal.value)).unwrap().value;
+        let (x, foot) = (5, column_span(&spec, 5).unwrap().1);
+        run.board[board_index(&spec, (x, foot))] = ore;
+        for at in [(x, foot - 1), (x, foot - 2), (x - 1, foot - 2)] {
+            run.board[board_index(&spec, at)] = 403;
+        }
+        engine.state.active = Some(run);
+        let send = |engine: &mut Type8Engine, text: &str, ms: u32| {
+            engine.handle_or_resend(&payload_packet(FIRST_MINING_INSTANCE, text).unwrap(), ms)
+        };
+        let run = |engine: &Type8Engine| engine.state.active.clone().unwrap();
+
+        // The ore drops out under the two held tiles; the movie still names their old cells.
+        send(&mut engine, &format!("OnLevelEventMsg\t50\t{x}\t{foot}"), 0).unwrap();
+        let held = format!("OnChainMsg\t{x},{},{x},{},{},{},", foot - 1, foot - 2, x - 1, foot - 2);
+        send(&mut engine, &held, 0).unwrap();
+        let taken = run(&engine);
+        assert_eq!((taken.chains, taken.reshuffles), (1, 0));
+        assert!(!taken.board.contains(&403), "the three tiles it named, wherever they stand");
+
+        // The same packet twice is no parted board.
+        assert!(send(&mut engine, &held, 0).is_err());
+        assert_eq!(run(&engine), taken);
+
+        // A move this board does not have: the same board goes out again, and only time passes.
+        let wrong = format!("OnChainMsg\t1,{foot},2,{foot},4,{foot},");
+        let out = send(&mut engine, &wrong, 2_000).unwrap();
+        let text = String::from_utf8_lossy(&out.replies.concat()).into_owned();
+        assert!(text.contains("OnLevelEventMsg\t11\t1") && text.contains(&csv(&taken.board)));
+        let after = run(&engine);
+        assert_eq!((&after.board, &after.tile_queue), (&taken.board, &taken.tile_queue));
+        assert_eq!((after.score, &after.collected, after.chains), (taken.score, &taken.collected, 1));
+        assert_eq!(after.remaining_ms, taken.remaining_ms - 2_000);
+        assert!(after.idle.iter().all(|idle| *idle), "the movie lays it out at rest");
+
+        // Moves made before it arrived are dropped; a later one that is still wrong is answered.
+        assert!(send(&mut engine, &wrong, BOARD_LAID_MS - 1).unwrap().replies.is_empty());
+        assert!(!send(&mut engine, &wrong, 1).unwrap().replies.is_empty());
     }
 
     /// A board size change must not stop a character with a run in progress from loading.

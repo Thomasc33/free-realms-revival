@@ -258,7 +258,7 @@ impl Gameplay {
                 let elapsed = now_ms.saturating_sub(self.type8_tick_ms.unwrap_or(now_ms));
                 let engine = self.type8_mut(gather).unwrap();
                 let before = engine.state().active.as_ref().map(|run| run.phase);
-                let result = engine.handle_elapsed(inner, elapsed.min(u64::from(u32::MAX)) as u32)?;
+                let result = engine.handle_or_resend(inner, elapsed.min(u64::from(u32::MAX)) as u32)?;
                 if result.changed {
                     let progress = matches!(gather, Gather::Artifact)
                         .then(|| crate::artifact_hunt::progress(engine, before))

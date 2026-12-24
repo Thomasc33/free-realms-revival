@@ -122,6 +122,7 @@ fn state_with(
             board,
             idle,
             order: Vec::new(),
+            rest: Vec::new(),
             tile_queue: vec![TILE_SELECTABLE_START; 64],
             random_queue: Vec::new(),
             rng: 1,

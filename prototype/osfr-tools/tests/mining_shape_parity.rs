@@ -221,6 +221,7 @@ fn short_queue_state(seed: u32, queue_len: usize) -> Type8State {
             phase: Type8Phase::Playing,
             idle: vec![true; board.len()],
             order: Vec::new(),
+            rest: Vec::new(),
             board,
             tile_queue: vec![402; queue_len],
             random_queue: Vec::new(),
