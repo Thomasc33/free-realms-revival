@@ -108,7 +108,11 @@ fn refuse_foreign_folder(data: &Path) -> Result<(), String> {
     for entry in entries.flatten() {
         // `.new` and `.previous` are left by a setup that was interrupted.
         let ours = |name: &str| known.contains(&name.trim_end_matches(".new").trim_end_matches(".previous"));
-        if !entry.file_name().to_str().is_some_and(ours) {
+        // The names that `files::waiting` and `World::unfinished` give a world that the host puts aside.
+        let aside = |name: &str| ["newer-world", "earlier-world", "arriving-world"].iter().any(|world| {
+            name.strip_prefix(world).is_some_and(|rest| rest.chars().all(|c| c == '-' || c.is_ascii_digit()))
+        });
+        if !entry.file_name().to_str().is_some_and(|name| ours(name) || aside(name)) {
             return Err(format!("{} already holds other files. Choose a new or empty folder.", data.display()));
         }
     }

@@ -46,6 +46,18 @@ docker compose up -d
 docker compose cp server:/data/backups ./my-backups
 ```
 
+**"Two worlds are in /data"?** A restore was cut off, and you choose the world. The server starts again and again until then, so
+stop it, and open a shell in its folder:
+
+```sh
+docker compose logs --tail 30
+docker compose stop
+docker compose run --rm --entrypoint sh server
+```
+
+The log shows the steps for each world. In that shell, `freerealms-server doctor` shows them again. Type the `mv` lines for the
+world you want, then `exit`, then `docker compose up -d`.
+
 **Update:** always make a backup first, because nothing goes back by itself here. Note the version you have:
 
 ```sh
