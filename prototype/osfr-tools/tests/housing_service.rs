@@ -173,12 +173,17 @@ fn finishes_require_the_owner_in_edit_mode_a_real_item_and_a_compatible_house() 
         ServiceError::UnknownInstance { instance_id: INSTANCE }
     );
     assert_eq!(service.state(), saved);
-    let mut bad = saved;
+    let (painted, mut bad) = (saved.clone(), saved);
     bad.lots[0].surfaces.get_mut(&Surface::Wall).unwrap().definition_id = 76780;
     assert!(matches!(
-        HousingService::from_state_with_content(config, content, &bad, &no_items()),
+        HousingService::from_state_with_content(config.clone(), content.clone(), &bad, &no_items()),
         Err(StateError::Housing(HousingError::CorruptSnapshot))
     ));
+    // The house of a mod that is off: its owner still gets in, and the paint waits with it.
+    let mut off = painted;
+    off.lots[0].property_id = 3_500_777;
+    let waiting = HousingService::from_state_with_content(config, content, &off, &no_items()).unwrap();
+    assert_eq!(waiting.state(), off);
     let mut empty = service_with_lot();
     let mut stock = TestStock::new(vec![owned(INSTANCE, 76793, 1)]);
     enter(&mut empty, &mut stock);
@@ -2506,6 +2511,39 @@ fn leaving_removes_every_fixture_actor_the_visit_spawned() {
         removed, spawned,
         "one 35/3 per actor the visit spawned, none left in the world"
     );
+}
+
+#[test]
+fn pieces_of_a_mod_that_is_off_wait_in_the_house_and_the_rest_works() {
+    let content = Content::new(vec![item(INSTANCE as i32, BLOCK_ITEM, 2)], &[BLOCK_ITEM]);
+    let mut bag = content.inventory();
+    let mut service = service_with_lot();
+    enter(&mut service, &mut bag);
+    place(&mut service, &mut bag);
+    let mut state = service.state();
+    let lot = &mut state.lots[0];
+    let mut piece = lot.fixtures[0].clone();
+    piece.fixture_definition_id = 3_500_103;
+    piece.item_instance_id = 900;
+    piece.fixture_guid += 1;
+    lot.fixtures.push(piece.clone());
+    lot.count = 2;
+    let property = property();
+    let mut service = HousingService::from_state(FixtureConfig::capture_defaults(), &state, bag.state()).unwrap();
+    service.register_house_definition(lot_definition(property)).unwrap();
+    let entered = service.handle(OWNER, &enter_frame(HOUSE), &mut bag).unwrap();
+    assert_eq!(opcodes(&entered).iter().filter(|op| **op == 40).count(), 1);
+    assert_eq!(service.state(), state);
+    service.handle(OWNER, &edit_frame(true), &mut bag).unwrap();
+    let before = service.state();
+    let elsewhere = block_transform(at(12.0), ZERO_ROTATION, 1.0);
+    let moved = service.move_fixture(OWNER, HOUSE, piece.fixture_guid, elsewhere, &mut bag);
+    assert_eq!(moved.unwrap_err(), ServiceError::Housing(HousingError::UnknownFixture));
+    assert_eq!(service.state(), before);
+    let picked = service.handle(OWNER, &pickup_all_frame(), &mut bag).unwrap();
+    assert_eq!(picked.actors.len(), 1);
+    assert_eq!(service.lot(HOUSE).unwrap().fixtures, [piece]);
+    assert_eq!(units(&bag, BLOCK_ITEM), 2);
 }
 
 #[test]

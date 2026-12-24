@@ -24,54 +24,7 @@ use std::{
 pub const FIRST_WORLD_TEXT_ID: i32 = 7_000_000;
 const MAX_TEXT_CHARS: usize = 1000;
 
-fn mix(mut a: u32, mut b: u32, mut c: u32) -> (u32, u32, u32) {
-    a = a.wrapping_sub(b).wrapping_sub(c) ^ (c >> 13);
-    b = b.wrapping_sub(c).wrapping_sub(a) ^ (a << 8);
-    c = c.wrapping_sub(a).wrapping_sub(b) ^ (b >> 13);
-    a = a.wrapping_sub(b).wrapping_sub(c) ^ (c >> 12);
-    b = b.wrapping_sub(c).wrapping_sub(a) ^ (a << 16);
-    c = c.wrapping_sub(a).wrapping_sub(b) ^ (b >> 5);
-    a = a.wrapping_sub(b).wrapping_sub(c) ^ (c >> 3);
-    b = b.wrapping_sub(c).wrapping_sub(a) ^ (a << 10);
-    c = c.wrapping_sub(a).wrapping_sub(b) ^ (b >> 15);
-    (a, b, c)
-}
-
-/// Bob Jenkins' lookup2 with an initial value of 0.
-pub fn jenkins_lookup2(key: &[u8]) -> u32 {
-    let (mut a, mut b, mut c) = (0x9e37_79b9_u32, 0x9e37_79b9_u32, 0_u32);
-    let mut rest = key;
-    while let Some((block, tail)) = rest.split_first_chunk::<12>() {
-        let [a0, a1, a2, a3, b0, b1, b2, b3, c0, c1, c2, c3] = *block;
-        a = a.wrapping_add(u32::from_le_bytes([a0, a1, a2, a3]));
-        b = b.wrapping_add(u32::from_le_bytes([b0, b1, b2, b3]));
-        c = c.wrapping_add(u32::from_le_bytes([c0, c1, c2, c3]));
-        (a, b, c) = mix(a, b, c);
-        rest = tail;
-    }
-    c = c.wrapping_add(key.len() as u32);
-    for (i, shift) in [(10, 24), (9, 16), (8, 8)] {
-        if rest.len() > i {
-            c = c.wrapping_add(u32::from(rest[i]) << shift);
-        }
-    }
-    for (i, shift) in [(7, 24), (6, 16), (5, 8), (4, 0)] {
-        if rest.len() > i {
-            b = b.wrapping_add(u32::from(rest[i]) << shift);
-        }
-    }
-    for (i, shift) in [(3, 24), (2, 16), (1, 8), (0, 0)] {
-        if rest.len() > i {
-            a = a.wrapping_add(u32::from(rest[i]) << shift);
-        }
-    }
-    mix(a, b, c).2
-}
-
-/// The locale row key of a text id.
-pub fn locale_hash(id: i32) -> u32 {
-    jenkins_lookup2(format!("Global.Text.{id}").as_bytes())
-}
+pub use crate::mods::basics::{jenkins_lookup2, locale_hash};
 
 /// Row keys already used by a locale `.dat` (first column of each row).
 pub fn stock_hashes(dat: &Path) -> io::Result<HashSet<u32>> {

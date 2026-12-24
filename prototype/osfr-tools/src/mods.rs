@@ -10,6 +10,7 @@
 //! The original content is never written to. [`build`] copies it to a folder of its own and merges
 //! every mod into the copy, in the order given; the server then loads that copy with all of its
 //! usual checks, so a mod can break a rule but not skip one. docs/Modding.md is the guide.
+use crate::character_store::replace_bytes;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::{
@@ -17,8 +18,17 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-pub const FORMAT: u32 = 1;
+pub mod basics;
+mod items;
+pub mod named;
+use basics::{NEW_IDS, NEW_TEXT, Text, Things};
+
+/// The newest format. Format 1 has pictures, sounds and changed rows; format 2 adds new things
+/// (text, items, models), each with a number of its own (`basics`).
+pub const FORMAT: u32 = 2;
 pub const MANIFEST: &str = "mod.json";
+/// In the merged copy: how many bytes of quests and people came with mods.
+const ROOM: &str = "mods-room.json";
 const MAX_MANIFEST: u64 = 64 * 1024;
 const MAX_FILE: u64 = 32 * 1024 * 1024;
 const MAX_FILES: usize = 2_000;
@@ -29,7 +39,18 @@ const ROW_KEYS: [&str; 11] = [
     "id", "guid", "key", "item_id", "npc_guid", "npc", "npc_id", "profile_id", "entry_id", "zone_id", "name",
 ];
 const DELETE: &str = "$delete";
+/// Files no mod may bring: players' saves hold their exact content, or were checked against it. A
+/// changed one would refuse everybody who played before, and after it is gone everybody who played
+/// with it.
+const FIXED: [&str; 7] = [
+    "kart_entry.json", "encounters.json", "opening.json", "cooking.json", "inventory.json", "item-table.json",
+    "item-table-supplement.json",
+];
+/// Lists whose rows a mod may change but neither add nor take out, for the same reason: a save names
+/// the tricks of a pet and the clothes of each job.
+const FIXED_ROWS: [(&str, &str); 2] = [("pets.json", "tricks"), ("profiles.json", "profiles")];
 const REPLACE: &str = "$replace";
+const APPEND: &str = "$append";
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 pub struct Manifest {
@@ -61,7 +82,7 @@ impl Manifest {
         let shown = path.display();
         let mut manifest: Self = serde_json::from_slice(&read(&path, MAX_MANIFEST)?)
             .map_err(|error| bad(format!("{shown}: {error}")))?;
-        if manifest.format != FORMAT {
+        if !(1..=FORMAT).contains(&manifest.format) {
             return Err(bad(format!("{shown}: format {} needs a newer version of this program", manifest.format)));
         }
         if !valid_id(&manifest.id) {
@@ -160,25 +181,50 @@ pub fn build(content: &Path, mods: &[PathBuf], out: &Path) -> io::Result<Vec<App
         _ => copy(content, out)?,
     }
     let mut applied = Vec::<Applied>::new();
+    let mut new_items = std::collections::BTreeMap::new();
+    let mut new = Things::default();
+    let mut stories = 0;
     for folder in mods {
         let manifest = Manifest::load(folder)?;
+        let mut story = 0;
         if applied.iter().any(|other| other.manifest.id == manifest.id) {
             return Err(bad(format!("two mods are called \"{}\"", manifest.id)));
         }
         let (root, mut files) = (folder.join("server"), Vec::new());
         for name in json_files(&root)? {
-            // `startup/` holds recorded login messages with checksums, not world data.
-            if !name.components().all(|part| matches!(part, Component::Normal(_))) || name.starts_with("startup") {
+            // `startup/` holds recorded login messages with checksums, not world data. Some disks do
+            // not tell capitals from small letters.
+            let plain = name.to_string_lossy().to_ascii_lowercase().replace('\\', "/");
+            if !name.components().all(|part| matches!(part, Component::Normal(_))) || plain.starts_with("startup/") {
                 return Err(bad(format!("{}: {} cannot be changed by a mod", manifest.id, name.display())));
             }
-            let change: Value = serde_json::from_slice(&read(&root.join(&name), MAX_FILE)?)
+            if FIXED.contains(&plain.as_str()) {
+                let why = "cannot be changed by a mod, because the saves of players depend on it. New items go in items.json";
+                return Err(bad(format!("{}: {} {why}", manifest.id, name.display())));
+            }
+            let bytes = read(&root.join(&name), MAX_FILE)?;
+            if name.starts_with("quests") || name.starts_with("npcs") || name == Path::new("jobs.json") {
+                story += bytes.len() as u64;
+            }
+            if manifest.format >= 2 && name == Path::new(items::FILE) {
+                items::add(&bytes, &manifest.id, out, &mut new_items)?;
+                files.push(items::FILE.to_owned());
+                continue;
+            }
+            let change: Value = serde_json::from_slice(&bytes)
                 .map_err(|error| bad(format!("{}: {}: {error}", manifest.id, name.display())))?;
             let target = out.join(&name);
             let shown = name.display().to_string().replace('\\', "/");
             let merged = if target.is_file() {
                 let mut base = serde_json::from_slice(&fs::read(&target)?)
                     .map_err(|error| bad(format!("{shown} in the world content: {error}")))?;
+                let rows = FIXED_ROWS.iter().find(|(file, _)| *file == plain).map(|(_, list)| *list);
+                let before = rows.map(|list| ids(&base, list));
                 merge(&mut base, change, &shown).map_err(|error| bad(format!("{}: {error}", manifest.id)))?;
+                if let Some(list) = rows.filter(|list| before != Some(ids(&base, list))) {
+                    let why = "a mod can change these rows, but not add one or take one out: the saves of players name them";
+                    return Err(bad(format!("{}: {shown} > {list}: {why}", manifest.id)));
+                }
                 base
             } else {
                 if let Some(parent) = target.parent() {
@@ -186,12 +232,158 @@ pub fn build(content: &Path, mods: &[PathBuf], out: &Path) -> io::Result<Vec<App
                 }
                 change
             };
-            fs::write(&target, serde_json::to_vec(&merged)?)?;
+            replace_bytes(&target, &serde_json::to_vec(&merged)?)?;
             files.push(shown);
         }
+        stories += story;
+        if story > basics::MAX_STORY || stories > basics::MAX_STORIES {
+            let (one, all) = (basics::MAX_STORY >> 20, basics::MAX_STORIES >> 20);
+            return Err(bad(format!("{}: quests and people take at most {one} MB in a mod and {all} MB in all mods", manifest.id)));
+        }
+        let more = things(folder)?;
+        for (count, name) in [
+            (more.text.len(), "text/en_us.json"),
+            (more.models.len(), "tables/models.json"),
+            (more.images.len(), "tables/images.json"),
+            (more.looks.len(), "client/clothing.json"),
+        ] {
+            if count > 0 {
+                files.push(format!("{name} ({count} new)"));
+            }
+        }
+        join(&mut new, more).map_err(|error| bad(format!("{}: {error}", manifest.id)))?;
         applied.push(Applied { manifest, files });
     }
+    items::check_icons(out, &new.images)?;
+    replace_bytes(&out.join(ROOM), stories.to_string().as_bytes())?;
     Ok(applied)
+}
+
+/// The names of the rows of `list`, sorted.
+fn ids(content: &Value, list: &str) -> Vec<String> {
+    let rows = content[list].as_array().into_iter().flatten();
+    let mut ids: Vec<String> = rows.map(|row| row["id"].to_string()).collect();
+    ids.sort();
+    ids
+}
+
+/// What the loaders of quests and people in `content` allow on top of their own limit, so that a
+/// mod never takes the room of the game's own content. Nothing in a world without mods.
+pub(crate) fn room(content: &Path) -> u64 {
+    let bytes = fs::read(content.join(ROOM)).unwrap_or_default();
+    serde_json::from_slice(&bytes).unwrap_or(0).min(basics::MAX_STORIES)
+}
+
+/// A mod's new text, in English. The other languages are checked too: players may get them.
+pub fn text(folder: &Path) -> io::Result<Text> {
+    let root = folder.join(basics::TEXT);
+    let mut english = Text::new();
+    if !root.is_dir() {
+        return Ok(english);
+    }
+    let manifest = Manifest::load(folder)?;
+    let wrong = |name: &str, error: String| bad(format!("{}: {}/{name}: {error}", manifest.id, basics::TEXT));
+    if manifest.format < 2 {
+        return Err(wrong("", "new text needs \"format\": 2 in mod.json".into()));
+    }
+    for entry in fs::read_dir(&root)? {
+        let name = entry?.file_name().to_string_lossy().into_owned();
+        if !basics::is_text_file(&name) {
+            return Err(wrong(&name, "this folder takes en_us.json, de_de.json, es_es.json and fr_fr.json".into()));
+        }
+        let read = basics::parse_text(&read(&root.join(&name), basics::MAX_TEXT_FILE)?).map_err(|error| wrong(&name, error))?;
+        if name == basics::ENGLISH {
+            english = read;
+        }
+    }
+    Ok(english)
+}
+
+/// Everything a mod adds to the lists of its players' clients, checked.
+pub fn things(folder: &Path) -> io::Result<Things> {
+    let tables = folder.join(basics::TABLES);
+    let mut things = Things { text: text(folder)?, ..Default::default() };
+    let clothing = folder.join("client").join(basics::CLOTHING);
+    if !tables.is_dir() && !clothing.is_file() {
+        return Ok(things);
+    }
+    let manifest = Manifest::load(folder)?;
+    let wrong = |name: &str, error: String| bad(format!("{}: {name}: {error}", manifest.id));
+    if manifest.format < 2 {
+        return Err(wrong(basics::TABLES, "new things need \"format\": 2 in mod.json".into()));
+    }
+    if clothing.is_file() {
+        let bytes = read(&clothing, basics::MAX_TABLE_FILE)?;
+        things.looks = basics::parse_looks(&bytes).map_err(|error| wrong(basics::CLOTHING, error))?;
+    }
+    if tables.is_dir() {
+        for entry in fs::read_dir(&tables)? {
+            let name = entry?.file_name().to_string_lossy().into_owned();
+            let bytes = read(&tables.join(&name), basics::MAX_TABLE_FILE)?;
+            let read = match name.as_str() {
+                basics::MODELS => basics::parse_models(&bytes).map(|rows| things.models = rows),
+                basics::IMAGES => basics::parse_images(&bytes).map(|rows| things.images = rows),
+                _ => Err("this folder takes models.json and images.json".into()),
+            };
+            read.map_err(|error| wrong(&name, error))?;
+        }
+    }
+    let own = basics::own_start(&manifest.id);
+    let files = things.models.iter().map(|model| &model.file);
+    let files = files.chain(things.images.iter().flat_map(|image| image.file.iter().chain(image.files.values())));
+    let files = files.chain(things.looks.iter().flat_map(|look| [&look.picture].into_iter().chain(&look.tint_mask)));
+    if let Some(name) = files.into_iter().find(|name| !name.starts_with(&own)) {
+        return Err(wrong(name, format!("the name of a new file begins with {own}")));
+    }
+    Ok(things)
+}
+
+/// Put the things of two mods together. Two may not use one number, unless they say the same.
+fn join(all: &mut Things, more: Things) -> Result<(), String> {
+    for (number, words) in more.text {
+        if all.text.insert(number, words.clone()).is_some_and(|other| other != words) {
+            return Err(format!("another mod already uses the text number {number}"));
+        }
+    }
+    // The client finds a text by a hash of its number.
+    let mut hashes = std::collections::BTreeMap::new();
+    for number in all.text.keys() {
+        if let Some(other) = hashes.insert(basics::locale_hash(*number), number) {
+            return Err(format!("the game cannot tell the text numbers {other} and {number} apart, take another for one"));
+        }
+    }
+    if let Some(model) = more.models.iter().find(|new| all.models.iter().any(|old| old.id == new.id)) {
+        return Err(format!("another mod already uses the model number {}", model.id));
+    }
+    if let Some(image) = more.images.iter().find(|new| all.images.iter().any(|old| old.id == new.id)) {
+        return Err(format!("another mod already uses the image number {}", image.id));
+    }
+    if let Some(look) = more.looks.iter().find(|new| all.looks.iter().any(|old| old.texture_alias == new.texture_alias)) {
+        return Err(format!("another mod already uses the look {}", look.texture_alias));
+    }
+    all.models.extend(more.models);
+    all.images.extend(more.images);
+    all.looks.extend(more.looks);
+    Ok(())
+}
+
+/// The new things of a world with `mods`, packed for its players; empty when there are none.
+pub fn sent_things(mods: &[PathBuf]) -> io::Result<Vec<u8>> {
+    let mut all = Things::default();
+    for folder in mods {
+        join(&mut all, things(folder)?).map_err(bad)?;
+    }
+    if all.is_empty() { Ok(Vec::new()) } else { basics::send(&all).map_err(bad) }
+}
+
+/// The packs in `mods` that have files for the client: how a launcher names each, and its id.
+pub fn packs(mods: &[PathBuf]) -> io::Result<Vec<(u32, String)>> {
+    let mut packs = Vec::new();
+    for folder in mods.iter().filter(|folder| folder.join("client").is_dir()) {
+        let manifest = Manifest::load(folder)?;
+        packs.push((basics::pack_mark(&manifest.id, &manifest.version), manifest.id));
+    }
+    Ok(packs)
 }
 
 fn copy(from: &Path, to: &Path) -> io::Result<()> {
@@ -227,6 +419,17 @@ fn merge(base: &mut Value, change: Value, at: &str) -> Result<(), String> {
             match change.remove(REPLACE) {
                 Some(whole @ Value::Array(_)) if change.is_empty() => *base = whole,
                 _ => return Err(format!("{at}: {REPLACE} takes a list and stands alone")),
+            }
+        }
+        // What is there already stays once, whoever added it.
+        (Value::Array(base), Value::Object(mut change)) if change.contains_key(APPEND) => {
+            let Some(Value::Array(more)) = change.remove(APPEND).filter(|_| change.is_empty()) else {
+                return Err(format!("{at}: {APPEND} takes a list and stands alone"));
+            };
+            for value in more {
+                if !base.contains(&value) {
+                    base.push(value);
+                }
             }
         }
         (Value::Array(base), Value::Array(change)) => {
@@ -434,15 +637,20 @@ mod tests {
     fn a_mod_changes_only_what_it_names_and_never_the_original() {
         let scratch = Scratch::new("merge");
         let before = scratch.get("content/stores.json");
+        scratch.put("content/jobs.json", json!({"records": [{"id": "adventurer", "quest_ids": [1, 2]}]}));
         let cheap = scratch.make("cheap");
         scratch.put("mods/cheap/server/stores.json", json!({"stores": [
             {"id": 1, "items": [{"item_id": 7, "price": 1}, {"item_id": 8, "$delete": true}, {"item_id": 9, "price": 3}]},
             {"id": 3, "name": "Kites", "items": []}]}));
         scratch.put("mods/cheap/server/quests/mine.json", json!({"quests": []}));
         let after = scratch.make("later");
+        for (id, quests) in [("cheap", json!([2, 3])), ("later", json!([3, 4, 4]))] {
+            scratch.put(&format!("mods/{id}/server/jobs.json"), json!({"records": [{"id": "adventurer", "quest_ids": {"$append": quests}}]}));
+        }
         scratch.put("mods/later/server/stores.json", json!({"stores": [{"id": 1, "name": null}]}));
         let done = scratch.build(&[cheap, after]).unwrap();
-        assert_eq!(done[0].files, ["quests/mine.json", "stores.json"]);
+        assert_eq!(done[0].files, ["jobs.json", "quests/mine.json", "stores.json"]);
+        assert_eq!(scratch.get("out/jobs.json"), json!({"records": [{"id": "adventurer", "quest_ids": [1, 2, 3, 4]}]}), "a plain list grows, each once");
         assert_eq!(scratch.get("out/stores.json"), json!({"schema_version": 1, "stores": [
             {"id": 1, "items": [{"item_id": 7, "price": 1}, {"item_id": 9, "price": 3}]},
             {"id": 2, "name": "Shoes", "items": []},
@@ -453,6 +661,201 @@ mod tests {
         scratch.build(&[]).unwrap();
         assert_eq!(scratch.get("out/stores.json"), before);
         assert!(!scratch.0.join("out/quests/mine.json").exists());
+    }
+
+    #[test]
+    fn a_mod_cannot_change_what_the_saves_of_players_depend_on() {
+        let scratch = Scratch::new("pinned");
+        let tricks = json!({"tricks": [{"id": 1, "icon": 5}, {"id": 2, "icon": 6}]});
+        scratch.put("content/pets.json", tricks);
+        let folder = scratch.make("pins");
+        let mods = [folder.clone()];
+        for (format, name) in [(1, "kart_entry.json"), (2, "encounters.json"), (1, "Opening.json"), (2, "cooking.json")] {
+            scratch.put("mods/pins/mod.json", json!({"format": format, "id": "pins", "name": "x", "version": "1"}));
+            scratch.put(&format!("mods/pins/server/{name}"), json!({}));
+            let error = scratch.build(&mods).unwrap_err().to_string();
+            assert!(error.contains(name) && error.contains("saves of players"), "{error}");
+            fs::remove_file(folder.join("server").join(name)).unwrap();
+        }
+        let pets = |row: Value| scratch.put("mods/pins/server/pets.json", json!({"tricks": [row]}));
+        pets(json!({"id": 2, "icon": 7}));
+        scratch.build(&mods).unwrap();
+        for row in [json!({"id": 3, "icon": 7}), json!({"id": 2, "$delete": true})] {
+            pets(row);
+            assert!(scratch.build(&mods).unwrap_err().to_string().contains("not add one or take one out"));
+        }
+    }
+
+    #[test]
+    fn a_new_item_joins_the_table_and_mistakes_are_named() {
+        let scratch = Scratch::new("items");
+        let mut row = vec![0; 23];
+        (row[0], row[3], row[7], row[18]) = (34018, 232, 1, -1);
+        scratch.put("content/item-table.json", json!({"rows": [[42, row, "beanie.adr", "wool", "dyetint"]]}));
+        scratch.put("content/item-table-supplement.json", json!({"rows": []}));
+        let made = |id: &str| {
+            let folder = scratch.make(id);
+            scratch.put(&format!("mods/{id}/mod.json"), json!({"format": 2, "id": id, "name": id, "version": "1"}));
+            folder
+        };
+        let (hat, other) = (made("hat"), made("other"));
+        let put = |id: &str, item: Value| scratch.put(&format!("mods/{id}/server/items.json"), json!({"items": [item]}));
+        put("hat", json!({"id": 3500001, "like": 42, "name": 7000001, "tintable": true}));
+        scratch.build(std::slice::from_ref(&hat)).unwrap();
+        let table = scratch.get("out/item-table-supplement.json");
+        assert_eq!((&table["rows"][0][0], &table["rows"][0][2]), (&json!(3500001), &json!("beanie.adr")));
+        assert_eq!((&table["rows"][0][1][0], &table["rows"][0][1][7], &table["rows"][0][1][22]), (&json!(7000001), &json!(1), &json!(32)));
+        assert_eq!(scratch.get("content/item-table-supplement.json"), json!({"rows": []}));
+        assert_eq!((&table["rows"][0][1][3], &table["rows"][0][4]), (&json!(232), &json!("dyetint")));
+        // The colours of the copied pictures do not go over new ones, unless the mod asks.
+        for (asked, wanted) in [(json!({}), (0, "")), (json!({"icon_tint": 5, "tint": "blue"}), (5, "blue"))] {
+            let mut item = json!({"id": 3500001, "like": 42, "icon": 9, "texture": "new-wool"});
+            item.as_object_mut().unwrap().extend(asked.as_object().unwrap().clone());
+            put("hat", item);
+            scratch.build(std::slice::from_ref(&hat)).unwrap();
+            let table = scratch.get("out/item-table-supplement.json");
+            assert_eq!((&table["rows"][0][1][3], &table["rows"][0][4]), (&json!(wanted.0), &json!(wanted.1)));
+        }
+        for (item, wanted) in [
+            (json!({"id": 3500001, "like": 42}), "the mod hat already uses this number"),
+            (json!({"id": 42, "like": 42}), "a new item's \"id\" is 3500000 to 3999999"),
+            (json!({"id": 3500002, "like": 43}), "there is no item 43"),
+            (json!({"id": 3500002, "colour": 1}), "unknown field"),
+            (json!({"id": 3500002, "like": 42, "gender": 7}), "\"gender\" takes 0 to 2"),
+            (json!({"id": 3500002, "like": 42, "model": "../x.adr\0"}), ".adr"),
+            (json!({"id": 3500002}), "needs a \"name\""),
+            (json!({"id": 3500002, "like": 42, "category": 9}), "no item of the game has the \"category\" 9"),
+        ] {
+            put("other", item);
+            let error = scratch.build(&[hat.clone(), other.clone()]).unwrap_err().to_string();
+            assert!(error.starts_with("other: items.json") && error.contains(wanted), "{error}");
+        }
+    }
+
+    #[test]
+    fn mods_have_room_of_their_own_for_quests_and_people() {
+        let scratch = Scratch::new("room");
+        let folder = scratch.make("tale");
+        scratch.build(std::slice::from_ref(&folder)).unwrap();
+        assert_eq!((room(&scratch.0.join("out")), room(&scratch.0.join("content"))), (0, 0));
+        scratch.put("mods/tale/server/npcs/a.json", json!({"records": ["x".repeat(1000)]}));
+        scratch.build(std::slice::from_ref(&folder)).unwrap();
+        assert!((1000..1100).contains(&room(&scratch.0.join("out"))));
+        scratch.put("mods/tale/server/npcs/a.json", json!({"records": ["x".repeat(basics::MAX_STORY as usize)]}));
+        assert!(scratch.build(&[folder]).unwrap_err().to_string().contains("at most 4 MB in a mod"));
+    }
+
+    #[test]
+    fn new_text_is_plain_and_has_a_free_number() {
+        let read = |number: &str, words: &str| basics::parse_text(json!({number: words}).to_string().as_bytes());
+        for good in ["Lantern Hat", "50% off", "Wow, 100%", "Two<br>lines", "<font color=\"#ff0011\"><b>Red</b></font>", "Süß *player*!"] {
+            assert_eq!(read("7000001", good).unwrap()[&7000001], good);
+        }
+        for bad in ["", " ", "a\nb", "a\tb", "<img src='x'>", "<br", "a > b", "<font size=\"99\">", "%s", "%%", "100%d", "\u{202e}abc", "\u{1f600}",
+            "see http://x", &"x".repeat(1001)] {
+            assert!(read("7000001", bad).is_err(), "{bad:?}");
+        }
+        for number in ["1", "07000001", "+7000001", "7900000", "x", "7360431", "99999999999"] {
+            assert!(read(number, "x").is_err(), "{number}");
+        }
+        assert!(basics::parse_text(b"[]").is_err());
+        assert_eq!(basics::locale_hash(7_900_000), 4_259_856_422, "as the client's own rows");
+        // Two mods may bring the same words, not two different ones.
+        let scratch = Scratch::new("text");
+        let made = |id: &str, words: &str| {
+            let folder = scratch.make(id);
+            scratch.put(&format!("mods/{id}/mod.json"), json!({"format": 2, "id": id, "name": id, "version": "1"}));
+            scratch.put(&format!("mods/{id}/text/en_us.json"), json!({"7000001": words}));
+            folder
+        };
+        let (one, same, other) = (made("one", "Hat"), made("same", "Hat"), made("other", "Cap"));
+        scratch.build(&[one.clone(), same.clone()]).unwrap();
+        let sent = sent_things(&[one.clone(), same]).unwrap();
+        assert_eq!(basics::receive(&sent).unwrap().text, Text::from([(7000001, "Hat".into())]));
+        // From a server that means harm: cut, padded, a wrong number, something endless.
+        let packed = |open: &[u8]| miniz_oxide::deflate::compress_to_vec(open, 6);
+        for bad in [&sent[..sent.len() - 1], b"junk", &packed(b"{\"text\": {\"5\": \"x\"}}"), &packed(&vec![b' '; 5 << 20])] {
+            assert!(basics::receive(bad).is_err());
+        }
+        assert!(scratch.build(&[one, other]).unwrap_err().to_string().contains("text number 7000001"));
+        // Two numbers with one hash in the client.
+        let folder = made("twins", "Hat");
+        scratch.put("mods/twins/text/en_us.json", json!({"7035387": "Hat", "7049916": "Cap"}));
+        assert!(scratch.build(&[folder]).unwrap_err().to_string().contains("apart"));
+    }
+
+    #[test]
+    fn new_models_icons_and_looks_are_checked_and_reach_the_players() {
+        let scratch = Scratch::new("things");
+        let mut row = vec![0; 23];
+        (row[0], row[7], row[18]) = (34018, 1, -1);
+        scratch.put("content/item-table.json", json!({"rows": [[42, row, "beanie.adr", "wool", "dyetint"]]}));
+        scratch.put("content/item-table-supplement.json", json!({"rows": []}));
+        let folder = scratch.make("my-pack");
+        scratch.put("mods/my-pack/mod.json", json!({"format": 2, "id": "my-pack", "name": "x", "version": "1.2"}));
+        let models = |row: Value| scratch.put("mods/my-pack/tables/models.json", json!({"models": [row]}));
+        let images = |row: Value| scratch.put("mods/my-pack/tables/images.json", json!({"images": [row]}));
+        let looks = |row: Value| scratch.put("mods/my-pack/client/clothing.json", json!({"looks": [row]}));
+        let (model, image, look) = (
+            json!({"id": 3500001, "file": "my_pack_cat.adr", "like": 5, "scale": 1.5}),
+            json!({"id": 3500002, "files": {"32": "my_pack_s.png", "64": "my_pack_m.png"}, "like": 7}),
+            json!({"models": ["Human_M_Shirt.adr"], "texture_alias": "my-shirt", "picture": "my_pack_a.png", "tint_mask": null, "hides": "0309f8"}),
+        );
+        (models(model.clone()), images(image.clone()), looks(look.clone()));
+        scratch.put("mods/my-pack/server/items.json", json!({"items": [{"id": 3500009, "like": 42, "icon": 3500002}]}));
+        let mods = [folder];
+        scratch.build(&mods).unwrap();
+        let sent = sent_things(&mods).unwrap();
+        let got = basics::receive(&sent).unwrap();
+        assert_eq!((got.models.len(), got.images.len(), got.looks[0].hidden()), (1, 1, Some(vec![3, 9, 0xf8])));
+        assert_eq!(packs(&mods).unwrap(), [(basics::pack_mark("my-pack", "1.2"), "my-pack".to_owned())]);
+        // Bytes changed on the way never end in a panic.
+        for at in 0..sent.len() {
+            let mut bad = sent.clone();
+            bad[at] ^= 0x55;
+            let _ = basics::receive(&bad);
+        }
+        let with = |row: &Value, key: &str, value: Value| {
+            let mut row = row.clone();
+            row[key] = value;
+            row
+        };
+        for bad in [
+            with(&model, "id", json!(5)),
+            with(&model, "like", json!(3500007)),
+            with(&model, "file", json!("other_cat.adr")),
+            with(&model, "file", json!("my_pack_../x.adr")),
+            with(&model, "file", json!("my_pack_x.exe")),
+            with(&model, "scale", json!(1e9)),
+            with(&model, "extra", json!(1)),
+        ] {
+            models(bad.clone());
+            assert!(scratch.build(&mods).is_err(), "{bad}");
+        }
+        models(model);
+        for bad in [
+            with(&image, "file", json!("my_pack_s.png")),
+            with(&image, "files", json!({})),
+            with(&image, "files", json!({"48": "my_pack_s.png"})),
+            with(&image, "files", json!({"32": "my_pack_s.png", "64": "my_pack_s.dds"})),
+            with(&image, "id", json!(3500003)),
+        ] {
+            images(bad.clone());
+            assert!(scratch.build(&mods).is_err(), "{bad}");
+        }
+        images(image);
+        for bad in [
+            with(&look, "models", json!([])),
+            with(&look, "models", json!(["..\\x.adr"])),
+            with(&look, "texture_alias", json!("a b")),
+            with(&look, "picture", json!("sky.dds")),
+            with(&look, "hides", json!("0")),
+        ] {
+            looks(bad.clone());
+            assert!(scratch.build(&mods).is_err(), "{bad}");
+        }
+        scratch.put("mods/my-pack/client/clothing.json", json!({"looks": [look], "models": []}));
+        assert!(scratch.build(&mods).unwrap_err().to_string().contains("unknown field"));
     }
 
     #[test]
@@ -468,6 +871,7 @@ mod tests {
         fails(json!({"stores": [{"id": 9, "$delete": true}]}), "there is no id 9");
         fails(json!({"stores": 5}), "this is a list in the game, not a single value");
         fails(json!({"stores": [{"id": 1, "items": {"$replace": 1}}]}), "takes a list");
+        fails(json!({"stores": {"$append": 1}}), "takes a list");
         fs::remove_file(scratch.0.join("mods/oops/server/stores.json")).unwrap();
         scratch.put("mods/oops/server/startup/a.json", json!({}));
         assert!(scratch.build(std::slice::from_ref(&folder)).unwrap_err().to_string().contains("cannot be changed"));
@@ -515,7 +919,7 @@ mod tests {
         for id in ["", "a", "Up", "../x", "a b", "-a", "a-"] {
             assert!(!valid_id(id), "{id}");
         }
-        scratch.put("mods/new/mod.json", json!({"format": 2, "id": "new", "name": "n", "version": "1"}));
+        scratch.put("mods/new/mod.json", json!({"format": 3, "id": "new", "name": "n", "version": "1"}));
         assert!(Manifest::load(&scratch.0.join("mods/new")).unwrap_err().to_string().contains("newer version"));
     }
 }

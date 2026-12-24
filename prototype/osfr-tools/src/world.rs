@@ -299,6 +299,8 @@ pub enum QuestGate {
         #[serde(default)]
         still_for: Vec<u32>,
     },
+    /// Comes once a quest is finished, and may go again after a later one.
+    After { after_completed: u32, until_completed: Option<u32> },
     /// Drawn only between the completions of two quests.
     Between { appears_after: u32, leaves_after: u32 },
     /// The other half of `Between`: elsewhere from one completion to the next.
@@ -316,6 +318,20 @@ pub enum QuestGate {
 }
 
 impl QuestGate {
+    /// Whether the person stands in the world. Whoever shares the last talk of a quest stays
+    /// while its reward screen is open, until the row that comes after the quest takes over.
+    fn stands(&self, journal: Option<&crate::quest_engine::QuestEngine>) -> bool {
+        match self {
+            Self::During { quest, objectives } | Self::Outside { unless_quest: quest, objectives }
+                if journal.and_then(|q| q.closing_goal(*quest)).is_some_and(|goal| objectives.contains(&goal)) =>
+            {
+                matches!(self, Self::During { .. })
+            }
+            Self::All(gates) => gates.iter().all(|gate| gate.stands(journal)),
+            _ => self.open(journal),
+        }
+    }
+
     pub(crate) fn open(&self, journal: Option<&crate::quest_engine::QuestEngine>) -> bool {
         let completed = |quest: &u32| {
             journal
@@ -338,6 +354,9 @@ impl QuestGate {
                     !open.is_empty() && open.iter().all(|o| o.id > goal)
                 });
                 !completed(until_completed) && !passed || wanted(still_for)
+            }
+            Self::After { after_completed, until_completed } => {
+                completed(after_completed) && !until_completed.as_ref().is_some_and(completed)
             }
             Self::Between { appears_after, leaves_after } => completed(appears_after) && !completed(leaves_after),
             Self::Absent { missing_after, returns_after } => {
@@ -1275,11 +1294,11 @@ impl NpcVisibility {
         let starters = encounters.into_iter().filter_map(|e| e.entrances())
             .flat_map(|t| &t.entrances)
             .filter(|row| !self.content_keys.contains_key(&row.guid))
-            .filter_map(|row| Some((row.guid, row.quest_gate.as_ref()?)));
-        let regional = self.quest_gates.iter().map(|(guid, gate)| (*guid, gate));
-        let mut hidden: BTreeSet<_> = regional.chain(starters)
-            .filter_map(|(guid, gate)| (!gate.open(journal)).then_some(guid))
-            .collect();
+            .filter_map(|row| Some((row.guid, row.quest_gate.as_ref()?)))
+            .filter_map(|(guid, gate)| (!gate.open(journal)).then_some(guid));
+        let regional = self.quest_gates.iter()
+            .filter_map(|(guid, gate)| (!gate.stands(journal)).then_some(*guid));
+        let mut hidden: BTreeSet<_> = regional.chain(starters).collect();
         if let Some(engine) = encounters {
             for &(npc, guid, battle) in engine.quest_starters() {
                 hidden.insert(npc);
@@ -2838,6 +2857,37 @@ mod tests {
             row.kind = InstanceKind::Encounter { encounter_id: 0 };
             world.instances.insert(id, row);
         }
+    }
+
+    /// Between the last talk and the closed reward screen the person who leaves still stands
+    /// there, and the one who comes after the quest does not yet; there is never nobody.
+    #[test]
+    fn who_leaves_with_the_last_talk_stays_until_the_quest_is_completed() {
+        use crate::quest_engine::{QuestEngine, QuestProgress, QuestStatus};
+        const QUEST: u32 = 3_010_022; // three talks
+        let content = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data/content");
+        let fresh = QuestEngine::from_split_content(&content, 1, Default::default(), None).unwrap();
+        let at = |status, counts: [u32; 3], screen: bool| {
+            let mut state = fresh.state().clone();
+            state.quests.insert(QUEST, QuestProgress { status, counts: counts.to_vec() });
+            state.pending_turnin = screen.then_some(QUEST);
+            QuestEngine::from_split_content(&content, 1, Default::default(), Some(state)).unwrap()
+        };
+        let during = |objectives| QuestGate::During { quest: QUEST, objectives };
+        let outside = QuestGate::Outside { unless_quest: QUEST, objectives: vec![3] };
+        let after = QuestGate::After { after_completed: QUEST, until_completed: None };
+
+        let talking = at(QuestStatus::Active, [1, 1, 0], false);
+        assert!(during(vec![3]).stands(Some(&talking)) && !after.stands(Some(&talking)));
+        let screen = at(QuestStatus::Active, [1, 1, 1], true);
+        assert!(during(vec![2, 3]).stands(Some(&screen)) && !after.stands(Some(&screen)));
+        assert!(!outside.stands(Some(&screen)), "the other half of the pair stays away");
+        assert!(!during(vec![2]).stands(Some(&screen)), "an earlier step is over");
+        let both = QuestGate::All(vec![during(vec![3]), serde_json::from_str(r#"{"until_completed": 4100009}"#).unwrap()]);
+        assert!(both.stands(Some(&screen)) && !both.stands(None), "in a list too");
+        assert!(!during(vec![3]).open(Some(&screen)), "a fight of that step does not open again");
+        let done = at(QuestStatus::Completed, [1, 1, 1], false);
+        assert!(!during(vec![3]).stands(Some(&done)) && after.stands(Some(&done)));
     }
 
     fn shared_viewer() -> impl FnMut(&NpcVisibility, f32) -> Vec<Vec<u8>> {

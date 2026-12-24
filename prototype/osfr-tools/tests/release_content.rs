@@ -919,6 +919,39 @@ fn a_fresh_character_starts_every_job_at_rank_one() {
     let _ = fs::remove_dir_all(bare);
 }
 
+/// With a mod off, the login message named its things, which the client has no definition for, and
+/// not the clothes shown instead of the mod's.
+#[test]
+fn the_login_message_has_only_things_that_the_client_knows() {
+    let merged = merged_content("mod-off");
+    let state = Gateway::content_state(&merged).unwrap();
+    let mut saved = osfr_tools::gameplay::Gameplay::load(&merged, None).unwrap().state();
+    let shirt = saved.inventory.equipment.iter().position(|e| e.profile_id == 1 && e.slot == 3).unwrap();
+    saved.inventory.items = vec![osfr_tools::inventory::InventoryItem {
+        definition_id: 3_500_001,
+        tint: 0,
+        id: 9,
+        count: 1,
+        consumed_count: 0,
+        stored_count: 0,
+        last_cast_time: i64::from(i32::MAX),
+        rental: None,
+        ability_count: 0,
+        activate_enabled: false,
+    }];
+    saved.inventory.equipment.iter_mut().for_each(|e| e.item_id = 0);
+    saved.inventory.equipment[shirt].item_id = 9;
+    let mut gateway =
+        Gateway::load_gameplay_from_content(state.clone(), &merged, Some(saved)).unwrap();
+    let version = content_version(&content());
+    let sent = startup_selfdata::parse_self(&startup_and_world(&mut gateway, &state, &version)[7]);
+    assert!(sent.inventory.items.iter().all(|item| item.definition_id != 3_500_001));
+    let worn = sent.inventory.equipment[shirt].item_id;
+    assert!(sent.inventory.items.iter().any(|item| item.id == worn), "another shirt is shown");
+    assert_eq!(gateway.gameplay().unwrap().inventory_state().items[0].definition_id, 3_500_001);
+    let _ = fs::remove_dir_all(merged);
+}
+
 /// L917 (owner playtest 2026-11-02): a fresh character starts at the opening checkpoint, inside the
 /// Briarwood Caverns discovery, which paid 5 coins and 25 XP the moment the zone loaded (a 38/14
 /// update: a quarter of the bar).

@@ -308,13 +308,14 @@ struct SplitNpcQuest {
     quest_id: Option<u32>,
 }
 
-fn read_split_file<T: DeserializeOwned>(path: &Path, total: &mut u64) -> io::Result<T> {
+/// `total` counts up; `limit` is for all of them.
+fn read_split_file<T: DeserializeOwned>(path: &Path, total: &mut u64, limit: u64) -> io::Result<T> {
     let metadata = fs::metadata(path)?;
     if !metadata.is_file() || metadata.len() > MAX_SPLIT_CONTENT_BYTES {
         return Err(invalid("split quest input is not a bounded regular file"));
     }
     *total = total.saturating_add(metadata.len());
-    if *total > MAX_SPLIT_TOTAL_BYTES {
+    if *total > limit {
         return Err(invalid("split quest content exceeds 64 MiB"));
     }
     let bytes = fs::read(path)?;
@@ -816,6 +817,12 @@ pub struct QuestState {
     pub provisioned: BTreeSet<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub treats: Option<treats::TreatRun>,
+    /// Running quests of a mod that is not there now (docs/Modding.md). They go on when it is back.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub aside: BTreeMap<u32, QuestProgress>,
+    /// The one of them that the player had chosen, to be chosen again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aside_selected: Option<u32>,
 }
 
 fn read_rescues<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Vec<(u32, u64)>, D::Error> {
@@ -1394,6 +1401,7 @@ impl QuestEngine {
         quest_paths.retain(|path| path.extension().is_some_and(|ext| ext == "json"));
         quest_paths.sort();
         let mut total_bytes = 0u64;
+        let limit = MAX_SPLIT_TOTAL_BYTES + crate::mods::room(directory);
         let mut quests = Vec::new();
         let mut split_locale_fields = BTreeMap::new();
         let mut objective_text = BTreeMap::new();
@@ -1401,7 +1409,7 @@ impl QuestEngine {
         let mut runtime_goals = BTreeMap::new();
         let mut poi_locations = BTreeMap::new();
         for path in quest_paths {
-            let file: SplitQuestFile = read_split_file(&path, &mut total_bytes)?;
+            let file: SplitQuestFile = read_split_file(&path, &mut total_bytes, limit)?;
             if file.schema_version != crate::content::SCHEMA_VERSION {
                 return Err(invalid("unsupported split quest schema"));
             }
@@ -1519,7 +1527,7 @@ impl QuestEngine {
             }
         }
         let jobs: crate::content::VersionedFile<crate::content::Job> =
-            read_split_file(&directory.join("jobs.json"), &mut total_bytes)?;
+            read_split_file(&directory.join("jobs.json"), &mut total_bytes, limit)?;
         if jobs.schema_version != crate::content::SCHEMA_VERSION {
             return Err(invalid("unsupported split job schema"));
         }
@@ -1551,7 +1559,7 @@ impl QuestEngine {
         npc_paths.retain(|path| path.extension().is_some_and(|ext| ext == "json"));
         npc_paths.sort();
         for path in npc_paths {
-            let file: SplitNpcFile = read_split_file(&path, &mut total_bytes)?;
+            let file: SplitNpcFile = read_split_file(&path, &mut total_bytes, limit)?;
             if file.schema_version != 1 {
                 return Err(invalid("unsupported split NPC schema"));
             }
@@ -2105,6 +2113,12 @@ impl QuestEngine {
             .filter(|&i| progress.counts[i] < definition.objectives[i].required)
             .map(|i| &definition.objectives[i])
             .collect()
+    }
+
+    /// The last goal of a quest whose reward screen is open: done, but the quest is not yet.
+    pub(crate) fn closing_goal(&self, quest_id: u32) -> Option<u32> {
+        let open = self.state.pending_turnin == Some(quest_id);
+        open.then(|| self.definitions.get(&quest_id)?.objectives.last().map(|goal| goal.id)).flatten()
     }
 
     /// Zone and position of a reach-POI objective's target.
@@ -3259,6 +3273,8 @@ fn checked_state(
         rescues: Vec::new(),
         provisioned: BTreeSet::new(),
         treats: None,
+        aside: BTreeMap::new(),
+        aside_selected: None,
     });
     if character_id == 0
         || state.version != 1
@@ -3266,11 +3282,15 @@ fn checked_state(
         || state.quests.len() > MAX_QUESTS
         || state.repeats.len() > MAX_QUESTS
         || state.provisioned.len() > MAX_QUESTS
+        || state.aside.len() > MAX_QUESTS
     {
         return Err(invalid("saved quest identity, version or count is invalid"));
     }
+    keep_mod_quests(&mut state, definitions);
     repair_counters(&mut state, definitions, disabled);
-    state.rescues.retain(|(id, _)| state.quests.get(id).is_some_and(|p| p.status == QuestStatus::Active));
+    state.rescues.retain(|(id, _)| {
+        state.aside.contains_key(id) || state.quests.get(id).is_some_and(|p| p.status == QuestStatus::Active)
+    });
     validate_state(&state, character_id, definitions, disabled)?;
     state.restore_treats()?;
     Ok(state)
@@ -3898,6 +3918,36 @@ fn validate_definition(definition: &QuestDefinition) -> io::Result<()> {
         return Err(invalid("invalid quest objective definition"));
     }
     Ok(())
+}
+
+/// A running quest of a mod that is gone waits in `aside`, and comes back with the mod. If it was
+/// the chosen one it is chosen again, unless the player has chosen another since.
+fn keep_mod_quests(state: &mut QuestState, definitions: &BTreeMap<u32, QuestDefinition>) {
+    for (id, progress) in std::mem::take(&mut state.aside) {
+        if definitions.contains_key(&id) {
+            state.quests.entry(id).or_insert(progress);
+        } else {
+            state.aside.insert(id, progress);
+        }
+    }
+    if let Some(id) = state.aside_selected.take_if(|id| !state.aside.contains_key(id)) {
+        let open = state.quests.get(&id).is_some_and(|progress| progress.status == QuestStatus::Active);
+        state.selected_quest_id = state.selected_quest_id.or(open.then_some(id));
+    }
+    let gone = |id: &u32, progress: &QuestProgress| {
+        progress.status == QuestStatus::Active
+            && crate::mods::basics::NEW_QUESTS.contains(id)
+            && !definitions.contains_key(id)
+    };
+    for (id, mut progress) in state.quests.extract_if(.., |id, progress| gone(id, progress)) {
+        // Its reward screen cannot stay open meanwhile, so the end of the last step is done again.
+        if let Some(last) = progress.counts.last_mut().filter(|_| state.pending_turnin == Some(id)) {
+            *last = last.saturating_sub(1);
+        }
+        state.pending_turnin.take_if(|open| *open == id);
+        state.aside_selected = state.selected_quest_id.take_if(|chosen| *chosen == id).or(state.aside_selected);
+        state.aside.insert(id, progress);
+    }
 }
 
 /// (R) Content-edit migration, including W92's formerly hollow records. No grants

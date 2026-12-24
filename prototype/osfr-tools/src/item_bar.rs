@@ -45,7 +45,11 @@
 //! * Cooldowns and the pending 42/16 confirmation live in memory only; a relog resets them.
 //! * 42/15 only works for the instance the last 42/16 confirmed, once.
 
-use crate::{abilities, boombox, chat, consumable_effects, inventory::Inventory, placed_cakes};
+use crate::{
+    abilities, boombox, chat, consumable_effects,
+    inventory::{Inventory, InventoryItem},
+    placed_cakes,
+};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -776,6 +780,14 @@ impl ActionBarItems for View<'_> {
             icon_tint_id: bar_wire::resolve_tint(item.tint, shown.icon_tint),
             name_id: shown.name_id,
         })
+    }
+
+    fn waits(&self, binding: &ActionBarBinding) -> bool {
+        let id = binding.definition_id;
+        let owned = |i: &InventoryItem| i.id == binding.item_instance_id && i.definition_id == id && i.count > 0;
+        crate::mods::basics::NEW_IDS.contains(&id)
+            && self.0.presentation(id).is_err()
+            && self.0.state().items.iter().any(owned)
     }
 }
 

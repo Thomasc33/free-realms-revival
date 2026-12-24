@@ -248,6 +248,8 @@ pub struct Gameplay {
     /// The identity's creation clothes (definition, tint) from `apply_identity`: the Adventurer's
     /// outfit, which `profiles.json` has no starter kit for.
     creation_clothes: Vec<(i32, i32)>,
+    /// The packs whose files this player's client has (`crate::mods::named`).
+    packs: BTreeSet<String>,
     opening: Option<OpeningEngine>,
     encounter: Option<EncounterEngine>,
     world: Option<OpeningWorld>,
@@ -1276,6 +1278,7 @@ impl Gameplay {
             identity_fingerprint,
             gender: 0,
             creation_clothes: Vec::new(),
+            packs: BTreeSet::new(),
             opening,
             encounter,
             world,
@@ -1432,6 +1435,11 @@ impl Gameplay {
     /// The live inventory a trade commit compares with the settlement's `before` (lead).
     pub fn inventory_state(&self) -> &crate::inventory::InventoryState {
         self.inventory.state()
+    }
+
+    /// The inventory as the client may see it: things of a mod that is off stay in the save only.
+    pub fn shown_inventory(&self) -> crate::inventory::InventoryState {
+        self.inventory.client_visible_state()
     }
 
     /// Adopt a settled trade's validated inventory; returns the client updates (lead).

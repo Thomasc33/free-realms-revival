@@ -1695,11 +1695,10 @@ impl HousingService {
 
     fn validate_surface_targets(&self, state: &HousingServiceState) -> Result<(), StateError> {
         for lot in &state.lots {
+            // The house of a mod that is off waits as it is, painted or not.
+            let Some(definition) = self.house_definitions.get(&lot.property_id) else { continue };
             if lot.surfaces.keys().any(|&slot| {
-                self.house_definitions
-                    .get(&lot.property_id)
-                    .and_then(|d| d.scene.as_ref())
-                    .is_none_or(|scene| surfaces::targets(&scene.name, slot).is_empty())
+                definition.scene.as_ref().is_none_or(|scene| surfaces::targets(&scene.name, slot).is_empty())
             }) {
                 return Err(StateError::Housing(HousingError::CorruptSnapshot));
             }
@@ -1979,11 +1978,9 @@ impl HousingService {
         self.housing.can_enter(actor_guid, house_guid)?;
         self.require_edit_mode(actor_guid)?;
         let lot = self.housing.saved_fixtures(house_guid)?;
-        let placed = lot
-            .fixtures
-            .iter()
+        // A piece of a mod that is off is not in the player's view, and stays where it is.
+        let placed = (self.shown(&lot).fixtures.into_iter())
             .find(|fixture| fixture.fixture_guid == fixture_guid)
-            .cloned()
             .ok_or(ServiceError::Housing(HousingError::UnknownFixture))?;
         let housing_transform = FixtureTransform {
             // A move never rescales: the real 127/5 dword is 0 (`WireTransform::scale`).
@@ -2029,6 +2026,15 @@ impl HousingService {
         })
     }
 
+    /// `lot` without the pieces that have no row, those of a mod that is off. They stay in the save
+    /// and still count against the lot's limit.
+    fn shown(&self, lot: &LotSnapshot) -> LotSnapshot {
+        let mut shown = lot.clone();
+        let known: BTreeSet<_> = self.config.rows.iter().map(|row| row.fixture_definition_id).collect();
+        shown.fixtures.retain(|fixture| known.contains(&fixture.fixture_definition_id));
+        shown
+    }
+
     fn enter(
         &mut self,
         actor_guid: u64,
@@ -2050,17 +2056,18 @@ impl HousingService {
             .ok_or(ServiceError::HouseSceneUnavailable {
                 property_id: lot.property_id,
             })?;
+        let shown = self.shown(&lot);
         let mut replies = vec![
             HousingReply::ZoneData(self.zone_data(&lot, definition)),
-            HousingReply::InstanceData(self.instance_data(&lot, definition)?),
+            HousingReply::InstanceData(self.instance_data(&shown, definition)?),
             HousingReply::HouseInfo(HouseInfo {
                 in_edit_mode: false,
                 ..self.house_info(actor_guid, &lot)
             }),
             HousingReply::FixtureItemList(self.fixture_item_list(stock)?),
         ];
-        let mut actors = Vec::with_capacity(lot.fixtures.len());
-        for saved in &lot.fixtures {
+        let mut actors = Vec::with_capacity(shown.fixtures.len());
+        for saved in &shown.fixtures {
             let placed = placed_from_saved(saved);
             replies.push(HousingReply::FixtureUpdate(
                 self.fixture_update(&placed, saved.fixture_definition_id)?,
@@ -2430,10 +2437,12 @@ impl HousingService {
 
         let mut staged = self.housing.clone();
         let mut ledger = self.derive_ledger(&lot, stock);
-        let mut returns = Vec::with_capacity(lot.fixtures.len());
-        let mut removed = Vec::with_capacity(lot.fixtures.len());
-        let actors = fixture_removals(&lot);
-        for fixture in &lot.fixtures {
+        // What the player cannot see stays where it is.
+        let shown = self.shown(&lot);
+        let mut returns = Vec::with_capacity(shown.fixtures.len());
+        let mut removed = Vec::with_capacity(shown.fixtures.len());
+        let actors = fixture_removals(&shown);
+        for fixture in &shown.fixtures {
             let outcome =
                 staged.pickup_fixture(actor_guid, house_guid, fixture.fixture_guid, &mut ledger)?;
             let StagedChange::Return(proposal) = outcome.staged else {

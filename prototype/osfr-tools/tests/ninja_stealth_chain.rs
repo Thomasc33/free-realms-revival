@@ -87,6 +87,7 @@ fn completed_chapter(
         rescues: Vec::new(),
         provisioned: Default::default(),
         treats: None,
+        aside: Default::default(),
     }
 }
 

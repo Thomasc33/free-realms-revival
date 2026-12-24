@@ -1278,6 +1278,23 @@ fn band_axes(content: &KartServiceContent, band: &GateBand) -> Result<Vec<[f32; 
         .collect()
 }
 
+impl ServiceSnapshot {
+    /// Whether this race began on the track, and under the rules, that `content` has now.
+    pub(crate) fn began_with(&self, content: &KartServiceContent) -> bool {
+        let Ok((layout, ..)) = validate_content(content) else { return false };
+        let raced = &self.session;
+        (raced.speedway, raced.laps) == (layout.speedway, layout.laps)
+            && raced.checkpoints == layout.checkpoints
+            && raced.reward == layout.reward
+            && self.weapon_effects == content.weapon_effects
+            && self.pickups == content.pickups
+            && self.pickup_respawn == content.pickup_respawn
+            && self.bounds == content.bounds
+            && self.gate_band == content.gate_band
+            && self.gate_curtains == content.gate_curtains
+    }
+}
+
 fn validate_content(
     content: &KartServiceContent,
 ) -> Result<(TrackLayout, Option<BandVolume>, Option<CurtainVolume>), ServiceError> {

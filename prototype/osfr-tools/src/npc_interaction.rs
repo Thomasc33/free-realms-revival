@@ -562,11 +562,12 @@ impl NpcInteraction {
         }
 
         let mut total_bytes = 0u64;
+        let limit = MAX_NPC_TOTAL_BYTES + npc_dir.parent().map_or(0, crate::mods::room);
         let mut npcs = BTreeMap::new();
         for path in files {
             let bytes = read_bounded(&path, MAX_NPC_FILE_BYTES)?;
             total_bytes = total_bytes.saturating_add(bytes.len() as u64);
-            if total_bytes > MAX_NPC_TOTAL_BYTES {
+            if total_bytes > limit {
                 return Err(invalid("NPC content exceeds 64 MiB"));
             }
             let region: NpcRegionFile = serde_json::from_slice(&bytes)
@@ -1906,7 +1907,11 @@ fn validate_npc(npc: &NpcRecord) -> io::Result<()> {
             .iter()
             .any(|topic| topic.label_string_id == 0 || topic.body_string_id == 0)
     {
-        return Err(invalid("invalid NPC content record"));
+        let message = format!(
+            "person {} ({}): it needs an npc_id, a short name, at least one role, a real position and complete topics",
+            npc.npc_id, npc.name
+        );
+        return Err(io::Error::new(io::ErrorKind::InvalidData, message));
     }
     Ok(())
 }

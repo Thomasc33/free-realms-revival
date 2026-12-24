@@ -126,6 +126,7 @@ fn warrior_state(fixture: &Fixture, character: u64, warrior_xp: u32) -> Gameplay
         rescues: Vec::new(),
         provisioned: Default::default(),
         treats: None,
+        aside: Default::default(),
     });
     state
 }
@@ -469,6 +470,7 @@ fn a_job_level_event_is_profile_exact_and_uses_at_least() {
         rescues: Vec::new(),
         provisioned: Default::default(),
         treats: None,
+        aside: Default::default(),
     };
     let mut engine = QuestEngine::from_split_content(
         &content_dir(),

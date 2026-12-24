@@ -13,7 +13,7 @@ use osfr_tools::{
     inventory::{InventoryItem, InventoryState},
     mounts::{MountCatalog, MountService, RideRestrictions},
 };
-use std::path::PathBuf;
+use std::{collections::BTreeSet, path::PathBuf};
 
 // Ride items the captured reference catalogue defines (Lava Tiger has two captured items).
 const WOLF_ITEM: i32 = 14289;
@@ -326,6 +326,25 @@ fn losing_the_ride_item_puts_the_ride_away() {
         assert_eq!(out.nearby.iter().filter(|r| removes_ride(r)).count(), 1);
         assert!(!game.is_mounted() && game.ride_view(1).is_none());
     }
+}
+
+/// Its mod is off, so the ride is not in the catalogue. The training was paid for and stays, as long
+/// as the item is owned.
+#[test]
+fn a_trained_ride_of_a_mod_that_is_off_keeps_its_training() {
+    let catalog = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/content/mounts.json");
+    let trained = BTreeSet::from([1, 2, 3]);
+    let mut service = MountService::new(MountCatalog::load(catalog).unwrap()).with_upgraded(trained);
+    let mut owned = InventoryState {
+        coins: 0,
+        items: stacks(1, &[3_500_100, 3_400_000]).collect(),
+        equipment: Vec::new(),
+        next_instance_id: None,
+    };
+    service.list_packet(&owned);
+    assert_eq!(service.saved_upgrades(&owned), BTreeSet::from([1]));
+    owned.items.clear();
+    assert!(service.saved_upgrades(&owned).is_empty());
 }
 
 /// The brief's own example, at the service level: the captured reference catalogue lacks these two
