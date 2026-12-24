@@ -199,6 +199,7 @@ stub mv <<'S'
 case "$2" in */Roaming/FreeRealmsExpanded) kill -9 $PPID ;; esac
 S
 start 'Download Mach9/Copy' 2>/dev/null
+sleep 2 # shlock keeps the lock of a dead process for about a second
 stub mv <<'S'
 case "$2" in */Local/FreeRealmsExpanded) exit 1 ;; esac
 /bin/mv "$@"
