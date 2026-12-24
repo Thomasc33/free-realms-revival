@@ -45,7 +45,8 @@ jobs:
       - run: |
           rustup toolchain install 1.99.0 --profile minimal --no-self-update
           RUSTUP_TOOLCHAIN=1.99.0 bash packaging/tests/licenses.sh
-      - run: python3 packaging/packs.py --check # the launcher's list is of the packs in this commit
+      - run: python3 packaging/packs.py --check # the launcher's list is of the packs in this commit; the pictures are not painted here
+      - run: python3 packaging/test_packs.py
       - run: python3 -m unittest tests/test_player_count.py
 
   launchers:
