@@ -310,12 +310,12 @@ fn missing_or_zero_greeting_still_falls_back_to_an_empty_body() {
         _ => panic!("the refused choice must leave the menu usable"),
     }
 
-    // rc-0136: the real router sends the stock "Hello!" (139503), never a zero body, and
+    // rc-0136: the real router sends the person's own line, never a zero body, and
     // the one goodbye row.
     let mut game = Gameplay::load(&gameplay_dir(), None).expect("gameplay content loads");
     assert_eq!(
         gameplay_talk_body(&mut game, "farnum_farmstead.json", BLANK),
-        139_503,
+        npc_greetings::own_line(BLANK),
         "no invented locale id"
     );
 }

@@ -94,8 +94,8 @@ const TOURING: Quest = Quest {
     steps: &[
         Step::Visit(KOODINI),
         Step::Visit(BOARDWALK),
-        // No step line and no greeting: the stock "Hello!" (rc-0136), never an empty box.
-        Step::Talk(DIGGY, 139_503),
+        // No step line and no greeting: Diggy's own first line, never an empty box.
+        Step::Talk(DIGGY, 6_301_081),
     ],
     turnin: COLE,
     end_text: 93_422,

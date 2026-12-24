@@ -101,10 +101,10 @@ fn warrior(fixture: &Fixture, guid: u64) -> Gameplay {
 }
 
 fn meeting_the_team() -> ZoneQuest {
-    // No greeting and no step line: the stock "Hello!" (139503, rc-0136), never body 0.
+    // No greeting and no step line: their own first line of `townsfolk_lines.json`, never body 0.
     quest(
         MEETING_THE_TEAM,
-        &[(BIGS, 139_503), (BOBO, 139_503), (DEEDEE, 139_503)],
+        &[(BIGS, 407_083), (BOBO, 6_303_312), (DEEDEE, 6_303_352)],
         EDDIE,
         SOCCER_STAR,
     )

@@ -842,12 +842,12 @@ fn two_players_see_the_same_line_and_a_blank_stays_blank() {
         _ => panic!("the refused choice must leave the menu usable"),
     }
 
-    // rc-0136: the real router sends the stock "Hello!" (139503), never a zero body for the
+    // rc-0136: the real router sends the person's own line, never a zero body for the
     // blank, and the row's own id for the bound row.
     let mut game = Gameplay::load(&gameplay_dir(), None).expect("gameplay content loads");
     assert_eq!(
         gameplay_talk_body(&mut game, blank.file, blank.npc_id),
-        139_503,
+        npc_greetings::own_line(blank.npc_id),
         "a blank row must not inherit a neighbour's body"
     );
     assert_eq!(

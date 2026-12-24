@@ -132,6 +132,13 @@ pub fn assert_drawable(record: &Value, npc_id: u64) {
     );
 }
 
+/// What a person with no greeting and no quest line says on the first visit
+/// (`townsfolk_lines.json`).
+#[allow(dead_code)]
+pub fn own_line(npc_id: u64) -> u32 {
+    osfr_tools::townsfolk_lines::load(&content_dir()).unwrap()[&npc_id].string_ids[0]
+}
+
 #[allow(dead_code)] // T773 drives only the dispatch path; other suites call the service.
 pub fn service() -> NpcInteraction {
     let data = content_dir();
