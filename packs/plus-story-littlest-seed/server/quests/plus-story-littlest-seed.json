@@ -781,7 +781,7 @@
    "title_string_id": 7310100,
    "giver_npc_id": 9790100001,
    "prerequisite_quest_ids": [
-    4110003
+    4110008
    ],
    "objectives": [
     {
@@ -1294,7 +1294,7 @@
    "title_string_id": 7301000,
    "giver_npc_id": 9790100006,
    "prerequisite_quest_ids": [
-    4110007
+    4110009
    ],
    "objectives": [
     {
@@ -1410,27 +1410,9 @@
      ]
     },
     {
-     "kind": "visit_position",
+     "kind": "defeat",
      "id": 3,
      "text_string_id": 7301112,
-     "zone_id": 0,
-     "position": [
-      -592.0,
-      2.7,
-      -1133.0
-     ],
-     "radius": 8,
-     "source": [
-      {
-       "kind": "reconstructed",
-       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. A travel point of the original game."
-      }
-     ]
-    },
-    {
-     "kind": "defeat",
-     "id": 4,
-     "text_string_id": 7301113,
      "kinds": [
       930019
      ],
@@ -1444,17 +1426,17 @@
     },
     {
      "kind": "talk_to_npc",
-     "id": 5,
-     "text_string_id": 7301118,
+     "id": 4,
+     "text_string_id": 7301117,
      "npc_id": 9790100008,
      "lines": [
       {
-       "text_id": 7301114,
-       "response_text_id": 7301115
+       "text_id": 7301113,
+       "response_text_id": 7301114
       },
       {
-       "text_id": 7301116,
-       "response_text_id": 7301117
+       "text_id": 7301115,
+       "response_text_id": 7301116
       }
      ],
      "complete_after_dialogue": true,
@@ -1821,7 +1803,7 @@
     {
      "kind": "talk_to_npc",
      "id": 2,
-     "text_string_id": 7301517,
+     "text_string_id": 7301519,
      "npc_id": 9790100006,
      "lines": [
       {
@@ -1835,9 +1817,25 @@
       {
        "text_id": 7301515,
        "response_text_id": 7301516
+      },
+      {
+       "text_id": 7301517,
+       "response_text_id": 7301518
       }
      ],
      "complete_after_dialogue": true,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+      }
+     ]
+    },
+    {
+     "kind": "talk_to_npc",
+     "id": 3,
+     "text_string_id": 7301520,
+     "npc_id": 9790100010,
      "source": [
       {
        "kind": "reconstructed",
@@ -3601,7 +3599,7 @@
    "title_string_id": 7310300,
    "giver_npc_id": 9790100001,
    "prerequisite_quest_ids": [
-    4110001
+    4110008
    ],
    "objectives": [
     {
@@ -3722,7 +3720,7 @@
    "title_string_id": 7310400,
    "giver_npc_id": 9790100006,
    "prerequisite_quest_ids": [
-    4110007
+    4110009
    ],
    "objectives": [
     {
@@ -3863,7 +3861,7 @@
    "title_string_id": 7310600,
    "giver_npc_id": 9790100016,
    "prerequisite_quest_ids": [
-    4110022
+    4110030
    ],
    "objectives": [
     {
@@ -3967,7 +3965,7 @@
    "title_string_id": 7310700,
    "giver_npc_id": 9790100017,
    "prerequisite_quest_ids": [
-    4110017
+    4110018
    ],
    "objectives": [
     {

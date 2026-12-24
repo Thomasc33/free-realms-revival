@@ -1,7 +1,7 @@
 ---
 type: design
 updated: 2026-12-24
-status: ALL FIVE CHAPTERS ARE IN THE PACK, PLAYED BY A SCRIPT AGAINST THE SERVER; A SAMPLE SEEN IN THE REAL CLIENT (quests 1, 5, 24, 29, 30 whole, the start of 103, the fight of 101)
+status: ALL FIVE CHAPTERS ARE IN THE PACK, PLAYED BY A SCRIPT AGAINST THE SERVER; A SAMPLE SEEN IN THE REAL CLIENT (quests 1, 5, 29, 30 whole, most of 24, the ends of 4, 15 and 28, the fight of 101)
 ---
 # The Littlest Seed
 
@@ -111,8 +111,8 @@ quest works without it. *(stand-in)* means a goal that waits for another lane: i
 | 7 | The Kart That Said Please | Tuppence, Sanctuary | **Talk** to Nana in Wildwood, **finish** Wildwood Kart Racing | 30 coins | Her engine has no "vroom", only "after you" |
 | 8 | A Rhyme for Orange | Nana Gasket | **Pick up** 5 blown-away verses in Wugachug, **answer** which word comes last | 20 coins | Hardly an answer rhymes. He loves every one of them |
 | 9 | The Drum With Manners | Bogwin | **Win** Feeling the Beat at the easiest step | 25 coins | A chugawug concert in whispers, until you find the beat |
-| 10 | Who's a Quiet Boy? *(can be skipped)* | Nana Gasket | **Perform** the trick Speak with your dog | 25 coins, cookies | Her dog forgot how to bark. Yours shows him. Nothing waits for this quest |
-| 11 | Somebody Swept Here | Tuppence, Seaside | **Visit** 3 very clean spots, **defeat** 6 Scavenger Swoopers | 30 coins, potions | The beach has been raked. All of it. The birds only want the shiny lids |
+| 10 | Who's a Quiet Boy? *(can be skipped)* | Nana Gasket, after 9 | **Perform** the trick Speak with your dog | 25 coins, cookies | Her dog forgot how to bark. Yours shows him. Nothing waits for this quest |
+| 11 | Somebody Swept Here | Tuppence, Seaside | **Visit** 2 very clean spots, **defeat** 6 Scavenger Swoopers | 30 coins, potions | The beach has been raked. All of it. The birds only want the shiny lids |
 | 12 | Very Polite Letters | Tuppence, Seaside | **Pick up** 4 letters, **read** one with Tuppence | 35 coins, firecrackers | Somebody apologised in writing to everyone he took from. Signed "H." Sprig: "Sad. Not bad." |
 
 ### Chapter 3: The Night Porter (Snowhill, Blackspore, Briarwood)
@@ -121,7 +121,7 @@ quest works without it. *(stand-in)* means a goal that waits for another lane: i
 |---|---|---|---|---|---|
 | 13 | Cold Storage | Quibble, Snowhill | **Catch** 3 fish in the Wintery Basin, **talk** | 30 coins | A fish swallowed the key. Quibble says it is a Rare Metal Herring |
 | 14 | Murk Goes First | Murk, Blackspore | **Visit** 4 dark places, **talk** | 35 coins, potions | He is scared at all four, and goes first at all four. You can be both |
-| 15 | A Key Needs a Handle | Murk | **Win** an Artifact Hunt, **talk** to Nana in Wildwood | 30 coins | The handle is a very old spoon. She wants to add a horn |
+| 15 | A Key Needs a Handle | Murk | **Win** an Artifact Hunt, **talk** to Nana in Wildwood, **bring** the key back to Murk | 30 coins | The handle is a very old spoon. She wants to add a horn |
 | 16 | Please Haunt Quietly | Murk | **Defeat** 6 Ghost Dwarves near the old mine, **talk** | 40 coins, potions | They are furious because somebody asked them, nicely, to rattle less |
 | 17 | Quibble Is Wrong on Purpose | Quibble, Memorial Caverns | **Win** a game of checkers, **talk** | 35 coins | He lets you win. He has known about the door for forty years, and was ashamed |
 | 18 | Mister Hush Will See You Now | Sprig | **Knock** at the fifth painting, **talk** to Mister Hush and choose what to say | 50 coins | The turn. He offers tea. He asks, truly worried, whether you have kept your laugh somewhere safe |
@@ -130,7 +130,7 @@ quest works without it. *(stand-in)* means a goal that waits for another lane: i
 
 | # | Quest | Giver | Goal | Reward | Joke or heart |
 |---|---|---|---|---|---|
-| 19 | Do Knock | Mister Hush | **Listen** at 3 paintings, the shelves are behind them | 30 coins | Three rules: no running, no humming, no more than one biscuit |
+| 19 | Do Knock | Mister Hush | **Listen** at 3 paintings: each goal is a noise (hihihi, half a song, the start of a sneeze) | 30 coins | Three rules: no running, no humming, no more than one biscuit |
 | 20 | Inventory Day | Mister Hush | **Pick up** 6 fallen labels, **answer** where each belongs | 35 coins | "Sneeze, magnificent, 1." You work for him for a day and start to like him |
 | 21 | Dust Has Opinions | Mister Hush | **Round up** 8 dust bunnies | 40 coins, potions | They only want to play, and he only ever came with a broom |
 | 22 | The Wrong Jar | Sprig | **Follow** the stamping, **reassure** the tantrum *(stand-in for an invasion)* | 50 coins, potions | It was cross for so long because nobody asked why |
@@ -152,16 +152,16 @@ quest works without it. *(stand-in)* means a goal that waits for another lane: i
 
 | # | Quest | Giver, place | Goal | Reward | Joke or heart |
 |---|---|---|---|---|---|
-| A | The Quiet Fan Club | Tuppence | **Defeat** 5 cultists in the woods near Merry Vale, **talk** | 25 coins, potions | They worship the silence and cannot stop talking about it |
+| A | The Quiet Fan Club | Tuppence, after 8 | **Defeat** 5 cultists in the woods near Merry Vale, **talk** | 25 coins, potions | They worship the silence and cannot stop talking about it |
 | B | Form 12-B | Bogwin, Sanctuary | **Choose** the last word of his poem, **talk** | 10 coins, cookies | His form asks for "a word that rhymes with form 12-B" |
-| C | One Left Sock | Tuppence | **Talk** round four people in Sanctuary | 15 coins | Each has the other sock of the next person |
-| D | Second Place, Finally | Nana Gasket | **Place** in the top 4 of the Wildwood Demo Derby | 25 coins | She has never been second, and would like to know how it feels |
+| C | One Left Sock | Tuppence, after 8 | **Talk** round four people in Sanctuary | 15 coins | Each has the other sock of the next person |
+| D | Second Place, Finally | Nana Gasket, after 9 | **Place** in the top 4 of the Wildwood Demo Derby | 25 coins | She has never been second, and would like to know how it feels |
 | E | The Politest Goalkeeper | Bogwin | **Play** a soccer match in Snowhill | 25 coins | He lets every ball in. It would be rude not to |
-| F | A Hat for a Ghost | Murk, after 22 | **Pick up** 3 hat boxes, **choose** one | 20 coins, potion | The hat falls through him. He picks it up again. Eleven times |
-| G | Quibble's Errata | Quibble, after 17 | **Visit** 4 places he described wrongly | 25 coins | "The Warpstone is a very large egg." He was so sure about that egg |
+| F | A Hat for a Ghost | Murk, after 30 | **Pick up** 3 hat boxes, **choose** one | 20 coins, potion | The hat falls through him. He picks it up again. Eleven times |
+| G | Quibble's Errata | Quibble, after 18 | **Visit** 4 places he described wrongly | 25 coins | "The Warpstone is a very large egg." He was so sure about that egg |
 | H | Garden for a Crumb | Sprig, after J | **Win** Gardening 101 - Easy against the weeds | 25 coins | Sprig cheers for the weeds as well |
 | I | Say It With Fish | Bogwin | **Catch** 2 fish at the Shallows, **answer** | 20 coins | A love poem to a fish. She says "blub blub". TWO blubs |
-| J | Night Shift *(daily)* | Mister Hush, after quest 30 | **Pick up** 3 jars that want to go home | 10 coins | He gives laughs back now, one each day, and says goodbye to all of them by name |
+| J | Three Shy Jars *(daily)* | Mister Hush, after quest 30 | **Pick up** 3 jars that want to go home | 10 coins | He gives laughs back now, one each day, and says goodbye to all of them by name |
 
 ## Goals: what the server has
 
@@ -187,9 +187,12 @@ Read in `quest_engine.rs`, `content.rs` and the places in `gameplay/` that raise
 - **An emote goal gives its command**, such as /laugh. The client's list is in `restoration/piece_093.rs`.
 - **Not for a new player:** cooking, harvesting, mining and mail sorting ask for a job from a trainer first. The story uses
   races, music, fishing, tower defense, checkers, soccer and Artifact Hunt, which ask for none.
-- **What the client shows.** An offer follows at once when the giver of the next open quest is the person who ends the last one. So
-  Sprig's quest H waits for Mister Hush's J, and J waits for the end of the story: nobody asks for a favour in the middle of the
-  farewell. The pea is called "Humming Pea" until Tuppence names it. Directions: +x is north, +z is east.
+- **What the client shows.** After the reward the server opens the next open quest of the *giver* of the finished one, even when the
+  player has ended it with somebody else, far away. So where a quest ends with another person, no other quest of its giver may
+  open at that moment, and side quests wait a little longer than they need to; the checker tests this. (`quests_accepted` on the last
+  person's row moves the offer to that person. We do not use it: while such a quest runs, a click on that person opens a menu, and
+  its second entry does nothing until the quest is ready.) Sprig's quest H waits for Mister Hush's J, and F and J wait for the end of
+  the story: nobody asks for a favour in the middle of the farewell. The pea is called "Humming Pea" until Tuppence names it. Directions: +x is north, +z is east.
 - A quest's goals run **one after another**. Several pick-ups in a row must therefore be one goal with a number.
 
 **New goals that would make it much better**, in this order:

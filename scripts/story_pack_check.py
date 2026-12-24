@@ -385,7 +385,18 @@ class Checker:
                 if "until_completed" in gate and (quest.get("repeatable") or quest["id"] not in done_before(gate["until_completed"])):
                     self.fail(f"quest {quest['id']}", f"npc {npc} may already have left")
         self.two_places(done_before)
+        self.next_offer(done_before)
         return len(gates)
+
+    def next_offer(self, done_before):
+        """After the reward the server opens the next quest of the giver, wherever the player stands by then."""
+        for quest in self.quests:
+            last = quest["objectives"][-1].get("npc_id") if quest["objectives"] else None
+            for other in self.quests if last != quest["giver_npc_id"] else []:
+                if other["giver_npc_id"] != quest["giver_npc_id"] or other is quest or other["id"] in done_before(quest["id"]):
+                    continue
+                if not any(quest["id"] in done_before(need) for need in done_before(other["id"])):
+                    self.fail(f"quest {quest['id']}", f"ends at npc {last}, but quest {other['id']} of its absent giver may open there")
 
     def reach(self):
         """Quests a new player can get to, by following prerequisites; and the ones nothing follows."""
@@ -435,6 +446,7 @@ class Checker:
                 self.sources(where, item)
                 if item["definition_id"] not in self.items:
                     self.fail(where, f"item {item['definition_id']} does not exist")
+            waited_for = any(quest["id"] in q["prerequisite_quest_ids"] for q in self.quests)
             for need in quest["prerequisite_quest_ids"]:
                 before = quests.get(need)
                 if not before or not before["objectives"]:
@@ -443,7 +455,7 @@ class Checker:
                     self.fail(where, f"waits for quest {need}, which must stay skippable")
                 name = self.npc_ids.get(quest["giver_npc_id"], {}).get("name", "?")
                 last, end = before["objectives"][-1].get("npc_id"), self.text.get(before["end_text_string_id"], "")
-                if quest["id"] == need + 1 and last != quest["giver_npc_id"] and not any(
+                if waited_for and quest["id"] == need + 1 and last != quest["giver_npc_id"] and not any(
                         word in end for word in name.split() if word not in ("Mister", "Nana")):
                     self.fail(where, f"quest {need} does not say that {name} is next")
                 if quest["id"] == need + 1 and last in self.npc_ids:
