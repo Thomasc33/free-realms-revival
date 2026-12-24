@@ -829,9 +829,10 @@ impl ItemBar {
         self.effects.get(definition)
     }
 
-    /// The cast of an accepted potion use. Older heal rows have no cast field. Only borrow a
-    /// restore row's visual when the recovered item table gives both the same ability (11002
-    /// and 65820 use 4696; the identically named 2173 uses 267). Keep the heal's own timing.
+    /// The cast of an accepted potion use. Older heal rows have no cast field, so they borrow the
+    /// visual of a restore row with the same ability in the recovered item table (11002 and 65820
+    /// use 4696). (R) Shops sell 2173, whose ability 267 has no effect data: it shows what its
+    /// twin with the same client name and description shows. Keep the heal's own timing.
     pub(crate) fn cast_effect_id(&self, reply: &Reply) -> Option<i32> {
         if let Some(restore) = reply.restore {
             return (restore.cast_effect_id > 0).then_some(restore.cast_effect_id);
@@ -840,11 +841,22 @@ impl ItemBar {
             return None;
         }
         let item = use_wire::consumable(reply.used_definition?)?;
-        let peer = use_wire::CONSUMABLE_ITEMS
-            .iter()
-            .find(|peer| peer.id != item.id && peer.ability_id == item.ability_id)?;
-        let cast = self.effect(peer.id)?.restore()?.cast_effect_id;
-        (cast > 0).then_some(cast)
+        let by_ability = |ability_id| {
+            use_wire::CONSUMABLE_ITEMS
+                .iter()
+                .filter(|peer| peer.id != item.id && peer.ability_id == ability_id)
+                .find_map(|peer| Some(self.effect(peer.id)?.restore()?.cast_effect_id))
+                .filter(|&cast| cast > 0)
+        };
+        by_ability(item.ability_id).or_else(|| {
+            use_wire::CONSUMABLE_ITEMS
+                .iter()
+                .filter(|twin| {
+                    twin.id != item.id
+                        && (twin.name_id, twin.description_id) == (item.name_id, item.description_id)
+                })
+                .find_map(|twin| by_ability(twin.ability_id))
+        })
     }
 
     /// Start `definition`'s recast for such a use, as an accepted bar use does.
