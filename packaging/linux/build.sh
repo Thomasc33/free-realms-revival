@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Build the AppImage and the .deb on Linux (x86-64).
-# Usage: packaging/linux/build.sh OSFR-LAUNCHER.EXE VERSION OUTPUT-FOLDER
-# FRR_ARM64=1 also makes the experimental free-realms-revival_arm64.deb (README.md).
+# Build the AppImage and the .deb around a native launcher, on a Linux PC (x86-64). The launcher may be the one
+# for x86-64 or the one for 64-bit ARM: the packages are for the processor it is for.
+# Usage: packaging/linux/build.sh OSFR-LAUNCHER VERSION OUTPUT-FOLDER
 # Needs: dpkg-deb, curl, python3, file, desktop-file-utils. SPDX-License-Identifier: AGPL-3.0-or-later
 set -euo pipefail
 
 if [ $# -ne 3 ] || ! [[ "$2" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    echo "Usage: $0 OSFR-LAUNCHER.EXE VERSION(x.y.z) OUTPUT-FOLDER" >&2
+    echo "Usage: $0 OSFR-LAUNCHER VERSION(x.y.z) OUTPUT-FOLDER" >&2
     exit 2
 fi
 exe="$(readlink -f "$1")"
@@ -19,19 +19,23 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 umask 022
 
-[ "$(head -c 2 "$exe")" = MZ ] || { echo "$exe is not a Windows program" >&2; exit 1; }
+case "$(LC_ALL=C file -b "$exe")" in
+    ELF*x86-64*) deb_arch=amd64 arch=x86_64 ;;
+    ELF*aarch64*) deb_arch=arm64 arch=aarch64 ;;
+    *) echo "$exe is not a Linux program for x86-64 or 64-bit ARM" >&2; exit 1 ;;
+esac
 if [ -z "${SOURCE_DATE_EPOCH:-}" ]; then
     SOURCE_DATE_EPOCH="$(git -C "$repo" log -1 --format=%ct)"
 fi
 export SOURCE_DATE_EPOCH
 
-DATA="$work"
-PACKAGE=''
-export DATA PACKAGE
 # shellcheck source=packaging/common/pins.sh
 . "$repo/packaging/common/pins.sh"
-# shellcheck source=packaging/common/core.sh
-. "$repo/packaging/common/core.sh" # fetch
+
+fetch() { # URL SHA256 FILE
+    curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL --retry 3 -o "$3" "$1"
+    echo "$2  $3" | sha256sum -c --quiet
+}
 
 icon() { # SIZE OUTPUT
     if [ -f "$repo/packaging/icon/icon-$1.png" ]; then
@@ -48,8 +52,8 @@ doc="$root/usr/share/doc/free-realms-revival"
 icons="$root/usr/share/icons/hicolor"
 mkdir -p "$lib" "$doc" "$root/usr/bin" "$root/usr/share/applications" "$icons/256x256/apps" "$icons/512x512/apps"
 install -m 755 "$here/free-realms-revival.sh" "$lib/"
-install -m 644 "$repo/packaging/common/core.sh" "$repo/packaging/common/pins.sh" "$here/free-realms-revival.desktop" "$lib/"
-install -m 644 "$exe" "$lib/osfr-launcher.exe"
+install -m 644 "$repo/packaging/common/start.sh" "$here/free-realms-revival.desktop" "$lib/"
+install -m 644 "$exe" "$lib/osfr-launcher" # as data: free-realms-revival.sh starts a copy
 printf '%s\n' "$version" >"$lib/VERSION"
 icon 256 "$lib/icon.png"
 icon 256 "$icons/256x256/apps/free-realms-revival.png"
@@ -70,33 +74,31 @@ desktop-file-validate "$here/free-realms-revival.desktop"
 deb="$work/deb"
 cp -a "$root" "$deb"
 mkdir "$deb/DEBIAN"
+wine=wine wine_text=' and offers a private,
+ checksum-checked Wine when none is installed'
+if [ "$deb_arch" = arm64 ]; then # nobody offers a download of a Wine that runs PC programs there
+    wine=hangover-wine wine_text='. You need a Wine that
+ runs PC programs, such as Hangover'
+fi
 cat >"$deb/DEBIAN/control" <<EOF
 Package: free-realms-revival
 Version: $version
-Architecture: amd64
+Architecture: $deb_arch
 Maintainer: Free Realms Revival <free-realms-revival@users.noreply.github.com>
 Installed-Size: $(du -sk "$root" | cut -f 1)
-Depends: bash, coreutils, util-linux, tar, xz-utils, ca-certificates, curl | wget, zenity | kdialog | yad
-Recommends: libfreetype6, libgl1, libgnutls30t64 | libgnutls30, libx11-6, libxext6, libxrandr2, libxcursor1, libxi6, libxrender1, libxinerama1, libpulse0
-Suggests: wine, cabextract
+Depends: bash, coreutils, findutils, procps, tar, xz-utils, xdg-utils, libc6 (>= 2.35), libgcc-s1, libudev1, libgl1, libegl1, libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0
+Recommends: libwayland-client0, libwayland-egl1, libfreetype6, libgnutls30t64 | libgnutls30, libxext6, libxrandr2, libxrender1, libxinerama1, libpulse0
+Suggests: $wine, winetricks, zenity | kdialog
 Section: contrib/games
 Priority: optional
 Homepage: https://github.com/Thomasc33/free-realms-revival
-Description: fan revival of Free Realms (unofficial), run through Wine
- Runs the project's Windows launcher in Wine, in a folder of its own. The
- first start explains what happens, checks for Wine and offers a private,
- checksum-checked copy when none is installed. The launcher downloads the game.
+Description: fan revival of Free Realms (unofficial)
+ The launcher and its servers are Linux programs. The game is a Windows program
+ and runs in Wine. The launcher downloads the game$wine_text.
  .
  Not connected with or endorsed by the game's former publishers.
 EOF
-dpkg-deb --root-owner-group --build -Zxz "$deb" "$out/free-realms-revival_amd64.deb"
-
-# EXPERIMENTAL: the same files for 64-bit ARM. They hold no program of the PC's kind: Wine there emulates the launcher
-# and the game, and the player has to install such a Wine first.
-if [ -n "${FRR_ARM64:-}" ]; then
-    sed -i -e 's/^Architecture: amd64$/Architecture: arm64/' -e 's/^Suggests: wine, /Suggests: hangover-wine, /' "$deb/DEBIAN/control"
-    dpkg-deb --root-owner-group --build -Zxz "$deb" "$out/free-realms-revival_arm64.deb"
-fi
+dpkg-deb --root-owner-group --build -Zxz "$deb" "$out/free-realms-revival_$deb_arch.deb"
 
 # --- AppImage ----------------------------------------------------------------------------------
 app="$work/AppDir"
@@ -105,10 +107,14 @@ ln -s usr/lib/free-realms-revival/free-realms-revival.sh "$app/AppRun"
 cp "$here/free-realms-revival.desktop" "$app/"
 cp "$lib/icon.png" "$app/free-realms-revival.png"
 ln -s free-realms-revival.png "$app/.DirIcon"
-fetch "$APPIMAGETOOL_URL" "$APPIMAGETOOL_SHA256" "$work/appimagetool" || { cat "$LOG"; exit 1; }
-fetch "$APPIMAGE_RUNTIME_URL" "$APPIMAGE_RUNTIME_SHA256" "$work/runtime" || { cat "$LOG"; exit 1; }
+fetch "$APPIMAGETOOL_URL" "$APPIMAGETOOL_SHA256" "$work/appimagetool"
+if [ "$arch" = x86_64 ]; then
+    fetch "$APPIMAGE_RUNTIME_X86_64_URL" "$APPIMAGE_RUNTIME_X86_64_SHA256" "$work/runtime"
+else
+    fetch "$APPIMAGE_RUNTIME_AARCH64_URL" "$APPIMAGE_RUNTIME_AARCH64_SHA256" "$work/runtime"
+fi
 chmod +x "$work/appimagetool"
-ARCH=x86_64 "$work/appimagetool" --appimage-extract-and-run --no-appstream --runtime-file "$work/runtime" \
-    "$app" "$out/FreeRealmsRevival-x86_64.AppImage"
-chmod 755 "$out/FreeRealmsRevival-x86_64.AppImage"
+ARCH="$arch" "$work/appimagetool" --appimage-extract-and-run --no-appstream --runtime-file "$work/runtime" \
+    "$app" "$out/FreeRealmsRevival-$arch.AppImage"
+chmod 755 "$out/FreeRealmsRevival-$arch.AppImage"
 ls -l "$out"
