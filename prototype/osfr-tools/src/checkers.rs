@@ -302,7 +302,7 @@ pub(crate) fn goals() -> Vec<Goal> {
         name_id,
         description_id,
         category,
-        bonus: category == 4,
+        bonus: crate::minigame::bonus_category(category),
         stars: 0,
         coins: 0,
         total,

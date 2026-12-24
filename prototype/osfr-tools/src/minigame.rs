@@ -448,6 +448,7 @@ pub struct Goal {
     pub description_id: u32,
     /// `ObjectiveCategoryPrefix*`: 1 Primary, 2 Secondary, 3 Job, 4 Bonus, 5 Elite.
     pub category: u32,
+    /// The client's bonus mark. [`MinigameRuns::offer`] sets it by [`bonus_category`].
     #[serde(default)]
     pub bonus: bool,
     /// The Reward Stars column reads the goal's bundle.
@@ -463,6 +464,14 @@ pub struct Goal {
     pub failure_condition: bool,
     #[serde(default)]
     pub members_only: bool,
+}
+
+/// Whether the results board counts a done goal of this category under "Bonus Goals". The client
+/// counts done goals by category (`009b6700`; sums `00c42330`, `00c42340`) but the goals there are
+/// by the mark (`009ad620`, `009ad6a0`), so the two must agree or it reads "Bonus Goals 2/1". A
+/// marked goal ticks in the Goals panel without the "Goal Complete!" banner, as the bonus goals do.
+pub const fn bonus_category(category: u32) -> bool {
+    matches!(category, 2..=5)
 }
 
 impl Goal {
@@ -766,8 +775,15 @@ impl MinigameRuns {
     }
 
     /// Create one offer. A live or terminal-unclosed run blocks another run.
-    pub fn offer(&mut self, spec: RunSpec) -> io::Result<RunOutcome> {
+    pub fn offer(&mut self, mut spec: RunSpec) -> io::Result<RunOutcome> {
         spec.validate()?;
+        // A world challenge has no results board, and its secondary goals are the way through it:
+        // they keep the banner.
+        if spec.mode != RunMode::InWorld {
+            for goal in &mut spec.objectives {
+                goal.bonus = bonus_category(goal.category);
+            }
+        }
         if self.current.is_some() {
             return Ok(RunOutcome::default());
         }
@@ -1628,4 +1644,100 @@ fn read_i32(bytes: &[u8], offset: usize) -> i32 {
 
 fn invalid(error: impl ToString) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, error.to_string())
+}
+
+#[cfg(test)]
+mod goal_count_tests {
+    use super::*;
+    use crate::{artifact_hunt, checkers, harvesting, mail_sorting, mining::Type8Engine};
+    use serde_json::Value;
+    use std::path::Path;
+
+    const GOAL_BYTES: usize = 12 + 1 + 69 + 16 + 1 + 4;
+
+    /// Mark, failure flag and category of each goal in a 39/16.
+    fn offered(info: &[u8]) -> Vec<(bool, bool, u32)> {
+        let word = |at: usize| u32::from_le_bytes(info[at..at + 4].try_into().unwrap());
+        assert_eq!(info[..3], [39, 0, 16]);
+        let mut at = 3 + 12 + 24 + 1;
+        for _ in 0..3 {
+            at += 69 + word(at + 61) as usize * (4 + 34);
+        }
+        let goals = info[at + 4..].chunks(GOAL_BYTES).take(word(at) as usize);
+        goals
+            .map(|goal| {
+                let word = |at: usize| u32::from_le_bytes(goal[at..at + 4].try_into().unwrap());
+                (goal[12] != 0, word(94) != 0, word(99))
+            })
+            .collect()
+    }
+
+    /// With every goal done, the client's "done" and "there are" agree on both rows of the board.
+    fn check(game: &str, info: &[u8]) -> usize {
+        let goals = offered(info);
+        let count = |keep: &dyn Fn(&(bool, bool, u32)) -> bool| goals.iter().filter(|goal| keep(goal)).count();
+        // `009b6700` leaves out only an unmarked goal to avoid, as `009ad620` does.
+        let counted = |goal: &(bool, bool, u32)| goal.0 || !goal.1;
+        let done = [
+            count(&|goal| counted(goal) && goal.2 <= 1),
+            count(&|goal| counted(goal) && (2..=5).contains(&goal.2)),
+        ];
+        let there = [count(&|goal| !goal.0 && !goal.1), count(&|goal| goal.0)];
+        assert_eq!(done, there, "{game}: goals, bonus goals");
+        goals.len()
+    }
+
+    fn offer(mode: RunMode, objectives: Vec<Goal>) -> Vec<u8> {
+        let mut spec = RunSpec::empty(1, 14, mode);
+        spec.objectives = objectives;
+        MinigameRuns::new(1).unwrap().offer(spec).unwrap().replies.remove(0)
+    }
+
+    /// Every "goals" list of [`Goal`]s in a content file.
+    fn lists(value: &Value, found: &mut Vec<Vec<Goal>>) {
+        match value {
+            Value::Object(map) => {
+                let goals = map.get("goals").cloned().map(serde_json::from_value);
+                found.extend(goals.and_then(Result::ok).filter(|goals: &Vec<Goal>| !goals.is_empty()));
+                map.values().for_each(|value| lists(value, found));
+            }
+            Value::Array(values) => values.iter().for_each(|value| lists(value, found)),
+            _ => {}
+        }
+    }
+
+    #[test]
+    fn every_games_result_board_counts_its_goals_right() {
+        let flash = || RunMode::Flash { movie: "game.gfx".into() };
+        let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("data/content");
+        let mut goals = check("checkers", &offer(flash(), checkers::goals()));
+        for file in ["tower_defense.json", "chess.json"] {
+            let content = serde_json::from_slice(&std::fs::read(directory.join(file)).unwrap()).unwrap();
+            let mut found = Vec::new();
+            lists(&content, &mut found);
+            assert!(!found.is_empty(), "{file} has goals");
+            goals += found.into_iter().map(|list| check(file, &offer(flash(), list))).sum::<usize>();
+        }
+        let boards = [
+            Type8Engine::load(&directory, "mining.json", 18, 1, None).unwrap(),
+            Type8Engine::load(&directory, harvesting::CONTENT_FILE, 111, 1, None).unwrap(),
+            mail_sorting::load(&directory, None).unwrap(),
+            artifact_hunt::load(&directory, None).unwrap(),
+        ];
+        for engine in boards {
+            let games: Vec<i32> = engine.games().map(|(id, _)| id).collect();
+            for id in games {
+                let mut engine = engine.clone();
+                let begun = engine.begin_game(Some(id), engine.profile_id()).unwrap();
+                goals += check(&format!("match-three game {id}"), &begun.replies[0]);
+            }
+        }
+        assert!(goals > 250, "only {goals} goals seen");
+    }
+
+    #[test]
+    fn a_world_challenges_steps_keep_their_banner() {
+        let step = Goal { category: 2, bonus: false, ..checkers::goals().remove(0) };
+        assert!(!offered(&offer(RunMode::InWorld, vec![step]))[0].0);
+    }
 }
