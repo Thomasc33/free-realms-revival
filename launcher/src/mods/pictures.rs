@@ -45,18 +45,19 @@ pub fn take_out(client: &Path, search: &str, to: &Path) -> Result<usize> {
     Ok(done.len())
 }
 
-/// Where the game's own pictures are, looked up once.
+/// Where the game's own pictures and models are, looked up once.
 #[derive(Default)]
 pub(super) struct Originals(std::cell::OnceCell<HashMap<String, (PathBuf, u32, u32)>>);
 
 impl Originals {
-    fn picture(&self, client: &Path, name: &str) -> Option<image::RgbaImage> {
+    /// A picture or an `.adr` file as the game has it.
+    pub(super) fn file(&self, client: &Path, name: &str) -> Option<Vec<u8>> {
         let all = self.0.get_or_init(|| {
             let mut all = HashMap::new();
             for pack in pack_files(client).unwrap_or_default() {
                 for (name, offset, size) in directory(&pack).unwrap_or_default() {
                     let lower = name.to_ascii_lowercase();
-                    if lower.ends_with(".dds") {
+                    if lower.ends_with(".dds") || lower.ends_with(".adr") {
                         all.entry(lower).or_insert_with(|| (pack.clone(), offset, size));
                     }
                 }
@@ -64,7 +65,7 @@ impl Originals {
             all
         });
         let (pack, offset, size) = all.get(&name.to_ascii_lowercase())?;
-        read_at(pack, *offset, *size).ok().and_then(|bytes| to_picture(&bytes))
+        read_at(pack, *offset, *size).ok()
     }
 
     /// The game keeps shine in the see-through part of many pictures: ground without it glows white.
@@ -73,7 +74,7 @@ impl Originals {
         if image.pixels().any(|pixel| pixel[3] != 255) {
             return;
         }
-        let Some(own) = self.picture(client, name).filter(|own| own.pixels().any(|pixel| pixel[3] != 255)) else {
+        let Some(own) = self.file(client, name).and_then(|bytes| to_picture(&bytes)).filter(|own| own.pixels().any(|pixel| pixel[3] != 255)) else {
             return;
         };
         let (width, height) = image.dimensions();

@@ -1,6 +1,14 @@
 use super::*;
 use crate::assets::crc32;
 
+fn dress(client: &Path, folders: &[PathBuf], server: basics::Things) -> Result<Dressed> {
+    super::dress(client, &Turn::take(client)?, folders, server)
+}
+
+fn undress(client: &Path) -> Result<()> {
+    super::undress(client, &Turn::take(client)?)
+}
+
 struct Scratch(PathBuf);
 impl Scratch {
     fn new(name: &str) -> Self {
@@ -42,6 +50,10 @@ impl Drop for Scratch {
 fn manifest(id: &str) -> Vec<u8> {
     let id = id.trim_end_matches(".off");
     format!(r#"{{"format":1,"id":"{id}","name":"Mod {id}","version":"1.0"}}"#).into_bytes()
+}
+
+fn format_2(id: &str) -> Vec<u8> {
+    String::from_utf8(manifest(id)).unwrap().replace("\"format\":1", "\"format\":2").into_bytes()
 }
 
 fn png(side: u32) -> Vec<u8> {
@@ -96,7 +108,7 @@ fn mods_dress_the_client_and_leave_no_trace() {
         "bbb",
         &[("client/SUN_FLARE.png", &png(2)), ("client/sign.png", &png(2)), ("client/no-such.png", &png(2))],
     );
-    let done = dress(&scratch.client(), &[first.clone(), second]).unwrap();
+    let done = dress(&scratch.client(), &[first.clone(), second], Default::default()).unwrap();
     assert_eq!(done.files, 3);
     assert_eq!(done.notes.len(), 2, "{:?}", done.notes);
     let put = |name: &str| fs::read(scratch.client().join(DRESSED).join(name));
@@ -104,9 +116,9 @@ fn mods_dress_the_client_and_leave_no_trace() {
     assert!(put("sign.png").unwrap().starts_with(b"\x89PNG"), "a real .png stays one");
     assert!(put("bell.mp3").is_ok());
     // One mod fewer, then none: nothing stays behind.
-    dress(&scratch.client(), &[first]).unwrap();
+    dress(&scratch.client(), &[first], Default::default()).unwrap();
     assert!(put("sign.png").is_err());
-    assert_eq!(dress(&scratch.client(), &[]).unwrap(), Dressed::default());
+    assert_eq!(dress(&scratch.client(), &[], Default::default()).unwrap(), Dressed::default());
     assert!(!scratch.client().join(DRESSED).exists());
 }
 
@@ -115,14 +127,14 @@ fn only_pictures_and_sounds_get_in() {
     let scratch = Scratch::new("kinds");
     for (name, bytes) in [("client/ui.gfx", &b"CFX"[..]), ("client/run.exe", b"MZ"), ("client/script.lua", b"x")] {
         let folder = scratch.make("bad", &[(name, bytes)]);
-        let done = dress(&scratch.client(), std::slice::from_ref(&folder)).unwrap();
+        let done = dress(&scratch.client(), std::slice::from_ref(&folder), Default::default()).unwrap();
         assert_eq!((done.files, done.notes.len()), (0, 1), "{name}");
         fs::remove_dir_all(folder).unwrap();
     }
     // A name that lies, and a file of our own that a mod may not hide.
     fs::write(scratch.client().join("custom/banner.dds"), "ours").unwrap();
     let folder = scratch.make("liar", &[("client/sun_flare.dds", b"MZ"), ("client/banner.png", &png(2))]);
-    let done = dress(&scratch.client(), &[folder]).unwrap();
+    let done = dress(&scratch.client(), &[folder], Default::default()).unwrap();
     assert_eq!((done.files, done.notes.len()), (0, 2), "{:?}", done.notes);
 }
 
@@ -145,9 +157,9 @@ fn the_list_shows_what_is_on_and_what_is_wrong() {
             ("world", true, 0, true, false)
         ]
     );
-    assert_eq!(world_folders(&scratch.mods()), [scratch.mods().join("world")]);
+    assert_eq!(world_folders(&scratch.mods(), 1), [scratch.mods().join("world")]);
     turn(&found[2], true).unwrap();
-    assert_eq!(world_folders(&scratch.mods()).len(), 2);
+    assert_eq!(world_folders(&scratch.mods(), 1).len(), 2);
     assert_eq!(look_folders(&scratch.mods()), [scratch.mods().join("looks")]);
 }
 
@@ -161,9 +173,11 @@ fn a_zip_adds_one_mod_and_nothing_outside_it() {
     };
     let good = manifest("nice");
     let folder =
-        [("nice-main/mod.json", &good[..]), ("nice-main/client/bell.mp3", b"ID3xx"), ("nice-main/README.md", b"hi")];
+        [("nice-main/mod.json", &good[..]), ("nice-main/client/bell.mp3", b"ID3xx"), ("nice-main/README.md", b"hi"),
+            ("nice-main/source/bell.py", b"hi")];
     assert_eq!(add(&folder).unwrap().id, "nice");
     assert!(scratch.mods().join("nice/client/bell.mp3").is_file());
+    assert!(!scratch.mods().join("nice/source").exists(), "scripts stay in the zip");
     assert!(add(&[("mod.json", &good)]).unwrap_err().contains("already have"));
     let other = manifest("other");
     for bad in [
@@ -285,10 +299,267 @@ fn the_games_pictures_come_out_as_png_and_go_back_in() {
     assert_eq!(plain.get_pixel(0, 0).0, [1, 2, 3, 4]);
 }
 
+/// What a start does to a real client: `OSFR_CLIENT=<game folder> OSFR_MODS=<folder of mods> cargo test
+/// -- --ignored dress_a_real_client`; an empty folder of mods takes everything out again.
+#[test]
+#[ignore = "needs a real game folder"]
+fn dress_a_real_client() {
+    let var = |name| PathBuf::from(std::env::var(name).unwrap());
+    println!("{:?}", dress(&var("OSFR_CLIENT"), &look_folders(&var("OSFR_MODS")), Default::default()));
+}
+
 /// `OSFR_CLIENT=<game folder> OSFR_SEARCH=sg_grass OSFR_OUT=<folder> cargo test -- --ignored real_pictures`
 #[test]
 #[ignore = "needs a real game folder"]
 fn real_pictures_come_out_of_the_packs() {
     let var = |name| std::env::var(name).unwrap();
     println!("{:?}", take_out(Path::new(&var("OSFR_CLIENT")), &var("OSFR_SEARCH"), Path::new(&var("OSFR_OUT"))));
+}
+
+/// A client with a small text list, and a mod with these lines of new text.
+fn with_text(name: &str) -> (Scratch, impl Fn(&Scratch, &str, &str) -> PathBuf) {
+    let scratch = Scratch::new(name);
+    let locale = scratch.client().join("locale");
+    fs::create_dir_all(&locale).unwrap();
+    fs::write(locale.join("en_us_data.dat"), "\u{feff}10\tugdt\tten\r\n").unwrap();
+    fs::write(locale.join("en_us_data.dir"), "## Count:\t1\r\n## MD5Checksum:\tX\r\n10\t3\t11\td\r\n").unwrap();
+    (scratch, |scratch, id, text| {
+        let folder = scratch.make(id, &[("text/en_us.json", text.as_bytes())]);
+        fs::write(folder.join(MANIFEST), format_2(id)).unwrap();
+        folder
+    })
+}
+
+#[test]
+fn new_text_goes_in_and_the_games_own_list_comes_back() {
+    let (scratch, make) = with_text("text");
+    let client = scratch.client();
+    let read = || ["dat", "dir"].map(|end| fs::read(client.join(format!("locale/en_us_data.{end}"))).unwrap());
+    let own = read();
+    let first = make(&scratch, "aaa", r#"{"7000001": "Lantern Hat", "7000002": "A hat."}"#);
+    let second = make(&scratch, "bbb", r#"{"7000001": "Other Hat", "7000002": "A hat.", "7000003": "Boots"}"#);
+    let bad = make(&scratch, "ccc", r#"{"7000004": "%s"}"#);
+    let done = dress(&client, &[first.clone(), second, bad], Default::default()).unwrap();
+    assert_eq!((done.text, done.notes.len()), (3, 2), "{:?}", done.notes);
+    let hash = basics::locale_hash(7_000_001);
+    assert_eq!(crate::client_text::row(&client, hash).unwrap().unwrap(), b"\tLantern Hat");
+    // The same again, then without: the game's own bytes.
+    let once = read();
+    dress(&client, std::slice::from_ref(&first), Default::default()).unwrap();
+    assert!(read() != once && read() != own);
+    undress(&client).unwrap();
+    // A server's text, for a player who has none of its mods; its words go before the player's own.
+    let theirs = basics::Things { text: [(7_000_001, "Their Hat".to_owned())].into(), ..Default::default() };
+    let done = dress(&client, &[first.clone()], theirs.clone()).unwrap();
+    assert_eq!((done.text, done.notes.len()), (2, 1), "{:?}", done.notes);
+    assert_eq!(dress(&client, &[], theirs).unwrap().text, 1);
+    assert_eq!(crate::client_text::row(&client, hash).unwrap().unwrap(), b"\tTheir Hat");
+    dress(&client, &[], Default::default()).unwrap();
+    assert!(read() == own && !client.join("osfr-mods-originals").exists());
+    // The admin's labels go into the game's own text and take nothing of a mod along.
+    dress(&client, std::slice::from_ref(&first), Default::default()).unwrap();
+    crate::gm_tools::add_wheel_labels(&client).unwrap();
+    let labels = read();
+    assert!(crate::client_text::row(&client, hash).unwrap().is_none());
+    // Half of it repaired by somebody else, or lost: the two halves fit only together.
+    let aside = client.join("osfr-mods-set-aside");
+    for half in [Some("repaired"), None] {
+        dress(&client, std::slice::from_ref(&first), Default::default()).unwrap();
+        let dat = client.join("locale/en_us_data.dat");
+        half.map_or_else(|| fs::remove_file(&dat), |half| fs::write(&dat, half)).unwrap();
+        undress(&client).unwrap();
+        assert!(read() == labels);
+    }
+    assert_eq!(fs::read(aside.join("en_us_data.dat.changed")).unwrap(), b"repaired");
+    // Both repaired: they stay, and so do the copies of what was there before.
+    fs::remove_dir_all(&aside).unwrap();
+    dress(&client, std::slice::from_ref(&first), Default::default()).unwrap();
+    for (end, bytes) in ["dat", "dir"].iter().zip(&own) {
+        fs::write(client.join(format!("locale/en_us_data.{end}")), bytes).unwrap();
+    }
+    undress(&client).unwrap();
+    assert!(read() == own && fs::read(aside.join("en_us_data.dat.original")).unwrap() == labels[0]);
+    // A copy that a power cut emptied never goes into the game.
+    dress(&client, std::slice::from_ref(&first), Default::default()).unwrap();
+    let ours = read();
+    fs::write(client.join("osfr-mods-originals/en_us_data.dir.original"), "").unwrap();
+    assert!(undress(&client).unwrap_err().contains("damaged"));
+    assert!(read() == ours && undress(&client).is_ok());
+    for (end, bytes) in ["dat", "dir"].iter().zip(&own) {
+        fs::write(client.join(format!("locale/en_us_data.{end}")), bytes).unwrap();
+    }
+    // The second of two files cannot be written: the first is as it was.
+    let (dat, nowhere) = (client.join("locale/en_us_data.dat"), client.join("nowhere/x.dir"));
+    assert!(crate::client_text::swap(&[(dat, b"new"), (nowhere, b"new")]).is_err());
+    assert!(read() == own);
+    // A start that ended while it kept the files aside, and a list of changes made by a stranger.
+    for ledger in ["", "nonsense", r#"[{"file":"../../x","ours":""}]"#] {
+        fs::create_dir(client.join("osfr-mods-originals")).unwrap();
+        fs::write(client.join("osfr-mods-originals/changed.json"), ledger).unwrap();
+        undress(&client).unwrap();
+    }
+    assert!(read() == own && !client.join("osfr-mods-originals").exists());
+}
+
+#[test]
+fn two_launchers_change_the_game_one_after_the_other() {
+    let (scratch, make) = with_text("turn");
+    let client = scratch.client();
+    let read = || ["dat", "dir"].map(|end| fs::read(client.join(format!("locale/en_us_data.{end}"))).unwrap());
+    let own = read();
+    let hat = make(&scratch, "hat", r#"{"7000001": "Lantern Hat"}"#);
+    let left = client.join("locale/en_us_data.dat.1-0.text-tmp");
+    fs::write(&left, "of a launcher that was cut off").unwrap();
+    let turn = Turn::take(&client).unwrap();
+    assert!(!left.exists());
+    super::dress(&client, &turn, std::slice::from_ref(&hat), Default::default()).unwrap();
+    let error = Turn::within(&client, std::time::Duration::ZERO).err().unwrap();
+    assert!(error.contains("Another launcher window"), "{error}");
+    drop(turn);
+    std::thread::scope(|scope| {
+        for _ in 0..3 {
+            scope.spawn(|| {
+                for _ in 0..8 {
+                    assert_eq!(dress(&client, std::slice::from_ref(&hat), Default::default()).unwrap().text, 1);
+                }
+            });
+        }
+    });
+    undress(&client).unwrap();
+    assert!(read() == own);
+}
+
+#[test]
+fn a_zip_may_bring_new_text_and_nothing_hidden_in_it() {
+    let scratch = Scratch::new("zip-text");
+    let file = scratch.0.join("x.zip");
+    let add = |name: &str, text: &str| {
+        fs::write(&file, zip(&[("mod.json", &format_2("words")), (name, text.as_bytes())])).unwrap();
+        add_zip(&file, &scratch.mods())
+    };
+    for (name, text) in [
+        ("text/en_us.json", r#"{"1": "Hello"}"#),
+        ("text/en_us.json", r#"{"7000001": "<img src='x'>"}"#),
+        ("text/en_us.json", "MZ"),
+        ("text/run.json", "{}"),
+        ("text/x/en_us.json", "{}"),
+    ] {
+        assert!(add(name, text).is_err(), "{name} {text}");
+    }
+    add("text/en_us.json", r#"{"7000001": "Hello"}"#).unwrap();
+    assert_eq!(list(&scratch.mods())[0].text, 1);
+}
+
+/// New models, icons and clothes in a small client: with their files, without them, and gone again.
+#[test]
+fn new_things_go_in_and_whoever_lacks_the_files_sees_the_games_own() {
+    let scratch = Scratch::new("things");
+    let client = scratch.client();
+    let tables = [
+        ("Models.txt", "#ID^MODEL_FILE_NAME^RACE_ID^SCALE^\r\n5^cat.adr^0^0.000000^\r\n"),
+        ("Images/Images.txt", "#ID^FILE_NAME^CONTENT_ID^\r\n70^cat_32.dds^0^\r\n"),
+        ("Images/ImageSets.txt", "#ID^DESCRIPTION^\r\n7^cat^\r\n"),
+        ("Images/ImageSetMappings.txt", "#IMAGE_SET_ID^IMAGE_TYPE^IMAGE_ID^\r\n7^5^70^\r\n"),
+    ];
+    fs::create_dir_all(client.join("Resources/Images")).unwrap();
+    for (name, text) in tables {
+        fs::write(client.join("Resources").join(name), text).unwrap();
+    }
+    let read = |name: &str| fs::read_to_string(client.join("Resources").join(name)).unwrap();
+    // One pack of the game with the list of a shirt's pictures: one row, for its colours.
+    let row = [&b"\x03\x04\xcd\xc7\x5f\x30\x04\x06plain\0\x05\x08own.dds\0\x07\x01\x01"[..]].concat();
+    let list = [&[1, row.len() as u8][..], &row].concat();
+    let shirt = [&[5, list.len() as u8][..], &list].concat();
+    let mut pack = Vec::new();
+    for part in [&0_u32.to_be_bytes()[..], &1_u32.to_be_bytes(), &9_u32.to_be_bytes(), b"Shirt.adr", &33_u32.to_be_bytes()] {
+        pack.extend(part);
+    }
+    pack.extend((shirt.len() as u32).to_be_bytes());
+    pack.extend([0; 4]);
+    pack.extend(&shirt);
+    fs::write(client.join("Assets_000.pack"), pack).unwrap();
+
+    let models = br#"{"models": [{"id": 3500001, "file": "new_cat.adr", "like": 5}, {"id": 3500005, "file": "new_dog.adr", "like": 99}]}"#;
+    let images = br#"{"images": [{"id": 3500002, "files": {"32": "new_s.png", "128": "new_l.png"}, "like": 7}]}"#;
+    let clothing = br#"{"looks": [{"models": ["shirt.adr"], "texture_alias": "new-shirt", "picture": "new_shirt.png", "tint_mask": null, "hides": "03"}]}"#;
+    let folder = scratch.make(
+        "new",
+        &[
+            ("tables/models.json", models),
+            ("tables/images.json", images),
+            ("client/clothing.json", clothing),
+            ("client/icons/new_s.png", &png(32)),
+            ("client/icons/new_l.png", &png(128)),
+            ("client/new_shirt.png", &png(8)),
+            ("client/other.png", &png(8)),
+            ("client/new_cat.adr", b"not a model"),
+        ],
+    );
+    fs::write(folder.join(MANIFEST), format_2("new")).unwrap();
+    let done = dress(&client, std::slice::from_ref(&folder), Default::default()).unwrap();
+    assert_eq!((done.files, done.notes.len()), (3, 3), "a bad name, a bad model, nothing to be like: {:?}", done.notes);
+    assert!(done.packs.is_empty() && in_client().is_empty(), "a pack that is not whole is not named");
+    assert!(read("Models.txt").ends_with("\r\n3500001^cat.adr^0^0.000000^\r\n"), "the model it is like");
+    assert!(read("Images/Images.txt").ends_with("^cat_32.dds^0^\r\n100000008^new_s.dds^0^\r\n100000010^new_l.dds^0^\r\n"));
+    assert!(read("Images/ImageSetMappings.txt").ends_with("\r\n3500002^5^100000008^\r\n3500002^6^100000010^\r\n3500002^7^100000010^\r\n"));
+    let made = fs::read(client.join(DRESSED).join("shirt.adr")).unwrap();
+    let has = |made: &[u8], word: &[u8]| made.windows(word.len()).any(|part| part == word);
+    assert!(has(&made, b"new_shirt.dds\0") && has(&made, b"new-shirt\0"));
+    // Whole now, and named at the login.
+    fs::remove_file(folder.join("client/other.png")).unwrap();
+    fs::remove_file(folder.join("client/new_cat.adr")).unwrap();
+    let done = dress(&client, std::slice::from_ref(&folder), Default::default()).unwrap();
+    assert_eq!(done.packs, [basics::pack_mark("new", "1.0")]);
+    // Whole in its folder is not enough: a model without its parts, another mod's file over one of
+    // its own, or a look that the game refuses, and it is not named.
+    let other = scratch.make("over", &[("client/bell.mp3", b"ID3aa")]);
+    fs::write(folder.join("client/bell.mp3"), b"ID3xx").unwrap();
+    assert_eq!(dress(&client, &[other.clone(), folder.clone()], Default::default()).unwrap().packs.len(), 1);
+    assert_eq!(dress(&client, &[folder.clone(), other], Default::default()).unwrap().packs, [basics::pack_mark("over", "1.0")]);
+    fs::remove_file(folder.join("client/bell.mp3")).unwrap();
+    let gone = String::from_utf8(clothing.to_vec()).unwrap().replace("shirt.adr", "no_such.adr");
+    fs::write(folder.join("client/clothing.json"), gone).unwrap();
+    assert!(dress(&client, std::slice::from_ref(&folder), Default::default()).unwrap().packs.is_empty());
+    fs::write(folder.join("client/clothing.json"), clothing).unwrap();
+    // The names of a mod whose id goes on where another's ends are its own.
+    let long = scratch.make("new-shirt", &[("client/new_shirt_a.png", &png(8))]);
+    fs::write(long.join(MANIFEST), format_2("new-shirt")).unwrap();
+    fs::write(folder.join("client/new_shirt_a.png"), png(4)).unwrap();
+    let done = dress(&client, &[long, folder.clone()], Default::default()).unwrap();
+    assert_eq!(done.packs, [basics::pack_mark("new-shirt", "1.0")], "{:?}", done.notes);
+    assert_eq!(dds(&fs::read(client.join(DRESSED).join("new_shirt_a.dds")).unwrap()), Some((8, 8)));
+    fs::remove_file(folder.join("client/new_shirt_a.png")).unwrap();
+
+    // A player who has none of the files, on a server that has the mod.
+    let things = Manifest::parse(&format_2("new")).unwrap().things(&folder).unwrap();
+    let done = dress(&client, &[], things).unwrap();
+    assert_eq!(done.notes.len(), 1, "{:?}", done.notes);
+    assert!(read("Images/Images.txt") == tables[1].1);
+    assert!(read("Images/ImageSetMappings.txt").ends_with("\r\n7^5^70^\r\n3500002^5^70^\r\n"));
+    let made = fs::read(client.join(DRESSED).join("shirt.adr")).unwrap();
+    assert!(has(&made, b"new-shirt\0\x05\x08own.dds\0") && !has(&made, b"new_shirt.dds"));
+
+    // Two mods add to one list of the game, in any order, and either goes alone. No mod takes a name of the game.
+    let more = |alias: &str| {
+        let looks = format!(
+            r#"{{"looks": [{{"models": ["shirt.adr"], "texture_alias": "{alias}", "picture": "more_a.png", "tint_mask": null, "hides": ""}}]}}"#
+        );
+        fs::write(scratch.mods().join("more/client/clothing.json"), looks).unwrap();
+    };
+    let second = scratch.make("more", &[("client/more_a.png", &png(8))]);
+    fs::write(second.join(MANIFEST), format_2("more")).unwrap();
+    let shown = |mods: &[PathBuf]| {
+        let done = dress(&client, mods, Default::default()).unwrap();
+        let made = fs::read(client.join(DRESSED).join("shirt.adr")).unwrap_or_default();
+        (has(&made, b"new-shirt\0"), has(&made, b"more-shirt\0"), done.notes.len())
+    };
+    more("more-shirt");
+    assert_eq!(shown(&[folder.clone(), second.clone()]), (true, true, 1));
+    assert_eq!(shown(&[second.clone(), folder.clone()]), (true, true, 1));
+    assert_eq!(shown(&[folder.clone()]), (true, false, 1));
+    assert_eq!(shown(&[second.clone()]), (false, true, 0));
+    more("PLAIN");
+    assert_eq!(shown(&[second]), (false, false, 1), "a look of the game stays as it is");
+    dress(&client, &[], Default::default()).unwrap();
+    assert!(tables.iter().all(|(name, text)| read(name) == *text) && !client.join(DRESSED).exists());
 }
