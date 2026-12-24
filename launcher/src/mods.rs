@@ -49,6 +49,9 @@ const MAX_TOTAL: u64 = 512 * 1024 * 1024;
 const MAX_PACK: u64 = 256 * 1024 * 1024;
 const MAX_PACKS: usize = 32;
 const MAX_SIDE: u32 = 4096;
+/// (R) What is wrong with a mod, in letters. The reason may quote a name out of the mod, and a
+/// stranger's name can be megabytes long: more than the Mods page can show.
+const MAX_NOTE: usize = 400;
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 pub struct Manifest {
@@ -147,7 +150,7 @@ pub fn list(mods: &Path) -> Vec<Found> {
                 .and_then(|bytes| Manifest::parse(&bytes));
             let looks = files(&folder.join("client"));
             let things = read.as_ref().map_or_else(|_| Ok(basics::Things::default()), |manifest| manifest.things(&folder));
-            let problem = read.as_ref().err().or(looks.as_ref().err()).or(things.as_ref().err()).cloned();
+            let problem = read.as_ref().err().or(looks.as_ref().err()).or(things.as_ref().err()).map(|error| plain(error, MAX_NOTE));
             let things = things.unwrap_or_default();
             // As `one` finds them in the game: a .png stands for the .dds of its name.
             let as_asked = |path: &PathBuf| Some(basics::as_dds(&path.file_name()?.to_str()?.to_ascii_lowercase()));
@@ -513,6 +516,7 @@ pub fn dress(client: &Path, turn: &Turn, folders: &[PathBuf], server: basics::Th
         Err(error) => done.notes.push(format!("The new things of the mods could not be put in: {error}")),
     }
     *IN_CLIENT.lock().unwrap_or_else(|e| e.into_inner()) = done.packs.iter().flat_map(|mark| mark.to_le_bytes()).collect();
+    done.notes.iter_mut().for_each(|note| *note = plain(note, MAX_NOTE));
     Ok(done)
 }
 
@@ -763,7 +767,7 @@ impl Pack {
         });
         if let Err(error) = kept {
             let _ = fs::remove_dir_all(&half);
-            return Err(format!("{name}: {error}"));
+            return Err(plain(&format!("{name}: {error}"), MAX_NOTE));
         }
         Ok(folder)
     }
@@ -818,7 +822,7 @@ fn is_table(name: &str, bytes: &[u8]) -> Result<bool> {
 /// Add a mod from a `.zip` the player chose, as `mods/<id>`. Its files may sit in one folder inside
 /// the zip, as when a folder is zipped.
 pub fn add_zip(zip: &Path, mods: &Path) -> Result<Manifest> {
-    add(&bounded_read(zip, MAX_PACK)?, mods, None)
+    add(&bounded_read(zip, MAX_PACK)?, mods, None).map_err(|error| plain(&error, MAX_NOTE))
 }
 
 /// The same, or in the place of `old`, which stays as it is if anything fails.

@@ -198,6 +198,25 @@ fn a_zip_adds_one_mod_and_nothing_outside_it() {
 }
 
 #[test]
+fn a_name_of_megabytes_is_not_shown_whole() {
+    let scratch = Scratch::new("long");
+    let record = |kind: u8, value: &[u8]| [&[kind, 0xff][..], &(value.len() as u32).to_be_bytes(), value].concat();
+    let name = [&[b'a'; 4 << 20][..], b"\0"].concat();
+    let actor = record(2, &[record(1, &name), record(2, b"a.dma\0")].concat());
+    let folder = scratch.make("long", &[("client/long_a.adr", &actor)]);
+    fs::write(folder.join(MANIFEST), format_2("long")).unwrap();
+    let notes = dress(&scratch.client(), std::slice::from_ref(&folder), Default::default()).unwrap().notes;
+    assert!(notes.len() == 1 && notes[0].chars().count() <= MAX_NOTE, "{} bytes", notes[0].len());
+    let words = format!(r#"{{"{}":"x"}}"#, "\u{436}".repeat(400_000));
+    scratch.make("long", &[("text/en_us.json", words.as_bytes())]);
+    fs::write(folder.join(MANIFEST), format_2("long")).unwrap();
+    assert!(list(&scratch.mods())[0].problem.as_ref().unwrap().chars().count() <= MAX_NOTE);
+    let from = scratch.0.join("long.zip");
+    fs::write(&from, zip(&[(MANIFEST, &format_2("long-2")), ("text/en_us.json", words.as_bytes())])).unwrap();
+    assert!(add_zip(&from, &scratch.mods()).unwrap_err().chars().count() == MAX_NOTE);
+}
+
+#[test]
 fn damaged_zips_are_refused_without_a_panic() {
     let good = zip(&[("mod.json", &manifest("nice")), ("client/bell.mp3", &[7; 3_000])]);
     assert_eq!(unzip(&good).unwrap().len(), 2);
