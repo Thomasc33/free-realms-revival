@@ -11,21 +11,28 @@ programs in `packs/tools`, never made from the game's own files. How packs work:
 | `plus-town-sanctuary` | 1 | Sanctuary with much finer detail (68 MB; needs more graphics memory) |
 | `plus-ui-postcards` | 1 | Seven new loading pictures in place of the old shop adverts |
 | `plus-outfits-oddjobs` | 2 | Eight outfits, sold for play money by Odette Oddsock |
+| `plus-story-littlest-seed` | 2 | The Littlest Seed: a new story of thirty quests in five chapters, and ten side quests |
+| `plus-foes-big-nap` | 2 | Six grumpy new foes, five quests and a battle: help a giant yeti fall asleep |
+| `plus-home-open-door` | 2 | Twenty-two things for the home, and a clock that ran away in eight parts |
 
 Format 1 packs work with today's launcher: drop the pack's `.zip` on the Mods page, or copy its folder
 into the launcher's `mods` folder, and switch it on. Use one of the three `plus-looks` packs or
 `plus-town-sanctuary` at a time, because they replace the same pictures.
 
-The outfit pack needs a launcher and a server with format 2. Its clothes have the game's own class "All
+Format 2 packs need a launcher and a server with format 2. The outfit pack's clothes have the game's own class "All
 Jobs" (173), so every job can wear them, boys and girls. One exception: the Portable Night Light is held
 in the hand, and the Postman and jobs 48, 49 and 52 have no place for a thing in the hand. While held,
 it takes the place of the weapon. **Never change the class or slot of a released item:** the save still
 loads, but whoever wore the item finds it in the bag and something else on.
 
 The painted pictures are not in this repository; the next part makes them.
+The home pack's own pictures and shapes are small, so they are in Git (`packs/tools/plus_home.py` makes them).
 
 Pictures for other packs: 3505023 glowing jar, 3505024 and 3505025 torn note (left, right),
 3505026 hand-drawn duck.
+
+After a change to a pack with quests, foes or furniture run its check, best with `--client` and a client folder:
+`scripts/story_pack_check.py`, `scripts/foes_pack_check.py`, `scripts/home_pack_check.py`.
 
 ## Painting and zipping them
 

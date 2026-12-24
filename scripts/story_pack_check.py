@@ -55,7 +55,7 @@ EFFORT = {"finish_minigame": 1, "use_item": 1, "defeat": 2, "perform_pet_trick":
 EMOTES = TOOLS.parent / "src" / "restoration" / "piece_093.rs"
 # Where a named place is, as (x, z): +x is north and +z is east, by the client's own directions. A mine and a field are camps or people there.
 MAP = {"Sanctuary": (-1283, 375), "Queensfields": (-1495, 395), "Wildwood": (-2254, 583), "Wugachug": (54, -418), "Seaside": (-520, -1165),
-       "Snowhill": (58, 364), "Blackspore": (-2099, 1071), "old mine": (-2590, 1005)}
+       "Snowhill": (58, 364), "Blackspore": (-2099, 1071), "old mine": (-2590, 1005), "soccer field": (-146, 259)}
 WINDS = ("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west")
 
 
