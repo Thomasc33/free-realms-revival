@@ -8,6 +8,7 @@ mod controller;
 mod counting;
 mod diagnostics;
 mod download;
+mod hosted_reports;
 mod modding;
 mod moving;
 mod own_world;
@@ -697,6 +698,7 @@ pub(crate) struct Launcher {
     download_preview: bool,
     admin_page: bool,
     staff: admin::Panel,
+    hosted_reports: hosted_reports::HostedReports,
     parade: Option<f64>,
     sparkle: Option<(egui::Pos2, f64)>,
     advanced_open: bool,
@@ -824,6 +826,7 @@ impl Launcher {
             download_preview: false,
             admin_page: false,
             staff: admin::Panel::default(),
+            hosted_reports: Default::default(),
             parade: None,
             sparkle: None,
             advanced_open: false,
@@ -2487,6 +2490,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut settings_page = false;
     let mut host_page = false;
     let mut admin_page = false;
+    let mut reports_open = false;
     let mut client = None;
     let mut focus_play = false;
     let mut test_vine_growth = None;
@@ -2562,6 +2566,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             mods_preview = Some(false);
         } else if arg == "--test-mod-offer" {
             mods_preview = Some(true);
+        } else if arg == "--test-player-reports" {
+            host_page = true;
+            reports_open = true;
         } else if arg == "--test-report" {
             report_preview = Some(false);
         } else if arg == "--test-report-text" {
@@ -2673,6 +2680,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             launcher.download_preview = download_preview;
             launcher.host_page = host_page;
             launcher.admin_page = admin_page;
+            launcher.hosted_reports.open = reports_open;
             if let Some(section) = &cheats_preview {
                 launcher.staff = admin::Panel::preview(section);
             }

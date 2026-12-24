@@ -285,6 +285,21 @@ impl LocalSettings {
         cfg!(unix) || root.is_some_and(|root| server_release_at_least(root, (0, 4, 0)))
     }
 
+    /// Whether the installed gateway is `min` or newer.
+    fn server_since(&self, min: (u32, u32, u32)) -> bool {
+        self.bin_dir.parent().and_then(Path::parent).is_some_and(|root| server_release_at_least(root, min))
+    }
+
+    /// What players reported about others, for the host alone. Not in `state`, so no backup and no move to
+    /// the phone copies it.
+    pub fn player_reports(&self) -> PathBuf {
+        self.bin_dir.with_file_name("reports").join("player-reports.jsonl")
+    }
+
+    pub fn takes_reports(&self) -> bool {
+        self.server_since(REPORTS_SINCE)
+    }
+
     /// Required server inputs that do not exist; PLAY refuses while any is missing. The login
     /// key is not one: [`LocalRealm::start`] takes it from the client.
     pub fn missing(&self) -> Vec<PathBuf> {
@@ -420,18 +435,18 @@ pub fn gateway_args(settings: &LocalSettings, client: &Path, plan: &RunPlan) -> 
     }
     // v0.1.37 shipped the admin API. Unknown and older installs must still boot.
     // The gateway binds loopback even when the game itself is hosted publicly.
-    if settings
-        .bin_dir
-        .parent()
-        .and_then(Path::parent)
-        .is_some_and(|root| server_release_at_least(root, (0, 1, 37)))
-    {
+    if settings.server_since((0, 1, 37)) {
         args.extend([
             "--admin-port".into(),
             "0".into(),
             "--security-log".into(),
             path(&plan.log_dir.join("security.jsonl")),
         ]);
+    }
+    // Nobody can report anything in a world played alone, but its server deletes what got too old in the file.
+    let reports = settings.player_reports();
+    if settings.takes_reports() && (settings.host.is_some() || reports.exists()) {
+        args.extend(["--player-reports".into(), path(&reports)]);
     }
     if settings.public.is_some() {
         args.push("--allow-public".into());
@@ -450,6 +465,9 @@ pub fn gateway_args(settings: &LocalSettings, client: &Path, plan: &RunPlan) -> 
     }
     args
 }
+
+/// (R) The first server release that knows `--player-reports`: the next one after 0.5.1.
+const REPORTS_SINCE: (u32, u32, u32) = (0, 5, 2);
 
 /// The first server release that knows format 2 mods. (R) The next one after 0.5.
 pub const NEW_THINGS_SINCE: (u32, u32, u32) = (0, 6, 0);
@@ -1195,6 +1213,33 @@ mod tests {
             assert_eq!(args.iter().any(|a| a == "--security-log"), enabled);
             assert!(!args.iter().any(|a| a == "--admin-bind"));
         }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn only_a_hosted_realm_takes_player_reports_and_an_older_server_is_not_asked_to() {
+        let dir = std::env::temp_dir().join(format!("osfr-reports-args-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let mut s = LocalSettings::packaged(&dir);
+        let marker = dir.join("server/.osfr-release.json");
+        fs::create_dir_all(marker.parent().unwrap()).unwrap();
+        let file = |s: &LocalSettings| {
+            let args = gateway_args(s, &dir, &plan());
+            args.windows(2).find(|pair| pair[0] == "--player-reports").map(|pair| PathBuf::from(&pair[1]))
+        };
+        let nearby = Some("192.168.1.5".parse().unwrap());
+        for (tag, host, passed) in [("v0.5.1", nearby, false), ("v0.5.2", None, false), ("v0.5.2", nearby, true)] {
+            fs::write(&marker, format!(r#"{{"tag":"{tag}"}}"#)).unwrap();
+            s.host = host;
+            assert_eq!(file(&s).is_some(), passed, "{tag} {host:?}");
+        }
+        let kept = file(&s).unwrap();
+        assert!(!kept.starts_with(s.save.parent().unwrap()), "backups and moves copy the world's folder");
+        // Alone again: the server still deletes what got too old.
+        fs::create_dir_all(kept.parent().unwrap()).unwrap();
+        fs::write(&kept, "").unwrap();
+        s.host = None;
+        assert_eq!(file(&s), Some(kept));
         fs::remove_dir_all(dir).unwrap();
     }
 

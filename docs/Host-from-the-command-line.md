@@ -238,7 +238,8 @@ server was restarted since.
   the public list.
 - If somebody asks a child for pictures, an address or a meeting, keep a copy of the report and tell the police.
 
-A server that the launcher hosts takes no reports yet.
+A server that you host with the launcher takes reports too. Read them on its **Host** page: the button there says how many
+there are, also while your realm does not run.
 
 ## Mods
 

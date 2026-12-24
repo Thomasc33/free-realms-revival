@@ -19,6 +19,9 @@ pub mod patch;
 mod pattern;
 pub mod platform;
 pub mod player_count;
+/// The server's own file: what it keeps of a player report, and how to read it.
+#[path = "../../prototype/osfr-tools/src/player_reports/kept.rs"]
+pub mod player_reports;
 pub mod release;
 pub mod reports;
 pub mod rules;

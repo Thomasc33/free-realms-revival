@@ -173,6 +173,9 @@ copies both for your friends. The realm is open: a friend's first login makes th
 three new accounts an hour from one address and 64 in all. To let only certain players in, list their handles,
 one per line, in `server/state/whitelist.txt`. Your own account is the realm's admin.
 
+Players can report another player to you (server v0.5.2 or later). The **Host** tab shows how many reports there are;
+press the button to read them. They are in `server/reports` on this PC only, in no backup, and go after 90 days.
+
 ### Host on the internet (port forwarding or a server host)
 
 Tick **On the internet** under Host for friends and enter your public IP (search "what is my IP"). Then forward

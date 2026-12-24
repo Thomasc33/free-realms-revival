@@ -807,14 +807,7 @@ impl Panel {
                     heading(ui, &what, 16.0);
                     ui.colored_label(SOFT, text(&row["staff"]["name"]));
                     if let Some(time) = row["time"].as_u64() {
-                        let seconds = now.saturating_sub(time);
-                        let ago = match seconds {
-                            0..60 => "just now".into(),
-                            60..3600 => format!("{} min ago", seconds / 60),
-                            3600..86400 => format!("{} h ago", seconds / 3600),
-                            _ => format!("{} days ago", seconds / 86400),
-                        };
-                        ui.colored_label(SOFT, ago);
+                        ui.colored_label(SOFT, ago(now, time));
                     }
                     if let Some(key) = after["undo"].as_str()
                         && allowed(&session.me, permission)
@@ -862,6 +855,16 @@ impl Panel {
                     .map_err(|e| format!("{e} Check History before repeating this action.")));
             }
         });
+    }
+}
+
+pub(super) fn ago(now: u64, time: u64) -> String {
+    let seconds = now.saturating_sub(time);
+    match seconds {
+        0..60 => "just now".into(),
+        60..3600 => format!("{} min ago", seconds / 60),
+        3600..86400 => format!("{} h ago", seconds / 3600),
+        _ => format!("{} days ago", seconds / 86400),
     }
 }
 

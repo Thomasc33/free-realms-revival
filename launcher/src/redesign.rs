@@ -141,6 +141,8 @@ impl Launcher {
             self.characters_window(ctx);
         } else if self.moving.open() {
             self.moving_window(ctx);
+        } else if self.hosted_reports.open {
+            self.reports_window(ctx);
         } else if modal {
             self.update_window(ctx);
         } else {
@@ -2075,6 +2077,7 @@ impl Launcher {
             }
         });
         ui.label(RichText::new("Cheats: coins, items, travel and more.").color(Color32::WHITE));
+        self.reports_button(ui);
         if self.host {
             ui.add_space(4.0);
             panel_title(ui, "Realm options");
