@@ -3867,7 +3867,7 @@
       ],
       "heading": 0.0,
       "max_health": 150,
-      "damage": 8,
+      "damage": 5,
       "boss": false,
       "level": 5,
       "quest_ids": [
@@ -3884,7 +3884,7 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders."
+          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders. (R) Damage 5 instead of 8: all six together stay inside the starter budget (tests/field_enemy_budget.rs)."
         }
       ]
     },
@@ -3902,7 +3902,7 @@
       ],
       "heading": 0.8,
       "max_health": 150,
-      "damage": 8,
+      "damage": 5,
       "boss": false,
       "level": 5,
       "quest_ids": [
@@ -3919,7 +3919,7 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders."
+          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders. (R) Damage 5 instead of 8: all six together stay inside the starter budget (tests/field_enemy_budget.rs)."
         }
       ]
     },
@@ -3937,7 +3937,7 @@
       ],
       "heading": 1.6,
       "max_health": 150,
-      "damage": 8,
+      "damage": 5,
       "boss": false,
       "level": 5,
       "quest_ids": [
@@ -3954,7 +3954,7 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders."
+          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders. (R) Damage 5 instead of 8: all six together stay inside the starter budget (tests/field_enemy_budget.rs)."
         }
       ]
     },
@@ -3972,7 +3972,7 @@
       ],
       "heading": 2.4,
       "max_health": 150,
-      "damage": 8,
+      "damage": 5,
       "boss": false,
       "level": 5,
       "quest_ids": [
@@ -3989,7 +3989,7 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders."
+          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders. (R) Damage 5 instead of 8: all six together stay inside the starter budget (tests/field_enemy_budget.rs)."
         }
       ]
     },
@@ -4007,7 +4007,7 @@
       ],
       "heading": 3.2,
       "max_health": 150,
-      "damage": 8,
+      "damage": 5,
       "boss": false,
       "level": 5,
       "quest_ids": [
@@ -4024,7 +4024,7 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders."
+          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders. (R) Damage 5 instead of 8: all six together stay inside the starter budget (tests/field_enemy_budget.rs)."
         }
       ]
     },
@@ -4042,7 +4042,7 @@
       ],
       "heading": 4.0,
       "max_health": 150,
-      "damage": 8,
+      "damage": 5,
       "boss": false,
       "level": 5,
       "quest_ids": [
@@ -4059,7 +4059,7 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders."
+          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders. (R) Damage 5 instead of 8: all six together stay inside the starter budget (tests/field_enemy_budget.rs)."
         }
       ]
     },
@@ -4392,7 +4392,7 @@
       ],
       "heading": 5.8,
       "max_health": 130,
-      "damage": 7,
+      "damage": 5,
       "boss": false,
       "level": 5,
       "quest_ids": [
@@ -4409,7 +4409,7 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders."
+          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders. (R) Damage 5 instead of 7: all six together stay inside the starter budget (tests/field_enemy_budget.rs)."
         }
       ]
     },
@@ -4427,7 +4427,7 @@
       ],
       "heading": 0.4,
       "max_health": 130,
-      "damage": 7,
+      "damage": 5,
       "boss": false,
       "level": 5,
       "quest_ids": [
@@ -4444,7 +4444,7 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders."
+          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders. (R) Damage 5 instead of 7: all six together stay inside the starter budget (tests/field_enemy_budget.rs)."
         }
       ]
     },
@@ -4532,7 +4532,7 @@
       ],
       "heading": 2.8,
       "max_health": 130,
-      "damage": 7,
+      "damage": 5,
       "boss": false,
       "level": 5,
       "quest_ids": [
@@ -4549,7 +4549,7 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders."
+          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders. (R) Damage 5 instead of 7: all six together stay inside the starter budget (tests/field_enemy_budget.rs)."
         }
       ]
     },
@@ -4567,7 +4567,7 @@
       ],
       "heading": 3.6,
       "max_health": 130,
-      "damage": 7,
+      "damage": 5,
       "boss": false,
       "level": 5,
       "quest_ids": [
@@ -4584,7 +4584,7 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders."
+          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders. (R) Damage 5 instead of 7: all six together stay inside the starter budget (tests/field_enemy_budget.rs)."
         }
       ]
     },
@@ -4672,7 +4672,7 @@
       ],
       "heading": 6.0,
       "max_health": 130,
-      "damage": 7,
+      "damage": 5,
       "boss": false,
       "level": 5,
       "quest_ids": [
@@ -4689,7 +4689,7 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders."
+          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders. (R) Damage 5 instead of 7: all six together stay inside the starter budget (tests/field_enemy_budget.rs)."
         }
       ]
     },
@@ -4707,7 +4707,7 @@
       ],
       "heading": 0.6,
       "max_health": 130,
-      "damage": 7,
+      "damage": 5,
       "boss": false,
       "level": 5,
       "quest_ids": [
@@ -4724,7 +4724,7 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders."
+          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders. (R) Damage 5 instead of 7: all six together stay inside the starter budget (tests/field_enemy_budget.rs)."
         }
       ]
     },
