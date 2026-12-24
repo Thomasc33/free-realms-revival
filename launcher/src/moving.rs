@@ -431,6 +431,8 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
         wanted: bool,
         kept: bool,
         received: bool,
+        /// The phone took the world that is here, and only tells so.
+        history: bool,
         /// From the player's yes until all is noted.
         turn: Option<Making>,
         /// Why a yes could not be followed.
@@ -471,15 +473,20 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
                     }
                 }
             }
+            seen.history = incoming.only_history;
             (seen.wanted, seen.kept) = (yes, yes && incoming.present.is_some() && !incoming.only_history);
             yes
         },
     );
-    let Seen { device, sent, wanted, kept, received, turn: _turn, why } = seen.into_inner();
+    let Seen { device, sent, wanted, kept, received, history, turn: _turn, why } = seen.into_inner();
     let unchanged = format!("Nothing was changed on this {HERE}.");
     let mut again = false;
     let mut lines = Vec::new();
-    if received {
+    let there = format!("Your world is on {device}. You can close this window.");
+    if received && history {
+        changed(own, world, tell);
+        lines.push(there);
+    } else if received {
         // It is here, however the connection ended.
         changed(own, world, tell);
         lines.push(format!("Your {HERE} now has the progress from {device}."));
@@ -495,8 +502,9 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
         lines.extend(own.room_for_earlier().err());
     } else {
         match done {
-            Ok(()) if sent => lines.push(format!("Your world is on {device}. You can close this window.")),
+            // First: a phone that keeps its own world has fetched this one too, as a copy.
             Ok(()) if wanted => lines.extend([format!("The world from {device} could not be used. Your phone says why."), unchanged]),
+            Ok(()) if sent => lines.push(there),
             Ok(()) => lines.extend([format!("{device} is done."), unchanged]),
             Err(Error::Declined) => lines.extend(why.into_iter().chain([unchanged])),
             Err(Error::OfferClosed) => (lines, again) = (vec!["This code has run out.".into()], true),
@@ -748,6 +756,18 @@ mod tests {
         own.prepare().unwrap();
         assert!(has("Ari") && !own.cut_off() && fs::read_dir(&kept).unwrap().count() == 1);
         [here, there].into_iter().for_each(|root| fs::remove_dir_all(root).unwrap());
+    }
+
+    /// Both were played and the phone keeps its own: it fetches the world here first, as a copy. If its own
+    /// cannot come in then, "your world is on the phone" would be wrong.
+    #[cfg(unix)]
+    #[test]
+    fn a_fetched_world_is_no_moved_world() {
+        use own_world::tests::played;
+        let ((here, own), (there, phone)) = (played("fetched", "Kim"), played("fetched-phone", "Ari"));
+        let said = bring(&own, &phone, || std::fs::write(here.join("server/bin/osfr-account"), "#!/bin/sh\nexit 1\n").unwrap());
+        assert!(said[0].contains("could not be used") && said[1].starts_with("Nothing was changed"), "{said:?}");
+        [here, there].into_iter().for_each(|root| std::fs::remove_dir_all(root).unwrap());
     }
 
     #[cfg(unix)]
