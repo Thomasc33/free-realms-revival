@@ -8,6 +8,9 @@
 #[path = "../../../tests/common/round70_content.rs"]
 #[allow(dead_code)] // this test uses the paths, not the fixture builder
 mod round70_content;
+#[path = "../../../tests/support/quest_loadout.rs"]
+#[allow(dead_code)] // this test only equips a weapon
+mod quest_loadout;
 use super::test_support::{self, Scratch};
 use super::*;
 use osfr_tools::{
@@ -19,6 +22,8 @@ const ACTOR: u64 = 131000110001;
 const ACTOR_DEFINITION: i32 = 930108;
 const BRAWLER: i32 = 43;
 const NONCOMBAT: i32 = 45;
+/// In the open-combat region: elsewhere a field enemy only starts its battle.
+const AT: [f32; 3] = [502.4146, 3.399731, 2168.283];
 
 /// 26/10 select with the field attack choice (the shared field's basic attack).
 fn attack(target: u64) -> Vec<u8> {
@@ -44,6 +49,11 @@ impl Fixture {
         // (zones, NPCs, field actors); the runtime pack then wins for the files
         // both carry (startup, world and encounter content).
         let content = test_support::repo_and_runtime_content(&scratch, &round70_content::source());
+        // The runtime pack lacks weapon definitions; without one the field ignores a blow.
+        let release = Path::new(env!("CARGO_MANIFEST_DIR")).join("data/release");
+        for name in ["item-table.json", "item-table-supplement.json"] {
+            fs::copy(release.join(name), content.join(name)).unwrap();
+        }
         // The synthetic population keeps the fight short and the payout fixed.
         fs::write(
             content.join("field_enemies.json"),
@@ -56,7 +66,7 @@ impl Fixture {
                     "name_id": 100,
                     "name": "Synthetic field reward",
                     "texture_alias": "",
-                    "position": [0.0, 0.0, 0.0],
+                    "position": AT,
                     "max_health": 100,
                     "damage": 1,
                     "boss": false,
@@ -98,7 +108,7 @@ impl Fixture {
     fn character(&self) -> CharacterState {
         let mut character = Gateway::reference_state(&self.reference).unwrap();
         character.zone_id = 0;
-        character.position = [1.0, 0.0, 0.0];
+        character.position = [AT[0] + 1.0, AT[1], AT[2]];
         character.rotation = [0.0, 0.0, 1.0];
         character
     }
@@ -111,6 +121,7 @@ impl Fixture {
         let profiles = state.profiles.as_mut().unwrap();
         profiles.unlocked.extend([35, BRAWLER, NONCOMBAT]);
         profiles.active = BRAWLER;
+        quest_loadout::equip_weapon(&mut state, BRAWLER);
         state
     }
 }
