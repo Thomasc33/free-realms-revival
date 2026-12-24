@@ -438,7 +438,8 @@ impl World {
     }
 
     /// Everyone who could do more or less in `theirs` than in the world that is here, also when the
-    /// two are not related. Nobody without a world here.
+    /// two are not related. Without a world here that can be read, everyone else in
+    /// it, and the player if not admin there.
     pub fn access(&self, theirs: &Snapshot) -> Result<Vec<Access>> {
         let _guard = self.guard()?;
         self.access_guarded(theirs)
@@ -454,8 +455,8 @@ impl World {
 
     fn access_guarded(&self, theirs: &Snapshot) -> Result<Vec<Access>> {
         // A broken world here can still be replaced.
-        let Some(mine) = self.revise(0).ok().flatten() else { return Ok(Vec::new()) };
-        Ok(theirs.accounts()?.access_since(Some(&mine.accounts()?)))
+        let mine = self.revise(0).ok().flatten().and_then(|mine| mine.accounts().ok());
+        Ok(theirs.accounts()?.access_since(mine.as_ref()))
     }
 
     /// A newer server may keep things an older one would refuse or drop.

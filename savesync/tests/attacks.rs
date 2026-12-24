@@ -128,6 +128,28 @@ fn the_pc_takes_one_world_and_only_after_its_player_saw_who_comes_with_it() {
     }
 }
 
+/// With no world to compare with, and with one that cannot be read.
+#[test]
+fn a_device_without_a_world_hears_who_comes_with_the_first_one() {
+    let scratch = Scratch::new();
+    let (pc, phone) = pc_and_phone(&scratch);
+    let root = scratch.join("phone");
+    assert_eq!(phone.access(&snapshot(&pc)).unwrap(), [], "nobody but the player");
+    plant(&scratch.join("pc"), AccountRole::Admin);
+    let theirs = snapshot(&pc);
+    let planted = [Access { you: false, characters: vec![], before: None, after: Some("admin".into()), keys: true, sanctions: false }];
+    assert_eq!(phone.access(&theirs).unwrap(), planted);
+    // The same world as an earlier one, with none in its place.
+    phone.import(&theirs, Replace::IfNewer).unwrap();
+    fs::create_dir_all(root.join("state-backups")).unwrap();
+    fs::rename(root.join("state"), root.join("state-backups/1-x")).unwrap();
+    assert_eq!(phone.access_to("1-x").unwrap().unwrap(), planted);
+    fs::create_dir_all(root.join("state")).unwrap();
+    fs::write(root.join("state/identity.accounts.json"), "{").unwrap();
+    assert_eq!(phone.access(&theirs).unwrap(), planted);
+    phone.import(&theirs, Replace::Chosen).unwrap();
+}
+
 /// What the PC's player was asked before saying no.
 #[derive(Default)]
 struct Asked {
