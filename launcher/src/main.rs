@@ -290,6 +290,12 @@ fn character_select_names(client: &Path) {
     }
 }
 
+/// What kept the last start from giving the game the chosen interface size.
+static SIZE_TROUBLE: std::sync::Mutex<Option<&str>> = std::sync::Mutex::new(None);
+fn size_trouble() -> Option<&'static str> {
+    *SIZE_TROUBLE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// Everything a start changes in the client, while no other launcher does. The game's own files as
 /// they were before the last start's mods, first of all: what comes after may add to the same files.
 /// Trouble with a single step never stops play.
@@ -307,7 +313,7 @@ fn prepare_client(
     if let Some(content) = content {
         client_text(client, content);
     }
-    osfr_launcher::client_fixes::apply(client, fixes);
+    *SIZE_TROUBLE.lock().unwrap_or_else(|e| e.into_inner()) = osfr_launcher::client_fixes::apply(client, fixes);
     extra_files(client);
     looks.dress(client, &turn);
     Ok(())
@@ -1145,6 +1151,13 @@ impl Launcher {
     }
 
     /// The window size the game gets. In Wine it must fit the screen (`LaunchSettings::within`);
+    /// The game has started, but not with the interface size the player chose.
+    fn tell_size_trouble(&mut self) {
+        if let Some(trouble) = size_trouble() {
+            self.message = format!("The game started. {trouble}");
+        }
+    }
+
     /// Windows itself opens any size as asked.
     fn fitted(&self, settings: LaunchSettings) -> LaunchSettings {
         match self.room {
@@ -1922,6 +1935,10 @@ impl Launcher {
         ui.horizontal(|ui| {
             title(ui, "Interface size");
             ui.small(if self.original_files {
+            if let Some(trouble) = size_trouble() {
+                ui.small(trouble);
+                return;
+            }
                 "The original game files are on, so it stays original."
             } else if self.interface_size == InterfaceSize::AUTOMATIC {
                 "Buttons and text keep their size in large game windows."
@@ -2389,6 +2406,7 @@ impl eframe::App for Launcher {
                     self.pending = None;
                     match result {
                         Ok(child) => {
+                            self.tell_size_trouble();
                             self.child = Some(child);
                             self.note_played();
                             self.count_start();
@@ -2413,6 +2431,7 @@ impl eframe::App for Launcher {
         }
         if self.stopping.as_ref().is_some_and(std::thread::JoinHandle::is_finished) {
             self.stopping = None;
+                            self.tell_size_trouble();
         }
         if let Some((child, _)) = self.child.as_mut() {
             match child.try_wait() {

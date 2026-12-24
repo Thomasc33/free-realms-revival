@@ -202,7 +202,7 @@ gives them the share of the picture they have at 1080 lines, or Windows' own sca
 them so large that the shop no longer fits. The fixed steps work in any window with room. The text is drawn at the new
 size, not enlarged, and the world keeps the full resolution. It changes `FreeRealms.exe`, only when that is the known
 original, and keeps the original beside it; *Original* puts it back (`src/interface_size.rs`,
-`../tools/client-fixes/interface_scale.c`).
+`../tools/client-fixes/interface_scale.c`). If it cannot be changed, the game starts all the same and the launcher says why.
 
 ### What the release contains
 

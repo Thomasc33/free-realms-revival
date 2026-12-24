@@ -75,11 +75,14 @@ impl Choice {
 }
 
 /// Apply the fixes to `client`, or with `original` put the game's own files back. Never stops a
-/// launch: a file that is not a known one stays as it is, with a line in the log.
-pub fn apply(client: &Path, choice: Choice) {
+/// launch: a file that is not a known one stays as it is, with a line in the log. If that is the
+/// program, whose size the player chooses, the answer is what to tell them.
+pub fn apply(client: &Path, choice: Choice) -> Option<&'static str> {
     let original = choice.original;
     let interface = if original { InterfaceSize::ORIGINAL } else { choice.interface };
     let done = if original { "restored" } else { "fixed" };
+    let size = interface_size::apply(client, interface);
+    let trouble = size.as_ref().err().map(|error| size_trouble(error));
     for (what, result) in [
         (
             "interface scripts",
@@ -91,13 +94,26 @@ pub fn apply(client: &Path, choice: Choice) {
         ),
         ("shop text", shop_text(client, original)),
         ("shop prices", shop_prices(client, original)),
-        ("interface size", interface_size::apply(client, interface)),
+        ("interface size", size),
     ] {
         match result {
             Ok(true) => log::info!("client fixes: {what} {done}"),
             Ok(false) => (),
             Err(error) => log::warn!("client fixes: {what} left alone: {error}"),
         }
+    }
+    trouble
+}
+
+const UNKNOWN: &str = "this is not a version the fixes know";
+const NO_BACKUP: &str = "the backup of the original is missing or damaged; repair the client";
+
+/// Why the interface has not the size the player chose, for them to read.
+fn size_trouble(error: &str) -> &'static str {
+    match error {
+        UNKNOWN => "The interface size stays as it is, because this FreeRealms.exe is not the one the launcher knows.",
+        NO_BACKUP => "The interface size stays as it is, because the launcher's copy of the original FreeRealms.exe is missing or damaged.",
+        _ => "The interface size stays as it is, because FreeRealms.exe could not be changed; is another game still running?",
     }
 }
 
@@ -127,7 +143,7 @@ pub(crate) fn whole_file(client: &Path, file: &Fix, original: bool) -> Result<bo
     let stock = if hash == file.original {
         current
     } else if hash == file.fixed || file.previous.contains(&hash.as_str()) {
-        let missing = "the backup of the original is missing or damaged; repair the client";
+        let missing = NO_BACKUP;
         let backup = safe_target(&root, &kept)?;
         let stock = bounded_read(&backup, LOCALE_LIMIT).map_err(|_| missing)?;
         if patch::sha256(&stock)? != file.original {
@@ -135,7 +151,7 @@ pub(crate) fn whole_file(client: &Path, file: &Fix, original: bool) -> Result<bo
         }
         stock
     } else {
-        return Err("this is not a version the fixes know".into());
+        return Err(UNKNOWN.into());
     };
     if original {
         write(&root, file.path, &stock)?;
@@ -304,13 +320,33 @@ fn text_colour(tag: &[u8]) -> Option<Option<usize>> {
     Some((first & 4 != 0).then_some(at))
 }
 
+/// What an interrupted run left beside `target`. One that is still being written is younger.
+fn clear_interrupted(target: &Path) {
+    let (Some(folder), Some(name)) = (target.parent(), target.file_name().and_then(|name| name.to_str())) else {
+        return;
+    };
+    let old = |entry: &fs::DirEntry| {
+        let age = entry.metadata().and_then(|file| file.modified()).ok().and_then(|at| at.elapsed().ok());
+        age.is_some_and(|age| age.as_secs() > 600)
+    };
+    for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+        let ours = entry.file_name().to_str().and_then(|file| file.strip_prefix(name)?.strip_suffix(".revival-tmp"))
+            .is_some_and(|number| number.is_empty() || number.strip_prefix('.').is_some_and(|number| number.bytes().all(|byte| byte.is_ascii_digit())));
+        if ours && old(&entry) {
+            let _ = fs::remove_file(entry.path());
+        }
+    }
+}
+
 /// Whole file or nothing: written beside the target, then renamed over it.
 pub(crate) fn write(root: &Path, relative: &str, bytes: &[u8]) -> Result<()> {
     let target = safe_target(root, relative)?;
-    let staged = root.join(format!("{relative}.revival-tmp"));
+    // Two launchers may write at the same moment, each into a file of its own.
+    let staged = root.join(format!("{relative}.{}.revival-tmp", std::process::id()));
     if fs::symlink_metadata(&staged).is_ok() {
-        fs::remove_file(&staged).map_err(io_error)?; // left by an interrupted run
+        fs::remove_file(&staged).map_err(io_error)?; // left by an interrupted run with this number
     }
+    clear_interrupted(&target);
     let result =
         write_new(&staged, bytes).and_then(|()| fs::rename(&staged, target).map_err(io_error));
     if result.is_err() {
@@ -915,10 +951,16 @@ mod tests {
                 .contains("hard-linked")
         );
         let root = folder.0.canonicalize().unwrap();
-        folder.write("UI/new.revival-tmp", b"half");
+        // Of an older launcher, of an interrupted one, and of one that is writing at this moment.
+        let left = ["UI/new.revival-tmp", "UI/new.7.revival-tmp", "UI/new.8.revival-tmp"];
+        for (name, minutes) in left.into_iter().zip([60, 60, 0]) {
+            folder.write(name, b"half");
+            let at = std::time::SystemTime::now() - std::time::Duration::from_secs(minutes * 60);
+            fs::File::options().write(true).open(folder.0.join(name)).unwrap().set_modified(at).unwrap();
+        }
         write(&root, "UI/new", b"whole").unwrap();
         assert_eq!(folder.read("UI/new"), b"whole");
-        assert!(!folder.0.join("UI/new.revival-tmp").exists());
+        assert_eq!(left.map(|name| folder.0.join(name).exists()), [false, false, true]);
     }
 
     /// The installed game's files, copied at test time. Skipped on a PC without the game.
