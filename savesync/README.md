@@ -77,6 +77,7 @@ Moving a *hosted* server is another job, with `freerealms-server backup` and `re
 | a world | none, or an ancestor of it | send |
 | an ancestor | newer | receive; the old one goes to `state-backups/` |
 | the same revision | the same | nothing to do |
+| a world that cannot be read | any | `Plan::Choose` without `mine`: the player may take the other one, and this one goes to `state-backups/`. With nothing there, the error |
 | both have something the other lacks, or unrelated worlds | | `Plan::Choose`: nothing happens without a choice |
 
 Worlds are never merged. `carry_out` works the plan out again and stops with `Changed` if anything moved since the

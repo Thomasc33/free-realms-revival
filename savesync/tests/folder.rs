@@ -159,6 +159,38 @@ fn two_unrelated_worlds_are_a_choice_too_and_a_stale_answer_does_nothing() {
     assert_eq!(files(&scratch).len(), 1);
 }
 
+/// Otherwise a player whose world does not start either could never bring the other one.
+#[test]
+fn a_world_that_cannot_be_read_gives_way_by_choice_and_is_kept() {
+    let scratch = Scratch::new();
+    let (pc, phone) = pc_and_phone(&scratch);
+    let state = scratch.join("phone/state");
+    let mut there = cloud(&scratch);
+    sync(&pc, &mut there);
+    for (at, broken) in ["identity.accounts.json", "characters/trade-1-1-2.trade-journal"].into_iter().enumerate() {
+        sync(&phone, &mut there);
+        play(&scratch.join("phone"), 5);
+        let played = coins(&scratch.join("phone"));
+        fs::write(state.join(broken), "{").unwrap();
+        // With nothing to bring, the player hears what is wrong.
+        let none = scratch.join(&format!("none-{at}"));
+        fs::create_dir_all(&none).unwrap();
+        assert!(plan(&phone, &mut CloudFolder::new(Local(none), CODE).unwrap()).is_err());
+        let seen = plan(&phone, &mut there).unwrap();
+        let Plan::Choose { mine: None, theirs } = &seen else { panic!("{seen:?}") };
+        assert!(matches!(carry_out(&phone, &mut there, &seen, None), Err(Error::NeedsChoice)));
+        assert!(matches!(carry_out(&phone, &mut there, &seen, Some(Choice::Mine)), Err(Error::NoWorld)));
+        assert!(phone.backups().unwrap().len() == at && fs::read(state.join(broken)).unwrap() == b"{");
+        let done = carry_out(&phone, &mut there, &seen, Some(Choice::Theirs(theirs[0].revision))).unwrap();
+        let Done::Received { imported, untold: None } = done else { panic!("{done:?}") };
+        assert_eq!(coins(&scratch.join("phone")), coins(&scratch.join("pc")));
+        let kept = imported.backup.unwrap();
+        assert_eq!(fs::read(kept.join(broken)).unwrap(), b"{");
+        assert!(at == 0 || coins_in(&kept) == played);
+        assert_eq!(plan(&phone, &mut there).unwrap(), Plan::UpToDate);
+    }
+}
+
 #[test]
 fn a_new_phone_may_find_two_worlds() {
     let scratch = Scratch::new();

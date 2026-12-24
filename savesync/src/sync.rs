@@ -19,7 +19,9 @@ pub enum Plan {
     Send(Header),
     /// The other side is ahead. `mine` is what it continues, if anything.
     Receive { mine: Option<Header>, theirs: Header },
-    /// Each has progress the others lack: show all, let the player choose.
+    /// Each has progress the others lack: show all, let the player choose. Without `mine` there are
+    /// several there, or the world here cannot be read, and [`World::snapshot`] says why. That one goes
+    /// to the backups if the player takes another.
     Choose { mine: Option<Header>, theirs: Vec<Header> },
 }
 
@@ -39,8 +41,21 @@ pub enum Done {
 }
 
 pub fn plan(world: &World, there: &mut dyn Transport) -> Result<Plan> {
-    let mine = world.snapshot()?.map(|mine| mine.header);
+    let (mine, broken) = match world.snapshot() {
+        Ok(mine) => (mine.map(|mine| mine.header), None),
+        Err(error) if unreadable(&error) => (None, Some(error)),
+        Err(error) => return Err(error),
+    };
     let theirs = there.heads()?;
+    if let Some(error) = broken {
+        if theirs.is_empty() {
+            return Err(error);
+        }
+        for theirs in &theirs {
+            world.accepts(theirs)?;
+        }
+        return Ok(Plan::Choose { mine: None, theirs });
+    }
     let same = |theirs: &Header| mine.as_ref().is_some_and(|mine| mine.revision == theirs.revision);
     let up_to_date = theirs.iter().any(same);
     let mut news: Vec<Header> =
@@ -58,6 +73,13 @@ pub fn plan(world: &World, there: &mut dyn Transport) -> Result<Plan> {
         (Some(mine), true) => Plan::Send(mine),
         (mine, false) => Plan::Choose { mine, theirs: news },
     })
+}
+
+/// The world itself is the trouble. Not a running game, a hosted server or a failing disk: those pass,
+/// and the world is as good as before.
+fn unreadable(error: &Error) -> bool {
+    use Error::*;
+    matches!(error, Unfinished | Damaged(_) | NoLocalPlayer | UnknownFile(_) | NewerFormat(_))
 }
 
 /// Do what `seen` says. It is worked out again first: if anything moved since the player looked,
