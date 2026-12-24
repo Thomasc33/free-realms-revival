@@ -60,12 +60,12 @@
   ],
   "coverage": {
     "dungeon_files": 75,
-    "dungeon_name_occurrences": 367,
-    "unique_dungeon_names": 250,
-    "resolved_dungeon_occurrences": 130,
-    "unresolved_dungeon_occurrences": 237,
-    "resolved_unique_dungeon_names": 82,
-    "unresolved_unique_dungeon_names": 169,
+    "dungeon_name_occurrences": 382,
+    "unique_dungeon_names": 266,
+    "resolved_dungeon_occurrences": 136,
+    "unresolved_dungeon_occurrences": 246,
+    "resolved_unique_dungeon_names": 89,
+    "unresolved_unique_dungeon_names": 178,
     "existing_definitions_preserved": 5,
     "new_definitions_added": 50,
     "new_model_id_to_adr_pairs_checked": 50,
@@ -13553,6 +13553,76 @@
       ]
     },
     {
+      "dungeon_file": "sweetwater_climb.json",
+      "source_field": "enemies",
+      "row_index": 3,
+      "name": "Aggressive Snow Bear",
+      "definition_id": null,
+      "reason": "Fight-local definition, not a mapped Legacy NPC catalogue entry.",
+      "source": [
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Client Models.txt 91; appearance matched to Aggressive Snow Bear. Local combat kind 1402904, not a Legacy NPC catalogue ID."
+        }
+      ]
+    },
+    {
+      "dungeon_file": "sweetwater_climb.json",
+      "source_field": "enemies",
+      "row_index": 4,
+      "name": "Rebel Bixie Warrior",
+      "definition_id": null,
+      "reason": "Fight-local definition, not a mapped Legacy NPC catalogue entry.",
+      "source": [
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Client Models.txt 220; appearance matched to Rebel Bixie Warrior. Local combat kind 1402901, not a Legacy NPC catalogue ID."
+        }
+      ]
+    },
+    {
+      "dungeon_file": "sweetwater_climb.json",
+      "source_field": "enemies",
+      "row_index": 5,
+      "name": "Rebel Bixie Mage",
+      "definition_id": null,
+      "reason": "Fight-local definition, not a mapped Legacy NPC catalogue entry.",
+      "source": [
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Client Models.txt 211; appearance matched to Rebel Bixie Mage. Local combat kind 1402902, not a Legacy NPC catalogue ID."
+        }
+      ]
+    },
+    {
+      "dungeon_file": "sweetwater_climb.json",
+      "source_field": "enemies",
+      "row_index": 6,
+      "name": "Rebel Bixie Hive",
+      "definition_id": null,
+      "reason": "Fight-local definition, not a mapped Legacy NPC catalogue entry.",
+      "source": [
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Client Models.txt 1906; appearance matched to Rebel Bixie Hive. Local combat kind 1402906, not a Legacy NPC catalogue ID."
+        }
+      ]
+    },
+    {
+      "dungeon_file": "sweetwater_climb.json",
+      "source_field": "enemies",
+      "row_index": 7,
+      "name": "Rebel Bixie Drone",
+      "definition_id": null,
+      "reason": "Fight-local definition, not a mapped Legacy NPC catalogue entry.",
+      "source": [
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Client Models.txt 220; appearance matched to Rebel Bixie Drone. Local combat kind 1402907, not a Legacy NPC catalogue ID."
+        }
+      ]
+    },
+    {
       "dungeon_file": "tanglewood_fort.json",
       "source_field": "enemies",
       "row_index": 0,
@@ -14343,6 +14413,94 @@
         {
           "kind": "wiki",
           "evidence": "notes/Build Guides/Content/Dungeons/Treeleaf's Retreat.md > Enemies and boss > Boss; cited [client] [wiki]"
+        }
+      ]
+    },
+    {
+      "dungeon_file": "treeleaf_s_retreat.json",
+      "source_field": "enemies",
+      "row_index": 2,
+      "name": "Arboreant",
+      "definition_id": null,
+      "reason": "Fight-local definition; no matching Legacy NPC row.",
+      "source": [
+        {
+          "kind": "video",
+          "evidence": "fU5DUPYeUGk 74\u201386, 124\u2013132, 182\u2013188, 198\u2013210, 242\u2013250, 276\u2013286, 404\u2013416 s."
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 72158 Arboreant; Models.txt 70."
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Horned staff bearers with prominent nameplates. They spawn the bonus targets; defeating the summoners is not the objective."
+        }
+      ]
+    },
+    {
+      "dungeon_file": "treeleaf_s_retreat.json",
+      "source_field": "enemies",
+      "row_index": 4,
+      "name": "Spiked Plant",
+      "definition_id": null,
+      "reason": "Fight-local definition; no matching Legacy NPC row.",
+      "source": [
+        {
+          "kind": "video",
+          "evidence": "fU5DUPYeUGk 54\u201356, 74, 198\u2013202 and 346\u2013350 s."
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 4568 Spiked Plant; Models.txt 88."
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Purple flowers fire green projectiles from a distance."
+        }
+      ]
+    },
+    {
+      "dungeon_file": "treeleaf_s_retreat.json",
+      "source_field": "enemies",
+      "row_index": 5,
+      "name": "Vineclaw",
+      "definition_id": null,
+      "reason": "Fight-local definition; no matching Legacy NPC row.",
+      "source": [
+        {
+          "kind": "video",
+          "evidence": "fU5DUPYeUGk 232\u2013240, 266, 316\u2013320, 348\u2013352, 384\u2013392 s."
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 101837 Vineclaw; Models.txt 142."
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Large orange and blue frill, with a visible name and health bar."
+        }
+      ]
+    },
+    {
+      "dungeon_file": "treeleaf_s_retreat.json",
+      "source_field": "enemies",
+      "row_index": 6,
+      "name": "Vine Golem Wolf",
+      "definition_id": null,
+      "reason": "Fight-local definition; no matching Legacy NPC row.",
+      "source": [
+        {
+          "kind": "video",
+          "evidence": "fU5DUPYeUGk 232\u2013238, 254\u2013256, 292\u2013294, 324 and 384 s."
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 5539 Vine Golem Wolf; Models.txt 142."
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Smaller frilled wolves accompany Vineclaw and mix with both kinds of flowers."
         }
       ]
     },
