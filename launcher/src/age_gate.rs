@@ -94,7 +94,7 @@ impl Launcher {
             Step::Question(_) => {
                 let ready = age::birth_year(month, &year, today).is_some();
                 let buttons = [(NEXT, 150.0, ready), (LATER, 150.0, true)];
-                self.dialog(ctx, "rd-age", Vec2::new(600.0, 430.0), age::QUESTION_TITLE, &buttons, |ui| {
+                self.dialog(ctx, "rd-age", Vec2::new(600.0, 480.0), age::QUESTION_TITLE, &buttons, |ui| {
                     white(ui, age::QUESTION);
                     for row in 0..3 {
                         ui.horizontal(|ui| {
