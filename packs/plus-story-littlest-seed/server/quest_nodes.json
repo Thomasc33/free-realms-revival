@@ -1,0 +1,1528 @@
+{
+ "node_types": [
+  {
+   "key": "plus-story-green-crumb",
+   "name": "Green Crumb",
+   "name_id": 7320100,
+   "model_id": 3562,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7320100,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-morning-dew",
+   "name": "Morning Dew",
+   "name_id": 7320101,
+   "model_id": 541,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7320101,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-empty-jar",
+   "name": "Empty Jar",
+   "name_id": 7320102,
+   "model_id": 3832,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7320102,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-stray-letter",
+   "name": "Stray Letter",
+   "name_id": 7320103,
+   "model_id": 584,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7320103,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-lost-verse",
+   "name": "Lost Verse",
+   "name_id": 7320104,
+   "model_id": 585,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7320104,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-polite-letter",
+   "name": "Polite Letter",
+   "name_id": 7320105,
+   "model_id": 584,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7320105,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-fallen-label",
+   "name": "Fallen Label",
+   "name_id": 7320106,
+   "model_id": 585,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7320106,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-dust-bunny",
+   "name": "Dust Bunny",
+   "name_id": 7320107,
+   "model_id": 403,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7320107,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-lamp-part",
+   "name": "Lamp Part",
+   "name_id": 7320108,
+   "model_id": 3102,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7320108,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-oldest-drawer",
+   "name": "Oldest Drawer",
+   "name_id": 7320109,
+   "model_id": 101,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7320109,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-cake-ingredient",
+   "name": "Cake Ingredient",
+   "name_id": 7320110,
+   "model_id": 1573,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7320110,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-lost-hat",
+   "name": "Hat Box",
+   "name_id": 7320111,
+   "model_id": 17,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7320111,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-shy-jar",
+   "name": "Shy Jar",
+   "name_id": 7320112,
+   "model_id": 3832,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7320112,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  }
+ ],
+ "pools": [
+  {
+   "key": "plus-story-green-crumb",
+   "node_type": "plus-story-green-crumb",
+   "zone_definition_id": 1,
+   "max_active_nodes": 4,
+   "respawn_seconds": 30,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-morning-dew",
+   "node_type": "plus-story-morning-dew",
+   "zone_definition_id": 1,
+   "max_active_nodes": 5,
+   "respawn_seconds": 30,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-empty-jar",
+   "node_type": "plus-story-empty-jar",
+   "zone_definition_id": 1,
+   "max_active_nodes": 7,
+   "respawn_seconds": 30,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-stray-letter",
+   "node_type": "plus-story-stray-letter",
+   "zone_definition_id": 1,
+   "max_active_nodes": 4,
+   "respawn_seconds": 30,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-lost-verse",
+   "node_type": "plus-story-lost-verse",
+   "zone_definition_id": 1,
+   "max_active_nodes": 6,
+   "respawn_seconds": 30,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-polite-letter",
+   "node_type": "plus-story-polite-letter",
+   "zone_definition_id": 1,
+   "max_active_nodes": 6,
+   "respawn_seconds": 30,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-fallen-label",
+   "node_type": "plus-story-fallen-label",
+   "zone_definition_id": 1,
+   "max_active_nodes": 8,
+   "respawn_seconds": 30,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-dust-bunny",
+   "node_type": "plus-story-dust-bunny",
+   "zone_definition_id": 1,
+   "max_active_nodes": 9,
+   "respawn_seconds": 30,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-lamp-part",
+   "node_type": "plus-story-lamp-part",
+   "zone_definition_id": 1,
+   "max_active_nodes": 4,
+   "respawn_seconds": 30,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-oldest-drawer",
+   "node_type": "plus-story-oldest-drawer",
+   "zone_definition_id": 1,
+   "max_active_nodes": 1,
+   "respawn_seconds": 30,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-cake-ingredient",
+   "node_type": "plus-story-cake-ingredient",
+   "zone_definition_id": 1,
+   "max_active_nodes": 6,
+   "respawn_seconds": 30,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-lost-hat",
+   "node_type": "plus-story-lost-hat",
+   "zone_definition_id": 1,
+   "max_active_nodes": 4,
+   "respawn_seconds": 30,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-shy-jar",
+   "node_type": "plus-story-shy-jar",
+   "zone_definition_id": 1,
+   "max_active_nodes": 7,
+   "respawn_seconds": 30,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  }
+ ],
+ "spawns": [
+  {
+   "id": 3512000,
+   "pool_key": "plus-story-green-crumb",
+   "zone_definition_id": 1,
+   "position": [
+    -1287.9,
+    -14.4,
+    353.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512001,
+   "pool_key": "plus-story-green-crumb",
+   "zone_definition_id": 1,
+   "position": [
+    -1291.0,
+    -15.0,
+    333.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512002,
+   "pool_key": "plus-story-green-crumb",
+   "zone_definition_id": 1,
+   "position": [
+    -1270.0,
+    -14.4,
+    319.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512003,
+   "pool_key": "plus-story-green-crumb",
+   "zone_definition_id": 1,
+   "position": [
+    -1258.4,
+    -14.38,
+    390.3
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512004,
+   "pool_key": "plus-story-morning-dew",
+   "zone_definition_id": 1,
+   "position": [
+    -1501.4,
+    -34.76,
+    380.6
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512005,
+   "pool_key": "plus-story-morning-dew",
+   "zone_definition_id": 1,
+   "position": [
+    -1493.9,
+    -35.1,
+    398.2
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512006,
+   "pool_key": "plus-story-morning-dew",
+   "zone_definition_id": 1,
+   "position": [
+    -1490.2,
+    -35.1,
+    404.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512007,
+   "pool_key": "plus-story-morning-dew",
+   "zone_definition_id": 1,
+   "position": [
+    -1485.0,
+    -35.1,
+    413.2
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512008,
+   "pool_key": "plus-story-morning-dew",
+   "zone_definition_id": 1,
+   "position": [
+    -1502.4,
+    -34.5,
+    374.9
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512009,
+   "pool_key": "plus-story-empty-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1291.0,
+    -15.0,
+    333.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512010,
+   "pool_key": "plus-story-empty-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1295.0,
+    -14.41,
+    297.4
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512011,
+   "pool_key": "plus-story-empty-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1270.0,
+    -14.4,
+    319.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512012,
+   "pool_key": "plus-story-empty-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1263.0,
+    -14.38,
+    416.5
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512013,
+   "pool_key": "plus-story-empty-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1258.4,
+    -14.38,
+    390.3
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512014,
+   "pool_key": "plus-story-empty-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1275.4,
+    -14.8,
+    306.4
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512015,
+   "pool_key": "plus-story-empty-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1287.9,
+    -14.4,
+    353.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512016,
+   "pool_key": "plus-story-stray-letter",
+   "zone_definition_id": 1,
+   "position": [
+    -1407.5,
+    -27.84,
+    358.5
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand round the Warpstone of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512017,
+   "pool_key": "plus-story-stray-letter",
+   "zone_definition_id": 1,
+   "position": [
+    -1411.2,
+    -28.61,
+    361.3
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand round the Warpstone of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512018,
+   "pool_key": "plus-story-stray-letter",
+   "zone_definition_id": 1,
+   "position": [
+    -1417.7,
+    -29.23,
+    360.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand round the Warpstone of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512019,
+   "pool_key": "plus-story-stray-letter",
+   "zone_definition_id": 1,
+   "position": [
+    -1422.6,
+    -28.16,
+    350.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand round the Warpstone of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512020,
+   "pool_key": "plus-story-lost-verse",
+   "zone_definition_id": 1,
+   "position": [
+    43.8,
+    24.7,
+    -428.4
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Wugachug; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512021,
+   "pool_key": "plus-story-lost-verse",
+   "zone_definition_id": 1,
+   "position": [
+    58.6,
+    24.7,
+    -430.6
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Wugachug; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512022,
+   "pool_key": "plus-story-lost-verse",
+   "zone_definition_id": 1,
+   "position": [
+    48.0,
+    24.7,
+    -412.6
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Wugachug; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512023,
+   "pool_key": "plus-story-lost-verse",
+   "zone_definition_id": 1,
+   "position": [
+    62.9,
+    24.8,
+    -429.4
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Wugachug; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512024,
+   "pool_key": "plus-story-lost-verse",
+   "zone_definition_id": 1,
+   "position": [
+    71.8,
+    24.7,
+    -397.8
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Wugachug; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512025,
+   "pool_key": "plus-story-lost-verse",
+   "zone_definition_id": 1,
+   "position": [
+    32.4,
+    24.7,
+    -416.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Wugachug; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512026,
+   "pool_key": "plus-story-polite-letter",
+   "zone_definition_id": 1,
+   "position": [
+    -394.2,
+    -18.37,
+    -1207.7
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Seaside; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512027,
+   "pool_key": "plus-story-polite-letter",
+   "zone_definition_id": 1,
+   "position": [
+    -399.1,
+    -17.27,
+    -1203.4
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Seaside; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512028,
+   "pool_key": "plus-story-polite-letter",
+   "zone_definition_id": 1,
+   "position": [
+    -431.6,
+    -19.88,
+    -1227.8
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Seaside; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512029,
+   "pool_key": "plus-story-polite-letter",
+   "zone_definition_id": 1,
+   "position": [
+    -410.8,
+    -19.03,
+    -1225.4
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Seaside; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512030,
+   "pool_key": "plus-story-polite-letter",
+   "zone_definition_id": 1,
+   "position": [
+    -446.5,
+    -21.89,
+    -1240.6
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Seaside; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512031,
+   "pool_key": "plus-story-polite-letter",
+   "zone_definition_id": 1,
+   "position": [
+    -398.0,
+    -18.9,
+    -1217.4
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Seaside; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512032,
+   "pool_key": "plus-story-fallen-label",
+   "zone_definition_id": 1,
+   "position": [
+    -1064.5,
+    -32.5,
+    305.5
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512033,
+   "pool_key": "plus-story-fallen-label",
+   "zone_definition_id": 1,
+   "position": [
+    -1026.8,
+    -29.2,
+    304.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512034,
+   "pool_key": "plus-story-fallen-label",
+   "zone_definition_id": 1,
+   "position": [
+    -991.8,
+    -40.2,
+    316.4
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512035,
+   "pool_key": "plus-story-fallen-label",
+   "zone_definition_id": 1,
+   "position": [
+    -1023.5,
+    -44.4,
+    313.5
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512036,
+   "pool_key": "plus-story-fallen-label",
+   "zone_definition_id": 1,
+   "position": [
+    -998.0,
+    -52.46,
+    295.4
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512037,
+   "pool_key": "plus-story-fallen-label",
+   "zone_definition_id": 1,
+   "position": [
+    -930.3,
+    -49.9,
+    356.2
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512038,
+   "pool_key": "plus-story-fallen-label",
+   "zone_definition_id": 1,
+   "position": [
+    -894.4,
+    -48.04,
+    284.8
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512039,
+   "pool_key": "plus-story-fallen-label",
+   "zone_definition_id": 1,
+   "position": [
+    -912.4,
+    -51.39,
+    378.2
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512040,
+   "pool_key": "plus-story-dust-bunny",
+   "zone_definition_id": 1,
+   "position": [
+    -1062.9,
+    -32.51,
+    305.7
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512041,
+   "pool_key": "plus-story-dust-bunny",
+   "zone_definition_id": 1,
+   "position": [
+    -1025.2,
+    -29.2,
+    305.2
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512042,
+   "pool_key": "plus-story-dust-bunny",
+   "zone_definition_id": 1,
+   "position": [
+    -993.2,
+    -40.2,
+    317.6
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512043,
+   "pool_key": "plus-story-dust-bunny",
+   "zone_definition_id": 1,
+   "position": [
+    -1021.9,
+    -44.46,
+    313.7
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512044,
+   "pool_key": "plus-story-dust-bunny",
+   "zone_definition_id": 1,
+   "position": [
+    -996.9,
+    -52.38,
+    296.6
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512045,
+   "pool_key": "plus-story-dust-bunny",
+   "zone_definition_id": 1,
+   "position": [
+    -928.7,
+    -49.78,
+    357.4
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512046,
+   "pool_key": "plus-story-dust-bunny",
+   "zone_definition_id": 1,
+   "position": [
+    -892.8,
+    -47.75,
+    286.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512047,
+   "pool_key": "plus-story-dust-bunny",
+   "zone_definition_id": 1,
+   "position": [
+    -910.3,
+    -51.86,
+    379.9
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512048,
+   "pool_key": "plus-story-dust-bunny",
+   "zone_definition_id": 1,
+   "position": [
+    -1055.9,
+    -32.66,
+    307.2
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512049,
+   "pool_key": "plus-story-lamp-part",
+   "zone_definition_id": 1,
+   "position": [
+    -1290.0,
+    -15.0,
+    298.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512050,
+   "pool_key": "plus-story-lamp-part",
+   "zone_definition_id": 1,
+   "position": [
+    -1286.0,
+    -15.0,
+    283.4
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512051,
+   "pool_key": "plus-story-lamp-part",
+   "zone_definition_id": 1,
+   "position": [
+    -1261.4,
+    -15.0,
+    387.6
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512052,
+   "pool_key": "plus-story-lamp-part",
+   "zone_definition_id": 1,
+   "position": [
+    -1264.4,
+    -14.38,
+    420.5
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512053,
+   "pool_key": "plus-story-oldest-drawer",
+   "zone_definition_id": 1,
+   "position": [
+    -1284.0,
+    -14.38,
+    373.5
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside Tuppence; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512054,
+   "pool_key": "plus-story-cake-ingredient",
+   "zone_definition_id": 1,
+   "position": [
+    -1498.6,
+    -34.9,
+    383.4
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512055,
+   "pool_key": "plus-story-cake-ingredient",
+   "zone_definition_id": 1,
+   "position": [
+    -1492.0,
+    -35.1,
+    402.1
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512056,
+   "pool_key": "plus-story-cake-ingredient",
+   "zone_definition_id": 1,
+   "position": [
+    -1486.4,
+    -35.2,
+    409.8
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512057,
+   "pool_key": "plus-story-cake-ingredient",
+   "zone_definition_id": 1,
+   "position": [
+    -1504.4,
+    -34.61,
+    380.2
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512058,
+   "pool_key": "plus-story-cake-ingredient",
+   "zone_definition_id": 1,
+   "position": [
+    -1489.2,
+    -35.0,
+    416.9
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512059,
+   "pool_key": "plus-story-cake-ingredient",
+   "zone_definition_id": 1,
+   "position": [
+    -1491.0,
+    -35.1,
+    394.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512060,
+   "pool_key": "plus-story-lost-hat",
+   "zone_definition_id": 1,
+   "position": [
+    -2078.0,
+    -32.54,
+    1134.6
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in Blackspore; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512061,
+   "pool_key": "plus-story-lost-hat",
+   "zone_definition_id": 1,
+   "position": [
+    -2085.2,
+    -31.3,
+    1131.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in Blackspore; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512062,
+   "pool_key": "plus-story-lost-hat",
+   "zone_definition_id": 1,
+   "position": [
+    -2077.6,
+    -29.3,
+    1125.4
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in Blackspore; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512063,
+   "pool_key": "plus-story-lost-hat",
+   "zone_definition_id": 1,
+   "position": [
+    -2069.9,
+    -30.7,
+    1130.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in Blackspore; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512064,
+   "pool_key": "plus-story-shy-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1291.0,
+    -15.0,
+    333.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512065,
+   "pool_key": "plus-story-shy-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1295.0,
+    -14.41,
+    297.4
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512066,
+   "pool_key": "plus-story-shy-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1270.0,
+    -14.4,
+    319.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512067,
+   "pool_key": "plus-story-shy-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1263.0,
+    -14.38,
+    416.5
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512068,
+   "pool_key": "plus-story-shy-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1258.4,
+    -14.38,
+    390.3
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512069,
+   "pool_key": "plus-story-shy-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1275.4,
+    -14.8,
+    306.4
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512070,
+   "pool_key": "plus-story-shy-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1287.9,
+    -14.4,
+    353.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  }
+ ]
+}

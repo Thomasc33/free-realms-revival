@@ -1,0 +1,729 @@
+{
+ "schema_version": 1,
+ "records": [
+  {
+   "npc_id": 9790100001,
+   "name": "Tuppence Thimblewick",
+   "name_string_id": 7320000,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 366,
+   "position": [
+    -1283.3,
+    -14.38,
+    375.1
+   ],
+   "heading": 1.2,
+   "scale": 1.0,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
+   "greeting_string_id": 7320001,
+   "quest_ids_given": [
+    4110001,
+    4110002,
+    4110003,
+    4110004,
+    4110007,
+    4110024,
+    4110103,
+    4110101
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ]
+  },
+  {
+   "npc_id": 9790100002,
+   "name": "Sprig",
+   "name_string_id": 7320010,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 4469,
+   "position": [
+    -1281.8,
+    -14.4,
+    373.6
+   ],
+   "heading": 1.2,
+   "scale": 0.8,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
+   "greeting_string_id": 7320011,
+   "quest_ids_given": [],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ],
+   "quest_gate": {
+    "after_completed": 4110001,
+    "until_completed": 4110017
+   }
+  },
+  {
+   "npc_id": 9790100003,
+   "name": "Murk",
+   "name_string_id": 7320020,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 4201,
+   "position": [
+    -1000.9,
+    -53.21,
+    297.4
+   ],
+   "heading": 0.0,
+   "scale": 0.8,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
+   "greeting_string_id": 7320021,
+   "quest_ids_given": [
+    4110006
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ],
+   "quest_gate": {
+    "after_completed": 4110004,
+    "until_completed": 4110013
+   }
+  },
+  {
+   "npc_id": 9790100004,
+   "name": "Professor Dabney Quibble",
+   "name_string_id": 7320030,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 490,
+   "position": [
+    -1022.6,
+    -29.2,
+    300.9
+   ],
+   "heading": 3.4,
+   "scale": 1.0,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
+   "greeting_string_id": 7320031,
+   "quest_ids_given": [
+    4110005
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ],
+   "quest_gate": {
+    "until_completed": 4110012
+   }
+  },
+  {
+   "npc_id": 9790100006,
+   "name": "Nana Gasket",
+   "name_string_id": 7321050,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 573,
+   "position": [
+    -2254.0,
+    -17.0,
+    583.0
+   ],
+   "heading": 0.6,
+   "scale": 1.0,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
+   "greeting_string_id": 7321051,
+   "quest_ids_given": [
+    4110008,
+    4110104,
+    4110010
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ]
+  },
+  {
+   "npc_id": 9790100007,
+   "name": "Bogwin",
+   "name_string_id": 7321060,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 221,
+   "position": [
+    54.5,
+    24.8,
+    -418.0
+   ],
+   "heading": 0.8,
+   "scale": 1.0,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client. TWO PLACES: text 7300811 tells the player.",
+   "greeting_string_id": 7321061,
+   "quest_ids_given": [
+    4110009,
+    4110105,
+    4110109
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ],
+   "quest_gate": {
+    "after_completed": 4110007
+   }
+  },
+  {
+   "npc_id": 9790100017,
+   "name": "Professor Dabney Quibble",
+   "name_string_id": 7321160,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 490,
+   "position": [
+    -1022.6,
+    -29.2,
+    300.9
+   ],
+   "heading": 3.4,
+   "scale": 1.0,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
+   "greeting_string_id": 7321161,
+   "quest_ids_given": [
+    4110017,
+    4110107
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ],
+   "quest_gate": {
+    "after_completed": 4110014
+   }
+  },
+  {
+   "npc_id": 9790100018,
+   "name": "Sprig",
+   "name_string_id": 7321170,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 4469,
+   "position": [
+    -1281.8,
+    -14.4,
+    373.6
+   ],
+   "heading": 1.2,
+   "scale": 0.8,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
+   "greeting_string_id": 7321171,
+   "quest_ids_given": [],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ],
+   "quest_gate": {
+    "after_completed": 4110023,
+    "until_completed": 4110029
+   }
+  },
+  {
+   "npc_id": 9790100008,
+   "name": "Tuppence Thimblewick",
+   "name_string_id": 7321070,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 366,
+   "position": [
+    -396.8,
+    -18.6,
+    -1211.0
+   ],
+   "heading": 3.6,
+   "scale": 1.0,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client. TWO PLACES: text 7301102 tells the player.",
+   "greeting_string_id": 7321071,
+   "quest_ids_given": [
+    4110011,
+    4110012
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ],
+   "quest_gate": {
+    "after_completed": 4110009,
+    "until_completed": 4110013
+   }
+  },
+  {
+   "npc_id": 9790100009,
+   "name": "Professor Dabney Quibble",
+   "name_string_id": 7321080,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 490,
+   "position": [
+    58.1,
+    30.58,
+    364.5
+   ],
+   "heading": 4.0,
+   "scale": 1.0,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
+   "greeting_string_id": 7321081,
+   "quest_ids_given": [
+    4110013
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ],
+   "quest_gate": {
+    "after_completed": 4110012,
+    "until_completed": 4110014
+   }
+  },
+  {
+   "npc_id": 9790100010,
+   "name": "Murk",
+   "name_string_id": 7321090,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 4201,
+   "position": [
+    -2099.0,
+    -33.34,
+    1071.5
+   ],
+   "heading": 1.6,
+   "scale": 0.8,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
+   "greeting_string_id": 7321091,
+   "quest_ids_given": [
+    4110014,
+    4110015,
+    4110016
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ],
+   "quest_gate": {
+    "after_completed": 4110013,
+    "until_completed": 4110022
+   }
+  },
+  {
+   "npc_id": 9790100011,
+   "name": "Mister Hush",
+   "name_string_id": 7321100,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 1503,
+   "position": [
+    -1060.0,
+    -32.5,
+    309.0
+   ],
+   "heading": 1.0,
+   "scale": 1.0,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
+   "greeting_string_id": 7321101,
+   "quest_ids_given": [
+    4110019,
+    4110020,
+    4110021,
+    4110025,
+    4110029,
+    4110110
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ],
+   "quest_gate": {
+    "after_completed": 4110017
+   }
+  },
+  {
+   "npc_id": 9790100012,
+   "name": "Sprig",
+   "name_string_id": 7321110,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 4469,
+   "position": [
+    -1058.5,
+    -32.5,
+    311.0
+   ],
+   "heading": 1.0,
+   "scale": 0.8,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
+   "greeting_string_id": 7321111,
+   "quest_ids_given": [
+    4110018,
+    4110022
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ],
+   "quest_gate": {
+    "after_completed": 4110017,
+    "until_completed": 4110023
+   }
+  },
+  {
+   "npc_id": 9790100013,
+   "name": "Nana Gasket",
+   "name_string_id": 7321120,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 573,
+   "position": [
+    -1290.5,
+    -14.7,
+    319.5
+   ],
+   "heading": 2.0,
+   "scale": 1.0,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client. TWO PLACES: text 7302602 tells the player.",
+   "greeting_string_id": 7321121,
+   "quest_ids_given": [
+    4110026
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ],
+   "quest_gate": {
+    "after_completed": 4110025,
+    "until_completed": 4110027
+   }
+  },
+  {
+   "npc_id": 9790100014,
+   "name": "Sprig",
+   "name_string_id": 7321130,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 4469,
+   "position": [
+    -1151.8,
+    5.6,
+    378.4
+   ],
+   "heading": 3.0,
+   "scale": 0.9,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
+   "greeting_string_id": 7321131,
+   "quest_ids_given": [
+    4110030,
+    4110108
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ],
+   "quest_gate": {
+    "after_completed": 4110029
+   }
+  },
+  {
+   "npc_id": 9790100015,
+   "name": "Humming Pea",
+   "name_string_id": 7321140,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 4469,
+   "position": [
+    -1281.8,
+    -14.4,
+    373.6
+   ],
+   "heading": 1.2,
+   "scale": 0.8,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
+   "greeting_string_id": 7321141,
+   "quest_ids_given": [],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ],
+   "quest_gate": {
+    "quest": 4110001,
+    "objectives": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "npc_id": 9790100016,
+   "name": "Murk",
+   "name_string_id": 7321150,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 4201,
+   "position": [
+    -1000.9,
+    -53.21,
+    297.4
+   ],
+   "heading": 0.0,
+   "scale": 0.8,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
+   "greeting_string_id": 7321151,
+   "quest_ids_given": [
+    4110023,
+    4110028,
+    4110106
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ],
+   "quest_gate": {
+    "after_completed": 4110022
+   }
+  },
+  {
+   "npc_id": 9790100005,
+   "name": "Bogwin",
+   "name_string_id": 7320040,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 221,
+   "position": [
+    -1298.8,
+    -14.38,
+    349.6
+   ],
+   "heading": 1.6,
+   "scale": 1.0,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
+   "greeting_string_id": 7320041,
+   "quest_ids_given": [
+    4110027,
+    4110102
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ]
+  }
+ ]
+}
