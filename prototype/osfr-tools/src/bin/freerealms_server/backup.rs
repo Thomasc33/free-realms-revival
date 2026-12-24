@@ -2,7 +2,7 @@
 //! The game's own login key is left out, and so is the world content: neither is the host's.
 use super::Arguments;
 use super::config::Config;
-use super::files::{World, copy_tree, swap_in};
+use super::files::{World, copy_tree, hold_saves, swap_in};
 use super::run::stamp;
 use super::system::{private_dir, write_private};
 use osfr_tools::account_store::AccountStore;
@@ -20,6 +20,7 @@ pub fn backup(world: &World, args: &Arguments) -> Result<u8, String> {
     // do all of these belong to the same moment.
     world.must_be_stopped("make a backup")?;
     let _lock = world.lock_run()?;
+    let _saves = hold_saves(&world.data)?;
     let parent = match args.words.first() {
         Some(dir) => PathBuf::from(dir),
         None => world.backups(),
@@ -57,6 +58,8 @@ pub fn restore(world: &World, args: &Arguments) -> Result<u8, String> {
     world.must_be_stopped("restore a backup")?;
     // Everything is checked before anything is replaced.
     Config::load(&from.join("server.conf")).map_err(|error| format!("This is not a backup: {error}"))?;
+    // It may be the folder of another server.
+    let _source = hold_saves(from)?;
     AccountStore::load(&from.join("state").join("identity.accounts.json"))
         .map_err(|error| format!("The accounts in this backup cannot be read: {error}"))?;
     let keys: Vec<(&str, Vec<u8>)> =
@@ -78,6 +81,7 @@ pub fn restore(world: &World, args: &Arguments) -> Result<u8, String> {
     }
     world.make_private()?;
     let _lock = world.lock_run()?;
+    let _saves = hold_saves(&world.data)?;
     if world.config().exists() {
         let kept = save(world, &world.backups(), "before-restore")?;
         println!("What was here is kept in {}", kept.display());

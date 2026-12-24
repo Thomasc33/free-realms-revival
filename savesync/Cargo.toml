@@ -1,0 +1,35 @@
+[package]
+name = "savesync"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Carry a solo Free Realms world between a player's own devices, without an account"
+license = "AGPL-3.0-or-later"
+
+# Standalone: the launcher and the phone app both use it, and neither shares a workspace.
+[workspace]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+# The launcher pins 0.8.9, the server uses 0.9.
+miniz_oxide = ">=0.8.9, <0.10"
+getrandom = "0.2.17"
+zeroize = "1.8"
+# The nearby transfer: the Noise protocol, pure Rust, only the one cipher suite we name.
+snow = { version = "0.10.3", default-features = false, features = ["std", "use-curve25519", "use-chacha20poly1305", "use-sha2", "use-getrandom"] }
+# The cloud folder file: one AEAD call, and a key made from the player's sync code.
+chacha20poly1305 = "0.11"
+argon2 = { version = "0.5", default-features = false, features = ["alloc"] }
+
+# Tests check imported worlds with the server's own loaders.
+[dev-dependencies]
+osfr-tools = { path = "../prototype/osfr-tools" }
+ed25519-dalek = { version = "2.2", default-features = false, features = ["std", "fast"] }
+
+[profile.dev.package."*"]
+opt-level = 2
+# Built for the tests only; optimizing it takes ten minutes.
+[profile.dev.package.osfr-tools]
+opt-level = 0
