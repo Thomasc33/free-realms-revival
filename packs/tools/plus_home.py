@@ -119,7 +119,8 @@ PIECES = [
           "All eight parts, home again. It is always just the right time to come in."),
 ]  # fmt: skip
 # Another dye than the game's own piece has, of the ones the game mixes for furniture.
-DYES = {"story_chair": 247, "lamp": 253, "borrowed_books": 250, "goodbye_bench": 254}
+# The shelf is dyed all over, so its dye is the colour of wood: 250 (midnight) made it one dark blue block.
+DYES = {"story_chair": 247, "lamp": 253, "borrowed_books": 234, "goodbye_bench": 254}
 # The game's own item that each new shape starts from; a player without the pack sees that one.
 LIKE = {"picture_wide": 36170, "picture_tall": 36170, "rug": 36181, "rug_round": 36182, "panel": 36181, "welcome_clock": 36111}
 
