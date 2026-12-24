@@ -678,7 +678,13 @@ pub fn server_identity(path: &Path) -> io::Result<[u8; 32]> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
-    fs::write(path, id)?;
+    // Whole or not at all, also when the launcher ends here.
+    let new = path.with_extension("new");
+    let mut file = fs::File::create(&new)?;
+    io::Write::write_all(&mut file, &id)?;
+    file.sync_all()?;
+    drop(file);
+    fs::rename(new, path)?;
     Ok(id)
 }
 

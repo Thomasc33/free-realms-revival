@@ -20,6 +20,12 @@ pub(crate) fn start(root: &Path, new: bool) -> Result<(), String> {
     Own::of(root)?.prepare()
 }
 
+fn drop_empty(file: &Path) {
+    if fs::symlink_metadata(file).is_ok_and(|found| found.is_file() && found.len() == 0) {
+        let _ = fs::remove_file(file);
+    }
+}
+
 pub(crate) struct Own {
     root: PathBuf,
     pub local: LocalSettings,
@@ -37,6 +43,15 @@ impl Own {
     pub fn of(root: &Path) -> Result<Self, String> {
         let realm = auth::ensure_profile_directory(LOCAL_PROFILE).map_err(auth_error_message)?.join("realm");
         let known = auth::load_profile(LOCAL_PROFILE).is_ok();
+        if !known {
+            // Older launchers could end between making a file and filling it. The login's text can be written
+            // again at any time, but a world that is here may need the very key and id that were lost.
+            let folder = realm.parent().unwrap_or(&realm);
+            drop_empty(&folder.join("profile.json"));
+            if !bring::has_world(root) {
+                [folder.join("key.ed25519"), realm.join("server.id")].iter().for_each(|file| drop_empty(file));
+            }
+        }
         let key = if known {
             auth::print_public_key(LOCAL_PROFILE).map_err(auth_error_message)?
         } else {
@@ -307,6 +322,37 @@ pub(crate) mod tests {
             let own = Own::of(&home).unwrap();
             assert_eq!(super::super::parse_server_identity(&key), Some(own.key));
             assert!(auth::load_profile(LOCAL_PROFILE).is_ok() && Own::of(&home).unwrap().key == own.key);
+            // Ended while it wrote one of the files of the very first PLAY: made again while there is no world.
+            let (folder, realm) = (own.realm.parent().unwrap(), &own.realm);
+            let empty = |path: &Path| fs::write(path, b"").unwrap();
+            let [login, key, id] = [folder.join("profile.json"), folder.join("key.ed25519"), realm.join("server.id")];
+            empty(&login);
+            assert_eq!(Own::of(&home).map(|own| own.key), Ok(own.key));
+            for file in [&key, &id] {
+                fs::remove_file(&login).unwrap();
+                empty(file);
+                Own::of(&home).map(drop).unwrap();
+                assert_eq!(fs::metadata(file).unwrap().len(), 32);
+            }
+            // A world that is here may need the lost ones: say so each time, and make no others.
+            fs::create_dir_all(home.join("server/state")).unwrap();
+            fs::write(home.join("server/state/identity.accounts.json"), b"{}").unwrap();
+            for file in [&key, &id] {
+                let before = fs::read(file).unwrap();
+                fs::remove_file(&login).unwrap();
+                empty(file);
+                assert!(Own::of(&home).is_err() && Own::of(&home).is_err());
+                assert_eq!(fs::metadata(file).unwrap().len(), 0);
+                fs::write(file, before).unwrap();
+                Own::of(&home).map(drop).unwrap();
+            }
+            // What is left beside a file of a start that was ended is no obstacle.
+            fs::remove_dir_all(home.join("server/state")).unwrap();
+            for file in [&login, &key] {
+                fs::remove_file(file).unwrap();
+                empty(&file.with_extension("new"));
+            }
+            Own::of(&home).map(drop).unwrap();
             return;
         }
         let root = launcher("key").0.canonicalize().unwrap(); // links are refused on the way to a key
