@@ -3,6 +3,7 @@
 # their full names: a new one needs a decision about its licence. "*" is for other files only.
 #   what    what it is and whose
 #   text    the licence of somebody else's work: it is printed in that program's THIRD-PARTY-LICENSES file
+#   no_text why pictures, sounds or models need no such text; a font always needs one
 #   files   from the top of the repository
 
 [[launcher]]
@@ -16,11 +17,13 @@ text = "packaging/licenses/upstream/octicons.txt"
 files = ["launcher/assets/ui/github_mark.png"]
 
 [[launcher]]
-what = "Recorded in the running game: not under this project's licence (NOTICE)"
+what = "Recorded in the running game"
+no_text = "The game's own art, not under this project's licence: NOTICE says so"
 files = ["launcher/assets/ui/flight.mjpg"]
 
 [[launcher]]
-what = "This project's own pictures (launcher/DEPENDENCIES.md, launcher/assets/ui/README.md, packaging/icon/make_icon.py)"
+what = "This project's own pictures"
+no_text = "Made for this project: launcher/DEPENDENCIES.md, launcher/assets/ui/README.md, packaging/icon/make_icon.py"
 files = [
     "launcher/assets/ui/backdrop.png", "launcher/assets/ui/banner.png", "launcher/assets/ui/bubble.png",
     "launcher/assets/ui/button_disabled.png", "launcher/assets/ui/button_hover.png",
@@ -59,6 +62,14 @@ files = ["prototype/osfr-tools/data/*", "identity/*"]
 [[server]]
 what = "This project's own pages"
 files = ["prototype/osfr-tools/admin-web/*", "prototype/osfr-tools/studio/*"]
+
+[[server]]
+what = "The guides and the service file in its packages, by this project"
+files = ["packaging/linux/server/*", "packaging/macos/server/*"]
+
+[[server]]
+what = "Only for the tests, not in the programs"
+files = ["prototype/osfr-tools/tests/*"]
 
 [[phone]]
 what = "This project's own project files, shaders and lists"

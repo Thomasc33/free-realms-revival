@@ -59,19 +59,21 @@ def linux_files(platform):
     return files
 
 
-def linux_archive(files, *more):
+def linux_archive(files, *more, uid=0):
     """The .tar.gz with these files; `more` are entries of any kind."""
     out = io.BytesIO()
+    time = int(tool.run("git", "show", "-s", "--format=%ct", "HEAD"))
     with tarfile.open(fileobj=out, mode="w:gz", format=tarfile.GNU_FORMAT) as archive:
         for folder in ("free-realms-server", "free-realms-server/bin"):
             item = tarfile.TarInfo(folder)
-            item.type, item.mode = tarfile.DIRTYPE, 0o755
+            item.type, item.mode, item.mtime = tarfile.DIRTYPE, 0o755, time
             archive.addfile(item)
         for name, (mode, data) in files.items():
             item = tarfile.TarInfo("free-realms-server/" + name)
-            item.mode, item.size = mode, len(data)
+            item.mode, item.size, item.mtime, item.uid = mode, len(data), time, uid
             archive.addfile(item, io.BytesIO(data))
         for item in more:
+            item.mtime = time
             archive.addfile(item)
     return out.getvalue()
 
@@ -133,9 +135,9 @@ class FakeGitHub:
             return f'[package]\nname = "osfr-launcher"\nversion = "{self.version}"'
         if text.endswith("launcher/release-key.pub"):
             return tool.PUBLIC_KEY.read_text()
-        if text.startswith("git ls-tree"):
+        if text.startswith(("git ls-tree", "git show -s")):
             command = [("HEAD" if word == "a" * 40 else word) for word in command]
-        assert command[0] == "git" and command[1] in ("ls-tree", "cat-file"), text
+        assert command[0] == "git" and command[1] in ("ls-tree", "cat-file", "show"), text
         return real_run(*command, binary=binary, stdin=stdin)
 
 
@@ -342,6 +344,8 @@ class SignRelease(unittest.TestCase):
         self.publish(hub(unattested={"osfr-gateway.exe"}, private=True), "--allow-unattested")
         some = hub(assets={n: b for n, b in self.built.items() if n != "FreeRealmsRevival.dmg"})
         self.refused("lacks FreeRealmsRevival.dmg", self.publish, some, "--allow-missing", "FreeRealmsRevival-x64.msi")
+        self.refused("not missing: FreeRealmsRevival-x64.msi", self.publish, some, "--allow-missing", "FreeRealmsRevival.dmg",
+                     "FreeRealmsRevival-x64.msi")
         self.publish(some, "--allow-missing", "FreeRealmsRevival.dmg")
         with contextlib.redirect_stderr(io.StringIO()):
             self.refused("2", self.publish, some, "--allow-missing", "--yes")  # it must name the files
@@ -434,6 +438,8 @@ class SignRelease(unittest.TestCase):
                 "does not sign: content": linux_archive(good, link),
                 "does not sign: NOTICE": linux_archive(good, second),
                 "does not sign: ../install.sh": linux_archive(good, outside),
+                "has another owner": linux_archive(good, uid=1000),
+                "after its gzip data": linux_archive(good) + bytes(16),
             }
             for says, data in cases.items():
                 with self.subTest(says, platform=platform):
@@ -463,6 +469,29 @@ class SignRelease(unittest.TestCase):
             hub = FakeGitHub({**self.built, name: next(iter(cases.values()))})
             self.refused("does not sign: keys/server.id", self.publish, hub, "--yes")
             self.assertTrue(hub.draft)
+
+    @unittest.skipIf(sys.version_info < (3, 11), "licenses.py needs tomllib")
+    def test_the_licence_check_sees_files_of_others_by_content_and_place(self):
+        import licenses
+        (self.temp / "app/tests").mkdir(parents=True)
+        listed = '[[launcher]]\nwhat = "a picture"\n%s\nfiles = ["app/a.png"]\n[[launcher]]\nwhat = "data"\nfiles = ["app/data/*"]\n'
+        (self.temp / "app/a.png").write_bytes(b"\x89PNG")
+        (self.temp / "app/data").mkdir()
+
+        def check(reason='no_text = "ours"', **files):
+            (self.temp / "embedded.toml").write_text(listed % reason)
+            for name, data in files.items():
+                (self.temp / "app" / name.replace("__", "/")).write_bytes(data)
+            subprocess.run(["git", "add", "app"], cwd=self.temp, check=True, capture_output=True)
+            licenses.embedded("launcher")
+            subprocess.run(["git", "rm", "-rqf", "--cached", "app"], cwd=self.temp, check=True)
+        subprocess.run(["git", "init", "-q"], cwd=self.temp, check=True)
+        with mock.patch.multiple(licenses, ROOT=self.temp, HERE=self.temp, FOLDERS={"launcher": ("app",)}):
+            check(data__list=b"text")
+            self.refused("needs text, or no_text", check, "")
+            self.refused("app/tests/table", lambda: check(**{"tests__table.json": b"{}"}))
+            (self.temp / "app/tests/table.json").unlink()
+            self.refused("app/data/font.bin", lambda: check(**{"data__font.bin": b"\0\1\0\0\0\x0f\0\x80"}))
 
     def test_the_launcher_accepts_these_signatures(self):
         launcher = tool.ROOT / "launcher"

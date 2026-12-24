@@ -57,13 +57,19 @@ VERSIONS = [
 # Where a program's own files and those of its packages are. The files of its Rust source that say what else it holds are there too.
 FOLDERS = {
     "launcher": ("launcher", "savesync", "tools/client-fixes", "packaging/icon", "packaging/windows/art"),
-    "server": ("prototype/osfr-tools",),
+    "server": ("prototype/osfr-tools", "packaging/linux/server", "packaging/macos/server"),
     "phone": ("mobile",),
 }
 CODE = {".rs", ".toml", ".lock", ".md", ".py", ".ps1", ".sh", ""}  # never built in as they are, unless the source names them
 FONTS = {".ttf", ".otf", ".ttc", ".woff", ".woff2"}
 MEDIA = FONTS | set(".png .jpg .jpeg .gif .webp .bmp .ico .icns .svg .tga .dds .avif .mp3 .ogg .wav "
             ".flac .m4a .opus .mid .mp4 .mjpg .webm .mov .swf .gfx .glb .gltf .obj .fbx".split())
+# How such files begin, for one with another name.
+# TrueType: 0x00010000, the number of tables n, and 16 times the largest power of two in n.
+FONT_STARTS = tuple(b"\0\1\0\0" + n.to_bytes(2, "big") + (8 << n.bit_length()).to_bytes(2, "big") for n in range(1, 64)) + (
+    b"OTTO", b"true\0", b"ttcf", b"wOFF", b"wOF2")
+MEDIA_STARTS = FONT_STARTS + (b"\x89PNG", b"\xff\xd8\xff", b"GIF8", b"RIFF", b"OggS", b"ID3", b"\xff\xfb", b"\xff\xf3", b"fLaC", b"DDS ",
+                              b"FWS", b"CWS", b"GFX", b"CFX", b"glTF")
 INCLUDED = re.compile(r'include_(?:bytes|str)!\(\s*"([^"]+)"')
 LINE = "-" * 78
 
@@ -112,6 +118,15 @@ def ours(crate):
     return crate["source"] is None and crate["license"] == "AGPL-3.0-or-later"
 
 
+def looks_like(file, endings, starts):
+    if Path(file).suffix.lower() in endings:
+        return True
+    if not (ROOT / file).is_file():
+        return False
+    with open(ROOT / file, "rb") as data:
+        return data.read(8).startswith(starts)
+
+
 def embedded(name):
     """The texts for what is in the program besides libraries. Fails for a file that nobody has looked at."""
     groups = tomllib.loads(read(HERE / "embedded.toml"))[name]
@@ -119,23 +134,25 @@ def embedded(name):
     found = set()
     for file in filter(None, tracked.stdout.decode().split("\0")):
         path = Path(file)
-        if "tests" in path.parts:
-            continue
-        if path.suffix.lower() not in CODE:
+        if path.suffix.lower() not in CODE or looks_like(file, MEDIA, MEDIA_STARTS):
             found.add(file)
-        elif path.suffix == ".rs":
+        elif path.suffix == ".rs" and "tests" not in path.parts:  # test programs are not shipped
             for other in INCLUDED.findall(read(ROOT / file)):
                 target = Path(os.path.normpath((ROOT / file).parent / other))
-                if target.suffix != ".rs" and "tests" not in target.parts:
+                if target.suffix != ".rs":
                     found.add(target.relative_to(ROOT).as_posix())
     names = {pattern for group in groups for pattern in group["files"]}
     unknown = sorted(file for file in found if file not in names and (
-        Path(file).suffix.lower() in MEDIA or not any(fnmatchcase(file, pattern) for pattern in names)))
+        looks_like(file, MEDIA, MEDIA_STARTS) or not any(fnmatchcase(file, pattern) for pattern in names)))
     if unknown:
         fail(f"the {name} may hold these, and packaging/licenses/embedded.toml does not say whose they are: {', '.join(unknown)}")
     for group in groups:
-        if "text" not in group and any(Path(file).suffix.lower() in FONTS for file in group["files"]):
+        if "text" in group:
+            continue
+        if any(looks_like(file, FONTS, FONT_STARTS) for file in group["files"]):
             fail(f"packaging/licenses/embedded.toml names a font without its licence text: {group['what']}")
+        if "no_text" not in group and any(looks_like(file, MEDIA, MEDIA_STARTS) for file in group["files"]):
+            fail(f"packaging/licenses/embedded.toml needs text, or no_text with the reason, for: {group['what']}")
     return [f"{LINE}\n{group['what']}\n{LINE}\n\n{read(ROOT / group['text']).strip()}\n" for group in groups if "text" in group]
 
 

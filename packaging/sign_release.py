@@ -12,7 +12,6 @@ The launcher refuses anything these signatures do not cover (launcher/src/releas
 packaging/README.md for the steps, docs/Distribution.md for the contract.
 """
 import argparse
-import gzip
 import hashlib
 import io
 import json
@@ -338,7 +337,10 @@ def plain_tar(path):
     """The bytes of a .tar.gz that every program unpacks in the same way: exactly what comes out when the entries that Python
     sees are packed again as GNU tar does. In odd headers, or after the end, one could hide a second install.sh."""
     try:
-        data = gzip.decompress(path.read_bytes())
+        unpack = zlib.decompressobj(wbits=31)  # one gzip file; what follows it would make tar, and so install.sh, fail
+        data = unpack.decompress(path.read_bytes())
+        if not unpack.eof or unpack.unused_data:
+            raise Refused(f"{path.name} is cut off, or has something after its gzip data.")
         again = b""
         with tarfile.open(fileobj=io.BytesIO(data), mode="r:") as archive:
             for item in archive:
@@ -361,8 +363,11 @@ def check_linux_archive(path, platform, commit, number):
     ours["install.sh"] = 0o755, ours["install.sh"][1]
     programs = {"bin/" + program.removesuffix(".exe") for program in ZIP_PROGRAMS}
     found, odd, said = set(), [], None
+    made = "", "", 0, 0, int(run("git", "show", "-s", "--format=%ct", commit))  # as build-server.sh packs it
     with tarfile.open(fileobj=io.BytesIO(plain_tar(path)), mode="r:") as archive:
         for item in archive:
+            if (item.uname, item.gname, item.uid, item.gid, item.mtime) != made:
+                raise Refused(f"{name}: {item.name} has another owner or time than build-server.sh gives it.")
             if item.isdir() and item.name in ("free-realms-server", top + "bin") and item.mode == 0o755:
                 continue
             file = item.name.removeprefix(top)
@@ -525,6 +530,9 @@ def publish(args):
     missing = [name for name in REQUIRED if name not in names]
     if not set(missing) <= set(args.allow_missing) & set(PACKAGES):
         raise Refused("The draft lacks " + ", ".join(missing) + ". (--allow-missing FILE goes on without that installer.)")
+    needless = [name for name in args.allow_missing if name not in missing]
+    if needless:
+        raise Refused("--allow-missing names what is not missing: " + ", ".join(needless))
     if set(PACKAGES) <= set(missing):
         raise Refused("The draft has no installer at all. A release needs at least one.")
     if missing:
