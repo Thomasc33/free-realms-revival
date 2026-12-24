@@ -47,6 +47,17 @@ impl Server {
     }
 }
 
+/// Use the current document, not the disconnecting session's old gameplay. A pose from another zone
+/// is dropped: a zone change was saved, then a later write failed, and the file is the newer truth.
+pub(super) fn retry_placement(path: &Path, pose: &CharacterState) -> io::Result<()> {
+    let mut current = osfr_tools::game_store::read_snapshot(path)?;
+    if current.character.guid != pose.guid || current.character.zone_id != pose.zone_id {
+        return Ok(());
+    }
+    current.character = pose.clone();
+    save(path, &current)
+}
+
 /// The log event for the end of a session with a failed save. The cause names no path.
 pub(super) fn lost_changes(session: &Session, cause: io::ErrorKind) -> serde_json::Value {
     let name = session.social_identity.as_ref().map(|identity| identity.name.display());

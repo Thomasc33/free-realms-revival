@@ -51,7 +51,7 @@ mod ambient;
 mod delivery;
 #[path = "osfr_gateway/save_failure.rs"]
 mod save_failure;
-use save_failure::save;
+use save_failure::{retry_placement, save};
 #[path = "osfr_gateway/direct_packets.rs"]
 mod direct_packets;
 #[path = "osfr_gateway/encounter_invites.rs"]
@@ -2486,17 +2486,6 @@ impl Session {
 
 /// (R) Longest a pose-only change waits before it is written (crash loss bound).
 const POSITION_SAVE_MS: u64 = 5_000;
-
-/// Use the current document, not the disconnecting session's old gameplay. A pose from another zone
-/// is dropped: a zone change was saved, then a later write failed, and the file is the newer truth.
-fn retry_placement(path: &Path, pose: &CharacterState) -> io::Result<()> {
-    let mut current = osfr_tools::game_store::read_snapshot(path)?;
-    if current.character.guid != pose.guid || current.character.zone_id != pose.zone_id {
-        return Ok(());
-    }
-    current.character = pose.clone();
-    save(path, &current)
-}
 
 /// One side of a trade journal: a character save path and the complete snapshot to write.
 #[derive(serde::Serialize, serde::Deserialize)]
