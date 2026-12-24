@@ -1,6 +1,6 @@
 # Host a server from the command line
 
-`freerealms-server` runs a Free Realms Revival server without the launcher, on Windows or Linux. It is for a
+`freerealms-server` runs a Free Realms Revival server without the launcher, on Windows, Linux or a Mac. It is for a
 computer that stays on, such as a spare PC or a rented server. To play with friends for an evening, use **Host** in
 the launcher: that is easier.
 
@@ -9,8 +9,10 @@ the launcher: that is easier.
 This is an unofficial fan project, not affiliated with Daybreak Game Company or Sony.
 
 > This is new. It was tested on Windows, on one computer, without friends on other computers. On Linux automatic tests
-> run it on Ubuntu, but nobody has played on it with the real game yet. The macOS version has only been checked by the
-> compiler, and there is no download for it.
+> run it on Ubuntu, but nobody has played on it with the real game yet. On a Mac it was
+> started and stopped on one computer with Apple Silicon. The same game servers, started there by the launcher, carried
+> one player with the real game for a few minutes. Nobody has joined a Mac server from another computer, and no Intel Mac
+> has run it.
 
 ## What you need
 
@@ -19,7 +21,7 @@ This is an unofficial fan project, not affiliated with Daybreak Game Company or 
   together: the programs only work with others from the same version.
 - **Your own copy of the game**, installed by the launcher. The server copies a few things out of it: some
   tables from the `Resources` folder, the English text and a login key. We may not give you these. Your game is never changed.
-- **The world content.** The Windows download has it. On Linux, `prepare.py` in the server download fetches it (about
+- **The world content.** The Windows and Mac downloads have it. On Linux, `prepare.py` in the server download fetches it (about
   650 MB).
 
 ## Windows
@@ -47,6 +49,23 @@ players and settings stay.
 .\freerealms-server stop
 .\freerealms-server setup --yes --content content
 ```
+
+## Mac
+
+The download is `free-realms-server-macos-universal.zip`, for Apple Silicon and Intel, macOS 11 or later. It needs no Wine
+and no Rosetta 2. It is new, and a release can come without it: then there is no Mac server in that version.
+
+Apple has not checked these programs, so macOS stops them the first time. `READ-ME-FIRST.txt` in the download says how
+to check the file and how to allow the programs. Nobody has tried those steps with a downloaded file yet. In Terminal,
+in the unpacked folder:
+
+```sh
+./freerealms-server setup --game "/path/to/your/game/folder"
+./freerealms-server run
+```
+
+The game folder is the one with `FreeRealms.exe`; `setup` does not find it by itself on a Mac. The land is left out, as
+in the Windows download. A Mac that sleeps stops the realm; `caffeinate -i ./freerealms-server run` keeps it awake.
 
 ## Linux
 
@@ -77,8 +96,8 @@ journalctl -u free-realms-server -f
 
 ## How to type the commands
 
-The examples below are short. On Windows, in PowerShell, put `.\` in front: `.\freerealms-server status`. On Linux,
-with the setup above, run them as the server's own user:
+The examples below are short. On Windows, in PowerShell, put `.\` in front: `.\freerealms-server status`. On a
+Mac, put `./` in front. On Linux, with the setup above, run them as the server's own user:
 
 ```sh
 sudo -u free-realms /opt/free-realms-server/bin/freerealms-server status
@@ -233,6 +252,7 @@ details are in the `logs` folder.
 | Where | Server folder |
 |---|---|
 | Windows | `%LOCALAPPDATA%\FreeRealmsServer` |
+| Mac | `~/Library/Application Support/FreeRealmsServer` |
 | Linux | `/var/lib/free-realms-server` if you made it there, else `~/.local/share/free-realms-server` |
 
 `server.conf` in that folder holds your settings, in plain text. **Never send anyone the `keys` or `state` folder.**

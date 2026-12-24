@@ -138,7 +138,7 @@ sudo journalctl --vacuum-time=1s >/dev/null 2>&1
 sudo systemctl start "$unit"
 until_ready journal
 server stop
-sleep 7
+sleep 17 # longer than RestartSec in the service
 [ "$(systemctl is-active "$unit" || true)" = inactive ]
 nothing_left
 
