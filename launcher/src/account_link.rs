@@ -407,7 +407,7 @@ mod tests {
     }
 
     /// A whole login against a server and an issuer on this PC. The profile folder is the process's own, so this runs
-    /// in a child process with its own APPDATA.
+    /// in a child process with a home of its own.
     #[test]
     fn a_login_shows_the_shared_id_only_to_a_server_that_asks_and_never_depends_on_it() {
         const NAME: &str = "account_link::tests::a_login_shows_the_shared_id_only_to_a_server_that_asks_and_never_depends_on_it";
@@ -418,6 +418,8 @@ mod tests {
                 .args(["--exact", NAME, "--nocapture"])
                 .env("SHARED_ID_CHILD", "1")
                 .env("APPDATA", &root)
+                .env("HOME", &root)
+                .env("XDG_CONFIG_HOME", &root)
                 .output()
                 .unwrap();
             fs::remove_dir_all(&root).unwrap();
