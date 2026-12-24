@@ -2888,47 +2888,9 @@ const DIRECT_BUDGET: (f64, f64) = PACKET_BUDGET;
 const SHIP_REPORT: [u8; 4] = [94, 0, 16, 0];
 const BYTE_BUDGET: (f64, f64) = (256.0 * 1024.0, 1024.0 * 1024.0);
 
-/// A realm owns its whole character directory, including trade/claim recovery.
-/// Solo hosts may share a directory, but not a save or a realm's character
-/// directory. Keep locks off the atomically replaced files: stale sidecars
-/// confer no ownership after the OS closes a crashed gateway's handles.
-fn save_leases(options: &Options) -> Result<[fs::File; 2], Box<dyn std::error::Error>> {
-    let realm = options.account_store.is_some();
-    let directory_lock = if realm {
-        character_state_path(&options.state, 0).with_file_name(".osfr-gateway.lock")
-    } else {
-        options.state.with_file_name(".osfr-gateway.lock")
-    };
-    if let Some(parent) = directory_lock
-        .parent()
-        .filter(|path| !path.as_os_str().is_empty())
-    {
-        fs::create_dir_all(parent)?;
-    }
-    let open = |path: &Path| {
-        fs::File::options()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .open(path)
-    };
-    let directory = open(&directory_lock)?;
-    if realm {
-        directory.try_lock()?;
-    } else {
-        directory.try_lock_shared()?;
-    }
-    let mut name = options.state.as_os_str().to_owned();
-    name.push(".gateway.lock");
-    let state = open(Path::new(&name))?;
-    state.try_lock()?;
-    Ok([directory, state])
-}
-
 pub struct Server {
     options: Options,
-    _save_leases: [fs::File; 2],
+    _save_leases: Vec<fs::File>,
     /// Account-store mode: the pre-login gateway each handshake clones (S05).
     template: Option<Box<Gateway>>,
     handshakes: IpLimiter,
@@ -3305,8 +3267,8 @@ impl Server {
         if !osfr_tools::net_policy::bind_allowed(options.bind.ip(), options.allow_lan, true) {
             return Err("gateway binds loopback, or a private-network IP with --allow-lan".into());
         }
-        let leases =
-            save_leases(&options).map_err(|error| format!("gateway save lease: {error}"))?;
+        let leases = osfr_tools::save_lease::take(&options.state, options.account_store.is_some())
+            .map_err(|error| format!("gateway save lease: {error}"))?;
         if let Some(account_store) = &options.account_store {
             // On first use the login server creates the store by migrating the
             // legacy save; sessions load it after login, so it may not exist yet.
