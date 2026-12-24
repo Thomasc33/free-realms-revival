@@ -1,4 +1,4 @@
-"""Write the licence texts of the Rust libraries inside each program, from its Cargo.lock.
+"""Write the licence texts of everything inside each program: the Rust libraries of its Cargo.lock, and the other parts.
 
     python3 packaging/licenses.py [--check] [launcher] [server] [phone]
 
@@ -36,6 +36,18 @@ UPSTREAM = {
     "ndk": "ndk|ndk-sys", "rspirv": "spirv",
 }
 MORE = {"epaint_default_fonts": "fonts/*.txt"}  # {library: licence files of the things inside it}
+# What is not from Rust: {program: the texts, put together by hand from the official sources}. The phone app has none of these.
+PARTS = {"launcher": ("parts-windows", "parts-installer", "parts-appimage"), "server": ("parts-windows",)}
+# (Such a text, what it must name, where the version that we use is written.)
+MINGW = ("parts-windows", "llvm-mingw {},", r"LLVM_MINGW: llvm-mingw-(\d+)-")
+VERSIONS = [
+    ("rust-std", "Rust {}:", r"RUSTUP_TOOLCHAIN: (\S+)", ".github/workflows/native-launchers.yml"),
+    (*MINGW, ".github/workflows/release.yml"),
+    (*MINGW, ".github/workflows/native-launchers.yml"),
+    (*MINGW, ".github/workflows/package-server.yml"),
+    ("parts-installer", "WiX {} ", r"WIX_VERSION: (\S+)", ".github/workflows/package-windows.yml"),
+    ("parts-appimage", "runtime {},", r"type2-runtime/releases/download/(\d+)/", "packaging/common/pins.sh"),
+]
 LINE = "-" * 78
 
 
@@ -107,18 +119,19 @@ def render(name):
     listed = sorted({f"{crate['name']} {crate['version']}: {crate['license'] or 'see below'}. "
                      f"https://crates.io/crates/{crate['name']}/{crate['version']}" for crate in crates})
     out = [f"The {name} of Free Realms Revival contains the Rust libraries below, on one kind of computer or another.\n"
-           "Each stays under its own licence; the texts follow the list. The project's own licence is AGPL-3.0-or-later.\n"
+           "Each stays under its own licence; the texts follow the list, and then those of the parts that are not in the list. The project's own licence is AGPL-3.0-or-later.\n"
            "Written by packaging/licenses.py. Do not edit.\n", "\n".join(listed) + "\n"]
     for text, users in sorted(texts.values(), key=lambda entry: (sorted(entry[1]), entry[0])):
         out.append(f"{LINE}\n{', '.join(sorted(users))}\n{LINE}\n\n{text}\n")
-    return "\n".join(out) + "\n" + read(HERE / "rust-std.txt")
+    return "\n".join(out + [f"{LINE}\n{read(HERE / f'{part}.txt')}" for part in ("rust-std", *PARTS.get(name, ()))])
 
 
 def check_other_sources():
-    """What the lock files do not show: the version of Rust itself, and the two web services, which use no library."""
-    rust = re.search(r"RUSTUP_TOOLCHAIN: (\S+)", read(ROOT / ".github/workflows/native-launchers.yml"))[1]
-    if not read(HERE / "rust-std.txt").startswith(f"Rust {rust}:"):
-        fail(f"packaging/licenses/rust-std.txt is not for Rust {rust}, which the releases are built with")
+    """What the lock files do not show: the versions of the other parts, and the two web services, which use no library."""
+    for name, says, pattern, file in VERSIONS:
+        used = set(re.findall(pattern, read(ROOT / file)))
+        if len(used) != 1 or says.format(*used) not in read(HERE / f"{name}.txt"):
+            fail(f"{name}.txt is not for the version in {file}: {', '.join(sorted(used))}. Update the texts in it too.")
     for service in ("identity", "relay"):
         if "dependencies" in json.loads(read(ROOT / service / "package.json")):
             fail(f"{service} uses libraries now: its licences need a file too")

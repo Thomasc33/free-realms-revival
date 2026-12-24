@@ -40,6 +40,7 @@ LAUNCHER = "osfr-launcher.exe"
 PROGRAMS = ("osfr-gateway.exe", "osfr-login.exe", "osfr-account.exe")
 ZIP_PROGRAMS = ("freerealms-server.exe", *PROGRAMS)
 SERVER_ZIP = "free-realms-server-windows-x86_64.zip"
+LICENSES = "THIRD-PARTY-LICENSES.txt"
 # The same server for other computers: {zip: ending of its program names}. The native
 # launchers get their programs too (NATIVE_SERVERS), as files of their own.
 OTHER_SERVER_ZIPS = {"free-realms-server-windows-arm64.zip": ".exe", "free-realms-server-macos-universal.zip": ""}
@@ -59,9 +60,9 @@ NATIVE_SERVERS = {
     "macos-arm64": "free-realms-server-macos-universal.zip", "macos-x64": "free-realms-server-macos-universal.zip",
     "linux-x64": "free-realms-server-linux-x86_64.tar.gz", "linux-arm64": "free-realms-server-linux-aarch64.tar.gz",
 }
-# What --allow-missing may leave out: installers, but no launcher and no server.
+# What --allow-missing may leave out: installers, but no launcher, no server and no licences.
 PACKAGES = tuple(name for name in REQUIRED if name not in (
-    LAUNCHER, *PROGRAMS, SERVER_ZIP, *NATIVE_LAUNCHERS.values(), *NATIVE_SERVERS.values()))
+    LAUNCHER, LICENSES, *PROGRAMS, SERVER_ZIP, *NATIVE_LAUNCHERS.values(), *NATIVE_SERVERS.values()))
 LAUNCHER_MANIFEST, SERVER_MANIFEST, SUMS = "launcher-manifest.json", "server-manifest.json", "SHA256SUMS.txt"
 # Repository folders and files that a server release carries, and where they sit in it.
 SERVER_FILES = {
@@ -69,7 +70,7 @@ SERVER_FILES = {
     "prototype/osfr-tools/data/release/": "content/",
     "prototype/osfr-tools/admin-web/": "bin/admin-web/",
     "LICENSE": "LICENSE", "LICENSE-Apache-2.0.txt": "LICENSE-Apache-2.0.txt", "NOTICE": "NOTICE",
-    "packaging/licenses/THIRD-PARTY-LICENSES-server.txt": "THIRD-PARTY-LICENSES.txt",
+    "packaging/licenses/THIRD-PARTY-LICENSES-server.txt": LICENSES,
 }
 NOT_SHIPPED = ("prototype/osfr-tools/admin-web/test/",)
 TAG = re.compile(r"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
@@ -183,7 +184,7 @@ def repository_files(commit):
                 found[target + path[len(source):]] = info.split()[2]
     if not any(path.startswith("content/") for path in found):
         raise Refused(f"Commit {commit} has no server content.")
-    if "THIRD-PARTY-LICENSES.txt" not in found:
+    if LICENSES not in found:
         raise Refused(f"Commit {commit} lacks the licences of the server's libraries. Run packaging/licenses.py and commit.")
     # One git process for all of them: `<id> blob <size>`, a line end, the bytes, a line end.
     data = run("git", "cat-file", "--batch", binary=True, stdin="".join(f"{b}\n" for b in found.values()).encode())

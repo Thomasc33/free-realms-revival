@@ -36,6 +36,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'could not install wix' }
           ./wix/wix.exe extension add -g "WixToolset.UI.wixext/$env:WIX_VERSION"
           if ($LASTEXITCODE) { throw 'could not add the wix UI extension' }
+          "Inno Setup $((Get-Item "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe").VersionInfo.ProductVersion), licence in packaging/licenses/parts-installer.txt"
       - name: Build both installers
         run: >
           ./packaging/windows/build.ps1 -Launcher launcher-windows/osfr-launcher.exe -Version $env:VERSION

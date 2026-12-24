@@ -37,7 +37,8 @@ made, and the run names it (`packaging/release_files.py`). `sign_release.py` che
 
 ## Licences of the libraries
 
-Every package holds `THIRD-PARTY-LICENSES.txt`: the licence texts of the Rust libraries in its programs, from the lock file.
+Every package holds `THIRD-PARTY-LICENSES.txt`: the licence texts of the Rust libraries in its programs, from the lock file,
+and of the other parts: the C runtime in the Windows programs, the setup program, and the runtime of the AppImages.
 After every change to a `Cargo.lock`, or to Rust's version, write them again and commit them:
 
 ```
@@ -47,9 +48,11 @@ python3 packaging/licenses.py                         # launcher, server, and th
 
 The job "licenses" fails when a file is missing or old, and when a library has no licence, has no licence text, or has a
 licence that is not in `packaging/licenses/about.toml`. Add a licence there only if it may be combined with
-AGPL-3.0-or-later. `rust-std.txt` is Rust's own library, put together by hand for the version that the releases are built with.
+AGPL-3.0-or-later. `rust-std.txt` (Rust's own library) and `parts-*.txt` were put together by hand from the official sources, for the versions that
+the releases are built with; the check fails when a workflow or `pins.sh` names another one. Only Inno Setup's version is not fixed: it is
+what GitHub's Windows machine has, and the job "Package for Windows" prints it. Compare it with `parts-installer.txt`.
 The sign-in service (`identity/`) uses no library; the same check fails when it does.
-A launcher that is downloaded without its package (`osfr-launcher...`) has no such file beside it.
+A release also has `THIRD-PARTY-LICENSES.txt` as a file of its own, for the programs that are downloaded without a package.
 
 ## Cut a release
 

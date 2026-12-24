@@ -170,6 +170,12 @@ jobs:
       - run: |
           rustup toolchain install 1.99.0 --profile minimal --no-self-update
           RUSTUP_TOOLCHAIN=1.99.0 bash packaging/tests/licenses.sh
+          cat packaging/licenses/THIRD-PARTY-LICENSES-{launcher,server}.txt > THIRD-PARTY-LICENSES.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: licenses
+          path: THIRD-PARTY-LICENSES.txt
+          if-no-files-found: error
 
   native-launchers:
     needs: check
@@ -182,7 +188,7 @@ jobs:
 
   # Attesting is a job of its own, so that no build script ever runs beside an identity token.
   attest-programs:
-    needs: [build, native-launchers]
+    needs: [build, native-launchers, licenses]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -191,7 +197,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: '{launcher-*,server-windows}'
+          pattern: '{launcher-*,server-windows,licenses}'
           path: programs
           merge-multiple: true
       # GitHub keeps attestations for public repositories only.
@@ -258,7 +264,7 @@ jobs:
             packages/**/*.zip
 
   draft:
-    needs: [check, licenses, attest-programs, attest-packages]
+    needs: [check, attest-programs, attest-packages]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

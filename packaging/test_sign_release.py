@@ -306,6 +306,8 @@ class SignRelease(unittest.TestCase):
         self.publish(some, "--allow-missing")
         no_launcher = hub(assets={n: b for n, b in self.built.items() if n != tool.LAUNCHER})
         self.refused("lacks osfr-launcher.exe", self.publish, no_launcher, "--allow-missing")
+        no_licenses = hub(assets={n: b for n, b in self.built.items() if n != tool.LICENSES})
+        self.refused("lacks THIRD-PARTY-LICENSES.txt", self.publish, no_licenses, "--allow-missing")
 
     def test_the_draft_needs_every_file_and_names_the_missing_ones(self):
         artifacts, assets, notes = self.temp / "artifacts", self.temp / "assets", self.temp / "notes.md"
@@ -314,13 +316,14 @@ class SignRelease(unittest.TestCase):
             (artifacts / artifact / "deeper" / name).write_bytes(name.encode())
         release_files.main(artifacts, assets, notes)
         self.assertEqual({path.name for path in assets.iterdir()}, set(release_files.REQUIRED))
+        self.assertIn(tool.LICENSES, notes.read_text())
         shutil.rmtree(assets)
         shutil.copy(artifacts / "package-macos/deeper/FreeRealmsRevival.dmg", artifacts / "package-macos")
-        for artifact in ("launcher-linux-arm64", "package-server-macos"):
+        for artifact in ("launcher-linux-arm64", "package-server-macos", "licenses"):
             shutil.rmtree(artifacts / artifact)  # a failed job leaves no artifact
         with self.assertRaises(SystemExit) as stop:
             release_files.main(artifacts, assets, notes)
-        for says in ("holds 0 files named osfr-launcher-linux-arm64", "holds 0 files named free-realms-server-macos-universal.zip",
+        for says in ("holds 0 files named osfr-launcher-linux-arm64", "holds 0 files named THIRD-PARTY-LICENSES.txt", "holds 0 files named free-realms-server-macos-universal.zip",
                      "holds 2 files named FreeRealmsRevival.dmg"):
             self.assertIn(says, str(stop.exception))
         self.assertFalse(assets.exists(), "no half a release")

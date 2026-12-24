@@ -33,12 +33,17 @@ REQUIRED = {
     "free-realms-server-linux-aarch64.tar.gz": "package-server-linux-aarch64",
     "free-realms-server-windows-arm64.zip": "package-server-windows-arm64",
     "free-realms-server-macos-universal.zip": "package-server-macos",
+    "THIRD-PARTY-LICENSES.txt": "licenses",  # for the programs that are downloaded without a package
 }
 
 NOTES = """Free Realms Revival is an unofficial fan project. It is not made or endorsed by Daybreak Game Company.
 
 ## New
 - Write what changed here before publishing. The first line shows on the launcher's Play page.
+
+## Licences
+The project is under AGPL-3.0-or-later. `THIRD-PARTY-LICENSES.txt` below holds the licences of the libraries inside the programs.
+Every package has its own copy; if you pass on a single program, such as an `osfr-launcher` file, pass this file on with it.
 """
 
 
