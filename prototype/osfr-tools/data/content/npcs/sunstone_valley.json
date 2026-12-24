@@ -10844,10 +10844,10 @@
       "heading": 0.024154,
       "model_id": 3954,
       "model_file_name": "dwarf_engineer.adr",
-      "quest_gate": {
-        "missing_after": 3958679,
-        "returns_after": 3958684
-      }
+      "quest_gate": [
+        {"away_after": 3956023, "back_after": 3958709},
+        {"missing_after": 3958679, "returns_after": 3958684}
+      ]
     },
     {
       "npc_id": 9500000822,

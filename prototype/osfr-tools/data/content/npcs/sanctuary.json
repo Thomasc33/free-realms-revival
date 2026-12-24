@@ -27293,14 +27293,15 @@
         "quest_gate": [
           {
             "kind": "reconstructed",
-            "evidence": "(R) Global.Text 130593 is his end; he leaves the palace once the antidote is given."
+            "evidence": "(R) Global.Text 130593 is his end; he leaves the palace once the antidote is given, but not before his two older errands are done."
           }
         ]
       },
       "greeting_string_id": 90621,
       "quest_gate": {
         "until_completed": 3000050,
-        "until_goal": 4
+        "until_goal": 4,
+        "still_for": [3000030, 3000031]
       }
     },
     {

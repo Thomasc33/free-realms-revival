@@ -45447,59 +45447,6 @@
       "repeat_hours": 24
     },
     {
-      "id": 3958669,
-      "title_string_id": 440466,
-      "intro_text_string_id": 440465,
-      "description_string_id": 440467,
-      "end_text_string_id": 440468,
-      "giver_npc_id": 9500000650,
-      "prerequisite_quest_ids": [
-        3958709
-      ],
-      "objectives": [
-        {
-          "kind": "talk_to_npc",
-          "id": 1,
-          "text_string_id": 440471,
-          "npc_id": 9500000690,
-          "source": [
-            {
-              "kind": "client",
-              "evidence": "Global.Text 440471."
-            }
-          ]
-        }
-      ],
-      "rewards": [
-        {
-          "coins": 5,
-          "items": [],
-          "job_xp": {},
-          "source": [
-            {
-              "kind": "reconstructed",
-              "evidence": "(R) Five coins, the errand convention of this file; no payout is recorded."
-            }
-          ]
-        }
-      ],
-      "source": [
-        {
-          "kind": "client",
-          "evidence": "Global.Text 440465-440468: offer, title, summary and ending."
-        },
-        {
-          "kind": "wiki",
-          "evidence": "Fanbyte quest page: steps."
-        },
-        {
-          "kind": "client",
-          "evidence": "440474, 440461-440462: Camellia offers it once the invasion is over, so it follows This Glade is Ours!."
-        }
-      ],
-      "enabled": true
-    },
-    {
       "id": 3958670,
       "title_string_id": 438840,
       "intro_text_string_id": 438839,
@@ -45507,7 +45454,8 @@
       "end_text_string_id": 438842,
       "giver_npc_id": 9500000668,
       "prerequisite_quest_ids": [
-        3958669
+        3000380,
+        3958709
       ],
       "objectives": [
         {
@@ -45774,7 +45722,7 @@
           "source": [
             {
               "kind": "reconstructed",
-              "evidence": "(R) Five coins, the errand convention of this file; no payout is recorded."
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Skullz Pants, which is not in our item table."
             }
           ]
         }
@@ -46108,7 +46056,7 @@
           "source": [
             {
               "kind": "reconstructed",
-              "evidence": "(R) Five coins, the errand convention of this file; no payout is recorded."
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Skullz Boots, which is not in our item table."
             }
           ]
         }
@@ -46178,7 +46126,7 @@
           "source": [
             {
               "kind": "reconstructed",
-              "evidence": "(R) Five coins, the errand convention of this file; no payout is recorded."
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Skullz Jacket, which is not in our item table."
             }
           ]
         }
@@ -46330,7 +46278,7 @@
           "source": [
             {
               "kind": "reconstructed",
-              "evidence": "(R) Five coins, the errand convention of this file; no payout is recorded."
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Freewheelers Tent, which is not in our item table."
             }
           ]
         }
@@ -46405,7 +46353,7 @@
           "source": [
             {
               "kind": "reconstructed",
-              "evidence": "(R) Five coins, the errand convention of this file; no payout is recorded."
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Skullz Gloves, which is not in our item table."
             }
           ]
         }
@@ -47031,7 +46979,7 @@
           "source": [
             {
               "kind": "reconstructed",
-              "evidence": "(R) Five coins, the errand convention of this file; no payout is recorded."
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Tunic of the Branch Druid, which is not in our item table."
             }
           ]
         }
@@ -47326,7 +47274,7 @@
           "source": [
             {
               "kind": "reconstructed",
-              "evidence": "(R) Five coins, the errand convention of this file; no payout is recorded."
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Pants of the Branch Druid, which is not in our item table."
             }
           ]
         }
@@ -47430,7 +47378,7 @@
           "source": [
             {
               "kind": "reconstructed",
-              "evidence": "(R) Five coins, the errand convention of this file; no payout is recorded."
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Boots of the Branch Druid, which is not in our item table."
             }
           ]
         }
@@ -47583,7 +47531,7 @@
           "source": [
             {
               "kind": "reconstructed",
-              "evidence": "(R) Five coins, the errand convention of this file; no payout is recorded."
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Shoulder Pads of the Branch Druid, which is not in our item table."
             }
           ]
         }
@@ -47906,7 +47854,7 @@
           "source": [
             {
               "kind": "reconstructed",
-              "evidence": "(R) Five coins, the errand convention of this file; no payout is recorded."
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Glove of the Branch Druid, which is not in our item table."
             }
           ]
         }
@@ -47980,7 +47928,7 @@
           "source": [
             {
               "kind": "reconstructed",
-              "evidence": "(R) Five coins, the errand convention of this file; no payout is recorded."
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Hood of the Branch Druid, which is not in our item table."
             }
           ]
         }
@@ -48240,7 +48188,7 @@
           "source": [
             {
               "kind": "reconstructed",
-              "evidence": "(R) Five coins, the errand convention of this file; no payout is recorded."
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Freewheeler Biker Boots, which is not in our item table."
             }
           ]
         }
@@ -48435,7 +48383,7 @@
           "source": [
             {
               "kind": "reconstructed",
-              "evidence": "(R) Five coins, the errand convention of this file; no payout is recorded."
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Freewheeler Biker Gloves, which is not in our item table."
             }
           ]
         }
@@ -48509,7 +48457,7 @@
           "source": [
             {
               "kind": "reconstructed",
-              "evidence": "(R) Five coins, the errand convention of this file; no payout is recorded."
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Freewheeler Biker Pants, which is not in our item table."
             }
           ]
         }
@@ -48710,7 +48658,7 @@
           "source": [
             {
               "kind": "reconstructed",
-              "evidence": "(R) Five coins, the errand convention of this file; no payout is recorded."
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Freewheeler Biker Goggles, which is not in our item table."
             }
           ]
         }
@@ -48913,7 +48861,7 @@
           "source": [
             {
               "kind": "reconstructed",
-              "evidence": "(R) Five coins, the errand convention of this file; no payout is recorded."
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Freewheeler Biker Jacket, which is not in our item table."
             }
           ]
         }
@@ -48974,7 +48922,7 @@
           "source": [
             {
               "kind": "reconstructed",
-              "evidence": "(R) Five coins, the errand convention of this file; no payout is recorded."
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Freewheeler Biker Backpack, which is not in our item table."
             }
           ]
         }
@@ -49097,7 +49045,7 @@
           "source": [
             {
               "kind": "reconstructed",
-              "evidence": "(R) Five coins, the errand convention of this file; no payout is recorded."
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the items Freewheeler Cannon and Shrouded Greenhouse, which are not in our item table."
             }
           ]
         }

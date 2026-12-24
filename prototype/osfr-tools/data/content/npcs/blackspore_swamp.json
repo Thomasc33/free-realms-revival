@@ -9833,7 +9833,7 @@
     },
     {
       "npc_id": 9000000315,
-      "quest_gate": {"missing_after": 3000047, "returns_after": 3000048},
+      "quest_gate": {"away_after": 3000047, "back_after": 3000049, "still_for": [3950234, 3955714]},
       "id_kind": "reconstructed_from_job_reference",
       "reference_ids": [
         9000000315

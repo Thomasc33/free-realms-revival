@@ -290,13 +290,29 @@ struct ZoneName {
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(untagged, deny_unknown_fields)]
 pub enum QuestGate {
-    /// Gone for good once the quest is completed, or already once that goal of it is met.
-    Until { until_completed: u32, #[serde(default)] until_goal: Option<u32> },
+    /// Gone for good once the quest is completed, or already once that goal of it is met; the
+    /// quests in `still_for` keep the actor until they are done.
+    Until {
+        until_completed: u32,
+        #[serde(default)]
+        until_goal: Option<u32>,
+        #[serde(default)]
+        still_for: Vec<u32>,
+    },
     /// Drawn only between the completions of two quests.
     Between { appears_after: u32, leaves_after: u32 },
+    /// The other half of `Between`: elsewhere from one completion to the next.
+    Away {
+        away_after: u32,
+        back_after: u32,
+        #[serde(default)]
+        still_for: Vec<u32>,
+    },
     Absent { missing_after: u32, returns_after: u32 },
     During { quest: u32, objectives: Vec<u32> },
     Outside { unless_quest: u32, objectives: Vec<u32> },
+    /// Every one of them has to be open.
+    All(Vec<QuestGate>),
 }
 
 impl QuestGate {
@@ -306,14 +322,22 @@ impl QuestGate {
                 .and_then(|q| q.progress(*quest))
                 .is_some_and(|p| p.status == crate::quest_engine::QuestStatus::Completed)
         };
+        // Not done, and nothing before it is missing: the player has it or can still take it.
+        let wanted = |quests: &[u32]| {
+            journal.is_some_and(|q| quests.iter().any(|quest| q.is_ahead(*quest)))
+        };
         match self {
-            Self::Until { until_completed, until_goal } => {
+            Self::All(gates) => gates.iter().all(|gate| gate.open(journal)),
+            Self::Away { away_after, back_after, still_for } => {
+                !completed(away_after) || completed(back_after) || wanted(still_for)
+            }
+            Self::Until { until_completed, until_goal, still_for } => {
                 // Goals are met in order, so the goal is behind the player once only later ones are open.
                 let passed = until_goal.is_some_and(|goal| {
                     let open = journal.map(|q| q.current_objectives(*until_completed)).unwrap_or_default();
                     !open.is_empty() && open.iter().all(|o| o.id > goal)
                 });
-                !completed(until_completed) && !passed
+                !completed(until_completed) && !passed || wanted(still_for)
             }
             Self::Between { appears_after, leaves_after } => completed(appears_after) && !completed(leaves_after),
             Self::Absent { missing_after, returns_after } => {

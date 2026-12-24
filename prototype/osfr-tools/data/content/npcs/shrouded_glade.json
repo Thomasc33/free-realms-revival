@@ -410,6 +410,10 @@
         ],
         "position": [
           {
+            "kind": "client",
+            "evidence": "Global.Text 437762, his own offer, sends the player around the camp he stands in."
+          },
+          {
             "kind": "wiki",
             "evidence": "Fanbyte Backs Against the Wall: the druids are just down the hill from the temporary warpstone, by the once closed cave."
           },
@@ -1405,23 +1409,9 @@
       "location_evidence": [
         "\"In front of the Druid Academy\" (wiki Quest:Aiding our Allies). Video: nameplate, speech \"So tired... I can't... go on...\" and a cot in the druid cave (ct2JrtOiO4g/00310, /00406, /00408)."
       ],
-      "quests_given": [
-        {
-          "quest_id": 3958669,
-          "title": "Aiding our Allies",
-          "title_string_id": 440466,
-          "relation": "gives",
-          "source": [
-            {
-              "kind": "client",
-              "evidence": "Global.Text 440465, 440466: this NPC's offer."
-            }
-          ]
-        }
-      ],
+      "quests_given": [],
       "quest_ids_given": [
-        3000380,
-        3958669
+        3000380
       ],
       "quests_given_text": [
         "Aiding our Allies (title ucdt 858360248 / ugdt 675331539; \"Arch Druid Camellia in Shrouded Glade has asked you to aid the dwarves of Sunstone Valley.\" 212475479, 2570689669; \"Sunstone Valley is in danger ... Talk to Arch Druid Camellia in Shrouded Glade to begin the adventure!\" 4138568321; wiki reward: the comic \"Rise of the Skullz\"). Rescued in the finale (\"Camellia! Hold on, we're getting you out of there!\" 2288657096, 3478188077)."
@@ -11501,9 +11491,10 @@
       "heading": -1.13605,
       "model_id": 1640,
       "model_file_name": "dwarf_m_bikerthug.adr",
-      "quest_gate": {
-        "until_completed": 3958684
-      }
+      "quest_gate": [
+        {"away_after": 3956023, "back_after": 3958709},
+        {"until_completed": 3958684}
+      ]
     },
     {
       "npc_id": 9500000669,
@@ -12427,6 +12418,10 @@
         ],
         "position": [
           {
+            "kind": "client",
+            "evidence": "Global.Text 437762, Adrian's offer: the Druids of the Viper and of the Branch are around the camp."
+          },
+          {
             "kind": "wiki",
             "evidence": "Fanbyte Backs Against the Wall: the druids are just down the hill from the temporary warpstone, by the once closed cave."
           },
@@ -12956,6 +12951,10 @@
           }
         ],
         "position": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 437762, Adrian's offer: the Druids of the Viper and of the Branch are around the camp."
+          },
           {
             "kind": "wiki",
             "evidence": "Fanbyte Backs Against the Wall: the druids are just down the hill from the temporary warpstone, by the once closed cave."
@@ -22288,12 +22287,19 @@
             "kind": "reconstructed",
             "evidence": "(R) The client has no greeting for this NPC; its quests' own text carries the talk."
           }
+        ],
+        "quest_gate": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) During the invasion he leads the druids in the Glade; the released quests that need him here keep him."
+          }
         ]
       },
       "heading": -1.705207,
       "model_id": 3952,
       "model_file_name": "fairy_druid_m_factionleader.adr",
-      "greeting_reason": "The client has no greeting for this NPC; its quests' own text carries the talk."
+      "greeting_reason": "The client has no greeting for this NPC; its quests' own text carries the talk.",
+      "quest_gate": {"away_after": 3956023, "back_after": 3958709, "still_for": [3000380, 3950348, 3954475, 3954688]}
     },
     {
       "npc_id": 9500000691,
@@ -35813,6 +35819,10 @@
           }
         ],
         "position": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 437224: she leads the Druids of the Viper, who are around the camp (437762)."
+          },
           {
             "kind": "wiki",
             "evidence": "Fanbyte Backs Against the Wall: the druids are just down the hill from the temporary warpstone, by the once closed cave."
