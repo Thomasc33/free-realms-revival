@@ -283,6 +283,116 @@
           "evidence": "(R) Amaran reports his own defeat separately from the Loyals, with no repeatable coins or job XP."
         }
       ]
+    },
+    {
+      "definition_id": 1307660,
+      "coins": 0,
+      "job_xp": 0,
+      "source": [
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Skullz Thug stands in the field only during quest 3958681. Defeats count for the quest without repeatable coins or job XP; the quest pays."
+        }
+      ]
+    },
+    {
+      "definition_id": 1414001,
+      "coins": 0,
+      "job_xp": 0,
+      "source": [
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Corrupted Wolf stands in the field only during quest 3958691. Defeats count for the quest without repeatable coins or job XP; the quest pays."
+        }
+      ]
+    },
+    {
+      "definition_id": 1414002,
+      "coins": 0,
+      "job_xp": 0,
+      "source": [
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Corrupted Druid stands in the field only during quest 3958692. Defeats count for the quest without repeatable coins or job XP; the quest pays."
+        }
+      ]
+    },
+    {
+      "definition_id": 1414003,
+      "coins": 0,
+      "job_xp": 0,
+      "source": [
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Gloam Clone stands in the field only during quest 3958694. Defeats count for the quest without repeatable coins or job XP; the quest pays."
+        }
+      ]
+    },
+    {
+      "definition_id": 1414004,
+      "coins": 0,
+      "job_xp": 0,
+      "source": [
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Lesser Gloam Construct stands in the field only during quests 3958705 and 3958706. Defeats count for the quest without repeatable coins or job XP; the quest pays."
+        }
+      ]
+    },
+    {
+      "definition_id": 1414005,
+      "coins": 0,
+      "job_xp": 0,
+      "source": [
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Gloam Construct stands in the field only during quest 3958706. Defeats count for the quest without repeatable coins or job XP; the quest pays."
+        }
+      ]
+    },
+    {
+      "definition_id": 1414006,
+      "coins": 0,
+      "job_xp": 0,
+      "source": [
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Gloamstone stands in the field only during quest 3958706. Defeats count for the quest without repeatable coins or job XP; the quest pays."
+        }
+      ]
+    },
+    {
+      "definition_id": 1414007,
+      "coins": 0,
+      "job_xp": 0,
+      "source": [
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Gloamed Freewheeler stands in the field only during quests 3958703 and 3958704. Defeats count for the quest without repeatable coins or job XP; the quest pays."
+        }
+      ]
+    },
+    {
+      "definition_id": 1414008,
+      "coins": 0,
+      "job_xp": 0,
+      "source": [
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Frenzied Wolf stands in the field only during quest 3958700. Defeats count for the quest without repeatable coins or job XP; the quest pays."
+        }
+      ]
+    },
+    {
+      "definition_id": 1414009,
+      "coins": 0,
+      "job_xp": 0,
+      "source": [
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Corrupted Viper stands in the field only during quest 3958688. Defeats count for the quest without repeatable coins or job XP; the quest pays."
+        }
+      ]
     }
   ],
   "quest_drops": [
