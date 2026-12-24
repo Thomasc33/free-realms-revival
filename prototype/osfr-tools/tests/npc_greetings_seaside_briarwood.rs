@@ -789,12 +789,12 @@ fn a_missing_greeting_falls_back_to_no_body() {
         Err(NpcInteractionError::UnknownNpc)
     ));
 
-    // rc-0136: the real router sends the stock "Hello!" (139503), never a zero body;
+    // rc-0136: the real router sends the person's own line, never a zero body;
     // no bound body is a name id.
     let mut game = Gameplay::load(&gameplay_dir(), None).expect("gameplay content loads");
     assert_eq!(
         gameplay_talk_body(&mut game, SEASIDE, BLANK),
-        139_503,
+        npc_greetings::own_line(BLANK),
         "no invented locale id"
     );
     for row in &NEW_GREETINGS {

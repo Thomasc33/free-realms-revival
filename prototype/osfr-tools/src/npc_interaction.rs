@@ -484,6 +484,8 @@ impl MenuIcons {
 #[derive(Clone)]
 struct NpcContent {
     npcs: BTreeMap<u64, NpcRecord>,
+    /// `townsfolk_lines.json`: text ids for a talk with nothing else to say.
+    idle_lines: BTreeMap<u64, Vec<u32>>,
     menu_icons: Option<MenuIcons>,
     prices: BTreeMap<i32, StorePrice>,
     /// (R) The NPC `vendor` role and this explicit `vendors.json` item list together authorize
@@ -528,6 +530,8 @@ struct NpcContent {
 pub struct NpcInteraction {
     content: Arc<NpcContent>,
     active: Option<ActiveInteraction>,
+    /// How many idle lines each person has said to this player. Never saved.
+    idle_said: BTreeMap<u64, usize>,
     // Live sessions only. Content inspection still sees the entire catalogue.
     visit: Option<(u64, [i32; 5])>,
     /// T538: the last 26/8 named an actor this router does not own (a player menu or a
@@ -616,6 +620,18 @@ impl NpcInteraction {
             Err(error) if error.kind() == io::ErrorKind::NotFound => None,
             Err(error) => return Err(error),
         };
+        let mut idle_lines = BTreeMap::new();
+        for (key, person) in crate::townsfolk_lines::load(content_dir)? {
+            // A bystander has no NPC row: it only talks, from where its body stands.
+            if person.spawn_guid.is_some() {
+                npcs.entry(key).or_insert_with(|| NpcRecord {
+                    npc_id: key,
+                    name: person.name,
+                    ..NpcRecord::default()
+                });
+            }
+            idle_lines.insert(key, person.string_ids);
+        }
         let vendor_path = content_dir.join("vendors.json");
         let vendor_bytes = read_bounded(&vendor_path, MAX_VENDOR_FILE_BYTES)?;
         let vendor_file: VendorFile = serde_json::from_slice(&vendor_bytes)
@@ -650,6 +666,7 @@ impl NpcInteraction {
         Ok(Self {
             content: Arc::new(NpcContent {
                 npcs,
+                idle_lines,
                 menu_icons,
                 prices,
                 vendor_items,
@@ -674,6 +691,7 @@ impl NpcInteraction {
                 challenge_gates: BTreeMap::new(),
             }),
             active: None,
+            idle_said: BTreeMap::new(),
             visit: None,
             foreign_click: false,
             in_house: false,
@@ -1646,6 +1664,16 @@ impl NpcInteraction {
                 NpcAction::Learn { profile } if quests.is_some_and(|q| q.knows_profile(profile))
             ))
             .collect())
+    }
+
+    /// This person's next line of `townsfolk_lines.json`, for a talk with nothing else to say.
+    /// The lines take turns from visit to visit; a new login starts at the first again.
+    pub fn next_idle_line(&mut self, npc_id: u64) -> Option<u32> {
+        let lines = self.content.idle_lines.get(&npc_id)?;
+        let said = self.idle_said.entry(npc_id).or_default();
+        let line = lines.get(*said % lines.len().max(1)).copied();
+        *said = said.wrapping_add(1);
+        line
     }
 
     fn dialogue_context(&self, npc: &NpcRecord) -> DialogueContext {

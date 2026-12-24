@@ -578,13 +578,13 @@ fn a_zero_or_missing_greeting_falls_back_to_no_body() {
         "zero is not a recovered greeting id"
     );
 
-    // rc-0136: the real router sends the stock "Hello!" (139503), never a zero body, and
+    // rc-0136: the real router sends the person's own line, never a zero body, and
     // no borrowed id.
     let mut game = Gameplay::load(&gameplay_dir(), None).expect("gameplay content loads");
     for (file, npc_id) in blanks {
         assert_eq!(
             gameplay_talk_body(&mut game, file, npc_id),
-            139_503,
+            npc_greetings::own_line(npc_id),
             "NPC {npc_id}: no invented locale id"
         );
     }
@@ -615,7 +615,7 @@ fn a_zero_or_missing_greeting_falls_back_to_no_body() {
     assert_eq!(
         gameplay_talk_body(&mut fixture_game, "merry_vale.json", BLANK_MERRY_VALE),
         139_503,
-        "an explicit zero greeting says the stock Hello!, not a zero 26/3 body"
+        "an explicit zero greeting without a lines file says the stock Hello!, not a zero 26/3 body"
     );
     assert_eq!(
         gameplay_talk_body(&mut fixture_game, "merry_vale.json", CONTROL_ROW),

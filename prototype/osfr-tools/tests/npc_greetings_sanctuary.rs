@@ -548,7 +548,7 @@ fn a_missing_or_zero_greeting_still_falls_back() {
         _ => panic!("the blank menu stays usable"),
     }
 
-    // rc-0136: the real router sends the stock "Hello!" (139503), never a zero body, and
+    // rc-0136: the real router sends the person's own line, never a zero body, and
     // no bound body is a name id.
     let records: BTreeMap<u64, Value> = npc_records("sanctuary.json")
         .into_iter()
@@ -557,7 +557,7 @@ fn a_missing_or_zero_greeting_still_falls_back() {
     let mut game = Gameplay::load(&gameplay_dir(), None).expect("gameplay content loads");
     assert_eq!(
         gameplay_talk_body(&mut game, "sanctuary.json", BLANK),
-        139_503,
+        npc_greetings::own_line(BLANK),
         "no invented locale id"
     );
     for row in &NEW_GREETINGS {

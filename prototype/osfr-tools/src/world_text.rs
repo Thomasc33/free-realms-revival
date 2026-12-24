@@ -111,6 +111,36 @@ pub fn locale_rows(dat: &Path) -> io::Result<HashMap<u32, String>> {
     Ok(rows)
 }
 
+/// [`locale_rows`] plus the rows of the content's `locale-additions.json` it lacks: what a client
+/// shows once the launcher has added them. The phone app reads its texts from here and has no
+/// launcher. Content without that file adds nothing.
+pub fn client_rows(dat: &Path, content: Option<&Path>) -> io::Result<HashMap<u32, String>> {
+    #[derive(Deserialize)]
+    struct Additions {
+        rows: Vec<Row>,
+    }
+    #[derive(Deserialize)]
+    struct Row {
+        hash: u32,
+        text: String,
+    }
+    let mut rows = locale_rows(dat)?;
+    let Some(content) = content else {
+        return Ok(rows);
+    };
+    let added = match fs::read(content.join("locale-additions.json")) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(rows),
+        Err(error) => return Err(error),
+    };
+    let added: Additions = serde_json::from_slice(&added)
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+    for row in added.rows {
+        rows.entry(row.hash).or_insert(row.text);
+    }
+    Ok(rows)
+}
+
 /// The host client's locale text, installed once by the gateway's `--client-locale`.
 // ponytail: one process-wide table set at startup; a field on the gateway options if a process
 // ever needs two locales.

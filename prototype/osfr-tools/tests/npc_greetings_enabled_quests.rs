@@ -1412,7 +1412,7 @@ fn clicking_a_bound_quest_npc_returns_its_greeting_body() {
 #[test]
 fn an_unbound_row_still_sends_the_existing_empty_body() {
     // A blank enabled-quest target (Hrugagu) and a non-quest ambient control must
-    // both send the stock "Hello!" (rc-0136: body 0 was an empty box) and never inherit a
+    // both send their own line (rc-0136: body 0 was an empty box) and never inherit a
     // neighbour's line.
     let mut interaction = service();
     let visibility = NpcVisibility::load(&content_dir()).expect("NPC visibility loads");
@@ -1439,8 +1439,8 @@ fn an_unbound_row_still_sends_the_existing_empty_body() {
         let (dialogue, _, _) = in_world_talk(&mut game, file, npc_id, npc_id % 1_000);
         assert_eq!(
             body_dword(&dialogue),
-            139_503,
-            "NPC {npc_id}: the router sends the stock Hello!, not a zero body"
+            npc_greetings::own_line(npc_id),
+            "NPC {npc_id}: the router sends the own line, not a zero body"
         );
         assert!(
             BINDINGS

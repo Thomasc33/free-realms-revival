@@ -191,6 +191,7 @@ pub mod studio;
 pub mod style_cards;
 pub mod terrain;
 pub mod tower_defense;
+pub mod townsfolk_lines;
 pub mod treasure_war;
 pub mod treasure_war_table;
 pub mod trace;

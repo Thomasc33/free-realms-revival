@@ -24,12 +24,12 @@ mod quest_records;
 
 use npc_quest_chain::{
     CHARACTER, Fixture, ZoneQuest, ZoneQuests, assert_no_offer, assert_packet_changes_nothing,
-    character_at_for, coins, content_dir, content_position, counts, interact, objective_complete,
-    offer, pending_turnin, profile_xp, quest_end_reply, quest_reply, quest_status, realm_level,
-    saved, zone_player_with_quests,
+    character_at_for, coins, content_dir, content_position, counts, dialogue_body,
+    interact, objective_complete, offer, pending_turnin, profile_xp, quest_end_reply, quest_reply,
+    quest_status, realm_level, saved, zone_player_with_quests,
 };
 use osfr_tools::{
-    gameplay::Gameplay, quest_engine::QuestStatus, startup_world::parse_add_npc,
+    gameplay::Gameplay, quest_engine::QuestStatus, startup_world::parse_add_npc, townsfolk_lines,
     world::NpcVisibility,
 };
 use quest_records::shipped_quest;
@@ -101,10 +101,10 @@ fn warrior(fixture: &Fixture, guid: u64) -> Gameplay {
 }
 
 fn meeting_the_team() -> ZoneQuest {
-    // No greeting and no step line: the stock "Hello!" (139503, rc-0136), never body 0.
+    // No greeting and no step line: their own first line of `townsfolk_lines.json`, never body 0.
     quest(
         MEETING_THE_TEAM,
-        &[(BIGS, 139_503), (BOBO, 139_503), (DEEDEE, 139_503)],
+        &[(BIGS, 6_303_304), (BOBO, 6_303_312), (DEEDEE, 6_303_352)],
         EDDIE,
         SOCCER_STAR,
     )
@@ -135,8 +135,14 @@ fn meeting_the_team_delivers_three_jerseys_and_ends_with_eddie() {
     assert_no_offer(&mut game, &bobo, BOBO, &mut now, "Bobo before Bigs");
     assert_eq!(counts(&game, MEETING_THE_TEAM), [0, 0, 0, 0]);
 
-    for index in 0..quest.steps.len() {
-        MAP.step(&mut game, CHARACTER, &quest, index, &mut now);
+    // Lines take turns, and Bobo has already spoken: any of the person's own lines will do.
+    let lines = townsfolk_lines::load(&content_dir()).unwrap();
+    for (index, (npc, _)) in quest.steps.iter().enumerate() {
+        let talked = MAP.talk(&mut game, CHARACTER, *npc, now);
+        assert!(lines[npc].string_ids.contains(&dialogue_body(&talked)), "{npc}");
+        assert!(talked.changed, "step {} did not advance", index + 1);
+        assert_eq!(counts(&game, MEETING_THE_TEAM)[index], 1);
+        now += 10;
     }
     assert_eq!(pending_turnin(&game), None, "the hand-in is Eddie's");
     // Eddie's Talk completes the last goal and holds the end screen for him.

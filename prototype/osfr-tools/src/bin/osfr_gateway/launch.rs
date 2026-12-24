@@ -33,6 +33,7 @@ impl Launch {
         let mut resources = None;
         let mut world = None;
         let mut stock_text = None;
+        let mut client_text = None::<PathBuf>;
         let mut security_log = None;
         let mut group_invite_ttl_ms = osfr_tools::social_lists::DEFAULT_GROUP_INVITE_TTL_MS;
         let mut guild_invite_ttl_ms = osfr_tools::guilds::DEFAULT_INVITE_WINDOW_MS;
@@ -90,8 +91,7 @@ impl Launch {
                 "--client-locale" => {
                     let dat = Path::new(&value).join("en_us_data.dat");
                     stock_text = Some(Arc::new(osfr_tools::world_text::stock_hashes(&dat)?));
-                    // L072: names for the referee panel's lists.
-                    osfr_tools::world_text::install_locale(osfr_tools::world_text::locale_rows(&dat)?);
+                    client_text = Some(dat);
                 }
                 "--terrain" => terrain = Some(PathBuf::from(value)),
                 "--resources" => {
@@ -103,6 +103,10 @@ impl Launch {
                 | "--admin-web" | "--admin-client" => {} // read in `run` (`admin_http`)
                 _ => return Err(format!("unknown option {key}").into()),
             }
+        }
+        if let Some(dat) = client_text {
+            // L072: names for the referee panel's lists. After the loop: `--content` may come last.
+            osfr_tools::world_text::install_locale(osfr_tools::world_text::client_rows(&dat, content.as_deref())?);
         }
         if !(1..=osfr_tools::guilds::MAX_INVITE_WINDOW_MS).contains(&guild_invite_ttl_ms) {
             return Err("--guild-invite-ttl-ms must be 1..=600000".into());

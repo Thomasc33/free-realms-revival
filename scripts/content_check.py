@@ -1247,7 +1247,7 @@ class Checker:
                 self.actor_kinds.add(x)
             elif "animation" in lk:
                 self.check_anim(sev, rel, p, k, x)
-            elif lk in GUID_KEYS and rel == "collection_coins.json":  # T449: names a spawn row, defines no actor
+            elif lk in GUID_KEYS and rel in ("collection_coins.json", "townsfolk_lines.json"):  # T449: names a spawn row, defines no actor
                 self.guid_refs.append((sev, rel, p, k, x))
             elif lk in GUID_KEYS:
                 record = path.split(".")[0]
