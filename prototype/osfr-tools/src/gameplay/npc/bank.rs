@@ -78,7 +78,7 @@ impl Gameplay {
         }
     }
 
-    fn bank_rules(&self) -> Option<Bank> {
+    pub(super) fn bank_rules(&self) -> Option<Bank> {
         Bank::load(&self.content_dir).unwrap_or_else(|error| {
             npc_event(
                 serde_json::json!({"event": "bank_content_refused", "error": error.to_string()}),

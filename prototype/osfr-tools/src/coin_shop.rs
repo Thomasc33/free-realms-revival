@@ -246,6 +246,11 @@ impl StoreItem {
         };
         Some(crate::inventory::CoinQuote { cost, discount })
     }
+
+    /// What one costs in coins; `None` when it is not sold for coins.
+    fn unit_price(&self, member: bool) -> Option<u32> {
+        self.member_price_coins.filter(|_| member).or(self.purchase_price_coins)
+    }
 }
 
 impl StoreCatalogue {
@@ -882,7 +887,7 @@ impl CoinShop {
             .filter(move |item| {
                 driven
                     && self.catalogue.seasonal.contains_key(&item.item_id)
-                    && item.purchase_price_coins.is_some()
+                    && self.never_sells(item).is_none()
                     && self.in_season(item.item_id)
                     && !listed(item.item_id)
             })
@@ -1136,12 +1141,17 @@ impl CoinShop {
     /// A definition that exists but cannot be read is refused here instead of becoming an error.
     /// The reason stays server-side: `buy_once` answers with the existing invalid-item reply.
     pub fn sale_block(&self, item_id: i32) -> Option<&'static str> {
-        if private_party_ticket(item_id) {
-            return Some("private parties use invitations, not tickets");
-        }
         // B2: event stock out of season leaves the window and the buy alike.
         if !self.in_season(item_id) {
             return Some("event stock is out of season");
+        }
+        self.kind_block(item_id)
+    }
+
+    /// The part of [`Self::sale_block`] that no season lifts.
+    fn kind_block(&self, item_id: i32) -> Option<&'static str> {
+        if private_party_ticket(item_id) {
+            return Some("private parties use invitations, not tickets");
         }
         let item_type = match self.inventory.presentation(item_id) {
             Ok(presentation) => presentation.item_type,
@@ -1154,6 +1164,25 @@ impl CoinShop {
             19 => Some("rides are Station Cash or earned only"),
             _ => None,
         }
+    }
+
+    /// The result every buyer gets for this row at any time, or `None` when it can be bought. The
+    /// purchase and the lists the client is sent both ask here, so neither offers what the other
+    /// refuses.
+    fn never_sells(&self, item: &StoreItem) -> Option<u32> {
+        if !self.inventory.has_definition(item.item_id) || self.kind_block(item.item_id).is_some() {
+            Some(RESULT_INVALID_ITEM)
+        } else if item.unit_price(true).is_none() {
+            Some(RESULT_SERVICE_UNAVAILABLE)
+        } else {
+            None
+        }
+    }
+
+    /// Everything that can be bought for coins, event and quest stock included.
+    pub(crate) fn sold_items(&self) -> BTreeSet<i32> {
+        let sold = self.catalogue.items.iter().filter(|item| self.never_sells(item).is_none());
+        sold.map(|item| item.item_id).collect()
     }
 
     /// Every coin buy (165/4, the 66/43 vendor buy, `buy`), under the row's stock limit (B2). A
@@ -1210,7 +1239,7 @@ impl CoinShop {
         };
         // T529: what the item is matters before any price or quantity work. The reply and the
         // unchanged state are the existing invalid-item failure; nothing is debited or granted.
-        if !self.inventory.has_definition(item_id)
+        if self.never_sells(item) == Some(RESULT_INVALID_ITEM)
             || self.sale_block(item_id).is_some()
             || (quest_stock(item_id) && !self.open_stock.contains(&item_id))
         {
@@ -1279,12 +1308,7 @@ impl CoinShop {
             ));
         }
         let tint = if tint == 0 { default_tint } else { tint };
-        let unit_price = if member {
-            item.member_price_coins.or(item.purchase_price_coins)
-        } else {
-            item.purchase_price_coins
-        };
-        let Some(unit_price) = unit_price else {
+        let Some(unit_price) = item.unit_price(member) else {
             return Ok(self.failure(
                 1,
                 RESULT_SERVICE_UNAVAILABLE,

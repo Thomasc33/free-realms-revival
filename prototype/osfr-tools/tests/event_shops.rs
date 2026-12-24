@@ -549,6 +549,41 @@ fn seasonal_shelves_grant_the_right_items_only_while_open() {
     }
 }
 
+/// The client greys nothing out for a refusal, so a listed row that no buyer can have looks for sale.
+/// The purchase itself says which rows those are: with every event running and an empty purse, all
+/// others only ask for coins.
+#[test]
+fn the_login_lists_hold_exactly_what_can_be_bought() {
+    let mut lists = osfr_tools::startup_snapshot::StartupSnapshot::load(
+        &stores().with_file_name("startup").join("snapshot.json"),
+    ).unwrap().catalogues.coin_store;
+    let ids = |lists: &osfr_tools::startup_snapshot::CoinStoreSnapshot| -> BTreeSet<i32> {
+        lists.static_items.iter().chain(&lists.dynamic_items).map(|row| row.id).collect()
+    };
+    let before = ids(&lists);
+    let mut game = Gameplay::load(&release(), None).unwrap();
+    game.adopt_coin_store_lists(&mut lists);
+    let after = ids(&lists);
+
+    let mut shop = shop_from(&stores(), 0, 500);
+    shop.follow_events(|_| Some(1));
+    shop.sync_pet_room(100);
+    let bank = osfr_tools::bank::Bank::load(stores().parent().unwrap()).unwrap().unwrap();
+    let mut wanted: BTreeSet<i32> = (bank.coin_store_records(shop.inventory().state()).iter())
+        .map(|record| record.0).filter(|id| before.contains(id)).collect();
+    for &id in &before {
+        shop.open_merchant(vec![id], false);
+        let result = shop.buy(1, id, 1).unwrap().result_code;
+        if !matches!(result, coin_shop::RESULT_INVALID_ITEM | coin_shop::RESULT_SERVICE_UNAVAILABLE) {
+            wanted.insert(id);
+        }
+    }
+    let gone: Vec<_> = before.difference(&after).collect();
+    println!("{} rows before, {} after, gone: {gone:?}", before.len(), after.len());
+    assert_eq!(after, wanted);
+    assert!(!gone.is_empty());
+}
+
 #[test]
 fn captured_static_and_dynamic_stock_leave_and_return_with_the_event() {
     let mut lists = osfr_tools::startup_snapshot::StartupSnapshot::load(

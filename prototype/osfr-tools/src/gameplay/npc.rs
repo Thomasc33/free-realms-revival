@@ -170,9 +170,15 @@ impl Gameplay {
     }
 
     /// Only dynamic rows can be withdrawn by 165/9. Keep the captured words and flags
-    /// for each seasonal row, even when its event is closed at login.
+    /// for each seasonal row, even when its event is closed at login. Rows that nobody can ever buy
+    /// are left out, but not the bank's upgrades, which the bank sells.
     pub fn adopt_coin_store_lists(&mut self, lists: &mut crate::startup_snapshot::CoinStoreSnapshot) {
+        let upgrades = self.bank_rules().map(|bank| bank.coin_store_records(self.inventory.state()));
         if let Some(shop) = self.npc_coin_shop.as_mut() {
+            let mut sold = shop.sold_items();
+            sold.extend(upgrades.into_iter().flatten().map(|record| record.0));
+            lists.static_items.retain(|row| sold.contains(&row.id));
+            lists.dynamic_items.retain(|row| sold.contains(&row.id));
             lists.dynamic_items.extend(lists.static_items.extract_if(.., |row| {
                 shop.seasonal(row.id) || crate::coin_shop::quest_stock(row.id)
             }));
