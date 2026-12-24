@@ -30,7 +30,8 @@
     4110004,
     4110101,
     4110007,
-    4110024
+    4110024,
+    4110103
    ],
    "quests_given": [],
    "quests_accepted": [],
@@ -65,7 +66,9 @@
    "placement_confidence": "low",
    "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
    "greeting_string_id": 7320011,
-   "quest_ids_given": [],
+   "quest_ids_given": [
+    4110108
+   ],
    "quests_given": [],
    "quests_accepted": [],
    "vendor_stock": null,
@@ -139,7 +142,8 @@
    "greeting_string_id": 7320031,
    "quest_ids_given": [
     4110005,
-    4110017
+    4110017,
+    4110107
    ],
    "quests_given": [],
    "quests_accepted": [],
@@ -176,7 +180,8 @@
    "greeting_string_id": 7321051,
    "quest_ids_given": [
     4110008,
-    4110010
+    4110010,
+    4110104
    ],
    "quests_given": [],
    "quests_accepted": [],
@@ -212,7 +217,9 @@
    "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
    "greeting_string_id": 7321061,
    "quest_ids_given": [
-    4110009
+    4110009,
+    4110105,
+    4110109
    ],
    "quests_given": [],
    "quests_accepted": [],
@@ -323,7 +330,8 @@
    "quest_ids_given": [
     4110014,
     4110015,
-    4110016
+    4110016,
+    4110106
    ],
    "quests_given": [],
    "quests_accepted": [],
@@ -363,7 +371,8 @@
     4110020,
     4110021,
     4110025,
-    4110029
+    4110029,
+    4110110
    ],
    "quests_given": [],
    "quests_accepted": [],

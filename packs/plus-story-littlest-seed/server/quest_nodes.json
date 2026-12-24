@@ -239,6 +239,30 @@
    "source_tags": {
     "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
    }
+  },
+  {
+   "key": "plus-story-lost-hat",
+   "name": "Hat Box",
+   "name_id": 7320110,
+   "model_id": 17,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7320110,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
   }
  ],
  "pools": [
@@ -346,6 +370,17 @@
    "node_type": "plus-story-cake-ingredient",
    "zone_definition_id": 1,
    "max_active_nodes": 6,
+   "respawn_seconds": 30,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-lost-hat",
+   "node_type": "plus-story-lost-hat",
+   "zone_definition_id": 1,
+   "max_active_nodes": 4,
    "respawn_seconds": 30,
    "source_tag": "reconstructed",
    "source_tags": {
@@ -1192,6 +1227,66 @@
    "source_tag": "reconstructed",
    "source_tags": {
     "position": "(R) Chosen beside people and pickups that stand in Queensfields; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512056,
+   "pool_key": "plus-story-lost-hat",
+   "zone_definition_id": 1,
+   "position": [
+    -2078.0,
+    -31.9,
+    1134.6
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in Blackspore; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512057,
+   "pool_key": "plus-story-lost-hat",
+   "zone_definition_id": 1,
+   "position": [
+    -2085.2,
+    -31.3,
+    1131.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in Blackspore; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512058,
+   "pool_key": "plus-story-lost-hat",
+   "zone_definition_id": 1,
+   "position": [
+    -2077.6,
+    -29.3,
+    1125.4
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in Blackspore; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512059,
+   "pool_key": "plus-story-lost-hat",
+   "zone_definition_id": 1,
+   "position": [
+    -2069.9,
+    -30.1,
+    1130.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in Blackspore; not yet seen in the client."
    }
   }
  ]
