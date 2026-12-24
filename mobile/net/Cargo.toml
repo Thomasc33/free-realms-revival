@@ -1,0 +1,19 @@
+[package]
+name = "freerealms-net"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+description = "The mobile client's solo server and network client, without any graphics"
+
+[dependencies]
+ed25519-dalek = { version = "2.2", default-features = false, features = ["std", "fast"] }
+getrandom = "0.2.17"
+osfr-tools = { path = "../../prototype/osfr-tools", features = ["embedded"] }
+
+# The transfer of a world, against the real server in `tests/transfer.rs`.
+[dev-dependencies]
+savesync = { path = "../../savesync" }
+
+[target.'cfg(target_vendor = "apple")'.dev-dependencies]
+libc = "0.2"

@@ -60,11 +60,16 @@ pub fn examine(world: &World, config: &Config, running: bool) -> Vec<Finding> {
         _ => found.push(bad("Cannot tell which folder this program is in.")),
     }
     files(world, &mut found);
-    if world.accounts().exists() {
+    if let Some(message) = world.unfinished() {
+        found.push(bad(message));
+    } else if world.accounts().exists() {
         match world.load_accounts() {
             Ok(_) => found.push(good("Accounts can be read.")),
             Err(error) => found.push(bad(format!("{error}. Bring them back with: freerealms-server restore FOLDER"))),
         }
+    }
+    if world.previous().exists() && world.unfinished().is_none() {
+        found.push(note("An earlier world is still in state.previous. The next start or setup moves it to the backups."));
     }
     let folders = ["", "state", "keys", "run"].map(|name| world.data.join(name));
     match folders.iter().filter(|dir| dir.exists()).find_map(|dir| check_private(dir).err()) {

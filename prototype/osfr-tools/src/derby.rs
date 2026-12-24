@@ -1232,7 +1232,11 @@ impl DrivingLine {
                 if stalled_ms >= 2_000 {
                     // A blocked retreat does not get another reverse pulse. Drive
                     // out across the failed line. Keep trying successive bearings,
-                    // not the same two headings in a corner.
+                    // not the same two headings in a corner. After backing out, go on to the
+                    // side the chassis got to: for a head-on ram the side chosen at the
+                    // impact is a rounding error, and may lead back between the two cars.
+                    let across = (from[0] - origin[0]) * c - (from[2] - origin[2]) * s;
+                    let side = if reverse && across.abs() > 0.1 * radius { across.signum() } else { side };
                     let bearing = bearing + side * std::f32::consts::FRAC_PI_2;
                     return Self::Exit { origin: from, bearing, reverse: false, side,
                         progress: 0.0, error: angle_delta(heading, bearing).abs(), stalled_ms: 0, remaining_ms };

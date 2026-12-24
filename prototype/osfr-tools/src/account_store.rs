@@ -189,8 +189,9 @@ pub struct AccountStore {
 /// (R) Cooperative single-writer lock for login, the gateway's staff writes and the offline CLI.
 /// Every writer acquires it before loading the store and holds it across one load-modify-save
 /// only (L042: login per request, not for its life). A stale lock is an operator recovery
-/// decision, never removed on age/PID alone.
-pub struct AccountStoreLock(PathBuf);
+/// decision, never removed on age/PID alone. The second part keeps the whole folder in its place
+/// meanwhile (`save_lease::accounts`): without it the change could go into a new, empty `state/`.
+pub struct AccountStoreLock(PathBuf, #[expect(dead_code, reason = "held until the drop")] Option<std::fs::File>);
 
 /// (R) How long a writer waits out another writer's load-modify-save before reporting busy.
 const LOCK_WAIT: std::time::Duration = std::time::Duration::from_millis(500);
@@ -211,6 +212,7 @@ impl AccountStoreLock {
         name.push(".lock");
         let path = PathBuf::from(name);
         let deadline = std::time::Instant::now() + wait;
+        let whole = crate::save_lease::accounts(store_path, wait)?;
         let mut file = loop {
             match OpenOptions::new().write(true).create_new(true).open(&path) {
                 // Windows answers PermissionDenied, not AlreadyExists, while the holder's
@@ -232,7 +234,7 @@ impl AccountStoreLock {
                 opened => break opened?,
             }
         };
-        let guard = Self(path);
+        let guard = Self(path, whole);
         writeln!(file, "pid={}", std::process::id())?;
         file.sync_all()?;
         Ok(guard)

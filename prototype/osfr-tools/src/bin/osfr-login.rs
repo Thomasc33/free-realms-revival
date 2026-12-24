@@ -26,6 +26,7 @@ use std::{
     net::{IpAddr, SocketAddr, TcpListener, TcpStream, UdpSocket},
     panic::{AssertUnwindSafe, catch_unwind},
     path::PathBuf,
+    sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
 };
 
@@ -73,8 +74,9 @@ struct Options {
     stop_with_stdin: bool,
 }
 impl Options {
-    fn parse() -> Result<Self, Box<dyn std::error::Error>> {
-        let mut args = env::args().skip(1);
+    fn parse(
+        mut args: impl Iterator<Item = String>,
+    ) -> Result<Self, Box<dyn std::error::Error>> {
         let mut bind = "127.0.0.1:20042".parse::<SocketAddr>()?;
         let (
             mut resources,
@@ -1031,8 +1033,15 @@ impl Drop for Session {
     }
 }
 
-fn run() -> Result<(), Box<dyn std::error::Error>> {
-    let options = Options::parse()?;
+/// Serve with these command-line options until the time is up, standard input ends
+/// (`--stop-with-stdin`) or `stop` turns true. `ready` gets the login address and, with an account
+/// store, the broker's. `main` is this call; a phone makes it on a thread.
+pub fn run(
+    args: &[String],
+    stop: Option<&AtomicBool>,
+    ready: impl FnOnce(SocketAddr, Option<SocketAddr>),
+) -> Result<(), Box<dyn std::error::Error>> {
+    let options = Options::parse(args.iter().cloned())?;
     // (R) Account-store mode never creates/migrates a store from network input.
     // L042: startup only validates the store and refuses a stale lock; each save locks it.
     if options.authenticated {
@@ -1068,7 +1077,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             "protocol":"AUTH2"})
         );
     }
-    let stop = options.stop_with_stdin.then(osfr_tools::supervised::stop_with_stdin).transpose()?;
+    ready(
+        socket.local_addr()?,
+        broker.as_ref().map(|broker| broker.listener.local_addr()).transpose()?,
+    );
+    let input = options.stop_with_stdin.then(osfr_tools::supervised::stop_with_stdin).transpose()?;
     let start = Instant::now();
     let mut sessions: HashMap<SocketAddr, Session> = HashMap::new();
     let mut handshakes = IpLimiter::new(20.0, 32.0, 1024);
@@ -1079,7 +1092,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         if options.seconds > 0 && start.elapsed() >= Duration::from_secs(options.seconds) {
             break;
         }
-        if stop.as_ref().is_some_and(|stop| stop.load(std::sync::atomic::Ordering::Relaxed)) {
+        if [stop, input.as_deref()].into_iter().flatten().any(|stop| stop.load(Ordering::Relaxed)) {
             break;
         }
         if let Some(broker) = &mut broker {
@@ -1198,7 +1211,7 @@ fn expired(age: Duration, idle: Duration, awaiting_auth: bool, logged_in: bool, 
 }
 
 fn main() {
-    if let Err(e) = run() {
+    if let Err(e) = run(&env::args().skip(1).collect::<Vec<_>>(), None, |_, _| {}) {
         eprintln!("osfr-login: {e}");
         std::process::exit(1);
     }

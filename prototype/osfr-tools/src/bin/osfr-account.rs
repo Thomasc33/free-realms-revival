@@ -103,6 +103,8 @@ fn run(mut args: impl Iterator<Item = String>) -> Result<(), Box<dyn Error>> {
             _ => Err("state must be on or off"),
         })
         .transpose()?;
+    // First: in the middle of a transfer or a restore no folder may be made here.
+    let _whole = osfr_tools::save_lease::accounts(&path, osfr_tools::save_moves::ACCOUNTS_WAIT)?;
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         std::fs::create_dir_all(parent)?;
     }

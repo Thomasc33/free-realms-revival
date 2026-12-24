@@ -207,9 +207,10 @@ pub(super) fn bind_logged(address: SocketAddr, name: &str, nonblocking: bool) ->
 
 /// `run`'s entry: the panel from the command line, or `None` when it is off or cannot bind.
 pub(super) fn open_from_args(
+    args: impl Iterator<Item = String>,
     options: &Options,
 ) -> Result<Option<Box<AdminHttp>>, Box<dyn std::error::Error>> {
-    match Config::from_args(env::args().skip(1), options)? {
+    match Config::from_args(args, options)? {
         Some(config) => Ok(open(config, options)?),
         None => Ok(None),
     }

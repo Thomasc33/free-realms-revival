@@ -1,0 +1,45 @@
+//! The names beside a `state/` folder that everybody who moves or guards it must agree on, as endings of
+//! that folder's name, and how its locks are opened. This file is the only place for them and uses only
+//! the standard library, so that `savesync`, which does not depend on this crate, can include it by
+//! its path. Who takes which lock is written in `save_lease.rs`.
+use std::{
+    fs::File,
+    io,
+    path::{Path, PathBuf},
+};
+
+/// `state.ready`: the world that comes, whole and checked.
+pub const READY: &str = "ready";
+/// `state.replaced`: the world that was here, on its way to the backups.
+pub const REPLACED: &str = "replaced";
+/// `state.previous`: the world that was here, while `freerealms-server` puts another in its place.
+pub const PREVIOUS: &str = "previous";
+/// `state.lock`: who plays on the world, copies it or replaces it.
+pub const LOCK: &str = "lock";
+/// `state.accounts.lock`: who changes the accounts, against who copies or replaces the folder.
+pub const ACCOUNTS_LOCK: &str = "accounts.lock";
+/// How long a mover waits for the accounts lock: a change of the accounts takes milliseconds.
+pub const ACCOUNTS_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
+
+pub fn beside(folder: &Path, ending: &str) -> PathBuf {
+    let mut name = folder.file_name().unwrap_or_default().to_owned();
+    name.push(".");
+    name.push(ending);
+    folder.with_file_name(name)
+}
+
+/// The lock may belong to another user, such as root after a command with sudo: reading is enough
+/// to lock it, alone too: `flock` on Unix does not ask how the file was opened, and `LockFileEx` on
+/// Windows asks for read or write access. (Linux over NFS does ask for write access. The lock then
+/// fails with an error, and nobody goes on without it.) `None` only if it is missing and cannot be made.
+pub fn open_lock(lock: &Path) -> io::Result<Option<File>> {
+    let refused = match File::options().read(true).write(true).create(true).truncate(false).open(lock) {
+        Err(error) if matches!(error.kind(), io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem) => error,
+        opened => return opened.map(Some),
+    };
+    match File::open(lock) {
+        Ok(file) => Ok(Some(file)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(_) => Err(io::Error::new(refused.kind(), format!("{} belongs to another user: {refused}", lock.display()))),
+    }
+}

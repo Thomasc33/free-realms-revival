@@ -223,6 +223,13 @@ impl Terrain {
         Ok(terrain)
     }
 
+    /// [`Self::load`] with the obstacles read from their files on demand (`Obstacles::load_paged`).
+    pub fn load_paged(dir: &Path) -> Result<Self, String> {
+        let mut terrain = Self::load_heights(dir)?;
+        terrain.obstacles = Obstacles::load_paged(dir);
+        Ok(terrain)
+    }
+
     /// Load only the `.hgt` grids. Callers that never query placed-object collision (the
     /// placement suites' shared lab terrain, for example) skip parsing every `.obs` file;
     /// `obstacles()` is then empty, which is the heightfield-only behaviour.

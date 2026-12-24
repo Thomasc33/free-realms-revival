@@ -222,6 +222,9 @@ freerealms-server restore FOLDER
 ```
 
 `backup` prints the folder it made. It holds the server's secret keys: keep it to yourself.
+`restore` deletes nothing: the world that was here moves into `backups`, and it says where. If it is cut off, for
+example by a power cut, `run` or `setup` finishes it or puts the earlier world back. If two worlds are then in the
+folder, it changes nothing and prints the steps to keep either. `doctor` only looks: it never moves a world.
 
 ## Bring your launcher world along (Windows)
 

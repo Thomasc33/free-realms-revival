@@ -4,10 +4,11 @@
 use super::Arguments;
 use super::config::{Access, Config, address, realm_name};
 use super::doctor::{self, Level};
-use super::files::{LOCALE, World, copy_tree, swap_in};
+use super::files::{LOCALE, World, copy_tree, copy_world, hold_saves, swap_in, waiting};
 use super::game::GameFiles;
 use super::system::write_private;
 use osfr_tools::net_policy::is_private_network;
+use osfr_tools::save_lease::Unfinished;
 use osfr_tools::server_rules::{self, ServerRules};
 use std::fs;
 use std::io::{BufRead, IsTerminal, Write};
@@ -25,6 +26,9 @@ Before you open a server to the whole internet:
 For friends only, a VPN such as Tailscale with --friends is much safer.";
 
 pub fn setup(world: &World, args: &Arguments) -> Result<u8, String> {
+    if let Some(message) = waiting(&world.data) {
+        return Err(message);
+    }
     let new = !world.config().exists();
     if new {
         refuse_foreign_folder(&world.data)?;
@@ -99,7 +103,7 @@ fn refuse_foreign_folder(data: &Path) -> Result<(), String> {
             data.display()
         ));
     }
-    let known = ["content", "terrain", "client", "state", "keys", "logs", "backups", "run", "mods", "mod-packs", "modded-content"];
+    let known = ["content", "terrain", "client", "state", "state.lock", "state.accounts.lock", "keys", "logs", "backups", "run", "mods", "mod-packs", "modded-content"];
     let Ok(entries) = fs::read_dir(data) else { return Ok(()) };
     for entry in entries.flatten() {
         // `.new` and `.previous` are left by a setup that was interrupted.
@@ -352,39 +356,38 @@ fn content(world: &World, args: &Arguments) -> Result<(), String> {
 }
 
 /// Bring in the accounts and characters of a world made elsewhere: the launcher's, or any folder
-/// with `state/` in it. The old world is only read.
+/// with `state/` in it. The old world is only read, and both are held until all of it is here.
 fn import(world: &World, source: &str) -> Result<(), String> {
+    let _here = hold_saves(&world.data)?;
     if world.accounts().exists() {
-        return Err("This server already has accounts. Import only into a new --data folder.".into());
+        return Err("This server already has accounts. Import only into a new --data folder. If an import into this one was \
+            cut off, its players are here already: run setup again without --import."
+            .into());
     }
     let from = match source {
         "launcher" => launcher_folder("server").ok_or("There is no launcher world on this computer. Name its server folder instead.")?,
         dir => PathBuf::from(dir),
     };
-    if !from.join("state").join("identity.accounts.json").is_file() {
-        return Err(format!("{} holds no world: it has no state folder with accounts.", from.display()));
+    let no_world = || format!("{} holds no world: it has no state folder with accounts.", from.display());
+    // Looked at twice: a folder without a world gets no lock file, and only the held one counts.
+    let has_accounts = || from.join("state").join("identity.accounts.json").is_file().then_some(()).ok_or_else(no_world);
+    if !Unfinished::waits_beside(&from.join("state")) {
+        has_accounts()?;
     }
-    in_use(&from)?;
+    let _there = hold_saves(&from)?;
+    has_accounts()?;
     println!("Copying the world's players ...");
-    let fresh = world.data.join("state.new");
-    let _ = fs::remove_dir_all(&fresh);
-    copy_tree(&from.join("state"), &fresh)?;
-    // As in `restore`: this world's own mark stays, though it has no accounts yet.
-    if server_rules::cheats_used(&world.state()) {
-        server_rules::remember_cheats(&fresh).map_err(|error| format!("Cannot keep the cheats mark: {error}"))?;
-    }
-    let _ = fs::remove_file(fresh.join("identity.accounts.json.lock"));
-    swap_in(&fresh, &world.state(), false)?;
-    super::system::private_dir(&world.state())?;
+    copy_world(&from, world)?;
     // The launcher keeps its realm's identity with its profile; other folders keep it in keys/.
     let profile = std::env::var_os("APPDATA")
         .map(|home| PathBuf::from(home).join("FreeRealmsExpanded").join("profiles").join("local-realm").join("realm"))
         .filter(|_| launcher_folder("server").is_some_and(|dir| dir == from));
+    let mut keys = Vec::new();
     for name in ["server.id", "listing.key"] {
         let places = [Some(from.join("keys").join(name)), profile.as_ref().map(|dir| dir.join(name))];
         let kept = places.into_iter().flatten().find_map(|path| fs::read(path).ok()).filter(|bytes| bytes.len() == 32);
         match kept {
-            Some(bytes) => write_private(&world.key(name), &bytes)?,
+            Some(bytes) => keys.push((name, bytes)),
             None if name == "server.id" => {
                 println!("Note: that world's identity was not found, so this server gets a new one. Friends must join it again.");
             }
@@ -392,8 +395,12 @@ fn import(world: &World, source: &str) -> Result<(), String> {
         }
     }
     // A world of this program brings its console account along.
-    if let Ok(bytes) = fs::read(from.join("keys").join("console.json")) {
-        write_private(&world.key("console.json"), &bytes)?;
+    let console = fs::read(from.join("keys").join("console.json")).ok();
+    keys.extend(console.clone().map(|bytes| ("console.json", bytes)));
+    if let Some(kept) = world.replace_state("before-import", &keys, None)? {
+        println!("What was here is kept in {}", kept.display());
+    }
+    if console.is_some() {
         return Ok(());
     }
     println!(
@@ -401,17 +408,6 @@ fn import(world: &World, source: &str) -> Result<(), String> {
          public key the launcher shows, and allow it: freerealms-server allow-key local KEY"
     );
     Ok(())
-}
-
-/// A gateway holds this lock while it runs on a world (`save_leases` in osfr-gateway).
-fn in_use(from: &Path) -> Result<(), String> {
-    let lock = from.join("state").join("character.json.gateway.lock");
-    match fs::File::open(lock) {
-        Ok(file) if matches!(file.try_lock_shared(), Err(fs::TryLockError::WouldBlock)) => {
-            Err("That world is being played right now. Close it first, then import it.".into())
-        }
-        _ => Ok(()),
-    }
 }
 
 #[cfg(test)]

@@ -246,6 +246,13 @@ fn command(arguments: &[String]) -> Result<u8, String> {
             .into());
     }
     let world = World { data: data_folder(&args)? };
+    // `doctor` lists what is unfinished among the rest, and like all that only tell something moves nothing.
+    let tells = matches!(name, "invite" | "registry-entry") || (name == "admin" && args.words.is_empty());
+    if tells {
+        world.unfinished().map_or(Ok(()), Err)?;
+    } else if matches!(name, "setup" | "run" | "backup" | "restore" | "admin" | "allow-key") {
+        world.finish_restore()?;
+    }
     match name {
         "setup" => setup::setup(&world, &args),
         "run" => run::run(&world),
@@ -268,7 +275,7 @@ fn command(arguments: &[String]) -> Result<u8, String> {
 }
 
 fn check(world: &World) -> Result<u8, String> {
-    let config = world.load_config()?;
+    let config = world.load_config().map_err(|error| world.unfinished().unwrap_or(error))?;
     let found = doctor::examine(world, &config, world.is_running());
     for finding in &found {
         let mark = match finding.level {
@@ -276,7 +283,9 @@ fn check(world: &World) -> Result<u8, String> {
             doctor::Level::Note => "note   ",
             doctor::Level::Bad => "PROBLEM",
         };
-        println!("{mark}  {}", system::clean(&finding.text));
+        let mut lines = finding.text.lines().map(system::clean);
+        println!("{mark}  {}", lines.next().unwrap_or_default());
+        lines.for_each(|line| println!("         {line}"));
     }
     let bad = found.iter().filter(|finding| finding.level == doctor::Level::Bad).count();
     println!("{}", if bad == 0 { "\nThe server can start.".into() } else { format!("\n{bad} to fix before the server can start.") });

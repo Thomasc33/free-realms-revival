@@ -7,6 +7,10 @@ license = "AGPL-3.0-or-later"
 description = "Local inspection and extraction of the supplied Free Realms asset packs"
 default-run = "osfr-tools"
 
+[features]
+# The gateway, login and bot binaries as library modules, for an app that may not start programs.
+embedded = []
+
 [dependencies]
 miniz_oxide = "0.9"
 serde = { version = "1", features = ["derive"] }

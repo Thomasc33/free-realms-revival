@@ -2,17 +2,13 @@
 //! The game's own login key is left out, and so is the world content: neither is the host's.
 use super::Arguments;
 use super::config::Config;
-use super::files::{World, copy_tree, swap_in};
+use super::files::{KEYS, World, copy_tree, copy_world, hold_saves};
 use super::run::stamp;
-use super::system::{private_dir, write_private};
+use super::system::private_dir;
 use osfr_tools::account_store::AccountStore;
-use osfr_tools::server_rules;
 use std::fs;
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
-
-/// The keys that make this server itself. `handoff.key` lives for one run only.
-const KEYS: [&str; 3] = ["server.id", "listing.key", "console.json"];
 
 pub fn backup(world: &World, args: &Arguments) -> Result<u8, String> {
     world.load_config()?;
@@ -20,6 +16,7 @@ pub fn backup(world: &World, args: &Arguments) -> Result<u8, String> {
     // do all of these belong to the same moment.
     world.must_be_stopped("make a backup")?;
     let _lock = world.lock_run()?;
+    let _saves = hold_saves(&world.data)?;
     let parent = match args.words.first() {
         Some(dir) => PathBuf::from(dir),
         None => world.backups(),
@@ -38,14 +35,7 @@ fn save(world: &World, parent: &Path, kind: &str) -> Result<PathBuf, String> {
     }
     private_dir(&to)?;
     copy_tree(&world.state(), &to.join("state"))?;
-    fs::create_dir(to.join("keys")).map_err(|error| format!("Cannot make the backup: {error}"))?;
-    for name in KEYS {
-        if let Ok(bytes) = fs::read(world.key(name)) {
-            write_private(&to.join("keys").join(name), &bytes)?;
-        }
-    }
-    let settings = fs::read(world.config()).map_err(|error| format!("Cannot read the settings: {error}"))?;
-    write_private(&to.join("server.conf"), &settings)?;
+    world.copy_settings(&to)?;
     Ok(to)
 }
 
@@ -57,6 +47,8 @@ pub fn restore(world: &World, args: &Arguments) -> Result<u8, String> {
     world.must_be_stopped("restore a backup")?;
     // Everything is checked before anything is replaced.
     Config::load(&from.join("server.conf")).map_err(|error| format!("This is not a backup: {error}"))?;
+    // It may be the folder of another server.
+    let _source = hold_saves(from)?;
     AccountStore::load(&from.join("state").join("identity.accounts.json"))
         .map_err(|error| format!("The accounts in this backup cannot be read: {error}"))?;
     let keys: Vec<(&str, Vec<u8>)> =
@@ -64,6 +56,7 @@ pub fn restore(world: &World, args: &Arguments) -> Result<u8, String> {
     if !keys.iter().any(|(name, bytes)| *name == "server.id" && bytes.len() == 32) {
         return Err("This backup has no server identity (keys/server.id).".into());
     }
+    let settings = fs::read(from.join("server.conf")).map_err(|error| format!("Cannot read the settings: {error}"))?;
     if !args.has("--yes") {
         if !std::io::stdin().is_terminal() {
             return Err("Restoring replaces the players and settings of this server. Add --yes to go on.".into());
@@ -78,25 +71,11 @@ pub fn restore(world: &World, args: &Arguments) -> Result<u8, String> {
     }
     world.make_private()?;
     let _lock = world.lock_run()?;
-    if world.config().exists() {
-        let kept = save(world, &world.backups(), "before-restore")?;
+    let _saves = hold_saves(&world.data)?;
+    copy_world(from, world)?;
+    if let Some(kept) = world.replace_state("before-restore", &keys, Some(&settings))? {
         println!("What was here is kept in {}", kept.display());
     }
-    let fresh = world.data.join("state.new");
-    let _ = fs::remove_dir_all(&fresh);
-    copy_tree(&from.join("state"), &fresh)?;
-    // An older backup does not take the mark of a world that had cheats on away.
-    if server_rules::cheats_used(&world.state()) {
-        server_rules::remember_cheats(&fresh).map_err(|error| format!("Cannot keep the cheats mark: {error}"))?;
-    }
-    let _ = fs::remove_file(fresh.join("identity.accounts.json.lock"));
-    swap_in(&fresh, &world.state(), false)?;
-    private_dir(&world.state())?;
-    for (name, bytes) in keys {
-        write_private(&world.key(name), &bytes)?;
-    }
-    let settings = fs::read(from.join("server.conf")).map_err(|error| format!("Cannot read the settings: {error}"))?;
-    write_private(&world.config(), &settings)?;
     println!("Restored. Check it with: freerealms-server doctor");
     Ok(0)
 }

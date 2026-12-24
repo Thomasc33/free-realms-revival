@@ -33,6 +33,8 @@ pub mod daily_wheel;
 pub mod derby;
 pub mod derby_gateway;
 pub mod dev_teleport;
+#[cfg(feature = "embedded")]
+pub mod embedded;
 pub mod encounter;
 pub mod encounter_invite;
 pub mod enemies;
@@ -139,6 +141,8 @@ pub mod recipe_book;
 pub mod recipes;
 pub mod rewards;
 pub mod road_graph;
+pub mod save_lease;
+pub mod save_moves;
 pub mod secure_channel;
 pub mod security_log;
 pub mod server_rules;

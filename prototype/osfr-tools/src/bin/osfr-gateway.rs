@@ -80,6 +80,8 @@ mod portrait_http;
 mod gm_panel_routing;
 #[path = "osfr_gateway/client_area_routing.rs"]
 mod client_area_routing;
+#[path = "osfr_gateway/control.rs"]
+pub mod control;
 #[path = "osfr_gateway/moderation.rs"]
 mod moderation;
 #[path = "osfr_gateway/offer_routing.rs"]
@@ -2899,47 +2901,9 @@ const DIRECT_BUDGET: (f64, f64) = PACKET_BUDGET;
 const SHIP_REPORT: [u8; 4] = [94, 0, 16, 0];
 const BYTE_BUDGET: (f64, f64) = (256.0 * 1024.0, 1024.0 * 1024.0);
 
-/// A realm owns its whole character directory, including trade/claim recovery.
-/// Solo hosts may share a directory, but not a save or a realm's character
-/// directory. Keep locks off the atomically replaced files: stale sidecars
-/// confer no ownership after the OS closes a crashed gateway's handles.
-fn save_leases(options: &Options) -> Result<[fs::File; 2], Box<dyn std::error::Error>> {
-    let realm = options.account_store.is_some();
-    let directory_lock = if realm {
-        character_state_path(&options.state, 0).with_file_name(".osfr-gateway.lock")
-    } else {
-        options.state.with_file_name(".osfr-gateway.lock")
-    };
-    if let Some(parent) = directory_lock
-        .parent()
-        .filter(|path| !path.as_os_str().is_empty())
-    {
-        fs::create_dir_all(parent)?;
-    }
-    let open = |path: &Path| {
-        fs::File::options()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .open(path)
-    };
-    let directory = open(&directory_lock)?;
-    if realm {
-        directory.try_lock()?;
-    } else {
-        directory.try_lock_shared()?;
-    }
-    let mut name = options.state.as_os_str().to_owned();
-    name.push(".gateway.lock");
-    let state = open(Path::new(&name))?;
-    state.try_lock()?;
-    Ok([directory, state])
-}
-
 pub struct Server {
     options: Options,
-    _save_leases: [fs::File; 2],
+    _save_leases: Vec<fs::File>,
     /// Account-store mode: the pre-login gateway each handshake clones (S05).
     template: Option<Box<Gateway>>,
     handshakes: IpLimiter,
@@ -3313,11 +3277,25 @@ impl Server {
     }
 
     fn with_limit(options: Options, max_sessions: usize) -> Result<Self, Box<dyn std::error::Error>> {
+        Self::with_leases(options, max_sessions, None)
+    }
+
+    /// `leases`: from `osfr_tools::save_lease`, when the caller already holds this save.
+    fn with_leases(
+        options: Options,
+        max_sessions: usize,
+        leases: Option<Vec<fs::File>>,
+    ) -> Result<Self, Box<dyn std::error::Error>> {
         if !osfr_tools::net_policy::bind_allowed(options.bind.ip(), options.allow_lan, true) {
             return Err("gateway binds loopback, or a private-network IP with --allow-lan".into());
         }
-        let leases =
-            save_leases(&options).map_err(|error| format!("gateway save lease: {error}"))?;
+        let leases = leases
+            .map_or_else(|| osfr_tools::save_lease::take(&options.state, options.account_store.is_some()), Ok)
+            .map_err(|error| format!("gateway save lease: {error}"))?;
+        // Only now: in an unfinished transfer (`Unfinished`) nothing may be made in `state/`.
+        if options.rules.cheats {
+            osfr_tools::server_rules::remember_cheats(options.state.parent().unwrap_or(Path::new("")))?;
+        }
         if let Some(account_store) = &options.account_store {
             // On first use the login server creates the store by migrating the
             // legacy save; sessions load it after login, so it may not exist yet.
@@ -4428,49 +4406,57 @@ fn contain<T>(
     catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|_| Err("internal_error".into()))
 }
 
-fn run() -> Result<(), Box<dyn std::error::Error>> {
-    let trace_path = trace_path_from_args();
-    let tick_window = tick_stats::TickStats::window_from_args(env::args().skip(1))?;
-    let mut launch = launch::Launch::parse(env::args().skip(1))?;
+/// Serve with these command-line options until the time is up, standard input ends
+/// (`--stop-with-stdin`) or `control` stops it; every player is saved on the way out, also after a
+/// fault. `ready` gets the bound address. `main` is this call; a phone makes it on a thread.
+pub fn run(
+    args: &[String],
+    mut control: Option<control::Control>,
+    ready: impl FnOnce(SocketAddr),
+) -> Result<(), Box<dyn std::error::Error>> {
+    let args = || args.iter().cloned();
+    let trace_path = args().skip_while(|arg| arg != "--trace").nth(1).map(PathBuf::from);
+    let tick_window = tick_stats::TickStats::window_from_args(args())?;
+    let mut launch = launch::Launch::parse(args())?;
     launch.apply_mods()?;
     let stop = launch.stop_with_stdin.then(osfr_tools::supervised::stop_with_stdin).transpose()?;
-    if launch.options.rules.cheats {
-        let state = launch.options.state.parent().unwrap_or(Path::new(""));
-        osfr_tools::server_rules::remember_cheats(state)?;
-    }
-    let mut server = Server::with_limit(launch.options, launch.max_sessions)?;
+    let leases = control.as_mut().and_then(|control| control.leases.take());
+    let mut server = Server::with_leases(launch.options, launch.max_sessions, leases)?;
     if launch.portrait_uploads {
         server.enable_portraits()?;
     }
     server.trace = trace_path.as_deref().map(trace::Trace::open).transpose()?;
     server.tick_stats = tick_stats::TickStats::new(tick_window);
-    server.admin = admin_http::open_from_args(&server.options)?;
+    server.admin = admin_http::open_from_args(args(), &server.options)?;
     event(
         json!({"event":"listening","address":server.local_addr()?.to_string(),"max_sessions":server.world.max_sessions,"dev_tools":server.options.dev_tools}),
     );
+    ready(server.local_addr()?);
     while (server.options.seconds == 0
         || server.start.elapsed() < Duration::from_secs(server.options.seconds))
         && !stop.as_ref().is_some_and(|stop| stop.load(std::sync::atomic::Ordering::Relaxed))
+        && !control.as_ref().is_some_and(control::Control::stopped)
     {
-        server.step()?;
+        if let Err(error) = server.step() {
+            // A phone's system can take the socket away while the app sleeps.
+            match server.shutdown() {
+                Ok(()) => control.iter().for_each(control::Control::saved),
+                Err(unsaved) => eprintln!("osfr-gateway: {unsaved}"),
+            }
+            return Err(error);
+        }
+        if let Some(control) = &control {
+            control.serve(&mut server);
+        }
     }
     server.shutdown()?;
+    control.iter().for_each(control::Control::saved);
     event(json!({"event":"stopped"}));
     Ok(())
 }
 
-fn trace_path_from_args() -> Option<PathBuf> {
-    let mut args = env::args().skip(1);
-    while let Some(arg) = args.next() {
-        if arg == "--trace" {
-            return args.next().map(PathBuf::from);
-        }
-    }
-    None
-}
-
 fn main() {
-    if let Err(error) = run() {
+    if let Err(error) = run(&env::args().skip(1).collect::<Vec<_>>(), None, |_| {}) {
         eprintln!("osfr-gateway: {error}");
         std::process::exit(1);
     }

@@ -35,6 +35,9 @@
 
 use std::{collections::HashMap, fs, path::Path};
 
+mod paged;
+use paged::PagedZone;
+
 const MAGIC: &[u8; 8] = b"OSFROBS1";
 const VERSION: u32 = 1;
 /// A bucket is this wide on both axes (m). Triangles are small relative to it.
@@ -253,6 +256,21 @@ impl ZoneObstacles {
         clearance: f32,
         body_height: f32,
     ) -> bool {
+        self.segment_blocked_in(a, b, clearance, body_height, |col, row, budget| {
+            faces_hit(self.faces(col, row), a, b, clearance, body_height, budget)
+        })
+    }
+
+    /// [`Self::segment_blocked`] with the caller's test of one cell: this grid's own faces, or
+    /// the ones [`PagedZone`] reads from the file.
+    fn segment_blocked_in(
+        &self,
+        a: [f32; 3],
+        b: [f32; 3],
+        clearance: f32,
+        body_height: f32,
+        cell_hits: impl FnMut(u32, u32, &mut usize) -> bool,
+    ) -> bool {
         if !a.iter().chain(&b).all(|value| value.is_finite())
             || !clearance.is_finite()
             || clearance < 0.0
@@ -264,7 +282,7 @@ impl ZoneObstacles {
         if (a[0] - b[0]).abs() <= 1e-4 && (a[2] - b[2]).abs() <= 1e-4 {
             return false;
         }
-        self.segment_hits(a, b, clearance, body_height)
+        self.segment_hits(a, b, cell_hits)
     }
 
     /// The highest horizontal surface at `(x, z)` at or below `from_y` and at most
@@ -289,31 +307,8 @@ impl ZoneObstacles {
         accept: impl Fn(&[[f32; 3]; 3]) -> bool,
         prefer: impl Fn(f32, f32) -> bool,
     ) -> Option<f32> {
-        if !x.is_finite()
-            || !z.is_finite()
-            || !from_y.is_finite()
-            || !(step_down.is_finite() && step_down > 0.0)
-        {
-            return None;
-        }
         let (col, row) = self.cell_of(x, z)?;
-        let bucket = row as usize * self.cols as usize + col as usize;
-        let start = self.bucket_start[bucket] as usize;
-        let end = self.bucket_start[bucket + 1] as usize;
-        let mut best: Option<f32> = None;
-        for &id in &self.bucket_items[start..end] {
-            if !accept(&self.triangles[id as usize]) {
-                continue;
-            }
-            let Some(y) = triangle_surface(self.triangles[id as usize], x, z, MAX_SLOPE_DEGREES)
-            else {
-                continue;
-            };
-            if y <= from_y && y >= from_y - step_down && best.is_none_or(|top| prefer(y, top)) {
-                best = Some(y);
-            }
-        }
-        best
+        best_surface(self.faces(col, row), x, z, from_y, step_down, accept, prefer)
     }
 
     fn cell_of(&self, x: f32, z: f32) -> Option<(u32, u32)> {
@@ -328,7 +323,12 @@ impl ZoneObstacles {
         Some((col as u32, row as u32))
     }
 
-    fn segment_hits(&self, a: [f32; 3], b: [f32; 3], clearance: f32, body_height: f32) -> bool {
+    fn segment_hits(
+        &self,
+        a: [f32; 3],
+        b: [f32; 3],
+        mut cell_hits: impl FnMut(u32, u32, &mut usize) -> bool,
+    ) -> bool {
         // Only the cells the segment's x/z box overlaps can hold a hit. A segment
         // entirely outside the grid has none (every triangle is inside it).
         let low_x = a[0].min(b[0]);
@@ -350,7 +350,7 @@ impl ZoneObstacles {
         let mut budget = MAX_QUERY_TRIANGLES;
         for row in row(low_z)..=row(high_z) {
             for col in col(low_x)..=col(high_x) {
-                if self.bucket_hits(col, row, a, b, clearance, body_height, &mut budget) {
+                if cell_hits(col, row, &mut budget) {
                     return true;
                 }
             }
@@ -358,32 +358,12 @@ impl ZoneObstacles {
         false
     }
 
-    /// Inspect one bucket's triangles, stopping after `budget` tests. Exhausting the
-    /// budget is a refusal (blocked): a path that would need more work than the
-    /// format's query bound is not allowed through, never scanned without limit.
-    fn bucket_hits(
-        &self,
-        col: u32,
-        row: u32,
-        a: [f32; 3],
-        b: [f32; 3],
-        clearance: f32,
-        body_height: f32,
-        budget: &mut usize,
-    ) -> bool {
+    /// The triangles listed in one cell.
+    fn faces(&self, col: u32, row: u32) -> impl Iterator<Item = &[[f32; 3]; 3]> {
         let bucket = row as usize * self.cols as usize + col as usize;
         let start = self.bucket_start[bucket] as usize;
         let end = self.bucket_start[bucket + 1] as usize;
-        for &id in &self.bucket_items[start..end] {
-            if *budget == 0 {
-                return true;
-            }
-            *budget -= 1;
-            if triangle_crosses_band(a, b, self.triangles[id as usize], clearance, body_height) {
-                return true;
-            }
-        }
-        false
+        self.bucket_items[start..end].iter().map(|&id| &self.triangles[id as usize])
     }
 
     pub fn to_bytes(&self) -> Vec<u8> {
@@ -420,50 +400,11 @@ impl ZoneObstacles {
     /// Parse one bounded `OSFROBS1` zone. Any inconsistency is an error; the caller
     /// logs it and leaves the zone without obstacles.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, String> {
-        if bytes.len() > MAX_FILE_BYTES {
-            return Err("obstacle file is over the size limit".into());
-        }
-        if bytes.len() < HEADER || &bytes[..8] != MAGIC {
-            return Err("not an OSFROBS1 obstacle file".into());
-        }
-        let f = |at: usize| {
-            crate::le::f32(bytes, at).ok_or_else(|| "truncated obstacle header".to_string())
-        };
+        let (grid, triangles, items) = Self::grid_from_header(bytes, bytes.len())?;
+        let buckets = grid.cols as usize * grid.rows as usize;
         let u = |at: usize| {
-            crate::le::u32(bytes, at).ok_or_else(|| "truncated obstacle header".to_string())
+            crate::le::u32(bytes, at).ok_or_else(|| "truncated obstacle table".to_string())
         };
-        let version = u(8)?;
-        if version != VERSION {
-            return Err(format!("unsupported obstacle version {version}"));
-        }
-        let cell = f(12)?;
-        let (min_x, min_z) = (f(16)?, f(20)?);
-        let (cols, rows) = (u(24)?, u(28)?);
-        let (triangles, items) = (u(32)? as usize, u(36)? as usize);
-        if !(cell.is_finite() && (0.5..=256.0).contains(&cell))
-            || !min_x.is_finite()
-            || !min_z.is_finite()
-        {
-            return Err("bad obstacle grid header".into());
-        }
-        if cols as u64 > MAX_BUCKET_SIDE || rows as u64 > MAX_BUCKET_SIDE {
-            return Err("obstacle grid is over the format limit".into());
-        }
-        let buckets = cols as usize * rows as usize;
-        if buckets == 0 || buckets > MAX_BUCKETS || triangles > MAX_TRIANGLES || items > MAX_ITEMS {
-            return Err("obstacle counts are over the format limit".into());
-        }
-        let expected = HEADER
-            .checked_add(triangles * 36)
-            .and_then(|size| size.checked_add((buckets + 1) * 4))
-            .and_then(|size| size.checked_add(items * 4))
-            .ok_or_else(|| "obstacle file size overflows".to_string())?;
-        if bytes.len() != expected {
-            return Err(format!(
-                "obstacle file is {} bytes, header says {expected}",
-                bytes.len()
-            ));
-        }
         let mut offset = HEADER;
         let mut mesh = Vec::with_capacity(triangles);
         for _ in 0..triangles {
@@ -507,16 +448,120 @@ impl ZoneObstacles {
             bucket_items.push(id);
         }
         Ok(Self {
+            triangles: mesh,
+            bucket_start,
+            bucket_items,
+            ..grid
+        })
+    }
+
+    /// The grid a file header describes (no triangles yet), its triangle and item counts, all
+    /// checked against the format's bounds and the file's length.
+    fn grid_from_header(bytes: &[u8], file_bytes: usize) -> Result<(Self, usize, usize), String> {
+        if file_bytes > MAX_FILE_BYTES {
+            return Err("obstacle file is over the size limit".into());
+        }
+        if bytes.len() < HEADER || &bytes[..8] != MAGIC {
+            return Err("not an OSFROBS1 obstacle file".into());
+        }
+        let f = |at: usize| {
+            crate::le::f32(bytes, at).ok_or_else(|| "truncated obstacle header".to_string())
+        };
+        let u = |at: usize| {
+            crate::le::u32(bytes, at).ok_or_else(|| "truncated obstacle header".to_string())
+        };
+        let version = u(8)?;
+        if version != VERSION {
+            return Err(format!("unsupported obstacle version {version}"));
+        }
+        let cell = f(12)?;
+        let (min_x, min_z) = (f(16)?, f(20)?);
+        let (cols, rows) = (u(24)?, u(28)?);
+        let (triangles, items) = (u(32)? as usize, u(36)? as usize);
+        if !(cell.is_finite() && (0.5..=256.0).contains(&cell))
+            || !min_x.is_finite()
+            || !min_z.is_finite()
+        {
+            return Err("bad obstacle grid header".into());
+        }
+        if cols as u64 > MAX_BUCKET_SIDE || rows as u64 > MAX_BUCKET_SIDE {
+            return Err("obstacle grid is over the format limit".into());
+        }
+        let buckets = cols as usize * rows as usize;
+        if buckets == 0 || buckets > MAX_BUCKETS || triangles > MAX_TRIANGLES || items > MAX_ITEMS {
+            return Err("obstacle counts are over the format limit".into());
+        }
+        let expected = HEADER
+            .checked_add(triangles * 36)
+            .and_then(|size| size.checked_add((buckets + 1) * 4))
+            .and_then(|size| size.checked_add(items * 4))
+            .ok_or_else(|| "obstacle file size overflows".to_string())?;
+        if file_bytes != expected {
+            return Err(format!(
+                "obstacle file is {file_bytes} bytes, header says {expected}"
+            ));
+        }
+        let grid = Self {
             cell,
             min_x,
             min_z,
             cols,
             rows,
-            triangles: mesh,
-            bucket_start,
-            bucket_items,
-        })
+            triangles: Vec::new(),
+            bucket_start: Vec::new(),
+            bucket_items: Vec::new(),
+        };
+        Ok((grid, triangles, items))
     }
+}
+
+/// The surface among `faces` at `(x, z)`, from `from_y` down to `step_down` below it, that
+/// `accept` admits and `prefer` ranks first.
+fn best_surface<'a>(
+    faces: impl Iterator<Item = &'a [[f32; 3]; 3]>,
+    x: f32,
+    z: f32,
+    from_y: f32,
+    step_down: f32,
+    accept: impl Fn(&[[f32; 3]; 3]) -> bool,
+    prefer: impl Fn(f32, f32) -> bool,
+) -> Option<f32> {
+    if !from_y.is_finite() || !(step_down.is_finite() && step_down > 0.0) {
+        return None;
+    }
+    let mut best: Option<f32> = None;
+    for triangle in faces.filter(|triangle| accept(triangle)) {
+        let Some(y) = triangle_surface(*triangle, x, z, MAX_SLOPE_DEGREES) else {
+            continue;
+        };
+        if y <= from_y && y >= from_y - step_down && best.is_none_or(|top| prefer(y, top)) {
+            best = Some(y);
+        }
+    }
+    best
+}
+
+/// Inspect one cell's triangles, stopping after `budget` tests. Exhausting the
+/// budget is a refusal (blocked): a path that would need more work than the
+/// format's query bound is not allowed through, never scanned without limit.
+fn faces_hit<'a>(
+    faces: impl Iterator<Item = &'a [[f32; 3]; 3]>,
+    a: [f32; 3],
+    b: [f32; 3],
+    clearance: f32,
+    body_height: f32,
+    budget: &mut usize,
+) -> bool {
+    for triangle in faces {
+        if *budget == 0 {
+            return true;
+        }
+        *budget -= 1;
+        if triangle_crosses_band(a, b, *triangle, clearance, body_height) {
+            return true;
+        }
+    }
+    false
 }
 
 /// Indices of the buckets that cover one axis' `[min, max]`.
@@ -674,7 +719,31 @@ fn dot(left: [f32; 3], right: [f32; 3]) -> f32 {
 /// Every zone's baked obstacle mesh, loaded from `zone_<id>.obs` files.
 #[derive(Debug, Default)]
 pub struct Obstacles {
-    zones: HashMap<u32, ZoneObstacles>,
+    zones: HashMap<u32, Zone>,
+}
+
+/// A zone's mesh: whole in memory, or read cell by cell from its file.
+#[derive(Debug)]
+enum Zone {
+    Loaded(ZoneObstacles),
+    Paged(PagedZone),
+}
+
+impl Zone {
+    fn surface_below_where(
+        &self,
+        x: f32,
+        z: f32,
+        from_y: f32,
+        step_down: f32,
+        accept: impl Fn(&[[f32; 3]; 3]) -> bool,
+        prefer: impl Fn(f32, f32) -> bool,
+    ) -> Option<f32> {
+        match self {
+            Self::Loaded(mesh) => mesh.surface_below_where(x, z, from_y, step_down, accept, prefer),
+            Self::Paged(file) => file.surface_below_where(x, z, from_y, step_down, accept, prefer),
+        }
+    }
 }
 
 impl Obstacles {
@@ -682,6 +751,16 @@ impl Obstacles {
     /// A bad or over-budget file disables that zone's obstacles (one log line); it
     /// never fails the terrain load.
     pub fn load(dir: &Path) -> Self {
+        Self::open(dir, false)
+    }
+
+    /// The same meshes with the same answers, read from the files as they are asked about: a few
+    /// megabytes in memory instead of the whole bake (a phone; the solo server there).
+    pub fn load_paged(dir: &Path) -> Self {
+        Self::open(dir, true)
+    }
+
+    fn open(dir: &Path, paged: bool) -> Self {
         let mut zones = HashMap::new();
         let Ok(entries) = fs::read_dir(dir) else {
             return Self { zones };
@@ -698,6 +777,15 @@ impl Obstacles {
             else {
                 continue;
             };
+            if paged {
+                match PagedZone::open(&entry.path()) {
+                    Ok(zone) => {
+                        zones.insert(id, Zone::Paged(zone));
+                    }
+                    Err(error) => eprintln!("obstacles: {name}: {error}"),
+                }
+                continue;
+            }
             let size = entry
                 .metadata()
                 .map(|meta| meta.len() as usize)
@@ -720,7 +808,7 @@ impl Obstacles {
             match ZoneObstacles::from_bytes(&bytes) {
                 Ok(zone) => {
                     loaded_bytes += bytes.len();
-                    zones.insert(id, zone);
+                    zones.insert(id, Zone::Loaded(zone));
                 }
                 Err(error) => eprintln!("obstacles: {name}: {error}"),
             }
@@ -742,7 +830,10 @@ impl Obstacles {
     ) -> bool {
         self.zones
             .get(&zone)
-            .is_some_and(|mesh| mesh.segment_blocked(a, b, clearance, body_height))
+            .is_some_and(|zone| match zone {
+                Zone::Loaded(mesh) => mesh.segment_blocked(a, b, clearance, body_height),
+                Zone::Paged(file) => file.segment_blocked(a, b, clearance, body_height),
+            })
     }
 
     pub fn surface_below(
@@ -755,7 +846,7 @@ impl Obstacles {
     ) -> Option<f32> {
         self.zones
             .get(&zone)
-            .and_then(|mesh| mesh.surface_below(x, z, from_y, step_down))
+            .and_then(|zone| zone.surface_below_where(x, z, from_y, step_down, |_| true, |y, best| y > best))
     }
 
     /// Model-only rooms can have overlapping decks. Keep the closest support to
@@ -778,7 +869,9 @@ impl Obstacles {
     ) -> Option<f32> {
         self.zones
             .get(&zone)
-            .and_then(|mesh| mesh.dry_surface_below(x, z, from_y, step_down))
+            .and_then(|zone| {
+                zone.surface_below_where(x, z, from_y, step_down, |tri| !is_water(tri), |y, best| y > best)
+            })
     }
 
     #[cfg(test)]

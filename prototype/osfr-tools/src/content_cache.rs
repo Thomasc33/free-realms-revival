@@ -64,7 +64,9 @@ fn settled(directory: &Path) -> Option<Arc<Listing>> {
     let mut found = Listing::new();
     list(directory, &mut found)?;
     let bundled = crate::content::bundled_content();
-    if bundled != directory {
+    // Only the machine that built the server has this folder. Listing it anywhere else failed,
+    // and then every login parsed the whole content again.
+    if bundled != directory && bundled.is_dir() {
         list(&bundled, &mut found)?;
     }
     let now = SystemTime::now();

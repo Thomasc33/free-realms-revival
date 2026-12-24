@@ -321,6 +321,206 @@ fn a_host_sets_up_runs_uses_and_stops_a_server() {
     assert!(status.contains("cheats off") && status.contains("have been used in this world"), "{status}");
 }
 
+/// A game or a gateway that this program did not start holds only the saves, not the run lock.
+#[test]
+fn a_world_in_use_is_neither_copied_nor_replaced() {
+    let (host, new) = (Host::new("used"), Host::new("used-new"));
+    host.setup();
+    host.ok(&["backup"]);
+    let backup = fs::read_dir(host.data.join("backups")).unwrap().next().unwrap().unwrap().path();
+    let restore = ["restore", backup.to_str().unwrap(), "--yes"];
+    let import = ["setup", "--yes", "--name", "New", "--import", host.data.to_str().unwrap()];
+    let accounts = |host: &Host| fs::read(host.data.join("state/identity.accounts.json")).ok();
+    let before = accounts(&host);
+    let play = |host: &Host| osfr_tools::save_lease::take(&host.data.join("state/character.json"), true).unwrap();
+    let stop = |held: Vec<fs::File>| held.iter().for_each(|file| file.unlock().unwrap());
+
+    let game = play(&host);
+    for command in [&["backup"][..], &restore] {
+        assert!(host.refused(command).contains("is in use"));
+    }
+    assert!(new.refused(&import).contains("is in use"), "the world to copy is being played");
+    stop(game);
+    let game = play(&new);
+    assert!(new.refused(&import).contains("is in use"), "the new world is being played");
+    stop(game);
+    assert_eq!(fs::read_dir(host.data.join("backups")).unwrap().count(), 1);
+    assert!(accounts(&host) == before && accounts(&new).is_none());
+
+    // Without the game's own data the new server is not ready, but the world is there.
+    assert!(new.refused(&import).contains("Not ready to start yet"));
+    assert_eq!(accounts(&new), before);
+    host.ok(&restore);
+}
+
+fn only_backup(host: &Host) -> PathBuf {
+    let mut all = fs::read_dir(host.data.join("backups")).unwrap();
+    let one = all.next().unwrap().unwrap().path();
+    assert!(all.next().is_none());
+    one
+}
+
+/// Without `server.conf` or without its accounts file a world is still a world.
+#[test]
+fn a_world_with_missing_files_is_moved_to_the_backups_and_not_deleted() {
+    let (host, bare) = (Host::new("lost"), Host::new("lost-new"));
+    host.setup();
+    host.ok(&["backup"]);
+    let backup = only_backup(&host);
+    let restore = ["restore", backup.to_str().unwrap(), "--yes"];
+    let import = ["setup", "--yes", "--name", "Bare", "--import", host.data.to_str().unwrap()];
+    for (command, accounts) in [(&restore[..], "{\"mine\":1}"), (&import, "")] {
+        let _ = fs::remove_dir_all(&bare.data);
+        fs::create_dir_all(bare.data.join("state/characters")).unwrap();
+        fs::write(bare.data.join("state/characters/1.json"), "mine").unwrap();
+        if !accounts.is_empty() {
+            fs::write(bare.data.join("state/identity.accounts.json"), accounts).unwrap();
+        }
+        let (_, text) = bare.call(command);
+        let kept = only_backup(&bare);
+        assert!(text.contains(kept.to_str().unwrap()), "{text}");
+        assert_eq!(fs::read(kept.join("state/characters/1.json")).unwrap(), b"mine");
+        assert!(bare.data.join("state/identity.accounts.json").exists() && !bare.data.join("state/characters/1.json").exists());
+    }
+}
+
+/// A folder with a cut-off transfer became a hosted server: nothing chooses a world, or makes one,
+/// until the host has followed the steps.
+#[test]
+fn a_hosted_server_with_an_unfinished_transfer_says_how_to_keep_either_world() {
+    let (host, new) = (Host::new("cut"), Host::new("cut-new"));
+    host.setup();
+    host.ok(&["backup"]);
+    let backup = only_backup(&host);
+    let restore = ["restore", backup.to_str().unwrap(), "--yes"];
+    let into = ["setup", "--yes", "--import", backup.to_str().unwrap()];
+    let at = |name: &str| host.data.join(name);
+    fs::rename(at("state"), at("state.replaced")).unwrap();
+    fs::create_dir(at("state.ready")).unwrap();
+    for command in [&["backup"][..], &restore, &["setup", "--yes"], &into, &["doctor"], &["run"], &["admin", "add", "Bob"]] {
+        let text = host.refused(command);
+        assert!(text.contains("state.ready: the arriving world") && text.contains("state.replaced: the earlier world"), "{text}");
+        assert!(!text.contains("The server can start.") && !at("state").exists(), "{text}");
+    }
+    assert!(new.refused(&["setup", "--yes", "--name", "New", "--import", host.data.to_str().unwrap()]).contains("state.replaced"));
+    assert_eq!(only_backup(&host), backup);
+    // The steps for the earlier world, as they are printed.
+    let text = host.refused(&["doctor"]);
+    let steps = text.split("To play state.replaced").nth(1).unwrap();
+    for step in steps.lines().filter(|line| line.contains("mv ")) {
+        let names: Vec<&str> = step.split('"').collect();
+        fs::rename(names[1], names[3]).unwrap();
+    }
+    assert!(at("arriving-world").exists() && at("state/identity.accounts.json").exists());
+    assert!(host.ok(&["doctor"]).contains("The server can start."));
+}
+
+/// A restore that was killed between its two moves.
+#[test]
+fn the_next_command_puts_back_the_world_of_a_killed_restore() {
+    let host = Host::new("half");
+    host.setup();
+    host.ok(&["backup"]);
+    let backup = only_backup(&host);
+    let (state, previous) = (host.data.join("state"), host.data.join("state.previous"));
+    let mine = fs::read(state.join("identity.accounts.json")).unwrap();
+    for command in [&["setup", "--yes"][..], &["backup", host.data.to_str().unwrap()], &["restore", backup.to_str().unwrap(), "--yes"]] {
+        fs::rename(&state, &previous).unwrap();
+        assert!(host.refused(&["doctor"]).contains("was cut off") && previous.exists() && !state.exists());
+        assert!(host.ok(command).contains("back in its place"));
+        assert!(!previous.exists() && fs::read(state.join("identity.accounts.json")).unwrap() == mine);
+    }
+    // And one killed after them: that world is not deleted.
+    fs::create_dir(&previous).unwrap();
+    fs::write(previous.join("identity.json"), "earlier").unwrap();
+    host.ok(&["setup", "--yes"]);
+    let mut backups = fs::read_dir(host.data.join("backups")).unwrap().flatten();
+    assert!(!previous.exists() && backups.any(|kept| kept.path().join("state/identity.json").exists()));
+}
+
+/// Killed, or stopped by a full disk, after the world came in and before its keys and settings did.
+#[test]
+fn the_next_command_finishes_a_restore_or_import_without_its_keys() {
+    let (source, new, host) = (Host::new("source"), Host::new("again"), Host::new("again-host"));
+    source.setup();
+    source.ok(&["backup"]);
+    let backup = only_backup(&source);
+    let restore = ["restore", backup.to_str().unwrap(), "--yes"];
+    let import = ["setup", "--yes", "--name", "Again", "--import", source.data.to_str().unwrap()];
+    let file = |host: &Host, name: &str| fs::read(host.data.join(name)).ok();
+    host.setup();
+    fs::write(host.data.join("state/mine.txt"), "mine").unwrap();
+    let (own_key, own_settings) = (file(&host, "keys/server.id"), file(&host, "server.conf"));
+    for (host, command) in [(&new, &import[..]), (&host, &restore)] {
+        let key = host.data.join("keys/server.id");
+        let _ = fs::remove_file(&key);
+        if host.data.join("server.conf").exists() {
+            // Its own key again, so that the backup has it.
+            fs::write(&key, own_key.as_ref().unwrap()).unwrap();
+        }
+        let blocked = host.data.join("keys/listing.key");
+        let _ = fs::remove_file(&blocked);
+        fs::create_dir_all(blocked.join("in the way")).unwrap();
+        for command in [command, &["setup", "--yes"], &["restore", backup.to_str().unwrap(), "--yes"]] {
+            let text = host.refused(command);
+            assert!(text.contains("not all of its keys") || text.contains("are not yet"), "{text}");
+        }
+        fs::remove_dir_all(&blocked).unwrap();
+        let (_, text) = host.call(&["setup", "--yes"]);
+        assert!(text.contains("It is finished now"), "{text}");
+        assert_eq!(file(host, "keys/server.id"), file(&source, "keys/server.id"));
+        assert!(!host.data.join("state/.arriving").exists());
+    }
+    assert_eq!(file(&host, "server.conf"), file(&source, "server.conf"));
+    let kept = only_backup(&host);
+    assert_eq!(fs::read(kept.join("state/mine.txt")).unwrap(), b"mine");
+    assert!(fs::read(kept.join("keys/server.id")).ok() == own_key && fs::read(kept.join("server.conf")).ok() == own_settings);
+}
+
+/// Three folders are there after a gap in which another program made a `state/`, and after a later copy
+/// that failed. So nobody takes a played world for a stray one, and nothing is told of a half restored one.
+#[test]
+fn a_played_world_is_never_exchanged_for_an_earlier_one() {
+    let host = Host::new("gap");
+    host.setup();
+    let at = |name: &str| host.data.join(name);
+    let mine = fs::read(at("state/identity.accounts.json")).unwrap();
+    let folders = || ["state", "state.previous", "state.new"].map(|name| at(name).exists());
+    fs::rename(at("state"), at("state.previous")).unwrap();
+    fs::create_dir(at("state.new")).unwrap();
+    // An old gateway made only folders and its lock: once it is closed, the world that was here goes back.
+    fs::create_dir_all(at("state/characters")).unwrap();
+    let old_gateway = fs::File::create(at("state/characters/.osfr-gateway.lock")).unwrap();
+    old_gateway.try_lock().unwrap();
+    assert!(host.refused(&["setup", "--yes"]).contains("is in use"));
+    drop(old_gateway);
+    assert!(host.refused(&["doctor"]).contains("was cut off") && folders() == [true; 3]);
+    assert!(host.ok(&["setup", "--yes"]).contains("back in its place"));
+    assert_eq!(fs::read(at("state/identity.accounts.json")).unwrap(), mine);
+
+    // The same three, and the world in use has saves.
+    for name in ["state.previous", "state.new"] {
+        fs::create_dir(at(name)).unwrap();
+        fs::write(at(name).join("identity.json"), "earlier").unwrap();
+    }
+    for command in [&["doctor"][..], &["run"], &["setup", "--yes"], &["backup"], &["invite"]] {
+        let text = host.refused(command);
+        assert!(text.contains("To play state (") && text.contains("To play state.previous ("), "{text}");
+        assert!(folders() == [true; 3] && fs::read(at("state/identity.accounts.json")).unwrap() == mine);
+    }
+    fs::rename(at("state.previous"), at("earlier-world")).unwrap();
+    host.ok(&["doctor"]);
+
+    // Half restored, and a server plays on it: its identity and settings are still to come.
+    fs::create_dir(at("state/.arriving")).unwrap();
+    let playing = osfr_tools::save_lease::take(&at("state/character.json"), true).unwrap();
+    for command in [&["invite"][..], &["registry-entry"], &["setup", "--yes", "--name", "Renamed"]] {
+        assert!(host.refused(command).contains("not in their places"));
+    }
+    playing.iter().for_each(|file| file.unlock().unwrap());
+    assert!(host.ok(&["setup", "--yes", "--name", "Renamed"]).contains("It is finished now"));
+}
+
 #[test]
 fn a_killed_server_comes_back_and_a_killed_supervisor_leaves_nothing() {
     let host = Host::new("crash");
