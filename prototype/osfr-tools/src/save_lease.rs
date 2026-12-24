@@ -42,6 +42,29 @@ pub fn take(state: &Path, realm: bool) -> io::Result<Vec<File>> {
     Ok(held)
 }
 
+/// For a program that copies or replaces the whole folder of saves, `folder`: the same locks in the
+/// same order, all of them alone. Nothing is made inside, and the folder may be read-only or missing.
+pub fn hold(folder: &Path) -> io::Result<Vec<File>> {
+    let mut held = Vec::new();
+    if let Some(file) = beside(folder).map(|lock| open_beside(&lock)).transpose()?.flatten() {
+        held.push(claim(file, true)?);
+    }
+    for inside in ["characters/.osfr-gateway.lock", "character.json.gateway.lock"] {
+        match File::open(folder.join(inside)) {
+            Ok(file) => {
+                let file = claim(file, true)?;
+                // Windows moves no folder with an open file in it, and copies no locked file.
+                if !cfg!(windows) {
+                    held.push(file);
+                }
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(held)
+}
+
 fn open(path: &Path) -> io::Result<File> {
     File::options().read(true).write(true).create(true).truncate(false).open(path)
 }

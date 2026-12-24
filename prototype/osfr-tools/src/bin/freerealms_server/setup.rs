@@ -4,7 +4,7 @@
 use super::Arguments;
 use super::config::{Access, Config, address, realm_name};
 use super::doctor::{self, Level};
-use super::files::{LOCALE, World, copy_tree, swap_in};
+use super::files::{LOCALE, World, copy_tree, hold_saves, swap_in};
 use super::game::GameFiles;
 use super::system::write_private;
 use osfr_tools::net_policy::is_private_network;
@@ -352,8 +352,9 @@ fn content(world: &World, args: &Arguments) -> Result<(), String> {
 }
 
 /// Bring in the accounts and characters of a world made elsewhere: the launcher's, or any folder
-/// with `state/` in it. The old world is only read.
+/// with `state/` in it. The old world is only read, and both are held until all of it is here.
 fn import(world: &World, source: &str) -> Result<(), String> {
+    let _here = hold_saves(&world.data)?;
     if world.accounts().exists() {
         return Err("This server already has accounts. Import only into a new --data folder.".into());
     }
@@ -361,10 +362,12 @@ fn import(world: &World, source: &str) -> Result<(), String> {
         "launcher" => launcher_folder("server").ok_or("There is no launcher world on this computer. Name its server folder instead.")?,
         dir => PathBuf::from(dir),
     };
-    if !from.join("state").join("identity.accounts.json").is_file() {
-        return Err(format!("{} holds no world: it has no state folder with accounts.", from.display()));
-    }
-    in_use(&from)?;
+    let no_world = || format!("{} holds no world: it has no state folder with accounts.", from.display());
+    // Looked at twice: a folder without a world gets no lock file, and only the held one counts.
+    let has_accounts = || from.join("state").join("identity.accounts.json").is_file().then_some(()).ok_or_else(no_world);
+    has_accounts()?;
+    let _there = hold_saves(&from)?;
+    has_accounts()?;
     println!("Copying the world's players ...");
     let fresh = world.data.join("state.new");
     let _ = fs::remove_dir_all(&fresh);
@@ -401,17 +404,6 @@ fn import(world: &World, source: &str) -> Result<(), String> {
          public key the launcher shows, and allow it: freerealms-server allow-key local KEY"
     );
     Ok(())
-}
-
-/// A gateway holds this lock while it runs on a world (`osfr_tools::save_lease`).
-fn in_use(from: &Path) -> Result<(), String> {
-    let lock = from.join("state").join("character.json.gateway.lock");
-    match fs::File::open(lock) {
-        Ok(file) if matches!(file.try_lock_shared(), Err(fs::TryLockError::WouldBlock)) => {
-            Err("That world is being played right now. Close it first, then import it.".into())
-        }
-        _ => Ok(()),
-    }
 }
 
 #[cfg(test)]

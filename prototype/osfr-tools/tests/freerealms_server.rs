@@ -321,6 +321,38 @@ fn a_host_sets_up_runs_uses_and_stops_a_server() {
     assert!(status.contains("cheats off") && status.contains("have been used in this world"), "{status}");
 }
 
+/// A game or a gateway that this program did not start holds only the saves, not the run lock.
+#[test]
+fn a_world_in_use_is_neither_copied_nor_replaced() {
+    let (host, new) = (Host::new("used"), Host::new("used-new"));
+    host.setup();
+    host.ok(&["backup"]);
+    let backup = fs::read_dir(host.data.join("backups")).unwrap().next().unwrap().unwrap().path();
+    let restore = ["restore", backup.to_str().unwrap(), "--yes"];
+    let import = ["setup", "--yes", "--name", "New", "--import", host.data.to_str().unwrap()];
+    let accounts = |host: &Host| fs::read(host.data.join("state/identity.accounts.json")).ok();
+    let before = accounts(&host);
+    let play = |host: &Host| osfr_tools::save_lease::take(&host.data.join("state/character.json"), true).unwrap();
+    let stop = |held: Vec<fs::File>| held.iter().for_each(|file| file.unlock().unwrap());
+
+    let game = play(&host);
+    for command in [&["backup"][..], &restore] {
+        assert!(host.refused(command).contains("is in use"));
+    }
+    assert!(new.refused(&import).contains("is in use"), "the world to copy is being played");
+    stop(game);
+    let game = play(&new);
+    assert!(new.refused(&import).contains("is in use"), "the new world is being played");
+    stop(game);
+    assert_eq!(fs::read_dir(host.data.join("backups")).unwrap().count(), 1);
+    assert!(accounts(&host) == before && accounts(&new).is_none());
+
+    // Without the game's own data the new server is not ready, but the world is there.
+    assert!(new.refused(&import).contains("Not ready to start yet"));
+    assert_eq!(accounts(&new), before);
+    host.ok(&restore);
+}
+
 #[test]
 fn a_killed_server_comes_back_and_a_killed_supervisor_leaves_nothing() {
     let host = Host::new("crash");

@@ -320,6 +320,19 @@ pub fn fingerprint(identity: &[u8; 32]) -> String {
     groups.join("-")
 }
 
+/// Hold the saves in `data` while they are copied or replaced, so that no server plays on them and no
+/// phone transfer replaces them meanwhile. The run lock alone is not enough: the launcher and a gateway
+/// started by hand do not take it.
+pub fn hold_saves(data: &Path) -> Result<Vec<File>, String> {
+    osfr_tools::save_lease::hold(&data.join("state")).map_err(|error| match error.kind() {
+        io::ErrorKind::WouldBlock => format!(
+            "The world in {} is in use: a server or the game is running on it, or it is being copied. Close that first, then try again.",
+            data.display()
+        ),
+        _ => format!("Cannot lock the world in {}: {error}", data.display()),
+    })
+}
+
 /// Folders and plain files only: a link could lead anywhere.
 pub fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
     let failed = |error: io::Error| format!("Cannot copy {}: {error}", from.display());
