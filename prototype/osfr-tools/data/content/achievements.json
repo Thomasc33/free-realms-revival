@@ -3855,7 +3855,7 @@
       "name": "Haunted Mines",
       "description": "Complete the Haunted Mines encounter.",
       "threshold": 1,
-      "counter_key": "waiting:dungeon_no_fight:haunted_mines",
+      "counter_key": "dungeon_clear:haunted_mines",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Bronze Trophy - 5 Points",
@@ -5733,7 +5733,7 @@
       "name": "Marksman",
       "description": "Complete the Archer Questline.",
       "threshold": 1,
-      "counter_key": "waiting:quest_disabled:3010034",
+      "counter_key": "quest_done:3010034",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Gold Trophy - 15 Points; Title: Marksman",
