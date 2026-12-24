@@ -90,13 +90,15 @@ static void __cdecl update(void) {
     if (scene) ((void (__thiscall *)(void *))0x0085dd60)(scene);    // sizes every window again
 }
 
-/* Scaleform: GViewport.Scale for movies in NoScale mode, set where GFxWrap fills in 1.0 */
+/* Scaleform: GViewport.Scale, set where GFxWrap fills in 1.0. It counts only for movies in NoScale mode (some turn it
+   on themselves, like the adventure journal): they show Scale times the window's pixels (GFxWrap 1010c798), so it is
+   one over the interface's scale, which the program keeps beside it. The other movies fill their window anyway. */
 
 __attribute__((naked)) static void render_scale(void) {      // 10005382: [esp+3c] = xmm0
-    __asm__("movl 0x1be1090, %eax\n movss 0xddb4(%eax), %xmm0\n movss %xmm0, 0x40(%esp)\n ret");
+    __asm__("movl 0x1be1090, %eax\n movss 0xddb8(%eax), %xmm0\n movss %xmm0, 0x40(%esp)\n ret");
 }
 __attribute__((naked)) static void viewport_scale(void) {    // 10002153: [esp+2c] = xmm0, eax and edx are in use
-    __asm__("push %eax\n movl 0x1be1090, %eax\n movss 0xddb4(%eax), %xmm0\n movss %xmm0, 0x34(%esp)\n pop %eax\n ret");
+    __asm__("push %eax\n movl 0x1be1090, %eax\n movss 0xddb8(%eax), %xmm0\n movss %xmm0, 0x34(%esp)\n pop %eax\n ret");
 }
 static void (*const render_scale_at)(void) = render_scale, (*const viewport_scale_at)(void) = viewport_scale;
 
