@@ -53,22 +53,32 @@ static float chosen_scale(int width, int height, int dpi) {
     return scale > 1 ? scale : 1;
 }
 
+static int device_caps(int what) {
+    HANDLE (WINAPI *screen)(HANDLE) = system_call("user32.dll", "GetDC");
+    int (WINAPI *release)(HANDLE, HANDLE) = system_call("user32.dll", "ReleaseDC");
+    HANDLE dc = screen && release ? screen(0) : 0;
+    if (!dc) return 0;
+    int value = EXE(int (WINAPI *)(HANDLE, int), 0x01751060)(dc, what);
+    release(0, dc);
+    return value;
+}
+
 // Nothing changes on a screen of up to 1080 lines: Windows then still enlarges the picture as it always did.
 static int real_pixels;
 static void entry(void) {
-    HANDLE (WINAPI *screen)(HANDLE) = system_call("user32.dll", "GetDC");
-    int (WINAPI *release)(HANDLE, HANDLE) = system_call("user32.dll", "ReleaseDC");
-    int (WINAPI *aware)(void) = system_call("user32.dll", "SetProcessDPIAware");
-    if (!screen || !release || !aware) return;
-    HANDLE dc = screen(0);
-    int lines = EXE(int (WINAPI *)(HANDLE, int), 0x01751060)(dc, 117);   // DESKTOPVERTRES: the real lines
-    release(0, dc);
-    if (lines > 1080) real_pixels = aware();
+    if (device_caps(117) <= 1080) return;   // DESKTOPVERTRES: the real lines
+    int (WINAPI *set)(void) = system_call("user32.dll", "SetProcessDPIAware");
+    int (WINAPI *aware)(void) = system_call("user32.dll", "IsProcessDPIAware");
+    if (!set || !aware) return;
+    set();                                  // the player's own compatibility setting may have done it before
+    real_pixels = aware();
 }
 
 static int desktop_dpi(void) {
-    int (WINAPI *dpi)(void) = real_pixels ? system_call("user32.dll", "GetDpiForSystem") : 0;
-    return dpi ? dpi() : 96;
+    if (!real_pixels) return 96;
+    int (WINAPI *dpi)(void) = system_call("user32.dll", "GetDpiForSystem");
+    int value = dpi ? dpi() : device_caps(88);   // LOGPIXELSX, for Windows before 10 version 1607
+    return value > 0 ? value : 96;
 }
 
 // The window's size in UserOptions.ini stays in the desktop's units, as before; the window itself is in real pixels now.
@@ -86,6 +96,8 @@ static void __cdecl update(void) {
     float scale = chosen_scale(r.right, r.bottom, desktop_dpi());
     if (scale == SCALE) return;
     ((void (__thiscall *)(void *, float))0x00818360)(GUI, scale);   // SetUiScale
+    // It tells the scripts too. Theirs is a smaller screen already, so for them the scale is 1 (the Esc menu multiplies by it).
+    ((void (__thiscall *)(void *, const char *, float))0x00976490)(GUI, "UiScale", 1);
     void *scene = ((void *(__cdecl *)(const char *))0x00c1a4d0)("GameScene");
     if (scene) ((void (__thiscall *)(void *))0x0085dd60)(scene);    // sizes every window again
 }

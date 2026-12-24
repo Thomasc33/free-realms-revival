@@ -17,7 +17,7 @@ const PROGRAM: Fix = Fix {
     path: "FreeRealms.exe",
     original: "26cc1c522a45e71fb57882da515f65bac45c8c8b8c7e740c0cea81c52a733351",
     // `tools/client-fixes/interface_scale.py` prints it.
-    fixed: "b2fefd2abe715c08e87ce26dd86dc51c75f17afa46a605b3de51e99e7d2b2af6",
+    fixed: "2900bf37ef9948479f963a651a1ed0819a6435e83506ba55e1caae272524bd99",
     previous: &[],
     make: |program| patched(program, include_bytes!("../../tools/client-fixes/interface_scale.patch")),
 };
