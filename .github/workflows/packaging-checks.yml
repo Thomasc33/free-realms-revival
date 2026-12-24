@@ -12,6 +12,7 @@ on:
       - 'launcher/**'
       - 'playcount/**'
       - 'savesync/**'
+      - 'tools/fr-models/**'
       - '**/Cargo.lock'
       - 'prototype/osfr-tools/src/bin/freerealms*'
       - 'prototype/osfr-tools/src/bin/freerealms_server/**'
@@ -136,6 +137,10 @@ jobs:
       - name: When a player is counted
         if: ${{ !cancelled() }}
         working-directory: playcount
+        run: cargo test --locked --target $env:TARGET
+      - name: The model files of mods
+        if: ${{ !cancelled() }}
+        working-directory: tools/fr-models
         run: cargo test --locked --target $env:TARGET
       - name: Carrying a world to another device (savesync, once that folder is here)
         if: ${{ !cancelled() && hashFiles('savesync/Cargo.toml') != '' }}
