@@ -29,7 +29,9 @@ pub fn beside(folder: &Path, ending: &str) -> PathBuf {
 }
 
 /// The lock may belong to another user, such as root after a command with sudo: reading is enough
-/// to lock it. `None` only if it is missing and cannot be made.
+/// to lock it, alone too: `flock` on Unix does not ask how the file was opened, and `LockFileEx` on
+/// Windows asks for read or write access. (Linux over NFS does ask for write access. The lock then
+/// fails with an error, and nobody goes on without it.) `None` only if it is missing and cannot be made.
 pub fn open_lock(lock: &Path) -> io::Result<Option<File>> {
     let refused = match File::options().read(true).write(true).create(true).truncate(false).open(lock) {
         Err(error) if matches!(error.kind(), io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem) => error,

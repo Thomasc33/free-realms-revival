@@ -138,8 +138,11 @@ pub fn accounts(store: &Path, wait: Duration) -> io::Result<Option<File>> {
     Ok(held)
 }
 
+/// A lock inside the folder. There is no going on without it.
 fn open(path: &Path) -> io::Result<File> {
-    File::options().read(true).write(true).create(true).truncate(false).open(path)
+    open_lock(path)?.ok_or_else(|| {
+        io::Error::new(io::ErrorKind::PermissionDenied, format!("{} is missing and cannot be made", path.display()))
+    })
 }
 
 fn claim_within(file: File, alone: bool, wait: Duration) -> io::Result<File> {
@@ -202,6 +205,35 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 
+    /// A copied folder may bring its locks read-only.
+    #[test]
+    fn locks_that_can_only_be_read_hold_as_well() {
+        let root = std::env::temp_dir().join(format!("osfr-lease-read-{}", std::process::id()));
+        let state = root.join("state/character.json");
+        drop(take(&state, true).unwrap());
+        let locks = ["state.lock", "state/characters/.osfr-gateway.lock", "state/character.json.gateway.lock"].map(|name| root.join(name));
+        let read_only = |yes| locks.iter().for_each(|lock| {
+            let mut access = fs::metadata(lock).unwrap().permissions();
+            access.set_readonly(yes);
+            fs::set_permissions(lock, access).unwrap();
+        });
+        // Programs that opened the locks for writing, before: each keeps the server out.
+        let writers = locks.each_ref().map(|lock| File::options().write(true).open(lock).unwrap());
+        read_only(true);
+        for writer in &writers {
+            writer.try_lock().unwrap();
+            assert_eq!(take(&state, true).unwrap_err().kind(), io::ErrorKind::WouldBlock);
+            writer.unlock().unwrap();
+        }
+        // And the server keeps them out, and every other server.
+        let server = take(&state, true).unwrap();
+        assert!(writers.iter().all(|writer| writer.try_lock().is_err()));
+        assert!(take(&state, true).is_err() && hold(&root.join("state")).is_err());
+        drop(server);
+        read_only(false);
+        fs::remove_dir_all(root).unwrap();
+    }
+
     #[cfg(unix)]
     #[test]
     fn a_lock_of_another_user_still_counts() {
@@ -212,7 +244,7 @@ mod tests {
         let allow = |path: &Path, mode| fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
         drop(take(&state, true).unwrap());
         allow(&lock, 0o444);
-        if open(&lock).is_ok() {
+        if File::options().write(true).open(&lock).is_ok() {
             return fs::remove_dir_all(root).unwrap(); // root may open everything
         }
         let other = File::open(&lock).unwrap();
