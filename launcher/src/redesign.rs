@@ -345,6 +345,7 @@ impl Launcher {
             "height": self.settings.height,
             "fill_screen": self.settings.fill,
             "window_fitted": !self.fit_window,
+            "unknown_told": self.unknown_told,
             "original_files": self.original_files,
             "interface_size": self.interface_size.percent(),
             "controller": self.controller_on,
@@ -368,6 +369,8 @@ impl Launcher {
 
     pub(super) fn apply_prefs(&mut self, prefs: &serde_json::Value) {
         self.fit_window = true;
+        self.first_size = prefs["width"].is_null();
+        self.unknown_told = prefs["unknown_told"].as_bool().unwrap_or(false);
         self.download_pending = prefs["download_pending"].as_bool().unwrap_or(false);
         if let (Some(width), Some(height)) = (
             prefs["width"].as_u64().and_then(|v| u32::try_from(v).ok()),
@@ -2914,8 +2917,9 @@ pub(super) mod update_popup_tests {
             app.apply_prefs(&prefs);
             app.fit_window
         };
-        assert!(fits(&mut app, serde_json::Value::Null), "a new install");
+        assert!(fits(&mut app, serde_json::Value::Null) && app.first_size, "a new install");
         assert!(fits(&mut app, serde_json::json!({"width": 1024, "height": 768})), "the old default");
+        assert!(!app.first_size, "a size that was saved never becomes the whole screen");
         assert!(!fits(&mut app, serde_json::json!({"width": 1280, "height": 720})));
         assert!(!fits(&mut app, serde_json::json!({"width": 1024, "height": 768, "window_fitted": true})));
         app.original_files = true;

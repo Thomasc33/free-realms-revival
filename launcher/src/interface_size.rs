@@ -18,6 +18,8 @@ const PROGRAM: Fix = Fix {
     original: "26cc1c522a45e71fb57882da515f65bac45c8c8b8c7e740c0cea81c52a733351",
     // `tools/client-fixes/interface_scale.py` prints it.
     fixed: "2900bf37ef9948479f963a651a1ed0819a6435e83506ba55e1caae272524bd99",
+    // Every later patch must list here the `fixed` hash of each one that was released, or players who
+    // have that program keep it.
     previous: &[],
     make: |program| patched(program, include_bytes!("../../tools/client-fixes/interface_scale.patch")),
 };

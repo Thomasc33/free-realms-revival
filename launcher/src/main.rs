@@ -587,6 +587,10 @@ pub(crate) struct Launcher {
     settings: LaunchSettings,
     /// The window size is still a default; fit it to the screen once that is known.
     fit_window: bool,
+    /// No window size was ever saved, so it may become the whole screen.
+    first_size: bool,
+    /// Told once that this `FreeRealms.exe` is unknown, to a player who wants the original size anyway.
+    unknown_told: bool,
     /// The room this screen has for the game's window, once known.
     room: Option<(f32, f32)>,
     /// Play without `client_fixes`, on the game's own files.
@@ -751,6 +755,8 @@ impl Launcher {
             locale: String::new(),
             settings: LaunchSettings::default(),
             fit_window: false,
+            first_size: false,
+            unknown_told: false,
             room: None,
             original_files: false,
             interface_size: InterfaceSize::AUTOMATIC,
@@ -1153,7 +1159,11 @@ impl Launcher {
 
     /// The game has started, but not with the interface size the player chose.
     fn tell_size_trouble(&mut self) {
-        if let Some(trouble) = size_trouble() {
+        let trouble = size_trouble();
+        let original = self.original_files || self.interface_size == InterfaceSize::ORIGINAL;
+        let harmless = original && trouble == Some(osfr_launcher::client_fixes::UNKNOWN_PROGRAM);
+        let told = std::mem::replace(&mut self.unknown_told, harmless);
+        if let Some(trouble) = trouble.filter(|_| !(harmless && told)) {
             self.message = format!("The game started. {trouble}");
         }
     }
@@ -2330,7 +2340,11 @@ impl eframe::App for Launcher {
             && let (Some(room), Some(screen)) = (self.room, screen)
         {
             self.fit_window = false;
-            self.settings = LaunchSettings::first(room, (screen.x * native, screen.y * native));
+            self.settings = if self.first_size {
+                LaunchSettings::first(room, (screen.x * native, screen.y * native))
+            } else {
+                LaunchSettings::LARGEST.within(room.0, room.1)
+            };
         }
         if self.font_client != self.client {
             self.font_client.clone_from(&self.client);

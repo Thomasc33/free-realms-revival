@@ -108,11 +108,14 @@ pub fn apply(client: &Path, choice: Choice) -> Option<&'static str> {
 const UNKNOWN: &str = "this is not a version the fixes know";
 const NO_BACKUP: &str = "the backup of the original is missing or damaged; repair the client";
 
+pub const UNKNOWN_PROGRAM: &str =
+    "The interface size stays as it is, because this FreeRealms.exe is not the one the launcher knows.";
+
 /// Why the interface has not the size the player chose, for them to read.
 fn size_trouble(error: &str) -> &'static str {
     match error {
-        UNKNOWN => "The interface size stays as it is, because this FreeRealms.exe is not the one the launcher knows.",
-        NO_BACKUP => "The interface size stays as it is, because the launcher's copy of the original FreeRealms.exe is missing or damaged.",
+        UNKNOWN => UNKNOWN_PROGRAM,
+        NO_BACKUP => "The interface size stays as it is, because the launcher's copy of the original FreeRealms.exe is missing or damaged. \"Repair downloaded client\" in the advanced settings helps.",
         _ => "The interface size stays as it is, because FreeRealms.exe could not be changed; is another game still running?",
     }
 }
