@@ -53,8 +53,16 @@ fn in_prefix(prefix: &Path) -> Option<Found> {
     })
 }
 
-/// Held while this launcher's own world is made, by a copy or by its first start: one launcher at a time.
-pub struct Making(#[allow(dead_code)] Option<File>);
+/// Held while this launcher's own world is made or replaced, by a copy, a start or a move from the phone:
+/// one launcher window at a time.
+pub struct Making(Option<File>);
+
+/// Closing the file alone would not do: a program that starts at that moment still has a copy of it.
+impl Drop for Making {
+    fn drop(&mut self) {
+        let _ = self.0.as_ref().map(File::unlock);
+    }
+}
 
 impl Making {
     fn take(root: &Path) -> Result<Self> {
@@ -63,13 +71,13 @@ impl Making {
         let file = File::options().create(true).append(true).open(root.join("world.lock")).map_err(disk)?;
         match file.try_lock() {
             Ok(()) => Ok(Self(Some(file))),
-            Err(fs::TryLockError::WouldBlock) => Err("Another launcher window is copying your characters or starting your world right now. Wait until it is done, then try again.".into()),
+            Err(fs::TryLockError::WouldBlock) => Err("Another launcher window is copying, starting or moving your world right now. Wait until it is done, then try again.".into()),
             Err(fs::TryLockError::Error(_)) => Ok(Self(None)), // a disk without locks must not stop the game
         }
     }
 }
 
-/// Before our own world starts. `new`: the player chose to start without the characters of the other app, so
+/// Before our own world starts, or another one takes its place. `new`: the player chose to start without the characters of the other app, so
 /// a world that is here by now is another launcher's, and the player hears that first.
 pub fn starting(root: &Path, new: bool) -> Result<Making> {
     let making = Making::take(root)?;

@@ -3,7 +3,7 @@
 //! where one is still on its way in.
 use super::{LOCAL_PROFILE, auth_error_message, create_join_profile_with};
 use osfr_launcher::{
-    auth,
+    auth, bring,
     local::{self, LOCAL_HANDLE, LocalSettings},
     platform,
 };
@@ -13,7 +13,15 @@ use std::{
     path::{Path, PathBuf},
 };
 
+/// PLAY: everything before the servers start. No other launcher window may put a world here meanwhile.
+/// `new`: see [`bring::starting`].
+pub(crate) fn start(root: &Path, new: bool) -> Result<(), String> {
+    let _making = bring::starting(root, new)?;
+    Own::of(root)?.prepare()
+}
+
 pub(crate) struct Own {
+    root: PathBuf,
     pub local: LocalSettings,
     /// The folder that holds `state/`.
     server: PathBuf,
@@ -42,6 +50,7 @@ impl Own {
             create_join_profile_with(&broker, &broker, &hex, LOCAL_HANDLE, LOCAL_PROFILE, new, save)?.public_key
         };
         Ok(Self {
+            root: root.into(),
             local: LocalSettings::packaged(root),
             server: root.join("server"),
             version: local::server_release(root).parse().ok(),
@@ -49,6 +58,11 @@ impl Own {
             key: super::parse_server_identity(&key).ok_or("This computer's login key cannot be read.")?,
             new_key: !known,
         })
+    }
+
+    /// Before another world takes the place of this one. Not while another window starts or makes it.
+    pub fn turn(&self) -> Result<bring::Making, String> {
+        bring::starting(&self.root, false)
     }
 
     /// Finishes a move that was cut off. `Error::Running` while a game has the world.
@@ -129,13 +143,13 @@ impl Own {
 }
 
 #[cfg(all(test, unix))]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use savesync::Replace;
     use serde_json::json;
 
     /// A launcher's folder whose `osfr-account` writes down what it was asked and makes the store.
-    fn launcher(name: &str) -> (PathBuf, Own) {
+    pub(crate) fn launcher(name: &str) -> (PathBuf, Own) {
         let root = std::env::temp_dir().join(format!("osfr-own-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         let (server, realm) = (root.join("server"), root.join("realm"));
@@ -149,7 +163,20 @@ mod tests {
         fs::write(&tool, script).unwrap();
         platform::make_runnable(&tool).unwrap();
         let version = Some(Version(9, 0, 0));
-        let own = Own { local: LocalSettings::packaged(&root), server, version, realm, key: [2; 32], new_key: false };
+        let own = Own { root: root.clone(), local: LocalSettings::packaged(&root), server, version, realm, key: [2; 32], new_key: false };
+        (root, own)
+    }
+
+    /// The same with a world in which `first` was played.
+    pub(crate) fn played(name: &str, first: &str) -> (PathBuf, Own) {
+        let (root, own) = launcher(name);
+        let hash: [u8; 32] = sha2::Digest::finalize(sha2::Digest::chain_update(<sha2::Sha256 as sha2::Digest>::new(), LOCAL_HANDLE)).into();
+        let store = json!({"schema_version": 1, "store": {
+            "accounts": {"7": {"login_name_hash": hash, "character_guids": [1]}},
+            "characters": {"1": {"identity": {"first_name": first, "last_name": "Vale"}}}, "roles": {}, "public_keys": {"7": []}, "sanctions": {},
+        }});
+        fs::create_dir_all(own.server.join("state")).unwrap();
+        fs::write(own.local.account_store(), store.to_string()).unwrap();
         (root, own)
     }
 
@@ -174,14 +201,7 @@ mod tests {
     /// make an empty one, and must leave the player's account and role in it as they are.
     #[test]
     fn play_finishes_a_cut_off_move_before_it_looks_for_an_account() {
-        let (there, theirs) = launcher("phone");
-        let hash: [u8; 32] = sha2::Digest::finalize(sha2::Digest::chain_update(<sha2::Sha256 as sha2::Digest>::new(), LOCAL_HANDLE)).into();
-        let store = json!({"schema_version": 1, "store": {
-            "accounts": {"7": {"login_name_hash": hash, "character_guids": [1]}},
-            "characters": {"1": {"identity": {"first_name": "Ari", "last_name": "Vale"}}}, "roles": {}, "public_keys": {"7": []}, "sanctions": {},
-        }});
-        fs::create_dir_all(theirs.server.join("state")).unwrap();
-        fs::write(theirs.local.account_store(), store.to_string()).unwrap();
+        let (there, theirs) = played("phone", "Ari");
         let world = theirs.open().unwrap().snapshot().unwrap().unwrap();
 
         let (here, own) = launcher("cut-off");

@@ -1095,10 +1095,7 @@ impl Launcher {
             // The last servers still hold the ports and the characters.
             stopping.map(std::thread::JoinHandle::join);
             let _ = sender.send(ready_to_run().and_then(|()| {
-                // No other launcher may put characters here while this one makes the world. Only
-                // systems with the packages' app have something to copy.
-                let making = platform::USES_WINE.then(|| osfr_launcher::bring::starting(&root, new_world.load(Ordering::Relaxed)));
-                let made = making.transpose().and_then(|_making| own_world::Own::of(&root)?.prepare());
+                let made = own_world::start(&root, new_world.load(Ordering::Relaxed));
                 if osfr_launcher::bring::has_world(&root) {
                     new_world.store(false, Ordering::Relaxed); // made, or the player hears of the other one now
                 }

@@ -3,7 +3,7 @@
 //!
 //! The code is a secret. It is only ever drawn: never logged, never part of a text.
 use super::{own_world::Own, *};
-use osfr_launcher::{age, local};
+use osfr_launcher::{age, bring::Making, local};
 use savesync::{
     Access, Backup, Error, Sheet, World,
     nearby::{Event, Offer},
@@ -356,6 +356,8 @@ fn network() -> &'static str {
 
 /// On the worker's thread: every call here may wait for the disk, the phone or the player.
 fn work(root: &Path, task: Task, stop: &AtomicBool, tell: &dyn Fn(Note)) -> Result<(), String> {
+    // Another window may be making its first world, or putting one here.
+    let turn = osfr_launcher::bring::starting(root, false)?;
     let own = Own::of(root)?;
     if own.version.is_none_or(|version| version < FIRST_SERVER) {
         return Err("Your game server is too old for this. Open the launcher while you are online: it updates the server by itself. Then try again.".into());
@@ -363,7 +365,10 @@ fn work(root: &Path, task: Task, stop: &AtomicBool, tell: &dyn Fn(Note)) -> Resu
     let world = own.open().map_err(|error| error.to_string())?;
     let closed_before = own.local.whitelist().is_file();
     match task {
-        Task::Phone => serve(&own, &world, stop, tell),
+        Task::Phone => {
+            drop(turn); // until the player says yes
+            serve(&own, &world, stop, tell)
+        }
         Task::Earlier => list(&world, String::new(), tell),
         Task::Delete(name) => {
             let said = world.forget(&name).map_or_else(|error| error.to_string(), |()| "That world is deleted.".into());
@@ -401,6 +406,10 @@ fn serve(own: &Own, world: &World, stop: &AtomicBool, tell: &dyn Fn(Note)) -> Re
         format!("This {HERE} is on no home network. Connect it to the Wi-Fi that your phone uses, then try again.")
     })?;
     tell(Note::Code(squares(offer.code())?));
+    receive(own, world, offer, stop, tell)
+}
+
+fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn Fn(Note)) -> Result<(), String> {
     let closed_before = own.local.whitelist().is_file();
     #[derive(Default)]
     struct Seen {
@@ -409,6 +418,10 @@ fn serve(own: &Own, world: &World, stop: &AtomicBool, tell: &dyn Fn(Note)) -> Re
         wanted: bool,
         kept: bool,
         received: bool,
+        /// From the player's yes until all is noted.
+        turn: Option<Making>,
+        /// Why a yes could not be followed.
+        why: Option<String>,
     }
     let seen = RefCell::new(Seen::default());
     let done = offer.serve(
@@ -432,11 +445,20 @@ fn serve(own: &Own, world: &World, stop: &AtomicBool, tell: &dyn Fn(Note)) -> Re
             // The window drops its end when it closes, and that is a no.
             let yes = player.recv().unwrap_or(false) && !stop.load(Ordering::Relaxed);
             let mut seen = seen.borrow_mut();
+            if yes {
+                match own.turn() {
+                    Ok(turn) => seen.turn = Some(turn),
+                    Err(why) => {
+                        seen.why = Some(why);
+                        return false;
+                    }
+                }
+            }
             (seen.wanted, seen.kept) = (yes, yes && incoming.present.is_some() && !incoming.only_history);
             yes
         },
     );
-    let Seen { device, sent, wanted, kept, received } = seen.into_inner();
+    let Seen { device, sent, wanted, kept, received, turn: _turn, why } = seen.into_inner();
     let unchanged = format!("Nothing was changed on this {HERE}.");
     let mut again = false;
     let mut lines = Vec::new();
@@ -455,7 +477,7 @@ fn serve(own: &Own, world: &World, stop: &AtomicBool, tell: &dyn Fn(Note)) -> Re
             Ok(()) if sent => lines.push(format!("Your world is on {device}. You can close this window.")),
             Ok(()) if wanted => lines.extend([format!("The world from {device} could not be used. Your phone says why."), unchanged]),
             Ok(()) => lines.extend([format!("{device} is done."), unchanged]),
-            Err(Error::Declined) => lines.push(unchanged),
+            Err(Error::Declined) => lines.extend(why.into_iter().chain([unchanged])),
             Err(Error::OfferClosed) => (lines, again) = (vec!["This code has run out.".into()], true),
             Err(Error::Stopped) => lines.push(format!("Stopped. {unchanged}")),
             Err(error) => {
@@ -627,6 +649,51 @@ mod tests {
             "If you do not know them, keep yours.",
         ]);
         assert_eq!(access(&all[1..2], false)[1], "If you do not know them, press Not now.");
+    }
+
+    /// What the window is told while a phone brings its world and the player says yes.
+    #[cfg(unix)]
+    fn bring(own: &Own, phone: &Own, at_the_question: impl Fn()) -> Vec<String> {
+        let (world, theirs) = (own.open().unwrap(), phone.open().unwrap());
+        let offer = Offer::open(&[std::net::Ipv4Addr::LOCALHOST.into()], LIFE).unwrap();
+        let code = offer.code().to_owned();
+        let said = RefCell::new(Vec::new());
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                let mut there = savesync::nearby::join(&code, "Phone").unwrap();
+                let seen = savesync::plan(&theirs, &mut there).unwrap();
+                let mine = matches!(seen, savesync::Plan::Choose { .. }).then_some(savesync::Choice::Mine);
+                let _ = savesync::carry_out(&theirs, &mut there, &seen, mine);
+            });
+            let tell = |note| match note {
+                Note::Ask(_, answer) => {
+                    at_the_question();
+                    answer.send(true).unwrap();
+                }
+                Note::Said(lines, _) => *said.borrow_mut() = lines,
+                _ => {}
+            };
+            receive(own, &world, offer, &AtomicBool::new(false), &tell).unwrap();
+        });
+        said.into_inner()
+    }
+
+    /// Two windows: the other one makes its first world while the player says yes in this one.
+    #[cfg(unix)]
+    #[test]
+    fn a_world_does_not_come_in_while_another_window_starts_one() {
+        use own_world::tests::{launcher, played};
+        let ((here, own), (there, phone)) = (launcher("yes"), played("yes-phone", "Ari"));
+        let other = RefCell::new(None);
+        let said = bring(&own, &phone, || *other.borrow_mut() = Some(osfr_launcher::bring::starting(&here, false).unwrap()));
+        assert!(said[0].contains("right now") && said[1].starts_with("Nothing was changed"), "{said:?}");
+        assert!(!own.local.account_store().exists());
+        // The other way round, PLAY waits its turn too.
+        assert!(own_world::start(&here, false).unwrap_err().contains("right now"));
+        other.take();
+        assert!(bring(&own, &phone, || ())[0].starts_with("Your "));
+        assert!(own.local.account_store().is_file());
+        [here, there].into_iter().for_each(|root| std::fs::remove_dir_all(root).unwrap());
     }
 
     /// The window is closed, or the launcher ends, while the phone waits for an answer.
