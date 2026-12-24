@@ -70,6 +70,7 @@ Never put a secret, the `.p8` file or `pepper.txt` into this repository.
 - `--shared-id-keys FILE`: a text file with the issuer's public key, 64 hex digits, one a line, at most four.
 
 The links are in `<accounts file>.shared-ids.json` (for `accounts.json`: `accounts.shared-ids.json`). To let a player start over, stop the server and take their entry out.
+Move, restore or delete the two files together: old links next to new accounts belong to the wrong players.
 `freerealms-server` and the launcher's Host page do not pass these options yet.
 
 ## Later

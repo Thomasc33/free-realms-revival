@@ -55,15 +55,16 @@ moderate them. Looks can go from the launcher to the server as the player's own 
 To change: publish the next public key first, wait for hosts, then set `SIGNING_KEY_USE` to the other secret. A stolen
 key can make statements, but opens no account. After a theft, hosts must remove the old key from their file.
 
-**Taking it back.** Statements live 2 minutes and are not stored, so there is no revocation list. Signing out, unlinking,
+**Taking it back.** Statements live 2 minutes and are not stored, so there is no revocation list. Signing out,
 deleting or blocking stops new ones at once. A server with "require" may still admit a known player for up to 7 days; the
 host's own ban works at once.
 
 **Clocks.** A server accepts 5 minutes of error either way. The launcher's clock is never used.
 
 **Linking and takeover.** Accounts are never matched by email; we do not even ask for one. Adding a sign-in takes the
-session and a fresh sign-in, both through the launcher that began. A sign-in in use cannot be added elsewhere, the last
-one cannot be removed, and removing one ends all other sessions. A removed one cannot sign in or start a new account.
+session and a fresh sign-in, both through the launcher that began. A sign-in in use cannot be added elsewhere. None can be
+taken off again: whoever stole a session could add their own, take the player's off, and keep the ID for good. The way out is
+"Delete" and a new sign-in, which gives the first sign-in its old ID back and leaves an added one with nothing.
 
 **Outage.** With "accept", or no issuer, nothing changes. With "require", known players get in for 7 days and new ones wait.
 No game or solo play depends on the issuer. The launcher waits at most about 25 seconds for it within the 60-second login.
@@ -83,16 +84,125 @@ limits come first and are unchanged.
 | Banned player | new handle, or deletes the shared ID | One account for each ID; the ID comes back the same |
 | Player | sells or lends a statement | It works only with their own key and nonce. Lending the whole login cannot be stopped |
 | Somebody with a victim's Google account | takes the game account | The per-server key is missing |
-| Somebody with the session file | asks for statements | Same, and it is stored like the keys, private to the Windows user. They could add their own sign-in: "Copy my data" lists sign-ins, "Delete" ends it |
-| Website | finishes a sign-in for a visitor | A cookie ties it to the browser, PKCE and a check value to the launcher; the answer only goes to 127.0.0.1 |
-| Program on the player's PC | catches the one-time code | Useless without the verifier, which stays in the launcher |
+| Somebody with the session file | asks for statements | No game account opens. The file is stored like the keys, private to the Windows user. See "Left open", 1 |
+| Website | starts or finishes a sign-in for a visitor | The form is only taken from our own page (`Sec-Fetch-Site`), a cookie ties it to the browser, PKCE and a check value to the launcher; the answer only goes to 127.0.0.1 |
+| Program on the player's PC | catches the one-time code, or takes the port after the launcher gave up | Useless without the verifier, which stays in the launcher. A wrong try spends the code, so at worst the sign-in fails |
+| Anybody | replays a statement | The server takes each nonce once, and it lives 60 seconds |
+| Reader of logs | finds a secret or a player | The server logs an account number or a refusal's kind, never a statement, nonce, key or player ID. The issuer logs nothing. The launcher logs none of it |
 | Issuer's operator or a break-in there | logs in as a player | Not possible without per-server keys. They could learn which server IDs a session asks for while it happens; nothing of that is logged or stored |
 | Database thief | finds out who players are | Only keyed hashes; useless without the `PEPPER` secret |
 
-**Not solved, and older than this:** a server's identity in AUTH2 is a number it states, not a key it proves. A hostile host
-that a player joined *under another server's fingerprint* can pass both sides' messages along and take the login token. The
-statement does not make that worse or better. The cure is a server key that signs the challenge; the listing key
-(AUTH2 type 3) could do it. This deserves its own task.
+### Left open
+
+Found by reading the code as an attacker; none opens a game account.
+
+1. **A stolen session is a stolen shared ID**, until "Delete" or 90 days. The thief can use it with a key of their own: take the
+   player's one place on a server with "require" that the player has not joined yet, or get the ID banned there. The host can take
+   the entry out of the link file. "Copy my data" shows a sign-in the thief added.
+2. **Another user of the same PC** who sees the sign-in link while it is open (for instance in a program's command line, which others can read on
+   macOS and Linux) can finish it with *their* Google account. The launcher is then signed in as them, or their sign-in is added to
+   the player's ID. PKCE cannot help, since the link carries the launcher's own challenge. "Copy my data" shows it.
+3. **Two servers with the same identity see the same player ID.** A server's identity is public and only stated, so a host who
+   copies another's, and gets players to join under it, can follow them. The next section ends this.
+4. **A block does not reach an added sign-in.** After "Delete" on a blocked ID, a second Google or Discord account that had been
+   added to it starts a new ID. That is no more than any second account can do.
+5. **`accounts.json` and `accounts.shared-ids.json` belong together.** Account numbers are never used twice within one accounts file,
+   but a host who starts a new one and keeps the old links hands old links to new players. Move, restore and delete them as a pair.
+6. **The daily quota** of the free plan can be used up by many senders at once. Then nobody signs in until midnight UTC, and known
+   players get in as in any outage.
+
+## The older weakness: a relayed login (design only, nothing built)
+
+It was there before the shared ID, which makes it neither worse nor better. It deserves its own task and its own review.
+
+### What is wrong
+
+A server's identity in AUTH2 is 32 random bytes that it states and that everybody may know. The player signs identity, nonce and handle.
+Neither says **where** the player connected. So a hostile host H can use the identity of server S in its join details, and:
+
+- **relay:** the player's launcher connects to H, H to S. H passes the nonce one way and the proof the other, and S gives H the login token;
+- **split:** the join details name S's real broker but H's game address. The launcher gets a real token from S, and the game takes it to H.
+  The two addresses are separate fields and nothing compares them. The launcher keeps one key for each identity
+  (`reuse_login`), so in both cases this is the player's existing account on S.
+
+**A server key that signs the challenge is not enough**, though an earlier version of this page said so: H can pass S's signature along like the
+rest. The key proves that S takes part, not that S is at the other end. The type 3 listing check has the same limit. What stops the relay is that the
+**player signs the addresses they connected to**, and S refuses any that are not its own. The key is still needed, against
+a host who only pretends to be S, and so that a statement is never asked for on behalf of a copied identity ("Left open", 3).
+
+### Messages
+
+All numbers are little-endian; the frame stays a u32 length and the body. `address` is 18 bytes: the IP in 16 (IPv4 as
+`::ffff:a.b.c.d`), then the port as u16. Types 1 to 6 do not change.
+
+```
+type 7, hello:  "AUTH2" 07 | handle length u32 | handle 3..32 | launcher nonce 32                        45 to 74 bytes
+  answer:       01 | server ID 32 | nonce 32 | lifetime u32 | server key 32 | server signature 64        165 bytes
+  signed:       "osfr-server-v1" | server ID | server key | launcher nonce | nonce | lifetime | handle
+
+type 8, proof:  "AUTH2" 08 | nonce 32 | player key 32 | player signature 64 | broker address 18 | game address 18
+                                                                       170 bytes, or 275 with the 105-byte statement
+  signed:       "osfr-login-v2" | server ID | server key | launcher nonce | nonce | broker address | game address | handle
+  answer:       69 bytes as for type 2; or 02 and zeros: "these are not my addresses"
+```
+
+- Only the handle has no fixed length, and it comes last, so nothing can be read two ways. Each use of a key has its own first words
+  (`osfr-listing-v1`, `osfr-server-v1`, `osfr-login-v1`, `osfr-login-v2`).
+- **The launcher** checks the ID against the saved one, the key (below), then the signature, before it loads the player's key or asks the
+  issuer for a statement. It signs the addresses it really uses: the broker it dialled and the login address it is about to give to the game.
+- **The server** keeps the launcher's nonce with its own, spends both on the first try, and checks the player's signature, then the addresses.
+  Refusal 02 comes only after a good signature. It tells the launcher what to say: "ask the host to add this address".
+- The statement does not change. `MAX_BODY` becomes 275. An answer longer than 69 bytes has a precedent in type 4.
+
+**Which addresses are a server's own?** The port must be the broker's or login's, or one the host names, and the IP must be:
+
+1. one the host names: `--advertise`, which every public server has already, or a new `--also-at IP[:PORT]` for tunnels, Docker, NAT and second addresses;
+2. or, only when the caller's own IP is loopback, private or VPN, the local IP of this very TCP connection. This keeps home, LAN and VPN
+   servers free of settings. A public caller never gets this rule: behind a forwarded port S sees its own 192.168.x.x, and
+   H may have the same one in the player's network.
+
+### The server's key
+
+Use the Ed25519 key that exists: `listing.key`, made for every world and part of its backup. Today only public servers pass it to `osfr-login`; now all do.
+
+- **New servers:** the identity is made from the key: the first 28 bytes of `SHA-256("osfr-server-id-v1" | server key)`, then the four bytes
+  `"key1"`. It is still 32 opaque bytes for every older launcher, file and list. A launcher that sees the ending accepts only the matching
+  key, from the first contact on. The mark is needed: without it, "made from another key" looks just like "made before there were keys". It is
+  at the end because the short fingerprint shows the start.
+- **Servers of today** keep their identity, since players' profiles and shared player IDs hang on it. The launcher saves the key at the first good
+  type 7 answer and accepts no other afterwards; a server from the public list brings its key along. This trusts the first contact, as joining does now.
+- The launcher saves the key in its own file beside the profile. `Profile` refuses unknown fields, so a new field there would break
+  going back to an older launcher.
+- A lost or stolen key means a new identity on a marked server. On an older one the host tells the players, who must confirm the
+  new key, with a warning. No automatic change: a thief would use it.
+
+### Older launchers and servers
+
+| Launcher | Server | What happens |
+|---|---|---|
+| old | new | Types 1 and 2 or 5 as today, as long as the host allows them (`--old-logins allow`, later `refuse`) |
+| new | old | Type 7 gets the usual refusal of 69 zeros. The launcher goes on with type 1 **only if it has no key for this server and the identity has no mark** |
+| new | new | Types 7 and 8. The key is saved |
+
+That condition is the protection against a downgrade: otherwise H would simply refuse type 7. Until a player's first new login on an older
+server they are no better off than today, and no worse. A relay can also present itself as an old launcher, but it needs an
+`osfr-login-v1` signature for that, which a new launcher no longer gives to a server whose key it has.
+
+### Order
+
+1. **Server release.** Types 7 and 8, `--also-at`, the key passed for every world, and marked identities for new worlds. Old logins allowed. A login
+   with a foreign address is refused from the start, and logged without the address, so no old launcher can be affected.
+2. **Launcher release** (Windows, macOS, phones) and `osfr-bot`: type 7 first, the saved key, the text for refusal 02. Only after hosts had time for step 1,
+   or the first contact finds only old servers.
+3. **Warn.** The launcher names servers that cannot prove themselves; the server counts old logins, so that a host can see when nobody needs them.
+4. **Close.** `--old-logins refuse` becomes the default, then types 1, 2 and 5 go. The host can turn them on again for a while.
+
+The tests that matter: a relay between two real `osfr-login` processes gets no token; split addresses get none; a refused type 7 is not
+followed by type 1 once a key is saved; a marked identity with another key is refused at first contact; an old launcher still gets in at step 1; LAN,
+forwarded port, tunnel and Docker each log in with the documented settings.
+
+**Not covered:** somebody who controls the network between player and server. The original client speaks plain UDP under a key that everybody can
+have, so they can take the token, or the whole session, after any login. Only an encrypted tunnel around the game would change that.
 
 ## Privacy, children and the law
 
