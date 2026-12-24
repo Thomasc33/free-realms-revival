@@ -7,7 +7,7 @@
   "icon_id": 39979,
   "difficulty": 4,
   "entry": {"starter": {"definition": "dorn", "at": [479.23, 65.35, 1743.91], "roam": 0}, "quest_ids": [3958674], "min_combat_level": 9},
-  "place": {"zone": 1287, "arena": "gw_racetrack_01", "arrive": [480, 71.45, 322], "heading": [-1, 0, -0.1], "exit_door": [484, 70.95, 328]},
+  "place": {"zone": 1287, "arena": "gw_racetrack_01", "arrive": [480, 71.45, 322], "heading": [-1, 0, -0.1], "exit_door": [335, 100.65, 369]},
   "rules": {
     "knockouts": 5,
     "group_max": 4,
@@ -174,22 +174,26 @@
     {
       "id": "first",
       "when": {"tag_dead": {"tag": "ambush_1", "left": 0}},
+      "if": [{"phase": 0}],
       "once": true,
       "do": [{"on": "actor:golmie", "say": {"text_id": 440528, "how": "white"}}, {"on": "actor:golmie", "say": {"text_id": 440261, "how": "white"}, "wait_ms": 3000}]
     },
     {
       "id": "second",
       "when": {"tag_dead": {"tag": "ambush_2", "left": 0}},
+      "if": [{"phase": 0}],
       "once": true,
       "do": [{"on": "actor:golmie", "say": {"text_id": 440531, "how": "white"}}, {"on": "actor:golmie", "say": {"text_id": 440262, "how": "white"}, "wait_ms": 3000}]
     },
-    {"id": "third", "when": {"tag_dead": {"tag": "ambush_3", "left": 0}}, "once": true, "do": [{"on": "actor:golmie", "say": {"text_id": 440248, "how": "white"}}]},
+    {"id": "third", "when": {"tag_dead": {"tag": "ambush_3", "left": 0}},
+      "if": [{"phase": 0}], "once": true, "do": [{"on": "actor:golmie", "say": {"text_id": 440248, "how": "white"}}]},
     {"id": "hurt", "when": {"health_below": {"tag": "actor:dorn", "pct": 60}}, "once": true, "do": [{"on": "actor:golmie", "say": {"text_id": 440530, "how": "white"}}]},
     {
       "id": "won",
       "when": {"objective_done": {"id": "race"}},
       "once": true,
       "do": [
+        {"phase": {"n": 1}},
         {"signal": {"name": "finish"}},
         {"on": "actor:speaker", "say": {"text_id": 440374, "how": "green"}},
         {"on": "actor:brock", "say": {"text_id": 440249, "how": "white"}, "wait_ms": 2500},
@@ -209,7 +213,7 @@
     {"kind": "wiki", "evidence": "Fanbyte Race for Dominance: three ambushes, all lines in this order, lost when too slow or Dorn goes down."},
     {
       "kind": "reconstructed",
-      "evidence": "(R) Golmie's teleporters are not built: the player runs ahead of Dorn, as the client's own older hints say. The road joins the arches in the only order that climbs without a jump. Countdown lines come from another race. Brock starts early and is passed near the end. Loss lines are not shown. Numbers, spots, ranks, moves and rewards are chosen."
+      "evidence": "(R) Golmie's teleporters are not built: the player runs ahead of Dorn, as the client's own older hints say. The road joins the arches in the only order that climbs without a jump. Countdown lines come from another race. Brock starts early and is passed near the end. The way out opens beside the middle of the track, where the last ambush leaves the player. Golmie's hints end with the race. Loss lines are not shown. Numbers, spots, ranks, moves and rewards are chosen."
     },
     {"kind": "reconstructed", "evidence": "(R) No source gives a level: 9, as the released battles of difficulty 4. A level 9 player alone wins with at most two knock-outs in the pacing simulator: tough commanders, one thug fewer and a softer pressure on Dorn."}
   ]

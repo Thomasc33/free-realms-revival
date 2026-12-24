@@ -125,6 +125,21 @@ fn a_rider_far_uphill_does_not_stop_an_escort_that_never_waits() {
 }
 
 #[test]
+fn the_time_limit_stops_counting_once_the_way_out_is_open() {
+    let mut fight = trail();
+    fight["rules"] = json!({"time_limit_s": 60});
+    let fight = parse(&fight);
+    for won in [false, true] {
+        let mut run = Replay::start(&fight, 1);
+        for n in 1..=if won { 4 } else { 3 } {
+            run.fact(Signal::Named(format!("arrived:tower_{n}")));
+        }
+        assert_eq!(run.run.exit_is_open(), won);
+        assert_eq!(run.step(61_000).contains(&DirectorAct::Lose), !won);
+    }
+}
+
+#[test]
 fn losing_the_last_captain_only_fails_before_the_final_tower() {
     let fight = parse(&trail());
     for secured in [false, true] {

@@ -161,13 +161,11 @@
     },
     "camp_1_1": {"definition": "commander", "at": [414, 32.35, 344], "tags": ["skullz", "camp_1"]},
     "camp_1_2": {"definition": "thug", "at": [418, 31.75, 350], "tags": ["skullz", "camp_1"]},
-    "camp_1_3": {"definition": "thug", "at": [411, 30.45, 352], "tags": ["skullz", "camp_1"]},
     "camp_2_1": {"definition": "commander", "at": [346, 58.75, 322], "tags": ["skullz", "camp_2"]},
     "camp_2_2": {"definition": "thug", "at": [340, 64.65, 326], "tags": ["skullz", "camp_2"]},
     "camp_2_3": {"definition": "thug", "at": [334, 60.25, 322], "tags": ["skullz", "camp_2"]},
     "camp_3_1": {"definition": "commander", "at": [306, 73.95, 362], "tags": ["skullz", "camp_3"]},
     "camp_3_2": {"definition": "thug", "at": [300, 73.15, 352], "tags": ["skullz", "camp_3"]},
-    "camp_3_3": {"definition": "thug", "at": [312, 75.95, 368], "tags": ["skullz", "camp_3"]},
     "camp_3_4": {"definition": "rough", "at": [330, 86.95, 392], "tags": ["skullz", "camp_3"]},
     "camp_4_1": {"definition": "commander", "at": [236, 102.15, 443], "tags": ["skullz", "camp_4"]},
     "camp_4_2": {"definition": "thug", "at": [232, 100.55, 447], "tags": ["skullz", "camp_4"]},
@@ -221,10 +219,13 @@
     ],
     "road_3": [
       [303, 73.35, 357],
-      [314, 75.95, 365],
-      [325, 78.65, 371],
-      [330, 85.15, 379],
-      [330, 87.15, 393],
+      [312, 71.05, 357.5],
+      [329, 71.75, 357],
+      [342, 74.35, 360],
+      [347, 76.65, 368],
+      [345, 80.35, 381],
+      [342, 83.55, 388],
+      [334, 86.35, 393],
       [330, 90.85, 407],
       [329, 95.05, 421],
       [323, 97.65, 433],
@@ -377,8 +378,8 @@
     },
     {
       "kind": "reconstructed",
-      "evidence": "(R) The route is the only walkable climb of gw_skullz_camp_climb_01 that passes both fires. The rows of the four climbs share the quest's own sentence, the video lists one goal. The manguanas are not seen in it and stay out. Numbers, spots, ranks, moves and rewards are chosen."
+      "evidence": "(R) The route climbs gw_skullz_camp_climb_01 past both fires. Behind the third camp it swings east: the client does not let a player walk up the straight slope there. The rows of the four climbs share the quest's own sentence, the video lists one goal. The manguanas are not seen in it and stay out. Numbers, spots, ranks, moves and rewards are chosen."
     },
-    {"kind": "reconstructed", "evidence": "(R) No source gives a level: 13, as the released battles of difficulty 5. A level 13 player alone wins with at most two knock-outs in the pacing simulator: tough commanders, a boss of the ordinary rank and two Skullz fewer."}
+    {"kind": "reconstructed", "evidence": "(R) No source gives a level: 13, as the released battles of difficulty 5. A level 13 player alone wins with at most two knock-outs in the pacing simulator: tough commanders, a boss of the ordinary rank and four Skullz fewer. Played in the client it was harder than there: five knock-outs in the first three camps, before the last two of those four were taken out."}
   ]
 }

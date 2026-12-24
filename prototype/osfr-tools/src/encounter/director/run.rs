@@ -1149,7 +1149,8 @@ impl Run {
         }
         self.events.clear();
         let limit = u64::from(self.def.rules.time_limit_s) * 1000;
-        if limit > 0 && self.elapsed() >= limit {
+        // A won fight only waits for the player to walk out.
+        if limit > 0 && !self.exit_open && self.elapsed() >= limit {
             self.end(false, out);
         }
     }
