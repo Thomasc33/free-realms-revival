@@ -28,7 +28,10 @@ use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
     io::{self, Read},
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 
 const COIN_FAMILY: u16 = 0xa5;
@@ -386,6 +389,9 @@ pub struct CoinShop {
     next_transaction_id: u32,
     /// F3: the login 165/1 lists the client holds, shared by every staged clone.
     store_lists: Arc<StoreLists>,
+    /// Whether this session's client has the definitions of the listed items (`window_replies`),
+    /// shared by every staged clone.
+    listed_definitions_sent: Arc<AtomicBool>,
     /// F3: the stock of the merchant window last opened (165/10), which its 165/8 asks for.
     open_stock: Vec<i32>,
     /// The dynamic list can outlive the NPC menu that supplied it.
@@ -549,6 +555,7 @@ impl CoinShop {
             sales: VecDeque::new(),
             next_transaction_id: 1,
             store_lists: Arc::default(),
+            listed_definitions_sent: Arc::default(),
             open_stock: Vec::new(),
             visiting_stock: false,
             open_bundles: Vec::new(),
@@ -558,6 +565,7 @@ impl CoinShop {
     /// F3: the login 165/1 lists this session's client was sent (the gateway's startup snapshot).
     pub fn set_store_lists(&mut self, lists: StoreLists) {
         self.store_lists = Arc::new(lists);
+        self.listed_definitions_sent = Arc::default();
     }
 
     /// B2: follow the session's event calendar. `run_of(key)` is the running run of event
@@ -852,7 +860,10 @@ impl CoinShop {
     }
 
     /// The native window reads prices from item definitions, not the 165/9 rows.
-    /// Send corrected 35/37 records before the list triggers its redraw.
+    /// Send corrected 35/37 records before the list triggers its redraw. The login 35/37 lacks about
+    /// 1,000 of the listed items: the client asks for each as it draws the row (35/34, `00a3ddd0`),
+    /// but does not draw it again for the answer, so it stayed blank with the price "NaN" until its
+    /// category was opened again. The first window of a session therefore brings them all.
     pub(crate) fn window_replies(&self, own: &[(i32, [u32; 3], [u8; 3])]) -> io::Result<Vec<Vec<u8>>> {
         let quotes = self.catalogue.quote_overrides.keys()
             .filter(|&&id| {
@@ -862,8 +873,17 @@ impl CoinShop {
                     self.listed_at_login(id)
                 }
             })
-            .filter_map(|&id| Some((id, self.inventory.definition_record(id)?)));
-        let mut replies = self.definition_batches(quotes)?;
+            .copied();
+        let mut ids: BTreeSet<i32> = quotes.collect();
+        if !self.listed_definitions_sent.load(Ordering::Relaxed) {
+            let lists = &self.store_lists;
+            let shown = lists.dynamic.iter().filter(|(id, _, flags)| flags[2] == 0 && self.in_season(*id));
+            let listed = lists.static_ids.iter().copied().chain(shown.map(|row| row.0));
+            ids.extend(listed.filter(|&id| !self.inventory.definition_was_captured(id)));
+        }
+        let records = ids.into_iter().filter_map(|id| Some((id, self.inventory.definition_record(id)?)));
+        let mut replies = self.definition_batches(records)?;
+        self.listed_definitions_sent.store(true, Ordering::Relaxed);
         replies.push(self.dynamic_list_update(own));
         Ok(replies)
     }
