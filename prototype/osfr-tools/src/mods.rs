@@ -725,10 +725,20 @@ mod tests {
             (json!({"id": 3500002, "like": 42, "model": "../x.adr\0"}), ".adr"),
             (json!({"id": 3500002}), "needs a \"name\""),
             (json!({"id": 3500002, "like": 42, "category": 9}), "no item of the game has the \"category\" 9"),
+            (json!({"id": 3500002, "like": 42, "model": "beany.adr"}), "the game has no clothes with the model beany.adr"),
         ] {
             put("other", item);
             let error = scratch.build(&[hat.clone(), other.clone()]).unwrap_err().to_string();
             assert!(error.starts_with("other: items.json") && error.contains(wanted), "{error}");
+        }
+        // Clothes that no item of the game wears, capitals, and things that nobody wears are fine.
+        for item in [
+            json!({"id": 3500002, "like": 42, "model": "freestyle_<race>_<gender>_head_beanie_floppy.adr"}),
+            json!({"id": 3500002, "like": 42, "model": "Beanie.adr"}),
+            json!({"id": 3500002, "like": 42, "slot": 0, "model": "other_lamp.adr"}),
+        ] {
+            put("other", item);
+            scratch.build(&[hat.clone(), other.clone()]).unwrap();
         }
     }
 

@@ -354,6 +354,9 @@ server for it when they press Play. A player who does not use our launcher sees 
 | `level`, `power`, `rarity`, `ability`, `passive`, `trail`, `effect`, `param1`, `param2` | As in the game's own table |
 | `no_trade`, `no_sale`, `members_only`, `single_use`, `tintable`, `no_preview` | `true` or `false` |
 
+The `model` of something worn has to be one that the game has: the server refuses another name, because the game would
+close for whoever wears it.
+
 `class`, `job`, `type` and `category` take only a number that some item of the game has: the client knows no others. The
 server does not check `ability`, `passive`, `trail` and `effect`. Try those in the game.
 
