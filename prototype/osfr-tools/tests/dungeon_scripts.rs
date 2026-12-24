@@ -4094,6 +4094,12 @@ fn zandro_waits_until_the_last_camp_is_beaten() {
         now += 500;
         engine.tick(camp, BRAWLER, now).unwrap();
     }
+    assert!(strayed(&engine) < 1.0, "he left before the riders reached him");
+    let road_end = [222.0, 98.35, 449.0];
+    for _ in 0..20 {
+        now += 500;
+        engine.tick(road_end, BRAWLER, now).unwrap();
+    }
     assert!(strayed(&engine) > 2.0, "he never came");
 }
 
