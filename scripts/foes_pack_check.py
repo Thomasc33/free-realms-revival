@@ -20,6 +20,9 @@ story.GOALS["complete_dungeon"] = {"encounter_id"}
 MAX_SAY = 80  # (R) letters in a speech bubble or a notice that must be read during a fight
 EMPTY = {"quest_nodes.json": {"node_types": [], "pools": [], "spawns": []}}
 
+MOST_STEPS = 8  # steps of one behaviour rule (brain/program.rs)
+NO_PICTURE = 189  # "Undefined Image Set" in the client's ImageSets.txt
+
 
 def rows(path, key):
     return story.read(path).get(key, []) if path.exists() else []
@@ -121,13 +124,20 @@ class Checker(story.Checker):
                     self.fail(where, f"pays {fight['rewards'][key]} {key}, more than any battle of the game ({value})")
             for name, kind in fight["kinds"].items():
                 self.model(f"{where} {name}", kind["model_id"])
+                for rule in kind.get("behaviour", {}).get("rules", []):
+                    if not 1 <= len(rule["do"]) <= MOST_STEPS:
+                        self.fail(f"{where} {name}", f"rule {rule['id']} has {len(rule['do'])} steps, the server takes 1 to {MOST_STEPS}")
             for prize in fight["rewards"]["wheel"]:
                 if prize["item_id"] not in self.items:
                     self.fail(where, f"prize {prize['item_id']} does not exist")
+                if prize["icon_id"] == NO_PICTURE:
+                    self.fail(where, f"prize {prize['item_id']} has the client's \"OOPS\" picture")
             for goal in fight["objectives"]:
                 self.say(where, goal["text_id"], story.MAX_GOAL)
             self.say(where, fight["title_id"], story.MAX_LABEL)
             self.say(where, fight["description_id"])
+            if "<" in self.text.get(fight["description_id"], ""):
+                self.fail(where, "the start card shows <b> and the like as letters")
         for quest in self.quests:
             for goal in quest["objectives"]:
                 if goal["kind"] == "complete_dungeon" and goal["encounter_id"] not in doors:

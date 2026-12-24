@@ -25,7 +25,7 @@
    "interval_ms": 2600,
    "travel_ms": 700,
    "animation": 1101,
-   "land_effect": 5236,
+   "land_effect": 16557,
    "note": "(R) The Big Nap: timing and size chosen by us; the animation and effect are the client's."
   },
   "nap_owl_dive": {
@@ -36,7 +36,7 @@
    "hit": 1.4,
    "windup_ms": 700,
    "animation": 1002,
-   "land_effect": 5236,
+   "land_effect": 16557,
    "note": "(R) The Big Nap: timing and size chosen by us; the animation and effect are the client's."
   },
   "nap_dust_bunny": {
@@ -47,7 +47,7 @@
    "interval_ms": 2800,
    "travel_ms": 650,
    "animation": 1101,
-   "land_effect": 5236,
+   "land_effect": 5707,
    "riders": [
     {
      "status": "slow",

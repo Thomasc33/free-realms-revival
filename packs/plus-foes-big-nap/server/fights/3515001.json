@@ -173,15 +173,31 @@
         }
        },
        {
-        "say": {
-         "text_id": 7070031,
-         "how": "bubble"
+        "signal": {
+         "name": "nap_mid",
+         "wait_ms": 2500
         }
        },
        {
         "signal": {
          "name": "nap_over",
-         "wait_ms": 5000
+         "wait_ms": 2500
+        }
+       }
+      ]
+     },
+     {
+      "id": "snore",
+      "when": {
+       "signal": {
+        "name": "nap_deep"
+       }
+      },
+      "do": [
+       {
+        "say": {
+         "text_id": 7070031,
+         "how": "bubble"
         }
        }
       ]
@@ -230,6 +246,11 @@
          "move": "chase",
          "attack": "nap_swat",
          "wait_ms": 3000
+        }
+       },
+       {
+        "signal": {
+         "name": "nap_up"
         }
        },
        {
@@ -288,6 +309,11 @@
         }
        },
        {
+        "signal": {
+         "name": "nap_up"
+        }
+       },
+       {
         "phase": {
          "n": 0
         }
@@ -326,6 +352,11 @@
        },
        {
         "yield": {}
+       },
+       {
+        "signal": {
+         "name": "good_night"
+        }
        }
       ]
      }
@@ -578,7 +609,64 @@
     {
      "on": "actor:boss",
      "effect": {
-      "id": 3
+      "id": 3,
+      "attach": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "nap_mid",
+   "when": {
+    "signal": {
+     "name": "nap_mid"
+    }
+   },
+   "do": [
+    {
+     "on": "actor:boss",
+     "animation": {
+      "id": 3329
+     }
+    }
+   ]
+  },
+  {
+   "id": "nap_up",
+   "when": {
+    "signal": {
+     "name": "nap_up"
+    }
+   },
+   "do": [
+    {
+     "on": "actor:boss",
+     "effect": {
+      "id": 16557,
+      "attach": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "good_night",
+   "when": {
+    "signal": {
+     "name": "good_night"
+    }
+   },
+   "do": [
+    {
+     "on": "actor:boss",
+     "animation": {
+      "id": 3329
+     }
+    },
+    {
+     "on": "actor:boss",
+     "effect": {
+      "id": 3,
+      "attach": true
      }
     }
    ]
@@ -596,6 +684,13 @@
       "text_id": 7070035,
       "how": "notice_red"
      }
+    },
+    {
+     "on": "actor:boss",
+     "effect": {
+      "id": 5370,
+      "attach": true
+     }
     }
    ]
   },
@@ -610,6 +705,13 @@
     {
      "credit": {
       "id": "nap"
+     }
+    },
+    {
+     "on": "actor:boss",
+     "effect": {
+      "id": 2,
+      "attach": true
      }
     },
     {
@@ -638,233 +740,12 @@
    {
     "item_id": 3515203,
     "name_id": 7070058,
-    "icon_id": 189
+    "icon_id": 6828
    },
    {
     "item_id": 3515204,
     "name_id": 7070060,
     "icon_id": 4065
-   },
-   {
-    "item_id": 75415,
-    "name_id": 131159,
-    "icon_id": 3719,
-    "job": 2
-   },
-   {
-    "item_id": 75118,
-    "name_id": 132002,
-    "icon_id": 3152,
-    "job": 2
-   },
-   {
-    "item_id": 76255,
-    "name_id": 133263,
-    "icon_id": 2503,
-    "job": 2
-   },
-   {
-    "item_id": 75412,
-    "name_id": 131156,
-    "icon_id": 3717,
-    "job": 2
-   },
-   {
-    "item_id": 75379,
-    "name_id": 131123,
-    "icon_id": 551,
-    "job": 2
-   },
-   {
-    "item_id": 3082,
-    "name_id": 422912,
-    "icon_id": 731,
-    "job": 2
-   },
-   {
-    "item_id": 75350,
-    "name_id": 131094,
-    "icon_id": 3719,
-    "job": 11
-   },
-   {
-    "item_id": 75088,
-    "name_id": 131972,
-    "icon_id": 3122,
-    "job": 11
-   },
-   {
-    "item_id": 76125,
-    "name_id": 133133,
-    "icon_id": 2370,
-    "job": 11
-   },
-   {
-    "item_id": 75347,
-    "name_id": 131091,
-    "icon_id": 3717,
-    "job": 11
-   },
-   {
-    "item_id": 75314,
-    "name_id": 131058,
-    "icon_id": 551,
-    "job": 11
-   },
-   {
-    "item_id": 3082,
-    "name_id": 422912,
-    "icon_id": 731,
-    "job": 11
-   },
-   {
-    "item_id": 75545,
-    "name_id": 131289,
-    "icon_id": 3719,
-    "job": 12
-   },
-   {
-    "item_id": 75178,
-    "name_id": 132062,
-    "icon_id": 3160,
-    "job": 12
-   },
-   {
-    "item_id": 76449,
-    "name_id": 133457,
-    "icon_id": 5064,
-    "job": 12
-   },
-   {
-    "item_id": 75542,
-    "name_id": 131286,
-    "icon_id": 3717,
-    "job": 12
-   },
-   {
-    "item_id": 75509,
-    "name_id": 131253,
-    "icon_id": 551,
-    "job": 12
-   },
-   {
-    "item_id": 3082,
-    "name_id": 422912,
-    "icon_id": 731,
-    "job": 12
-   },
-   {
-    "item_id": 75480,
-    "name_id": 131224,
-    "icon_id": 3719,
-    "job": 32
-   },
-   {
-    "item_id": 75148,
-    "name_id": 132032,
-    "icon_id": 3219,
-    "job": 32
-   },
-   {
-    "item_id": 76365,
-    "name_id": 133373,
-    "icon_id": 2533,
-    "job": 32
-   },
-   {
-    "item_id": 75477,
-    "name_id": 131221,
-    "icon_id": 3717,
-    "job": 32
-   },
-   {
-    "item_id": 75444,
-    "name_id": 131188,
-    "icon_id": 551,
-    "job": 32
-   },
-   {
-    "item_id": 3082,
-    "name_id": 422912,
-    "icon_id": 731,
-    "job": 32
-   },
-   {
-    "item_id": 75220,
-    "name_id": 130964,
-    "icon_id": 3719,
-    "job": 35
-   },
-   {
-    "item_id": 75028,
-    "name_id": 131912,
-    "icon_id": 3106,
-    "job": 35
-   },
-   {
-    "item_id": 75779,
-    "name_id": 132787,
-    "icon_id": 2406,
-    "job": 35
-   },
-   {
-    "item_id": 75217,
-    "name_id": 130961,
-    "icon_id": 3717,
-    "job": 35
-   },
-   {
-    "item_id": 75184,
-    "name_id": 130928,
-    "icon_id": 551,
-    "job": 35
-   },
-   {
-    "item_id": 3082,
-    "name_id": 422912,
-    "icon_id": 731,
-    "job": 35
-   },
-   {
-    "item_id": 75285,
-    "name_id": 131029,
-    "icon_id": 3719,
-    "job": 43
-   },
-   {
-    "item_id": 75058,
-    "name_id": 131942,
-    "icon_id": 3126,
-    "job": 43
-   },
-   {
-    "item_id": 75900,
-    "name_id": 132908,
-    "icon_id": 5662,
-    "job": 43
-   },
-   {
-    "item_id": 75282,
-    "name_id": 131026,
-    "icon_id": 3717,
-    "job": 43
-   },
-   {
-    "item_id": 75249,
-    "name_id": 130993,
-    "icon_id": 551,
-    "job": 43
-   },
-   {
-    "item_id": 3082,
-    "name_id": 422912,
-    "icon_id": 731,
-    "job": 43
-   },
-   {
-    "item_id": 3082,
-    "name_id": 422912,
-    "icon_id": 731
    }
   ],
   "drops": [],
