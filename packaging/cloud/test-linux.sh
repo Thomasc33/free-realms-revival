@@ -259,6 +259,14 @@ want '90.0.1 90.0.1+90.0.1 running clean' "$(status)"
 want "$who" "$(identity)"
 [[ "$(journalctl -u "$SERVICE" -o cat)" == *'this version is broken'* ]] # so it did spoil the file
 
+family() { # PID: it and everything it started, each as PID:START-TIME. A number that is used again has another time.
+    local child
+    echo "$1:$(started "$1")"
+    # shellcheck disable=SC2013 # words are what is wanted
+    for child in $(cat "/proc/$1"/task/*/children 2>/dev/null); do family "$child"; done
+}
+started() { sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | cut -d ' ' -f 20; }
+
 cut_off() { # SIGNAL: start an update and send this to it, and to all it started, during the world download
     touch "$T/slow"
     # A new session, and signals as in a terminal: a shell lets its background jobs ignore Ctrl-C.
@@ -266,15 +274,18 @@ cut_off() { # SIGNAL: start an update and send this to it, and to all it started
 os.setsid()
 signal.signal(signal.SIGINT, signal.SIG_DFL)
 os.execv(sys.argv[1], sys.argv[1:])' /usr/local/sbin/free-realms-install >"$T/cut.txt" 2>&1 &
-    local job=$!
+    local job=$! all one
     for _ in $(seq 60); do
         if grep -q 90.0.5 "$DATA/content/aa-test.txt"; then break; fi
         sleep 1
     done
     want '90.0.5 90.0.5+90.0.1 no undo' "$(status)" # half a world
+    all="$(family "$job")"
     kill "-$1" -- "-$job"
     wait "$job" || true
-    pkill -KILL -f "$APP/prepare.py" || true
+    for one in $all; do # what runs in a session of its own did not get the signal
+        if [ -n "${one#*:}" ] && [ "$(started "${one%%:*}")" = "${one#*:}" ]; then kill -KILL "${one%%:*}" || true; fi
+    done
     rm "$T/slow"
 }
 release 90.0.5
