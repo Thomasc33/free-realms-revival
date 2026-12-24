@@ -103,7 +103,7 @@ class SignRelease(unittest.TestCase):
     def setUpClass(cls):
         """What the workflow built, with stand-ins for the programs. Packing the content is slow: once."""
         cls.repository = tool.repository_files("HEAD")
-        cls.built = {name: b"MZ ours " + name.encode() for name in (*tool.BUILT, "freerealms-server.exe")}
+        cls.built = {name: b"MZ ours " + name.encode() for name in (*tool.REQUIRED, "freerealms-server.exe")}
         with tempfile.TemporaryDirectory() as temp, contextlib.redirect_stdout(io.StringIO()):
             for name in tool.ZIP_PROGRAMS:
                 Path(temp, name).write_bytes(cls.built[name])
@@ -124,7 +124,7 @@ class SignRelease(unittest.TestCase):
                         item.size = len(data)
                         archive.addfile(item, io.BytesIO(data))
                 cls.built[name] = Path(temp, name).read_bytes()
-        cls.native = {name: header(platform) + b"launcher" for platform, name in tool.NATIVE_LAUNCHERS.items()}
+        cls.built |= {name: header(platform) + b"launcher" for platform, name in tool.NATIVE_LAUNCHERS.items()}
         del cls.built["freerealms-server.exe"]  # only inside the zip
 
     def setUp(self):
@@ -238,7 +238,7 @@ class SignRelease(unittest.TestCase):
         self.refused("already published", self.publish, hub, "--yes")
 
     def test_every_kind_of_computer_gets_its_own_programs(self):
-        hub = FakeGitHub({**self.built, **self.native})
+        hub = FakeGitHub(self.built)
         self.publish(hub)
         windows = {e["path"]: e for e in json.loads(hub.assets[tool.SERVER_MANIFEST])["files"]}
         self.assertNotIn("platform", json.loads(hub.assets[tool.SERVER_MANIFEST]), "old launchers refuse it")
@@ -261,16 +261,21 @@ class SignRelease(unittest.TestCase):
                         self.assertEqual(entry, windows[path])
                 if kind == "server":
                     self.assertEqual(len(entries), len(windows))
-        # The workflow builds no native launchers yet: a release without them has no such manifest.
-        plain = FakeGitHub(self.built)
-        self.publish(plain)
-        self.assertNotIn("launcher-manifest-macos-arm64.json", plain.assets)
-        self.assertIn("server-manifest-macos-arm64.json", plain.assets)
+
+    def test_no_release_without_a_launcher_and_a_server_for_every_kind_of_computer(self):
+        for name in (*tool.NATIVE_LAUNCHERS.values(), *tool.NATIVE_SERVERS.values()):
+            hub = FakeGitHub({n: b for n, b in self.built.items() if n != name})
+            self.refused(f"The draft lacks {name}", self.publish, hub, "--allow-missing")
+        archive = tool.NATIVE_SERVERS["linux-x64"]
+        with tarfile.open(self.temp / "empty", "w:gz"):
+            pass
+        hub = FakeGitHub({**self.built, archive: (self.temp / "empty").read_bytes()})
+        self.refused(f"{archive} lacks osfr-gateway.exe", self.publish, hub)
 
     def test_a_program_for_another_kind_of_computer_is_refused(self):
-        mixed = {**self.native, "osfr-launcher-macos-arm64": self.native["osfr-launcher-macos-x64"]}
+        mixed = {"osfr-launcher-macos-arm64": self.built["osfr-launcher-macos-x64"]}
         self.refused("is not a program for macos-arm64", self.publish, FakeGitHub({**self.built, **mixed}))
-        unproven = FakeGitHub({**self.built, **self.native})
+        unproven = FakeGitHub(self.built)
         unproven.unattested = {"osfr-launcher-linux-x64"}
         self.refused("No proof", self.publish, unproven)
         for data in (b"", b"MZ", b"MZ" + b"\xff" * 80, b"\x7fELF", bytes.fromhex("cafebabeffffffff"), b"\xcf\xfa\xed\xfe"):
@@ -302,51 +307,23 @@ class SignRelease(unittest.TestCase):
         no_launcher = hub(assets={n: b for n, b in self.built.items() if n != tool.LAUNCHER})
         self.refused("lacks osfr-launcher.exe", self.publish, no_launcher, "--allow-missing")
 
-    def test_a_release_without_an_optional_file_goes_out_and_says_so(self):
-        for lacks in ([next(iter(tool.OPTIONAL))], list(tool.OPTIONAL)):
-            hub = FakeGitHub({n: b for n, b in self.built.items() if n not in lacks})
-            said = io.StringIO()
-            with contextlib.redirect_stdout(said):
-                self.publish(hub, "--yes")
-            self.assertFalse(hub.draft)
-            self.assertIn("WITHOUT " + ", ".join(lacks), said.getvalue())
-            self.assertFalse(any(name in hub.assets[tool.SUMS].decode() for name in lacks))
-
-    def test_the_draft_needs_the_required_files_and_names_the_missing_optional_ones(self):
+    def test_the_draft_needs_every_file_and_names_the_missing_ones(self):
         artifacts, assets, notes = self.temp / "artifacts", self.temp / "assets", self.temp / "notes.md"
-        files = release_files.REQUIRED | release_files.OPTIONAL
-        for name, artifact in files.items():
+        for name, artifact in release_files.REQUIRED.items():
             (artifacts / artifact / "deeper").mkdir(parents=True, exist_ok=True)
             (artifacts / artifact / "deeper" / name).write_bytes(name.encode())
-
-        def draft():
-            shutil.rmtree(assets, ignore_errors=True)
-            said, summary = io.StringIO(), self.temp / "summary.md"
-            summary.unlink(missing_ok=True)
-            with contextlib.redirect_stdout(said), mock.patch.dict(os.environ, GITHUB_STEP_SUMMARY=str(summary)):
-                release_files.main(artifacts, assets, notes)
-            made = {path.name for path in assets.iterdir()}
-            return made, [said.getvalue(), summary.read_text() if summary.exists() else "", notes.read_text()]
-
-        made, told = draft()
-        self.assertEqual(made, set(files))
-        self.assertFalse(any("missing" in text.lower() or "Not in this release" in text for text in told))
-        for count, (name, artifact) in enumerate(release_files.OPTIONAL.items(), 1):
+        release_files.main(artifacts, assets, notes)
+        self.assertEqual({path.name for path in assets.iterdir()}, set(release_files.REQUIRED))
+        shutil.rmtree(assets)
+        shutil.copy(artifacts / "package-macos/deeper/FreeRealmsRevival.dmg", artifacts / "package-macos")
+        for artifact in ("launcher-linux-arm64", "package-server-macos"):
             shutil.rmtree(artifacts / artifact)  # a failed job leaves no artifact
-            made, told = draft()
-            self.assertEqual(len(made), len(files) - count)
-            for text in told:
-                self.assertIn(name, text)
-        self.assertEqual(made, set(release_files.REQUIRED))
-        for name, artifact in release_files.REQUIRED.items():
-            path = artifacts / artifact / "deeper" / name
-            path.rename(self.temp / "away")
-            with self.assertRaisesRegex(SystemExit, f"holds 0 files named {name}"):
-                draft()
-            (self.temp / "away").rename(path)
-        shutil.copy(path, artifacts / artifact / name)
-        with self.assertRaisesRegex(SystemExit, "holds 2 files"):
-            draft()
+        with self.assertRaises(SystemExit) as stop:
+            release_files.main(artifacts, assets, notes)
+        for says in ("holds 0 files named osfr-launcher-linux-arm64", "holds 0 files named free-realms-server-macos-universal.zip",
+                     "holds 2 files named FreeRealmsRevival.dmg"):
+            self.assertIn(says, str(stop.exception))
+        self.assertFalse(assets.exists(), "no half a release")
 
     def test_the_server_zip_holds_exactly_what_the_release_signs(self):
         def check(change):
@@ -400,7 +377,7 @@ class SignRelease(unittest.TestCase):
             command = ["cargo", "test", "--locked", "--manifest-path", str(launcher / "Cargo.toml"), *test]
         else:
             self.skipTest("the launcher's verifier needs Windows or macOS and a Rust toolchain")
-        hub = FakeGitHub({**self.built, **self.native})
+        hub = FakeGitHub(self.built)
         self.publish(hub)
         signed = self.temp / "signed"
         signed.mkdir()

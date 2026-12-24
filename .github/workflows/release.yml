@@ -156,9 +156,18 @@ jobs:
           path: server-windows/*
           if-no-files-found: error
 
+  native-launchers:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/native-launchers.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+
   # Attesting is a job of its own, so that no build script ever runs beside an identity token.
   attest-programs:
-    needs: build
+    needs: [build, native-launchers]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -167,7 +176,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: '{launcher,server}-windows'
+          pattern: '{launcher-*,server-windows}'
           path: programs
           merge-multiple: true
       # GitHub keeps attestations for public repositories only.
@@ -200,7 +209,7 @@ jobs:
     with:
       version: ${{ needs.check.outputs.version }}
 
-  package-server: # optional files: the draft is made without those whose job failed
+  package-server:
     needs: [check, build]
     permissions:
       contents: read
@@ -210,9 +219,6 @@ jobs:
 
   attest-packages:
     needs: [package-windows, package-linux, package-macos, package-server]
-    if: >-
-      ${{ !cancelled() && needs.package-windows.result == 'success' && needs.package-linux.result == 'success'
-      && needs.package-macos.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -238,8 +244,6 @@ jobs:
 
   draft:
     needs: [check, attest-programs, attest-packages]
-    # Spelled out, because the default also asks for success of package-server, further up.
-    if: ${{ !cancelled() && needs.attest-programs.result == 'success' && needs.attest-packages.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -257,7 +261,7 @@ jobs:
           path: artifacts
       - name: Make the draft release
         run: |
-          # Stops without a required file; names the missing optional ones in the notes and the summary.
+          # Stops if one of the files is missing, and names it.
           python3 packaging/release_files.py artifacts assets notes.md
           if gh release view "$TAG" > /dev/null 2>&1; then
             echo "::error::$TAG exists. If it is an old draft, remove it (gh release delete $TAG) and run this again."

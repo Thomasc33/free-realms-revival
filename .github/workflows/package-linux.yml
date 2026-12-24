@@ -1,5 +1,5 @@
-# The AppImage, the .deb and the Linux server archive. Called by the release workflow, which must
-# have uploaded osfr-launcher.exe as the artifact "launcher-windows".
+# The AppImages, the .debs and the Linux server archive for PCs. The caller must have run native-launchers.yml, which
+# uploads the artifacts "launcher-linux-...".
 name: Package for Linux
 
 on:
@@ -9,14 +9,6 @@ on:
         description: Release version without the "v"
         required: true
         type: string
-      test:
-        description: Install and start what was built, with Wine, on a virtual screen
-        type: boolean
-        default: true
-      arm64-desktop:
-        description: Experimental, not for releases - also make the .deb for 64-bit ARM
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -35,7 +27,6 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: bash packaging/linux/build-server.sh "$VERSION" dist
       - name: Install and start it under systemd
-        if: inputs.test
         run: bash packaging/tests/server.sh dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -54,8 +45,9 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: launcher-windows
-          path: launcher-windows
+          pattern: launcher-linux-*
+          path: launchers
+          merge-multiple: true
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: server-linux
@@ -67,34 +59,49 @@ jobs:
       - name: Scripts
         run: |
           shellcheck -x -P "$PWD" packaging/*/*.sh
-          bash packaging/tests/core-test.sh
-      - name: Build
+          bash packaging/tests/start-test.sh
+      - name: Build, for PCs and for 64-bit ARM
         env:
           VERSION: ${{ inputs.version }}
-          FRR_ARM64: ${{ inputs.arm64-desktop && '1' || '' }}
-        run: bash packaging/linux/build.sh launcher-windows/osfr-launcher.exe "$VERSION" dist
-      - name: Install and start it in Wine
-        if: inputs.test
         run: |
-          sudo apt-get install -yq xvfb xdotool imagemagick zenity python3-gi
-          bash packaging/tests/linux.sh dist results
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: inputs.test && !cancelled()
-        with:
-          name: package-linux-test-results
-          path: results
-          retention-days: 7
+          bash packaging/linux/build.sh launchers/osfr-launcher-linux-x64 "$VERSION" dist
+          bash packaging/linux/build.sh launchers/osfr-launcher-linux-arm64 "$VERSION" dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-linux
           path: |
             dist/FreeRealmsRevival-x86_64.AppImage
+            dist/FreeRealmsRevival-aarch64.AppImage
             dist/free-realms-revival_amd64.deb
+            dist/free-realms-revival_arm64.deb
             dist/free-realms-server-linux-x86_64.tar.gz
           if-no-files-found: error
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: inputs.arm64-desktop
+
+  test: # the release waits for this one too
+    needs: package
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          name: linux-arm64-experiment # not "package-...": the release must not pick it up
-          path: dist/free-realms-revival_arm64.deb
-          if-no-files-found: error
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package-linux
+          path: dist
+      - name: Install and start it on a virtual screen
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb xdotool imagemagick desktop-file-utils python3-gi libgl1-mesa-dri
+          bash packaging/tests/linux.sh dist results "$VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: linux-test-results-${{ matrix.runner }} # not "package-...": the release must not pick it up
+          path: results
+          retention-days: 7

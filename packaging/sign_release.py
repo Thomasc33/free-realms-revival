@@ -23,7 +23,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from release_files import OPTIONAL, REQUIRED
+from release_files import REQUIRED
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
@@ -46,12 +46,9 @@ OTHER_SERVER_ZIPS = {"free-realms-server-windows-arm64.zip": ".exe", "free-realm
 OTHER_KINDS = {"free-realms-server-windows-arm64.zip": {"windows-arm64"},
                "free-realms-server-macos-universal.zip": {"macos-arm64", "macos-x64"}}
 MAC_GUIDE = "READ-ME-FIRST.txt"
-PACKAGES = tuple(name for name in REQUIRED if name not in (LAUNCHER, *PROGRAMS, SERVER_ZIP))
-BUILT = (*REQUIRED, *OPTIONAL)
 # The native launcher and server of the other kinds of computer. Each kind has signed manifests of its own,
 # `launcher-manifest-KIND.json` and `server-manifest-KIND.json`, with "platform": KIND inside
-# (launcher/src/release.rs, `manifest_name`). Launchers for these are not built by the workflow yet, so a
-# release may lack them; such a launcher then says that there is no update for it.
+# (launcher/src/release.rs, `manifest_name`). The Mac app and the Linux packages hold the same launchers.
 NATIVE_LAUNCHERS = {
     "windows-arm64": "osfr-launcher-windows-arm64.exe",
     "macos-arm64": "osfr-launcher-macos-arm64", "macos-x64": "osfr-launcher-macos-x64",
@@ -62,6 +59,9 @@ NATIVE_SERVERS = {
     "macos-arm64": "free-realms-server-macos-universal.zip", "macos-x64": "free-realms-server-macos-universal.zip",
     "linux-x64": "free-realms-server-linux-x86_64.tar.gz", "linux-arm64": "free-realms-server-linux-aarch64.tar.gz",
 }
+# What --allow-missing may leave out: installers, but no launcher and no server.
+PACKAGES = tuple(name for name in REQUIRED if name not in (
+    LAUNCHER, *PROGRAMS, SERVER_ZIP, *NATIVE_LAUNCHERS.values(), *NATIVE_SERVERS.values()))
 LAUNCHER_MANIFEST, SERVER_MANIFEST, SUMS = "launcher-manifest.json", "server-manifest.json", "SHA256SUMS.txt"
 # Repository folders and files that a server release carries, and where they sit in it.
 SERVER_FILES = {
@@ -338,7 +338,7 @@ def packed_programs(path):
     return found
 
 
-def write_native_manifests(tag, out, present, entries):
+def write_native_manifests(tag, out, entries):
     """The manifests for the other kinds of computer, from the attested files in `out`. A server is the
     content of the Windows one (`entries`) with that kind's own programs. Return the names written."""
     written = set()
@@ -352,17 +352,13 @@ def write_native_manifests(tag, out, present, entries):
     content = [entry for entry in entries if entry["path"].removeprefix("bin/") not in PROGRAMS]
     for platform, asset in NATIVE_LAUNCHERS.items():
         ending = ".exe" if platform.startswith("windows") else ""
-        if asset in present:
-            data = native_program(asset, (out / asset).read_bytes(), platform)
-            dump("launcher", platform, [entry_for("osfr-launcher" + ending, data, asset)])
-        else:
-            print(f"No launcher update for {platform}: the draft has no {asset}.")
+        data = native_program(asset, (out / asset).read_bytes(), platform)
+        dump("launcher", platform, [entry_for("osfr-launcher" + ending, data, asset)])
         archive = NATIVE_SERVERS[platform]
-        programs = packed_programs(out / archive) if archive in present else {}
+        programs = packed_programs(out / archive)
         lacks = [name for name in PROGRAMS if name.removesuffix(".exe") not in programs]
         if lacks:
-            print(f"No server for launchers on {platform}: {archive} lacks {', '.join(lacks)}.")
-            continue
+            raise Refused(f"{archive} lacks {', '.join(lacks)}, which launchers on {platform} need.")
         files = list(content)
         # One Mac program is for both processors, so both manifests name the same upload.
         label = "macos-universal" if platform.startswith("macos") else platform
@@ -432,13 +428,12 @@ def publish(args):
     missing = [name for name in REQUIRED if name not in names]
     if missing and not (args.allow_missing and set(missing) <= set(PACKAGES)):
         raise Refused("The draft lacks " + ", ".join(missing) + ". (--allow-missing goes on without packages.)")
-    without = [name for name in OPTIONAL if name not in names]
-    if without:
-        print("WARNING: this release goes out WITHOUT " + ", ".join(without) + ". The notes should say so.")
+    if missing:
+        print("WARNING: this release goes out WITHOUT " + ", ".join(missing) + ". The notes should say so.")
 
     with tempfile.TemporaryDirectory(prefix="osfr-release-") as temp:
         out = Path(temp)
-        present = [name for name in (*BUILT, *NATIVE_LAUNCHERS.values()) if name in names]
+        present = [name for name in REQUIRED if name in names]
         print(f"Downloading {len(present)} built files of {args.tag} ({commit[:12]})...")
         run("gh", "release", "download", args.tag, "-R", REPO, "-D", temp, *(a for n in present for a in ("-p", n)))
         for name in present:
@@ -460,7 +455,7 @@ def publish(args):
         for name in present:
             if name == SERVER_ZIP or name in OTHER_SERVER_ZIPS:
                 check_server_zip(out / name, out, entries, args.tag[1:])
-        native = write_native_manifests(args.tag, out, present, entries)
+        native = write_native_manifests(args.tag, out, entries)
         made += native
         made += [sign_file(key, out / name).name for name in (LAUNCHER_MANIFEST, SERVER_MANIFEST, *native)
                  if "-manifest" in name]
