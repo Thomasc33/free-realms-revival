@@ -65,7 +65,7 @@ struct Question {
     /// What the window says after a yes.
     doing: String,
     lines: Vec<String>,
-    /// Who could do more or less. In another colour.
+    /// Who would start anew, and who could do more or less. In another colour.
     access: Vec<String>,
     /// This computer has a world.
     here: bool,
@@ -516,7 +516,7 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
             let lines = question(&device, incoming, now());
             let here = incoming.present.is_some();
             let admin = offers_admin(&incoming.access, own.others());
-            let access = access(&incoming.access, here, admin);
+            let access = [start_anew(&incoming.without), access(&incoming.access, here, admin)].concat();
             let (title, doing) = (format!("Use the world from {device}?"), format!("Your {HERE} takes the world from {device}..."));
             tell(Note::Ask(Question { title, doing, lines, access, here, unreadable: incoming.unreadable.is_some(), admin }, answer));
             // The window drops its end when it closes, and that is a no.
@@ -687,6 +687,10 @@ fn offers_admin(all: &[Access], others: usize) -> bool {
     all.iter().any(not_yet) && all.iter().all(|one| one.you || one.after.is_none()) && gone == others
 }
 
+fn start_anew(without: &[String]) -> Vec<String> {
+    without.iter().map(|who| format!("{who} has no save in it and would start anew.")).collect()
+}
+
 /// What changes for whom, and what to do about it.
 fn access(all: &[Access], here: bool, admin: bool) -> Vec<String> {
     let mut lines = Vec::new();
@@ -751,10 +755,11 @@ fn restore(own: &Own, world: &World, name: &str, stop: &AtomicBool, tell: &dyn F
     };
     let here = present.is_some();
     let admin = changes.as_ref().is_some_and(|all| offers_admin(all, own.others()));
-    let access = changes.as_ref().map_or_else(|| vec!["Who can join that world cannot be read.".into()], |all| access(all, here, admin));
+    let kept = world.backups().map_err(failed)?.into_iter().find(|one| one.name == name);
+    let mut access = changes.as_ref().map_or_else(|| vec!["Who can join that world cannot be read.".into()], |all| access(all, here, admin));
+    access.splice(..0, start_anew(kept.as_ref().map_or(&[], |one| &one.without)));
     let mut wish = Answer::Yes;
     if !access.is_empty() {
-        let kept = world.backups().map_err(failed)?.into_iter().find(|one| one.name == name);
         let there = kept.and_then(|one| one.header).map_or_else(|| UNREADABLE.into(), |header| sheets(&world.characters(&header)));
         let (title, doing) = ("Go back to this world?".into(), format!("Your {HERE} goes back to that world..."));
         let (answer, player) = mpsc::channel();
@@ -865,7 +870,7 @@ mod tests {
 
     fn incoming(only_history: bool) -> Incoming<'static> {
         Incoming {
-            device: "iPhone", characters: Vec::new(), present: None, unreadable: None, times: Times::default(),
+            device: "iPhone", characters: Vec::new(), present: None, unreadable: None, without: Vec::new(), times: Times::default(),
             present_times: Times::default(), access: Vec::new(), only_history,
         }
     }
@@ -1353,6 +1358,48 @@ mod tests {
         world.import(&phone.open().unwrap().snapshot().unwrap().unwrap(), savesync::Replace::Chosen).unwrap();
         let (said, question) = back("Lou", None, &|| ());
         assert!(question.is_none() && said.starts_with("You are back"), "{said}");
+        [here, there].into_iter().for_each(|root| fs::remove_dir_all(root).unwrap());
+    }
+
+    /// One of two characters has a save here and none in the world that would come.
+    #[cfg(unix)]
+    #[test]
+    fn a_lost_save_is_asked_about_by_name() {
+        use own_world::tests::{launcher, played};
+        use std::fs;
+        let ((here, own), (there, phone)) = (played("lost", "Kim"), launcher("lost-phone"));
+        let store = own.local.account_store();
+        let mut all: serde_json::Value = serde_json::from_slice(&fs::read(&store).unwrap()).unwrap();
+        all["store"]["accounts"]["7"]["character_guids"] = serde_json::json!([1, 2]);
+        all["store"]["characters"]["2"] = serde_json::json!({"identity": {"first_name": "Bo", "last_name": "Vale"}});
+        fs::write(&store, all.to_string()).unwrap();
+        let save = |root: &Path, who: u8| root.join(format!("server/state/characters/{who}.json"));
+        fs::create_dir_all(here.join("server/state/characters")).unwrap();
+        [1, 2].into_iter().for_each(|who| fs::write(save(&here, who), "{}").unwrap());
+        let world = own.open().unwrap();
+        phone.open().unwrap().import(&world.snapshot().unwrap().unwrap(), savesync::Replace::IfNewer).unwrap();
+        fs::write(save(&there, 1), "{ }").unwrap();
+        fs::remove_file(save(&there, 2)).unwrap();
+        const LOST: &str = "Bo Vale has no save in it and would start anew.";
+        for answer in [Answer::No, Answer::Yes] {
+            let said = bring_as(&own, &phone, |question| {
+                assert_eq!(question.access, [LOST]);
+                answer
+            });
+            assert_eq!((save(&here, 2).exists(), said[0].starts_with("Nothing was changed")), (answer == Answer::No, answer == Answer::No), "{said:?}");
+        }
+        // The same for an earlier world.
+        let name = world.backups().unwrap()[0].name.clone();
+        fs::remove_file(here.join("server/state-backups").join(&name).join("characters/2.json")).unwrap();
+        let came = fs::read(save(&here, 1)).unwrap();
+        let asked = std::cell::Cell::new(false);
+        let said = restore(&own, &world, &name, &AtomicBool::new(false), &|note| {
+            if let Note::Ask(question, player) = note {
+                asked.set(question.access[0] == LOST);
+                player.send(Answer::No).unwrap();
+            }
+        });
+        assert!(asked.get() && said.unwrap().starts_with("Nothing was changed") && fs::read(save(&here, 1)).unwrap() == came);
         [here, there].into_iter().for_each(|root| fs::remove_dir_all(root).unwrap());
     }
 
