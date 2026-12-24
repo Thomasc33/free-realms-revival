@@ -1,15 +1,24 @@
 #!/bin/bash
 # Free Realms Revival for macOS: a wrapper that runs the Windows launcher in Wine, in a folder of
 # its own. Unofficial fan project. Written for bash 3.2. SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# free-realms-revival [LAUNCHER OPTIONS]        set up if needed, then start the launcher
+# free-realms-revival --setup-only              set up, do not start the launcher
+# free-realms-revival --choose-wine [...]       ask again which Wine to use (Apple Silicon, macOS 27 and later)
 set -u
 
 contents="$(cd "$(dirname "$0")/.." && pwd)" || exit 1
 # shellcheck disable=SC2034 # used by core.sh
 PACKAGE="$contents/Resources"
-DATA="$HOME/Library/Application Support/Free Realms Revival"
-# Experimental: FRR_ARM64_WINE=1 uses a Wine that needs no Rosetta 2, with a Windows folder of its own (README.md).
-without_rosetta="${FRR_ARM64_WINE:-}"
-[ -z "$without_rosetta" ] || DATA="$DATA arm64"
+base="$HOME/Library/Application Support/Free Realms Revival"
+# Mach9's Wine has a folder of its own: neither Wine may open a Windows folder that the other one made.
+mach9_data="$base arm64"
+DATA="$base"
+ask_again=''
+if [ "${1:-}" = --choose-wine ]; then
+    ask_again=1
+    shift
+fi
 TITLE='Free Realms Revival'
 umask 077
 mkdir -p "$DATA" || exit 1
@@ -32,23 +41,21 @@ WINE_WHAT='Wine is the free program that runs Windows programs on a Mac, and thi
 . "$PACKAGE/pins.sh"
 # shellcheck source=packaging/common/core.sh
 . "$PACKAGE/core.sh"
+which=rosetta # or mach9
+agreed=''     # 1: the player has just agreed to the download
 wine_name='Wine 11.0'
 wine_origin="It is the community build that Homebrew's wine-stable used, checked against a fixed SHA-256."
 wine_signed='Apple has not checked or notarised this Wine build, so macOS cannot vouch for it. Only continue if you accept that.'
-if [ -n "$without_rosetta" ]; then
-    WINE_CANDIDATES=(/nonexistent) # another Wine would need Rosetta 2, or could not open this Windows folder
-    PRIVATE_WINE_BIN="$DATA/wine/bin/wine"
-    WINE_MACOS_URL="$WINE_MACOS_ARM64_URL" WINE_MACOS_SHA256="$WINE_MACOS_ARM64_SHA256" WINE_MACOS_MB="$WINE_MACOS_ARM64_MB"
-    wine_name='the Wine of Mach9 0.8.1'
-    wine_origin='It is a community build for Apple Silicon, checked against a fixed SHA-256.'
-    wine_signed='This is an experiment. Nobody has reported yet whether the game runs with it.'
-fi
 
 # --- dialogs: AppleScript, or the terminal with FRR_UI=terminal --------------------------------
 ui="${FRR_UI:-mac}"
 
-dialog() { # TEXT ICON BUTTON [BUTTON]: the last button is the default; prints the one pressed
-    if [ $# -eq 4 ]; then
+dialog() { # TEXT ICON BUTTON [BUTTON [BUTTON]]: the last button is the default; prints the one pressed
+    if [ $# -eq 5 ]; then
+        osascript -e 'on run argv' \
+            -e 'button returned of (display dialog (item 1 of argv) with title (item 6 of argv) buttons {item 3 of argv, item 4 of argv, item 5 of argv} default button 3)' \
+            -e 'end run' "$1" "$2" "$3" "$4" "$5" "$TITLE" 2>/dev/null
+    elif [ $# -eq 4 ]; then
         osascript -e 'on run argv' \
             -e 'button returned of (display dialog (item 1 of argv) with title (item 5 of argv) buttons {item 3 of argv, item 4 of argv} default button 2)' \
             -e 'end run' "$1" "$2" "$3" "$4" "$TITLE" 2>/dev/null
@@ -83,6 +90,17 @@ ui_ask() { # TEXT YES NO
     case "$answer" in [yY]*) return 0 ;; *) return 1 ;; esac
 }
 
+ui_choose() { # TEXT FIRST SECOND: 0 for FIRST, which is the default, 1 for SECOND, 2 for neither
+    local answer
+    if [ "$ui" = mac ]; then
+        answer="$(dialog "$1" note Quit "$3" "$2")"
+    else
+        printf '\n%s\n\n[1] %s   [2] %s   [q] Quit: ' "$1" "$2" "$3"
+        read -r answer || return 2
+    fi
+    case "$answer" in 1 | "$2") return 0 ;; 2 | "$3") return 1 ;; *) return 2 ;; esac
+}
+
 ui_busy() { # TEXT COMMAND...: run COMMAND behind a "please wait" window; its exit code is ours
     local text="$1" window='' status
     shift
@@ -102,8 +120,90 @@ ui_busy() { # TEXT COMMAND...: run COMMAND behind a "please wait" window; its ex
 }
 
 # --- Wine --------------------------------------------------------------------------------------
+arm_mac() { [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ]; }
+
+mach9_runs_here() {
+    local major
+    major="$(sw_vers -productVersion 2>/dev/null)"
+    major="${major%%.*}"
+    [[ "$major" =~ ^[0-9]+$ ]] && [ "$major" -ge 27 ] && arm_mac
+}
+
+# Called by core.sh. An ARM Wine must not open the normal Windows folder, and only Mach9 opens its own.
+wine_fits() {
+    if [ "$which" = mach9 ]; then
+        [ "$1" = "$PRIVATE_WINE_BIN" ]
+    else
+        ! arm_mac || ! file -b -L "$1" | grep -q arm64
+    fi
+}
+
+use_mach9() {
+    which=mach9
+    use_data "$mach9_data"
+    mkdir -p "$DATA" || exit 1
+    PRIVATE_WINE_BIN="$DATA/wine/bin/wine"
+    WINE_MACOS_URL="$WINE_MACOS_ARM64_URL" WINE_MACOS_SHA256="$WINE_MACOS_ARM64_SHA256" WINE_MACOS_MB="$WINE_MACOS_ARM64_MB"
+    wine_name='the Wine of Mach9 0.8.1'
+    wine_origin='It is a young third-party project for Apple Silicon, checked against a fixed SHA-256.'
+    wine_signed='The game was tested with it on one Mac only.'
+    # Microsoft's d3dx9_31.dll comes with the game; it was tested with that one, not with Wine's own.
+    export WINEDLLOVERRIDES="d3dx9_31=n,b${WINEDLLOVERRIDES:+;$WINEDLLOVERRIDES}"
+}
+
+# Which Wine to use: the remembered one, or the player's answer. Remembered only when setup has worked.
+choose_wine() {
+    local now='' mach9 get='Download Mach9'
+    mach9_runs_here || return 0
+    [ ! -f "$base/which-wine" ] || now="$(cat "$base/which-wine")"
+    case "$now" in
+        mach9 | rosetta)
+            if [ -z "$ask_again" ]; then
+                [ "$now" = rosetta ] || use_mach9
+                return 0
+            fi
+            ;;
+        *)
+            now=''
+            [ ! -f "$base/prefix/system.reg" ] || now=rosetta
+            ;;
+    esac
+    mach9="Mach9 0.8.1 is a Wine made for Apple Silicon. It needs no Rosetta 2. It is a young third-party project, and the game was tested with it on one Mac only."
+    if [ -x "$mach9_data/wine/bin/wine" ]; then
+        get='Use Mach9'
+    else
+        mach9="$mach9 It is a download of $WINE_MACOS_ARM64_MB MB from github.com/athei/mach9, checked against a fixed SHA-256."
+    fi
+    case "$now" in
+        rosetta)
+            ui_choose "Your game on this Mac uses a Wine that needs Rosetta 2. Your characters are in its folder. You can keep it as it is.
+
+There is also another way now. $mach9
+
+Mach9 gets a new folder of its own. Nothing in your present folder is changed, and you can have your characters copied." 'Keep as it is' "$get"
+            case $? in 0) ;; 1) agreed=1; use_mach9 ;; *) return 1 ;; esac
+            ;;
+        mach9)
+            ui_choose 'Your game on this Mac uses Mach9. Your characters are in its folder. You can keep it as it is.
+
+The other way is Wine 11.0 with Rosetta 2. It has a folder of its own, and nothing in your Mach9 folder is changed.' 'Keep Mach9' 'Wine 11.0'
+            case $? in 0) use_mach9 ;; 1) ;; *) return 1 ;; esac
+            ;;
+        *)
+            ui_choose "This Mac can run the game in two ways.
+
+$mach9
+
+The other way is Wine 11.0. It needs Rosetta 2 from Apple. Only the launcher was tested with it on a Mac, not the game." "$get" 'Wine 11.0'
+            case $? in 0) agreed=1; use_mach9 ;; 1) ;; *) return 1 ;; esac
+            ;;
+    esac
+}
+
 offer_wine() { # REASON
-    if ! ui_ask "$1
+    local yes="$agreed"
+    agreed=''
+    if [ -z "$yes" ] && ! ui_ask "$1
 
 This app can download $wine_name for you ($WINE_MACOS_MB MB, about 1 GB unpacked). $wine_origin It stays in this app's own folder and needs no password.
 
@@ -123,59 +223,133 @@ Details: $LOG"
 
 # Wine for the Mac is an Intel program. Apple Silicon runs it through Rosetta 2, an Apple download.
 ready_rosetta() {
-    [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ] || return 0
+    arm_mac || return 0
     arch -x86_64 /usr/bin/true 2>/dev/null && return 0
     ui_error 'This Mac needs Rosetta 2, which Apple provides for running Intel programs.
 
 Open Terminal, run this command and accept Apple'"'"'s licence, then open Free Realms Revival again:
 
-softwareupdate --install-rosetta'
+softwareupdate --install-rosetta'"$(! mach9_runs_here || printf '\n\nOr choose Mach9, which does not need it:\n\n"%s" --choose-wine' "$0")"
     return 1
 }
 
-ready_without_rosetta() {
-    local major
-    major="$(sw_vers -productVersion)"
-    if [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ] && [ "${major%%.*}" -ge 27 ]; then return 0; fi
-    ui_error 'The experiment without Rosetta 2 needs a Mac with Apple Silicon and macOS 27 or later. Start the app without FRR_ARM64_WINE.'
+# --- characters --------------------------------------------------------------------------------
+game_user() { # PREFIX: prints the folder of the Windows user who has the game's data
+    local user
+    for user in "$1/drive_c/users/$(id -un)" "$1/drive_c/users/"*; do
+        if [ -d "$user/AppData/Local/FreeRealmsExpanded" ] || [ -d "$user/AppData/Roaming/FreeRealmsExpanded" ]; then
+            printf '%s\n' "$user"
+            return 0
+        fi
+    done
     return 1
+}
+
+game_running() { pgrep -U "$(id -u)" -f '(osfr-(launcher|gateway|login|account)|FreeRealms)\.exe' >/dev/null; }
+
+# shellcheck disable=SC2317,SC2329 # called through copy_game
+copy_folder() { # FROM TO; -c shares the disk space with the original, where the disk can do that
+    rm -rf "${2:?}"
+    cp -RHpc "$1" "$2" 2>>"$LOG" && return 0
+    rm -rf "${2:?}"
+    cp -RHp "$1" "$2" 2>>"$LOG"
+}
+
+# copy_game FROM TO, both the folder of a Windows user. Local holds the realm with the characters and the
+# downloaded game, Roaming the settings and login keys. They get their names only when both are complete.
+# shellcheck disable=SC2317,SC2329 # called through ui_busy
+copy_game() {
+    local part to ok=1
+    for part in Local Roaming; do
+        to="$2/AppData/$part/FreeRealmsExpanded"
+        [ -d "$1/AppData/$part/FreeRealmsExpanded" ] || continue
+        mkdir -p "$2/AppData/$part"
+        copy_folder "$1/AppData/$part/FreeRealmsExpanded" "$to.copying" || ok=''
+    done
+    if game_running; then # it may have been writing while we copied
+        log 'the game was started during the copy'
+        ok=''
+    fi
+    for part in Local Roaming; do
+        to="$2/AppData/$part/FreeRealmsExpanded"
+        [ -d "$to.copying" ] || continue
+        [ -n "$ok" ] && mv "$to.copying" "$to" 2>>"$LOG" && continue
+        ok=''
+        rm -rf "${to:?}.copying"
+    done
+    [ -n "$ok" ]
+}
+
+# Offer to copy the game's data from the other Wine's folder, as long as this one has none.
+# Fails when the player wants to stop here.
+bring_characters() {
+    local other="$mach9_data/prefix" from to
+    [ "$which" = rosetta ] || other="$base/prefix"
+    from="$(game_user "$other")" || return 0
+    ! game_user "$PREFIX" >/dev/null || return 0
+    to="$PREFIX/drive_c/users/$(id -un)"
+    if [ ! -d "$to/AppData" ]; then
+        log "no Windows user folder at $to"
+        return 0
+    fi
+    ui_ask 'Copy your characters, settings and the downloaded game from your other Free Realms folder to this one?
+
+The other folder stays as it is. After that the two are separate: what you do in one does not show in the other.
+
+This is asked only until you have started the game in this folder.' 'Copy' 'Start without them' || return 0
+    while game_running; do
+        ui_ask 'Free Realms is running. Close the game and its launcher first, then try again.' 'Try again' 'Quit' || return 1
+    done
+    if ui_busy 'Copying your characters and the game…' copy_game "$from" "$to"; then
+        log "copied the game's data from $from"
+        return 0
+    fi
+    ui_ask "The copy did not work, and nothing was kept of it. Your other folder is unchanged. Is the disk full? Details: $LOG" \
+        'Start without them' 'Quit'
 }
 
 # --- start -------------------------------------------------------------------------------------
-if ! shlock -f "$DATA/lock" -p $$; then
+# The lock and the welcome are in the normal folder, whichever Wine is used.
+if ! shlock -f "$base/lock" -p $$; then
     ui_info 'Free Realms Revival is already being set up in another window.'
     exit 0
 fi
-trap 'rm -f "$DATA/lock"' EXIT
-[ ! -f "$LOG" ] || [ "$(wc -c <"$LOG")" -lt 1000000 ] || : >"$LOG"
+trap 'rm -f "$base/lock"' EXIT
 
-if [ ! -f "$DATA/welcomed" ]; then
+if [ ! -f "$base/welcomed" ]; then
     ui_ask "Welcome to Free Realms Revival, an unofficial fan project. It is not connected with or endorsed by the game's former publishers.
 
 The game and its launcher are Windows programs. This app runs them with Wine, in a folder of their own: Library/Application Support/Free Realms Revival.
 
 The launcher then downloads the game itself, about 4.5 GB.
 
-Please know: this is a preview. The launcher opens in our tests on Apple Silicon, but the game itself has not been tested on a Mac, so it may run badly or not at all. Wine is not a safety cage: a Windows program in Wine can read your files like any other program." 'Set up' 'Cancel' || exit 0
-    : >"$DATA/welcomed"
+Please know: this is a preview. The game was played for a short time on one Mac with Apple Silicon and macOS 27. On other Macs it has not been tested and may run badly or not at all.
+
+A new game folder does not show your own folders to the game. But Wine is not a sandbox: a harmful program can still reach your files." 'Set up' 'Cancel' || exit 0
+    : >"$base/welcomed"
 fi
 
-if [ -n "$without_rosetta" ]; then
-    ready_without_rosetta || exit 1
-else
-    ready_rosetta || exit 1
+choose_wine || exit 0
+[ ! -f "$LOG" ] || [ "$(wc -c <"$LOG")" -lt 1000000 ] || : >"$LOG"
+[ "$which" = mach9 ] || ready_rosetta || exit 1
+if ! ready_wine; then
+    [ "$which" = rosetta ] || ui_info "You can also use Wine 11.0 with Rosetta 2. To choose again, run this in Terminal:
+
+\"$0\" --choose-wine"
+    exit 1
 fi
-ready_wine || exit 1
 if ! sync_launcher; then
     ui_error "The launcher could not be copied to $LAUNCHER_DIR. Is the disk full? Details: $LOG"
     exit 1
 fi
+! mach9_runs_here || printf '%s\n' "$which" >"$base/which-wine"
+bring_characters || exit 0
 if [ "${1:-}" = --setup-only ]; then
     echo "Ready: $DATA"
     exit 0
 fi
 
-rm -f "$DATA/lock"
+rm -f "$base/lock"
 start_launcher "$@"
 status=$?
 if [ "$status" -ne 0 ]; then

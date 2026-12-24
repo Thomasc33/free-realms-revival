@@ -227,7 +227,9 @@ $DATA
 
 The launcher then downloads the game itself, about 4.5 GB.
 
-Please know: the launcher is tested in Wine. The game itself has not been tested in Wine yet, so it may run badly or not at all. Wine is not a safety cage: a Windows program in Wine can read your files like any other program." 'Set up' 'Cancel' || exit 0
+Please know: the launcher is tested in Wine. The game itself has not been tested in Wine yet, so it may run badly or not at all.
+
+A new game folder does not show your own folders to the game. But Wine is not a sandbox: a harmful program can still reach your files." 'Set up' 'Cancel' || exit 0
     : >"$DATA/welcomed"
 fi
 

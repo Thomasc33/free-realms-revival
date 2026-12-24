@@ -30,7 +30,9 @@ jobs:
           name: launcher-windows
           path: launcher-windows
       - name: Scripts in bash 3.2
-        run: /bin/bash packaging/tests/core-test.sh
+        run: |
+          /bin/bash packaging/tests/core-test.sh
+          /bin/bash packaging/tests/macos-wrapper-test.sh
       - name: Build
         env:
           VERSION: ${{ inputs.version }}

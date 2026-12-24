@@ -12,7 +12,7 @@ WINE_MACOS_URL='https://github.com/Gcenx/macOS_Wine_builds/releases/download/11.
 WINE_MACOS_SHA256='b50dc50ec7f41d58b115a6b685d4d1315ba3c797bd3aa0f49213f2703cb82388'
 WINE_MACOS_MB=185
 
-# EXPERIMENTAL, only with FRR_ARM64_WINE=1: Mach9 0.8.1, a Wine for Apple Silicon that needs no Rosetta 2. It
+# Mach9 0.8.1, a Wine for Apple Silicon that needs no Rosetta 2: the first choice on macOS 27 and later. It
 # brings the FEX x86 emulator and mtld3d (Direct3D 9 on Metal). Needs macOS 27. Sources of its parts:
 # share/licenses/SOURCES.md inside.
 WINE_MACOS_ARM64_URL='https://github.com/athei/mach9/releases/download/v0.8.1/wine-v0.8.1-macos-arm64.tar.xz'

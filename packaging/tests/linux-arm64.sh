@@ -32,7 +32,8 @@ for emulator in '' libwow64fex.dll; do
     rm -rf "$data"
     printf 'y\n' | FRR_UI=terminal xvfb-run -a free-realms-revival --setup-only
     picture="launcher-${emulator:-default}.png"
-    xvfb-run -a -s '-screen 0 1280x1024x24' timeout 300 free-realms-revival --screenshot "Z:${results//\//\\}\\$picture"
+    xvfb-run -a -s '-screen 0 1280x1024x24' timeout 300 free-realms-revival --screenshot "C:\\$picture"
+    cp "$data/prefix/drive_c/$picture" "$results/"
     grep 'PNG image data' <<<"$(file "$results/$picture")"
     WINEPREFIX="$data/prefix" wineserver -k || true
 done

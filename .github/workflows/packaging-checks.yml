@@ -171,7 +171,7 @@ jobs:
           path: results
           retention-days: 7
 
-  macos-without-rosetta: # an experiment (FRR_ARM64_WINE in packaging/macos): it must not fail the checks
+  macos-without-rosetta: # Mach9, which the app offers first here. Never run yet, so it must not fail the checks
     needs: macos
     continue-on-error: true
     runs-on: xcode-27 # GitHub's name for its macOS 27 machine; Mach9's Wine needs macOS 27
@@ -187,7 +187,6 @@ jobs:
       - name: Install and open it
         env:
           WITH_WINE: '1'
-          FRR_ARM64_WINE: '1'
         run: /bin/bash packaging/tests/macos.sh dist results
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
