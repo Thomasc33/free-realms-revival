@@ -134,7 +134,7 @@ fn release_content_alone_resolves_the_shop_vendor_recipe_and_collection_ids() {
             for item in [10384, 78581] {
                 assert!(wanted.contains(&item) && after.has_definition(item), "missing listing {item}");
             }
-            assert!(covered >= 17_622, "lost release coverage: {covered} shop items");
+            assert!(covered >= 17_867, "lost release coverage: {covered} shop items");
         } else {
             assert_eq!(covered, 1_553, "collection catalogue coverage");
         }
