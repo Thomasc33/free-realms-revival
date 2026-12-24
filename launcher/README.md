@@ -262,7 +262,7 @@ Windows on ARM. Only the game itself is a Windows program and runs in Wine on ma
 | Downloads and hashes | WinHTTP, CNG (`src/patch/windows.rs`) | ureq with rustls, sha2, md-5 (`src/patch/portable.rs`) | the same |
 | Key files | private to the account (ACL) | 0600 in 0700 folders, and only if the player owns them | the same |
 | Game process | sandbox (`src/sandbox.rs`), job | Wine (`src/wine.rs`, `src/game/unix.rs`), no sandbox | the same |
-| Local servers end with the launcher | job | their input closes (`--stop-with-stdin`) | the same |
+| Local servers end with the launcher | job; when the game closes, their input closes first and they save (servers since v0.4.0; not yet tried on Windows) | their input closes (`--stop-with-stdin`) | the same |
 
 What differs by system is in `src/platform.rs` and those files.
 
