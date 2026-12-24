@@ -48,7 +48,7 @@ mod item_catalogue;
 mod resale;
 
 const VENDOR_ID: u64 = 9_500_000_339;
-/// Default-state fixtures from `lab/references/rust-gameplay/inventory.json`.
+/// The stack every `Counter` puts in the bag.
 const SELLABLE_INSTANCE: i32 = 14; // definition 75060 (bought for 750), not equipped
 const EQUIPPED_INSTANCE: i32 = 34; // definition 21683, sell price 5, equipped
 const UNCATALOGUED_INSTANCE: i32 = 4; // definition 19522, no store row
@@ -114,6 +114,20 @@ impl Counter {
             .state()
             .clone();
         state.coins = coins;
+        // The default state is a captured character whose bag can be empty.
+        state.items.retain(|item| item.id != SELLABLE_INSTANCE);
+        state.items.push(InventoryItem {
+            id: SELLABLE_INSTANCE,
+            definition_id: 75060,
+            tint: 0,
+            count: 1,
+            consumed_count: 0,
+            stored_count: 0,
+            last_cast_time: 0,
+            rental: None,
+            ability_count: 0,
+            activate_enabled: false,
+        });
         tweak(&mut state);
         let inventory = Inventory::load(&directory, Some(state)).expect("test state is valid");
         let catalogue = StoreCatalogue::load(&content_dir().join("stores.json")).unwrap();
