@@ -119,6 +119,102 @@
    "source_tags": {
     "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
    }
+  },
+  {
+   "key": "plus-story-fallen-label",
+   "name": "Fallen Label",
+   "name_id": 7320105,
+   "model_id": 585,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7320105,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-dust-bunny",
+   "name": "Dust Bunny",
+   "name_id": 7320106,
+   "model_id": 403,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7320106,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-lamp-part",
+   "name": "Lamp Part",
+   "name_id": 7320107,
+   "model_id": 3102,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7320107,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-oldest-drawer",
+   "name": "Oldest Drawer",
+   "name_id": 7320108,
+   "model_id": 101,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7320108,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
   }
  ],
  "pools": [
@@ -171,6 +267,50 @@
    "node_type": "plus-story-polite-letter",
    "zone_definition_id": 1,
    "max_active_nodes": 6,
+   "respawn_seconds": 30,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-fallen-label",
+   "node_type": "plus-story-fallen-label",
+   "zone_definition_id": 1,
+   "max_active_nodes": 8,
+   "respawn_seconds": 30,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-dust-bunny",
+   "node_type": "plus-story-dust-bunny",
+   "zone_definition_id": 1,
+   "max_active_nodes": 9,
+   "respawn_seconds": 30,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-lamp-part",
+   "node_type": "plus-story-lamp-part",
+   "zone_definition_id": 1,
+   "max_active_nodes": 4,
+   "respawn_seconds": 30,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-oldest-drawer",
+   "node_type": "plus-story-oldest-drawer",
+   "zone_definition_id": 1,
+   "max_active_nodes": 1,
    "respawn_seconds": 30,
    "source_tag": "reconstructed",
    "source_tags": {
@@ -597,6 +737,336 @@
    "source_tag": "reconstructed",
    "source_tags": {
     "position": "(R) Chosen beside people and pickups that stand in Seaside; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512028,
+   "pool_key": "plus-story-fallen-label",
+   "zone_definition_id": 1,
+   "position": [
+    -1064.5,
+    -32.5,
+    305.5
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512029,
+   "pool_key": "plus-story-fallen-label",
+   "zone_definition_id": 1,
+   "position": [
+    -1026.8,
+    -29.2,
+    304.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512030,
+   "pool_key": "plus-story-fallen-label",
+   "zone_definition_id": 1,
+   "position": [
+    -991.8,
+    -40.2,
+    316.4
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512031,
+   "pool_key": "plus-story-fallen-label",
+   "zone_definition_id": 1,
+   "position": [
+    -1023.5,
+    -44.4,
+    313.5
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512032,
+   "pool_key": "plus-story-fallen-label",
+   "zone_definition_id": 1,
+   "position": [
+    -998.0,
+    -52.5,
+    293.4
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512033,
+   "pool_key": "plus-story-fallen-label",
+   "zone_definition_id": 1,
+   "position": [
+    -930.3,
+    -49.9,
+    356.2
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512034,
+   "pool_key": "plus-story-fallen-label",
+   "zone_definition_id": 1,
+   "position": [
+    -894.4,
+    -47.4,
+    284.8
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512035,
+   "pool_key": "plus-story-fallen-label",
+   "zone_definition_id": 1,
+   "position": [
+    -911.9,
+    -51.1,
+    378.7
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512036,
+   "pool_key": "plus-story-dust-bunny",
+   "zone_definition_id": 1,
+   "position": [
+    -1062.9,
+    -32.5,
+    306.7
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512037,
+   "pool_key": "plus-story-dust-bunny",
+   "zone_definition_id": 1,
+   "position": [
+    -1025.2,
+    -29.2,
+    305.2
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512038,
+   "pool_key": "plus-story-dust-bunny",
+   "zone_definition_id": 1,
+   "position": [
+    -990.1999999999999,
+    -40.2,
+    317.59999999999997
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512039,
+   "pool_key": "plus-story-dust-bunny",
+   "zone_definition_id": 1,
+   "position": [
+    -1021.9,
+    -44.4,
+    314.7
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512040,
+   "pool_key": "plus-story-dust-bunny",
+   "zone_definition_id": 1,
+   "position": [
+    -996.4,
+    -52.5,
+    294.59999999999997
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512041,
+   "pool_key": "plus-story-dust-bunny",
+   "zone_definition_id": 1,
+   "position": [
+    -928.6999999999999,
+    -49.9,
+    357.4
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512042,
+   "pool_key": "plus-story-dust-bunny",
+   "zone_definition_id": 1,
+   "position": [
+    -892.8,
+    -47.4,
+    286.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512043,
+   "pool_key": "plus-story-dust-bunny",
+   "zone_definition_id": 1,
+   "position": [
+    -910.3,
+    -51.1,
+    379.9
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512044,
+   "pool_key": "plus-story-dust-bunny",
+   "zone_definition_id": 1,
+   "position": [
+    -1055.9,
+    -32.5,
+    307.2
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512045,
+   "pool_key": "plus-story-lamp-part",
+   "zone_definition_id": 1,
+   "position": [
+    -1290.0,
+    -15.0,
+    298.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512046,
+   "pool_key": "plus-story-lamp-part",
+   "zone_definition_id": 1,
+   "position": [
+    -1286.0,
+    -15.0,
+    283.4
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512047,
+   "pool_key": "plus-story-lamp-part",
+   "zone_definition_id": 1,
+   "position": [
+    -1261.4,
+    -14.4,
+    387.6
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512048,
+   "pool_key": "plus-story-lamp-part",
+   "zone_definition_id": 1,
+   "position": [
+    -1265.4,
+    -15.0,
+    419.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512049,
+   "pool_key": "plus-story-oldest-drawer",
+   "zone_definition_id": 1,
+   "position": [
+    -1283.4,
+    -14.4,
+    378.4
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside Tuppence; not yet seen in the client."
    }
   }
  ]
