@@ -252,6 +252,9 @@ then publish it as the latest stable release. Never edit the manifest after sign
 
 ## The world on the phone
 
+**Hidden in release builds until the phone app can be downloaded:** set `PHONE_APP_IS_OUT` in `src/moving.rs` to `true` then. Development
+builds and tests have it.
+
 On the Host page, with **Just me** chosen, **Continue on your phone** shows a code for the phone app, and **Earlier
 worlds** goes back to a world that was replaced. `src/moving.rs` has the windows, `src/own_world.rs` the order of a
 start, and `../savesync` everything else; `../savesync/README.md` says what travels. Rules to keep:

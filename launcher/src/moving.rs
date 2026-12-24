@@ -19,6 +19,11 @@ const HERE: &str = if cfg!(target_os = "macos") { "Mac" } else { "computer" };
 /// Of a list of characters, in a line.
 const SHOWN: usize = 6;
 
+/// Players see the two buttons of this page: `true` once the phone app can be downloaded. Until then only
+/// development builds and tests do. Earlier worlds goes with it, because only a phone's world makes one.
+const PHONE_APP_IS_OUT: bool = false;
+const SHOWN_TO_PLAYERS: bool = PHONE_APP_IS_OUT || cfg!(any(debug_assertions, test));
+
 const TITLE: &str = "Continue on your phone";
 const EARLIER: &str = "Earlier worlds";
 const CLOSE: &str = "Close";
@@ -148,6 +153,9 @@ impl Launcher {
 
     /// Under the cards of the Host page, while the world is only the player's own.
     pub(crate) fn moving_buttons(&mut self, ui: &mut egui::Ui) {
+        if !SHOWN_TO_PLAYERS {
+            return;
+        }
         let playing = self.child.is_some() || self.pending.is_some();
         let playing = playing || self.local.is_some() || self.pending_local.is_some() || self.stopping.is_some();
         let ready = !playing && self.server_job.is_none() && !self.moving.busy() && !self.update_installing() && self.launcher_dir.is_some();
