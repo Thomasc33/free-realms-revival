@@ -7,7 +7,7 @@
   "icon_id": 39979,
   "difficulty": 4,
   "entry": {"starter": {"definition": "dorn", "at": [38, 38.9, 1003], "roam": 0}, "quest_ids": [3958702], "min_combat_level": 9},
-  "place": {"zone": 1290, "arena": "gl_gloam_invasion", "arrive": [528, 61.05, 434], "heading": [1, 0, 0], "exit_door": [526, 61.05, 438]},
+  "place": {"zone": 1290, "arena": "gl_gloam_invasion", "arrive": [528, 61.05, 434], "heading": [1, 0, 0], "exit_door": [622, 60.95, 534]},
   "rules": {
     "knockouts": 5,
     "group_max": 4,
@@ -80,16 +80,16 @@
     "raven_3": {"definition": "raven", "at": [562, 61.35, 461], "dormant": true, "tags": ["gloam", "birds"]},
     "raven_4": {"definition": "raven", "at": [567, 61.15, 478], "dormant": true, "tags": ["gloam", "birds"]},
     "wolf_1": {"definition": "wolf", "at": [587, 61.05, 519], "dormant": true, "tags": ["gloam", "wolves"]},
-    "wolf_2": {"definition": "wolf", "at": [600, 61.25, 521], "dormant": true, "tags": ["gloam", "wolves"]},
+    "wolf_2": {"definition": "wolf", "at": [590, 61.05, 525], "dormant": true, "tags": ["gloam", "wolves"]},
     "wolf_3": {"definition": "wolf", "at": [584, 61.45, 511], "dormant": true, "tags": ["gloam", "wolves"]},
-    "construct_1": {"definition": "construct", "at": [639, 61.25, 542], "dormant": true, "tags": ["gloam", "stones"]},
+    "construct_1": {"definition": "construct", "at": [632, 61.25, 535], "dormant": true, "tags": ["gloam", "stones"]},
     "construct_2": {"definition": "construct", "at": [623, 61.65, 548], "dormant": true, "tags": ["gloam", "stones"]},
-    "construct_3": {"definition": "construct", "at": [631, 61.25, 533], "dormant": true, "tags": ["gloam", "stones"]}
+    "construct_3": {"definition": "construct", "at": [617, 61.45, 539], "dormant": true, "tags": ["gloam", "stones"]}
   },
   "points": {
     "road_1": [[532, 60.85, 430], [535, 61.95, 439], [542, 61.65, 444], [549, 61.25, 450], [557, 60.95, 453], [560, 61.05, 461], [561, 61.15, 470]],
-    "road_2": [[561, 61.15, 470], [565, 61.05, 478], [569, 61.15, 486], [575, 61.75, 493], [581, 62.55, 500], [587, 62.55, 507], [594, 61.95, 513]],
-    "road_3": [[594, 61.95, 513], [601, 61.35, 520], [608, 61.05, 527], [616, 61.05, 530], [623, 61.05, 536], [630, 61.05, 542], [638, 61.05, 546], [645, 61.15, 550]]
+    "road_2": [[561, 61.15, 470], [566, 61.05, 483], [564, 61.05, 488], [567, 61.55, 494], [573, 62.25, 499], [581, 62.25, 502], [586, 62.55, 508], [590, 62.15, 513]],
+    "road_3": [[590, 62.15, 513], [593, 61.95, 513], [595.5, 62.15, 512], [597.5, 61.95, 512.5], [597.5, 61.45, 516.5], [598, 61.15, 521], [603, 61.15, 525], [610, 60.95, 528], [616, 61.05, 530], [622, 60.95, 534], [628, 61.05, 540]]
   },
   "objectives": [
     {
@@ -195,7 +195,7 @@
     {"kind": "wiki", "evidence": "Fanbyte Building Our Way Home."},
     {
       "kind": "reconstructed",
-      "evidence": "(R) No footage. The road runs behind the academy to the broken bridge, as the lines say, and starts above the lower gardens because the garden bridges carry no ground on the server. Who says which line is chosen. Numbers, spots, ranks, moves and rewards are chosen."
+      "evidence": "(R) No footage. The road runs behind the academy to the broken bridge, as the lines say, and starts above the lower gardens because the garden bridges carry no ground on the server. It keeps to spots walked in the client: round the stair pillar at 569,485, and through the gap at 595,512, because an unseen barrier runs north from there. The way out stands at the end of the road. Who says which line is chosen. Numbers, spots, ranks, moves and rewards are chosen."
     },
     {"kind": "reconstructed", "evidence": "(R) No source gives a level: 9, as the released battles of difficulty 4. A level 9 player alone wins with at most two knock-outs in the pacing simulator: three wolves, not four."}
   ]
