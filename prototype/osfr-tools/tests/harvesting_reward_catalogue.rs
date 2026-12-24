@@ -42,6 +42,14 @@ fn copy_dir(source: &Path, destination: &Path) {
     }
 }
 
+/// The captured campaign alone lacks two of the bundles; the published one (T853) defines them.
+fn without_bundles(directory: &Path) {
+    let path = directory.join("inventory.json");
+    let mut value: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    value["definitions"].as_array_mut().unwrap().retain(|row| row["id"] != 2885 && row["id"] != 2890);
+    fs::write(&path, serde_json::to_vec(&value).unwrap()).unwrap();
+}
+
 struct Fixture(PathBuf);
 
 impl Fixture {
@@ -52,6 +60,7 @@ impl Fixture {
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
         copy_dir(&base_content(), &directory);
+        without_bundles(&directory);
         Self(directory)
     }
 

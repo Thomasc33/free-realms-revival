@@ -173,7 +173,8 @@ fn hidden_skin_or_face_is_refused_and_writes_nothing() {
             .handle(&create_request(&creation(head, skin)))
             .unwrap();
         assert!(!refused.created, "head {head} skin {skin}");
-        assert_eq!(refused.replies, [login::create_reply(2, 0)]);
+        // The reason that follows as a name check is tested in tests/login.rs.
+        assert_eq!(refused.replies[0], login::create_reply(2, 0));
         assert_eq!(snapshot(&t.0), before, "head {head} skin {skin} wrote");
     }
     assert_eq!(
@@ -207,7 +208,7 @@ fn a_name_the_host_refuses_is_neither_free_nor_made_but_an_old_one_stays() {
     fs::write(t.0.join("name-filter.txt"), "vale\n").unwrap();
     assert_eq!(check(&mut service), 3);
     let refused = service.handle(&create_request(&creation(1, 1))).unwrap();
-    assert_eq!((refused.created, refused.replies), (false, vec![login::create_reply(7, 0)]));
+    assert_eq!((refused.created, &refused.replies[0]), (false, &login::create_reply(7, 0)));
 
     fs::remove_file(t.0.join("name-filter.txt")).unwrap();
     assert!(service.handle(&create_request(&creation(1, 1))).unwrap().created);

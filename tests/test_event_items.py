@@ -52,7 +52,7 @@ class EventItemsTest(unittest.TestCase):
                 shutil.copyfile(RELEASE / name, tmp / name)
             definitions = content_check.load_item_definitions(tmp / "inventory.json", None)
             self.assertEqual(definitions["problems"], [])
-            self.assertEqual(len(self.ids), 393)
+            self.assertEqual(len(self.ids), 394)
             self.assertTrue(self.ids <= definitions["table_ids"])
         finally:
             shutil.rmtree(tmp, ignore_errors=True)

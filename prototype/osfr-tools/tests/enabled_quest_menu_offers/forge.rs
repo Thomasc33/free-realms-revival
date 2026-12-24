@@ -108,10 +108,17 @@ impl Client {
             let instance = self.game.state().forging.unwrap().active
                 .unwrap_or_else(|| panic!("quest {}: recipe {id} refused: {:?}", q.id, start.replies)).instance_id;
             self.send(mining_quest_chain::type8_frame(5, instance)).unwrap();
+            let shuffles = |c: &Client| c.game.state().forging.unwrap().active.map_or(0, |run| run.reshuffles);
             let send = |c: &mut Client, msg: &str| {
+                let before = shuffles(c);
                 let mut packet = forging::payload_packet(instance, msg).unwrap();
                 packet[11..15].copy_from_slice(&(-1i32).to_le_bytes());
                 c.send(packet).unwrap();
+                if shuffles(c) != before {
+                    // The movie takes no move while it lays out the new board.
+                    c.now += 1_500;
+                    c.game.tick(&c.at, c.now).unwrap();
+                }
             };
             for msg in ["OnConnectMsg", "OnStartGameMsg\t0", "OnStartLevelMsg\t0"] {
                 send(self, msg);
