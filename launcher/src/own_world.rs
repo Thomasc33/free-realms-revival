@@ -97,12 +97,13 @@ impl Own {
         let enrolled = self.realm.join("enrolled");
         let before = fs::read_to_string(&enrolled).ok();
         fs::create_dir_all(&self.realm)?;
-        if before.as_deref().map(str::trim) != Some(id.to_string().as_str()) {
-            fs::write(&enrolled, id.to_string())?;
-        }
-        // Enrolled here, but not admin yet: `enroll` still has that to do.
+        // First, or a launcher that ends here makes the player admin at the next start, whatever that world
+        // says. But enrolled here and not admin yet: `enroll` still has that to do.
         if replaced || before.is_none() {
             fs::write(self.realm.join("admin"), b"")?;
+        }
+        if before.as_deref().map(str::trim) != Some(id.to_string().as_str()) {
+            fs::write(&enrolled, id.to_string())?;
         }
         Ok(())
     }
@@ -194,6 +195,23 @@ pub(crate) mod tests {
         own.prepare().unwrap();
         own.prepare().unwrap();
         assert_eq!(asked(&root), "create set-role set-role");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// The launcher ends between the two markers of a world in which the player is no admin.
+    #[test]
+    fn a_role_that_came_with_a_world_survives_a_cut_off_note() {
+        let (root, own) = played("role", "Ari");
+        let enrolled = own.realm.join("enrolled");
+        fs::create_dir(&enrolled).unwrap(); // the write of it fails
+        let world = own.open().unwrap();
+        let _ = fs::remove_file(own.realm.join("admin"));
+        assert!(own.mark(&world, true).is_err());
+        assert!(own.realm.join("admin").is_file());
+        fs::remove_dir(&enrolled).unwrap();
+        own.prepare().unwrap();
+        assert_eq!(asked(&root), "");
+        assert_eq!(fs::read_to_string(enrolled).unwrap(), "7");
         fs::remove_dir_all(root).unwrap();
     }
 
