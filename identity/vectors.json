@@ -1,0 +1,16 @@
+{
+  "about": "Synthetic values only: the signing seed is 32 bytes of 7. worker.test.js and linked_identity.rs both check this.",
+  "signing_key": {
+    "x": "6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw",
+    "d": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc"
+  },
+  "public_key": "ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c",
+  "pepper": "ppppppppppppppppppppppppppppppppppppppppppp",
+  "account": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "server": "2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+  "key": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+  "nonce": "0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c",
+  "now": 1800000000,
+  "player": "1a5d3f02b650ccfda5f27b0101e51748",
+  "assertion": "01fe812c12f3ab4ce61a5d3f02b650ccfda5f27b0101e5174800d2496b0000000078d2496b0000000099c0a905ea925eb89f9c590e84fd6763aefe650c6b638736b6a69a814243e79f0e462672cadc23b2f328a239cdd88fb969b8920998438c0ebf1251a6da061c0a"
+}

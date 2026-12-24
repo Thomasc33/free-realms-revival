@@ -1,0 +1,5 @@
+# Secrets and local state; README.md
+pepper.txt
+*.p8
+.dev.vars
+.wrangler/

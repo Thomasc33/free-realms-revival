@@ -3,6 +3,7 @@
 //! Brokers are IP literals: loopback, LAN, VPN or, since L075, a public (port-forwarded or hosted) realm.
 
 use crate::SessionToken;
+use crate::account_link::{self, Session, Wanted};
 use ed25519_dalek::{Signer, SigningKey};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -32,6 +33,8 @@ pub enum AuthError {
     InvalidProfile,
     KeyStorage,
     RandomUnavailable,
+    SharedIdNeeded,
+    SharedIdEnded,
 }
 
 impl fmt::Display for AuthError {
@@ -47,6 +50,8 @@ impl fmt::Display for AuthError {
             Self::InvalidProfile => "Invalid server profile. Check the trusted profile settings.",
             Self::KeyStorage => "Cannot access the private profile files. Check their permissions.",
             Self::RandomUnavailable => "The operating system could not generate a secure key.",
+            Self::SharedIdNeeded => "This server only takes players with a shared ID, or already knows yours under another name. See Advanced settings.",
+            Self::SharedIdEnded => "This server only takes players with a shared ID, and your sign-in for it has ended. Under Advanced settings press Sign out, sign in again, then join again.",
         })
     }
 }
@@ -233,7 +238,7 @@ fn remake_prefs_only_folder(app: &Path) -> Result<(), AuthError> {
     Ok(())
 }
 
-fn regular_private(path: &Path) -> Result<(), AuthError> {
+pub(crate) fn regular_private(path: &Path) -> Result<(), AuthError> {
     if !crate::no_link(path)
         .map_err(|_| AuthError::KeyStorage)?
         .is_file()
@@ -262,7 +267,7 @@ fn directory(id: &str) -> Result<PathBuf, AuthError> {
     Ok(directory)
 }
 
-fn write_private(path: &Path, bytes: &[u8]) -> Result<(), AuthError> {
+pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> Result<(), AuthError> {
     // Exclusive creation never rotates/overwrites an enrolled key. The parent
     // already has an owner-only inheritable ACL before an empty file is created.
     let mut file = create_file(path)?;
@@ -315,7 +320,7 @@ pub fn print_public_key(id: &str) -> Result<String, AuthError> {
         .to_bytes()))
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     const DIGITS: &[u8; 16] = b"0123456789abcdef";
     bytes
         .iter()
@@ -437,7 +442,20 @@ pub fn login(profile: &Profile) -> Result<SessionToken, AuthError> {
     if load_profile(&profile.id)? != *profile {
         return Err(AuthError::InvalidProfile);
     }
-    login_at(profile, address)
+    login_with(profile, address, account_link::ISSUER_URL)
+}
+
+/// `login_at`, with the player's shared ID when they have one and the server looks at it. Without an `issuer` it is
+/// exactly `login_at`. A shared ID that cannot be had right now never stops a login: only the server decides that.
+pub(crate) fn login_with(profile: &Profile, address: SocketAddr, issuer: &str) -> Result<SessionToken, AuthError> {
+    let wanted = if issuer.is_empty() { Wanted::No } else { account_link::wanted(address) };
+    let session = if wanted == Wanted::No { None } else { account_link::saved(issuer) };
+    match login_at(profile, address, session.as_ref().map(|session| (issuer, session))) {
+        Err(AuthError::Refused) if wanted == Wanted::Needed => Err(AuthError::SharedIdNeeded),
+        // A server that only welcomes a shared ID refused for a reason of its own.
+        Err(AuthError::SharedIdEnded) if wanted != Wanted::Needed => Err(AuthError::Refused),
+        result => result,
+    }
 }
 
 /// L070 hosting: this PC's own realm, at the address the launcher started it on (loopback, or
@@ -449,7 +467,7 @@ pub fn login_local(profile_id: &str, broker: SocketAddr) -> Result<SessionToken,
     if !broker_ip_allowed(broker.ip()) {
         return Err(AuthError::InvalidProfile);
     }
-    login_at(&profile, broker)
+    login_at(&profile, broker, None)
 }
 
 /// L070 join by address: the identity a realm's broker answers with, shown (as its fingerprint)
@@ -510,7 +528,11 @@ pub fn fetch_look_packs(broker: &str) -> Result<Vec<u8>, AuthError> {
     }
 }
 
-fn login_at(profile: &Profile, address: SocketAddr) -> Result<SessionToken, AuthError> {
+fn login_at(
+    profile: &Profile,
+    address: SocketAddr,
+    shared_id: Option<(&str, &Session)>,
+) -> Result<SessionToken, AuthError> {
     let mut request = b"AUTH2\x01".to_vec();
     request.extend((profile.account_handle.len() as u32).to_le_bytes());
     request.extend(profile.account_handle.as_bytes());
@@ -523,11 +545,21 @@ fn login_at(profile: &Profile, address: SocketAddr) -> Result<SessionToken, Auth
     }
     // The key is not even loaded until the peer passes the pin check.
     let (public, signature) = sign_login(profile, &profile.server_identity, &challenge[33..65])?;
-    let mut proof = b"AUTH2\x02".to_vec();
+    let statement = shared_id.map(|(issuer, session)| {
+        account_link::statement(issuer, session, &profile.server_identity, &public, &challenge[33..65])
+    });
+    // Not an error yet: the server may let the player in without a statement.
+    let ended = matches!(&statement, Some(Err(reason)) if reason == account_link::SESSION_ENDED);
+    let statement = statement.and_then(|statement| statement.ok());
+    let mut proof = if statement.is_some() { b"AUTH2\x05" } else { b"AUTH2\x02" }.to_vec();
     proof.extend(&challenge[33..65]);
     proof.extend(public);
     proof.extend(signature);
-    let reply = exchange(address, &proof)?;
+    proof.extend(statement.iter().flatten());
+    let reply = exchange(address, &proof).map_err(|error| match error {
+        AuthError::Refused if ended => AuthError::SharedIdEnded,
+        error => error,
+    })?;
     if !reply[1..33]
         .iter()
         .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(b))

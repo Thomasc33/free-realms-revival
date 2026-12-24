@@ -10,6 +10,7 @@ mod modding;
 mod problem;
 mod redesign;
 mod runner;
+mod shared_id;
 mod strangers;
 
 /// The status line a fresh launcher starts with; the Get started button stands in for it.
@@ -628,6 +629,7 @@ pub(crate) struct Launcher {
     strangers: strangers::Strangers,
     modding: modding::Modding,
     problem: problem::Problem,
+    shared_id: shared_id::SharedId,
     /// The host has read that listing shows their home address.
     list_warned: bool,
     /// Favorite and recently played servers.
@@ -768,6 +770,7 @@ impl Launcher {
             servers_page: false,
             modding: modding::Modding::default(),
             problem: problem::Problem::new(cc),
+            shared_id: shared_id::SharedId::default(),
             browser: Vec::new(),
             browser_rx: None,
             browser_problems: Vec::new(),
@@ -2104,6 +2107,7 @@ impl Launcher {
         .on_hover_text(if platform::USES_WINE {
             "The sandbox that keeps the game away from your files exists only in Windows. In Wine, a hostile server could use a flaw in this old game to reach your files."
         } else { "Keeps the game away from your files and other programs, in case a server is hostile. Turn it off only if the game will not start, and then only play on servers whose host you know." });
+        self.shared_id.settings(ui);
         ui.add_space(8.0);
         ui.label(RichText::new("Language and realm updates").font(theme::display(22.0)));
         let locale = theme::text_field(
