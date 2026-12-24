@@ -12,6 +12,7 @@ use crate::{
     identity::{
         self, CharacterIdentity, NativeCreation, Reader, Resources, invalid, payload, string,
     },
+    name_filter::NameFilter,
 };
 use sha2::{Digest, Sha256};
 use std::{
@@ -315,6 +316,11 @@ impl LoginService {
         Ok(())
     }
 
+    /// Only for new names: characters keep the ones they have.
+    fn refuses_name(&self, first: &str, last: &str) -> bool {
+        NameFilter::of_realm(&self.config.account_store_file).refuses(first, last)
+    }
+
     fn character_list_reply(&self, server_id: i32) -> io::Result<Vec<u8>> {
         let (store, account_id) = self.store_and_account()?;
         let reply = account::character_list(store, account_id, server_id);
@@ -406,6 +412,10 @@ impl LoginService {
                 if !matches!(server, 0 | 1) {
                     outcome.creation_rejection = Some("unsupported local server".into());
                     outcome.replies.push(create_reply(2, 0));
+                } else if self.refuses_name(&creation.first_name, &creation.last_name)
+                    || self.refuses_name(&creation.temporary_first_name, &creation.temporary_last_name)
+                {
+                    outcome.replies.push(create_reply(CharacterCreateStatus::InvalidName.client_code(), 0));
                 } else {
                     let mut staged = store.clone();
                     let reply = account::create_character(
@@ -514,7 +524,12 @@ impl LoginService {
                 let mut reply = if matches!(server, 0 | 1) {
                     self.reload_account_store()?;
                     let (store, _) = self.store_and_account()?;
-                    account::check_name(store, server, &first, &last)
+                    let reply = account::check_name(store, server, &first, &last);
+                    if reply.status == account::NameCheckStatus::Available && self.refuses_name(&first, &last) {
+                        account::name_check_reply(server, &first, &last, account::NameCheckStatus::Profane)
+                    } else {
+                        reply
+                    }
                 } else {
                     account::name_check_reply(
                         server,

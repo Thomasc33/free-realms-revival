@@ -285,6 +285,10 @@ impl GuildStore {
     fn available_name<'a>(&self, name: &'a str, except: Option<u64>) -> Result<&'a str, GuildError> {
         let name =
             normalize_guild_name(name).ok_or(GuildError::Client(GuildResultCode::NameNotValid))?;
+        // (R) A name cannot hold stars, so a listed word in it is refused like a character's.
+        if crate::name_filter::refuses(name) {
+            return Err(GuildError::Client(GuildResultCode::NameNotValid));
+        }
         // (R) Creation, rename checks and commits use the persisted Unicode lowercase key.
         let key = name.to_lowercase();
         if self
@@ -1654,7 +1658,7 @@ impl GuildService {
                 }
                 let snapshot = self.snapshot(guild_guid);
                 let guild_name = self.guild_name(guild_guid);
-                match self.store.set_motd(actor, &text) {
+                match self.store.set_motd(actor, &crate::name_filter::star(&text)) {
                     Ok(notices) => {
                         self.dirty = true;
                         out.messages.extend(self.notice_messages(

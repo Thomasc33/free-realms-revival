@@ -197,6 +197,23 @@ import a world. A character that used a cheat is marked too, admins included: se
 plain files on your computer. They help an honest host tell players the truth; they are not proof, because anyone
 can change their own server and its files.
 
+## Rude words
+
+New characters and guilds cannot have a rude name. In chat, letters, guild messages and the texts of listed houses, rude
+words become stars: the message still arrives, and nobody is punished. To add words, or to allow one, make a text file
+`name-filter.txt` in the `state` folder of your server folder, with one word on each line:
+
+```text
+turnip
+*turnip
+!scunthorpe
+```
+
+`turnip` counts when it stands alone, `*turnip` also inside other words, and `!` allows a word. Digits for letters and
+doubled letters make no difference, nor do spaces between single letters. The file counts at once, without a restart.
+Names and texts that are already saved stay as they are. The words that are always there are in
+`prototype/osfr-tools/data/name_filter.txt`.
+
 ## Mods
 
 Mods change your world, and can give players new pictures and sounds. They go in the `mods` folder of your server

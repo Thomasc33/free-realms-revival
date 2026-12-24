@@ -350,7 +350,7 @@ pub(super) fn route(
     {
         return Ok(false);
     }
-    let Some(request) = Request::decode(&child[7..]) else { return Ok(false) };
+    let Some(mut request) = Request::decode(&child[7..]) else { return Ok(false) };
     if matches!(request, Request::Search { .. }) {
         if me.last_housing_search_ms.is_some_and(|previous| now_ms.saturating_sub(previous) < SEARCH_MS) {
             return Ok(true);
@@ -363,6 +363,11 @@ pub(super) fn route(
         })
     {
         return Ok(true);
+    }
+    let starred;
+    if let Request::Publish { name, description, keywords, .. } = &mut request {
+        starred = [*name, *description, *keywords].map(osfr_tools::name_filter::star);
+        [*name, *description, *keywords] = starred.each_ref().map(String::as_str);
     }
     let mut directory = match load(&options.state) {
         Ok(directory) => directory,

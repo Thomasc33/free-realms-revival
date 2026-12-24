@@ -235,3 +235,48 @@ fn server_rules_the_start_is_given_once() {
         rig.logout("Charlie");
     }
 }
+
+#[test]
+fn server_rules_listed_words_reach_nobody_but_the_message_does() {
+    if !test_support::bin_test_target("server_rules") {
+        return;
+    }
+    let mut rig = rig("rules-words", ServerRules::default());
+    // The word itself is only in the list.
+    let list = include_str!("../../../data/name_filter.txt").lines();
+    let word = list.filter_map(|line| line.strip_prefix('*')).next().unwrap();
+    let stars = "*".repeat(word.len());
+    let mut at = 1_000;
+    // Different texts, or the spam gate holds the later ones back.
+    for (channel, before, after) in [
+        (ChatChannel::Say, "Hello, ", " snowman!"),
+        (ChatChannel::Yell, "Who comes along to Sanctuary? ", " it is late"),
+        (ChatChannel::Tell, "12 + 30 = 42 ", "\u{1f642} é"),
+    ] {
+        let bytes = social_chat::encode_packet_chat(&social_chat::PacketChat {
+            channel,
+            sender_guid: 0,
+            target_guid: 0,
+            sender_name: NameData::default(),
+            target_name: if channel == ChatChannel::Tell { NameData::new("Charlie", "Test") } else { NameData::default() },
+            message: format!("{before}{word}{after}"),
+            position: [0.0; 4],
+            guild_guid: 0,
+            language: 0,
+            area_id: None,
+        });
+        let (from, to) = (rig.guid("Bravo"), rig.guid("Charlie"));
+        // The spam gate reads the real clock.
+        std::thread::sleep(std::time::Duration::from_millis(social_chat::CHAT_SPEED_ANY_MS + 50));
+        at += 5_000;
+        rig.drain(to);
+        rig.dispatch(from, &wrap_application(&bytes.unwrap()), at).unwrap();
+        let heard: Vec<_> = (rig.drain(to).iter())
+            .filter_map(|message| social_chat::decode_packet_chat(message.get(7..)?).ok())
+            .map(|line| (line.sender_guid, line.message))
+            .collect();
+        assert_eq!(heard, [(from, format!("{before}{stars}{after}"))]);
+    }
+    // Only the text changed: Bravo is still there and may write on.
+    assert!(rig.keys.contains_key(&rig.guid("Bravo")));
+}
