@@ -91,10 +91,10 @@ pub const MINING_ICON_ID: i32 = 909;
 pub const SIDE: usize = 14;
 /// Bound for `Type8Run::order` in a saved run.
 const MAX_TILE_ORDER: u32 = 1 << 30;
-const NO_REST: u32 = u32::MAX;
+pub(crate) const NO_REST: u32 = u32::MAX;
 /// (R) The movie takes no input while it lays a board out, 0.13 s a row (`Grid.buildMap`), so
 /// input that comes sooner after a resent board was made on the board before it.
-const BOARD_LAID_MS: u32 = 1_500;
+pub(crate) const BOARD_LAID_MS: u32 = 1_500;
 pub const TILE_EMPTY: u16 = 0;
 pub const TILE_DROPZONE: u16 = 100;
 pub const TILE_WILDCARD: u16 = 200;
@@ -2421,18 +2421,23 @@ fn reward_transaction(
     }))
 }
 
-/// The cell where the tile the movie names by `at` stands now. A tile already in the
-/// player's chain can fall before the finger lets go, and the movie sends the chain with
-/// the cell it fell from.
-fn standing(run: &Type8Run, spec: &Type8BoardSpec, at: (usize, usize)) -> Option<(usize, usize)> {
-    let named = board_index(spec, at);
-    if run.idle[named] {
+/// The cell where the tile the movie names by `at` stands now, on a board `width` wide. A
+/// tile already in the player's chain can fall before the finger lets go, and the movie sends
+/// the chain with the cell it fell from.
+pub(crate) fn standing(
+    idle: &[bool],
+    rest: &[u32],
+    width: usize,
+    at: (usize, usize),
+) -> Option<(usize, usize)> {
+    let named = at.1 * width + at.0;
+    if idle[named] {
         return Some(at);
     }
-    (at.1 + 1..spec.height).map(|y| (at.0, y)).find(|&cell| {
-        let cell = board_index(spec, cell);
-        !run.idle[cell] && run.rest.get(cell) == Some(&(named as u32))
-    })
+    (named + width..idle.len())
+        .step_by(width)
+        .find(|&cell| !idle[cell] && rest.get(cell) == Some(&(named as u32)))
+        .map(|cell| (at.0, cell / width))
 }
 
 /// The cells of the chain's tiles on this board, and the value they match as.
@@ -2453,7 +2458,7 @@ fn validate_chain(
         if !in_board(named.0, named.1, spec) {
             return Err(invalid("mining chain outside board or repeated tile"));
         }
-        let cell = standing(run, spec, named);
+        let cell = standing(&run.idle, &run.rest, spec.width, named);
         // The movie joins two tiles where they stand at that moment, before or after a fall.
         if let Some((last_named, last_cell)) = previous
             && !beside(last_named, named)
