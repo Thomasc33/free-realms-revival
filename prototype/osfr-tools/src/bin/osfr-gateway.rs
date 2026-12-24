@@ -3277,7 +3277,7 @@ impl Server {
     }
 
     fn with_limit(options: Options, max_sessions: usize) -> Result<Self, Box<dyn std::error::Error>> {
-        Self::with_leases(options, max_sessions, None)
+        Self::with_leases(options, max_sessions, None, true)
     }
 
     /// `leases`: from `osfr_tools::save_lease`, when the caller already holds this save.
@@ -3285,6 +3285,7 @@ impl Server {
         options: Options,
         max_sessions: usize,
         leases: Option<Vec<fs::File>>,
+        card_game: bool,
     ) -> Result<Self, Box<dyn std::error::Error>> {
         if !osfr_tools::net_policy::bind_allowed(options.bind.ip(), options.allow_lan, true) {
             return Err("gateway binds loopback, or a private-network IP with --allow-lan".into());
@@ -3324,7 +3325,7 @@ impl Server {
         let studio = (options.dev_tools && options.studio_port != 0)
             .then(|| admin_http::bind_logged(studio_at, "studio", true))
             .flatten();
-        let card = card_listener::open(&options)?;
+        let card = if card_game { card_listener::open(&options)? } else { None };
         world
             .social
             .set_group_invite_ttl(options.group_invite_ttl_ms)?;
@@ -4421,7 +4422,8 @@ pub fn run(
     launch.apply_mods()?;
     let stop = launch.stop_with_stdin.then(osfr_tools::supervised::stop_with_stdin).transpose()?;
     let leases = control.as_mut().and_then(|control| control.leases.take());
-    let mut server = Server::with_leases(launch.options, launch.max_sessions, leases)?;
+    let card_game = control.as_ref().is_none_or(|control| control.card_game);
+    let mut server = Server::with_leases(launch.options, launch.max_sessions, leases, card_game)?;
     if launch.portrait_uploads {
         server.enable_portraits()?;
     }

@@ -11,6 +11,8 @@ pub struct Control {
     saved: Arc<AtomicBool>,
     jobs: Receiver<Job>,
     pub(super) leases: Option<Vec<fs::File>>,
+    /// Open the card game's port when the content asks for it.
+    pub(super) card_game: bool,
 }
 
 /// The caller's end. Dropping it does not stop the server.
@@ -25,7 +27,7 @@ pub fn control() -> (Handle, Control) {
     let (stop, saved) = <(Arc<AtomicBool>, Arc<AtomicBool>)>::default();
     let (sender, jobs) = sync_channel(4);
     let handle = Handle { stop: stop.clone(), saved: saved.clone(), jobs: sender };
-    (handle, Control { stop, saved, jobs, leases: None })
+    (handle, Control { stop, saved, jobs, leases: None, card_game: true })
 }
 
 impl Handle {
@@ -60,6 +62,12 @@ impl Control {
     /// Serve a save the caller holds already (`osfr_tools::save_lease`), so nobody gets in between.
     pub fn holding(mut self, leases: Vec<fs::File>) -> Self {
         self.leases = Some(leases);
+        self
+    }
+
+    /// No port for the card game: this program's players have no client for it.
+    pub fn without_card_game(mut self) -> Self {
+        self.card_game = false;
         self
     }
 
