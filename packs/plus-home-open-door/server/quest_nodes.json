@@ -319,14 +319,14 @@
    "pool_key": "plus-home-cuckoo",
    "zone_definition_id": 1,
    "position": [
-    -1588.0,
-    -45.11,
-    -541.1
+    -1584.4,
+    -45.4,
+    -553.0
    ],
-   "heading": 0.8,
+   "heading": 0.0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen by us, beside the carved animals at the warpstone of Greenwood Forest; on the ground and reachable by the server's own terrain files."
+    "position": "(R) Chosen by us, beside the carved owl at the warpstone of Greenwood Forest; on the ground and reachable by the server's own terrain files."
    }
   },
   {

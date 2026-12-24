@@ -306,7 +306,7 @@
      "kind": "talk_to_npc",
      "id": 2,
      "text_string_id": 7090089,
-     "npc_id": 9500000500,
+     "npc_id": 9500000540,
      "source": [
       {
        "kind": "reconstructed",

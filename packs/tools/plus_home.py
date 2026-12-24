@@ -40,7 +40,7 @@ PACK = REPOSITORY / "packs" / "plus-home-open-door"
 PREFIX = PACK.name.replace("-", "_") + "_"
 FIRST_TEXT, FIRST_ITEM, FIRST_MODEL, FIRST_ICON, FIRST_SPAWN = 7090000, 3518001, 3518501, 3519001, 3520001
 QUEST, DOT = 4106001, 9790070001
-JILI, POE, BORDON = 9500000500, 9000000170, 9000000028  # people of Sanctuary who stand there already
+TIGER, POE, BORDON = 9500000540, 9000000170, 9000000028  # people of Sanctuary who stand there already
 CHEER = 145  # the quick chat "Cheer"
 NEW = "(R) Open Door Days: made by this project, not part of the original game."
 
@@ -140,10 +140,10 @@ FINDS = [
     Find("little_door", "Little Door", "Find the Little Door by the Cobblestone Village fence",
          (-1907.1, -39.45, 410.4), 0.0, "beside the fence at the warpstone of Cobblestone Village"),
     Find("cuckoo", "Cuckoo", "Find the Cuckoo by the wooden owl in Greenwood Forest",
-         (-1588.0, -45.11, -541.1), 0.8, "beside the carved animals at the warpstone of Greenwood Forest"),
+         (-1584.4, -45.4, -553.0), 0.0, "beside the carved owl at the warpstone of Greenwood Forest"),
     Find("key", "Winding Key", "Find the Winding Key among the roses of Merry Vale",
          (-1184.2, -34.8, -435.9), 1.2, "beside the roses at the warpstone of Merry Vale"),
-    Find("pendulum", "Pendulum", "Find the Pendulum by the water at Stillwater Crossing",
+    Find("pendulum", "Pendulum", "Find the Pendulum by the warpstone at Stillwater Crossing",
          (-1268.0, -49.59, 787.8), 0.0, "beside the warpstone of Stillwater Crossing"),
     Find("little_hand", "Little Hand", "Find the Little Hand near the game table in Lakeshore",
          (-759.4, 0.05, 837.6), 0.7, "between the wheelbarrow and the game table in Lakeshore"),
@@ -190,20 +190,20 @@ def quests(say: Texts, items: dict[str, int]) -> list[dict[str, object]]:
 
     first = quest(
         QUEST, "Somebody at the Door",
-        "Dot Hearthwick has made far too many biscuits. She needs guests. Ask Poe Tatters and Bordon Cloo, who both work close by in Sanctuary.",
-        "Oh! A visitor! Come in, come in. Well, there is no in. It is a cart. I sell things for homes, you see. But I baked for twelve and nobody has come. Would you ask Poe Tatters and Bordon Cloo to tea? I will find you something nice for your floor.",
+        "Dot Hearthwick has made far too many biscuits. She needs guests. Invite two people who stand close by in Sanctuary: Poe Tatters, who plays cards, and Bordon Cloo, the chef.",
+        "Oh! A visitor! Come in, come in. Well, almost in. I sell things for homes, you see, and I sell them on the doorstep. But I baked for twelve and nobody has come. Would you ask Poe Tatters and Bordon Cloo to tea? Bordon is by the cooking table, and Poe is near the banker. I will find you something nice for your floor.",
         "They are both coming! I must find more chairs. Here, this rug is for your own house. Put it by the door, and somebody will step on it sooner or later. That is how friends begin.",
         25, "house_rug")
     first["objectives"] = [
-        talk(say, 1, POE, "Invite Poe Tatters to tea", [
-            ("Tea at Dot's? I would love to. Shall I bring my sewing? Last time a guest sat on it. He was very quick to stand up.", "Maybe leave the needles."),
-            ("Wise. Tell her I will come. And tell her that her clock is late. It has not chimed all week.", "I will tell her."),
+        talk(say, 1, POE, "Invite Poe Tatters, near the banker, to tea", [
+            ("Tea at Dot's? I would love to. Shall I bring my cards? Last time we played for biscuits, and I went home with a full hat.", "Bring the cards!"),
+            ("And the hat. Tell her that I will come. Tell her too that her clock is late. It has not chimed all week.", "I will tell her."),
         ]),
-        talk(say, 2, BORDON, "Invite Bordon Cloo to tea", [
+        talk(say, 2, BORDON, "Invite Bordon Cloo, by the cooking table, to tea", [
             ("Dot has biscuits? How many? No, do not tell me. I will bring a very small soup, to be polite.", "How small is small?"),
             ("One bathtub.", "See you at tea!"),
         ]),
-        talk(say, 3, DOT, "Tell Dot that they are coming", []),
+        talk(say, 3, DOT, "Go back to Dot and tell her that they are coming", []),
     ]  # fmt: skip
 
     second = quest(
@@ -224,19 +224,19 @@ def quests(say: Texts, items: dict[str, int]) -> list[dict[str, object]]:
 
     third = quest(
         QUEST + 2, "Open Door Day",
-        "Dot wants every house in Sanctuary to have guests. Cheer for the people who arrive at the warpstone. Then ask Jili how to give a good party.",
-        "Now we do it properly. An Open Door Day! Everybody opens the house, everybody visits somebody. First, go to the warpstone and cheer for whoever steps out. People who are cheered at come back. Then ask Jili about parties. Jili has never been to a boring one.",
+        "Dot wants every house in Sanctuary to have guests. Cheer for the people who arrive at the warpstone. Then ask Tiger the Party Animal how to give a good party.",
+        "Now we do it properly. An Open Door Day! Everybody opens the house, everybody visits somebody. First, go to the warpstone and type /cheer for whoever steps out. People who are cheered at come back. Then ask Tiger the Party Animal about parties. He stands by the Spot the Difference game, and he has never been to a boring one.",
         "You are ready. This picture is not for sale. I painted it for people who know what a door is for. Hang it up, open your house, and then go and see what the others have made.",
         40, "open_door")
     third["objectives"] = [
-        {"kind": "emote_at", "id": 1, "text_string_id": say("Cheer beside the warpstone of Sanctuary"), "phrase_id": CHEER, "zone_id": 0,
+        {"kind": "emote_at", "id": 1, "text_string_id": say("Type /cheer beside the warpstone of Sanctuary"), "phrase_id": CHEER, "zone_id": 0,
          "position": [-1406.0, -27.8, 356.0], "radius": 20, "source": source("Quick chat Cheer.")},
-        talk(say, 2, JILI, "Ask Jili about parties", [
+        talk(say, 2, TIGER, "Ask Tiger the Party Animal in Sanctuary about parties", [
             ("A good party needs three things. A door, somebody to come through it, and music. The door is the part that people forget.", "What do I do first?"),
             ("Put out your best pieces, so that there is something to look at. Then tell your friends. Friends can visit you even when a house is new.", "And then?"),
             ("Then dance, badly, so that everybody else feels brave.", "I can do that!"),
         ]),
-        talk(say, 3, DOT, "Tell Dot what Jili said", [
+        talk(say, 3, DOT, "Go back to Dot and tell her what Tiger said", [
             ("Quite right. Now, your house. Open the Housing Directory and submit your home to it. Then everybody can find your door, and leave you a vote.", "What if nobody comes?"),
             ("Then you go first! Pick a house from the Housing Directory, walk in, look at everything and leave a kind vote. The one you visit may well visit you back.", "I will go visiting."),
         ]),
@@ -319,7 +319,7 @@ def rows() -> dict[str, object]:
         "roles": ["quest_giver", "vendor"], "model_id": 24, "position": [-1265.2, -15.0, 374.5], "heading": 1.57, "scale": 1.0,
         "placement": "reference_data", "placement_source": "plus-home", "placement_confidence": "low",
         "position_reason": "(R) Chosen by us, at the houses of Sunrise Street; on the ground, clear of walls and people by the server's own terrain files.",
-        "greeting_string_id": say("Come in, come in! It is only a cart, but you can always come in. Would you like something for your wall, your floor, or for somebody to sit on?"),
+        "greeting_string_id": say("Come in, come in! It is only a doorstep, but everybody is welcome on it. Would you like something for your wall, your floor, or for somebody to sit on?"),
         "quest_ids_given": [q["id"] for q in story], "quests_given": [], "quests_accepted": [],
         "vendor_stock": "Pictures, rugs, wallpaper, floors and furniture", "services": [], "source": source(),
     }  # fmt: skip
