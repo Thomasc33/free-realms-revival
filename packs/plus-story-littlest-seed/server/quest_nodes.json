@@ -215,6 +215,30 @@
    "source_tags": {
     "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
    }
+  },
+  {
+   "key": "plus-story-cake-ingredient",
+   "name": "Cake Ingredient",
+   "name_id": 7320109,
+   "model_id": 1573,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7320109,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
   }
  ],
  "pools": [
@@ -311,6 +335,17 @@
    "node_type": "plus-story-oldest-drawer",
    "zone_definition_id": 1,
    "max_active_nodes": 1,
+   "respawn_seconds": 30,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-cake-ingredient",
+   "node_type": "plus-story-cake-ingredient",
+   "zone_definition_id": 1,
+   "max_active_nodes": 6,
    "respawn_seconds": 30,
    "source_tag": "reconstructed",
    "source_tags": {
@@ -1067,6 +1102,96 @@
    "source_tag": "reconstructed",
    "source_tags": {
     "position": "(R) Chosen beside Tuppence; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512050,
+   "pool_key": "plus-story-cake-ingredient",
+   "zone_definition_id": 1,
+   "position": [
+    -1498.6,
+    -34.8,
+    383.4
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512051,
+   "pool_key": "plus-story-cake-ingredient",
+   "zone_definition_id": 1,
+   "position": [
+    -1492.0,
+    -35.0,
+    401.6
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512052,
+   "pool_key": "plus-story-cake-ingredient",
+   "zone_definition_id": 1,
+   "position": [
+    -1486.4,
+    -35.2,
+    409.8
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512053,
+   "pool_key": "plus-story-cake-ingredient",
+   "zone_definition_id": 1,
+   "position": [
+    -1504.4,
+    -34.5,
+    380.2
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512054,
+   "pool_key": "plus-story-cake-ingredient",
+   "zone_definition_id": 1,
+   "position": [
+    -1489.2,
+    -35.0,
+    416.9
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512055,
+   "pool_key": "plus-story-cake-ingredient",
+   "zone_definition_id": 1,
+   "position": [
+    -1491.0,
+    -35.1,
+    394.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; not yet seen in the client."
    }
   }
  ]

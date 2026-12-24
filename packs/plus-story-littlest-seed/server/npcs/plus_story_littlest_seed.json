@@ -101,7 +101,8 @@
    "greeting_string_id": 7320021,
    "quest_ids_given": [
     4110006,
-    4110023
+    4110023,
+    4110028
    ],
    "quests_given": [],
    "quests_accepted": [],
@@ -360,7 +361,9 @@
    "quest_ids_given": [
     4110019,
     4110020,
-    4110021
+    4110021,
+    4110025,
+    4110029
    ],
    "quests_given": [],
    "quests_accepted": [],
@@ -411,6 +414,78 @@
    ]
   },
   {
+   "npc_id": 9790100013,
+   "name": "Nana Gasket",
+   "name_string_id": 7321120,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 573,
+   "position": [
+    -1290.5,
+    -14.5,
+    319.5
+   ],
+   "heading": 2.0,
+   "scale": 1.0,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "greeting_string_id": 7321121,
+   "quest_ids_given": [
+    4110026
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ]
+  },
+  {
+   "npc_id": 9790100014,
+   "name": "Sprig",
+   "name_string_id": 7321130,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 4469,
+   "position": [
+    -1151.0,
+    5.6,
+    378.0
+   ],
+   "heading": 3.0,
+   "scale": 0.9,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "greeting_string_id": 7321131,
+   "quest_ids_given": [
+    4110030
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ]
+  },
+  {
    "npc_id": 9790100005,
    "name": "Bogwin",
    "name_string_id": 7320040,
@@ -433,7 +508,8 @@
    "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
    "greeting_string_id": 7320041,
    "quest_ids_given": [
-    4110102
+    4110102,
+    4110027
    ],
    "quests_given": [],
    "quests_accepted": [],
