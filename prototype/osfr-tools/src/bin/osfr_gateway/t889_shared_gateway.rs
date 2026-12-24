@@ -246,6 +246,43 @@ fn the_kart_race_option_enters_the_race_zone_for_each_client() {
     }
 }
 
+/// A zone change whose save fails ends that session like any other failed save, in the old place.
+#[test]
+fn a_failed_save_at_a_zone_change_ends_the_session_in_the_old_place() {
+    let Some(mut table) = table("t889-zonesave", TURNSTILE_AT, [BRAWLER, BRAWLER]) else {
+        return;
+    };
+    let opened = table.send(0, &npc(8, KART_GATE, None), 2_000);
+    let race = fish_option(&opened, RACE_LABEL).expect("the turnstile offers the race row");
+    let key = table.keys[0];
+    let server = &mut table.server;
+    let mut session = server.sessions.remove(&key).unwrap();
+    let good = session.state_path.clone();
+    let position = session.gateway.state().position;
+    session.state_path = good.join("blocked.json");
+    let error = session
+        .dispatch_message(
+            &fixtures::wrap(&npc(10, KART_GATE, Some(race))),
+            &server.options,
+            2_100,
+            &mut server.world,
+            &mut server.membership,
+            &mut server.sessions,
+            None,
+        )
+        .expect_err("a failed save at a zone change ends the session");
+    assert!(error.to_string().contains("os error"), "the save's own error: {error}");
+    assert_eq!(session.gateway.state().zone_id, 0);
+    // What `Server::step` does with that error, once the disk works again.
+    session.state_path = good.clone();
+    server.end_session(key, session, &error.to_string());
+    assert_eq!(server.sessions.len(), 1, "the other player stays");
+    assert!(server.membership.player_location(1).is_none());
+    let saved = osfr_tools::game_store::read_snapshot(&good).unwrap();
+    assert_eq!(saved.character.zone_id, 0, "the save is the old zone");
+    assert_eq!(saved.character.position, position, "and the old place");
+}
+
 /// L096 (owner 2026-11-01: the speedway gates, not NPCs, let you into the races): the two actors
 /// the live server stood on the Wildwood turnstile offer the race and the derby; the racer who
 /// stood in for the gate (Johnny Thunder) no longer offers the race.

@@ -1903,6 +1903,7 @@ impl Session {
         self.bundle_budget.stage(&outcome.replies)?;
         let current = staged_gateway.state().clone();
         let transfer = outcome.began_zoning || previous.zone_id != current.zone_id;
+        let mut writing = false;
         let prepared = (|| -> Result<_, Box<dyn std::error::Error>> {
             let pending = staged_gateway.take_pending_transfer();
             let old_instance = membership
@@ -2126,6 +2127,7 @@ impl Session {
                     .position_saved_ms
                     .is_some_and(|saved| now_ms < saved.saturating_add(POSITION_SAVE_MS));
             let gift = staged_gateway.gameplay_mut().and_then(|game| game.take_gift_settlement());
+            writing = true;
             if outcome.state_changed && !deferred && gift.is_none() {
                 // S17: the snapshot carries the pet roster, so an adoption's spent item and its
                 // new pet land in this ONE atomic write or not at all.
@@ -2146,9 +2148,11 @@ impl Session {
         })();
         let (staged_world, deliveries, change, deferred) = match prepared {
             Ok(staged) => staged,
-            // (R) A precommit transfer refusal keeps the live session/location/members.
+            // (R) A precommit transfer refusal keeps the live session/location/members, except
+            // when a save failed: that ends the session like any other failed save. The next
+            // position save would end it seconds later, and a tick would retry the move forever.
             // Postcommit queue errors below still disconnect; they cannot roll back saves.
-            Err(_) if transfer => return Ok(false),
+            Err(_) if transfer && !writing => return Ok(false),
             Err(error) => return Err(error),
         };
         if let Some(change) = change {
