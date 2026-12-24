@@ -45,7 +45,7 @@ pub enum Protection {
 
 /// Starts the error of a launch refused because the sandbox could not be set up, so the launcher
 /// can ask the player instead.
-pub const UNPROTECTED: &str = "Your PC could not put the game in its protective sandbox.";
+pub const UNPROTECTED: &str = "Your computer could not put the game in its protective sandbox.";
 
 /// What the client's crash reporter looks for beside `FreeRealms.exe` (`00d7d0c0`).
 const UPLOADER: &str = "wws_crashreport_uploader.exe";

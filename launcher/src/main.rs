@@ -1887,9 +1887,9 @@ impl Launcher {
             });
             ui.small("An open realm makes your account on your first PLAY. If your host lists players, send them this key.");
             if self.join_preview {
-                ui.small("Example only: a real profile is saved on this PC and appears in PLAY.");
+                ui.small("Example only: a real profile is saved on this computer and appears in PLAY.");
             } else {
-                ui.small("Your profile is saved on this PC and appears in the PLAY login list.");
+                ui.small("Your profile is saved on this computer and appears in the PLAY login list.");
             }
         }
         ui.small("Login goes to your host's broker at their realm address: on a LAN, a VPN or the internet.");
@@ -2115,7 +2115,7 @@ impl Launcher {
                 ui,
                 &self.art,
                 &mut self.servers[self.selected].patch.manifest_url,
-                "Patch manifest URL (this PC only)",
+                "Patch manifest URL (this computer only)",
                 Vec2::new(width, field_height),
                 2048,
             );
@@ -2290,7 +2290,7 @@ impl eframe::App for Launcher {
                             self.local = Some(realm);
                             self.start_announcer();
                             self.message =
-                                "Playing on this PC. The local realm stops when the client closes."
+                                "Playing on this computer. The local realm stops when the client closes."
                                     .into();
                         }
                         Err(error) if self.runner.takes(&error) => self.message = "The game was not started.".into(),

@@ -279,7 +279,7 @@ pub fn prove(broker: &str, identity: &[u8; 32], listing_key: &str) -> Result<()>
         .and_then(|key| VerifyingKey::from_bytes(&key).ok())
         .ok_or_else(refused)?;
     let mut nonce = [0; 32];
-    getrandom::getrandom(&mut nonce).map_err(|_| "Windows gave no random numbers.".to_owned())?;
+    getrandom::getrandom(&mut nonce).map_err(|_| "This computer gave no random numbers.".to_owned())?;
     let request = [b"AUTH2\x03".as_slice(), &nonce].concat();
     let reply = crate::auth::exchange(address, &request).map_err(|_| refused())?;
     let proof = Signature::from_slice(&reply[1..65]).map_err(|_| refused())?;

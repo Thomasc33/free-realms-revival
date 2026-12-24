@@ -220,7 +220,7 @@ impl Launcher {
         });
         editor(ui, &mut self.problem.words, "What did you do? What happened? What did you expect?", 7, MOST_WORDS);
         ui.checkbox(&mut self.problem.details, RichText::new("Add technical details").size(15.0).color(Color32::WHITE));
-        say(ui, "Versions of the launcher, server and Windows, the graphics card, how the last game ended, and a few log lines without names or chat.", SOFT);
+        say(ui, "Versions of the launcher, server and system, the graphics card, how the last game ended, and a few log lines without names or chat.", SOFT);
         let ready = self.problem.words.trim().chars().count() >= 10;
         if self.report_button(ui, "See what will be public", 270.0, ready) {
             self.prepare_report();
@@ -293,7 +293,7 @@ impl Launcher {
         self.problem.note = if whole {
             "Your browser opens GitHub with the report filled in."
         } else {
-            "The report is too long for a link, so it is copied. Paste it into the big box on GitHub (Ctrl+V)."
+            "The report is too long for a link, so it is copied. Paste it into the big box on GitHub."
         }
         .into();
         ctx.open_url(egui::OpenUrl::new_tab(link));

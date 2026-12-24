@@ -521,7 +521,7 @@ impl Panel {
         } else {
             heading(ui, "Start your local realm", 23.0);
             ui.strong("Press Play and enter the world first.");
-            ui.label("Cheats and staff tools work in your own world on this PC, and it is not running right now.");
+            ui.label("Cheats and staff tools work in your own world on this computer, and it is not running right now.");
             ui.add_space(8.0);
             for (n, step) in [("1", "Install the client, then select Local realm on Play."),
                 ("2", "Click PLAY NOW! and leave the game running."),

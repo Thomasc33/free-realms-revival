@@ -13,13 +13,8 @@ use std::cell::RefCell;
 const LIFE: Duration = Duration::from_secs(3 * 60);
 /// (R) The first server that holds `state.lock`, without which it could write to a world that is moving.
 const FIRST_SERVER: savesync::Version = savesync::Version(0, 5, 2);
-const HERE: &str = if cfg!(windows) {
-    "PC"
-} else if cfg!(target_os = "macos") {
-    "Mac"
-} else {
-    "computer"
-};
+/// The Windows launcher also runs on Macs and Linux, in Wine.
+const HERE: &str = if cfg!(target_os = "macos") { "Mac" } else { "computer" };
 /// Of a list of characters, in a line.
 const SHOWN: usize = 6;
 
@@ -345,7 +340,9 @@ impl Launcher {
 }
 
 fn network() -> &'static str {
-    if cfg!(windows) {
+    if osfr_launcher::on_wine() {
+        "Your phone must be on the same Wi-Fi. If your computer asks about the network, allow the launcher."
+    } else if cfg!(windows) {
         "Your phone must be on the same Wi-Fi. If Windows asks, allow the launcher on private networks."
     } else if cfg!(target_os = "macos") {
         "Your phone must be on the same Wi-Fi. If your Mac asks about the network, allow the launcher."
