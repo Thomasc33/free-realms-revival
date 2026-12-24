@@ -860,6 +860,9 @@ impl LauncherUpdate {
             if !matches(&self.exe, &self.entry, &AtomicBool::new(false))? {
                 return Err("The installed launcher changed before restart.".into());
             }
+            if !platform::is_program(&self.exe) {
+                return Err("The new launcher is not a program for this computer.".into());
+            }
             let mut command = std::process::Command::new(&self.exe);
             #[cfg(windows)]
             {

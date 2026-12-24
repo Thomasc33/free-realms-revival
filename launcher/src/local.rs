@@ -959,8 +959,13 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
 
+    /// A path of the examples, with this system's separators.
+    fn here(windows: &str) -> &'static str {
+        windows.replace('\\', std::path::MAIN_SEPARATOR_STR).leak()
+    }
+
     fn settings() -> LocalSettings {
-        LocalSettings::packaged(Path::new(r"C:\play"))
+        LocalSettings::packaged(Path::new(here(r"C:\play")))
     }
 
     fn plan() -> RunPlan {
@@ -968,16 +973,16 @@ mod tests {
             gateway: "127.0.0.1:50001".parse().unwrap(),
             login: "127.0.0.1:50002".parse().unwrap(),
             broker: "127.0.0.1:20043".parse().unwrap(),
-            server_id: PathBuf::from(r"C:\realm\server.id"),
-            handoff_key: PathBuf::from(r"C:\realm\handoff.key"),
-            log_dir: PathBuf::from(r"C:\realm\logs"),
+            server_id: PathBuf::from(here(r"C:\realm\server.id")),
+            handoff_key: PathBuf::from(here(r"C:\realm\handoff.key")),
+            log_dir: PathBuf::from(here(r"C:\realm\logs")),
         }
     }
 
     #[test]
     fn a_test_realm_makes_enrolled_players_testers_and_old_logs_are_kept() {
         let mut s = settings();
-        let client = Path::new(r"C:\client");
+        let client = Path::new(here(r"C:\client"));
         let tester = |s: &LocalSettings| {
             login_args(s, client, &plan())
                 .windows(2)
@@ -1015,7 +1020,7 @@ mod tests {
         p.gateway = "0.0.0.0:20041".parse().unwrap();
         p.login = "0.0.0.0:20042".parse().unwrap();
         p.broker = "0.0.0.0:20043".parse().unwrap();
-        let client = Path::new(r"C:\client");
+        let client = Path::new(here(r"C:\client"));
         let gateway = gateway_args(&s, client, &p);
         assert_eq!(gateway[0], "0.0.0.0:20041");
         assert!(gateway.iter().any(|a| a == "--allow-public"));
@@ -1034,9 +1039,9 @@ mod tests {
         let s = settings();
         assert_eq!(
             s.account_store(),
-            PathBuf::from(r"C:\play\server\state\identity.accounts.json")
+            PathBuf::from(here(r"C:\play\server\state\identity.accounts.json"))
         );
-        let client = Path::new(r"C:\client");
+        let client = Path::new(here(r"C:\client"));
         let gateway = gateway_args(&s, client, &plan());
         assert_eq!(gateway[0], "127.0.0.1:50001");
         let pairs: Vec<_> = gateway[1..]
@@ -1044,9 +1049,9 @@ mod tests {
             .map(|p| (p[0].as_str(), p[1].as_str()))
             .collect();
         assert!(pairs.contains(&("--seconds", "0")), "no time limit");
-        assert!(pairs.contains(&("--resources", r"C:\client\Resources")));
-        assert!(pairs.contains(&("--client-locale", r"C:\client\locale")));
-        assert!(pairs.contains(&("--handoff-key-file", r"C:\realm\handoff.key")));
+        assert!(pairs.contains(&("--resources", here(r"C:\client\Resources"))));
+        assert!(pairs.contains(&("--client-locale", here(r"C:\client\locale"))));
+        assert!(pairs.contains(&("--handoff-key-file", here(r"C:\realm\handoff.key"))));
         assert!(!gateway.contains(&"--dev-tools".to_owned()));
         let login = login_args(&s, client, &plan());
         let pairs: Vec<_> = login
@@ -1057,10 +1062,10 @@ mod tests {
             ("--bind", "127.0.0.1:50002"),
             ("--auth-bind", "127.0.0.1:20043"),
             ("--gateway", "127.0.0.1:50001"),
-            ("--server-id-file", r"C:\realm\server.id"),
+            ("--server-id-file", here(r"C:\realm\server.id")),
             (
                 "--account-store",
-                r"C:\play\server\state\identity.accounts.json",
+                here(r"C:\play\server\state\identity.accounts.json"),
             ),
             ("--seconds", "0"),
         ] {
@@ -1071,7 +1076,7 @@ mod tests {
             [
                 "create",
                 "--store",
-                r"C:\play\server\state\identity.accounts.json",
+                here(r"C:\play\server\state\identity.accounts.json"),
                 "--handle",
                 "local",
                 "--public-key",
@@ -1086,7 +1091,7 @@ mod tests {
     fn hosting_opens_the_realm_on_the_lan_unless_a_whitelist_names_the_players() {
         let dir = std::env::temp_dir().join(format!("osfr-host-{}", std::process::id()));
         let mut s = LocalSettings::packaged(&dir);
-        let client = Path::new(r"C:\client");
+        let client = Path::new(here(r"C:\client"));
         let has = |args: &[String], flag: &str| args.iter().any(|arg| arg == flag);
         for args in [
             gateway_args(&s, client, &plan()),
@@ -1136,10 +1141,10 @@ mod tests {
     fn dev_tools_add_the_harness_flags() {
         let mut s = settings();
         s.dev_tools = true;
-        let args = gateway_args(&s, Path::new(r"C:\client"), &plan());
+        let args = gateway_args(&s, Path::new(here(r"C:\client")), &plan());
         assert!(
             args.windows(2)
-                .any(|w| w == ["--client-logs", r"C:\client\Logs"])
+                .any(|w| w == ["--client-logs", here(r"C:\client\Logs")])
         );
     }
 

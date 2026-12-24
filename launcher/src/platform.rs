@@ -132,3 +132,20 @@ pub(crate) fn uname() -> Option<(String, String)> {
         Some((system, text(names.nodename.as_ptr())))
     }
 }
+/// Whether `path` starts as this system's programs do. Windows refuses any other file by itself, but
+/// Unix hands one it does not know to the shell, which runs it as a script.
+pub fn is_program(path: &Path) -> bool {
+    if cfg!(windows) {
+        return true;
+    }
+    let mut head = [0; 4];
+    let read = std::fs::File::open(path).and_then(|mut file| std::io::Read::read_exact(&mut file, &mut head));
+    read.is_ok()
+        && if cfg!(target_os = "macos") {
+            // Mach-O for one processor, or for several
+            matches!(head, [0xcf, 0xfa, 0xed, 0xfe] | [0xca, 0xfe, 0xba, 0xbe])
+        } else {
+            head == *b"\x7fELF"
+        }
+}
+

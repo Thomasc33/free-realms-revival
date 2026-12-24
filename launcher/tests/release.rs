@@ -407,6 +407,11 @@ fn unsafe_manifests_are_refused_before_any_download_or_write() {
     }
 }
 
+/// Where the site has v1's server manifest for this kind of computer.
+fn server_manifest() -> String {
+    format!("/download/v1/{}", release::manifest_name("server", platform::NAME))
+}
+
 #[test]
 fn bad_assets_tags_and_oversized_files_are_refused() {
     let (folder, site) = (Folder::new(), Site::new());
@@ -426,7 +431,7 @@ fn bad_assets_tags_and_oversized_files_are_refused() {
     }
     // A manifest for another tag than the release being installed is refused too.
     site.publish("v1", &V1, None);
-    let other = site.routes.lock().unwrap()["/download/v1/server-manifest.json"].clone();
+    let other = site.routes.lock().unwrap()[&server_manifest()].clone();
     let text = String::from_utf8(other.2)
         .unwrap()
         .replace(r#""tag":"v1""#, r#""tag":"v0""#);
@@ -438,14 +443,14 @@ fn bad_assets_tags_and_oversized_files_are_refused() {
 #[test]
 fn a_manifest_without_a_valid_release_signature_installs_nothing() {
     let (folder, site) = (Folder::new(), Site::new());
-    let sig = "/download/v1/server-manifest.json.sig";
+    let sig = &format!("{}.sig", server_manifest());
     let attempts: [(&str, Box<dyn Fn(&Site)>); 4] = [
         ("missing", Box::new(|s| s.route(sig, 404, None, Vec::new()))),
         ("short", Box::new(|s| s.route(sig, 200, None, vec![0; 63]))),
         (
             "other key",
             Box::new(|s| {
-                let bytes = s.routes.lock().unwrap()["/download/v1/server-manifest.json"]
+                let bytes = s.routes.lock().unwrap()[&server_manifest()]
                     .2
                     .clone();
                 let forged = SigningKey::from_bytes(&[8; 32]).sign(&bytes).to_bytes();
@@ -455,11 +460,11 @@ fn a_manifest_without_a_valid_release_signature_installs_nothing() {
         (
             "edited after signing",
             Box::new(|s| {
-                let mut bytes = s.routes.lock().unwrap()["/download/v1/server-manifest.json"]
+                let mut bytes = s.routes.lock().unwrap()[&server_manifest()]
                     .2
                     .clone();
                 bytes.push(b' ');
-                s.route("/download/v1/server-manifest.json", 200, None, bytes);
+                s.route(&server_manifest(), 200, None, bytes);
             }),
         ),
     ];
