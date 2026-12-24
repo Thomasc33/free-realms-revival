@@ -389,6 +389,8 @@ fn gateway_arguments(world: &World, config: &Config, mods: &[PathBuf]) -> Vec<St
         path(world.key("handoff.key")),
         "--security-log".into(),
         path(world.logs().join("security.jsonl")),
+        "--player-reports".into(),
+        path(world.reports()),
         "--max-sessions".into(),
         config.max_players.to_string(),
         "--seconds".into(),

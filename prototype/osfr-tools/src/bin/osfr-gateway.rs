@@ -23,7 +23,7 @@ use osfr_tools::security_log::{EventKind, SecurityEvent, SecurityLog};
 use osfr_tools::session::CRC_SEED;
 use osfr_tools::session::{SessionRequest, clock_reflect, decode_controls};
 use osfr_tools::social_chat::{
-    self, AccountChatPermissions, ChatChannel, ChatHistory, ChatLine, ChatSession, NameData,
+    self, AccountChatPermissions, ChatChannel, ChatSession, NameData,
     QuickChatCatalog, QuickChatRequest, SpamGate,
 };
 use osfr_tools::social_lists::{
@@ -107,6 +107,8 @@ mod tick_stats;
 mod room_routing;
 #[path = "osfr_gateway/world_event_routing.rs"]
 mod world_event_routing;
+#[path = "osfr_gateway/report_routing.rs"]
+mod report_routing;
 #[path = "osfr_gateway/mail_routing.rs"]
 mod mail_routing;
 #[path = "osfr_gateway/party_routing.rs"]
@@ -523,7 +525,7 @@ struct SharedWorld {
     /// Lockstep: `joined` ⇔ player registry row ⇔ chat member; `join_player`/`leave_player` keep all three.
     joined: BTreeSet<SessionId>,
     chat_sessions: BTreeMap<SessionId, ChatMember>,
-    chat_history: ChatHistory,
+    reports: report_routing::Reports,
     /// W173: each joined character's channel switches and bubble colour (26/32, 26/33, 26/18).
     chat_settings: social_chat::ChatSettingsBook,
     guilds: t006_guilds::GuildWorld,
@@ -635,7 +637,7 @@ impl SharedWorld {
             active_sessions: BTreeMap::new(),
             joined: BTreeSet::new(),
             chat_sessions: BTreeMap::new(),
-            chat_history: ChatHistory::default(),
+            reports: None,
             chat_settings: social_chat::ChatSettingsBook::default(),
             guilds: Default::default(),
             client_areas: Default::default(),
@@ -2307,6 +2309,9 @@ impl Session {
         if let Some(deliveries) = gm_panel_routing::route(self, inner, world, now_ms) {
             return deliveries;
         }
+        if let Some(deliveries) = report_routing::route(self, inner, world) {
+            return deliveries;
+        }
         if let Some(refusal) = moderation::muted_chat(self, inner) {
             return refusal;
         }
@@ -2381,14 +2386,12 @@ impl Session {
         let Ok(mut packet) = social_chat::server_chat_message(&request, &sender, target) else {
             return Vec::new();
         };
-        // Everyone gets it starred; the history below keeps what was written, for reports.
+        report_routing::heard(world, &sender, request.channel, &request.message, &recipients);
+        // Everyone gets it starred; a report keeps what was written.
         packet.message = osfr_tools::name_filter::star(&packet.message);
         let Ok(bytes) = social_chat::encode_packet_chat(&packet) else {
             return Vec::new();
         };
-        world
-            .chat_history
-            .record(&sender, ChatLine::new([0; 2], request.message));
         recipients
             .into_iter()
             .map(|id| Delivery {
@@ -3594,6 +3597,7 @@ impl Server {
             boombox_routing::tick(&mut self.world, &mut self.sessions, now_ms);
             cake_routing::tick(&mut self.world, &mut self.sessions, now_ms);
             mail_routing::tick(&mut self.sessions, &self.options);
+            report_routing::tick(&self.world);
         }
         let keys = self.sessions.keys().copied().collect::<Vec<_>>();
         for key in keys {
@@ -4430,6 +4434,9 @@ pub fn run(
     let leases = control.as_mut().and_then(|control| control.leases.take());
     let card_game = control.as_ref().is_none_or(|control| control.card_game);
     let mut server = Server::with_leases(launch.options, launch.max_sessions, leases, card_game)?;
+    if let Some(file) = &launch.player_reports {
+        server.world.reports = report_routing::open(file);
+    }
     if launch.portrait_uploads {
         server.enable_portraits()?;
     }

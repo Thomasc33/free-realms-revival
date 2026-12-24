@@ -258,6 +258,14 @@ fn a_host_sets_up_runs_uses_and_stops_a_server() {
     assert!(!host.bot(1, &["quit"]).output().unwrap().status.success());
     let guid = host.create_character();
     assert!(host.refused(&["admin", "add", "nobody-here"]).contains("has joined yet"));
+    // Planted: a real one needs two players.
+    assert!(host.ok(&["reports"]).contains("Nobody has reported anything"));
+    let report = json!({
+        "time": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs(),
+        "from": {"character": 7, "name": "Pip Test"}, "about": {"character": 8, "name": "Mean Test"},
+        "kind": "bullying", "words": "They follow me", "lines": [{"time": 0, "channel": "tell", "text": "go \u{1b}[31maway"}],
+    });
+    fs::write(host.data.join("reports/player-reports.jsonl"), format!("{report}\n")).unwrap();
     let mut bot = Run(host.bot(guid, &["wait 600000"]).stdout(Stdio::null()).stderr(Stdio::inherit()).spawn().unwrap());
     host.until("the bot to be listed", || {
         assert!(bot.0.try_wait().unwrap().is_none(), "the bot ended");
@@ -304,6 +312,11 @@ fn a_host_sets_up_runs_uses_and_stops_a_server() {
     // The start came once, before the cheat, and an admin's cheat marks only the character.
     let save: Value = serde_json::from_slice(&fs::read(host.data.join(format!("state/characters/{guid}.json"))).unwrap()).unwrap();
     assert_eq!((&save["gameplay"]["inventory"]["coins"], &save["gameplay"]["cheats_used"]), (&json!(1250), &json!(true)));
+    // Reports outlive a restart of the server, and no backup holds them.
+    let told = host.ok(&["reports"]);
+    assert!(told.contains("Mean Test (number 8), reported by Pip Test (number 7)") && told.contains("Reason: bullying"), "{told}");
+    assert!(told.contains("[tell] go [31maway") && told.contains("They follow me"), "{told}");
+    assert!(!backup.join("reports").exists());
     let mark = host.data.join("state/cheats-used.json");
     assert!(!mark.exists());
 

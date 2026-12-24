@@ -52,6 +52,7 @@ While it runs (from a second window):
   cheat \"coins 1000\"    run a realm command as your admin character
 
 Any time:
+  reports [--all]       what players told you about others, the newest first
   mods                  your mods; also: mods new ID, mods on ID, mods off ID
   mods pack ID          zip a mod's pictures for players, then: mods link ID https://...
   admin add NAME        give someone every power; also: admin remove NAME, admin list
@@ -221,7 +222,7 @@ fn command(arguments: &[String]) -> Result<u8, String> {
         "invite" | "backup" => (&[], 0, 1),
         "export-game" => (&[("--game", true)], 0, 1),
         "restore" => (&[("--yes", false)], 1, 1),
-        "players" => (&[("--all", false)], 0, 0),
+        "players" | "reports" => (&[("--all", false)], 0, 0),
         "say" => (&[], 1, usize::MAX),
         "kick" => (&[("--reason", true)], 1, usize::MAX),
         "ban" | "mute" => (TIMED, 1, usize::MAX),
@@ -260,6 +261,7 @@ fn command(arguments: &[String]) -> Result<u8, String> {
         "stop" => admin::stop(&world),
         "invite" => admin::invite(&world, &args),
         "players" => admin::players(&world, &args),
+        "reports" => admin::reports(&world, &args),
         "say" => admin::announce(&world, &args),
         "cheat" => admin::cheat(&world, &args),
         "admin" => admin::admins(&world, &args),

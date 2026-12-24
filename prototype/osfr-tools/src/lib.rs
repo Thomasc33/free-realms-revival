@@ -146,6 +146,7 @@ pub mod pets;
 pub mod placed_cakes;
  pub mod placement;
 pub mod player_radial;
+pub mod player_reports;
 pub mod players;
 pub mod portrait_upload;
 pub mod power_ups;

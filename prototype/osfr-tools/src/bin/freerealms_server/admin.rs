@@ -8,7 +8,7 @@ use super::system::{clean, write_private};
 use osfr_tools::account_store::{AccountRole, AccountStore};
 use osfr_tools::admin::{Staff, audit};
 use osfr_tools::login_auth::login_handle_hash;
-use osfr_tools::server_rules;
+use osfr_tools::{player_reports, server_rules};
 use serde_json::{Value, json};
 use std::fs;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -168,6 +168,34 @@ pub fn players(world: &World, args: &Arguments) -> Result<u8, String> {
             row["session_s"].as_u64().unwrap_or(0) / 60,
             word(&row["zone_name"]),
         );
+    }
+    Ok(0)
+}
+
+/// Read from the file, so it works while the server is stopped too.
+pub fn reports(world: &World, args: &Arguments) -> Result<u8, String> {
+    let file = world.reports();
+    let found = player_reports::read(&file, now()).map_err(|error| format!("Cannot read {}: {error}", file.display()))?;
+    let shown = if args.has("--all") { found.len() } else { found.len().min(10) };
+    for report in &found[..shown] {
+        let (from, about) = (&report.from, &report.about);
+        println!("{} UTC  {} (number {}), reported by {} (number {})", stamp(report.time), clean(&about.name), about.character, clean(&from.name), from.character);
+        println!("  Reason: {}", report.kind.words());
+        if !report.words.is_empty() {
+            println!("  In their words: {}", clean(&report.words));
+        }
+        if report.lines.is_empty() {
+            println!("  {} wrote nothing to them in the hour before.", clean(&about.name));
+        }
+        for line in &report.lines {
+            println!("  {} [{}] {}", stamp(line.time), clean(&line.channel), clean(&line.text));
+        }
+        println!();
+    }
+    match found.len() {
+        0 => println!("Nobody has reported anything."),
+        all if all > shown => println!("{shown} of {all} reports. All of them: freerealms-server reports --all"),
+        all => println!("{all} in all. They are deleted after {} days.", player_reports::LIMITS.keep_days),
     }
     Ok(0)
 }
