@@ -178,6 +178,7 @@ fn dead_state(board: Vec<u16>, tile_queue: Vec<u16>) -> Type8State {
             idle: vec![true; board.len()],
             order: Vec::new(),
             rest: Vec::new(),
+            past: Default::default(),
             board,
             tile_queue,
             random_queue: Vec::new(),

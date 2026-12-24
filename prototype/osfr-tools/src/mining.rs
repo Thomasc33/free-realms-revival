@@ -95,6 +95,9 @@ pub(crate) const NO_REST: u32 = u32::MAX;
 /// (R) The movie takes no input while it lays a board out, 0.13 s a row (`Grid.buildMap`), so
 /// input that comes sooner after a resent board was made on the board before it.
 pub(crate) const BOARD_LAID_MS: u32 = 1_500;
+/// (R) A move with the text of the last one is that packet again if it comes this soon. A second
+/// tile takes longer to drop out of the same cell (`GameData.nTIME_TO_GET_OFF_GRID`).
+pub(crate) const SAME_PACKET_MS: u32 = 100;
 pub const TILE_EMPTY: u16 = 0;
 pub const TILE_DROPZONE: u16 = 100;
 pub const TILE_WILDCARD: u16 = 200;
@@ -244,6 +247,8 @@ pub struct Type8Run {
     /// rested; without meaning while the cell is idle.
     #[serde(default)]
     pub rest: Vec<u32>,
+    #[serde(skip)]
+    pub past: PastBoards,
     pub tile_queue: Vec<u16>,
     pub random_queue: Vec<u16>,
     pub rng: u32,
@@ -558,9 +563,9 @@ pub struct Type8Engine {
     wearer: i32,
     /// Actual play time across levels, excluding pauses and movie setup, not timer bonuses.
     played_ms: u32,
-    /// The last move this board took, as sent.
-    last_move: Vec<u8>,
-    /// The run's `wall_ms` when the movie was last sent the board again.
+    /// The last move this board took, as sent, and the run's `wall_ms` then.
+    last_move: (Vec<u8>, u32),
+    /// The run's `wall_ms` when the movie was last sent a whole board in mid-level.
     resent_at: Option<u32>,
     /// Unsettled quest progress, session-local like the board itself on reconnect.
     pub(crate) banked_bowls: u32,
@@ -637,7 +642,7 @@ impl Type8Engine {
             rewards,
             wearer: 0,
             played_ms: 0,
-            last_move: Vec::new(),
+            last_move: Default::default(),
             resent_at: None,
             banked_bowls: 0,
             unlocked: 0,
@@ -869,6 +874,7 @@ impl Type8Engine {
                 || a.idle.len() != a.board.len()
                 || (!a.order.is_empty() && a.order.len() != a.board.len())
                 || a.order.iter().any(|n| *n > MAX_TILE_ORDER)
+                || (!a.rest.is_empty() && a.rest.len() != a.board.len())
                 || a.tile_queue.len() > QUEUE_TARGET * 2
                 || a.random_queue.len() > QUEUE_TARGET * 2
                 || a.rng == 0
@@ -909,6 +915,7 @@ impl Type8Engine {
             idle: Vec::new(),
             order: Vec::new(),
             rest: Vec::new(),
+            past: Default::default(),
             tile_queue: Vec::new(),
             random_queue: Vec::new(),
             rng: rng.max(1),
@@ -926,7 +933,7 @@ impl Type8Engine {
         self.state.active = Some(run);
         self.unlocked = 0;
         self.played_ms = 0;
-        self.last_move.clear();
+        self.last_move = Default::default();
         self.resent_at = None;
         self.banked_bowls = 0;
         Ok(Type8Outcome {
@@ -1246,6 +1253,7 @@ impl Type8Engine {
                             self.game_id,
                             self.content.spawns(),
                         )?;
+                        run.past.clear();
                         settle_after_collect(run, &self.content, &mut out, self.game_id)?;
                     }
                 }
@@ -1432,15 +1440,20 @@ impl Type8Engine {
         let now = self.state.active.as_ref().map_or(0, |run| run.wall_ms.saturating_add(elapsed_ms));
         let stale = self.resent_at.is_some_and(|at| now.checked_sub(at).is_some_and(|ms| ms < BOARD_LAID_MS));
         if !stale {
+            let reshuffles = |engine: &Self| engine.state.active.as_ref().map_or(0, |run| run.reshuffles);
+            let before = reshuffles(self);
             let refused = match self.handle_elapsed(inner, elapsed_ms) {
                 Ok(out) => {
-                    self.last_move = inner.to_vec();
+                    self.last_move = (inner.to_vec(), now);
+                    if reshuffles(self) != before {
+                        self.resent_at = Some(now);
+                    }
                     return Ok(out);
                 }
                 Err(refused) => refused,
             };
-            // The same move twice over: the movie made it once and the board has it.
-            if self.last_move == inner {
+            // The same packet twice over: the movie made the move once and the board has it.
+            if self.last_move.0 == inner && now.saturating_sub(self.last_move.1) < SAME_PACKET_MS {
                 return Err(refused);
             }
         }
@@ -2039,6 +2052,7 @@ fn send_board(
 ) -> io::Result<()> {
     run.idle = vec![true; run.board.len()];
     run.rest = vec![NO_REST; run.board.len()];
+    run.past.clear();
     // `buildMap` appends row by row, which is the board order.
     run.order = (0..run.board.len() as u32).collect();
     message(
@@ -2159,6 +2173,7 @@ fn append_tile(run: &mut Type8Run, cell: usize) {
     let last = run.order.iter().max().copied().unwrap_or(0);
     run.order[cell] = last + 1;
     run.rest[cell] = NO_REST;
+    run.past.new_tile(cell);
 }
 
 /// `ServerGrid.doWildTiles`: the tile leaves the list and a wildcard, not idle
@@ -2177,6 +2192,7 @@ fn gravity(
     spawns: Spawns<'_>,
 ) -> io::Result<()> {
     ensure_order(run);
+    run.past.keep(run.board.len());
     // AS2 scans columns right-to-left and holes bottom-to-top; the earliest
     // queued replacement ends lowest among the new top rows of that column.
     // Each column runs from its own first tile, which is where `Grid.checkFalls`
@@ -2198,6 +2214,7 @@ fn gravity(
                 run.board[i] = TILE_EMPTY;
                 run.rest[target * spec.width + x] = if run.idle[i] { i as u32 } else { run.rest[i] };
                 run.idle[target * spec.width + x] = false;
+                run.past.fall(i, target * spec.width + x);
                 run.order.swap(target * spec.width + x, i);
             }
         }
@@ -2421,23 +2438,76 @@ fn reward_transaction(
     }))
 }
 
-/// The cell where the tile the movie names by `at` stands now, on a board `width` wide. A
-/// tile already in the player's chain can fall before the finger lets go, and the movie sends
-/// the chain with the cell it fell from.
-pub(crate) fn standing(
+/// Where each tile stood on the boards since the last chain or power-up, by the cell it is in now.
+/// The movie joins two tiles only while they are neighbours, and a held tile can fall and land
+/// before the finger lets go. Not saved: after a restart such a chain is refused and answered.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PastBoards(Vec<Vec<u32>>);
+
+impl PastBoards {
+    /// (R) More falls than one held chain sees.
+    const MOST: usize = 16;
+
+    /// The tiles of this board are about to fall.
+    pub(crate) fn keep(&mut self, cells: usize) {
+        if self.0.len() == Self::MOST {
+            self.0.remove(0);
+        }
+        self.0.push((0..cells as u32).collect());
+    }
+
+    pub(crate) fn fall(&mut self, from: usize, to: usize) {
+        self.0.iter_mut().for_each(|board| board[to] = board[from]);
+    }
+
+    pub(crate) fn new_tile(&mut self, cell: usize) {
+        self.0.iter_mut().for_each(|board| board[cell] = NO_REST);
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.0.clear();
+    }
+
+    /// Whether the tiles in these cells are neighbours, or were on one of the boards before.
+    pub(crate) fn beside(&self, a: (usize, usize), b: (usize, usize), width: usize) -> bool {
+        let near = |a: usize, b: usize| (a % width).abs_diff(b % width) + (a / width).abs_diff(b / width) == 1;
+        let (a, b) = (a.1 * width + a.0, b.1 * width + b.0);
+        near(a, b)
+            || self.0.iter().any(|board| {
+                let (a, b) = (board[a], board[b]);
+                a != NO_REST && b != NO_REST && near(a as usize, b as usize)
+            })
+    }
+}
+
+/// The tiles a chain can mean by these names, as the cells they stand in now, on a board `width`
+/// wide; empty if a name has no tile. A tile already in the player's chain can fall before the
+/// finger lets go, and the movie sends it with the cell it fell from. A held tile let go in
+/// mid-fall keeps that name for good, so the next tile to rest there has the same one: then the
+/// resting tile comes first and the other is in a later reading.
+pub(crate) fn readings(
     idle: &[bool],
     rest: &[u32],
     width: usize,
-    at: (usize, usize),
-) -> Option<(usize, usize)> {
-    let named = at.1 * width + at.0;
-    if idle[named] {
-        return Some(at);
+    names: &[(usize, usize)],
+) -> Vec<Vec<(usize, usize)>> {
+    /// (R) Four doubled names in one chain; each doubles the work.
+    const MOST: usize = 16;
+    let mut all = vec![Vec::with_capacity(names.len())];
+    for &at in names {
+        let named = at.1 * width + at.0;
+        let fallen = (named + width..idle.len())
+            .step_by(width)
+            .find(|&cell| !idle[cell] && rest.get(cell) == Some(&(named as u32)))
+            .map(|cell| (at.0, cell / width));
+        let (first, other) = if idle[named] { (Some(at), fallen) } else { (fallen, None) };
+        let Some(first) = first else { return Vec::new() };
+        let mut others = other.filter(|_| all.len() < MOST).map_or_else(Vec::new, |_| all.clone());
+        all.iter_mut().for_each(|cells| cells.push(first));
+        others.iter_mut().for_each(|cells| cells.extend(other));
+        all.append(&mut others);
     }
-    (named + width..idle.len())
-        .step_by(width)
-        .find(|&cell| !idle[cell] && rest.get(cell) == Some(&(named as u32)))
-        .map(|cell| (at.0, cell / width))
+    all
 }
 
 /// The cells of the chain's tiles on this board, and the value they match as.
@@ -2449,29 +2519,32 @@ fn validate_chain(
     if points.len() < 3 {
         return Err(invalid("mining chain needs at least 3 tiles"));
     }
+    if points.iter().any(|&(x, y)| !in_board(x, y, spec)) {
+        return Err(invalid("mining chain outside board or repeated tile"));
+    }
+    let mut refused = None;
+    for cells in readings(&run.idle, &run.rest, spec.width, points) {
+        match chain_value(run, &cells, spec) {
+            Ok(value) => return Ok((cells, value)),
+            Err(why) => refused = refused.or(Some(why)),
+        }
+    }
+    Err(refused.unwrap_or_else(|| invalid("mining chain tile is not idle")))
+}
+
+/// The value these tiles match as, if they are a chain.
+fn chain_value(run: &Type8Run, cells: &[(usize, usize)], spec: &Type8BoardSpec) -> io::Result<Option<u16>> {
     let mut seen = HashSet::new();
     let mut value: Option<u16> = None;
-    let mut previous: Option<((usize, usize), (usize, usize))> = None;
-    let mut cells = Vec::with_capacity(points.len());
-    let beside = |a: (usize, usize), b: (usize, usize)| a.0.abs_diff(b.0) + a.1.abs_diff(b.1) == 1;
-    for &named in points {
-        if !in_board(named.0, named.1, spec) {
-            return Err(invalid("mining chain outside board or repeated tile"));
-        }
-        let cell = standing(&run.idle, &run.rest, spec.width, named);
-        // The movie joins two tiles where they stand at that moment, before or after a fall.
-        if let Some((last_named, last_cell)) = previous
-            && !beside(last_named, named)
-            && !cell.is_some_and(|cell| beside(last_cell, cell))
-        {
+    let mut previous = None;
+    for &cell in cells {
+        if previous.is_some_and(|last| !run.past.beside(last, cell, spec.width)) {
             return Err(invalid("mining chain is not orthogonal"));
         }
-        let cell = cell.ok_or_else(|| invalid("mining chain tile is not idle"))?;
         if !seen.insert(cell) {
             return Err(invalid("mining chain outside board or repeated tile"));
         }
-        previous = Some((named, cell));
-        cells.push(cell);
+        previous = Some(cell);
         let v = unlocked_value(run.board[board_index(spec, cell)]);
         if v == TILE_WILDCARD {
             continue;
@@ -2486,7 +2559,7 @@ fn validate_chain(
     }
     // The chain's matching value (wildcards adopt it in `doMatch3`); `None` for a
     // chain made only of wildcards.
-    Ok((cells, value))
+    Ok(value)
 }
 
 /// Applies one clickable-powerup action. The four effects mirror the originals
@@ -2533,6 +2606,8 @@ fn apply_powerup_action(
         _ => return Err(invalid("unsupported mining action")),
     }
     gravity(run, spec, out, game_id, spawns)?;
+    // Pressing one lets go of every held tile (`Grid.PowerupPressed`).
+    run.past.clear();
     if !has_move(run, spec) {
         initialize_board(run, spec, out, game_id, true, spawns)?;
     }
@@ -3221,6 +3296,7 @@ mod shape_tests {
             idle: vec![true; spec.shape.len()],
             order: Vec::new(),
             rest: Vec::new(),
+            past: Default::default(),
             tile_queue: (0..200).map(|i| 401 + i % 4).collect(),
             random_queue: Vec::new(),
             rng: 1,
@@ -3333,11 +3409,9 @@ mod shape_tests {
         assert!(engine.handle(&[39, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]).is_ok(), "no run, no panic");
     }
 
-    /// A chain whose tiles fell in the player's hand is taken by the tiles it means. Any other
-    /// refused move brings the board back to the movie, and pays nothing.
-    #[test]
-    fn a_held_chain_may_fall_and_a_refused_move_resends_the_board() {
-        let directory = std::env::temp_dir().join(format!("type8-held-{}", std::process::id()));
+    /// A round with an ore about to drop out of column 5, and the row it drops from.
+    fn held_board(name: &str) -> (Type8Engine, usize, usize) {
+        let directory = std::env::temp_dir().join(format!("type8-{name}-{}", std::process::id()));
         fs::create_dir_all(&directory).unwrap();
         let path = write_content(&directory, 18).unwrap();
         let file = path.file_name().unwrap().to_str().unwrap().to_owned();
@@ -3352,33 +3426,60 @@ mod shape_tests {
         let ore = spec.goals.iter().find(|goal| spec.collectable.contains(&goal.value)).unwrap().value;
         let (x, foot) = (5, column_span(&spec, 5).unwrap().1);
         run.board[board_index(&spec, (x, foot))] = ore;
-        for at in [(x, foot - 1), (x, foot - 2), (x - 1, foot - 2)] {
-            run.board[board_index(&spec, at)] = 403;
-        }
         engine.state.active = Some(run);
-        let send = |engine: &mut Type8Engine, text: &str, ms: u32| {
-            engine.handle_or_resend(&payload_packet(FIRST_MINING_INSTANCE, text).unwrap(), ms)
-        };
+        (engine, x, foot)
+    }
+
+    fn send(engine: &mut Type8Engine, text: &str, ms: u32) -> io::Result<Type8Outcome> {
+        engine.handle_or_resend(&payload_packet(FIRST_MINING_INSTANCE, text).unwrap(), ms)
+    }
+
+    fn paint(engine: &mut Type8Engine, value: u16, cells: &[(usize, usize)]) {
+        let width = engine.content.spec.width;
+        let run = engine.state.active.as_mut().unwrap();
+        cells.iter().for_each(|&(x, y)| run.board[y * width + x] = value);
+    }
+
+    /// A chain whose tiles fell in the player's hand is taken by the tiles it means. Any other
+    /// refused move brings the board back to the movie, and pays nothing.
+    #[test]
+    fn a_held_chain_may_fall_and_a_refused_move_resends_the_board() {
+        let (mut engine, x, foot) = held_board("held");
+        paint(&mut engine, 403, &[(x, foot - 1), (x, foot - 2), (x - 1, foot - 2)]);
         let run = |engine: &Type8Engine| engine.state.active.clone().unwrap();
 
         // The ore drops out under the two held tiles; the movie still names their old cells.
         send(&mut engine, &format!("OnLevelEventMsg\t50\t{x}\t{foot}"), 0).unwrap();
+        let mut landed = engine.clone();
         let held = format!("OnChainMsg\t{x},{},{x},{},{},{},", foot - 1, foot - 2, x - 1, foot - 2);
         send(&mut engine, &held, 0).unwrap();
         let taken = run(&engine);
         assert_eq!((taken.chains, taken.reshuffles), (1, 0));
         assert!(!taken.board.contains(&403), "the three tiles it named, wherever they stand");
 
-        // The same packet twice is no parted board.
-        assert!(send(&mut engine, &held, 0).is_err());
+        // Or they land before the finger lets go, and only their neighbour keeps its name.
+        send(&mut landed, &format!("OnIdleMsg\t{x},{foot},{x},{},", foot - 1), 0).unwrap();
+        let names = format!("OnChainMsg\t{x},{foot},{x},{},{},{},", foot - 1, x - 1, foot - 2);
+        let mut apart = landed.clone();
+        send(&mut landed, &names, 0).unwrap();
+        assert!(!run(&landed).board.contains(&403), "joined before the fall, let go after it");
+        // The same three names for tiles that were neighbours on no board.
+        apart.state.active.as_mut().unwrap().past.clear();
+        send(&mut apart, &names, 0).unwrap();
+        assert_eq!(run(&apart).chains, 0);
+
+        // The same packet twice is no parted board, but the same move again later is one.
+        assert!(send(&mut engine, &held, SAME_PACKET_MS - 1).is_err());
         assert_eq!(run(&engine), taken);
+        assert!(!send(&mut engine, &held, SAME_PACKET_MS).unwrap().replies.is_empty());
+        let taken = run(&engine);
 
         // A move this board does not have: the same board goes out again, and only time passes.
         let wrong = format!("OnChainMsg\t1,{foot},2,{foot},4,{foot},");
         let out = send(&mut engine, &wrong, 2_000).unwrap();
         let text = String::from_utf8_lossy(&out.replies.concat()).into_owned();
         assert!(text.contains("OnLevelEventMsg\t11\t1") && text.contains(&csv(&taken.board)));
-        let after = run(&engine);
+        let mut after = run(&engine);
         assert_eq!((&after.board, &after.tile_queue), (&taken.board, &taken.tile_queue));
         assert_eq!((after.score, &after.collected, after.chains), (taken.score, &taken.collected, 1));
         assert_eq!(after.remaining_ms, taken.remaining_ms - 2_000);
@@ -3387,6 +3488,53 @@ mod shape_tests {
         // Moves made before it arrived are dropped; a later one that is still wrong is answered.
         assert!(send(&mut engine, &wrong, BOARD_LAID_MS - 1).unwrap().replies.is_empty());
         assert!(!send(&mut engine, &wrong, 1).unwrap().replies.is_empty());
+
+        after.rest.pop();
+        engine.state.active = Some(after);
+        assert!(Type8Engine::validate_state(&engine.state).is_err(), "a list of another board");
+    }
+
+    /// A held tile let go in mid-fall keeps the name of the cell it left, where the next one rests.
+    #[test]
+    fn a_name_two_tiles_share_means_the_one_that_makes_the_chain() {
+        let (mut engine, x, foot) = held_board("shared");
+        paint(&mut engine, 403, &[(x, foot - 1), (x - 1, foot), (x - 2, foot)]);
+        send(&mut engine, &format!("OnLevelEventMsg\t50\t{x}\t{foot}"), 0).unwrap();
+        send(&mut engine, &format!("OnIdleMsg\t{x},{},", foot - 1), 0).unwrap();
+        let mut thrice = engine.clone();
+        send(&mut engine, &format!("OnChainMsg\t{},{foot},{},{foot},{x},{},", x - 2, x - 1, foot - 1), 0).unwrap();
+        let run = engine.state.active.unwrap();
+        assert_eq!(run.chains, 1);
+        assert!(!run.board.contains(&403), "the falling tile, not the resting one");
+
+        // Two tiles have the name, so a chain cannot have it three times.
+        let width = thrice.content.spec.width;
+        paint(&mut thrice, 401, &[(x, foot)]);
+        assert_eq!(thrice.state.active.as_ref().unwrap().board[(foot - 1) * width + x], 401);
+        let name = format!("{x},{},", foot - 1);
+        send(&mut thrice, &format!("OnChainMsg\t{}", name.repeat(3)), 0).unwrap();
+        assert_eq!(thrice.state.active.unwrap().chains, 0);
+    }
+
+    /// The drops of the board before a reshuffle arrive after it, and bring no second board.
+    #[test]
+    fn late_moves_after_a_reshuffle_are_dropped() {
+        let (mut engine, x, foot) = held_board("late");
+        let spec = engine.content.spec.clone();
+        for (i, code) in spec.shape.iter().enumerate() {
+            let at = (i % spec.width, i / spec.width);
+            if holds_tile(*code) && at != (x, foot) {
+                paint(&mut engine, 401 + ((at.0 + 2 * at.1) % 5) as u16, &[at]);
+            }
+        }
+        let drop = format!("OnLevelEventMsg\t50\t{x}\t{foot}");
+        let out = send(&mut engine, &drop, 0).unwrap();
+        assert!(String::from_utf8_lossy(&out.replies.concat()).contains("OnLevelEventMsg\t11\t1"));
+        let laid = engine.state.active.clone().unwrap();
+        assert_eq!(laid.reshuffles, 1, "no move was left");
+        assert!(send(&mut engine, &drop, BOARD_LAID_MS - 1).unwrap().replies.is_empty());
+        let after = engine.state.active.unwrap();
+        assert_eq!((after.board, after.collected), (laid.board, laid.collected));
     }
 
     /// A board size change must not stop a character with a run in progress from loading.

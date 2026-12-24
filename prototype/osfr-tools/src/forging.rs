@@ -5,7 +5,7 @@
 //! opening before committing state or sending replies.
 //! On reconnect call `cancel`: a fresh movie cannot resume an old tile queue.
 use crate::activity_portal::OfferText;
-use crate::mining::{BOARD_LAID_MS, NO_REST, standing};
+use crate::mining::{BOARD_LAID_MS, NO_REST, PastBoards, SAME_PACKET_MS, readings};
 use crate::recipes::{CraftingJob, RecipeCatalog, RecipeFile};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -124,6 +124,8 @@ pub struct ForgingRun {
     /// For a tile still falling, the cell it last rested in (`mining::Type8Run::rest`).
     #[serde(default)]
     pub rest: Vec<u32>,
+    #[serde(skip)]
+    pub past: PastBoards,
     pub tile_queue: Vec<u16>,
     pub rng: u32,
     pub collected: u32,
@@ -151,9 +153,9 @@ pub struct Forging {
     offers: Arc<BTreeMap<i32, OfferText>>,
     recipes: Arc<HashMap<String, Recipe>>,
     state: ForgingState,
-    /// The last move this board took, as sent.
-    last_move: Vec<u8>,
-    /// The run's `wall_ms` when the movie was last sent the board again.
+    /// The last move this board took, as sent, and the run's `wall_ms` then.
+    last_move: (Vec<u8>, u32),
+    /// The run's `wall_ms` when the movie was last sent a whole board in mid-level.
     resent_at: Option<u32>,
     results_presented: bool,
     /// `minigame_rewards.json` from the content directory; empty without it (C4, C9).
@@ -195,7 +197,7 @@ impl Forging {
             offers: Arc::new(offers),
             recipes: Arc::new(recipes),
             state: ForgingState::default(),
-            last_move: Vec::new(),
+            last_move: Default::default(),
             resent_at: None,
             results_presented: false,
             rewards: Arc::new(crate::minigame::MinigameRewards::load(directory)?),
@@ -256,6 +258,7 @@ impl Forging {
                 || a.instance_id >= s.next_instance_id
                 || a.board.len() > CELLS
                 || a.idle.len() != a.board.len()
+                || (!a.rest.is_empty() && a.rest.len() != a.board.len())
                 || a.tile_queue.len() > 70
                 || a.rng == 0
                 || a.collected > 100
@@ -326,6 +329,7 @@ impl Forging {
             board: Vec::new(),
             idle: Vec::new(),
             rest: Vec::new(),
+            past: Default::default(),
             tile_queue: Vec::new(),
             rng: rng.max(1),
             collected: 0,
@@ -341,7 +345,7 @@ impl Forging {
         self.state.next_instance_id = next;
         self.state.active_recipe_key = Some(recipe_key.to_owned());
         self.state.active = Some(a);
-        self.last_move.clear();
+        self.last_move = Default::default();
         self.resent_at = None;
         self.results_presented = false;
         Ok(ForgingOutcome {
@@ -429,16 +433,22 @@ impl Forging {
             // Made on the board before the one just sent.
             return Ok(ForgingOutcome::default());
         }
+        let reshuffles = |game: &Self| game.state.active.as_ref().map_or(0, |a| a.reshuffles);
+        let before = reshuffles(self);
         let refused = match self.handle(inner) {
             Ok(out) => {
-                self.last_move = inner.to_vec();
+                self.last_move = (inner.to_vec(), now);
+                if reshuffles(self) != before {
+                    self.resent_at = Some(now);
+                }
                 return Ok(out);
             }
             Err(refused) => refused,
         };
+        // The same packet twice over: the movie made the move once and the board has it.
+        let twice = self.last_move.0 == inner && now.saturating_sub(self.last_move.1) < SAME_PACKET_MS;
         let mut next = self.state.clone();
-        // The same move twice over: the movie made it once and the board has it.
-        let Some(a) = next.active.as_mut().filter(|_| self.last_move != inner) else {
+        let Some(a) = next.active.as_mut().filter(|_| !twice) else {
             return Err(refused);
         };
         let mut out = ForgingOutcome { changed: true, ..Default::default() };
@@ -629,6 +639,7 @@ impl Forging {
                             game_id,
                         )?;
                         gravity(a, &self.content.board, &mut out, game_id)?;
+                        a.past.clear();
                         if !has_move(a, &self.content.board)
                             && !has_bottom_piece(a, &self.content.board)
                         {
@@ -897,6 +908,7 @@ fn send_board(
 ) -> io::Result<()> {
     a.idle = vec![true; CELLS];
     a.rest = vec![NO_REST; CELLS];
+    a.past.clear();
     let code = |i: usize| match (in_board(i % SIDE, i / SIDE, c), a.board[i]) {
         (true, _) => 1,
         (_, 100) => 4,
@@ -985,6 +997,7 @@ fn gravity(
     if a.rest.len() != CELLS {
         a.rest = vec![NO_REST; CELLS];
     }
+    a.past.keep(CELLS);
     for x in (c.left..c.left + c.width).rev() {
         let mut target = c.top + c.height;
         for y in (c.top..c.top + c.height).rev() {
@@ -996,6 +1009,7 @@ fn gravity(
                     a.board[to] = v;
                     a.rest[to] = if a.idle[from] { from as u32 } else { a.rest[from] };
                     a.idle[to] = false;
+                    a.past.fall(from, to);
                 }
             }
         }
@@ -1008,6 +1022,7 @@ fn gravity(
             a.tile_queue.remove(0);
             a.board[target * SIDE + x] = v;
             a.rest[target * SIDE + x] = NO_REST;
+            a.past.new_tile(target * SIDE + x);
             a.idle[target * SIDE + x] = false;
             if a.tile_queue.len() < 50 {
                 let mut add = Vec::new();
@@ -1036,24 +1051,27 @@ fn validate_chain(
     if points.len() < 3 {
         return Err(invalid("forging chain needs at least3 tiles"));
     }
+    if points.iter().any(|&(x, y)| !in_board(x, y, c)) {
+        return Err(invalid("forging chain outside board or repeated tile"));
+    }
+    let mut refused = None;
+    for cells in readings(&a.idle, &a.rest, SIDE, points) {
+        match is_chain(a, &cells) {
+            Ok(()) => return Ok(cells),
+            Err(why) => refused = refused.or(Some(why)),
+        }
+    }
+    Err(refused.unwrap_or_else(|| invalid("forging chain tile unavailable")))
+}
+
+fn is_chain(a: &ForgingRun, cells: &[(usize, usize)]) -> io::Result<()> {
     let mut seen = HashSet::new();
     let mut value = None;
-    let mut previous: Option<((usize, usize), (usize, usize))> = None;
-    let mut cells = Vec::with_capacity(points.len());
-    let beside = |a: (usize, usize), b: (usize, usize)| a.0.abs_diff(b.0) + a.1.abs_diff(b.1) == 1;
-    for &named in points {
-        if !in_board(named.0, named.1, c) {
-            return Err(invalid("forging chain outside board or repeated tile"));
-        }
-        let cell = standing(&a.idle, &a.rest, SIDE, named);
-        // The movie joins two tiles where they stand at that moment, before or after a fall.
-        if let Some((last_named, last_cell)) = previous
-            && !beside(last_named, named)
-            && !cell.is_some_and(|cell| beside(last_cell, cell))
-        {
+    let mut previous = None;
+    for &cell in cells {
+        if previous.is_some_and(|last| !a.past.beside(last, cell, SIDE)) {
             return Err(invalid("forging chain is not orthogonal"));
         }
-        let cell = cell.ok_or_else(|| invalid("forging chain tile unavailable"))?;
         if !seen.insert(cell) {
             return Err(invalid("forging chain outside board or repeated tile"));
         }
@@ -1065,10 +1083,9 @@ fn validate_chain(
             return Err(invalid("forging chain colors differ"));
         }
         value = Some(v);
-        previous = Some((named, cell));
-        cells.push(cell);
+        previous = Some(cell);
     }
-    Ok(cells)
+    Ok(())
 }
 
 fn has_move(a: &ForgingRun, c: &BoardConfig) -> bool {
@@ -1508,6 +1525,7 @@ mod ordinary_quit {
                 phase: ForgingPhase::Won,
                 idle: vec![true; board.len()],
                 rest: Vec::new(),
+                past: Default::default(),
                 board,
                 tile_queue: vec![401; 50],
                 rng: 1,
@@ -1535,6 +1553,7 @@ mod ordinary_quit {
                 board: Vec::new(),
                 idle: Vec::new(),
                 rest: Vec::new(),
+                past: Default::default(),
                 tile_queue: Vec::new(),
                 rng: 1,
                 collected: 0,
@@ -1575,13 +1594,21 @@ mod ordinary_quit {
         let mut old = serde_json::to_value(&saved).unwrap();
         old["active"].as_object_mut().unwrap().remove("rest").unwrap();
         game.state = serde_json::from_value(old).unwrap();
+        saved.active.as_mut().unwrap().rest = vec![0; 3];
+        assert!(Forging::validate_state(&saved).is_err(), "a list of another board");
         let send = |game: &mut Forging, text: &str| {
             game.handle_or_resend(&payload_packet(FIRST_INSTANCE, text).unwrap())
         };
         let run = |game: &Forging| game.state().active.clone().unwrap();
 
-        // The piece drops out under the two held tiles; the movie still names their old cells.
+        // The piece drops out under the two held tiles. Once they have landed the movie names their
+        // new cells, before that the old ones.
         send(&mut game, &format!("OnLevelEventMsg\t50\t{x}\t{foot}")).unwrap();
+        let mut landed = game.clone();
+        send(&mut landed, &format!("OnIdleMsg\t{x},{foot},{x},{},", foot - 1)).unwrap();
+        let held = format!("OnChainMsg\t{x},{foot},{x},{},{},{},", foot - 1, x - 1, foot - 2);
+        send(&mut landed, &held).unwrap();
+        assert!(!run(&landed).board.contains(&403), "joined before the fall, let go after it");
         let held = format!("OnChainMsg\t{x},{},{x},{},{},{},", foot - 1, foot - 2, x - 1, foot - 2);
         send(&mut game, &held).unwrap();
         let taken = run(&game);

@@ -123,6 +123,7 @@ fn state_with(
             idle,
             order: Vec::new(),
             rest: Vec::new(),
+            past: Default::default(),
             tile_queue: vec![TILE_SELECTABLE_START; 64],
             random_queue: Vec::new(),
             rng: 1,
