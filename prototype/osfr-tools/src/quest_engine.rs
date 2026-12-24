@@ -52,7 +52,7 @@ const MAX_EXCLUSIONS: usize = 16;
 /// Local bound on a registered UI event name (R; the native limit is not recovered).
 const MAX_UI_EVENT_BYTES: usize = 64;
 const MAX_SPLIT_CONTENT_BYTES: u64 = 8 * 1024 * 1024;
-const MAX_SPLIT_TOTAL_BYTES: u64 = 32 * 1024 * 1024;
+const MAX_SPLIT_TOTAL_BYTES: u64 = 64 * 1024 * 1024;
 /// (R) Global.Text 416261 "Thanks for helping us!", the client's stock NPC line (beside its
 /// player reply 416262; no client code references it), already the closing of quests the wiki
 /// gives none: what a talk step with no line of its own says instead of another quest's text.
@@ -315,7 +315,7 @@ fn read_split_file<T: DeserializeOwned>(path: &Path, total: &mut u64) -> io::Res
     }
     *total = total.saturating_add(metadata.len());
     if *total > MAX_SPLIT_TOTAL_BYTES {
-        return Err(invalid("split quest content exceeds 32 MiB"));
+        return Err(invalid("split quest content exceeds 64 MiB"));
     }
     let bytes = fs::read(path)?;
     serde_json::from_slice(&bytes).map_err(|error| {

@@ -63,7 +63,7 @@ const SHOP_STRING_ID: u32 = 30_139;
 // (R) The existing server reach is 12 m. Native prompt acquisition has separate client rules.
 pub const INTERACTION_RADIUS: f64 = 12.0;
 const MAX_NPC_FILE_BYTES: u64 = 8 * 1024 * 1024;
-const MAX_NPC_TOTAL_BYTES: u64 = 32 * 1024 * 1024;
+const MAX_NPC_TOTAL_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_NPCS: usize = 20_000;
 const MAX_MENU_OPTIONS: usize = 128;
 const MAX_NAME_BYTES: usize = 1024;
@@ -563,7 +563,7 @@ impl NpcInteraction {
             let bytes = read_bounded(&path, MAX_NPC_FILE_BYTES)?;
             total_bytes = total_bytes.saturating_add(bytes.len() as u64);
             if total_bytes > MAX_NPC_TOTAL_BYTES {
-                return Err(invalid("NPC content exceeds 32 MiB"));
+                return Err(invalid("NPC content exceeds 64 MiB"));
             }
             let region: NpcRegionFile = serde_json::from_slice(&bytes)
                 .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
