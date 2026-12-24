@@ -418,6 +418,22 @@ pub(crate) fn job_name(profile: i32) -> Option<&'static str> {
     })
 }
 
+/// The chat line for an item that another job wears: up to three jobs by name.
+pub(crate) fn wrong_job(slot: i32, jobs: &[i32]) -> String {
+    let verb = if slot == 7 { "use" } else { "wear" };
+    let plural = |&job: &i32| {
+        let name = job_name(job)?;
+        Some(name.strip_suffix("man").map_or_else(|| format!("{name}s"), |stem| format!("{stem}men")))
+    };
+    let names: Option<Vec<String>> = jobs.iter().map(plural).collect();
+    match names.as_deref() {
+        Some([one]) => format!("Only {one} can {verb} this."),
+        Some([one, two]) => format!("Only {one} and {two} can {verb} this."),
+        Some([one, two, three]) => format!("Only {one}, {two} and {three} can {verb} this."),
+        _ => format!("Your job cannot {verb} this."),
+    }
+}
+
 impl Profiles {
     pub fn load(directory: &Path, state: Option<ProfileState>) -> io::Result<Self> {
         Self::load_with_retired_job(directory, state, None)

@@ -2,7 +2,9 @@
 //! Each refusal has a canary: the same request succeeds once the one missing
 //! fact is supplied, so the refusal is the rule and not an unrelated failure.
 use osfr_tools::{
+    character_store::CharacterState,
     chat,
+    gameplay::Gameplay,
     inventory::{
         EquipContext, EquippedItem, Inventory, InventoryItem, InventoryState, RentalState,
     },
@@ -496,4 +498,31 @@ fn permissive_handle_is_unchanged_for_callers_without_player_facts() {
     let mut inventory = f.inventory();
     assert!(inventory.handle(&equip_by_id(11, 1, 3)).unwrap().changed);
     assert!(inventory.handle(&equip_by_id(12, 2, 3)).unwrap().changed);
+}
+
+/// Seen in the original client: "You can use this right now", and Equip did nothing and said nothing.
+#[test]
+fn an_item_of_another_job_says_whose_it_is() {
+    let release = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/release");
+    let rows = [
+        (75_732, 3, "Only Archers can wear this."),
+        (75_003, 7, "Only Archers can use this."),
+        (2_101, 8, "Only Fishermen can wear this."),
+        (10_321, 12, "Only Miners and Chefs can wear this."),
+        (204, 8, "Your job cannot wear this."), // four jobs
+    ];
+    let mut state = Gameplay::load(&release, None).unwrap().state();
+    state.inventory.items.extend((9_000..).zip(&rows).map(|(id, row)| item(id, row.0)));
+    let mut game = Gameplay::load(&release, Some(state)).unwrap();
+    let adventurer = CharacterState { guid: 1, zone_id: 0, position: [0.0; 3], rotation: [0.0, 0.0, 1.0] };
+    let before = serde_json::to_value(game.state()).unwrap();
+    for (id, (definition, slot, line)) in (9_000..).zip(rows) {
+        for request in [equip_by_id(id, 1, slot), equip_by_record(definition, 1, slot)] {
+            let out = game.handle_in_world(&request, &adventurer, 1_000).unwrap();
+            assert_eq!(out.replies, [chat::system(line)]);
+        }
+    }
+    // A slot that is not the item's own is no mistake of the player's: still an error.
+    assert!(game.handle_in_world(&equip_by_id(9_000, 1, 4), &adventurer, 1_000).is_err());
+    assert_eq!(serde_json::to_value(game.state()).unwrap(), before);
 }

@@ -1964,6 +1964,22 @@ impl Inventory {
         }
     }
 
+    /// For an equip request (42/3 or 42/8) that asks for an owned item in its own slot: that slot,
+    /// and every job that may wear the item there.
+    pub(crate) fn wearers(&self, request: &[u8]) -> Option<(i32, Vec<i32>)> {
+        let field = |at| read(request, at).ok();
+        let owned = |item: &&InventoryItem| match request.get(..4) {
+            Some([42, 0, 3, 0]) => field(4) == Some(item.id),
+            Some([42, 0, 8, 0]) => field(4) == Some(item.definition_id) && field(8) == Some(item.tint),
+            _ => false,
+        };
+        let item = self.state.items.iter().find(owned)?;
+        let definition = self.content.definitions.get(&item.definition_id)?;
+        let slot = field(request.len().checked_sub(4)?).filter(|slot| *slot == definition.slot)?;
+        let fitting = self.content.profiles.values().filter(|profile| profile.fits(definition, slot));
+        Some((slot, fitting.map(|profile| profile.id).collect()))
+    }
+
     fn equip(
         &mut self,
         id: i32,

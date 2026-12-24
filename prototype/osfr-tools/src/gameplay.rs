@@ -4519,12 +4519,18 @@ impl Gameplay {
             Some(player) => self.inventory.handle_with(inner, &player),
             None => self.inventory.handle(inner),
         };
-        result.inspect_err(|error| {
+        result.or_else(|error| {
             let head = crate::trace::hex_prefix_len(inner, false, 24);
             let reason = error.to_string();
             npc_event(serde_json::json!({
                 "event": "inventory_refused", "reason": reason, "request": head
             }));
+            // The item window says "You can use this right now" to every job, so the player is told.
+            let told = self.inventory.wearers(inner).map(|(slot, jobs)| crate::profiles::wrong_job(slot, &jobs));
+            told.map(|line| crate::inventory::InventoryOutcome {
+                replies: vec![crate::chat::system(&line)],
+                ..Default::default()
+            }).ok_or(error)
         })
     }
 
