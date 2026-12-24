@@ -517,7 +517,8 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
             let yes = said != Answer::No;
             let mut seen = seen.borrow_mut();
             seen.admin = admin && said == Answer::Admin;
-            if yes {
+            // The phone may send its world again after a try that failed. This window has its turn then.
+            if yes && seen.turn.is_none() {
                 match own.turn() {
                     Ok(turn) => (seen.turn, seen.before) = (Some(turn), own.trace()),
                     Err(why) => {
@@ -1087,6 +1088,30 @@ mod tests {
         go_back(&own, &world, &name).unwrap();
         assert!(fs::read_to_string(&store).unwrap().contains("Kim"));
         [here, there].into_iter().for_each(|root| fs::remove_dir_all(root).unwrap());
+    }
+
+    /// The first try is refused, and the phone sends its world again before it hangs up.
+    #[cfg(unix)]
+    #[test]
+    fn a_world_that_is_sent_again_is_not_another_windows_doing() {
+        use own_world::tests::{launcher, played};
+        let ((here, own), (there, phone)) = (launcher("again"), played("again-phone", "Ari"));
+        let tool = here.join("server/bin/osfr-account");
+        let works = std::fs::read(&tool).unwrap();
+        let first = std::cell::Cell::new(true);
+        let ask = |_: &Question| {
+            if first.take() {
+                std::fs::write(&tool, "#!/bin/sh\nexit 1\n").unwrap();
+            }
+            Answer::Yes
+        };
+        let said = bring_then(&own, &phone, ask, |theirs, there| {
+            std::fs::write(&tool, &works).unwrap();
+            let seen = savesync::plan(theirs, there).unwrap();
+            let _ = savesync::carry_out(theirs, there, &seen, None);
+        });
+        assert!(said[0].contains("now has the progress") && own.local.account_store().is_file(), "{said:?}");
+        [here, there].into_iter().for_each(|root| std::fs::remove_dir_all(root).unwrap());
     }
 
     /// An earlier world has a friend in it, or the player is no admin there.
