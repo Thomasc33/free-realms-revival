@@ -53,7 +53,7 @@ players and settings stay.
 ## Mac
 
 The download is `free-realms-server-macos-universal.zip`, for Apple Silicon and Intel, macOS 11 or later. It needs no Wine
-and no Rosetta 2. It is new, and a release can come without it: then there is no Mac server in that version.
+and no Rosetta 2. It is new: v0.5.1 and older versions have no Mac server.
 
 Apple has not checked these programs, so macOS stops them the first time. `READ-ME-FIRST.txt` in the download says how
 to check the file and how to allow the programs. Nobody has tried those steps with a downloaded file yet. In Terminal,

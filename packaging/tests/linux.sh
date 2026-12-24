@@ -43,7 +43,13 @@ opens() {
     shift
     timeout 180 xvfb-run -a -s '-screen 0 1280x1024x24 +extension GLX' "$results/window.sh" "$results/$name" "$@" | tee "$results/class.txt"
     grep -qx free-realms-revival "$results/class.txt" # so that the desktop shows our menu entry's icon
-    if pgrep -f "$copy"; then echo 'the launcher did not close' >&2; return 1; fi
+    for _ in $(seq 10); do # the AppImage's launcher ends only after its screen is gone
+        pgrep -f "$copy" >/dev/null || return 0
+        sleep 1
+    done
+    pgrep -af "$copy" >&2 || return 0
+    echo 'the launcher did not close' >&2
+    return 1
 }
 
 say 'install the .deb'

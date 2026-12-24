@@ -13,6 +13,8 @@ PACKAGE="$(cd "$(dirname "$0")/../Resources" && pwd)" || exit 1
 DATA="$HOME/Library/Application Support/Free Realms Revival"
 # The launcher refuses to update itself through a link, so name the real folder.
 if mkdir -p "$DATA"; then DATA="$(cd "$DATA" && pwd -P)"; fi
+# shellcheck disable=SC2034 # used by start.sh
+NEEDS='It needs macOS 12 or later. If you have that, the app may be damaged: download it again.'
 # shellcheck source=packaging/common/start.sh
 . "$PACKAGE/start.sh"
 start_launcher "$@"

@@ -33,6 +33,9 @@ in `launcher` in your own folder (below). That copy is what an update replaces, 
 update cannot break the app's signature, and it works when the app is in a folder that you may not write to. A newer app replaces an older
 copy; a copy that updated itself further stays.
 
+If the launcher does not start any more, quit it and delete the folder `launcher` (below). That is safe: the next start puts a fresh copy
+there, and your game and characters are elsewhere.
+
 ## Which Wine (checked December 2026)
 
 On **Apple Silicon with macOS 27 or later** the launcher asks once, and offers [Mach9](#mach9-without-rosetta-2) first and Wine 11.0 with

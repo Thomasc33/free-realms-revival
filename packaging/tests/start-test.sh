@@ -65,6 +65,12 @@ for kind in macos linux; do
     expect 'a newer package replaces it' ten
     package 0.9.0 nine
     expect 'an older package does not' ten
+    launcher "$copy" 0.10.0 damaged
+    package 0.10.0 ten
+    expect 'a copy of the same version with other content is replaced' ten
+    chmod 000 "$data/start.log"
+    expect 'a log that cannot be written stops nobody' ten
+    chmod 600 "$data/start.log"
     launcher "$copy" 0.12.0 twelve
     package 0.11.0 eleven
     expect 'a launcher that updated itself further stays' twelve
@@ -87,11 +93,23 @@ for kind in macos linux; do
 osfr-launcher.osfr-update" ]
     rm "$copy"
     start && echo 'it said that all is well' >"$work/said"
-    check 'without one the player is told' grep -q 'could not be started' "$work/said"
+    check 'without one the player is told what the system may lack' grep -Eq 'does not run on this computer.*(glibc 2\.35|macOS 12)' "$work/said"
+    package 0.14.0 fourteen
+    chmod u-w "$data/launcher"
+    start && echo 'it said that all is well' >"$work/said"
+    check 'and about the disk when the copy cannot be written' grep -q 'disk may be full' "$work/said"
+    chmod u+w "$data/launcher"
     check 'the folder of the package before is as it was' [ "$(cd "$data/prefix" && find . -type f -exec cksum {} +)" = "$before" ]
 done
 
 package 1.0.0 one
+printf '#!/bin/sh\nsleep 98765\necho 9.9.9\n' >"$copy"
+chmod 700 "$copy"
+SECONDS=0
+expect 'a copy that never answers is given up and replaced' one
+check "after about 10 seconds ($SECONDS)" [ "$SECONDS" -ge 9 -a "$SECONDS" -le 25 ]
+if pgrep -f 'sleep 98765' >/dev/null; then echo left >"$work/left"; fi
+check 'and leaves no process behind' [ ! -e "$work/left" ]
 export APPIMAGE="$HOME/My \$Games \"fun\"/F 100%.AppImage"
 expect 'an AppImage starts' one
 entry="$HOME/.local/share/applications/free-realms-revival.desktop"

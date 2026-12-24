@@ -31,6 +31,9 @@ The launcher updates itself, and only with files signed by our release key. The 
 your own folder (below). That copy is what an update replaces, in one step, with the one before put back if something fails. So the
 package itself never changes, and no password is needed. A newer package replaces an older copy; a copy that updated itself further stays.
 
+If the launcher does not start any more, quit it and delete the folder `launcher` (below). That is safe: the next start puts a fresh copy
+there, and your game and characters are elsewhere.
+
 ## Wine
 
 The game is a 32-bit program, so Wine must be able to run those. The launcher tests exactly that before the game starts. If there is no such Wine:

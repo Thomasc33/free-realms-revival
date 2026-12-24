@@ -63,6 +63,8 @@ menu_entry() { # only for the AppImage: the .deb brings its own entry
 umask 077
 # The launcher refuses to update itself through a link, so name the real folder.
 if mkdir -p "$DATA"; then DATA="$(cd "$DATA" && pwd -P)"; fi
+# shellcheck disable=SC2034 # used by start.sh
+NEEDS='This system may be too old: it needs glibc 2.35 or newer, as in Ubuntu 22.04, Debian 12 or Fedora 36. Or a library is missing.'
 # shellcheck source=packaging/common/start.sh
 . "$here/start.sh"
 menu_entry

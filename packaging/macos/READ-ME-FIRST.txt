@@ -51,4 +51,12 @@ Intel Macs Wine 11.0 did not start.
 UPDATES
 The launcher offers new versions and updates itself. You do not need to download this app again.
 
+IF THE LAUNCHER DOES NOT START ANY MORE
+In the Finder, choose Go, then Go to Folder, and enter:
+
+    ~/Library/Application Support/Free Realms Revival
+
+Delete the folder "launcher" in there, and only that one. That is safe: the app puts a fresh copy there
+when you open it again. Your game and characters are in other folders.
+
 More, including CrossOver: packaging/macos/README.md in the project.
