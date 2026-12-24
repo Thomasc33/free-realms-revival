@@ -11,8 +11,11 @@
 //! The result must have a known SHA-256 too, or nothing is written. Any other file is left alone.
 //! The same edits in Python, which these are tested against, are `tools/client-fixes/patch.py`.
 use crate::{
-    LOCALE_LIMIT, Result, bounded_read, character_select::pack_entry, client_text, io_error, no_link, patch, safe_target,
-    write_new,
+    LOCALE_LIMIT, Result, bounded_read,
+    character_select::pack_entry,
+    client_text,
+    interface_size::{self, InterfaceSize},
+    io_error, no_link, patch, safe_target, write_new,
 };
 use std::{fs, path::Path};
 
@@ -59,10 +62,27 @@ const PRICE_TEXTS: [u16; 2] = [1819, 1821];
 const PRICE_RED: [u8; 4] = [0xef, 0x66, 0x16, 0xff];
 const PRICE_GOLD: [u8; 4] = [0xff, 0xd2, 0x3f, 0xff];
 
+/// What the player wants of the game's files.
+#[derive(Clone, Copy)]
+pub struct Choice {
+    /// The game's own files, without any fix.
+    pub original: bool,
+    pub interface: InterfaceSize,
+}
+
+impl Choice {
+    pub const ORIGINAL: Self = Self { original: true, interface: InterfaceSize::ORIGINAL };
+}
+
 /// Apply the fixes to `client`, or with `original` put the game's own files back. Never stops a
-/// launch: a file that is not a known one stays as it is, with a line in the log.
-pub fn apply(client: &Path, original: bool) {
+/// launch: a file that is not a known one stays as it is, with a line in the log. If that is the
+/// program, whose size the player chooses, the answer is what to tell them.
+pub fn apply(client: &Path, choice: Choice) -> Option<&'static str> {
+    let original = choice.original;
+    let interface = if original { InterfaceSize::ORIGINAL } else { choice.interface };
     let done = if original { "restored" } else { "fixed" };
+    let size = interface_size::apply(client, interface);
+    let trouble = size.as_ref().err().map(|error| size_trouble(error));
     for (what, result) in [
         (
             "interface scripts",
@@ -74,6 +94,7 @@ pub fn apply(client: &Path, original: bool) {
         ),
         ("shop text", shop_text(client, original)),
         ("shop prices", shop_prices(client, original)),
+        ("interface size", size),
     ] {
         match result {
             Ok(true) => log::info!("client fixes: {what} {done}"),
@@ -81,19 +102,35 @@ pub fn apply(client: &Path, original: bool) {
             Err(error) => log::warn!("client fixes: {what} left alone: {error}"),
         }
     }
+    trouble
+}
+
+const UNKNOWN: &str = "this is not a version the fixes know";
+const NO_BACKUP: &str = "the backup of the original is missing or damaged; repair the client";
+
+pub const UNKNOWN_PROGRAM: &str =
+    "The interface size stays as it is, because this FreeRealms.exe is not the one the launcher knows.";
+
+/// Why the interface has not the size the player chose, for them to read.
+fn size_trouble(error: &str) -> &'static str {
+    match error {
+        UNKNOWN => UNKNOWN_PROGRAM,
+        NO_BACKUP => "The interface size stays as it is, because the launcher's copy of the original FreeRealms.exe is missing or damaged. \"Repair downloaded client\" in the advanced settings helps.",
+        _ => "The interface size stays as it is, because FreeRealms.exe could not be changed; is another game still running?",
+    }
 }
 
 /// A file that is replaced as a whole, from exactly one known original.
-struct Fix {
-    path: &'static str,
-    original: &'static str,
-    fixed: &'static str,
+pub(crate) struct Fix {
+    pub path: &'static str,
+    pub original: &'static str,
+    pub fixed: &'static str,
     /// What earlier versions of these fixes wrote: rebuilt from the backup they left.
-    previous: &'static [&'static str],
-    make: fn(&[u8]) -> Option<Vec<u8>>,
+    pub previous: &'static [&'static str],
+    pub make: fn(&[u8]) -> Option<Vec<u8>>,
 }
 
-fn whole_file(client: &Path, file: &Fix, original: bool) -> Result<bool> {
+pub(crate) fn whole_file(client: &Path, file: &Fix, original: bool) -> Result<bool> {
     let root = patch::root(client)?;
     if fs::symlink_metadata(root.join(file.path)).is_err() {
         return Ok(false); // not downloaded yet
@@ -109,7 +146,7 @@ fn whole_file(client: &Path, file: &Fix, original: bool) -> Result<bool> {
     let stock = if hash == file.original {
         current
     } else if hash == file.fixed || file.previous.contains(&hash.as_str()) {
-        let missing = "the backup of the original is missing or damaged; repair the client";
+        let missing = NO_BACKUP;
         let backup = safe_target(&root, &kept)?;
         let stock = bounded_read(&backup, LOCALE_LIMIT).map_err(|_| missing)?;
         if patch::sha256(&stock)? != file.original {
@@ -117,7 +154,7 @@ fn whole_file(client: &Path, file: &Fix, original: bool) -> Result<bool> {
         }
         stock
     } else {
-        return Err("this is not a version the fixes know".into());
+        return Err(UNKNOWN.into());
     };
     if original {
         write(&root, file.path, &stock)?;
@@ -286,13 +323,33 @@ fn text_colour(tag: &[u8]) -> Option<Option<usize>> {
     Some((first & 4 != 0).then_some(at))
 }
 
-/// Whole file or nothing: written beside the target, then renamed over it.
-fn write(root: &Path, relative: &str, bytes: &[u8]) -> Result<()> {
-    let target = safe_target(root, relative)?;
-    let staged = root.join(format!("{relative}.revival-tmp"));
-    if fs::symlink_metadata(&staged).is_ok() {
-        fs::remove_file(&staged).map_err(io_error)?; // left by an interrupted run
+/// What an interrupted run left beside `target`. One that is still being written is younger.
+fn clear_interrupted(target: &Path) {
+    let (Some(folder), Some(name)) = (target.parent(), target.file_name().and_then(|name| name.to_str())) else {
+        return;
+    };
+    let old = |entry: &fs::DirEntry| {
+        let age = entry.metadata().and_then(|file| file.modified()).ok().and_then(|at| at.elapsed().ok());
+        age.is_some_and(|age| age.as_secs() > 600)
+    };
+    for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+        let ours = entry.file_name().to_str().and_then(|file| file.strip_prefix(name)?.strip_suffix(".revival-tmp"))
+            .is_some_and(|number| number.is_empty() || number.strip_prefix('.').is_some_and(|number| number.bytes().all(|byte| byte.is_ascii_digit())));
+        if ours && old(&entry) {
+            let _ = fs::remove_file(entry.path());
+        }
     }
+}
+
+/// Whole file or nothing: written beside the target, then renamed over it.
+pub(crate) fn write(root: &Path, relative: &str, bytes: &[u8]) -> Result<()> {
+    let target = safe_target(root, relative)?;
+    // Two launchers may write at the same moment, each into a file of its own.
+    let staged = root.join(format!("{relative}.{}.revival-tmp", std::process::id()));
+    if fs::symlink_metadata(&staged).is_ok() {
+        fs::remove_file(&staged).map_err(io_error)?; // left by an interrupted run with this number
+    }
+    clear_interrupted(&target);
     let result =
         write_new(&staged, bytes).and_then(|()| fs::rename(&staged, target).map_err(io_error));
     if result.is_err() {
@@ -756,7 +813,7 @@ mod tests {
         assert_eq!(shop_text(&folder.0, true), Ok(false));
         folder.write("LoadingScreen.xml", b"<LoadingScreens/>");
         assert!(whole_file(&folder.0, &LOADING_SCREENS, false).is_err());
-        apply(&folder.0, false);
+        apply(&folder.0, Choice { original: false, ..Choice::ORIGINAL });
         assert_eq!(folder.read("LoadingScreen.xml"), b"<LoadingScreens/>");
         assert_eq!(folder.read(FILE), b"someone's own scripts");
         assert_eq!(folder.read(BACKUP), b"not ours");
@@ -853,8 +910,8 @@ mod tests {
             folder.write(SHOP_MOVIE_COPY, theirs);
             assert!(shop_prices(&folder.0, false).unwrap_err().contains("someone else"));
             assert_eq!(shop_prices(&folder.0, true), Ok(false));
-            apply(&folder.0, false);
-            apply(&folder.0, true);
+            apply(&folder.0, Choice { original: false, ..Choice::ORIGINAL });
+            apply(&folder.0, Choice::ORIGINAL);
             assert_eq!(folder.read(SHOP_MOVIE_COPY), theirs);
         }
     }
@@ -897,10 +954,16 @@ mod tests {
                 .contains("hard-linked")
         );
         let root = folder.0.canonicalize().unwrap();
-        folder.write("UI/new.revival-tmp", b"half");
+        // Of an older launcher, of an interrupted one, and of one that is writing at this moment.
+        let left = ["UI/new.revival-tmp", "UI/new.7.revival-tmp", "UI/new.8.revival-tmp"];
+        for (name, minutes) in left.into_iter().zip([60, 60, 0]) {
+            folder.write(name, b"half");
+            let at = std::time::SystemTime::now() - std::time::Duration::from_secs(minutes * 60);
+            fs::File::options().write(true).open(folder.0.join(name)).unwrap().set_modified(at).unwrap();
+        }
         write(&root, "UI/new", b"whole").unwrap();
         assert_eq!(folder.read("UI/new"), b"whole");
-        assert!(!folder.0.join("UI/new.revival-tmp").exists());
+        assert_eq!(left.map(|name| folder.0.join(name).exists()), [false, false, true]);
     }
 
     /// The installed game's files, copied at test time. Skipped on a PC without the game.
@@ -983,13 +1046,13 @@ mod tests {
                 assert!(folder.read(dat) == folder.read("out/en_us_data.dat"));
                 assert!(folder.read(dir) == folder.read("out/en_us_data.dir"));
             }
-            apply(&folder.0, true);
+            apply(&folder.0, Choice::ORIGINAL);
             for (name, stock) in [FILE, dat, dir, screens].iter().zip(&stock) {
                 assert!(&folder.read(name) == stock, "{name}");
             }
         }
         // A repair puts the original back while our backup is there; the next launch fixes it again.
-        apply(&folder.0, false);
+        apply(&folder.0, Choice { original: false, ..Choice::ORIGINAL });
         folder.write(FILE, &stock[0]);
         assert_eq!(scripts(&folder.0, false), Ok(true));
         assert_eq!(patch::sha256(&folder.read(FILE)).unwrap(), SCRIPTS.fixed);

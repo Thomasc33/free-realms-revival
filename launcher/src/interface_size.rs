@@ -1,0 +1,151 @@
+//! The game's interface at a good size on large screens.
+//!
+//! The 2014 client draws its windows and text at one size in pixels, so on a 4K screen they are tiny. A small
+//! addition to the player's own `FreeRealms.exe` (`tools/client-fixes/interface_scale.c`) enlarges them, sharply,
+//! and leaves the world at the screen's full resolution. It reads the player's choice from `InterfaceSize.ini`.
+//!
+//! The patch holds nothing of the game: it is a list of (offset, length, bytes) for exactly one known program.
+use crate::{
+    Result,
+    client_fixes::{Fix, whole_file, write},
+    patch,
+};
+use std::path::Path;
+
+pub const CHOICE_FILE: &str = "InterfaceSize.ini";
+const PROGRAM: Fix = Fix {
+    path: "FreeRealms.exe",
+    original: "26cc1c522a45e71fb57882da515f65bac45c8c8b8c7e740c0cea81c52a733351",
+    // `tools/client-fixes/interface_scale.py` prints it.
+    fixed: "2900bf37ef9948479f963a651a1ed0819a6435e83506ba55e1caae272524bd99",
+    // Every later patch must list here the `fixed` hash of each one that was released, or players who
+    // have that program keep it.
+    previous: &[],
+    make: |program| patched(program, include_bytes!("../../tools/client-fixes/interface_scale.patch")),
+};
+
+/// Percent of the original size; 0 follows the screen.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct InterfaceSize(u16);
+
+impl InterfaceSize {
+    pub const AUTOMATIC: Self = Self(0);
+    pub const ORIGINAL: Self = Self(100);
+    pub const STEPS: [(Self, &str); 6] = [
+        (Self::AUTOMATIC, "Automatic"),
+        (Self::ORIGINAL, "Original"),
+        (Self(125), "125%"),
+        (Self(150), "150%"),
+        (Self(200), "200%"),
+        (Self(300), "300%"),
+    ];
+
+    /// Saved launcher settings hold the percentage; anything that is not a step is automatic.
+    pub fn from_saved(percent: Option<u64>) -> Self {
+        let step = Self::STEPS.iter().find(|(size, _)| Some(u64::from(size.0)) == percent);
+        step.map_or(Self::AUTOMATIC, |(size, _)| *size)
+    }
+
+    pub fn percent(self) -> u16 {
+        self.0
+    }
+
+    pub fn label(self) -> &'static str {
+        Self::STEPS.iter().find(|(size, _)| *size == self).map_or("", |(_, label)| label)
+    }
+}
+
+/// The original size is the game's own program, untouched.
+pub(crate) fn apply(client: &Path, size: InterfaceSize) -> Result<bool> {
+    let original = size == InterfaceSize::ORIGINAL;
+    let changed = whole_file(client, &PROGRAM, original)?;
+    let root = patch::root(client)?;
+    if !original && root.join(PROGRAM.path).exists() {
+        write(&root, CHOICE_FILE, format!("[Interface]\r\nPercent={}\r\n", size.percent()).as_bytes())?;
+    }
+    Ok(changed)
+}
+
+/// Whether the program in `client` is the one that sizes its interface and its window by the display scale.
+#[cfg(unix)]
+pub(crate) fn applied(client: &Path) -> bool {
+    std::fs::read(client.join(PROGRAM.path)).is_ok_and(|bytes| patch::sha256(&bytes).is_ok_and(|hash| hash == PROGRAM.fixed))
+}
+
+fn patched(program: &[u8], patch: &[u8]) -> Option<Vec<u8>> {
+    let mut new = program.to_vec();
+    let mut rest = patch;
+    while !rest.is_empty() {
+        let (head, body) = rest.split_at_checked(8)?;
+        let number = |at: usize| Some(u32::from_le_bytes(head[at..at + 4].try_into().ok()?) as usize);
+        let (at, length) = (number(0)?, number(4)?);
+        let (bytes, next) = body.split_at_checked(length)?;
+        if at == new.len() {
+            new.extend_from_slice(bytes); // the added code goes behind the program
+        } else {
+            new.get_mut(at..at.checked_add(length)?)?.copy_from_slice(bytes);
+        }
+        rest = next;
+    }
+    Some(new)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn a_patch_changes_and_appends_and_a_damaged_one_does_nothing() {
+        let edit = |at: u32, bytes: &[u8]| [&at.to_le_bytes(), &(bytes.len() as u32).to_le_bytes(), bytes].concat();
+        let patch = [edit(1, b"XY"), edit(5, b"new")].concat();
+        assert_eq!(patched(b"abcde", &patch).unwrap(), b"aXYdenew");
+        assert!(patched(b"abcde", &patch[..patch.len() - 1]).is_none());
+        assert!(patched(b"abcde", &edit(4, b"past the end")).is_none());
+        assert!(patched(b"abcde", &edit(u32::MAX, b"x")).is_none());
+    }
+
+    #[test]
+    fn saved_sizes_are_steps_and_an_unknown_program_is_left_alone() {
+        for (size, label) in InterfaceSize::STEPS {
+            assert_eq!(InterfaceSize::from_saved(Some(size.percent().into())), size);
+            assert_eq!(size.label(), label);
+        }
+        for odd in [None, Some(1), Some(65_636)] {
+            assert_eq!(InterfaceSize::from_saved(odd), InterfaceSize::AUTOMATIC);
+        }
+        let folder = std::env::temp_dir().join(format!("interface-size-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join(PROGRAM.path), b"MZ another build").unwrap();
+        for size in [InterfaceSize::AUTOMATIC, InterfaceSize::ORIGINAL] {
+            assert!(apply(&folder, size).is_err());
+        }
+        let names: Vec<_> = fs::read_dir(&folder).unwrap().map(|entry| entry.unwrap().file_name()).collect();
+        assert_eq!(names, [PROGRAM.path]);
+        assert_eq!(fs::read(folder.join(PROGRAM.path)).unwrap(), b"MZ another build");
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    /// With the game's own program: `OSFR_TEST_CLIENT_EXE=/path/FreeRealms.exe cargo test -- --ignored`.
+    #[test]
+    #[ignore = "needs the player's FreeRealms.exe"]
+    fn the_real_program_is_enlarged_and_put_back() {
+        let program = fs::read(std::env::var_os("OSFR_TEST_CLIENT_EXE").unwrap()).unwrap();
+        let folder = std::env::temp_dir().join(format!("interface-size-real-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let file = folder.join(PROGRAM.path);
+        fs::write(&file, &program).unwrap();
+        for (size, changed, hash) in [
+            (InterfaceSize::AUTOMATIC, true, PROGRAM.fixed),
+            (InterfaceSize(200), false, PROGRAM.fixed),
+            (InterfaceSize::ORIGINAL, true, PROGRAM.original),
+            (InterfaceSize::ORIGINAL, false, PROGRAM.original),
+        ] {
+            assert_eq!(apply(&folder, size), Ok(changed));
+            assert_eq!(patch::sha256(&fs::read(&file).unwrap()).unwrap(), hash);
+        }
+        let choice = fs::read_to_string(folder.join(CHOICE_FILE)).unwrap();
+        assert_eq!(choice, "[Interface]\r\nPercent=200\r\n");
+        fs::remove_dir_all(folder).unwrap();
+    }
+}

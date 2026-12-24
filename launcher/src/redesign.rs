@@ -343,8 +343,11 @@ impl Launcher {
             "download_pending": self.download_pending,
             "width": self.settings.width,
             "height": self.settings.height,
+            "fill_screen": self.settings.fill,
             "window_fitted": !self.fit_window,
+            "unknown_told": self.unknown_told,
             "original_files": self.original_files,
+            "interface_size": self.interface_size.percent(),
             "controller": self.controller_on,
             "sandbox": self.sandbox,
             "wine": self.runner.choice.trim(),
@@ -366,12 +369,14 @@ impl Launcher {
 
     pub(super) fn apply_prefs(&mut self, prefs: &serde_json::Value) {
         self.fit_window = true;
+        self.first_size = prefs["width"].is_null();
+        self.unknown_told = prefs["unknown_told"].as_bool().unwrap_or(false);
         self.download_pending = prefs["download_pending"].as_bool().unwrap_or(false);
         if let (Some(width), Some(height)) = (
             prefs["width"].as_u64().and_then(|v| u32::try_from(v).ok()),
             prefs["height"].as_u64().and_then(|v| u32::try_from(v).ok()),
         ) {
-            let settings = LaunchSettings { width, height };
+            let settings = LaunchSettings { width, height, fill: prefs["fill_screen"].as_bool().unwrap_or(false) };
             if settings.validate().is_ok() {
                 self.settings = settings;
                 // The old default is fitted to the screen once; any other size is the player's.
@@ -380,6 +385,7 @@ impl Launcher {
             }
         }
         self.original_files = prefs["original_files"].as_bool().unwrap_or(false);
+        self.interface_size = InterfaceSize::from_saved(prefs["interface_size"].as_u64());
         self.controller_on = prefs["controller"].as_bool().unwrap_or(self.controller_on);
         self.sandbox = prefs["sandbox"].as_bool().unwrap_or(true);
         let text_of = |key: &str| {
@@ -2911,8 +2917,9 @@ pub(super) mod update_popup_tests {
             app.apply_prefs(&prefs);
             app.fit_window
         };
-        assert!(fits(&mut app, serde_json::Value::Null), "a new install");
+        assert!(fits(&mut app, serde_json::Value::Null) && app.first_size, "a new install");
         assert!(fits(&mut app, serde_json::json!({"width": 1024, "height": 768})), "the old default");
+        assert!(!app.first_size, "a size that was saved never becomes the whole screen");
         assert!(!fits(&mut app, serde_json::json!({"width": 1280, "height": 720})));
         assert!(!fits(&mut app, serde_json::json!({"width": 1024, "height": 768, "window_fitted": true})));
         app.original_files = true;
@@ -2920,22 +2927,29 @@ pub(super) mod update_popup_tests {
         app.original_files = false;
         assert!(!fits(&mut app, saved));
         assert!(app.original_files);
-        for (screen, size) in [
-            ((3840.0, 2160.0), (1600, 1000)),
-            ((1920.0, 1080.0), (1600, 992)),
-            ((1366.0, 768.0), (1350, 680)),
-            ((320.0, 200.0), (640, 480)),
+        app.original_files = false;
+        app.settings.fill = true;
+        let saved = serde_json::from_str(&app.prefs_json()).unwrap();
+        app.settings.fill = false;
+        assert!(!fits(&mut app, saved));
+        assert!(app.settings.fill, "the whole screen is remembered");
+        // The screen in the desktop's units, its display scale, and the window asked for.
+        for (screen, scale, size) in [
+            ((3840.0, 2160.0), 1.0, (1600, 1000, true)),
+            ((1920.0, 1080.0), 2.0, (1600, 992, true)),
+            ((1920.0, 1080.0), 1.0, (1600, 992, false)),
+            ((1366.0, 768.0), 1.0, (1350, 680, false)),
+            ((320.0, 200.0), 1.0, (640, 480, false)),
         ] {
-            let room = LaunchSettings::room(screen.0, screen.1);
-            let settings = LaunchSettings::LARGEST.within(room.0, room.1);
-            assert_eq!((settings.width, settings.height), size);
+            let settings = LaunchSettings::first(LaunchSettings::room(screen.0, screen.1), (screen.0 * scale, screen.1 * scale));
+            assert_eq!((settings.width, settings.height, settings.fill), size);
             settings.validate().unwrap();
         }
     }
 
     #[test]
     fn a_window_too_large_for_the_screen_is_made_to_fit_it() {
-        let size = |width, height| LaunchSettings { width, height };
+        let size = |width, height| LaunchSettings { width, height, fill: false };
         assert_eq!(size(1024, 768).within(1920.0, 748.0), size(1024, 748));
         assert_eq!(size(1600, 992).within(1920.0, 959.0), size(1600, 959));
         assert_eq!(size(1280, 720).within(1920.0, 959.0), size(1280, 720));

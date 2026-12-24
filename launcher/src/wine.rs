@@ -34,6 +34,8 @@ const BOTTLE: &str = "Free Realms Revival";
 const CLOSED: &str = "closed-by-package";
 const MAKER: &str = "made-by-wine";
 const PRIVATE: &str = "private";
+/// There while the game gets a Retina screen's real pixels.
+const SHARP: &str = "retina.reg";
 const WHICH: &str = "which-wine";
 /// The folders that Wine makes as links to the player's own, for each Windows user (`WINE_LINKS`).
 const LINKS: [&str; 7] =
@@ -401,12 +403,49 @@ impl Wine {
         }
     }
 
+    /// Give the game a Retina screen's real pixels, or the plain ones again. Wine then tells it of a display
+    /// scale of 200 %, by which our program makes its window and interface (`interface_size`); the game's own
+    /// program would open at half the size. Only Mach9: the other Wine draws too slowly for four times the pixels (R).
+    fn sharpen(&self, on: bool) {
+        let marker = self.prefix().join(SHARP);
+        if self.kind != Kind::Mach9 || self.crossover {
+            return;
+        }
+        // Wine's own settings count as well as the marker: a start may have ended between the two.
+        let set = fs::read(self.prefix().join("user.reg"))
+            .is_ok_and(|text| String::from_utf8_lossy(&text).contains("\"RetinaMode\"=\"y\""));
+        let marked = marker.is_file();
+        if on == marked && on == set {
+            return;
+        }
+        // The marker is there before the settings are, and goes after them.
+        if on && fs::write(&marker, "").is_err() {
+            return log::warn!("wine: Retina pixels left off: the marker cannot be written");
+        }
+        let (retina, scale) = if on { ("\"y\"", "dword:000000c0") } else { ("-", "-") };
+        let text = format!(
+            "REGEDIT4\r\n\r\n[HKEY_CURRENT_USER\\Software\\Wine\\Mac Driver]\r\n\"RetinaMode\"={retina}\r\n\r\n\
+             [HKEY_CURRENT_USER\\Control Panel\\Desktop]\r\n\"LogPixels\"={scale}\r\n"
+        );
+        let file = self.prefix().join("drive_c").join(SHARP);
+        let done = fs::write(&file, text)
+            .and_then(|()| self.command("").args(["regedit", "/S", &format!(r"C:\{SHARP}")]).output())
+            .is_ok_and(|out| out.status.success());
+        let _ = fs::remove_file(&file);
+        // Gone when the settings are taken back, and when they could not be made.
+        if on != done {
+            let _ = fs::remove_file(&marker);
+        }
+        log::info!("wine: Retina pixels {}: {done}", if on { "on" } else { "off" });
+    }
+
     /// The command that starts the client. Wine takes the Unix path and shows the game the same
     /// file on the drive that holds it. What Wine says goes to `game.log`.
     pub fn game(&self, executable: &Path, folder: &Path, arguments: &[String]) -> std::io::Result<Command> {
         if !self.crossover {
             mount(&self.prefix(), folder)?;
         }
+        self.sharpen(platform::retina() && crate::interface_size::applied(folder));
         let mut command = self.command("");
         command.arg(executable).args(arguments).current_dir(folder);
         if let Ok(log) = File::create(self.data.join("game.log"))
@@ -770,6 +809,45 @@ mod tests {
         fs::write(&program, script).unwrap();
         platform::make_runnable(&program).unwrap();
         Wine::new(program, data, Kind::Normal).unwrap()
+    }
+    /// Retina pixels are set and taken back once each, the marker is there before they are, and settings
+    /// without a marker, or a marker without settings, are put right.
+    #[cfg(unix)]
+    #[test]
+    fn retina_pixels_and_their_marker_survive_an_interrupted_start() {
+        let mut wine = stand_in("retina", "unused");
+        let prefix = wine.prefix();
+        fs::create_dir_all(prefix.join("drive_c")).unwrap();
+        // As Wine: the values go to user.reg. It also notes each run, and whether the marker was there.
+        let script = "#!/bin/sh\ncd \"$WINEPREFIX\"\n[ -e retina.reg ] && echo marked >>runs || echo bare >>runs\n\
+                      [ -e broken ] && exit 1\ngrep -v '=-' drive_c/retina.reg >user.reg\nexit 0\n";
+        fs::write(&wine.program, script).unwrap();
+        let marker = prefix.join(SHARP);
+        let state = || {
+            let set = fs::read_to_string(prefix.join("user.reg")).is_ok_and(|text| text.contains("dword:000000c0"));
+            (marker.is_file(), set, fs::read_to_string(prefix.join("runs")).unwrap_or_default())
+        };
+        wine.sharpen(true);
+        assert_eq!(state(), (false, false, String::new()), "only Mach9");
+        wine.kind = Kind::Mach9;
+        wine.sharpen(false);
+        assert_eq!(state(), (false, false, String::new()));
+        fs::write(prefix.join("broken"), "").unwrap();
+        wine.sharpen(true);
+        assert_eq!(state(), (false, false, "marked\n".into()), "a failed regedit takes the marker away");
+        fs::remove_file(prefix.join("broken")).unwrap();
+        for on in [true, true, false, false] {
+            wine.sharpen(on);
+        }
+        assert_eq!(state(), (false, false, "marked\n".repeat(3)));
+        wine.sharpen(true);
+        fs::remove_file(&marker).unwrap();
+        wine.sharpen(false);
+        assert_eq!(state(), (false, false, "marked\n".repeat(4) + "bare\n"), "settings without a marker are cleared");
+        fs::write(&marker, "").unwrap();
+        wine.sharpen(true);
+        assert_eq!((state().0, state().1), (true, true), "a marker without settings");
+        fs::remove_dir_all(&wine.data).unwrap();
     }
     /// The links that show the game the player's own files.
     #[cfg(unix)]

@@ -1,3 +1,4 @@
-# The launcher embeds these two and checks their exact bytes.
+# The launcher embeds these and checks their exact bytes.
 LoadingScreen.xml text eol=lf
 revival.luac binary
+interface_scale.patch binary

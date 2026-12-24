@@ -96,6 +96,35 @@ pub fn window_room() -> Option<(f32, f32)> {
     None
 }
 
+/// The main screen has two pixels for each point, as all Macs' own screens do now.
+#[cfg(target_os = "macos")]
+pub fn retina() -> bool {
+    use std::ffi::c_void;
+    #[link(name = "CoreGraphics", kind = "framework")]
+    unsafe extern "C" {
+        fn CGMainDisplayID() -> u32;
+        fn CGDisplayCopyDisplayMode(display: u32) -> *mut c_void;
+        fn CGDisplayModeGetWidth(mode: *mut c_void) -> usize;
+        fn CGDisplayModeGetPixelWidth(mode: *mut c_void) -> usize;
+        fn CGDisplayModeRelease(mode: *mut c_void);
+    }
+    // SAFETY: these may be called from any thread; the mode is ours until it is released, and never used after.
+    unsafe {
+        let mode = CGDisplayCopyDisplayMode(CGMainDisplayID());
+        if mode.is_null() {
+            return false;
+        }
+        let twice = CGDisplayModeGetPixelWidth(mode) >= 2 * CGDisplayModeGetWidth(mode);
+        CGDisplayModeRelease(mode);
+        twice
+    }
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+pub fn retina() -> bool {
+    false
+}
+
 /// What this account can still write on the disk of `folder`, in bytes, if the system says.
 #[cfg(unix)]
 pub fn free_space(folder: &Path) -> Option<u64> {

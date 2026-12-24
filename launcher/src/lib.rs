@@ -8,6 +8,7 @@ pub mod auth;
 pub mod bring;
 pub mod character_select;
 pub mod client_fixes;
+pub mod interface_size;
 pub mod client_text;
 pub mod directory;
 pub mod fill;
@@ -161,6 +162,9 @@ const LOCALE_LIMIT: u64 = 64 * 1024 * 1024;
 pub struct LaunchSettings {
     pub width: u32,
     pub height: u32,
+    /// Fill the screen: the game opens its window maximised, which leaves out the taskbar, or the Mac's
+    /// menu bar and Dock, whatever the display scale. Width and height are for when it is made smaller.
+    pub fill: bool,
 }
 
 impl Default for LaunchSettings {
@@ -168,6 +172,7 @@ impl Default for LaunchSettings {
         Self {
             width: 1280,
             height: 800,
+            fill: false,
         }
     }
 }
@@ -177,10 +182,17 @@ impl LaunchSettings {
     pub const OLD_DEFAULT: Self = Self {
         width: 1024,
         height: 768,
+        fill: false,
     };
 
-    /// (R) The largest window a first start asks for.
-    pub const LARGEST: Self = Self { width: 1600, height: 1000 };
+    /// (R) The largest window a first start asks for, other than the whole screen.
+    pub const LARGEST: Self = Self { width: 1600, height: 1000, fill: false };
+
+    /// The first start's choice: the whole screen if it is larger than 1920 x 1080 `pixels`, where the
+    /// interface grows with it (`interface_size`); else a window that fits the `room`.
+    pub fn first(room: (f32, f32), pixels: (f32, f32)) -> Self {
+        Self { fill: pixels.0 > 1920.0 || pixels.1 > 1080.0, ..Self::LARGEST.within(room.0, room.1) }
+    }
 
     /// The room for a window's inside on a screen of this size, in scaled pixels as Windows gives the
     /// game: without its frame and the taskbar.
@@ -194,13 +206,14 @@ impl LaunchSettings {
         Self {
             width: self.width.min(width.max(640.0) as u32),
             height: self.height.min(height.max(480.0) as u32),
+            ..self
         }
     }
 
     pub fn validate(self) -> Result<()> {
         // (R) Bound accidental/pathological local settings, not recovered game limits.
-        if !(640..=3840).contains(&self.width) || !(480..=2160).contains(&self.height) {
-            return Err("Window size must be 640–3840 by 480–2160.".into());
+        if !(640..=7680).contains(&self.width) || !(480..=4320).contains(&self.height) {
+            return Err("Window size must be 640–7680 by 480–4320.".into());
         }
         Ok(())
     }
@@ -681,7 +694,7 @@ impl LaunchPlan {
                 ("WindowedWidth", settings.width.to_string()),
                 ("WindowedHeight", settings.height.to_string()),
                 ("Mode", "Windowed".into()),
-                ("Maximized", "0".into()),
+                ("Maximized", u32::from(settings.fill).to_string()),
             ] {
                 options = replace_setting(&options, key, &value)?;
             }
