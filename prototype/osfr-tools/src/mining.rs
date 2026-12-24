@@ -1521,7 +1521,7 @@ impl Type8Engine {
             name_id: row.name_id,
             description_id: row.name_id,
             category: row.category,
-            bonus: row.category == 4,
+            bonus: osfr_tools::minigame::bonus_category(row.category),
             stars: i32::try_from(paid(index).stars).unwrap_or(0),
             coins: i32::try_from(paid(index).coins).unwrap_or(0),
             total: if matches!(row.counts, Counts::Bin(_)) { row.target } else { 0 },
