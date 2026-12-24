@@ -75,6 +75,8 @@ struct Question {
     admin: bool,
     /// All of `access` was in view: only then can the player say yes.
     read: bool,
+    /// The window for it, which only grows: a scroll bar that comes and goes would move the line breaks.
+    size: Vec2,
 }
 
 /// An earlier world, as the list shows it.
@@ -394,11 +396,13 @@ impl Launcher {
     /// As large as its text, if the launcher's window is. The warnings come first, and those that do not fit
     /// must be scrolled through before a yes.
     fn question_window(&self, ctx: &egui::Context, question: &mut Question, buttons: &mut [(&'static str, f32, bool)]) -> Option<&'static str> {
-        const ID: &str = "rd-move-question";
         let room = ctx.content_rect().size() - Vec2::splat(48.0);
-        let wanted: f32 = ctx.data(|data| data.get_temp(ID.into())).unwrap_or(440.0);
-        let size = Vec2::new((room.x * 0.75).clamp(640.0, 1200.0), wanted).min(room);
-        let (pressed, needed) = self.dialog_frame(ctx, ID, size, &question.title, |ui| {
+        let width = (room.x * 0.75).clamp(640.0, 1200.0).min(room.x);
+        if question.size.x != width {
+            question.size = Vec2::new(width, 300.0);
+        }
+        let size = question.size.min(room);
+        let (pressed, needed) = self.dialog_frame(ctx, "rd-move-question", size, &question.title, |ui| {
             let start = ui.available_height();
             let part = |ui: &mut egui::Ui, name: &str, height: f32, lines: &[String], color: Color32| {
                 let area = egui::ScrollArea::vertical().id_salt(name).max_height(height.max(44.0));
@@ -410,18 +414,20 @@ impl Launcher {
             // Some lines of the two worlds and the buttons stay in view too.
             let warnings = part(ui, "warnings", start - 180.0, &question.access, Color32::from_rgb(255, 236, 160));
             question.read |= warnings.state.offset.y + warnings.inner_rect.height() >= warnings.content_size.y - 1.0;
-            if !question.access.is_empty() {
+            let hidden = |part: &egui::scroll_area::ScrollAreaOutput<()>| part.content_size.y - part.inner_rect.height();
+            if hidden(&warnings) > 1.0 {
                 ui.small(RichText::new(if question.read { "" } else { "Scroll down to read all of this first." }).color(Color32::WHITE));
+            }
+            if !question.access.is_empty() {
                 ui.separator();
             }
             let worlds = part(ui, "worlds", ui.available_height() - 60.0, &question.lines, Color32::WHITE);
             buttons.iter_mut().for_each(|(_, _, ready)| *ready |= question.read);
             let pressed = self.dialog_buttons(ui, buttons);
-            let hidden = |part: &egui::scroll_area::ScrollAreaOutput<()>| part.content_size.y - part.inner_rect.height();
-            (pressed, size.y - ui.available_height() + hidden(&warnings) + hidden(&worlds))
+            (pressed, size.y + hidden(&warnings).max(0.0) + hidden(&worlds).max(0.0))
         });
-        if (needed - wanted).abs() > 1.0 {
-            ctx.data_mut(|data| data.insert_temp(ID.into(), needed));
+        if needed > question.size.y + 0.5 {
+            question.size.y = needed;
             ctx.request_repaint();
         }
         pressed
@@ -553,7 +559,7 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
             let admin = offers_admin(&incoming.access, own.others());
             let access = [start_anew(&incoming.without), access(&incoming.access, here, admin)].concat();
             let (title, doing) = (format!("Use the world from {device}?"), format!("Your {HERE} takes the world from {device}..."));
-            tell(Note::Ask(Question { title, doing, lines, access, here, unreadable: incoming.unreadable.is_some(), admin, read: false }, answer));
+            tell(Note::Ask(Question { title, doing, lines, access, here, unreadable: incoming.unreadable.is_some(), admin, read: false, size: Vec2::ZERO }, answer));
             // The window drops its end when it closes, and that is a no.
             let said = player.recv().ok().filter(|_| !stop.load(Ordering::Relaxed)).unwrap_or(Answer::No);
             let yes = said != Answer::No;
@@ -809,7 +815,7 @@ fn restore(own: &Own, world: &World, name: &str, stop: &AtomicBool, tell: &dyn F
         let there = kept.and_then(|one| one.header).map_or_else(|| UNREADABLE.into(), |header| sheets(&world.characters(&header)));
         let (title, doing) = ("Go back to this world?".into(), format!("Your {HERE} goes back to that world..."));
         let (answer, player) = mpsc::channel();
-        tell(Note::Ask(Question { title, doing, lines: compare(&there, present), access, here, unreadable: broken, admin, read: false }, answer));
+        tell(Note::Ask(Question { title, doing, lines: compare(&there, present), access, here, unreadable: broken, admin, read: false, size: Vec2::ZERO }, answer));
         // As for the phone's world: a closed window is a no.
         wish = player.recv().ok().filter(|_| !stop.load(Ordering::Relaxed)).unwrap_or(Answer::No);
     }
@@ -902,7 +908,7 @@ impl Launcher {
                 }
             }
             1 => Screen::Question(
-                Question { title: "Use the world from a phone with a name of forty letters..?".into(), doing: String::new(), lines: vec![format!("There: {names}."); 5], access: vec![format!("New player who can join: {names} (admin)."); 3], here: true, unreadable: true, admin: true, read: false },
+                Question { title: "Use the world from a phone with a name of forty letters..?".into(), doing: String::new(), lines: vec![format!("There: {names}."); 5], access: vec![format!("New player who can join: {names} (admin)."); 3], here: true, unreadable: true, admin: true, read: false, size: Vec2::ZERO },
                 mpsc::channel().0,
             ),
             _ => Screen::Earlier(vec![kept("1"), kept("2")], NOBODY_NEW.into(), Some("2".into())),
@@ -977,7 +983,8 @@ mod tests {
     fn no_yes_before_the_warnings_were_in_view() {
         use redesign::update_popup_tests::{caption, frame_at};
         let stranger = |n: usize| Access { you: false, characters: vec![format!("Stranger{n} {}", "Moonwhisper".repeat(7))], before: None, after: Some("admin".into()), keys: true, sanctions: false };
-        for (many, size) in [(3, [800.0, 600.0]), (3, [1407.0, 791.0]), (3, [1264.0, 790.0]), (3, [2560.0, 1440.0]), (60, [1264.0, 790.0])] {
+        let sizes = (1200..1300).step_by(4).map(|width| (3, [width as f32, 790.0])); // a scroll bar can move the line breaks
+        for (many, size) in [(3, [800.0, 600.0]), (3, [1407.0, 791.0]), (3, [2560.0, 1440.0]), (60, [1264.0, 790.0])].into_iter().chain(sizes) {
             let ctx = egui::Context::default();
             let cc = eframe::CreationContext::_new_kittest(ctx.clone());
             let mut app = Launcher::new(&cc, None, false, Default::default(), false, Some(1.0)).unwrap();
@@ -1007,6 +1014,11 @@ mod tests {
                 assert!(caption(&show(vec![]), access.last().unwrap()).is_some());
             } else {
                 assert_eq!(seen, access.len(), "{size:?}");
+                // Where there is room all of it shows, and the window keeps still.
+                let last = "Your present world is kept under Earlier worlds.";
+                let places: Vec<_> = (0..4).map(|_| { let view = show(vec![]); (caption(&view, USE).unwrap(), caption(&view, last)) }).collect();
+                assert!(places.iter().all(|place| *place == places[0]), "{size:?}: {places:?}");
+                assert!(size[0] == 800.0 || places[0].1.is_some(), "{size:?}");
             }
             click(&mut show);
             assert_eq!(player.try_recv(), Ok(Answer::Yes), "{many} {size:?}");

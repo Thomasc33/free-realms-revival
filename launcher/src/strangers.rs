@@ -163,7 +163,7 @@ impl Launcher {
         }
         let buttons = [(TERMS, 220.0, true), ("Not now", 150.0, true)];
         let pressed = self.dialog(ctx, "rd-unlisted", Vec2::new(620.0, 270.0), "The public server list has new terms", &buttons, |ui| {
-            for text in [UNLISTED, "Friends who have your address can still join. You find this on the Host page too."] {
+            for text in [UNLISTED, "Friends who have your address can still join."] {
                 ui.label(RichText::new(text).color(Color32::WHITE));
                 ui.add_space(6.0);
             }
