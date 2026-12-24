@@ -164,7 +164,7 @@ firewall.
 ## How much it needs
 
 Measured on 23 December 2026 with this version and the real world content, **on a Mac with an M4 Pro, not on a rented computer**. The
-players were ten test programs that walked and chatted for ten minutes. They did not fight or play minigames, and real players may need more.
+players were ten test programs that walked and chatted for nine minutes. They did not fight or play minigames, and real players may need more.
 
 | | Nobody playing | Ten players |
 |---|---|---|
