@@ -53,6 +53,7 @@ Credits
   Resources/Battles.json: exit points and first-wave positions). achievements.json takes
   each achievement's name, description, icon, category and trophy ids from its live 2014 catalogue
   (Resources/Achievements.json).
+- qrcode-rust (kennytm, MIT or Apache-2.0), which makes the code that the launcher shows to the phone.
 - FreeRealmsLocaleTools, used to build the client's text packs.
 - fr-adr-toolkit, used to check our reading of the client's actor and model files.
 - League-Soccer (awest813) and GameplayFootball, for the soccer ball physics and AI we adapted (Apache-2.0).

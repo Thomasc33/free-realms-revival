@@ -132,6 +132,8 @@ impl Launcher {
             self.wine_window(ctx);
         } else if self.runner.offering() {
             self.characters_window(ctx);
+        } else if self.moving.open() {
+            self.moving_window(ctx);
         } else if modal {
             self.update_window(ctx);
         } else {
@@ -1475,6 +1477,7 @@ impl Launcher {
             && self.pending_local.is_none()
             && self.child.is_none()
             && self.server_job.is_none()
+            && !self.moving.busy()
             && self.patch_allows_play()
             && (self.screenshot.is_none() || self.focus_play_on_start);
         let play = theme::button(
@@ -1745,6 +1748,9 @@ impl Launcher {
             ui.add_space(6.0);
         }
         ui.add_space(10.0);
+        if mode == 0 {
+            self.moving_buttons(ui);
+        }
         if self.host_internet {
             ui.label(RichText::new("Everyone who joins (and everyone, if you list it) sees your home's IP address. For friends, \"Friends nearby\" with Tailscale is safer: nothing is open to the internet.").strong().color(Color32::WHITE));
             ui.add_space(6.0);
@@ -1961,7 +1967,8 @@ impl Launcher {
         let idle = self.pending.is_none()
             && self.pending_local.is_none()
             && self.child.is_none()
-            && self.server_job.is_none();
+            && self.server_job.is_none()
+            && !self.moving.busy();
         // A79: the same wait PLAY NOW! shows, so a greyed button says why.
         let host_label = match &self.server_job {
             Some(job) if job.had_server => "CHECKING...",
@@ -2041,6 +2048,10 @@ impl Launcher {
                     let size = Vec2::new(width, 40.0);
                     let hint = "Their player names, e.g. sam_1 kit22";
                     changed |= theme::text_field(ui, &self.art, names, hint, size, 2048).changed();
+                    if names.trim().is_empty() {
+                        // Also how a world with friends in it arrives from the phone.
+                        ui.label(RichText::new(NOBODY_NEW).color(Color32::from_rgb(255, 236, 160)));
+                    }
                     ui.label(RichText::new("Used from the next time you host. People who already\njoined stay, even if you remove their name.").color(Color32::WHITE));
                 } else {
                     ui.label(RichText::new("Anyone who has your join details can join, as a plain player.").color(Color32::WHITE));
@@ -2062,6 +2073,9 @@ impl Launcher {
         }
     }
 }
+
+/// Under the empty list of names. Fixed breaks, as the texts around it.
+const NOBODY_NEW: &str = "Nobody new can join until you add names here. People who\nalready joined still can.";
 
 /// A purple panel's title, centred below its corner ornaments.
 pub(super) fn panel_title(ui: &mut egui::Ui, text: &str) {
@@ -2455,8 +2469,11 @@ pub(super) mod update_popup_tests {
             (app.host_page, app.host, app.host_internet, app.list_realm, app.list_warned) = (true, true, true, true, true);
             app.host_public = "203.0.113.200".into();
         };
-        let pages: [(&str, Page); 14] = [
+        let pages: [(&str, Page); 17] = [
             ("play", |_| ()),
+            ("phone code", |_| ()),
+            ("phone question", |_| ()),
+            ("earlier worlds", |_| ()),
             ("play installed", |app| app.client = "C:\\Games\\Free Realms\\client".into()),
             ("realms", |app| {
                 let profile = auth::Profile::new("realm-1", "a_long_name_here (AB12-CD34-EF56-7890)", "203.0.113.200:20043", [1; 32], "a_long_name_here").unwrap();
@@ -2503,6 +2520,10 @@ pub(super) mod update_popup_tests {
                 url: String::new(),
             }];
             open(&mut app);
+            let window = ["phone code", "phone question", "earlier worlds"].iter().position(|page| *page == name);
+            if let Some(which) = window {
+                app.preview_moving(&ctx, which);
+            }
             // The game's own font, used once the client is there, is wider than the built-in one.
             let mut fonts = egui::FontDefinitions::default();
             for font in fonts.font_data.values_mut() {
@@ -2517,7 +2538,9 @@ pub(super) mod update_popup_tests {
                     frame_at(&ctx, &mut app, vec![], size);
                 }
                 let view = frame_at(&ctx, &mut app, vec![], size);
-                bad.extend(sideways(&view, size).into_iter().map(|b| format!("{name} {:.0}: {b}", size.x)));
+                let wrong = sideways(&view, size).into_iter();
+                // A window lies over the page on purpose.
+                bad.extend(wrong.filter(|b| window.is_none() || b.starts_with("cut")).map(|b| format!("{name} {:.0}: {b}", size.x)));
             }
         }
         assert!(bad.is_empty(), "\n{}", bad.join("\n"));

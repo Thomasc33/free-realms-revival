@@ -8,6 +8,7 @@ mod controller;
 mod diagnostics;
 mod download;
 mod modding;
+mod moving;
 mod own_world;
 mod problem;
 mod redesign;
@@ -633,6 +634,7 @@ pub(crate) struct Launcher {
     /// The realm whose sandbox could not be set up, and why: the player is asked what to do.
     unprotected: Option<(String, String)>,
     runner: runner::Runner,
+    moving: moving::Moving,
     /// The asset responder lives exactly as long as the client it serves.
     child: Option<(Game, Option<Responder>)>,
     /// T771: the servers "Play locally" started; dropping it stops them when the client closes.
@@ -796,6 +798,7 @@ impl Launcher {
             sandbox: true,
             unprotected: None,
             runner: runner::Runner::default(),
+            moving: moving::Moving::default(),
             client_job: None,
             download_pending: false,
             download_preview: false,
@@ -853,6 +856,7 @@ impl Launcher {
             || self.update_installing()
             || self.pending.is_some()
             || self.modding.busy()
+            || self.moving.busy()
             || self.child.is_some()
         {
             return;
@@ -1002,6 +1006,7 @@ impl Launcher {
             || self.pending.is_some()
             || self.pending_local.is_some()
             || self.child.is_some()
+            || self.moving.busy()
         {
             return;
         }
@@ -1146,7 +1151,7 @@ impl Launcher {
         let Some(root) = self.launcher_dir.clone() else {
             return;
         };
-        if self.screenshot.is_some() || self.update_installing() || self.server_job.is_some() {
+        if self.screenshot.is_some() || self.update_installing() || self.server_job.is_some() || self.moving.busy() {
             return;
         }
         let had_server = LocalSettings::packaged(&root).missing().is_empty();
@@ -1182,6 +1187,7 @@ impl Launcher {
             && self.server_job.is_none()
             && self.client_job.is_none()
             && !self.runner.busy()
+            && !self.moving.busy()
             && self.patch_job.is_none()
             && self.news_rx.is_none()
             && self.browser_rx.is_none()
@@ -2273,12 +2279,14 @@ impl eframe::App for Launcher {
         self.poll_client();
         self.poll_wine();
         self.poll_characters();
+        self.poll_moving(ctx);
         self.poll_mods(ctx);
         self.poll_report(ctx);
         if let Some(receiver) = &self.pending_local {
             match receiver.try_recv() {
                 Ok(result) => {
                     self.pending_local = None;
+                    self.read_approved(); // the start may have finished a move
                     match result {
                         Ok((child, responder, realm)) => {
                             self.child = Some((child, responder));
@@ -2411,6 +2419,7 @@ impl eframe::App for Launcher {
 
 impl Drop for Launcher {
     fn drop(&mut self) {
+        self.moving.end();
         // On Windows the servers end with this process, so they get their time to save here.
         if let Some(stopping) = self.stopping.take() {
             let _ = stopping.join();

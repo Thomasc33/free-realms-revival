@@ -1,0 +1,644 @@
+//! The player's own world on the phone and back (`savesync/README.md`): the code, the question before the
+//! phone's world takes the place of the one here, and the earlier worlds.
+//!
+//! The code is a secret. It is only ever drawn: never logged, never part of a text.
+use super::{own_world::Own, *};
+use osfr_launcher::{age, local};
+use savesync::{
+    Access, Backup, Error, Sheet, World,
+    nearby::{Event, Offer},
+};
+use std::cell::RefCell;
+
+const LIFE: Duration = Duration::from_secs(3 * 60);
+/// (R) The first server that holds `state.lock`, without which it could write to a world that is moving.
+const FIRST_SERVER: savesync::Version = savesync::Version(0, 5, 2);
+const HERE: &str = if cfg!(windows) {
+    "PC"
+} else if cfg!(target_os = "macos") {
+    "Mac"
+} else {
+    "computer"
+};
+/// Of a list of characters, in a line.
+const SHOWN: usize = 6;
+
+const TITLE: &str = "Continue on your phone";
+const EARLIER: &str = "Earlier worlds";
+const CLOSE: &str = "Close";
+const NEW_CODE: &str = "New code";
+const USE: &str = "Use it";
+const KEEP: &str = "Keep mine";
+/// Instead, while there is nothing here to keep.
+const NO: &str = "Not now";
+
+/// What the player asked for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Task {
+    Phone,
+    Earlier,
+    Restore(String),
+    Delete(String),
+}
+
+/// The code as black and white squares, with its margin.
+type Squares = egui::ColorImage;
+
+/// The phone's world, before the player says yes to it.
+#[derive(Clone, Debug, Default)]
+struct Question {
+    device: String,
+    lines: Vec<String>,
+    /// Who could do more or less. In another colour.
+    access: Vec<String>,
+    /// This computer has a world.
+    here: bool,
+}
+
+/// An earlier world, as the list shows it.
+#[derive(Clone, Debug)]
+struct Kept {
+    name: String,
+    lines: [String; 2],
+}
+
+/// From the worker to the window.
+enum Note {
+    Code(Squares),
+    Connected(String),
+    Ask(Question, mpsc::Sender<bool>),
+    /// The world here is another one now.
+    Changed,
+    /// The end, in lines. `true`: a new code may help.
+    Said(Vec<String>, bool),
+    Earlier(Vec<Kept>, String),
+}
+
+enum Screen {
+    Wait(String),
+    Code { picture: egui::TextureHandle, until: Instant },
+    Question(Question, mpsc::Sender<bool>),
+    Said(Vec<String>, bool),
+    /// The third is the one whose deletion waits for a second press.
+    Earlier(Vec<Kept>, String, Option<String>),
+}
+
+struct Job {
+    stop: Arc<AtomicBool>,
+    notes: mpsc::Receiver<Note>,
+    worker: std::thread::JoinHandle<()>,
+}
+
+#[derive(Default)]
+pub(crate) struct Moving {
+    job: Option<Job>,
+    screen: Option<Screen>,
+    /// To do once the game server is installed.
+    after_server: Option<Task>,
+}
+
+impl Moving {
+    /// The world may be read or replaced right now.
+    pub fn busy(&self) -> bool {
+        self.job.is_some()
+    }
+
+    pub fn open(&self) -> bool {
+        self.screen.is_some()
+    }
+
+    /// Without a window nobody answers: a question that is open counts as no.
+    fn close(&mut self) {
+        self.screen = None;
+        self.after_server = None;
+        if let Some(job) = &self.job {
+            job.stop.store(true, Ordering::Relaxed);
+        }
+    }
+
+    /// The launcher ends. A world that is just being put in place is finished first.
+    pub fn end(&mut self) {
+        self.close();
+        if let Some(job) = self.job.take() {
+            let _ = job.worker.join();
+        }
+    }
+}
+
+impl Launcher {
+    /// Who may join comes from a file that a move can make.
+    pub(crate) fn read_approved(&mut self) {
+        self.approved = self.launcher_dir.as_deref().and_then(|root| LocalSettings::packaged(root).approved());
+    }
+
+    /// Under the cards of the Host page, while the world is only the player's own.
+    pub(crate) fn moving_buttons(&mut self, ui: &mut egui::Ui) {
+        let playing = self.child.is_some() || self.pending.is_some();
+        let playing = playing || self.local.is_some() || self.pending_local.is_some() || self.stopping.is_some();
+        let ready = !playing && self.server_job.is_none() && !self.moving.busy() && !self.update_installing() && self.launcher_dir.is_some();
+        for (label, width, task) in [(TITLE, 260.0, Task::Phone), (EARLIER, 170.0, Task::Earlier)] {
+            if theme::button(ui, &self.art, label, Vec2::new(width, 44.0), ready, theme::ButtonSkin::Standard).clicked() {
+                self.start_moving(ui.ctx(), task);
+            }
+        }
+        let text = if playing {
+            "Close the game first. Your world is saved when it closes."
+        } else if self.server_job.is_some() {
+            "The game server is being checked. Wait a moment."
+        } else {
+            "Take your own world to your phone, and bring it back."
+        };
+        ui.label(RichText::new(text).color(Color32::WHITE));
+    }
+
+    fn start_moving(&mut self, ctx: &egui::Context, task: Task) {
+        let Some(root) = self.launcher_dir.clone().filter(|_| self.screenshot.is_none()) else { return };
+        if !LocalSettings::packaged(&root).missing().is_empty() {
+            // Its tools look at every world that comes in, and its content names jobs and levels.
+            self.start_server_job(true);
+            self.moving.screen = Some(Screen::Wait("The launcher gets the game server first. This happens once and can take some minutes.".into()));
+            self.moving.after_server = Some(task);
+            return;
+        }
+        let before = self.moving.job.take();
+        let (sender, notes) = mpsc::channel();
+        let stop = Arc::new(AtomicBool::new(false));
+        let (stopped, ctx) = (stop.clone(), ctx.clone());
+        let worker = std::thread::spawn(move || {
+            if let Some(job) = before {
+                job.stop.store(true, Ordering::Relaxed);
+                let _ = job.worker.join();
+            }
+            let tell = |note| {
+                let _ = sender.send(note);
+                ctx.request_repaint();
+            };
+            if let Err(error) = work(&root, task, &stopped, &tell) {
+                tell(Note::Said(vec![error], false));
+            }
+        });
+        self.moving.job = Some(Job { stop, notes, worker });
+        self.moving.screen = Some(Screen::Wait("One moment...".into()));
+    }
+
+    pub(crate) fn poll_moving(&mut self, ctx: &egui::Context) {
+        if self.server_job.is_none()
+            && let Some(task) = self.moving.after_server.take()
+        {
+            let root = self.launcher_dir.as_deref();
+            if root.is_some_and(|root| LocalSettings::packaged(root).missing().is_empty()) {
+                self.start_moving(ctx, task);
+            } else {
+                self.moving.screen = Some(Screen::Said(vec![self.message.clone()], false));
+            }
+        }
+        while let Some(note) = self.moving.job.as_ref().and_then(|job| job.notes.try_recv().ok()) {
+            self.take_note(ctx, note);
+        }
+        // Its last note is read in the next frame at the latest.
+        if self.moving.job.as_ref().is_some_and(|job| job.worker.is_finished()) {
+            while let Some(note) = self.moving.job.as_ref().and_then(|job| job.notes.try_recv().ok()) {
+                self.take_note(ctx, note);
+            }
+            self.moving.job = None;
+            if let Some(Screen::Wait(_) | Screen::Code { .. } | Screen::Question(..)) = self.moving.screen {
+                self.moving.screen = Some(Screen::Said(vec!["That stopped before it was done. Try again.".into()], false));
+            }
+        } else if self.moving.busy() {
+            ctx.request_repaint_after(Duration::from_millis(250));
+        }
+    }
+
+    fn take_note(&mut self, ctx: &egui::Context, note: Note) {
+        if let Note::Changed = note {
+            self.read_approved();
+            // Not a new world any more: PLAY starts the one that came.
+            self.runner.new_world.store(false, Ordering::Relaxed);
+            return;
+        }
+        if !self.moving.open() {
+            // The player closed the window. What was already done is still worth a line.
+            if let Note::Said(lines, _) = note {
+                self.message = lines.join(" ");
+            }
+            return;
+        }
+        self.moving.screen = Some(match note {
+            Note::Changed => return,
+            Note::Code(squares) => Screen::Code {
+                picture: ctx.load_texture("code", squares, egui::TextureOptions::NEAREST),
+                until: Instant::now() + LIFE,
+            },
+            Note::Connected(device) => Screen::Wait(format!("Connected to {device}.")),
+            Note::Ask(question, answer) => Screen::Question(question, answer),
+            Note::Said(lines, again) => Screen::Said(lines, again),
+            Note::Earlier(list, said) => Screen::Earlier(list, said, None),
+        });
+    }
+
+    pub(crate) fn moving_window(&mut self, ctx: &egui::Context) {
+        let Some(screen) = self.moving.screen.take() else { return };
+        let white = |ui: &mut egui::Ui, text: &str| {
+            ui.label(RichText::new(text).color(Color32::WHITE));
+            ui.add_space(6.0);
+        };
+        let close = (CLOSE, 150.0, true);
+        let new_code = (NEW_CODE, 150.0, true);
+        let mut next = None;
+        // Each screen has its own id, so that no button inherits the focus of another screen's.
+        let (screen, pressed) = match screen {
+            Screen::Wait(text) => {
+                let pressed = self.dialog(ctx, "rd-move", Vec2::new(600.0, 220.0), TITLE, &[close], |ui| white(ui, &text));
+                (Screen::Wait(text), pressed)
+            }
+            Screen::Code { picture, until } => {
+                ctx.request_repaint_after(Duration::from_millis(500));
+                let left = until.saturating_duration_since(Instant::now()).as_secs();
+                let pressed = self.dialog(ctx, "rd-move-code", Vec2::new(700.0, 620.0), TITLE, &[new_code, close], |ui| {
+                    white(ui, "Open Free Realms on your phone, tap Continue from my PC, and point it at this code.");
+                    ui.vertical_centered(|ui| {
+                        // Whole pixels for each square keep the edges sharp.
+                        let (squares, scale) = (picture.size()[0] as f32, ui.ctx().pixels_per_point());
+                        let side = (300.0 * scale / squares).floor().max(1.0) * squares / scale;
+                        ui.image((picture.id(), Vec2::splat(side)));
+                    });
+                    ui.add_space(6.0);
+                    white(ui, network());
+                    white(ui, &format!("This code works once, for 3 minutes. Don't share a picture of it. Time left: {}:{:02}", left / 60, left % 60));
+                });
+                (Screen::Code { picture, until }, pressed)
+            }
+            Screen::Question(question, answer) => {
+                let title = format!("Use the world from {}?", question.device);
+                let buttons = [(USE, 150.0, true), (if question.here { KEEP } else { NO }, 150.0, true)];
+                let pressed = self.dialog(ctx, "rd-move-question", Vec2::new(640.0, 440.0), &title, &buttons, |ui| {
+                    question.lines.iter().for_each(|line| white(ui, line));
+                    for line in &question.access {
+                        ui.label(RichText::new(line).color(Color32::from_rgb(255, 236, 160)));
+                    }
+                });
+                if let Some(pressed) = pressed {
+                    let _ = answer.send(pressed == USE);
+                    let text = if pressed == USE { format!("Your {HERE} takes the world from {}...", question.device) } else { "One moment...".into() };
+                    (Screen::Wait(text), None)
+                } else {
+                    (Screen::Question(question, answer), None)
+                }
+            }
+            Screen::Said(lines, again) => {
+                let buttons = if again { vec![new_code, close] } else { vec![close] };
+                let pressed = self.dialog(ctx, "rd-move-said", Vec2::new(600.0, 290.0), TITLE, &buttons, |ui| {
+                    lines.iter().for_each(|line| white(ui, line));
+                });
+                (Screen::Said(lines, again), pressed)
+            }
+            Screen::Earlier(list, said, mut sure) => {
+                let pressed = self.dialog(ctx, "rd-earlier", Vec2::new(700.0, 520.0), EARLIER, &[close], |ui| {
+                    if !said.is_empty() {
+                        white(ui, &said);
+                    }
+                    white(ui, if list.is_empty() {
+                        "There are none yet. When a world from your phone takes the place of yours, yours is kept here."
+                    } else {
+                        "You can go back to one of these. Your present world is then kept here too."
+                    });
+                    for kept in &list {
+                        ui.separator();
+                        for line in &kept.lines {
+                            ui.label(RichText::new(line).color(Color32::WHITE));
+                        }
+                        ui.push_id((&kept.name, sure.as_ref() == Some(&kept.name)), |ui| ui.horizontal(|ui| {
+                            let mut button = |label, width| {
+                                theme::button(ui, &self.art, label, Vec2::new(width, 40.0), true, theme::ButtonSkin::Standard).clicked()
+                            };
+                            if sure.as_ref() == Some(&kept.name) {
+                                if button("Delete for good", 180.0) {
+                                    next = Some(Task::Delete(kept.name.clone()));
+                                }
+                                if button("Don't delete", 150.0) {
+                                    sure = None;
+                                }
+                            } else {
+                                if button("Go back to this", 180.0) {
+                                    next = Some(Task::Restore(kept.name.clone()));
+                                }
+                                if button("Delete", 110.0) {
+                                    sure = Some(kept.name.clone());
+                                }
+                            }
+                        }));
+                    }
+                });
+                (Screen::Earlier(list, said, sure), pressed)
+            }
+        };
+        self.moving.screen = Some(screen);
+        match pressed {
+            Some(NEW_CODE) => next = Some(Task::Phone),
+            Some(_) => return self.moving.close(),
+            None => {}
+        }
+        if let Some(task) = next {
+            self.start_moving(ctx, task);
+        }
+    }
+}
+
+fn network() -> &'static str {
+    if cfg!(windows) {
+        "Your phone must be on the same Wi-Fi. If Windows asks, allow the launcher on private networks."
+    } else if cfg!(target_os = "macos") {
+        "Your phone must be on the same Wi-Fi. If your Mac asks about the network, allow the launcher."
+    } else {
+        "Your phone must be on the same Wi-Fi."
+    }
+}
+
+/// On the worker's thread: every call here may wait for the disk, the phone or the player.
+fn work(root: &Path, task: Task, stop: &AtomicBool, tell: &dyn Fn(Note)) -> Result<(), String> {
+    let own = Own::of(root)?;
+    if own.version.is_none_or(|version| version < FIRST_SERVER) {
+        return Err("Your game server is too old for this. Open the launcher while you are online: it updates the server by itself. Then try again.".into());
+    }
+    let world = own.open().map_err(|error| error.to_string())?;
+    let closed_before = own.local.whitelist().is_file();
+    match task {
+        Task::Phone => serve(&own, &world, stop, tell),
+        Task::Earlier => list(&world, String::new(), tell),
+        Task::Delete(name) => {
+            let said = world.forget(&name).map_or_else(|error| error.to_string(), |()| "That world is deleted.".into());
+            list(&world, said, tell)
+        }
+        Task::Restore(name) => {
+            let said = match world.restore(&name) {
+                Ok(_) => {
+                    changed(&own, &world, tell)?;
+                    let mut said = "You are back in that world. PLAY starts it. The one you had is kept here.".to_owned();
+                    if !closed_before && own.local.whitelist().is_file() {
+                        said = format!("{said} {NOBODY_NEW}");
+                    }
+                    said
+                }
+                Err(error) => error.to_string(),
+            };
+            list(&world, said, tell)
+        }
+    }
+}
+
+const NOBODY_NEW: &str = "Others play in this world too. If you host it, nobody new can join until you add their names on the Host page.";
+
+/// Another world is here: the next start must know its account, and the window who may join.
+fn changed(own: &Own, world: &World, tell: &dyn Fn(Note)) -> Result<(), String> {
+    let marked = own.mark(world, true).map_err(|error| error.to_string());
+    tell(Note::Changed);
+    marked
+}
+
+fn serve(own: &Own, world: &World, stop: &AtomicBool, tell: &dyn Fn(Note)) -> Result<(), String> {
+    let offer = Offer::open(&local::host_addresses(), LIFE).map_err(|error| {
+        log::warn!("no address for the phone: {error}");
+        format!("This {HERE} is on no home network. Connect it to the Wi-Fi that your phone uses, then try again.")
+    })?;
+    tell(Note::Code(squares(offer.code())?));
+    let closed_before = own.local.whitelist().is_file();
+    #[derive(Default)]
+    struct Seen {
+        device: String,
+        sent: bool,
+        wanted: bool,
+        kept: bool,
+        received: bool,
+    }
+    let seen = RefCell::new(Seen::default());
+    let done = offer.serve(
+        world,
+        stop,
+        &mut |event| match event {
+            Event::Refused => {}
+            Event::Connected { device } => {
+                seen.borrow_mut().device.clone_from(&device);
+                tell(Note::Connected(device));
+            }
+            Event::Sent => seen.borrow_mut().sent = true,
+            Event::Received => seen.borrow_mut().received = true,
+        },
+        &mut |incoming| {
+            let (answer, player) = mpsc::channel();
+            let lines = question(incoming.device, &incoming.characters, incoming.present.as_deref(), incoming.only_history);
+            let here = incoming.present.is_some();
+            let access = access(&incoming.access, here);
+            tell(Note::Ask(Question { device: incoming.device.to_owned(), lines, access, here }, answer));
+            // The window drops its end when it closes, and that is a no.
+            let yes = player.recv().unwrap_or(false) && !stop.load(Ordering::Relaxed);
+            let mut seen = seen.borrow_mut();
+            (seen.wanted, seen.kept) = (yes, yes && incoming.present.is_some() && !incoming.only_history);
+            yes
+        },
+    );
+    let Seen { device, sent, wanted, kept, received } = seen.into_inner();
+    let unchanged = format!("Nothing was changed on this {HERE}.");
+    let mut again = false;
+    let mut lines = Vec::new();
+    if received {
+        // It is here, however the connection ended.
+        changed(own, world, tell)?;
+        lines.push(format!("Your {HERE} now has the progress from {device}."));
+        if kept {
+            lines.push("Your earlier world is kept under Earlier worlds.".into());
+        }
+        if !closed_before && own.local.whitelist().is_file() {
+            lines.push(NOBODY_NEW.into());
+        }
+    } else {
+        match done {
+            Ok(()) if sent => lines.push(format!("Your world is on {device}. You can close this window.")),
+            Ok(()) if wanted => lines.extend([format!("The world from {device} could not be used. Your phone says why."), unchanged]),
+            Ok(()) => lines.extend([format!("{device} is done."), unchanged]),
+            Err(Error::Declined) => lines.push(unchanged),
+            Err(Error::OfferClosed) => (lines, again) = (vec!["This code has run out.".into()], true),
+            Err(Error::Stopped) => lines.push(format!("Stopped. {unchanged}")),
+            Err(error) => {
+                (lines, again) = (vec![error.to_string(), unchanged], true);
+                if sent {
+                    lines.push(format!("Look at {device}: it may have your world already."));
+                }
+            }
+        }
+    }
+    tell(Note::Said(lines, again));
+    Ok(())
+}
+
+/// One pixel for each square, black on white, with the four squares of margin that readers need.
+fn squares(code: &str) -> Result<Squares, String> {
+    const MARGIN: usize = 4;
+    let code = qrcode::QrCode::new(code).map_err(|_| "The code could not be drawn.")?;
+    let (width, side) = (code.width(), code.width() + 2 * MARGIN);
+    let mut picture = egui::ColorImage::filled([side, side], Color32::WHITE);
+    for (at, color) in code.to_colors().into_iter().enumerate() {
+        if color == qrcode::Color::Dark {
+            picture[(at % width + MARGIN, at / width + MARGIN)] = Color32::BLACK;
+        }
+    }
+    Ok(picture)
+}
+
+fn sheets(all: &[Sheet]) -> String {
+    if all.is_empty() {
+        return "Saves without a player".into();
+    }
+    let mut text = all.iter().take(SHOWN).map(|one| format!("{}, level {} {}", one.name, one.level, one.job)).collect::<Vec<_>>().join("; ");
+    if all.len() > SHOWN {
+        text += &format!("; and {} more", all.len() - SHOWN);
+    }
+    text
+}
+
+fn question(device: &str, there: &[Sheet], here: Option<&[Sheet]>, only_history: bool) -> Vec<String> {
+    if only_history {
+        return vec![format!("{device} goes on with the world of this {HERE}. Your progress stays as it is.")];
+    }
+    let mut lines = vec![format!("There: {}.", sheets(there))];
+    match here {
+        Some(here) => lines.extend([format!("Here now: {}.", sheets(here)), "Your present world is kept under Earlier worlds.".into()]),
+        None => lines.push(format!("There is no world on this {HERE} yet.")),
+    }
+    lines
+}
+
+/// What changes for whom, and what to do about it.
+fn access(all: &[Access], here: bool) -> Vec<String> {
+    let mut lines = Vec::new();
+    for one in all {
+        let who = if one.characters.is_empty() { "a player without a character".to_owned() } else { one.characters.join(", ") };
+        let (before, after) = (one.before.as_deref(), one.after.as_deref());
+        match (before, after) {
+            (Some(before), Some(after)) if one.you => {
+                if before != after {
+                    lines.push(format!("You would be {after}, not {before}."));
+                }
+                if one.sanctions {
+                    lines.push("A mute or ban of yours changes.".into());
+                }
+                continue;
+            }
+            (None, after) => lines.push(format!("New player who can join: {who} ({}).", after.unwrap_or("player"))),
+            (_, None) => lines.push(format!("No longer in this world: {who}.")),
+            (Some(before), Some(after)) => {
+                if before != after {
+                    lines.push(format!("{who}: {after}, was {before}."));
+                }
+                if one.keys {
+                    lines.push(format!("{who} can log in with another key."));
+                }
+                if one.sanctions {
+                    lines.push(format!("A mute or ban of {who} changes."));
+                }
+            }
+        }
+    }
+    if all.iter().any(|one| !one.you) {
+        let no = if here { "keep yours" } else { "press Not now" };
+        lines.push(format!("If you do not know them, {no}."));
+    }
+    lines
+}
+
+fn list(world: &World, said: String, tell: &dyn Fn(Note)) -> Result<(), String> {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let kept = world.backups().map_err(|error| error.to_string())?;
+    let kept = kept.into_iter().map(|one| Kept { lines: kept_lines(world, &one, now), name: one.name }).collect();
+    tell(Note::Earlier(kept, said));
+    Ok(())
+}
+
+fn kept_lines(world: &World, one: &Backup, now: u64) -> [String; 2] {
+    // The folder's name begins with the time when it was put there, by this computer's clock.
+    let when = one.name.split('-').next().and_then(|seconds| seconds.parse().ok()).map_or_else(|| "Kept earlier".into(), |then| kept_when(then, now));
+    match &one.header {
+        Some(header) => [format!("{}.", sheets(&world.characters(header))), format!("{when}. From {}.", header.device)],
+        None => ["A world that cannot be read.".into(), format!("{when}. {:.1} MB.", one.size as f64 / 1e6)],
+    }
+}
+
+fn kept_when(then: u64, now: u64) -> String {
+    let count = |n: u64, what: &str| format!("Kept {n} {what}{} ago", if n == 1 { "" } else { "s" });
+    match now.saturating_sub(then) / 60 {
+        0 => "Kept just now".into(),
+        minutes @ 1..60 => count(minutes, "minute"),
+        minutes @ 60..1440 => count(minutes / 60, "hour"),
+        _ => {
+            let (year, month, day) = age::day((then / 86_400) as i64);
+            format!("Kept on {day} {} {year}", age::MONTHS[month as usize - 1])
+        }
+    }
+}
+
+#[cfg(test)]
+impl Launcher {
+    /// For the test of every page's layout, with the longest texts there are.
+    pub(crate) fn preview_moving(&mut self, ctx: &egui::Context, which: usize) {
+        let names = "Abcdefghijklmnop Abcdefghijklmnop, level 20 Demolition Derby Driver";
+        let kept = |name: &str| Kept { name: name.into(), lines: [format!("{names}; {names}."), "Kept on 23 December 2026. From a phone with a name of forty letters..".into()] };
+        self.moving.screen = Some(match which {
+            0 => {
+                let picture = squares(&"A7".repeat(120)).unwrap();
+                Screen::Code { picture: ctx.load_texture("code", picture, egui::TextureOptions::NEAREST), until: Instant::now() + LIFE }
+            }
+            1 => Screen::Question(
+                Question { device: "a phone with a name of forty letters..".into(), lines: vec![format!("There: {names}."); 3], access: vec![format!("New player who can join: {names} (admin)."); 3], here: true },
+                mpsc::channel().0,
+            ),
+            _ => Screen::Earlier(vec![kept("1"), kept("2")], NOBODY_NEW.into(), Some("2".into())),
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_question_names_everyone_who_could_do_more_or_less() {
+        let one = |you, name: &str, before: Option<&str>, after: Option<&str>, keys, sanctions| Access {
+            you,
+            characters: Some(name.to_owned()).filter(|name| !name.is_empty()).into_iter().collect(),
+            before: before.map(Into::into),
+            after: after.map(Into::into),
+            keys,
+            sanctions,
+        };
+        let yours = one(true, "", Some("admin"), Some("player"), false, false);
+        assert_eq!(access(std::slice::from_ref(&yours), true), ["You would be player, not admin."]);
+        let all = [
+            yours,
+            one(false, "Kim Reed", None, Some("admin"), true, false),
+            one(false, "", Some("player"), None, false, false),
+            one(false, "Bo Lark", Some("player"), Some("admin"), true, true),
+        ];
+        assert_eq!(access(&all, true), [
+            "You would be player, not admin.",
+            "New player who can join: Kim Reed (admin).",
+            "No longer in this world: a player without a character.",
+            "Bo Lark: admin, was player.",
+            "Bo Lark can log in with another key.",
+            "A mute or ban of Bo Lark changes.",
+            "If you do not know them, keep yours.",
+        ]);
+        assert_eq!(access(&all[1..2], false)[1], "If you do not know them, press Not now.");
+    }
+
+    /// The window is closed, or the launcher ends, while the phone waits for an answer.
+    #[test]
+    fn a_closed_window_answers_no() {
+        let (answer, player) = mpsc::channel();
+        let (_, notes) = mpsc::channel();
+        let stop = Arc::new(AtomicBool::new(false));
+        let worker = std::thread::spawn(move || assert!(!player.recv().unwrap_or(false)));
+        let mut moving = Moving { job: Some(Job { stop: stop.clone(), notes, worker }), screen: Some(Screen::Question(Question::default(), answer)), after_server: None };
+        assert!(moving.busy() && moving.open());
+        moving.end();
+        assert!(stop.load(Ordering::Relaxed) && !moving.busy() && !moving.open());
+    }
+}

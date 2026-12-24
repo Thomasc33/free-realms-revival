@@ -42,6 +42,15 @@ The client-preparation core uses std and one documented Kernel32 function.
 W100 adds authentication below; there is no regex
 crate, HTTP client crate in Windows, async runtime, Python runtime or game-content dependency.
 
+## The world on the phone (2026-12-23)
+
+| Dependency | Version | Declared licence | Reason |
+|---|---|---|---|
+| savesync (`../savesync`, ours) | 0.1.0 | AGPL-3.0-or-later | The player's own world on their other device. Brings snow (Apache-2.0 OR MIT) for the connection, chacha20poly1305 (Apache-2.0 OR MIT), argon2 (MIT OR Apache-2.0), sha2 |
+| qrcode, by kennytm | 0.15.0 | MIT OR Apache-2.0 | The code that the phone reads. Without its default features it has no dependency of its own; the launcher draws the squares itself |
+
+All new packages in `Cargo.lock` (macOS graph) allow MIT, Apache-2.0 or BSD-3-Clause.
+
 ## Game sandbox (2026-12-21)
 
 `windows-sys` 0.61.2 (MIT OR Apache-2.0) is a direct, Windows-only dependency of
