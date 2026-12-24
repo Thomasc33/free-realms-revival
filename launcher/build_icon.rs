@@ -5,8 +5,14 @@ const RT_ICON: u32 = 3;
 const RT_GROUP_ICON: u32 = 14;
 const SUBDIRECTORY: u32 = 0x8000_0000;
 
-/// `None` when `ico` is not an icon file.
-pub fn object(ico: &[u8]) -> Option<Vec<u8>> {
+/// `None` when `ico` is not an icon file. `arch` is Cargo's name for the processor.
+pub fn object(ico: &[u8], arch: &str) -> Option<Vec<u8>> {
+    // The machine number, and its relocation for an address relative to the image (ADDR32NB).
+    let (machine, relative) = match arch {
+        "x86_64" => (0x8664_u16, 3_u16),
+        "aarch64" => (0xaa64, 2),
+        _ => return None,
+    };
     let u16_at = |at: usize| Some(u16::from_le_bytes(ico.get(at..at + 2)?.try_into().ok()?));
     let u32_at = |at: usize| Some(u32::from_le_bytes(ico.get(at..at + 4)?.try_into().ok()?) as usize);
     let count = u16_at(4)?;
@@ -65,8 +71,8 @@ pub fn object(ico: &[u8]) -> Option<Vec<u8>> {
     let relocations_at = raw_at + section.len() as u32;
     let symbols_at = relocations_at + relocations.len() as u32 * 10;
     let mut out = Vec::new();
-    // File header: x86-64, one section, one symbol.
-    out.extend(0x8664_u16.to_le_bytes());
+    // File header: one section, one symbol.
+    out.extend(machine.to_le_bytes());
     out.extend(1_u16.to_le_bytes());
     out.extend(0_u32.to_le_bytes());
     out.extend(symbols_at.to_le_bytes());
@@ -81,11 +87,11 @@ pub fn object(ico: &[u8]) -> Option<Vec<u8>> {
     out.extend(0_u16.to_le_bytes());
     out.extend(0x4040_0040_u32.to_le_bytes());
     out.extend(section);
-    // Each data entry holds an address relative to the image: IMAGE_REL_AMD64_ADDR32NB.
+    // Each data entry holds an address relative to the image.
     for at in relocations {
         out.extend(at.to_le_bytes());
         out.extend(0_u32.to_le_bytes());
-        out.extend(3_u16.to_le_bytes());
+        out.extend(relative.to_le_bytes());
     }
     // The section symbol (static, section 1, value 0), then an empty string table.
     out.extend(b".rsrc\0\0\0");
