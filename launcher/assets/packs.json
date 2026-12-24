@@ -1,1 +1,101 @@
-[]
+[
+ {
+  "id": "plus-foes-big-nap",
+  "name": "The Big Nap",
+  "version": "0.1.0",
+  "author": "Free Realms Revival",
+  "description": "Six new grumpy foes for beginners and for strong players, and a battle for one to four: help a giant yeti fall asleep. Five quests and four new items. Not part of the original game.",
+  "world": true,
+  "size": 76323,
+  "sha256": "0ad8de9eb74a8ee629cd9c9bd755d8dfe2205345706dcd3dc7170e89cc302bee",
+  "asset": "pack-plus-foes-big-nap-0ad8de9e.zip"
+ },
+ {
+  "id": "plus-home-open-door",
+  "name": "Open Door Days",
+  "version": "0.1.0",
+  "author": "Free Realms Revival",
+  "description": "Twenty-two new things for your home, drawn for the revival, and a clock that ran away in eight parts. Three small quests. Not part of the original game.",
+  "world": true,
+  "size": 6926628,
+  "sha256": "1e34153c6f1e69204752a1c7c24ea41e6566a251494bc1496dca8dfbb412bad0",
+  "asset": "pack-plus-home-open-door-1e34153c.zip"
+ },
+ {
+  "id": "plus-looks-candy",
+  "name": "Sanctuary Goes Sweet",
+  "version": "1.0.0",
+  "author": "Free Realms Revival",
+  "description": "Somebody left the wishing well alone with a cookbook. Frosting meadows, chocolate paths, boiled-sweet cobbles and cotton candy trees. Please do not lick the town. Use one Sanctuary look at a time.",
+  "world": false,
+  "size": 14120838,
+  "sha256": "10ea716e8acf301a93e5ec2edef655842ec848f1580a7a4632ca54cd09dea235",
+  "asset": "pack-plus-looks-candy-10ea716e.zip"
+ },
+ {
+  "id": "plus-looks-painted",
+  "name": "Painted Sanctuary",
+  "version": "1.0.0",
+  "author": "Free Realms Revival",
+  "description": "Sanctuary with a fresh coat of paint: crisp grass and flowers, chunky cobbles, carved bark, new leaves and shop fronts. Every picture is our own. Use one Sanctuary look at a time.",
+  "world": false,
+  "size": 14120820,
+  "sha256": "d828c39b5aba11eda71b12873fbaec334f186f121662709600f78b7c46ddd6b8",
+  "asset": "pack-plus-looks-painted-d828c39b.zip"
+ },
+ {
+  "id": "plus-looks-winter",
+  "name": "Snow Day in Sanctuary",
+  "version": "1.0.0",
+  "author": "Free Realms Revival",
+  "description": "It snowed in the night! Snow on the grass, the cobbles, the rocks, the trees and the shop roofs of Sanctuary. Bring a scarf. Use one Sanctuary look at a time.",
+  "world": false,
+  "size": 14120802,
+  "sha256": "a720d48a4304655f522ee6e6b32281f3222322f486daa532304db58c9a75fe90",
+  "asset": "pack-plus-looks-winter-a720d48a.zip"
+ },
+ {
+  "id": "plus-outfits-oddjobs",
+  "name": "Odd Jobs Outfitters",
+  "version": "1.0.0",
+  "author": "Free Realms Revival",
+  "description": "Eight new outfits for play money, from the Lost Property Clerk to the Sock Detective. New for the revival, not part of the original game.",
+  "world": true,
+  "size": 3876876,
+  "sha256": "e6987067e2e57856faefdea1c6b1d2201e4e111509226aae81e72d2e239fc5a1",
+  "asset": "pack-plus-outfits-oddjobs-e6987067.zip"
+ },
+ {
+  "id": "plus-story-littlest-seed",
+  "name": "The Littlest Seed",
+  "version": "0.9.1",
+  "author": "Free Realms Revival",
+  "description": "A new story for everybody, from level 1. Something in the Lost Property Office of Sanctuary is humming. Thirty quests in five chapters, and ten side quests. Not part of the original game.",
+  "world": true,
+  "size": 223257,
+  "sha256": "f8e8070143628f5cd10ef687d213df1e0803e8052d3aaa5079092ad58fbef172",
+  "asset": "pack-plus-story-littlest-seed-f8e80701.zip"
+ },
+ {
+  "id": "plus-town-sanctuary",
+  "name": "Sanctuary in High Detail",
+  "version": "1.0.0",
+  "author": "Free Realms Revival",
+  "description": "Sanctuary painted anew with much finer detail: grass with single blades, chipped cobbles, carved wood, new flowers, pots, lamps and lily pads. Every picture is our own. Size 68 MB. Needs more graphics memory, so it is not for weak computers: if the game stutters or closes, turn this pack off in the launcher and press Play again. Use one Sanctuary look at a time.",
+  "world": false,
+  "size": 67952477,
+  "sha256": "2ffbc1932be655dce7cc29109ecadff600a564ea7c87e0d041f8a89d48401798",
+  "asset": "pack-plus-town-sanctuary-2ffbc193.zip"
+ },
+ {
+  "id": "plus-ui-postcards",
+  "name": "Postcards from Sanctuary",
+  "version": "1.0.0",
+  "author": "Free Realms Revival",
+  "description": "Seven new loading pictures instead of the old shop adverts: a duck at sea, a snowman, clouds on stalks and a shelf full of lost socks.",
+  "world": false,
+  "size": 4895761,
+  "sha256": "89760e7a3dc6bf262e865a824726b502bace6f01ca54a8636b0aefb23676d550",
+  "asset": "pack-plus-ui-postcards-89760e7a.zip"
+ }
+]
