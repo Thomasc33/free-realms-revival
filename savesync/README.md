@@ -115,10 +115,13 @@ app's `Check` first, as an import does.
 launcher has made a new one, the saves are still there but belong to nobody: that counts as a world of its own, related to
 no other, so the player chooses.
 
-**Nor is a half deleted world taken for a whole one.** If a character is still listed and had a save in the revision before,
-but has neither that nor its last good copy now, the world is refused with `SaveMissing`: where it would be sent, where a
-later revision of a device's own world arrives, and in `restore`. A character who never entered the world has no save in any
-revision and passes. The app's own `Check` sees one folder only, so it cannot tell the two apart.
+**Nor is a half deleted world taken for a whole one.** If a character is still listed and had a save in an earlier revision,
+but has neither that nor its last good copy now, the player is asked before that world takes another's place, and the
+character is named: `Incoming::without` on the PC, `World::without` for a world that was fetched, `Backup::without` before
+`restore`. All three are empty when all is well, and an app that does not look at them still works. Not refused, because the
+receiver cannot tell a lost save from the player's own choice of a world in which that character never entered. Only a world in
+which nobody has a save any more, though one had, is refused, with `SaveMissing`. A character who never entered has none in any
+revision and passes. The app's own `Check` sees one folder only, so it cannot tell.
 
 **The server must be stopped.** Players, accounts and gifts are separate files, and only then do they belong together.
 One file, `state.lock` beside `state/`, stands for the whole world and never moves. The gateway holds it while it runs
@@ -454,6 +457,8 @@ admin.* An account without a character is *a player without a character*. End wi
 
 If `unreadable` is set, there is a world but none of its characters can be named. Say instead of *Here now*: *The world on this
 PC cannot be read:* and the reason. It may ask for one start of the game, which repairs the world, so [Keep mine] comes first.
+
+For each name in `without`, here and before going back to an earlier world: *Bo Reed has no save in it and would start anew.*
 
 If `only_history` is set, say instead: *Anna's phone goes on with the world of this PC. Your progress stays as it is.* No
 characters at all, on any screen: *Saves without a player.*

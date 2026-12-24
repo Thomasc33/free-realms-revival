@@ -57,25 +57,26 @@ impl Accounts {
         self.characters_of(&self.owner.to_string())
     }
 
-    /// Nobody who is listed here had a save in an earlier revision of this world, `before`, and has none
-    /// in `files`. Only that tells a lost save from a character who never entered the world: even one
-    /// of those has other files, such as a friend's request.
-    pub fn check_saves(&self, files: &[Entry], before: &[Entry]) -> Result<()> {
-        let saves = |files: &[Entry]| -> BTreeSet<u64> {
-            let guid = |file: &Entry| {
-                let name = file.path.strip_prefix("characters/")?;
-                // The server restores a save from its last good copy.
-                name.strip_suffix(".last-good").unwrap_or(name).strip_suffix(".json")?.parse().ok()
-            };
-            files.iter().filter_map(guid).collect()
-        };
-        let lost = &saves(before) - &saves(files);
-        let accounts = self.document["store"]["accounts"].as_object();
-        let listed = accounts.into_iter().flatten().flat_map(|(id, _)| self.characters_of(id));
-        match listed.into_iter().find(|(guid, _)| lost.contains(guid)) {
-            Some((_, name)) => Err(Error::SaveMissing(shown(&name, 80))),
-            None => Ok(()),
+    /// Whoever is listed here and is one of `had`, the characters who had a save once, without one in
+    /// `files`. Only that tells a lost save from a character who never entered the world: even one of
+    /// those has other files, such as a friend's request.
+    pub fn without(&self, files: &[Entry], had: &BTreeSet<u64>) -> Vec<String> {
+        let lost = had - &saved(files);
+        self.listed().filter(|(guid, _)| lost.contains(guid)).map(|(_, name)| shown(&name, 80)).collect()
+    }
+
+    /// If all of `without` is lost, nothing is left to go on with.
+    pub fn check_left(&self, files: &[Entry], without: &[String]) -> Result<()> {
+        let saved = saved(files);
+        match without {
+            [first, ..] if !self.listed().any(|(guid, _)| saved.contains(&guid)) => Err(Error::SaveMissing(first.clone())),
+            _ => Ok(()),
         }
+    }
+
+    /// Everybody's characters.
+    fn listed(&self) -> impl Iterator<Item = (u64, String)> {
+        self.document["store"]["accounts"].as_object().into_iter().flatten().flat_map(|(id, _)| self.characters_of(id))
     }
 
     fn characters_of(&self, account: &str) -> Vec<(u64, String)> {
@@ -151,6 +152,15 @@ impl Accounts {
         all.insert(self.owner.to_string(), Value::Array(keys));
         serde_json::to_vec(&self.document).map_err(|_| Error::Damaged("the accounts"))
     }
+}
+
+/// The characters with a save among `files`. The server restores one from its last good copy.
+pub fn saved(files: &[Entry]) -> BTreeSet<u64> {
+    let guid = |file: &Entry| {
+        let name = file.path.strip_prefix("characters/")?;
+        name.strip_suffix(".last-good").unwrap_or(name).strip_suffix(".json")?.parse().ok()
+    };
+    files.iter().filter_map(guid).collect()
 }
 
 /// The keys the owner had on this device, this device's own among them.

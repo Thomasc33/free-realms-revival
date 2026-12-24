@@ -15,7 +15,8 @@ pub enum Error {
     NoWorld,
     /// The world has no player with the local handle.
     NoLocalPlayer,
-    /// This character is still listed, but had a save once and has none now: a half deleted world.
+    /// This character is still listed and had a save once, but nobody in that world has one now: it is
+    /// half deleted. If others still have theirs, the world can be used: see [`crate::World::without`].
     SaveMissing(String),
     /// A state file this version does not know: refusing beats leaving progress behind.
     UnknownFile(String),
@@ -59,7 +60,7 @@ impl fmt::Display for Error {
             Self::HostedServer => f.write_str("That folder is a hosted server. A solo world cannot be copied into it."),
             Self::NoWorld => f.write_str("There is no world here yet."),
             Self::NoLocalPlayer => f.write_str("This world has no player that belongs to this app."),
-            Self::SaveMissing(name) => write!(f, "The save of {name} is missing from that world, so it cannot be used. Nothing was changed."),
+            Self::SaveMissing(name) => write!(f, "The save of {name} is missing from that world, and there is no other in it, so it cannot be used."),
             Self::UnknownFile(name) => write!(f, "This world has a file this version cannot carry ({name}). Update the app, then try again."),
             Self::NewerServer { theirs, mine } => write!(f, "That world was played with game version {theirs}, and this device has {mine}. Update this device first. Nothing was changed."),
             Self::NewerFormat(_) => f.write_str("That world was saved by a newer app. Update this device first. Nothing was changed."),

@@ -159,6 +159,7 @@ struct Asked {
     before: Option<Vec<u32>>,
     only_history: bool,
     times: [Times; 2],
+    without: Vec<String>,
 }
 
 fn question(pc: &World, sent: &[u8]) -> Result<Asked, Error> {
@@ -176,6 +177,7 @@ fn question(pc: &World, sent: &[u8]) -> Result<Asked, Error> {
                 before: incoming.present.as_ref().map(levels),
                 only_history: incoming.only_history,
                 times: [incoming.times, incoming.present_times],
+                without: incoming.without.clone(),
             };
             false
         };
@@ -469,6 +471,12 @@ fn a_world_in_read_only_folders_is_replaced_and_kept() {
         assert!(done.unwrap_or_else(|error| panic!("{folder}: {error}")).backup.unwrap().exists());
         assert_eq!(coins(&root), coins(&scratch.join("pc")));
         assert!(root.join("state/admin-audit/1.json").exists() && start_server(&root).is_ok());
+        // Played, and not to be written to: no revision can be noted, and the player hears where.
+        play(&root, 1);
+        fs::set_permissions(root.join("state"), fs::Permissions::from_mode(0o555)).unwrap();
+        let why = phone.snapshot().map(drop).unwrap_err().to_string();
+        fs::set_permissions(root.join("state"), fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(why.contains("phone/state"), "{why}");
     }
 }
 
@@ -568,6 +576,7 @@ fn a_world_of_a_newer_app_asks_for_the_update_first() {
     let (pc, phone) = pc_and_phone(&scratch);
     phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
     fs::write(scratch.join("phone/state/savesync.json"), r#"{"format":99}"#).unwrap();
+    fs::write(scratch.join("phone/state/new.dat"), "").unwrap();
     let offer = offer();
     let code = offer.code().to_owned();
     thread::scope(|threads| {
@@ -616,6 +625,7 @@ fn a_world_restored_file_by_file_is_never_replaced_without_a_question() {
     phone.import(&snapshot(&pc), Replace::Chosen).unwrap();
     phone.restore(&phone.backups().unwrap()[0].name).unwrap();
     fs::remove_file(&journal).unwrap();
+    assert_eq!(snapshot(&phone).header().last_played, 0, "the copies are new, but nobody played");
     assert!(matches!(phone.import(&snapshot(&pc), Replace::IfNewer), Err(Error::NeedsChoice)));
 }
 
@@ -808,9 +818,49 @@ fn a_world_without_its_accounts_is_not_taken_for_none() {
     assert_eq!(coins(&scratch.join("phone")), played);
 }
 
+/// It may be lost, or the character never entered on that device and the player chose that world.
+#[test]
+fn whoever_would_start_anew_is_named_and_the_player_decides() {
+    let scratch = Scratch::new();
+    drop(pc_and_phone(&scratch));
+    let (pc_root, root) = (scratch.join("pc"), scratch.join("phone"));
+    // Without the tests' check, which wants every save. The phone app's does not.
+    let (pc, phone) = (World::open(&pc_root, device("PC", 1), None).unwrap(), quick(&root));
+    // Bo, who has not entered yet.
+    let store = pc_root.join("state/identity.accounts.json");
+    let mut all: serde_json::Value = serde_json::from_slice(&fs::read(&store).unwrap()).unwrap();
+    let mut bo = all["store"]["characters"]["1"].clone();
+    (bo["guid"], bo["identity"]["first_name"], bo["identity"]["last_name"]) = (2.into(), "Bo".into(), "Reed".into());
+    all["store"]["characters"]["2"] = bo;
+    all["store"]["next_character_guid"] = 3.into();
+    all["store"]["accounts"]["1"]["character_guids"] = serde_json::json!([1, 2]);
+    fs::write(&store, all.to_string()).unwrap();
+    phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+    assert!(phone.without(&snapshot(&pc)).unwrap().is_empty());
+    let save = pc_root.join("state/characters/2.json");
+    fs::copy(save_path(&pc_root), &save).unwrap();
+    play(&root, 5);
+
+    // Both were played, and the phone's player keeps the world that Bo never entered.
+    let chosen = phone.keep_mine(&[snapshot(&pc)]).unwrap();
+    assert_eq!(question(&pc, &chosen.encode().unwrap()).unwrap().without, ["Bo Reed"]);
+    // Bo's save is lost: said on the phone, and before going back to that world later.
+    phone.import(&snapshot(&pc), Replace::Chosen).unwrap();
+    snapshot(&pc);
+    fs::remove_file(&save).unwrap();
+    play(&pc_root, 9);
+    let played = coins(&pc_root);
+    assert_eq!(phone.without(&snapshot(&pc)).unwrap(), ["Bo Reed"]);
+    pc.import(&chosen, Replace::Chosen).unwrap();
+    let kept = pc.backups().unwrap().remove(0);
+    assert_eq!(kept.without, ["Bo Reed"]);
+    pc.restore(&kept.name).unwrap();
+    assert_eq!(coins(&pc_root), played);
+}
+
 /// Half deleted, a world still lists its characters. Who never entered the world has no save either.
 #[test]
-fn a_world_that_lost_a_save_is_neither_sent_nor_taken() {
+fn a_world_that_lost_every_save_is_neither_sent_nor_taken() {
     let scratch = Scratch::new();
     let (pc, _) = pc_and_phone(&scratch);
     let (pc_root, root) = (scratch.join("pc"), scratch.join("phone"));

@@ -103,6 +103,9 @@ pub struct Incoming<'a> {
     /// Why the world that is here now cannot be read. Show it before the player gives that world up:
     /// one start of the game may repair it.
     pub unreadable: Option<String>,
+    /// Characters who have a save here but none in the phone's world: they would start anew. Empty when all
+    /// is well. Name them: the save may be lost there, or they never entered the world on the phone.
+    pub without: Vec<String>,
     /// When the phone's world was played and saved. Only the phone says so and no file can confirm it:
     /// show it as the phone's word, never as the reason to choose.
     pub times: Times,
@@ -266,7 +269,7 @@ fn take(world: &World, wire: &Wire, body: &[u8], accept: &mut dyn FnMut(&Incomin
         broken = change.unreadable.is_some();
         let (unreadable, only_history) = (change.unreadable, change.only_history);
         let (times, present_times) = (change.times, change.present_times);
-        if !accept(&Incoming { device: &wire.device, characters, present, unreadable, times, present_times, access, only_history }) {
+        if !accept(&Incoming { device: &wire.device, characters, present, unreadable, without: change.without, times, present_times, access, only_history }) {
             return Err(Error::Declined);
         }
     }

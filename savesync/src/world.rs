@@ -17,7 +17,7 @@ mod save_moves;
 
 use crate::{
     Error, Header, Id, Result, Sheet, Snapshot, Version,
-    accounts::{self, Access, Accounts, device_keys},
+    accounts::{self, Access, Accounts, device_keys, saved},
     hex, now, random, sha256, shown,
     snapshot::{Entry, FORMAT, Kind, LINEAGE, MAX_BYTES, MAX_HEADER, is_json, kind},
     stats::{self, Curves},
@@ -83,6 +83,9 @@ pub struct Backup {
     pub name: String,
     /// `None` if it cannot be read, or if nobody had played it.
     pub header: Option<Header>,
+    /// Characters who had a save in it once and have none now: they would start anew. Empty when all is
+    /// well. Name them before [`World::restore`].
+    pub without: Vec<String>,
     /// In bytes, on the disk.
     pub size: u64,
 }
@@ -101,6 +104,19 @@ struct Lineage {
     /// Play time counted since `tip`.
     #[serde(default)]
     since: u64,
+    /// The characters who had a save in a revision before `tip`.
+    #[serde(default)]
+    once: BTreeSet<u64>,
+}
+
+impl Lineage {
+    fn new(tip: Header) -> Self {
+        Self { format: FORMAT, tip, since: 0, once: BTreeSet::new() }
+    }
+
+    fn had(&self) -> BTreeSet<u64> {
+        &self.once | &saved(&self.tip.files)
+    }
 }
 
 type Files = BTreeMap<String, Vec<u8>>;
@@ -141,6 +157,7 @@ impl Times {
 pub(crate) struct Change {
     pub present: Option<Vec<Sheet>>,
     pub unreadable: Option<String>,
+    pub without: Vec<String>,
     pub times: Times,
     pub present_times: Times,
     pub characters: Vec<Sheet>,
@@ -245,7 +262,7 @@ impl World {
     fn recover(&self) -> Result<()> {
         let [incoming, ready, replaced] = ["incoming", READY, REPLACED].map(|name| self.root.join(format!("state.{name}")));
         let state = self.state();
-        remove(&incoming)?;
+        self.discard(&incoming)?;
         if ready.exists() && !whole(&ready)? {
             // The power went before all of it was on the disk. The other device still has it.
             if replaced.exists() && state.exists() {
@@ -293,6 +310,11 @@ impl World {
             rename(&replaced, &state)?;
         }
         Ok(remove(&incoming)?)
+    }
+
+    /// Something that cannot be deleted must not keep the game from starting: it goes to the backups.
+    fn discard(&self, leftover: &Path) -> Result<()> {
+        if remove(leftover).is_err() && leftover.exists() { self.to_backups(leftover).map(drop) } else { Ok(()) }
     }
 
     /// The last steps of an import, from wherever they stopped: the new world in, the replaced one
@@ -374,15 +396,18 @@ impl World {
 
     /// `first` is the play time of a world that has no revision yet.
     fn revise(&self, first: u64) -> Result<Option<Snapshot>> {
-        let Some((world, new)) = self.describe(&self.state(), first)? else { return Ok(None) };
+        let Some((world, new, _)) = self.describe(&self.state(), first)? else { return Ok(None) };
         if new {
             self.set_tip(&world.header)?;
         }
         Ok(Some(world))
     }
 
-    /// The world in a `state/` folder, and whether it needs a new revision, which this does not write.
-    fn describe(&self, state: &Path, first: u64) -> Result<Option<(Snapshot, bool)>> {
+    /// The world in a `state/` folder, whether it needs a new revision, which this does not write, and
+    /// who lost their save in it.
+    fn describe(&self, state: &Path, first: u64) -> Result<Option<(Snapshot, bool, Vec<String>)>> {
+        // First: one of a newer app may have files that this one does not know.
+        let before = lineage(state)?;
         if !state.join(accounts::FILE).exists() {
             return if saves(&walk(state)?) { Err(Error::Damaged("its accounts file is missing")) } else { Ok(None) };
         }
@@ -394,18 +419,16 @@ impl World {
             return Ok(None);
         }
         let entries = entries(&files);
-        let before = lineage(state)?;
-        if let Some(before) = &before
-            && before.tip.files == entries
-        {
-            return Ok(Some((Snapshot { header: before.tip.clone(), files: files.into_values().collect() }, false)));
-        }
         // With none of its characters left it is no later state of that world but another one, so
         // the player is asked before either replaces the other.
         let same = |tip: &Header| tip.characters.is_empty() || tip.characters.iter().any(|old| characters.iter().any(|new| new.name == old.name));
         let before = before.filter(|before| same(&before.tip));
-        if let Some(before) = &before {
-            accounts.check_saves(&entries, &before.tip.files)?;
+        let without = before.as_ref().map(|before| accounts.without(&entries, &before.had())).unwrap_or_default();
+        accounts.check_left(&entries, &without)?;
+        if let Some(before) = &before
+            && before.tip.files == entries
+        {
+            return Ok(Some((Snapshot { header: before.tip.clone(), files: files.into_values().collect() }, false, without)));
         }
         let (world, ancestors, played_seconds) = match before {
             Some(Lineage { tip, since, .. }) => {
@@ -428,11 +451,13 @@ impl World {
         }
         .seal()?;
         header.check()?;
-        Ok(Some((Snapshot { header, files: files.into_values().collect() }, true)))
+        Ok(Some((Snapshot { header, files: files.into_values().collect() }, true, without)))
     }
 
     fn set_tip(&self, tip: &Header) -> Result<()> {
-        write_lineage(&self.state(), &Lineage { format: FORMAT, tip: tip.clone(), since: 0 })
+        let before = lineage(&self.state())?.filter(|before| before.tip.world == tip.world);
+        let once = before.map(|before| before.had()).unwrap_or_default();
+        write_lineage(&self.state(), &Lineage { once, ..Lineage::new(tip.clone()) })
     }
 
     /// Call after each session with the time the game ran.
@@ -471,7 +496,7 @@ impl World {
                 }
                 tip = settle(&theirs.header, &[&mine.header])?;
             }
-            continues(theirs, mine)?;
+            lacks(theirs, mine)?;
             if tip.files == mine.header.files {
                 // The same world after a choice made elsewhere: only its history is new.
                 self.set_tip(&tip)?;
@@ -501,6 +526,7 @@ impl World {
             Err(error) if error.unreadable() => (None, Some(error.to_string())),
             mine => (mine?, None),
         };
+        let mut without = Vec::new();
         if let Some(mine) = &mine {
             if mine.header.revision == theirs.header.revision {
                 return Ok(None);
@@ -508,18 +534,28 @@ impl World {
             if !theirs.header.replaces(&mine.header) {
                 return Err(Error::NeedsChoice);
             }
-            continues(theirs, mine)?;
+            without = lacks(theirs, mine)?;
         }
         let before = mine.as_ref().map(Snapshot::accounts).transpose()?;
         Ok(Some(Change {
             present: mine.as_ref().map(|mine| self.characters(&mine.header)).or(unreadable.as_ref().map(|_| Vec::new())),
             unreadable,
+            without,
             times: Times::of(&theirs.header),
             present_times: mine.as_ref().map(|mine| Times::of(&mine.header)).unwrap_or_default(),
             characters: self.characters(&theirs.header),
             access: theirs.accounts()?.access_since(before.as_ref()),
             only_history: mine.is_some_and(|mine| mine.header.files == theirs.header.files),
         }))
+    }
+
+    /// Characters who have a save here but none in `theirs`, another revision of this world: they would start
+    /// anew. Empty when all is well. Name them before taking it: the save may be lost there, or they
+    /// never entered the world on that device.
+    pub fn without(&self, theirs: &Snapshot) -> Result<Vec<String>> {
+        let _guard = self.guard()?;
+        // A broken world here can still be replaced.
+        self.revise(0).ok().flatten().map_or(Ok(Vec::new()), |mine| lacks(theirs, &mine))
     }
 
     /// Everyone who could do more or less in `theirs` than in the world that is here, also when the
@@ -534,7 +570,7 @@ impl World {
     /// never played here. None when it cannot be read.
     pub fn access_to(&self, backup: &str) -> Result<Option<Vec<Access>>> {
         let _guard = self.guard()?;
-        let Ok(Some((kept, _))) = self.describe(&self.backup(backup)?, 0) else { return Ok(None) };
+        let Ok(Some((kept, ..))) = self.describe(&self.backup(backup)?, 0) else { return Ok(None) };
         Ok(self.access_guarded(&kept).ok())
     }
 
@@ -566,7 +602,7 @@ impl World {
             self.room()?;
             let staging = self.root.join("state.incoming");
             write_world(&staging, other.header.files.iter().map(|file| &file.path).zip(&other.files))?;
-            write_lineage(&staging, &Lineage { format: FORMAT, tip: other.header.clone(), since: 0 })?;
+            write_lineage(&staging, &Lineage::new(other.header.clone()))?;
             sync_folders(&staging)?;
             fs::create_dir_all(self.backups_dir())?;
             rename(&staging, &self.backups_dir().join(name))?;
@@ -598,11 +634,13 @@ impl World {
                 continue;
             }
             // As it is now. One that a cut off save keeps from being read still says what it was.
-            let header = match self.describe(&entry.path(), 0) {
-                Ok(world) => world.map(|(world, _)| world.header),
-                Err(_) => lineage(&entry.path()).ok().flatten().map(|known| known.tip),
+            let known = || lineage(&entry.path()).ok().flatten().map(|known| known.tip);
+            let (header, without) = match self.describe(&entry.path(), 0) {
+                Ok(world) => world.map(|(world, _, without)| (Some(world.header), without)).unwrap_or_default(),
+                Err(Error::SaveMissing(name)) => (known(), vec![name]),
+                Err(_) => (known(), Vec::new()),
             };
-            found.push(Backup { name, header, size: size(&entry.path())? });
+            found.push(Backup { name, header, without, size: size(&entry.path())? });
         }
         found.sort_by(|a, b| b.name.cmp(&a.name));
         Ok(found)
@@ -631,7 +669,7 @@ impl World {
         let from = self.backup(name)?;
         // As it is now: it may have been played after its last revision, or never have had one.
         let kept = match self.describe(&from, 0) {
-            Ok(Some((kept, _))) => kept,
+            Ok(Some((kept, ..))) => kept,
             // No server can repair this, and it would look like a world with a new character.
             Err(error @ Error::SaveMissing(_)) => return Err(error),
             _ => return self.restore_as_it_is(&from),
@@ -660,12 +698,14 @@ impl World {
                 let file = from.join(&path);
                 if !matches!(what, Kind::Local | Kind::Junk) && fs::symlink_metadata(&file)?.is_file() {
                     write_new(&staging.join(&path), &fs::read(file)?)?;
+                    never_played(&staging.join(&path))?;
                 }
             }
             let closed = self.keep_lists(&staging, accounts.as_ref().is_none_or(Accounts::has_others), true)?;
             if let Some(accounts) = accounts {
                 remove(&staging.join(accounts::FILE))?;
                 write_new(&staging.join(accounts::FILE), &self.with_our_keys(accounts)?)?;
+                never_played(&staging.join(accounts::FILE))?;
             }
             Ok(closed)
         })();
@@ -711,7 +751,7 @@ impl World {
         let staged = (|| {
             write_world(&staging, files.iter())?;
             let closed = self.keep_lists(&staging, others, first)?;
-            write_lineage(&staging, &Lineage { format: FORMAT, tip, since: 0 })?;
+            write_lineage(&staging, &Lineage::new(tip))?;
             match &self.check {
                 Some(check) => check(&staging).map_err(|why| Error::Refused(shown(&why, 200)))?,
                 None => {}
@@ -805,7 +845,7 @@ impl World {
             // In one step, so that a failure leaves all of it or nothing.
             let gone = self.root.join("state.incoming");
             rename(replaced, &gone)?;
-            remove(&gone)?;
+            self.discard(&gone)?;
             return Ok(None);
         }
         self.to_backups(replaced).map(Some)
@@ -861,10 +901,18 @@ fn settle(chosen: &Header, others: &[&Header]) -> Result<Header> {
     Header { ancestors, saved_at: now(), ..chosen.clone() }.seal()
 }
 
-/// The sender may have lost files without knowing: a later revision of the same world has all of its saves.
-fn continues(theirs: &Snapshot, mine: &Snapshot) -> Result<()> {
-    let later = theirs.header.world == mine.header.world && theirs.header.replaces(&mine.header);
-    if later { theirs.accounts()?.check_saves(&theirs.header.files, &mine.header.files) } else { Ok(()) }
+/// See [`World::without`]. The receiver cannot tell a lost save from a choice made on the other device, so
+/// the player is asked. Refused is only a later revision that would leave nobody's progress.
+fn lacks(theirs: &Snapshot, mine: &Snapshot) -> Result<Vec<String>> {
+    if theirs.header.world != mine.header.world {
+        return Ok(Vec::new());
+    }
+    let accounts = theirs.accounts()?;
+    let without = accounts.without(&theirs.header.files, &saved(&mine.header.files));
+    if theirs.header.replaces(&mine.header) {
+        accounts.check_left(&theirs.header.files, &without)?;
+    }
+    Ok(without)
 }
 
 fn entries(files: &Files) -> Vec<Entry> {
@@ -906,7 +954,7 @@ fn walk(state: &Path) -> Result<Vec<(String, Kind)>> {
         let entries = match fs::read_dir(state.join(&folder)) {
             Ok(entries) => entries,
             Err(error) if error.kind() == io::ErrorKind::NotFound && folder.is_empty() => return Ok(found),
-            Err(error) => return Err(error.into()),
+            Err(error) => return Err(named(&state.join(&folder), error).into()),
         };
         for entry in entries {
             let entry = entry?;
@@ -1010,6 +1058,11 @@ fn write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
     file.sync_all()
 }
 
+/// A copy says nothing about when its world was played. The server's next save does.
+fn never_played(file: &Path) -> io::Result<()> {
+    File::options().write(true).open(file)?.set_modified(UNIX_EPOCH)
+}
+
 /// `None` also for a lineage that cannot be read: the world then counts as unrelated to every
 /// other, and the player is asked.
 fn lineage(state: &Path) -> Result<Option<Lineage>> {
@@ -1021,7 +1074,7 @@ fn lineage(state: &Path) -> Result<Option<Lineage>> {
     match File::open(state.join(LINEAGE)) {
         Ok(file) => file.take(MAX_LINEAGE).read_to_end(&mut bytes)?,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(error.into()),
+        Err(error) => return Err(named(state, error).into()),
     };
     if let Ok(Format { format }) = serde_json::from_slice(&bytes)
         && format > FORMAT
@@ -1034,9 +1087,8 @@ fn lineage(state: &Path) -> Result<Option<Lineage>> {
 fn write_lineage(state: &Path, lineage: &Lineage) -> Result<()> {
     let bytes = serde_json::to_vec(lineage).map_err(|_| Error::Damaged("the lineage"))?;
     let fresh = state.join(format!("{LINEAGE}.tmp"));
-    remove(&fresh)?;
-    write_new(&fresh, &bytes)?;
-    Ok(rename(&fresh, &state.join(LINEAGE))?)
+    let written = remove(&fresh).and_then(|()| write_new(&fresh, &bytes)).and_then(|()| rename(&fresh, &state.join(LINEAGE)));
+    Ok(written.map_err(|error| named(state, error))?)
 }
 
 fn remove(path: &Path) -> io::Result<()> {
