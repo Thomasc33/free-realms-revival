@@ -260,7 +260,7 @@ start, and `../savesync` everything else; `../savesync/README.md` says what trav
   way in. `Own::prepare` is that order.
 - Whoever makes, starts or replaces the own world holds `world.lock` (`bring::starting`): one launcher window at a time.
 - After a world has come in, `realm/enrolled` and `realm/admin` are written from the account in it.
-- The code is a secret: it is drawn, never logged and never put into a text.
+- The code is a secret: it is drawn, and copied when the player presses the button, but never logged and never put into a text.
 - It needs a server that holds `state.lock` (`FIRST_SERVER`), the first after v0.5.1.
 
 Building the launcher needs the `savesync/` folder beside `launcher/`.

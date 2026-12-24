@@ -1,7 +1,7 @@
 //! The player's own world on the phone and back (`savesync/README.md`): the code, the question before the
 //! phone's world takes the place of the one here, and the earlier worlds.
 //!
-//! The code is a secret. It is only ever drawn: never logged, never part of a text.
+//! The code is a secret. It is drawn, and copied when the player asks: never logged, never part of a text.
 use super::{own_world::Own, *};
 use osfr_launcher::{age, bring::Making, local};
 use savesync::{
@@ -9,6 +9,7 @@ use savesync::{
     nearby::{Event, Offer},
 };
 use std::cell::RefCell;
+use zeroize::Zeroizing;
 
 const LIFE: Duration = Duration::from_secs(3 * 60);
 /// (R) The first server that holds `state.lock`, without which it could write to a world that is moving.
@@ -22,6 +23,7 @@ const TITLE: &str = "Continue on your phone";
 const EARLIER: &str = "Earlier worlds";
 const CLOSE: &str = "Close";
 const NEW_CODE: &str = "New code";
+const COPY: &str = "Copy code";
 const USE: &str = "Use it";
 const KEEP: &str = "Keep mine";
 /// Instead, while there is nothing here to keep.
@@ -59,7 +61,9 @@ struct Kept {
 
 /// From the worker to the window.
 enum Note {
-    Code(Squares),
+    Code(Squares, Zeroizing<String>),
+    /// Something that does not know the code tried. Said once for each code, however often it tries.
+    Refused,
     Connected(String),
     Ask(Question, mpsc::Sender<bool>),
     /// The world here is another one now.
@@ -71,7 +75,7 @@ enum Note {
 
 enum Screen {
     Wait(String),
-    Code { picture: egui::TextureHandle, until: Instant },
+    Code { picture: egui::TextureHandle, code: Zeroizing<String>, until: Instant, note: &'static str },
     Question(Question, mpsc::Sender<bool>),
     Said(Vec<String>, bool),
     /// The third is the one whose deletion waits for a second press.
@@ -220,7 +224,16 @@ impl Launcher {
         }
         self.moving.screen = Some(match note {
             Note::Changed => return,
-            Note::Code(squares) => Screen::Code {
+            // Later than the code, and no news once a phone is there.
+            Note::Refused => {
+                if let Some(Screen::Code { note, .. }) = &mut self.moving.screen {
+                    *note = REFUSED;
+                }
+                return;
+            }
+            Note::Code(squares, code) => Screen::Code {
+                code,
+                note: "",
                 picture: ctx.load_texture("code", squares, egui::TextureOptions::NEAREST),
                 until: Instant::now() + LIFE,
             },
@@ -246,10 +259,10 @@ impl Launcher {
                 let pressed = self.dialog(ctx, "rd-move", Vec2::new(600.0, 220.0), TITLE, &[close], |ui| white(ui, &text));
                 (Screen::Wait(text), pressed)
             }
-            Screen::Code { picture, until } => {
+            Screen::Code { picture, code, until, mut note } => {
                 ctx.request_repaint_after(Duration::from_millis(500));
                 let left = until.saturating_duration_since(Instant::now()).as_secs();
-                let pressed = self.dialog(ctx, "rd-move-code", Vec2::new(700.0, 620.0), TITLE, &[new_code, close], |ui| {
+                let pressed = self.dialog(ctx, "rd-move-code", Vec2::new(700.0, 620.0), TITLE, &[(COPY, 150.0, true), new_code, close], |ui| {
                     white(ui, "Open Free Realms on your phone, tap Continue from my PC, and point it at this code.");
                     ui.vertical_centered(|ui| {
                         // Whole pixels for each square keep the edges sharp.
@@ -260,8 +273,15 @@ impl Launcher {
                     ui.add_space(6.0);
                     white(ui, network());
                     white(ui, &format!("This code works once, for 3 minutes. Don't share a picture of it. Time left: {}:{:02}", left / 60, left % 60));
+                    if !note.is_empty() {
+                        ui.label(RichText::new(note).color(Color32::from_rgb(255, 236, 160)));
+                    }
                 });
-                (Screen::Code { picture, until }, pressed)
+                if pressed == Some(COPY) {
+                    ctx.copy_text(code.to_string());
+                    note = "The code is copied. On your phone choose Enter the code. Send it to nobody else.";
+                }
+                (Screen::Code { picture, code, until, note }, pressed.filter(|pressed| *pressed != COPY))
             }
             Screen::Question(question, answer) => {
                 let title = format!("Use the world from {}?", question.device);
@@ -399,6 +419,8 @@ const LOST: [std::io::ErrorKind; 4] = {
     [UnexpectedEof, ConnectionReset, ConnectionAborted, BrokenPipe]
 };
 
+const REFUSED: &str = "A device tried to connect with a wrong or old code. This code still works: use the one shown here.";
+
 /// Never "nothing was changed" then.
 const UNFINISHED: &str = "The other world is here, but the last step did not work. Nothing is lost: the next PLAY finishes it.";
 
@@ -418,7 +440,7 @@ fn serve(own: &Own, world: &World, stop: &AtomicBool, tell: &dyn Fn(Note)) -> Re
         log::warn!("no address for the phone: {error}");
         format!("This {HERE} is on no home network. Connect it to the Wi-Fi that your phone uses, then try again.")
     })?;
-    tell(Note::Code(squares(offer.code())?));
+    tell(Note::Code(squares(offer.code())?, offer.code().to_owned().into()));
     receive(own, world, offer, stop, tell)
 }
 
@@ -439,12 +461,18 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
         why: Option<String>,
     }
     let seen = RefCell::new(Seen::default());
+    let mut refused = false;
     let done = offer.serve(
         world,
         stop,
         &mut |event| match event {
-            Event::Refused => {}
+            Event::Refused if refused => {}
+            Event::Refused => {
+                refused = true;
+                tell(Note::Refused);
+            }
             Event::Connected { device } => {
+                let device = called(&device);
                 seen.borrow_mut().device.clone_from(&device);
                 tell(Note::Connected(device));
             }
@@ -457,10 +485,11 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
                 return false;
             }
             let (answer, player) = mpsc::channel();
-            let lines = question(incoming.device, &incoming.characters, incoming.present.as_deref(), incoming.only_history);
+            let device = called(incoming.device);
+            let lines = question(&device, &incoming.characters, incoming.present.as_deref(), incoming.only_history);
             let here = incoming.present.is_some();
             let access = access(&incoming.access, here);
-            tell(Note::Ask(Question { device: incoming.device.to_owned(), lines, access, here }, answer));
+            tell(Note::Ask(Question { device, lines, access, here }, answer));
             // The window drops its end when it closes, and that is a no.
             let yes = player.recv().unwrap_or(false) && !stop.load(Ordering::Relaxed);
             let mut seen = seen.borrow_mut();
@@ -505,7 +534,7 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
             // First: a phone that keeps its own world has fetched this one too, as a copy.
             Ok(()) if wanted => lines.extend([format!("The world from {device} could not be used. Your phone says why."), unchanged]),
             Ok(()) if sent => lines.push(there),
-            Ok(()) => lines.extend([format!("{device} is done."), unchanged]),
+            Ok(()) => lines.extend([capital(format!("{device} is done.")), unchanged]),
             Err(Error::Declined) => lines.extend(why.into_iter().chain([unchanged])),
             Err(Error::OfferClosed) => (lines, again) = (vec!["This code has run out.".into()], true),
             Err(Error::Stopped) => lines.push(format!("Stopped. {unchanged}")),
@@ -537,6 +566,19 @@ fn squares(code: &str) -> Result<Squares, String> {
     Ok(picture)
 }
 
+/// A device in a sentence. iOS tells apps no other name than these.
+fn called(name: &str) -> String {
+    match name {
+        "iPhone" | "iPad" => format!("your {name}"),
+        "" => "your phone".into(),
+        name => name.into(),
+    }
+}
+
+fn capital(text: String) -> String {
+    if text.starts_with("your ") { format!("Y{}", &text[1..]) } else { text }
+}
+
 fn sheets(all: &[Sheet]) -> String {
     if all.is_empty() {
         return "Saves without a player".into();
@@ -550,7 +592,7 @@ fn sheets(all: &[Sheet]) -> String {
 
 fn question(device: &str, there: &[Sheet], here: Option<&[Sheet]>, only_history: bool) -> Vec<String> {
     if only_history {
-        return vec![format!("{device} goes on with the world of this {HERE}. Your progress stays as it is.")];
+        return vec![capital(format!("{device} goes on with the world of this {HERE}. Your progress stays as it is."))];
     }
     let mut lines = vec![format!("There: {}.", sheets(there))];
     match here {
@@ -610,7 +652,7 @@ fn kept_lines(world: &World, one: &Backup, now: u64) -> [String; 2] {
     // The folder's name begins with the time when it was put there, by this computer's clock.
     let when = one.name.split('-').next().and_then(|seconds| seconds.parse().ok()).map_or_else(|| "Kept earlier".into(), |then| kept_when(then, now));
     match &one.header {
-        Some(header) => [format!("{}.", sheets(&world.characters(header))), format!("{when}. From {}.", header.device)],
+        Some(header) => [format!("{}.", sheets(&world.characters(header))), format!("{when}. From {}.", called(&header.device))],
         None => ["A world that cannot be read.".into(), format!("{when}. {:.1} MB.", one.size as f64 / 1e6)],
     }
 }
@@ -637,7 +679,12 @@ impl Launcher {
         self.moving.screen = Some(match which {
             0 => {
                 let picture = squares(&"A7".repeat(120)).unwrap();
-                Screen::Code { picture: ctx.load_texture("code", picture, egui::TextureOptions::NEAREST), until: Instant::now() + LIFE }
+                Screen::Code {
+                    picture: ctx.load_texture("code", picture, egui::TextureOptions::NEAREST),
+                    code: Zeroizing::default(),
+                    until: Instant::now() + LIFE,
+                    note: REFUSED,
+                }
             }
             1 => Screen::Question(
                 Question { device: "a phone with a name of forty letters..".into(), lines: vec![format!("There: {names}."); 3], access: vec![format!("New player who can join: {names} (admin)."); 3], here: true },
@@ -651,6 +698,12 @@ impl Launcher {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_phone_without_a_name_reads_well() {
+        assert_eq!(question(&called("iPhone"), &[], None, true)[0].split(" with").next(), Some("Your iPhone goes on"));
+        assert_eq!((called("Anna's phone"), capital(called("iPad"))), ("Anna's phone".into(), "Your iPad".into()));
+    }
 
     #[test]
     fn the_question_names_everyone_who_could_do_more_or_less() {
@@ -756,6 +809,33 @@ mod tests {
         own.prepare().unwrap();
         assert!(has("Ari") && !own.cut_off() && fs::read_dir(&kept).unwrap().count() == 1);
         [here, there].into_iter().for_each(|root| fs::remove_dir_all(root).unwrap());
+    }
+
+    /// A phone with a wrong code tries for 20 seconds.
+    #[cfg(unix)]
+    #[test]
+    fn many_refused_tries_are_said_once() {
+        let (here, own) = own_world::tests::launcher("refused");
+        let world = own.open().unwrap();
+        let offer = Offer::open(&[std::net::Ipv4Addr::LOCALHOST.into()], LIFE).unwrap();
+        let place = offer.code().split('/').nth(1).unwrap().to_owned();
+        let (stop, said) = (AtomicBool::new(false), RefCell::new((0, Vec::new())));
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                (0..20).for_each(|_| drop(std::net::TcpStream::connect(&place)));
+                std::thread::sleep(Duration::from_millis(500));
+                stop.store(true, Ordering::Relaxed);
+            });
+            let tell = |note| match note {
+                Note::Refused => said.borrow_mut().0 += 1,
+                Note::Said(lines, _) => said.borrow_mut().1 = lines,
+                _ => {}
+            };
+            receive(&own, &world, offer, &stop, &tell).unwrap();
+        });
+        let (times, lines) = said.into_inner();
+        assert!(times == 1 && lines[0].starts_with("Stopped."), "{times} {lines:?}");
+        std::fs::remove_dir_all(here).unwrap();
     }
 
     /// Both were played and the phone keeps its own: it fetches the world here first, as a copy. If its own
