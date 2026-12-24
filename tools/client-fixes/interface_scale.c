@@ -171,12 +171,27 @@ FROM_SCRIPT(ui_market_camera, 0x00c177e0, 2)
 FROM_SCRIPT(edit_set_size, 0x00c27870, 2)
 FROM_SCRIPT(edit_set_placement, 0x00c27e80, 4)
 
+// A window's X, Y, Width and Height by name come back in screen pixels. Every window that slides or grows starts there.
+static int __cdecl window_get_property(Lua *lua) {
+    int which = 0;
+    if (lua->top - lua->base == 2 && lua->base[1].type == 4)
+        which = ((int (__cdecl *)(const char *))0x00820460)(((const char *(__cdecl *)(Lua *, int, int))0x00e39c30)(lua, 2, 0));
+    int n = ((Script *)0x00c29380)(lua);
+    if (n == 1 && which >= 1 && which <= 4) times(lua, 1, 1 / SCALE);
+    return n;
+}
+
 // Where a person was clicked in the world: the round menu's script gets this without asking for it.
 static char __thiscall popup_place(void *gui, const char *name, int *at) {
     char found = ((char (__thiscall *)(void *, const char *, int *))0x00976630)(gui, name, at);
     if (found) *at = (int)(*at / SCALE);
     return found;
 }
+
+// The arrows at the edge of the soccer field: their script gets a share of the screen, less the room for an arrow of 80
+// logical pixels, so the size that this room is taken from has to be the scripts' one.
+static int __thiscall arrow_width(void *view) { return (int)(((int (__thiscall *)(void *))0x00790d00)(view) / SCALE); }
+static int __thiscall arrow_height(void *view) { return (int)(((int (__thiscall *)(void *))0x00790d10)(view) / SCALE); }
 
 // How large a text came out: lines, height, width. The chat bubbles are made to fit it.
 static int __cdecl edit_get_info(Lua *lua) { int n = ((Script *)0x00c277f0)(lua); if (n == 3) times(lua, 2, 1 / SCALE); return n; }
@@ -231,12 +246,17 @@ __attribute__((used, section(".hooks"))) static const struct { int kind, at, was
     { CALL, 0x008205dc, 0x004072e2, set_y },
     { CALL, 0x00a387c9, 0x00976630, popup_place },
     { CALL, 0x00a387e6, 0x00976630, popup_place },
+    { CALL, 0x00b7c6fe, 0x00790d00, arrow_width },
+    { CALL, 0x00b7c719, 0x00790d10, arrow_height },
+    { CALL, 0x00b7d279, 0x00790d00, arrow_width },
+    { CALL, 0x00b7d294, 0x00790d10, arrow_height },
     { CALL, 0x00a46b20, 0x008bab00, window_pointer },
     { IMPORT, 0x00a46b16, 0x01751564, set_pointer },
     { CODE, 0x00454a5f, 0x89a84d89, font_made },
     { POINTER, 0, 0x00c29050, window_get_position },
     { POINTER, 0, 0x00c290f0, window_get_size },
     { POINTER, 0, 0x00c29170, window_get_canvas },
+    { POINTER, 0, 0x00c29380, window_get_property },
     { POINTER, 0, 0x00c28a50, window_set_position },
     { POINTER, 0, 0x00c28b20, window_set_size },
     { POINTER, 0, 0x00c28bd0, window_set_size },
