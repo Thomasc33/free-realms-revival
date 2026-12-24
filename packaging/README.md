@@ -27,7 +27,7 @@ anything but Windows on a PC.** The rows marked "new" have jobs in `packaging-ch
 | Server: Windows, PC | `free-realms-server-windows-x86_64.zip` | yes | yes |
 | Server: Windows, ARM | `free-realms-server-windows-arm64.zip` | links on a PC; workflow job is new | no |
 | Server: Linux, PC | `free-realms-server-linux-x86_64.tar.gz` | yes | yes, with systemd |
-| Server: Linux, ARM | `free-realms-server-linux-aarch64.tar.gz` | new | no |
+| Server: Linux, ARM | `free-realms-server-linux-aarch64.tar.gz` | links on a PC (musl); workflow job is new | no |
 | Server: Mac, both kinds | `free-realms-server-macos-universal.zip` | new; the code passes `cargo check` for both | no |
 
 On Linux `free-realms-server-linux-$(uname -m).tar.gz` names the right file. Change this table when a job has run.
