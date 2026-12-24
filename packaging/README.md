@@ -9,6 +9,32 @@ You need `git`, [`gh`](https://cli.github.com) (signed in) and [`uv`](https://do
 `%APPDATA%\FreeRealmsRevival\release-signing-key.hex` (64 hex digits; `--key` names another file). Keep an offline
 copy: launchers accept no other key, so if it is lost, every player must install again by hand.
 
+## What runs where (2026-12-23)
+
+**Tested** means that an automatic test starts it on that kind of machine. **Nobody has reported playing the game itself on
+anything but Windows on a PC.** The rows marked "new" have jobs in `packaging-checks.yml` that have **not run yet**.
+
+| For | File | Built | Tested |
+|---|---|---|---|
+| Windows, PC: launcher | `FreeRealmsRevival-Setup-x64.exe`, `-x64.msi` | yes | yes |
+| Windows 11, ARM: launcher | the same x64 files, in Windows' own emulation | yes | no |
+| Windows 11, ARM: ARM launcher | none in a release ([why](windows/README.md#windows-on-arm)) | links on a PC; checks job is new | no |
+| Linux, PC: launcher in Wine | `.AppImage`, `_amd64.deb` | yes | launcher yes, game no |
+| Linux, ARM: launcher in Hangover | experiment, `_arm64.deb` from the checks only ([more](linux/README.md#64-bit-arm)) | new | no |
+| Mac, Apple Silicon: launcher in Wine with Rosetta 2 | `FreeRealmsRevival.dmg` | yes | launcher yes, game no |
+| Mac, Apple Silicon: without Rosetta 2 | experiment, an option of the same `.dmg` ([more](macos/README.md#without-rosetta-2)) | new | no |
+| Mac, Intel: launcher in Wine | the same `.dmg` | yes | Wine hangs on GitHub's virtual Macs |
+| Server: Windows, PC | `free-realms-server-windows-x86_64.zip` | yes | yes |
+| Server: Windows, ARM | `free-realms-server-windows-arm64.zip` | links on a PC; workflow job is new | no |
+| Server: Linux, PC | `free-realms-server-linux-x86_64.tar.gz` | yes | yes, with systemd |
+| Server: Linux, ARM | `free-realms-server-linux-aarch64.tar.gz` | new | no |
+| Server: Mac, both kinds | `free-realms-server-macos-universal.zip` | new; the code passes `cargo check` for both | no |
+
+On Linux `free-realms-server-linux-$(uname -m).tar.gz` names the right file. Change this table when a job has run.
+
+A release needs every file above that is not an experiment. If one of the new server jobs fails, no draft is made: run
+"Packaging checks" first.
+
 ## Cut a release
 
 1. Set the new version in `launcher/Cargo.toml` and in `launcher/Cargo.lock` (the `osfr-launcher` entry), commit,

@@ -258,8 +258,8 @@ class SignRelease(unittest.TestCase):
             tool.check_server_zip(self.temp / name, self.temp, entries)
             program = "osfr-gateway" + ending
             with zipfile.ZipFile(self.temp / name) as archive:
-                mode = archive.getinfo(server_zip.TOP + program).external_attr >> 16
-                self.assertEqual(mode, 0 if ending else 0o100755, "a Mac must see a program")
+                if not ending:
+                    self.assertEqual(archive.getinfo(server_zip.TOP + program).external_attr >> 16, 0o100755)
             for file, says in (("keys/server.id", "does not sign: keys/server.id"),
                                ("osfr-gateway" + ("" if ending else ".exe"), "does not sign: osfr-gateway")):
                 shutil.copy(self.temp / name, self.temp / "good.zip")

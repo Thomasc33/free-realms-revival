@@ -76,9 +76,24 @@ tests also run in Wine. Once, by hand, the install commands above gave a Wine th
 Debian 13, Ubuntu 24.04 and 26.04, Fedora, Arch and openSUSE Leap 16. Not tested: the game, real graphics
 cards, Wayland, kdialog and yad, openSUSE Tumbleweed, and the launcher itself outside Ubuntu.
 
+## 64-bit ARM
+
+**An experiment. Neither the launcher nor the game has been seen running on ARM Linux.** No release holds it.
+
+An ordinary Wine for ARM cannot run PC programs. [Hangover](https://github.com/AndreRH/hangover) (LGPL, since 2016) is Wine
+plus the emulators FEX and Box64: only the program itself is emulated, Wine runs natively. Its releases have `.deb` files for
+Debian and Ubuntu on ARM. It uses Box64 for 32-bit programs such as the game; `HODLL=libwow64fex.dll` picks FEX.
+
+`FRR_ARM64=1 packaging/linux/build.sh ...` also makes `free-realms-revival_arm64.deb`. It holds the same files as the PC
+package and uses the Wine you installed: install Hangover first. Setup then runs a 32-bit PC program, as on a PC, and
+stops if that fails. `packaging/tests/linux-arm64.sh` tries both emulators on GitHub's ARM machines.
+
+Direct3D 9 goes through Wine's own OpenGL version. Hangover also carries DXVK, which needs a Vulkan 1.3 driver; many ARM
+boards have none. An AppImage waits until the game has been seen working.
+
 ## Hosting a server
 
-`free-realms-server-linux-x86_64.tar.gz` holds native Linux programs, no Wine. See the README inside,
+`free-realms-server-linux-x86_64.tar.gz` and `-aarch64.tar.gz` (64-bit ARM: Raspberry Pi 4 and 5, AWS Graviton) hold native Linux programs, no Wine. See the README inside,
 [server/README.md](server/README.md).
 
 ## Building

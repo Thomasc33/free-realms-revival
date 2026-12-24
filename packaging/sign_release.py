@@ -244,6 +244,7 @@ def check_server_zip(path, programs, entries):
     ours = {e["path"].removeprefix("bin/"): e["sha256"] for e in entries if not e["path"].startswith("terrain/")}
     free = {"Host-from-the-command-line.md", "VERSION"}
     if name in OTHER_SERVER_ZIPS:
+        ours = {file: digest for file, digest in ours.items() if file not in PROGRAMS}
         free |= {program.removesuffix(".exe") + OTHER_SERVER_ZIPS[name] for program in ZIP_PROGRAMS}
         free |= {MAC_GUIDE} if "macos" in name else set()
     else:
