@@ -21,7 +21,8 @@ The letters and digits must be those in SHA256SUMS.txt on the releases page. Onl
     ./freerealms-server run
 
 The game folder is the one with FreeRealms.exe, copied from a PC where the launcher installed it.
-The Mac app keeps it in Library/Application Support/Free Realms Revival/prefix/drive_c.
+The Mac app keeps it in Library/Application Support/Free Realms Revival/prefix/drive_c, or with Mach9
+in "Free Realms Revival arm64" instead.
 The world content is in this folder already. The shape of the land is not (570 MB): without it
 creatures may walk through hills.
 

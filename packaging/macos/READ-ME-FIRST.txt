@@ -1,8 +1,9 @@
 FREE REALMS REVIVAL FOR MAC
 Unofficial fan project, not connected with or endorsed by the game's former publishers.
 
-THE GAME HAS NOT BEEN TESTED ON A MAC. It may run badly or not at all. What we have seen: the
-launcher window opens on virtual Apple Silicon Macs. On a virtual Intel Mac Wine did not start.
+THIS IS A PREVIEW. The game was played for a short time on one Mac, with Apple Silicon and macOS 27.
+On other Macs it may run badly or not at all. What we have seen there: the launcher window opens on
+virtual Apple Silicon Macs. On a virtual Intel Mac Wine did not start.
 
 INSTALL
 Drag "Free Realms Revival" onto "Applications". Then open it from there.
@@ -34,7 +35,13 @@ promise to do this for you. If macOS says the app "is damaged", the download is 
 changed: delete it and download it again.
 
 WINE
-The game is a Windows program. Wine runs it. The app looks for Wine and, if there is none, offers to
+The game is a Windows program. Wine runs it.
+
+Apple Silicon (M1 and later) with macOS 27 or later: the app first offers Mach9, a Wine that needs no
+Rosetta 2 (115 MB, checksum-checked). It is a young third-party project, tested with this game on one
+Mac. If you already have a game folder, you can keep it as it is, or have your characters copied.
+
+Other Macs, or if you choose Wine 11.0: the app looks for Wine and, if there is none, offers to
 download a fixed, checksum-checked build (185 MB) into its own folder. Apple has not checked that
 build either. On Apple Silicon (M1 and later) Wine also needs Apple's Rosetta 2. The app tells you how.
 

@@ -62,7 +62,10 @@ never replaced by an older one.
 **Uninstall:** `sudo apt remove free-realms-revival`, or run the AppImage with `--remove-menu-entry` and
 delete it. Your game and characters stay. To delete those too, delete the folder above.
 
-**Not a safety cage:** a Windows program in Wine can read and change your files like any program you start.
+**Your own files:** a new Windows folder has no `Z:` drive and no links to your Documents, Desktop, Downloads and so on, so the game and
+launcher do not show them. **But Wine is not a sandbox:** a harmful program in it can still reach your files, like any program you start.
+A USB stick may still get a drive letter. A folder made by an older version keeps its links, because you may have files behind them.
+
 The launcher's own protective sandbox for the game does not work in Wine. Your own realm starts without it.
 For somebody else's realm the launcher asks you first: only go on if you trust that host.
 
