@@ -6,7 +6,7 @@
   "description_id": 438912,
   "icon_id": 39979,
   "difficulty": 3,
-  "entry": {"starter": {"definition": "golmie", "at": [473.06, 65.22, 1743.42], "roam": 0}, "quest_ids": [3958673]},
+  "entry": {"starter": {"definition": "golmie", "at": [473.06, 65.22, 1743.42], "roam": 0}, "quest_ids": [3958673], "min_combat_level": 5},
   "place": {"zone": 1287, "arena": "gw_racetrack_01", "arrive": [592, 65.15, 344], "heading": [1, 0, 0], "exit_door": [588, 64.95, 341]},
   "rules": {
     "knockouts": 5,
@@ -75,6 +75,11 @@
       "id": "w3",
       "when": {"wave_left": {"wave": "w2", "left": 0}},
       "spawn": [{"definition": "commander", "count": 1, "at": "side_3"}, {"definition": "thug", "count": 3, "at": "side_3"}]
+    },
+    {
+      "id": "w4",
+      "when": {"wave_left": {"wave": "w3", "left": 0}},
+      "spawn": [{"definition": "commander", "count": 1, "at": "side_1"}, {"definition": "thug", "count": 2, "at": "side_1"}]
     }
   ],
   "objectives": [
@@ -84,7 +89,7 @@
       "text_id": 438913,
       "target": {"actor": "golmie"},
       "primary": true,
-      "until": {"defeated": {"tag": "raiders", "count": 10}},
+      "until": {"defeated": {"tag": "raiders", "count": 13}},
       "pressure": {"within": 5, "damage": 120, "every_ms": 1000}
     }
   ],
@@ -98,6 +103,7 @@
     {
       "kind": "reconstructed",
       "evidence": "(R) No footage. Fought at his own corner of Rumble Ridge, which the race scene contains. Numbers, spots, ranks, moves and rewards are chosen."
-    }
+    },
+    {"kind": "reconstructed", "evidence": "(R) No source gives a level: 5, as the released battles of difficulty 3."}
   ]
 }

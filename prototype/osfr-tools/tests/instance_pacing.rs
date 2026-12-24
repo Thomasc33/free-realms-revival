@@ -256,6 +256,10 @@ fn every_overworld_instance_fight_takes_one_to_two_and_a_half_minutes_solo() {
             assert_eq!(sim.dealt, 0, "{name}: ordinary attacks hurt the volunteers");
             continue;
         }
+        if matches!(id, 14125 | 14128 | 14131) {
+            // Escorts: the simulator fights but neither walks with its charge nor races.
+            continue;
+        }
         let job = match id { 14118 => 12, 14119 => 35, _ => BRAWLER };
         let line = match engine.simulate_clear(id, level, job, &bar(&abilities, job, level), home()) {
             Err(why) => {

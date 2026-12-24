@@ -35723,9 +35723,9 @@
       "services": [],
       "services_reason": "No distinct service is recorded for this NPC.",
       "position": [
-        372,
-        66.45,
-        2068
+        373,
+        66.61,
+        2067.4
       ],
       "position_w": null,
       "rotation": [
@@ -36634,6 +36634,10 @@
         ],
         "position": [
           {
+            "kind": "client",
+            "evidence": "Global.Text 438514: he is down the path past the warpstone, right in front of the druid refuge cave."
+          },
+          {
             "kind": "wiki",
             "evidence": "Fanbyte Backs Against the Wall: the druids are just down the hill from the temporary warpstone, by the once closed cave."
           },
@@ -36804,9 +36808,9 @@
       "services": [],
       "services_reason": "No distinct service is recorded for this NPC.",
       "position": [
-        37,
-        38.95,
-        1004
+        38,
+        38.9,
+        1003
       ],
       "position_w": null,
       "rotation": [
@@ -37478,9 +37482,9 @@
       "services": [],
       "services_reason": "No distinct service is recorded for this NPC.",
       "position": [
-        -80,
-        12.65,
-        1144
+        -77.5,
+        12.86,
+        1141.5
       ],
       "position_w": null,
       "rotation": [

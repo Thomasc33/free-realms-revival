@@ -5,8 +5,8 @@
   "title_id": 90961,
   "description_id": 130210,
   "icon_id": 11416,
-  "difficulty": 4,
-  "entry": {"starter": {"definition": "vittorio", "at": [-2476, -26.2, 1264], "roam": 0}, "quest_ids": [3000049]},
+  "difficulty": 3,
+  "entry": {"starter": {"definition": "vittorio", "at": [-2476, -26.2, 1264], "roam": 0}, "quest_ids": [3000049], "min_combat_level": 5},
   "place": {"zone": 1249, "arena": "bs_random_encounter_01", "arrive": [161, 4.1, 131], "heading": [-0.64, 0, 0.77], "exit_door": [140, 3.62, 153]},
   "rules": {
     "knockouts": 5,
@@ -22,6 +22,7 @@
       "name_id": 91261,
       "model_id": 840,
       "rank": "boss",
+      "max_health": 18000,
       "boss": true,
       "nameplate": "normal",
       "behaviour": {
@@ -40,6 +41,7 @@
       "name_id": 91259,
       "model_id": 821,
       "rank": "elite",
+      "max_health": 8000,
       "nameplate": "normal",
       "behaviour": {"notice": 40, "move_speed": 5, "stance": {"move": "keep_away", "min": 6, "max": 13, "attack": "ch1_rock_toss"}}
     },
@@ -49,6 +51,7 @@
       "name_id": 91260,
       "model_id": 832,
       "rank": "elite",
+      "max_health": 8000,
       "nameplate": "normal",
       "behaviour": {
         "notice": 40,
@@ -90,6 +93,7 @@
       "kind": "video",
       "evidence": "oTsYJ8Uq_Jc stills: five knockouts, the goal counts 1/3, Vittorio fights in his hat; its minimap shows this arena's creek loops, so spots are read from it at about 2.65 px per metre."
     },
-    {"kind": "reconstructed", "evidence": "(R) Who uses which named move, the companions' spots, ranks, stars and rewards are chosen."}
+    {"kind": "reconstructed", "evidence": "(R) Who uses which named move, the companions' spots, ranks, stars and rewards are chosen."},
+    {"kind": "reconstructed", "evidence": "(R) Level 5 like the earlier battles of Chapter 1; no source gives a floor."}
   ]
 }

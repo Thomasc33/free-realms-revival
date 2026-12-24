@@ -6,7 +6,7 @@
   "description_id": 437803,
   "icon_id": 39979,
   "difficulty": 4,
-  "entry": {"starter": {"definition": "dorn", "at": [37, 38.95, 1004], "roam": 0}, "quest_ids": [3958702]},
+  "entry": {"starter": {"definition": "dorn", "at": [38, 38.9, 1003], "roam": 0}, "quest_ids": [3958702], "min_combat_level": 9},
   "place": {"zone": 1290, "arena": "gl_gloam_invasion", "arrive": [528, 61.05, 434], "heading": [1, 0, 0], "exit_door": [526, 61.05, 438]},
   "rules": {
     "knockouts": 5,
@@ -197,6 +197,7 @@
     {
       "kind": "reconstructed",
       "evidence": "(R) No footage. The road runs behind the academy to the broken bridge, as the lines say, and starts above the lower gardens because the garden bridges carry no ground on the server. Who says which line is chosen. Numbers, spots, ranks, moves and rewards are chosen."
-    }
+    },
+    {"kind": "reconstructed", "evidence": "(R) No source gives a level: 9, as the released battles of difficulty 4."}
   ]
 }
