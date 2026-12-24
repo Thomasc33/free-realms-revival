@@ -518,6 +518,7 @@ pub(crate) enum FocusTarget {
     LocaleFolder,
     WindowWidth,
     WindowHeight,
+    FillScreen,
     ResolutionSmall,
     ResolutionLarge,
     ResolutionHuge,
@@ -1150,7 +1151,6 @@ impl Launcher {
         }));
     }
 
-    /// The window size the game gets. In Wine it must fit the screen (`LaunchSettings::within`);
     /// The game has started, but not with the interface size the player chose.
     fn tell_size_trouble(&mut self) {
         if let Some(trouble) = size_trouble() {
@@ -1158,6 +1158,7 @@ impl Launcher {
         }
     }
 
+    /// The window size the game gets. In Wine it must fit the screen (`LaunchSettings::within`);
     /// Windows itself opens any size as asked.
     fn fitted(&self, settings: LaunchSettings) -> LaunchSettings {
         match self.room {
@@ -1934,11 +1935,11 @@ impl Launcher {
     fn interface_size_ui(&mut self, ui: &mut egui::Ui, title: impl Fn(&mut egui::Ui, &str)) {
         ui.horizontal(|ui| {
             title(ui, "Interface size");
-            ui.small(if self.original_files {
             if let Some(trouble) = size_trouble() {
                 ui.small(trouble);
                 return;
             }
+            ui.small(if self.original_files {
                 "The original game files are on, so it stays original."
             } else if self.interface_size == InterfaceSize::AUTOMATIC {
                 "Buttons and text keep their size in large game windows."
@@ -2006,27 +2007,46 @@ impl Launcher {
             );
             self.record_focus(FocusTarget::WindowHeight, &height);
             theme::focus_outline(ui, &height);
+            if width.changed() || height.changed() {
+                self.settings.fill = false;
+            }
+            let fill = theme::button(
+                ui,
+                &self.art,
+                "Fill the screen",
+                Vec2::new(134.0, 38.0),
+                true,
+                theme::ButtonSkin::Tab { selected: self.settings.fill },
+            );
+            self.record_focus(FocusTarget::FillScreen, &fill);
+            if fill.clicked() {
+                self.settings.fill = !self.settings.fill;
+            }
             for (target, label, width, height) in [
                 (FocusTarget::ResolutionSmall, "1024 x 768", 1024, 768),
                 (FocusTarget::ResolutionLarge, "1280 x 720", 1280, 720),
                 (FocusTarget::ResolutionHuge, "1600 x 1000", 1600, 1000),
             ] {
+                if compact && target == FocusTarget::ResolutionSmall {
+                    continue; // no room, and the shop's close button is off screen at this size
+                }
+                let size = LaunchSettings { width, height, fill: false };
                 let preset = theme::button(
                     ui,
                     &self.art,
                     label,
                     Vec2::new(if width == 1600 { 134.0 } else { 118.0 }, 38.0),
-                    self.fitted(LaunchSettings { width, height }) == LaunchSettings { width, height },
+                    self.fitted(size) == size,
                     theme::ButtonSkin::Standard,
                 );
                 self.record_focus(target, &preset);
                 if preset.clicked() {
-                    self.settings = LaunchSettings { width, height };
+                    self.settings = size;
                 }
             }
         });
         let fitted = self.fitted(self.settings);
-        if fitted != self.settings {
+        if fitted != self.settings && !fitted.fill {
             ui.small(format!("Too large for this screen: the game will open at {} x {}.", fitted.width, fitted.height));
         }
         ui.add_space(gap);
@@ -2307,10 +2327,10 @@ impl eframe::App for Launcher {
             (room.0 * scale, room.1 * scale)
         }));
         if self.fit_window
-            && let Some(room) = self.room
+            && let (Some(room), Some(screen)) = (self.room, screen)
         {
             self.fit_window = false;
-            self.settings = LaunchSettings::LARGEST.within(room.0, room.1);
+            self.settings = LaunchSettings::first(room, (screen.x * native, screen.y * native));
         }
         if self.font_client != self.client {
             self.font_client.clone_from(&self.client);
@@ -2386,6 +2406,7 @@ impl eframe::App for Launcher {
                             self.message =
                                 "Playing on this computer. The local realm stops when the client closes."
                                     .into();
+                            self.tell_size_trouble();
                         }
                         Err(error) if self.runner.takes(&error) => self.message = "The game was not started.".into(),
                         Err(error) => self.message = error,
@@ -2406,11 +2427,11 @@ impl eframe::App for Launcher {
                     self.pending = None;
                     match result {
                         Ok(child) => {
-                            self.tell_size_trouble();
                             self.child = Some(child);
                             self.note_played();
                             self.count_start();
                             self.message = "Client started. Keep the launcher open while you play. Backups are in its .friend-launcher-backups folder.".into();
+                            self.tell_size_trouble();
                         }
                         Err(error) if error.starts_with(UNPROTECTED) => {
                             let realm = self.servers[self.selected].address.clone();
@@ -2431,7 +2452,6 @@ impl eframe::App for Launcher {
         }
         if self.stopping.as_ref().is_some_and(std::thread::JoinHandle::is_finished) {
             self.stopping = None;
-                            self.tell_size_trouble();
         }
         if let Some((child, _)) = self.child.as_mut() {
             match child.try_wait() {
@@ -2665,6 +2685,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let settings = LaunchSettings {
                 width: width.parse()?,
                 height: height.parse()?,
+                fill: false,
             };
             settings.validate()?;
             window_size = [settings.width as f32, settings.height as f32];

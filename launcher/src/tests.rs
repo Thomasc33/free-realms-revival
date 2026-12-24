@@ -85,7 +85,7 @@ fn upgrade_preserves_the_original_art_and_adds_wheel_text_without_the_overlay() 
         fs::copy(fixture.join(file), root.join(file)).unwrap();
     }
     let plan = LaunchPlan::build(
-        root, "127.0.0.1:20042", None, LaunchSettings { width: 1280, height: 720 },
+        root, "127.0.0.1:20042", None, LaunchSettings { width: 1280, height: 720, fill: false },
         &mut LocalLoginStub,
     ).unwrap();
     let backup = plan.apply().unwrap();
@@ -180,6 +180,7 @@ fn the_card_window_is_pointed_at_the_realm() {
     let settings = LaunchSettings {
         width: 1280,
         height: 720,
+        fill: false,
     };
     let plan = LaunchPlan::build(
         &scratch.0,
@@ -220,6 +221,7 @@ fn preparation_preserves_inputs_backs_up_and_filters_auth() {
         LaunchSettings {
             width: 1280,
             height: 720,
+            fill: false,
         },
         &mut LocalLoginStub,
     )
@@ -424,7 +426,8 @@ fn omitted_overlay_and_stale_plan_preserve_local_files() {
     assert!(
         LaunchSettings {
             width: 1,
-            height: u32::MAX
+            height: u32::MAX,
+            fill: false,
         }
         .validate()
         .is_err()
@@ -826,6 +829,7 @@ fn a_client_without_options_or_batch_still_prepares() {
         LaunchSettings {
             width: 1280,
             height: 720,
+            fill: false,
         },
         &mut LocalLoginStub,
     )
@@ -855,6 +859,7 @@ fn a_community_client_streams_its_world_from_the_community_asset_server() {
         LaunchSettings {
             width: 1280,
             height: 720,
+            fill: false,
         },
         &mut LocalLoginStub,
     )
@@ -887,6 +892,7 @@ fn a_community_client_with_a_manifest_starts_without_the_community_host() {
         LaunchSettings {
             width: 1280,
             height: 720,
+            fill: false,
         },
         &mut LocalLoginStub,
     )

@@ -204,6 +204,10 @@ size, not enlarged, and the world keeps the full resolution. It changes `FreeRea
 original, and keeps the original beside it; *Original* puts it back (`src/interface_size.rs`,
 `../tools/client-fixes/interface_scale.c`). If it cannot be changed, the game starts all the same and the launcher says why.
 
+**Fill the screen**, under Window size, opens the game maximised: all but the taskbar, or the Mac's menu bar and Dock. It is
+the first choice of a new install on a screen of more than 1920 x 1080 pixels. A size that was chosen before stays. The
+width and height beside it are the window's when the player makes it smaller in the game.
+
 ### What the release contains
 
 The project lead decides what a release contains; the launcher installs exactly the files the release manifest
@@ -305,7 +309,8 @@ What differs by system is in `src/platform.rs` and those files.
   folders above. While it has no characters of its own it offers to copy them, with the login keys and the game
   (`src/bring.rs`). The two are separate after that, and the window says so.
 - **Window size:** the game must fit between the Mac's menu bar and Dock, or macOS shrinks its window and the picture is
-  squeezed. The launcher makes the size fit at every start and says so in Settings.
+  squeezed. The launcher makes the size fit at every start and says so in Settings. *Fill the screen* leaves it to the
+  game's own maximised window, which fits by itself.
 - **No sandbox:** Wine does not protect the player's files. For another person's realm the launcher shows the same
   warning and asks for the same consent as in Windows when the sandbox fails. It never starts the game unprotected by itself.
 - **Apple Silicon:** with macOS 27 or later the launcher asks which Wine to use, as the package does. Mach9 0.8.1, a young
