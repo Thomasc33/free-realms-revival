@@ -299,7 +299,9 @@ test("a young player is not signed in, is told nothing about the limit, and cann
   for (const age of [0, 12, 15, 16]) {
     const reply = await form("/go", { ...me, provider: "google", year: String(thisYear - age) });
     assert.equal(reply.status, 200, `${age}`);
-    assert.match(await reply.text(), /You can play without this/);
+    const said = await reply.text();
+    assert.match(said, /You can play without this/);
+    assert.doesNotMatch(said, /server|\b1[0-9]\b|older|young|parent/i, "it promises no joining and names no limit");
     const cookie = reply.headers.get("Set-Cookie").split(";")[0];
     const again = await form("/go", { ...me, provider: "google", year: adult }, { Cookie: cookie });
     assert.equal(again.headers.get("Location"), null);

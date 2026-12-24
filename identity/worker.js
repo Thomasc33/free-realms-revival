@@ -63,8 +63,8 @@ const readCookie = (request, name) =>
     .find((part) => part.startsWith(`__Host-${name}=`))
     ?.slice(name.length + 8);
 
-const LATER = `<h1>You can play without this</h1><p>We cannot make a shared ID for you. You do not need one: solo play
-and joining servers work as before. You can close this page.</p>`;
+const LATER = `<h1>You can play without this</h1><p>We cannot make a shared ID for you. You do not need one: your own
+world on your own computer is fully open to you. You can close this page.</p>`;
 
 // ---- In the browser ------------------------------------------------------------------------------------------------
 

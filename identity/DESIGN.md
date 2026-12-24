@@ -35,9 +35,9 @@ Kept: the binding to server, key and nonce. The nonce makes the statement single
 
 ## The owner's decisions (2026-12-23)
 
-- **The minimum age stays 16.** Players under 16 will get solo play only. The launcher and the phone app will enforce that;
-  it is separate work and nothing here does it. The page a young visitor gets (`LATER` in `worker.js`) still says that joining
-  servers works as before, so its words must change together with that work.
+- **The minimum age stays 16.** Players under 16 get solo play only. The launcher does that by itself
+  (`launcher/src/age.rs`), before it opens this service; the phone app will use the same rule. The page a young visitor gets
+  (`LATER` in `worker.js`) promises only their own world.
 - **The service launches switched off.** Legal advice comes before it is switched on.
 - **The player ID stays separate for each server identity.**
 
@@ -263,7 +263,8 @@ This is a developer's reading, not legal advice. **Ask a lawyer before switching
   just try again for a day. If a lawyer finds the service is *primarily* for children, this is not enough: it would need
   parents' consent, and should then stay off. The amended rule has applied in full since 2026-04-22 [L2].
 - **GDPR.** Consent works alone from 16, or lower where a country says so, never below 13 [L3]. `MIN_AGE` is 16 for everybody, by the owner's decision. As only the year is
-  asked, somebody who turns 17 this year passes and somebody who turns 16 does not.
+  asked, somebody who turns 17 this year passes and somebody who turns 16 does not. The launcher asks the month too, so it lets some
+  people of 16 play with others whom this page still refuses.
 - **See, take and delete.** "Copy my data" gives everything as JSON; "Delete" removes it at once. Of a *blocked* account the keyed ID stays,
   or deleting would lift the block. Hosts keep their number for the player; ask the host to remove it.
 - Before launch the owner needs a privacy notice with a contact address, and a data processing agreement with Cloudflare.

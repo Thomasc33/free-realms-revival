@@ -20,7 +20,8 @@ Tests: `cd identity`, then `node --test` (tested with Node 26; it needs `node:sq
 ## Before you start
 
 The owner decided on 2026-12-23: the service launches **switched off**, and legal advice comes before switching it on; the minimum age stays **16**; the player
-ID stays separate for each server identity. Players under 16 will get solo play only, enforced by the launcher and the phone app, which is separate work.
+ID stays separate for each server identity. Players under 16 get solo play only: the launcher asks for the month and year of birth
+and decides (`launcher/src/age.rs`, `MIN_AGE`; keep it the same as `MIN_AGE` in `wrangler.toml`). The phone app will use the same rule.
 
 **Do not switch it on before the launcher asks when a known server identity appears at a new address.** That is not built yet. Without it,
 hosts who share one identity can follow a player across their servers (DESIGN.md, "Left open", 3).
