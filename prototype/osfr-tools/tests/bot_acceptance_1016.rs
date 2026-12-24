@@ -24,6 +24,7 @@ use osfr_tools::{
     gameplay::Gameplay,
     gateway::Gateway,
     identity::{NativeCreation, Resources},
+    inventory::REQUIRED_PROFILE_SLOTS,
     login,
     login_auth::login_handle_hash,
 };
@@ -1614,6 +1615,7 @@ fn equipped_change(message: &[u8], guid: u64) -> Option<(i32, Vec<String>, i32)>
 fn neighbours_see_equipment_and_job_changes_live() {
     let _serial = serial();
     const CHEST_SLOT: i32 = 3;
+    const FEET_SLOT: i32 = 5;
     const UNLOCKED_JOB: i32 = 43; // Brawler, in the default unlocked set
     const LOCKED_JOB: i32 = 45; // not in the default unlocked set
     let rig = Rig::start(&[AccountRole::Player, AccountRole::Player], false);
@@ -1630,34 +1632,44 @@ fn neighbours_see_equipment_and_job_changes_live() {
         "B did not receive A's AddPc: {}",
         tail(&b)
     );
-    let chest_item = worn(&rig.save(0), 1, CHEST_SLOT as i64) as i32;
-    assert!(chest_item > 0, "the fixture has no starting chest");
+    // A shirt or trousers are only swapped (44b83f08): the wearer is told, nobody else hears it.
+    let unequip = |slot: i32, profile: i32| {
+        [&[42, 0, 2, 0][..], &slot.to_le_bytes(), &profile.to_le_bytes()].concat()
+    };
+    let chest = worn(&rig.save(0), 1, CHEST_SLOT as i64);
+    assert!(chest > 0, "the fixture has no starting chest");
+    raw(&mut a, &unequip(CHEST_SLOT, 1));
+    a.wait_for_beside(&mut [&mut b], T, |m| {
+        system_text(m).is_some_and(|text| text.contains("can't take that off"))
+    })
+    .expect("the refusal is said");
+    assert_eq!(worn(&rig.save(0), 1, CHEST_SLOT as i64), chest);
 
-    // Unequip the starting chest: an empty model is the client's removal path.
-    let mut unequip = vec![42, 0, 2, 0];
-    unequip.extend(CHEST_SLOT.to_le_bytes());
-    unequip.extend(1i32.to_le_bytes());
-    raw(&mut a, &unequip);
+    // Shoes come off: an empty model is the client's removal path.
+    let shoes = worn(&rig.save(0), 1, FEET_SLOT as i64) as i32;
+    assert!(shoes > 0, "the fixture has no starting shoes");
+    raw(&mut a, &unequip(FEET_SLOT, 1));
     let message = b
         .wait_for_beside(&mut [&mut a], T, |m| {
-            equip_change(m, guid).is_some_and(|change| change.slot == CHEST_SLOT)
+            equip_change(m, guid).is_some_and(|change| change.slot == FEET_SLOT || change.slot == CHEST_SLOT)
         })
         .expect("the neighbour did not see the unequip");
     let change = equip_change(&message, guid).unwrap();
+    assert_eq!(change.slot, FEET_SLOT, "the refused chest was told to the neighbour");
     assert_eq!(change.model, "", "the removal carries an empty model");
     assert_eq!(change.item, 0);
     assert_eq!(change.profile, 1);
 
     // Equip it again: the same slot with the real attachment.
     let mut equip = vec![42, 0, 3, 0];
-    equip.extend(chest_item.to_le_bytes());
+    equip.extend(shoes.to_le_bytes());
     equip.extend(1i32.to_le_bytes());
-    equip.extend(CHEST_SLOT.to_le_bytes());
+    equip.extend(FEET_SLOT.to_le_bytes());
     raw(&mut a, &equip);
     let message = b
         .wait_for_beside(&mut [&mut a], T, |m| {
             equip_change(m, guid)
-                .is_some_and(|change| change.slot == CHEST_SLOT && change.item == chest_item)
+                .is_some_and(|change| change.slot == FEET_SLOT && change.item == shoes)
         })
         .expect("the neighbour did not see the equip");
     assert!(!equip_change(&message, guid).unwrap().model.is_empty());
@@ -1711,8 +1723,7 @@ fn neighbours_see_equipment_and_job_changes_live() {
         json!(UNLOCKED_JOB)
     );
 
-    // Re-selecting the same job still repairs a completely empty outfit, so
-    // neighbours must receive the restored attachment group.
+    // Taking off everything that comes off is told piece by piece.
     let slots: Vec<i32> = rig.save(0)["gameplay"]["inventory"]["equipment"]
         .as_array()
         .unwrap()
@@ -1722,13 +1733,11 @@ fn neighbours_see_equipment_and_job_changes_live() {
                 && entry["item_id"].as_i64().is_some_and(|item| item != 0)
         })
         .map(|entry| entry["slot"].as_i64().unwrap() as i32)
+        .filter(|slot| !REQUIRED_PROFILE_SLOTS.contains(slot))
         .collect();
     assert!(!slots.is_empty(), "the selected job has no gear to remove");
     for slot in slots {
-        let mut unequip = vec![42, 0, 2, 0];
-        unequip.extend(slot.to_le_bytes());
-        unequip.extend(UNLOCKED_JOB.to_le_bytes());
-        raw(&mut a, &unequip);
+        raw(&mut a, &unequip(slot, UNLOCKED_JOB));
         b.wait_for_beside(&mut [&mut a], T, |m| {
             equip_change(m, guid).is_some_and(|change| {
                 change.slot == slot && change.profile == UNLOCKED_JOB && change.item == 0
@@ -1736,38 +1745,6 @@ fn neighbours_see_equipment_and_job_changes_live() {
         })
         .unwrap_or_else(|e| panic!("the neighbour missed slot {slot} unequip ({e})"));
     }
-    beside(&mut [&mut b], || {
-        rig.save_when(Some(&mut a), 0, "the empty outfit", |save| {
-            save["gameplay"]["inventory"]["equipment"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .filter(|entry| entry["profile_id"] == json!(UNLOCKED_JOB))
-                .all(|entry| entry["item_id"] == json!(0))
-        })
-    });
-    raw(&mut a, &switch);
-    let message = b
-        .wait_for_beside(&mut [&mut a], T, |m| equipped_change(m, guid).is_some())
-        .expect("the neighbour did not see the same-job outfit repair");
-    let (count, models, _) = equipped_change(&message, guid).unwrap();
-    assert!(count >= 5, "the repaired outfit is incomplete: {count}");
-    assert!(
-        models.iter().any(|model| model.starts_with("brawler_")),
-        "{models:?}"
-    );
-    beside(&mut [&mut b], || {
-        rig.save_when(Some(&mut a), 0, "the repaired outfit", |save| {
-            save["gameplay"]["inventory"]["equipment"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .any(|entry| {
-                    entry["profile_id"] == json!(UNLOCKED_JOB)
-                        && entry["item_id"].as_i64().is_some_and(|item| item != 0)
-                })
-        })
-    });
 
     // A viewer who arrives after the switch gets the new outfit in AddPc.
     // The gateway has logged B out before the same account logs in again, and A stays
