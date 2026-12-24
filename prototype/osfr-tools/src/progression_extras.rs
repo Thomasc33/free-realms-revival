@@ -267,7 +267,7 @@ impl AchievementBindings {
     /// Load achievement counters and exact name joins to the shipped title
     /// definitions. Missing optional content yields no bindings.
     pub fn load(directory: &Path) -> io::Result<Self> {
-        let bundled = Path::new(env!("CARGO_MANIFEST_DIR")).join("data/content");
+        let bundled = crate::content::bundled_content();
         let source = [directory, bundled.as_path()]
             .into_iter()
             .find(|path| path.join("achievements.json").is_file());

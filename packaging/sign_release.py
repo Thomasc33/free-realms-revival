@@ -25,6 +25,7 @@ import zipfile
 import zlib
 from pathlib import Path
 
+import home_paths
 import packs
 from release_files import REQUIRED
 
@@ -224,6 +225,13 @@ def program(path):
         raise Refused(f"No built program at {path}.") from None
     if not data.startswith(b"MZ"):
         raise Refused(f"{path} is not a Windows program.")
+    return no_home_path(data, Path(path).name)
+
+
+def no_home_path(data, name):
+    """The program's bytes, if they do not name the home folder of whoever built it."""
+    if paths := home_paths.found(data):
+        raise Refused(f"{name} holds a path of the computer it was built on, {paths[0]!r}.")
     return data
 
 
@@ -256,6 +264,7 @@ def check_kind(data, zip_name, program_name):
     if kinds(data) != OTHER_KINDS[zip_name]:
         raise Refused(f"{program_name} is not a program for {' and '.join(sorted(OTHER_KINDS[zip_name]))}, "
                       f"which {zip_name} needs.")
+    no_home_path(data, program_name)
 
 
 def write_manifests(tag, upstream, commit, launcher, server, out):
@@ -397,6 +406,7 @@ def check_linux_archive(path, platform, commit, number):
             elif file in programs and item.mode == 0o755:
                 if kinds(data) != {platform}:
                     raise Refused(f"{file} is not a program for {platform}, which {name} needs.")
+                no_home_path(data, file)
             elif ours.get(file) != (item.mode, data):
                 odd.append(file)
     if odd:
@@ -411,7 +421,7 @@ def check_linux_archive(path, platform, commit, number):
 def native_program(name, data, platform):
     if platform not in kinds(data):
         raise Refused(f"{name} is not a program for {platform}.")
-    return data
+    return no_home_path(data, name)
 
 
 def packed_programs(path):

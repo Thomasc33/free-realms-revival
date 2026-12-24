@@ -108,7 +108,7 @@ jobs:
         working-directory: prototype/osfr-tools
         run: |
           $env:CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER = "$env:LLVM_MINGW_ROOT\bin\x86_64-w64-mingw32-clang.exe"
-          $env:CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_RUSTFLAGS = '-C target-feature=+crt-static'
+          $env:CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_RUSTFLAGS = "-C target-feature=+crt-static --remap-path-prefix=$env:USERPROFILE=~"
           cargo build --release --locked --target $env:TARGET --bin osfr-gateway --bin osfr-login --bin osfr-account --bin freerealms-server
       - name: Check that the programs need nothing but Windows
         run: |
@@ -120,6 +120,8 @@ jobs:
             $exe = Copy-Item "prototype/osfr-tools/target/$env:TARGET/release/$name.exe" server-windows -PassThru
             if ($exe.VersionInfo.ProductVersion -ne $env:OSFR_RELEASE_VERSION) { throw "$name.exe has no matching version resource" }
           }
+          python packaging/home_paths.py (Get-ChildItem launcher-windows, server-windows).FullName
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           foreach ($exe in Get-ChildItem launcher-windows, server-windows) {
             $imports = & "$env:LLVM_MINGW_ROOT\bin\llvm-objdump.exe" -p $exe.FullName |
               Select-String 'DLL Name: (.+)\.dll' | ForEach-Object { $_.Matches[0].Groups[1].Value.Trim().ToLower() }

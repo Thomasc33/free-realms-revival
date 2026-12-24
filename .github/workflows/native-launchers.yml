@@ -42,11 +42,12 @@ jobs:
       - name: Build
         working-directory: launcher
         run: |
-          cargo build --release --locked
+          RUSTFLAGS="--remap-path-prefix=$HOME=~" cargo build --release --locked # no path of this computer in it
           mkdir ../dist
           cp target/release/osfr-launcher "../dist/osfr-launcher-$KIND"
           [ "$("../dist/osfr-launcher-$KIND" --version)" = "$VERSION" ]
           grep -aq 'releases/download/player-count' "../dist/osfr-launcher-$KIND"
+          python3 ../packaging/home_paths.py "../dist/osfr-launcher-$KIND"
       - name: The launcher's own tests
         working-directory: launcher
         run: cargo test --locked --no-fail-fast --lib --test auth --test patch --test release --test ui
@@ -69,7 +70,7 @@ jobs:
         working-directory: launcher
         run: |
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update --target aarch64-apple-darwin --target x86_64-apple-darwin
-          cargo build --release --locked --target aarch64-apple-darwin --target x86_64-apple-darwin
+          RUSTFLAGS="--remap-path-prefix=$HOME=~" cargo build --release --locked --target aarch64-apple-darwin --target x86_64-apple-darwin
           mkdir ../dist
           cp target/aarch64-apple-darwin/release/osfr-launcher ../dist/osfr-launcher-macos-arm64
           cp target/x86_64-apple-darwin/release/osfr-launcher ../dist/osfr-launcher-macos-x64
@@ -78,6 +79,7 @@ jobs:
             [ "$("$program" --version)" = "$VERSION" ]
             grep -aq 'releases/download/player-count' "$program"
           done
+          python3 ../packaging/home_paths.py ../dist/*
       - name: The launcher's own tests
         working-directory: launcher
         run: cargo test --locked --no-fail-fast --lib --test auth --test patch --test release --test ui
@@ -121,7 +123,7 @@ jobs:
             "LLVM_MINGW_ROOT=$(Split-Path $bin)"
             "OSFR_WINDRES=$bin\aarch64-w64-mingw32-windres.exe"
             "CARGO_TARGET_AARCH64_PC_WINDOWS_GNULLVM_LINKER=$bin\aarch64-w64-mingw32-clang.exe"
-            'CARGO_TARGET_AARCH64_PC_WINDOWS_GNULLVM_RUSTFLAGS=-C target-feature=+crt-static'
+            "CARGO_TARGET_AARCH64_PC_WINDOWS_GNULLVM_RUSTFLAGS=-C target-feature=+crt-static --remap-path-prefix=$env:USERPROFILE=~"
           ) | Out-File $env:GITHUB_ENV -Append -Encoding utf8
       - name: Build
         working-directory: launcher
@@ -130,6 +132,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           New-Item -ItemType Directory ../dist | Out-Null
           Copy-Item "target/$env:TARGET/release/osfr-launcher.exe" ../dist/osfr-launcher-windows-arm64.exe
+          python ../packaging/home_paths.py ../dist/osfr-launcher-windows-arm64.exe
+          exit $LASTEXITCODE
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: launcher-windows-arm64
