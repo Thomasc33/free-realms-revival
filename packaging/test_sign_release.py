@@ -5,6 +5,7 @@ touched. The last check asks the launcher's own verifier, so it needs a Rust too
 launcher/build.ps1 when LLVM_MINGW_ROOT is set, else `cargo`, and is skipped without either.
 """
 import contextlib
+import gzip
 import io
 import json
 import os
@@ -118,7 +119,9 @@ class FakeGitHub:
                 raise tool.Refused("no attestations")
             return ""
         if text.startswith("git ls-remote"):
-            return "b" * 40 + "\trefs/heads/main" if text.endswith("refs/heads/main") else ""
+            # As git does it, also with the refs that somebody named to look like the real ones.
+            return "\n".join("c" * 40 + f"\t{name[:10]}a/{name}" for name in command[3:]) + (
+                "\n" + "b" * 40 + "\trefs/heads/main" if text.endswith("refs/heads/main") else "")
         if text.startswith("git merge-base --is-ancestor"):
             assert command[3:] == ("a" * 40, "b" * 40)
             if not self.on_main:
@@ -435,6 +438,20 @@ class SignRelease(unittest.TestCase):
                 with self.subTest(says, platform=platform):
                     (self.temp / name).write_bytes(data)
                     with self.assertRaisesRegex(tool.Refused, re.escape(says)):
+                        tool.check_linux_archive(self.temp / name, platform, "HEAD", TAG[1:])
+            # What Python's tarfile does not see but GNU tar unpacks, and the other way round.
+            plain = gzip.decompress(linux_archive(good))
+            end = len(plain.rstrip(b"\0")) + 511 & ~511
+            evil = tarfile.TarInfo("free-realms-server/install.sh").tobuf(tarfile.USTAR_FORMAT)
+            for what, header_at in {"device": 329, "size": 124, "prefix": 345, "none": None}.items():
+                changed = bytearray(evil)
+                if header_at:
+                    changed[header_at:header_at + 7] = b"zzzzzzz"
+                changed[148:156] = b"%06o\0 " % (sum(changed[:148]) + 256 + sum(changed[156:]))
+                for start in (end, end + 1024):
+                    raw = plain[:start].ljust(start, b"\0") + bytes(changed) + bytes(1024)
+                    (self.temp / name).write_bytes(gzip.compress(raw, 1))
+                    with self.subTest(what, at=start - end), self.assertRaises(tool.Refused):
                         tool.check_linux_archive(self.temp / name, platform, "HEAD", TAG[1:])
             hub = FakeGitHub({**self.built, name: next(iter(cases.values()))})
             self.refused("does not sign: keys/server.id", self.publish, hub, "--yes")

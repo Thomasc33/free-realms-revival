@@ -12,7 +12,9 @@ The launcher refuses anything these signatures do not cover (launcher/src/releas
 packaging/README.md for the steps, docs/Distribution.md for the contract.
 """
 import argparse
+import gzip
 import hashlib
+import io
 import json
 import os
 import re
@@ -21,6 +23,7 @@ import sys
 import tarfile
 import tempfile
 import zipfile
+import zlib
 from pathlib import Path
 
 from release_files import REQUIRED
@@ -318,7 +321,8 @@ def check_server_zip(path, programs, entries, number):
             for file in (program.removesuffix(".exe") + OTHER_SERVER_ZIPS[name] for program in ZIP_PROGRAMS):
                 if file in found:
                     check_kind(archive.read(top + file), name, file)
-        odd = [file for file in archive.namelist() if not file.startswith(top)]
+        names = archive.namelist()
+        odd = [file for file in names if not file.startswith(top) or names.count(file) > 1]
     odd += [file for file, digest in found.items() if file not in free and ours.get(file) != digest]
     if odd:
         raise Refused(f"{name} holds files that this release does not sign: {', '.join(sorted(odd)[:10])}")
@@ -329,6 +333,33 @@ def check_server_zip(path, programs, entries, number):
         raise Refused(f"{name} says it is version {said[:20]!r}, not {number}.")
 
 
+def plain_tar(path):
+    """The bytes of a .tar.gz that every reader of tar sees in the same way: plain headers, one entry after the other, and
+    zeros to the end. Python and GNU tar treat odd headers differently, and one could hide a second install.sh in them."""
+    try:
+        data = gzip.decompress(path.read_bytes())
+    except (OSError, EOFError, zlib.error):
+        raise Refused(f"{path.name} is not a whole .tar.gz.") from None
+    at = entries = 0
+    while any(data[at:at + 512]):
+        head = data[at:at + 512]
+        size = re.fullmatch(rb"([0-7]{11})[\0 ]", head[124:136])
+        # The type is a file, a folder or a link, and the part that some readers put before the name is empty.
+        if not size or head[156:157] not in b"0125" or any(head[345:]):
+            raise Refused(f"{path.name} has an entry that only some programs would unpack, at byte {at}.")
+        at += 512 + (int(size[1], 8) + 511) // 512 * 512
+        entries += 1
+    if any(data[at:]):
+        raise Refused(f"{path.name} has something after its end.")
+    try:
+        members = tarfile.open(fileobj=io.BytesIO(data), mode="r:").getmembers()
+    except tarfile.TarError:
+        members = []
+    if len(members) != entries:
+        raise Refused(f"{path.name} has an entry that only some programs would unpack.")
+    return data
+
+
 def check_linux_archive(path, platform, commit, number):
     """A Linux server archive holds the commit's own files, its version and programs for `platform`, and nothing else.
     Its install.sh becomes the updater that runs as root on rented servers."""
@@ -337,7 +368,7 @@ def check_linux_archive(path, platform, commit, number):
     ours["install.sh"] = 0o755, ours["install.sh"][1]
     programs = {"bin/" + program.removesuffix(".exe") for program in ZIP_PROGRAMS}
     found, odd, said = set(), [], None
-    with tarfile.open(path) as archive:
+    with tarfile.open(fileobj=io.BytesIO(plain_tar(path)), mode="r:") as archive:
         for item in archive:
             if item.isdir() and item.name in ("free-realms-server", top + "bin") and item.mode == 0o755:
                 continue
@@ -433,17 +464,26 @@ def release_info(tag):
     return json.loads(run("gh", "release", "view", tag, "-R", REPO, "--json", fields))
 
 
+def github_refs(*names):
+    """{name: commit} on GitHub. git also lists refs that only end in such a name, for example refs/heads/a/refs/heads/main."""
+    lines = run("git", "ls-remote", f"https://github.com/{REPO}.git", *names).splitlines()
+    return {name: commit for commit, name in (line.split("\t", 1) for line in lines) if name in names}
+
+
 def release_commit(tag, info):
-    """The commit the draft was built from, which must be in this clone."""
-    existing = run("git", "ls-remote", f"https://github.com/{REPO}.git", f"refs/tags/{tag}", f"refs/tags/{tag}^{{}}")
-    commit = existing.split("\n")[-1].split("\t")[0] if existing else info["targetCommitish"]
+    """The commit the draft was built from, which must be on main and in this clone."""
+    name = f"refs/tags/{tag}"
+    tags = github_refs(name, name + "^{}")
+    commit = tags.get(name + "^{}") or tags.get(name) or info["targetCommitish"]
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise Refused(f"The draft names {commit!r}, not a commit. Make the draft with the release workflow.")
     try:
         run("git", "cat-file", "-e", commit + "^{commit}")
     except Refused:
         raise Refused(f"This clone has no commit {commit}. Run `git fetch origin` first.") from None
-    main = run("git", "ls-remote", f"https://github.com/{REPO}.git", "refs/heads/main").split("\t")[0]
+    main = github_refs("refs/heads/main").get("refs/heads/main")
+    if not main:
+        raise Refused(f"GitHub names no main branch of {REPO}.")
     try:
         run("git", "merge-base", "--is-ancestor", commit, main)
     except Refused:
