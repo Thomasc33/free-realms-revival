@@ -24,6 +24,12 @@ we cannot promise a date. Only the newest release gets fixes.
 - Issues written on GitHub are cleaned after they are public. The old text stays in the issue's edit history until somebody
   deletes it there.
 
+## What the launcher tells anybody by itself
+
+- It asks GitHub for updates and news at each start. GitHub sees your internet address, like every website does.
+- On a day you play it downloads one tiny file from GitHub, so that we can count players: no name, no ID. You are told once before, and
+  **Count me as a player** in Settings turns it off ([docs/Player-Count.md](docs/Player-Count.md)).
+
 ## The short version
 
 - Free Realms is a program from 2014 that nobody can repair. Treat every server run by someone you do
