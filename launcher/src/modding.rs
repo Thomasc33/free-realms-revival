@@ -23,7 +23,7 @@ pub(crate) struct Modding {
     /// The broker being asked, and its answer when it comes.
     asking: Option<(String, mpsc::Receiver<Offer>)>,
     /// On screen: the server's packs, waiting for yes or no.
-    offer: Option<(String, Vec<Pack>)>,
+    pub offer: Option<(String, Vec<Pack>)>,
     /// Words of a picture's name, and the search for it.
     search: String,
     taking: Option<mpsc::Receiver<Result<usize, String>>>,

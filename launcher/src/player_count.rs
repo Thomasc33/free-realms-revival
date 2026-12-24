@@ -1,19 +1,13 @@
 //! Counts a player who starts the game, without knowing who: `playcount` says when and with which file,
-//! and this downloads that file. GitHub's own download counter does the counting (docs/Player-Count.md).
-use crate::patch::{Url, fetch_bytes};
-use playcount::{System, TAG};
-use std::{
-    fs, io,
-    path::{Path, PathBuf},
-    sync::{
-        Arc, Mutex, PoisonError,
-        atomic::{AtomicBool, Ordering},
-    },
-    time::SystemTime,
-};
+//! and this asks GitHub for that file. GitHub's own download counter does the counting (docs/Player-Count.md).
+use crate::patch::{Url, redirects};
+use playcount::System;
+pub use playcount::{choice, choose};
+use std::{path::PathBuf, time::SystemTime};
 
-/// Where the files are. `None` for every build but our own releases: a developer's build, a test and a fork
-/// count nobody. `OSFR_PLAYER_COUNT_BASE` at build time names a stand-in for GitHub on this computer.
+/// Where the files are; a release job can look for this address in the finished program. `None` for every build
+/// but our own releases: a developer's build, a test and a fork count nobody. `OSFR_PLAYER_COUNT_BASE` at build
+/// time names a stand-in for GitHub on this computer.
 pub const BASE: Option<&str> = if cfg!(test) {
     None
 } else if let Some(stand_in) = option_env!("OSFR_PLAYER_COUNT_BASE") {
@@ -21,7 +15,7 @@ pub const BASE: Option<&str> = if cfg!(test) {
 } else {
     match (option_env!("OSFR_RELEASE_VERSION"), option_env!("GITHUB_REPOSITORY")) {
         (Some(_), Some(repository)) if same(repository, crate::release::REPO) => {
-            Some("https://github.com/Thomasc33/free-realms-revival/releases/download")
+            Some("https://github.com/Thomasc33/free-realms-revival/releases/download/player-count")
         }
         _ => None,
     }
@@ -36,11 +30,6 @@ const fn same(a: &str, b: &str) -> bool {
     at == a.len() && at == b.len()
 }
 
-const FILE: &str = "player-count.txt";
-
-/// One at a time: a start of the game, or the switch in Settings.
-static BUSY: Mutex<()> = Mutex::new(());
-
 fn system() -> System {
     match crate::wine_host().as_deref() {
         Some("Darwin") => System::Mac,
@@ -51,55 +40,50 @@ fn system() -> System {
     }
 }
 
-fn file() -> Option<PathBuf> {
-    Some(crate::auth::ensure_app_directory().ok()?.join(FILE))
+/// Where the choice and the last counted day are kept.
+pub fn file() -> Option<PathBuf> {
+    Some(crate::auth::ensure_app_directory().ok()?.join("player-count.txt"))
 }
 
 /// The game has started. Returns at once; what goes wrong is a line in the log and is tried again at a
-/// later start. `on` is the player's choice, which may change while this waits.
-pub fn played(on: Arc<AtomicBool>) {
+/// later start.
+pub fn played(file: PathBuf) {
     // GitHub Actions and most other build services set CI.
     let Some(base) = BASE.filter(|_| std::env::var_os("CI").is_none()) else { return };
-    std::thread::spawn(move || {
-        let _one = BUSY.lock().unwrap_or_else(PoisonError::into_inner);
-        if !on.load(Ordering::Relaxed) {
-            return;
-        }
-        let Some(file) = file() else { return };
-        match playcount::played(&file, SystemTime::now(), system(), |asset| download(base, asset)) {
-            Ok(Some(asset)) => log::info!("player count: {asset}"),
-            Ok(None) => (),
-            Err(error) => log::info!("player count: not counted this time: {error}"),
-        }
+    std::thread::spawn(move || match playcount::played(&file, SystemTime::now(), system(), |asset| send(base, asset)) {
+        Ok(Some(asset)) => log::info!("player count: {asset}"),
+        Ok(None) => (),
+        Err(error) => log::info!("player count: not counted this time: {error}"),
     });
 }
 
-fn download(base: &str, asset: &str) -> crate::Result<()> {
-    let url = Url::release(&format!("{base}/{TAG}/{asset}"))?;
-    fetch_bytes(&url, 4096, &AtomicBool::new(false)).map(drop)
+/// GitHub counts when github.com hands out the redirect to the file. What the file's own host says must not
+/// matter: a player whose filter blocks that host would be counted again at every start.
+fn send(base: &str, asset: &str) -> crate::Result<()> {
+    redirects(&Url::release(&format!("{base}/{asset}"))?)
 }
 
-/// The player turned counting on or off. Off: the last counted day goes too. On again: this
-/// installation is not a new one, so an empty file stands in for the day that was forgotten.
-pub fn switched(on: Arc<AtomicBool>) {
-    std::thread::spawn(move || {
-        let _one = BUSY.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(file) = file()
-            && let Err(error) = settle(&file, on.load(Ordering::Relaxed))
-        {
-            log::info!("player count: {FILE}: {error}");
-        }
-    });
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Read, Write};
 
-fn settle(file: &Path, on: bool) -> io::Result<()> {
-    let done = if on {
-        fs::OpenOptions::new().write(true).create_new(true).open(file).map(drop)
-    } else {
-        fs::remove_file(file)
-    };
-    match done {
-        Err(error) if matches!(error.kind(), io::ErrorKind::NotFound | io::ErrorKind::AlreadyExists) => Ok(()),
-        done => done,
+    #[test]
+    fn a_redirect_counts_and_is_not_followed() {
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}/player-count", server.local_addr().unwrap());
+        let answers = ["302 Found\r\nLocation: https://elsewhere.example/x?sig=1", "200 OK", "404 Not Found"];
+        let asked = std::thread::spawn(move || {
+            answers.map(|answer| {
+                let (mut client, _) = server.accept().unwrap();
+                let mut request = [0; 2048];
+                let size = client.read(&mut request).unwrap();
+                write!(client, "HTTP/1.1 {answer}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
+                String::from_utf8_lossy(&request[..size]).lines().next().unwrap_or_default().to_owned()
+            })
+        });
+        // Each answer meets the next request: one that followed the redirect would fail, or shift them.
+        assert_eq!([0; 3].map(|_| send(&base, "day-mac.txt").is_ok()), [true, false, false]);
+        assert_eq!(asked.join().unwrap(), [0; 3].map(|_| "GET /player-count/day-mac.txt HTTP/1.1"));
     }
 }

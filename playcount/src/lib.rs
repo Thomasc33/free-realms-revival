@@ -5,11 +5,16 @@
 //! day is for this installation: the first ever, the first in its month, in its week, in both, or just a
 //! new day. `scripts/player_count.py` adds them up; `docs/Player-Count.md` explains it to players.
 //!
-//! All that is kept is the last counted day, in a file of its own. In doubt nothing is sent: a player who
-//! is missing from the count does less harm than one who is in it twice.
+//! All that is kept is one word or number in a file of its own: the player's choice, and with a yes the last
+//! counted day. The file is the only place for the choice, so that "off" holds for every window at once.
+//! Without a choice nobody is counted. In doubt nothing is sent: a player who is missing from the count does
+//! less harm than one who is in it twice.
 use std::{
-    fmt, fs, io,
+    fmt,
+    fs::{self, File},
+    io,
     path::Path,
+    sync::{Mutex, MutexGuard, PoisonError},
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -88,28 +93,35 @@ impl fmt::Display for Day {
     }
 }
 
-/// What the file of an earlier start says.
+/// What the file says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Last {
-    Never,
+enum Kept {
+    /// No file: the player was not asked, or did not choose.
+    Nothing,
+    Damaged,
+    Off,
+    /// Chosen for the first time, not counted yet.
+    New,
+    /// On again after "off": not a new player, but the last day is gone.
+    Again,
     Counted(Day),
-    Unreadable,
 }
 
 #[derive(Debug, PartialEq, Eq)]
 enum Due {
-    /// Counted already.
+    /// Counted already, or not to be counted.
     Nothing,
-    /// The file is no use (damaged, or written with a wrong clock): start again from today, uncounted.
+    /// The last day is not known or cannot be true (a wrong clock): start again from today, uncounted.
     Forget,
     Send(&'static str),
 }
 
-fn due(last: Last, today: Day) -> Due {
-    let last = match last {
-        Last::Never => return Due::Send("first"),
-        Last::Unreadable => return Due::Forget,
-        Last::Counted(day) => day,
+fn due(kept: Kept, today: Day) -> Due {
+    let last = match kept {
+        Kept::Nothing | Kept::Damaged | Kept::Off => return Due::Nothing,
+        Kept::New => return Due::Send("first"),
+        Kept::Again => return Due::Forget,
+        Kept::Counted(day) => day,
     };
     // A clock put right by a few minutes around midnight is no reason to forget anything.
     if last.0 > today.0 + 1 {
@@ -131,25 +143,74 @@ pub fn asset(kind: &str, system: System) -> String {
     format!("{kind}-{}.txt", system.name())
 }
 
-fn read(file: &Path) -> io::Result<Last> {
+/// One reader and writer at a time, in this program and among several. Never held while something is sent.
+struct Turn {
+    _here: MutexGuard<'static, ()>,
+    _everywhere: Option<File>,
+}
+
+fn turn(file: &Path) -> Turn {
+    static HERE: Mutex<()> = Mutex::new(());
+    let here = HERE.lock().unwrap_or_else(PoisonError::into_inner);
+    // A disk or system without locks must not keep "off" from being written.
+    let lock = File::options().write(true).create(true).truncate(false).open(file.with_extension("lock"));
+    Turn { _here: here, _everywhere: lock.ok().filter(|lock| lock.lock().is_ok()) }
+}
+
+fn read(file: &Path) -> io::Result<Kept> {
     match fs::metadata(file) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Last::Never),
-        Ok(found) if !found.is_file() || found.len() > 64 => return Ok(Last::Unreadable),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Kept::Nothing),
+        Ok(found) if !found.is_file() || found.len() > 64 => return Ok(Kept::Damaged),
         found => found?,
     };
     let text = fs::read(file)?;
-    let day = std::str::from_utf8(&text).ok().and_then(Day::read);
-    Ok(day.map_or(Last::Unreadable, Last::Counted))
+    Ok(match std::str::from_utf8(&text).map(str::trim) {
+        Ok("off") => Kept::Off,
+        Ok("new") => Kept::New,
+        Ok("on") => Kept::Again,
+        Ok(text) => Day::read(text).map_or(Kept::Damaged, Kept::Counted),
+        Err(_) => Kept::Damaged,
+    })
 }
 
-fn write(file: &Path, day: Day) -> io::Result<()> {
+fn write(file: &Path, kept: Kept) -> io::Result<()> {
+    let text = match kept {
+        Kept::Nothing | Kept::Damaged => return Ok(()), // never written
+        Kept::Off => "off".into(),
+        Kept::New => "new".into(),
+        Kept::Again => "on".into(),
+        Kept::Counted(day) => day.0.to_string(),
+    };
     let new = file.with_extension("new");
-    fs::write(&new, format!("{}\n", day.0))?;
+    fs::write(&new, text + "\n")?;
     fs::rename(&new, file).inspect_err(|_| drop(fs::remove_file(&new)))
 }
 
-/// The game has started: count it, if this is the installation's first start today. `send` downloads the
-/// file with that name and says whether that worked. `Ok` has the name of a file that was sent.
+/// What the player chose, or `None` while there is no choice (or none that can be read).
+pub fn choice(file: &Path) -> Option<bool> {
+    match read(file).ok()? {
+        Kept::Nothing | Kept::Damaged => None,
+        Kept::Off => Some(false),
+        Kept::New | Kept::Again | Kept::Counted(_) => Some(true),
+    }
+}
+
+/// Keep the player's choice. "Off" forgets the last counted day.
+pub fn choose(file: &Path, on: bool) -> io::Result<()> {
+    let _turn = turn(file);
+    let kept = match (on, read(file)) {
+        (false, _) => Kept::Off,
+        (true, Ok(Kept::Nothing)) => Kept::New,
+        (true, Ok(Kept::Off | Kept::Damaged)) => Kept::Again,
+        (true, kept) => return kept.map(drop), // on already
+    };
+    write(file, kept)
+}
+
+/// The game has started: count it, if the player said yes and this is the installation's first start today.
+/// `send` asks GitHub for the file with that name and says whether that counted: GitHub counts when it answers
+/// with a redirect, so `send` must not follow it, and must not call what comes after it a failure.
+/// `Ok` has the name of a file that was sent.
 ///
 /// The day is written down before the request, and taken back if the request fails: a folder that cannot
 /// be written to, or a launcher that ends half way, then never counts anybody twice. After a failure the
@@ -162,20 +223,25 @@ pub fn played<E: fmt::Display>(
 ) -> Result<Option<String>, String> {
     let Some(today) = Day::of(now) else { return Ok(None) };
     let text = |error: io::Error| format!("the last counted day: {error}");
-    let last = read(file).map_err(text)?;
-    let kind = match due(last, today) {
-        Due::Nothing => return Ok(None),
-        Due::Forget => return write(file, today).map(|()| None).map_err(text),
-        Due::Send(kind) => kind,
+    let counted = Kept::Counted(today);
+    let (before, kind) = {
+        let _turn = turn(file);
+        let kept = read(file).map_err(text)?;
+        let kind = match due(kept, today) {
+            Due::Nothing => return Ok(None),
+            Due::Forget => return write(file, counted).map(|()| None).map_err(text),
+            Due::Send(kind) => kind,
+        };
+        write(file, counted).map_err(text)?;
+        (kept, kind)
     };
-    write(file, today).map_err(text)?;
     let asset = asset(kind, system);
     let Err(error) = send(&asset) else { return Ok(Some(asset)) };
-    let back = match last {
-        Last::Counted(day) => write(file, day),
-        _ => fs::remove_file(file),
-    };
-    back.map_err(text)?;
+    let _turn = turn(file);
+    // The player may have said "off" in the meantime.
+    if read(file).map_err(text)? == counted {
+        write(file, before).map_err(text)?;
+    }
     Err(error.to_string())
 }
 

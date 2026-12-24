@@ -1999,7 +1999,7 @@ impl Launcher {
         }
         ui.add_space(gap);
         self.wine_settings(ui, gap);
-        self.count_settings(ui, gap);
+        self.count_settings(&ui.ctx().clone(), ui, gap);
         ui.horizontal(|ui| {
             let back = theme::button(
                 ui,
@@ -2292,7 +2292,7 @@ impl eframe::App for Launcher {
                         Ok((child, responder, realm)) => {
                             self.child = Some((child, responder));
                             self.local = Some(realm);
-                            self.counting.played();
+                            self.count_start();
                             self.start_announcer();
                             self.message =
                                 "Playing on this computer. The local realm stops when the client closes."
@@ -2319,7 +2319,7 @@ impl eframe::App for Launcher {
                         Ok(child) => {
                             self.child = Some(child);
                             self.note_played();
-                            self.counting.played();
+                            self.count_start();
                             self.message = "Client started. Keep the launcher open while you play. Backups are in its .friend-launcher-backups folder.".into();
                         }
                         Err(error) if error.starts_with(UNPROTECTED) => {

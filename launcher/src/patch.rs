@@ -376,6 +376,13 @@ pub(crate) fn fetch_bytes(url: &Url, limit: u64, cancel: &AtomicBool) -> Result<
     read_manifest(&mut response, limit, cancel)
 }
 
+/// One GET that wants no file: `Ok` when the answer is a redirect, wherever it leads. It is not followed.
+pub(crate) fn redirects(url: &Url) -> Result<()> {
+    let status = native::get(url, 0)?.status;
+    let redirect = matches!(status, 301 | 302 | 303 | 307 | 308);
+    redirect.then_some(()).ok_or_else(|| format!("The server answered HTTP {status}."))
+}
+
 /// GET one community asset: `None` when the host does not have it (404), else the body (200 only,
 /// at most `limit` bytes).
 pub(crate) fn fetch_optional(

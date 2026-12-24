@@ -34,7 +34,7 @@ fn a_day_is_the_first_of_its_month_its_week_both_or_neither() {
         (february - 1, february, "month-week"),
         (MONDAY, MONDAY + 365, "month-week"), // the same week of the year, a year later
     ] {
-        assert_eq!(due(Last::Counted(Day(last)), Day(today)), Due::Send(kind), "{last} {today}");
+        assert_eq!(due(Kept::Counted(Day(last)), Day(today)), Due::Send(kind), "{last} {today}");
     }
     assert_eq!(asset("month-week", System::Ios), "month-week-ios.txt");
 }
@@ -43,17 +43,41 @@ fn a_day_is_the_first_of_its_month_its_week_both_or_neither() {
 fn a_day_is_counted_once_and_a_failure_is_tried_again() {
     let folder = folder("once");
     let file = folder.join("player-count.txt");
+    assert_eq!((choice(&file), play(&file, MONDAY - 1)), (None, None), "nobody is counted before choosing");
+    choose(&file, true).unwrap();
     assert_eq!(play(&file, MONDAY - 1).as_deref(), Some("first-mac.txt"));
+    choose(&file, true).unwrap(); // the same answer again changes nothing
     assert_eq!(play(&file, MONDAY - 1), None);
     // Monday offline: nothing is counted, the file is as before, and Tuesday still brings the week.
     let before = fs::read(&file).unwrap();
     assert_eq!(played(&file, at(MONDAY), System::Mac, |_| Err("offline")), Err("offline".into()));
     assert_eq!(fs::read(&file).unwrap(), before);
     assert_eq!(play(&file, MONDAY + 1).as_deref(), Some("week-mac.txt"));
-    // A first start offline leaves no trace, so it is still the first the next time.
+    // After a first start offline the next one is still the first.
     fs::remove_file(&file).unwrap();
+    choose(&file, true).unwrap();
     assert!(played(&file, at(MONDAY), System::Mac, |_| Err("offline")).is_err());
-    assert_eq!(fs::read_dir(&folder).unwrap().count(), 0);
+    assert_eq!(play(&file, MONDAY).as_deref(), Some("first-mac.txt"));
+    fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn off_wins_also_over_a_request_on_its_way() {
+    let folder = folder("off");
+    let file = folder.join("player-count.txt");
+    choose(&file, true).unwrap();
+    // Another window says "off" while the request fails: the day that is taken back must not undo it.
+    let off = |_: &str| {
+        choose(&file, false).unwrap();
+        Err("offline")
+    };
+    assert!(played(&file, at(MONDAY), System::Mac, off).is_err());
+    assert_eq!((choice(&file), play(&file, MONDAY + 1)), (Some(false), None));
+    assert_eq!(fs::read_to_string(&file).unwrap(), "off\n", "no day is kept");
+    // On again is not a new player, and may have been counted today already.
+    choose(&file, true).unwrap();
+    assert_eq!((choice(&file), play(&file, MONDAY + 1)), (Some(true), None));
+    assert_eq!(play(&file, MONDAY + 2).as_deref(), Some("day-mac.txt"));
     fs::remove_dir_all(folder).unwrap();
 }
 
@@ -63,6 +87,8 @@ fn a_damaged_file_or_a_wrong_clock_never_counts_twice_and_heals() {
     let file = folder.join("player-count.txt");
     for junk in [&b""[..], b"yesterday", b"-5", b"99999999999999999999", &[0xff; 9], &[b'1'; 4096]] {
         fs::write(&file, junk).unwrap();
+        assert_eq!((choice(&file), play(&file, MONDAY)), (None, None), "{junk:?}");
+        choose(&file, true).unwrap();
         assert_eq!(play(&file, MONDAY), None, "{junk:?}");
         assert_eq!(play(&file, MONDAY + 1).as_deref(), Some("day-mac.txt"));
     }
@@ -83,10 +109,23 @@ fn a_damaged_file_or_a_wrong_clock_never_counts_twice_and_heals() {
 fn what_cannot_be_written_down_is_not_sent() {
     let folder = folder("readonly");
     let never = |_: &str| -> Result<(), String> { panic!("sent") };
-    assert!(played(&folder.join("gone").join("player-count.txt"), at(MONDAY), System::Linux, never).is_err());
+    assert!(choose(&folder.join("gone").join("player-count.txt"), true).is_err());
     // A folder in the file's place.
     let file = folder.join("player-count.txt");
     fs::create_dir_all(file.join("x")).unwrap();
-    assert!(played(&file, at(MONDAY), System::Linux, never).is_err());
+    assert!(choose(&file, true).is_err());
+    assert_eq!(played(&file, at(MONDAY), System::Linux, never), Ok(None));
+    // A yes, and then a folder that nothing can be written to.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = |mode| fs::set_permissions(&folder, fs::Permissions::from_mode(mode)).unwrap();
+        fs::remove_dir_all(&file).unwrap();
+        choose(&file, true).unwrap();
+        mode(0o500);
+        let result = played(&file, at(MONDAY), System::Linux, never);
+        mode(0o700);
+        assert!(result.is_err());
+    }
     fs::remove_dir_all(folder).unwrap();
 }

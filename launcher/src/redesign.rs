@@ -137,12 +137,20 @@ impl Launcher {
         } else if modal {
             self.update_window(ctx);
         } else {
+            // Asked before these windows take their Escape, which must not reach a question that comes after them.
+            let free = self.news_open.is_none()
+                && !self.join_open
+                && !self.welcome_open
+                && self.strangers.caution.is_none()
+                && self.modding.offer.is_none();
             self.notes_window(ctx);
             self.join_window(ctx);
             self.welcome_window(ctx);
             self.caution_window(ctx);
             self.offer_window(ctx);
-            self.count_window(ctx);
+            if free {
+                self.count_window(ctx);
+            }
         }
     }
 
@@ -315,7 +323,7 @@ impl Launcher {
             "list_terms": if self.list_warned { osfr_launcher::directory::TERMS } else { "" },
             "known_servers": self.strangers.known,
             osfr_launcher::age::FIELD: self.age.answer.map(|answer| answer.saved()),
-            counting::FIELD: self.counting.saved(),
+            counting::FIELD: self.counting.asked,
             "server_mods": self.modding.saved(),
             "test_realm": self.test_realm,
             "realm_name": self.realm_name.trim(),
