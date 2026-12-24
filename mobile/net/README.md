@@ -6,7 +6,8 @@ and nothing specific to one system.
 
 It runs the desktop's own code. `osfr-tools` with the feature `embedded` exposes the gateway, the
 login server and the headless `osfr-bot` client as modules; `run(args, …)` takes the options the
-programs take on a command line, and the programs' `main` is that same call.
+programs take on a command line, and the programs' `main` is that same call. The solo server is the
+gateway alone: its player logs in through the login server's `LoginService`, called directly.
 
 ## Playing
 
@@ -147,6 +148,14 @@ no model in the packs.
 - `solo.stop()` ends every session. `Ok` means everything is on disk and `state` is free to be moved
   or replaced; an error means it may not be.
 
+**Locks.** `Solo::start` takes, in this order and before it writes anything,
+`characters/.osfr-gateway.lock` and `character.json.gateway.lock` (the desktop gateway's own two, as
+exclusive file locks) and keeps them until `stop` returns. A second process gets an error and changes
+nothing. Under them it takes
+`identity.accounts.json.lock` to add this device's key. If that file is left over from a killed app,
+it is removed after staying unchanged for half a second. A login that creates a character takes it too.
+Use one `device` folder for one `state`.
+
 A save from a PC works as it is. This device's key is added to its `local` account (four keys at
 most: the newest other device's gives way, never the PC's).
 
@@ -168,19 +177,26 @@ To replace `state` (a sync), stop first and start after. To be safe rather than 
 move to the background: starting again in the same process took 0.7 s on a PC and 0.2 to 0.3 s on a Mac.
 
 **Android** can keep the process for a long time, freeze it or kill it. Do the same in `onStop`.
-Loopback sockets need the `INTERNET` permission too. Other apps can reach loopback ports, but the
-login needs this device's key and the gateway a ticket from the login.
+Loopback sockets need the `INTERNET` permission too.
+
+**Other apps on the device** can reach loopback ports. The solo server opens the world's UDP port and,
+when it is free, the card game's; there is no login port or key broker, whose limits every program on
+the device would share. The world wants a ticket that only the login inside the app gives. A program
+that kept opening connections to the world's port did not keep the player out.
 
 **Tried** with `examples/phone.sh`, on a Mac and in an iPhone simulator (iOS 27): the process frozen
 for 65 s; frozen for 65 s after its sockets were taken with the system call iOS itself uses; and
 killed right after `save()`. The player was back at the same spot each time. The client and
-`running()` noticed lost sockets at once. In one of the first simulator runs with lost sockets the
-login could not be reached after the restart; more than twenty further runs did not repeat it, and
-its cause is not known. **Not tried:** a real iPhone or iPad, the app states of a real app
+`running()` noticed lost sockets at once. One of the first simulator runs with lost sockets could not
+reach the login after the restart, probably because starting a simulator stalls loopback TCP on the
+whole Mac; solo play no longer uses TCP to log in. **Not tried:** a real iPhone or iPad, the app states of a real app
 (`beginBackgroundTask`, memory warnings), battery use, and Android.
 
 ## Limits
 
+- A realm may send 4,096 messages in one group, groups 4 deep, and 32,768 messages or 32 MB between
+  two reads; 64 MB of events may wait for the app. More ends the connection. (R) Entering the six most
+  crowded places of the world sent at most 193 messages, 1.03 MB in all, and our server groups none.
 - One solo server per process, and one `state` path for the life of the process.
 - `Solo::start`, `Client::connect`, `stop` and dropping either value block.
 - The app must read events: with 32,768 unread the client disconnects.
@@ -215,7 +231,8 @@ A phone is slower than either, and the renderer's memory comes on top.
 The 541 MB of `terrain` are nearly all placed-object collision (`zone_*.obs`, 255 MB for the
 overworld alone). The solo server passes `--paged-terrain`: heights are loaded, collision is read
 from the file one 8 m cell at a time and a little of it is kept. The answers are the same as with
-everything loaded. The files still take their space on the device; without them (`terrain` holding
+everything loaded, and a damaged file is refused as a whole too: each is read through once at the
+start, which took 0.22 s for all 494 MB from a Mac's disk and 0.04 s when they were in its cache. The files still take their space on the device; without them (`terrain` holding
 only `zone_*.hgt`, 70 MB) pets and followers walk through walls and under bridges.
 
 ## Tests

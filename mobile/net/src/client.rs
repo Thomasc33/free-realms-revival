@@ -1,6 +1,9 @@
 //! One player's connection: the key-pair login (AUTH2), the character list and the world session.
 //! The protocol is `osfr-bot`'s, the client the server's own tests play with.
-use crate::packets::{Event, Reader, decode};
+use crate::{
+    packets::{Event, Reader, decode},
+    solo::Door,
+};
 use ed25519_dalek::SigningKey;
 use osfr_tools::{
     chat,
@@ -32,7 +35,8 @@ const TICK: Duration = Duration::from_millis(10);
 /// Where to play and as whom. `Solo::realm` makes one for the solo server.
 #[derive(Clone)]
 pub struct Realm {
-    /// The address players are given; UDP.
+    /// The address players are given; UDP. The solo server has no login port: its realm logs in
+    /// inside the app, and both addresses are its world's.
     pub login: SocketAddr,
     /// The key broker, TCP; `BROKER_PORT` of the same host unless the realm says otherwise.
     pub broker: SocketAddr,
@@ -57,6 +61,9 @@ impl Realm {
     }
 
     fn open(&self) -> Result<NativeLogin, String> {
+        if let Some(login) = Door::enter(self) {
+            return login;
+        }
         let login = reachable(self.login)?;
         let broker = reachable(self.broker)?;
         let challenge = bot::auth_challenge(broker, &self.handle)?;

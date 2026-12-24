@@ -10,6 +10,7 @@ pub struct Control {
     stop: Arc<AtomicBool>,
     saved: Arc<AtomicBool>,
     jobs: Receiver<Job>,
+    pub(super) leases: Option<[fs::File; 2]>,
 }
 
 /// The caller's end. Dropping it does not stop the server.
@@ -24,7 +25,7 @@ pub fn control() -> (Handle, Control) {
     let (stop, saved) = <(Arc<AtomicBool>, Arc<AtomicBool>)>::default();
     let (sender, jobs) = sync_channel(4);
     let handle = Handle { stop: stop.clone(), saved: saved.clone(), jobs: sender };
-    (handle, Control { stop, saved, jobs })
+    (handle, Control { stop, saved, jobs, leases: None })
 }
 
 impl Handle {
@@ -56,6 +57,12 @@ impl Handle {
 }
 
 impl Control {
+    /// Serve a save the caller holds already ([`save_leases`]), so nobody gets in between.
+    pub fn holding(mut self, leases: [fs::File; 2]) -> Self {
+        self.leases = Some(leases);
+        self
+    }
+
     pub(super) fn stopped(&self) -> bool {
         self.stop.load(Ordering::Relaxed)
     }

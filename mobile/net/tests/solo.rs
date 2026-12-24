@@ -100,8 +100,19 @@ fn a_player_walks_saves_and_comes_back() {
     let solo = Solo::start(&config).unwrap();
     println!("started in {:?}", began.elapsed());
     assert!(solo.running());
-    assert!(solo.realm().login.ip().is_loopback() && solo.realm().broker.ip().is_loopback());
-    assert_eq!(server_identity(solo.realm().broker).unwrap(), solo.realm().server_id);
+    // Another program on the device finds no login to use up, and cannot keep the player out of the
+    // world either; the player may log in as often as they like.
+    assert!(solo.realm().login.ip().is_loopback());
+    assert!(server_identity(solo.realm().broker).is_err(), "no key broker");
+    let strangers: Vec<_> =
+        (0..100).map(|_| std::net::UdpSocket::bind("127.0.0.1:0").unwrap()).collect();
+    for (id, stranger) in (0u32..).zip(&strangers) {
+        let hello = [&[0, 1, 0, 0, 0, 3][..], &id.to_be_bytes(), &[0, 0, 2, 0], b"CGAPI_527\0"].concat();
+        stranger.send_to(&hello, solo.realm().login).unwrap();
+    }
+    for _ in 0..60 {
+        characters(solo.realm()).unwrap();
+    }
     assert!(Solo::start(&config).is_err(), "one solo server at a time");
     assert!(characters(solo.realm()).unwrap().is_empty());
     let mut stranger = solo.realm().clone();

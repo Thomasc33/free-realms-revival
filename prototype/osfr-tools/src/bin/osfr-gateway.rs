@@ -2894,12 +2894,12 @@ const BYTE_BUDGET: (f64, f64) = (256.0 * 1024.0, 1024.0 * 1024.0);
 /// Solo hosts may share a directory, but not a save or a realm's character
 /// directory. Keep locks off the atomically replaced files: stale sidecars
 /// confer no ownership after the OS closes a crashed gateway's handles.
-fn save_leases(options: &Options) -> Result<[fs::File; 2], Box<dyn std::error::Error>> {
-    let realm = options.account_store.is_some();
+/// Always the directory first.
+pub fn save_leases(save: &Path, realm: bool) -> Result<[fs::File; 2], Box<dyn std::error::Error>> {
     let directory_lock = if realm {
-        character_state_path(&options.state, 0).with_file_name(".osfr-gateway.lock")
+        character_state_path(save, 0).with_file_name(".osfr-gateway.lock")
     } else {
-        options.state.with_file_name(".osfr-gateway.lock")
+        save.with_file_name(".osfr-gateway.lock")
     };
     if let Some(parent) = directory_lock
         .parent()
@@ -2921,7 +2921,7 @@ fn save_leases(options: &Options) -> Result<[fs::File; 2], Box<dyn std::error::E
     } else {
         directory.try_lock_shared()?;
     }
-    let mut name = options.state.as_os_str().to_owned();
+    let mut name = save.as_os_str().to_owned();
     name.push(".gateway.lock");
     let state = open(Path::new(&name))?;
     state.try_lock()?;
@@ -3304,11 +3304,21 @@ impl Server {
     }
 
     fn with_limit(options: Options, max_sessions: usize) -> Result<Self, Box<dyn std::error::Error>> {
+        Self::with_leases(options, max_sessions, None)
+    }
+
+    /// `leases`: from [`save_leases`], when the caller already holds this save.
+    fn with_leases(
+        options: Options,
+        max_sessions: usize,
+        leases: Option<[fs::File; 2]>,
+    ) -> Result<Self, Box<dyn std::error::Error>> {
         if !osfr_tools::net_policy::bind_allowed(options.bind.ip(), options.allow_lan, true) {
             return Err("gateway binds loopback, or a private-network IP with --allow-lan".into());
         }
-        let leases =
-            save_leases(&options).map_err(|error| format!("gateway save lease: {error}"))?;
+        let leases = leases
+            .map_or_else(|| save_leases(&options.state, options.account_store.is_some()), Ok)
+            .map_err(|error| format!("gateway save lease: {error}"))?;
         if let Some(account_store) = &options.account_store {
             // On first use the login server creates the store by migrating the
             // legacy save; sessions load it after login, so it may not exist yet.
@@ -4424,7 +4434,7 @@ fn contain<T>(
 /// fault. `ready` gets the bound address. `main` is this call; a phone makes it on a thread.
 pub fn run(
     args: &[String],
-    control: Option<control::Control>,
+    mut control: Option<control::Control>,
     ready: impl FnOnce(SocketAddr),
 ) -> Result<(), Box<dyn std::error::Error>> {
     let args = || args.iter().cloned();
@@ -4433,7 +4443,8 @@ pub fn run(
     let mut launch = launch::Launch::parse(args())?;
     launch.apply_mods()?;
     let stop = launch.stop_with_stdin.then(osfr_tools::supervised::stop_with_stdin).transpose()?;
-    let mut server = Server::with_limit(launch.options, launch.max_sessions)?;
+    let leases = control.as_mut().and_then(|control| control.leases.take());
+    let mut server = Server::with_leases(launch.options, launch.max_sessions, leases)?;
     if launch.portrait_uploads {
         server.enable_portraits()?;
     }

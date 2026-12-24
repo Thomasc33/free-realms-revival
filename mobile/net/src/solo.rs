@@ -1,27 +1,30 @@
-//! The solo server: the desktop gateway and login server on two threads of the app, reachable from
-//! this device only.
+//! The solo server: the desktop gateway on a thread of the app, reachable from this device only, and
+//! the desktop's login service, which only the app itself can call.
 use crate::client::Realm;
 use ed25519_dalek::SigningKey;
 use osfr_tools::{
     account::{AccountFlags, SlotPolicy},
     account_store::{AccountStore, AccountStoreLock, MAX_PUBLIC_KEYS},
-    embedded::{gateway, login},
+    embedded::{bot::NativeLogin, gateway},
+    identity::Resources,
+    login::{DEFAULT_GATEWAY_TICKET, LoginConfig, LoginService},
     login_auth::login_handle_hash,
 };
 use std::{
     fs, io,
     path::{Path, PathBuf},
     sync::{
-        Arc, Mutex, PoisonError,
-        atomic::{AtomicBool, Ordering},
+        Mutex, PoisonError,
         mpsc::sync_channel,
     },
     thread::JoinHandle,
-    time::Duration,
+    time::{Duration, SystemTime},
 };
 
 /// The launcher's account name for a local realm, so a save moved from a PC keeps its characters.
 const HANDLE: &str = "local";
+/// The desktop login server's default.
+const MAX_CHARACTERS: u32 = 6;
 /// The desktop servers run on a main thread; the system's default for others is far smaller.
 const STACK: usize = 8 << 20;
 /// (R) A save waits for one step of the world and a few small files.
@@ -40,7 +43,8 @@ pub struct SoloConfig {
     pub client: PathBuf,
     /// The save, laid out as a PC's `server/state`. Move or replace it only while stopped.
     pub state: PathBuf,
-    /// This device's keys and what staff commands place in the world. Never leaves the device.
+    /// This device's keys and what staff commands place in the world, for this one `state`. Never
+    /// leaves the device.
     pub device: PathBuf,
 }
 
@@ -49,9 +53,10 @@ pub struct Solo {
     state: PathBuf,
     realm: Realm,
     gateway: gateway::control::Handle,
-    login_stop: Arc<AtomicBool>,
-    /// The gateway and the login server.
-    threads: Vec<JoinHandle<Result<(), String>>>,
+    /// The gateway, until it is stopped.
+    world: Option<JoinHandle<Result<(), String>>>,
+    /// The gateway's own locks, kept until the door is shut too: it writes the account store.
+    _leases: [fs::File; 2],
     _only: Only,
 }
 
@@ -81,6 +86,62 @@ impl Drop for Only {
     }
 }
 
+/// The way into the running solo server: the login service itself, without a socket. Whoever else
+/// is on this device finds no login to use up. Held for one login at a time.
+pub(crate) struct Door {
+    server_id: [u8; 32],
+    accounts: PathBuf,
+    identity: PathBuf,
+    save: PathBuf,
+    gateway: String,
+    handoff: [u8; 32],
+    tables: Resources,
+}
+
+static DOOR: Mutex<Option<Door>> = Mutex::new(None);
+
+impl Door {
+    /// Log in to `realm` if it is the solo server running here.
+    pub(crate) fn enter(realm: &Realm) -> Option<Result<NativeLogin, String>> {
+        let open = DOOR.lock().unwrap_or_else(PoisonError::into_inner);
+        let door = open.as_ref().filter(|door| door.server_id == realm.server_id)?;
+        let mut service = match door.service(realm) {
+            Ok(service) => service,
+            Err(error) => return Some(Err(format!("solo login: {error}"))),
+        };
+        Some(NativeLogin::over(realm.handle.as_bytes(), move |request| {
+            let _held = &open; // `Solo::end` waits for this login.
+            let outcome = service.handle(request).map_err(|error| format!("solo login: {error}"))?;
+            outcome.replies.into_iter().next().ok_or_else(|| "solo login: no answer".into())
+        }))
+    }
+
+    /// The broker's rule: only a key of the account opens it.
+    fn service(&self, realm: &Realm) -> io::Result<LoginService> {
+        let store = AccountStore::load(&self.accounts)?;
+        let handle = login_handle_hash(&realm.handle).map_err(io::Error::other)?;
+        let keys = store.account_id_by_login_hash(&handle).and_then(|id| store.public_keys(id));
+        if !keys.is_some_and(|keys| keys.contains(&realm.public_key())) {
+            return Err(io::Error::other("this key does not open the account"));
+        }
+        LoginService::new(
+            self.tables.clone(),
+            LoginConfig {
+                identity_file: self.identity.clone(),
+                legacy_save_file: self.save.clone(),
+                account_store_file: self.accounts.clone(),
+                gateway_address: self.gateway.clone(),
+                local_session: realm.handle.clone(),
+                gateway_ticket: DEFAULT_GATEWAY_TICKET.into(),
+                handoff_key: self.handoff.to_vec(),
+                max_characters: MAX_CHARACTERS,
+                underage: false,
+                open_chat: true,
+            },
+        )
+    }
+}
+
 impl Solo {
     /// Start the server and return once it takes players. Blocks for some seconds: call it off the
     /// interface's thread.
@@ -91,44 +152,55 @@ impl Solo {
         let state = config.state.canonicalize().map_err(|error| failed(&config.state, error))?;
         let only = Only::claim(&state)?;
         let device = |name: &str| config.device.join(name);
+        let (save, identity) = (config.state.join("character.json"), config.state.join("identity.json"));
 
+        // Before anything is written: another process may be running this save, or starting it.
+        // The gateway takes the same locks over, so there is no moment without them.
+        let leases = gateway::save_leases(&save, true)
+            .map_err(|error| format!("another server is using this save ({error})"))?;
         let login_key = login_key(&device("client-login-key.bin"), &config.client)?;
         let key = kept(&device("player.key"))?;
         let (server_id, handoff) = (random()?, random()?);
-        write_private(&device("server.id"), &server_id)?;
         write_private(&device("handoff.key"), &handoff)?;
         let accounts = config.state.join("identity.accounts.json");
-        no_other_server(&config.state, &accounts)?;
         enroll(&accounts, &SigningKey::from_bytes(&key).verifying_key().to_bytes())
             .map_err(|error| failed(&accounts, error))?;
 
         let path = |path: &Path| path.display().to_string();
-        let shared = [
-            ("--state", path(&config.state.join("character.json"))),
-            ("--identity", path(&config.state.join("identity.json"))),
-            ("--account-store", path(&accounts)),
-            ("--handoff-key-file", path(&device("handoff.key"))),
-            ("--resources", path(&config.client.join("Resources"))),
-        ];
-        let options = |own: &[(&str, String)]| -> Vec<String> {
-            let all = shared.iter().chain(own);
-            all.flat_map(|(name, value)| [name.to_string(), value.clone()]).collect()
-        };
+        let resources = config.client.join("Resources");
+        let tables = Resources::load(&resources).map_err(|error| failed(&resources, error))?;
         let mut args = vec!["127.0.0.1:0".to_owned()];
-        args.extend(options(&[
-            ("--content", path(&config.content)),
-            ("--client-locale", path(&config.client.join("locale"))),
-            ("--world", path(&device("world"))),
-        ]));
+        for (name, value) in [
+            ("--state", &save),
+            ("--identity", &identity),
+            ("--account-store", &accounts),
+            ("--handoff-key-file", &device("handoff.key")),
+            ("--resources", &resources),
+            ("--content", &config.content),
+            ("--client-locale", &config.client.join("locale")),
+            ("--world", &device("world")),
+        ] {
+            args.extend([name.into(), path(value)]);
+        }
         if let Some(terrain) = &config.terrain {
             args.extend(["--terrain".into(), path(terrain), "--paged-terrain".into()]);
         }
         let (handle, control) = gateway::control::control();
+        let shared = |lease: &fs::File| lease.try_clone().map_err(|error| failed(&save, error));
+        let control = control.holding([shared(&leases[0])?, shared(&leases[1])?]);
         let (world, address) = spawn("solo-gateway", move |ready| {
             gateway::run(&args, Some(control), ready).map_err(|error| error.to_string())
         })?;
-        // From here on dropping `solo` stops what runs.
-        let mut solo = Self {
+        *DOOR.lock().unwrap_or_else(PoisonError::into_inner) = Some(Door {
+            server_id,
+            accounts,
+            identity,
+            save,
+            gateway: address.to_string(),
+            handoff,
+            tables,
+        });
+        Ok(Self {
             state: config.state.clone(),
             realm: Realm {
                 login: address,
@@ -139,26 +211,10 @@ impl Solo {
                 login_key,
             },
             gateway: handle,
-            login_stop: Arc::default(),
-            threads: vec![world],
+            world: Some(world),
+            _leases: leases,
             _only: only,
-        };
-        let args = options(&[
-            ("--bind", "127.0.0.1:0".into()),
-            ("--auth-bind", "127.0.0.1:0".into()),
-            ("--gateway", address.to_string()),
-            ("--key-file", path(&device("client-login-key.bin"))),
-            ("--server-id-file", path(&device("server.id"))),
-        ]);
-        let stop = solo.login_stop.clone();
-        let (door, (login, broker)) = spawn("solo-login", move |ready| {
-            login::run(&args, Some(&stop), |login, broker| ready((login, broker)))
-                .map_err(|error| error.to_string())
-        })?;
-        solo.threads.push(door);
-        solo.realm.login = login;
-        solo.realm.broker = broker.ok_or("the login server has no key broker")?;
-        Ok(solo)
+        })
     }
 
     /// Where and as whom `Client::connect` plays on this server.
@@ -166,10 +222,10 @@ impl Solo {
         &self.realm
     }
 
-    /// Whether both servers still serve. A phone may take the sockets of a suspended app; then
+    /// Whether the server still serves. A phone may take the sockets of a suspended app; then
     /// this turns false, the player is saved, and a new [`Solo::start`] is needed.
     pub fn running(&self) -> bool {
-        self.threads.iter().all(|thread| !thread.is_finished())
+        self.world.as_ref().is_some_and(|world| !world.is_finished())
     }
 
     /// Write everything that is not on disk yet; the server keeps running. Call it when the app is
@@ -189,7 +245,7 @@ impl Solo {
             if copy.exists() {
                 return Err(format!("{} exists already", copy.display()));
             }
-            // The login server writes the account store on its own thread.
+            // A login on another thread may be writing the account store.
             let _accounts = AccountStoreLock::acquire(&state.join("identity.accounts.json"))
                 .map_err(failed)?;
             let mut name = copy.clone().into_os_string();
@@ -205,20 +261,18 @@ impl Solo {
     }
 
     /// End every session, save and stop. `Ok` means everything is on disk and the save folder is
-    /// free to be moved, also after the system had already broken the servers' sockets.
+    /// free to be moved, also after the system had already broken the server's socket.
     pub fn stop(mut self) -> Result<(), String> {
         self.end()
     }
 
     fn end(&mut self) -> Result<(), String> {
+        *DOOR.lock().unwrap_or_else(PoisonError::into_inner) = None;
         self.gateway.stop();
-        self.login_stop.store(true, Ordering::Relaxed);
         let mut fault = String::new();
-        for thread in self.threads.drain(..) {
-            if let Err(error) = finished(thread) {
-                eprintln!("solo server: {error}");
-                fault = error;
-            }
+        if let Some(Err(error)) = self.world.take().map(finished) {
+            eprintln!("solo server: {error}");
+            fault = error;
         }
         if self.gateway.saved() { Ok(()) } else { Err(format!("the save may be incomplete: {fault}")) }
     }
@@ -226,7 +280,7 @@ impl Solo {
 
 impl Drop for Solo {
     fn drop(&mut self) {
-        if !self.threads.is_empty() {
+        if self.world.is_some() {
             let _ = self.end();
         }
     }
@@ -301,36 +355,37 @@ fn write_private(path: &Path, bytes: &[u8]) -> Result<(), String> {
         .map_err(|error| format!("{}: {error}", path.display()))
 }
 
-/// Refuse a save that a gateway still holds. With none, an account lock file is left over from an
-/// app that was killed while writing, and would refuse every login.
-fn no_other_server(state: &Path, accounts: &Path) -> Result<(), String> {
-    let characters = state.join("characters");
-    let lease = characters.join(".osfr-gateway.lock");
-    fs::create_dir_all(&characters)
-        .and_then(|()| {
-            fs::File::options().write(true).create(true).truncate(false).open(&lease)
-        })
-        .map_err(|error| format!("{}: {error}", lease.display()))?
-        .try_lock()
-        .map_err(|_| "another server is using this save".to_owned())?;
+/// The account store's writer lock, for the holder of the save's leases. No server runs on the save
+/// then, so a lock file is left over from an app that was killed while writing, and would refuse
+/// every login; or another tool is writing, which takes milliseconds. Only a lock that stays the same
+/// for as long as a writer waits is removed.
+fn account_lock(accounts: &Path) -> io::Result<AccountStoreLock> {
     let mut lock = accounts.as_os_str().to_owned();
     lock.push(".lock");
-    match fs::remove_file(&lock) {
-        Err(error) if error.kind() != io::ErrorKind::NotFound => {
-            Err(format!("{}: {error}", Path::new(&lock).display()))
+    let seen = || -> Option<(Vec<u8>, SystemTime)> {
+        Some((fs::read(&lock).ok()?, fs::metadata(&lock).ok()?.modified().ok()?))
+    };
+    let before = seen();
+    match AccountStoreLock::acquire(accounts) {
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+            if before.is_none() || seen() != before {
+                return Err(error);
+            }
+            fs::remove_file(&lock)?;
+            AccountStoreLock::acquire(accounts)
         }
-        _ => Ok(()),
+        taken => taken,
     }
 }
 
 /// Let this device's key into the local account, made if the save has none.
 fn enroll(accounts: &Path, key: &[u8; 32]) -> io::Result<()> {
-    let _lock = AccountStoreLock::acquire(accounts)?;
+    let _lock = account_lock(accounts)?;
     let mut store = if accounts.is_file() { AccountStore::load(accounts)? } else { AccountStore::new() };
     let handle = login_handle_hash(HANDLE).map_err(|_| io::Error::other("account name"))?;
     let id = match store.account_id_by_login_hash(&handle) {
         Some(id) => id,
-        None => store.create_account(handle, AccountFlags::NEW_ACCOUNT, SlotPolicy { max_characters: 6 })?,
+        None => store.create_account(handle, AccountFlags::NEW_ACCOUNT, SlotPolicy { max_characters: MAX_CHARACTERS })?,
     };
     let known = store.public_keys(id).unwrap_or_default().to_vec();
     if known.contains(key) {
@@ -376,18 +431,47 @@ mod tests {
         let store = AccountStore::load(&accounts).unwrap();
         assert_eq!(store.account_ids().count(), 1);
         assert_eq!(store.public_keys(1).unwrap(), [public(1), public(2), public(3), public(6)]);
-        // A killed app's lock goes; a running server's save is refused.
+        // A killed app's lock goes; one that somebody works with stays.
         let lock = dir.join("identity.accounts.json.lock");
         fs::write(&lock, "pid=1").unwrap();
-        no_other_server(&dir, &accounts).unwrap();
+        enroll(&accounts, &public(1)).unwrap();
         assert!(!lock.exists());
-        let lease = fs::File::options()
-            .write(true)
-            .open(dir.join("characters/.osfr-gateway.lock"))
-            .unwrap();
-        lease.try_lock().unwrap();
-        assert!(no_other_server(&dir, &accounts).is_err());
-        drop(lease);
+        fs::write(&lock, "pid=1").unwrap();
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                std::thread::sleep(Duration::from_millis(200));
+                fs::write(&lock, "pid=2").unwrap();
+            });
+            assert!(enroll(&accounts, &public(1)).is_err());
+        });
+        assert_eq!(fs::read(&lock).unwrap(), b"pid=2");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A second process that starts once overwrote the first one's keys, and nobody could log in.
+    #[test]
+    fn a_start_beside_another_server_touches_nothing_of_it() {
+        let dir = std::env::temp_dir().join(format!("freerealms-net-beside-{}", std::process::id()));
+        let config = SoloConfig {
+            content: dir.join("content"),
+            terrain: None,
+            client: dir.join("client"),
+            state: dir.join("state"),
+            device: dir.join("device"),
+        };
+        let running = gateway::save_leases(&config.state.join("character.json"), true).unwrap();
+        let lock = config.state.join("identity.accounts.json.lock");
+        fs::write(&lock, "pid=1").unwrap();
+        fs::create_dir_all(&config.device).unwrap();
+        fs::write(config.device.join("handoff.key"), "the first one's").unwrap();
+        let refused = Solo::start(&config).err().unwrap();
+        assert!(refused.contains("another server is using this save"), "{refused}");
+        assert_eq!(fs::read(config.device.join("handoff.key")).unwrap(), b"the first one's");
+        assert_eq!(fs::read_dir(&config.device).unwrap().count(), 1, "no new key either");
+        assert!(lock.exists(), "a live lock stays");
+        drop(running);
+        let refused = Solo::start(&config).err().unwrap();
+        assert!(refused.contains("FreeRealms.exe"), "now it gets further: {refused}");
         fs::remove_dir_all(&dir).unwrap();
     }
 }
