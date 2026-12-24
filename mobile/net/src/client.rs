@@ -261,10 +261,10 @@ fn play(
     events: &SyncSender<Event>,
 ) -> Result<(), String> {
     let (mut place, mut sent) = (None, None::<Instant>);
-    let mut decoded = Vec::new();
+    let (mut own, mut decoded) = (None, Vec::new());
     loop {
         for message in bot.take_messages() {
-            decode(message, &mut decoded);
+            decode(message, &mut own, &mut decoded);
         }
         for event in decoded.drain(..) {
             events.try_send(event).map_err(|_| "the app stopped reading events")?;

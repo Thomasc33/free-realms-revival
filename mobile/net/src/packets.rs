@@ -14,6 +14,13 @@ pub enum Event {
     /// The server put the player here: entering a zone, a teleport or a correction. The player's
     /// own `Client::walk` is not echoed.
     SelfMoved { position: [f32; 3], heading: f32 },
+    /// The player's own body, complete. Sent on arrival and again whenever the look, the job or the
+    /// clothes change. It outlives a `Zone`, and its place is where the record had it: move it by
+    /// `SelfMoved` and by what you `walk`.
+    Own(Box<Actor>),
+    /// Play an animation, an id of `AnimationTypes.xml`. `base`: loop it whenever the actor does
+    /// nothing else, until the next one; otherwise once. The guid may be the player's own.
+    Animated { guid: u64, animation: i32, base: bool },
     /// A player or NPC came into view, or is shown again with a new look.
     Added(Box<Actor>),
     Moved { guid: u64, position: [f32; 3], heading: f32 },
@@ -70,38 +77,113 @@ pub struct Actor {
     pub customization: String,
     /// `Client::interact` does something.
     pub interactable: bool,
+    /// The job whose clothes `attachments` are; only known for the player's own body.
+    pub profile: i32,
+}
+
+impl Actor {
+    /// A player with nothing filled in yet.
+    fn person() -> Self {
+        Self {
+            guid: 0,
+            kind: ActorKind::Player,
+            name: String::new(),
+            name_id: 0,
+            model: 0,
+            scale: 1.0,
+            position: [0.0; 3],
+            heading: 0.0,
+            texture: String::new(),
+            tint: String::new(),
+            tint_id: 0,
+            attachments: Vec::new(),
+            head: String::new(),
+            hair: String::new(),
+            hair_color: 0,
+            eye_color: 0,
+            skin_tone: String::new(),
+            face_paint: String::new(),
+            customization: String::new(),
+            interactable: false,
+            profile: 0,
+        }
+    }
 }
 
 /// (R) The most attachments of one player that are read.
 const MAX_ATTACHMENTS: u32 = 64;
 
-/// One message as events; a message that is not understood becomes one `Event::Packet`.
-pub(crate) fn decode(message: Vec<u8>, out: &mut Vec<Event>) {
+/// One message as events; a message that is not understood becomes one `Event::Packet`. `own` is
+/// the player's own body so far: its parts arrive in different messages.
+pub(crate) fn decode(message: Vec<u8>, own: &mut Option<Actor>, out: &mut Vec<Event>) {
     let known = out.len();
     if read(&message, out).is_none() {
         out.truncate(known);
+        dress(&message, own, out);
         out.push(Event::Packet(message));
     }
+}
+
+/// The messages that make up the player's own body. The interface needs the rest of each, so they
+/// are handed on raw as well.
+fn dress(message: &[u8], own: &mut Option<Actor>, out: &mut Vec<Event>) -> Option<()> {
+    let mut r = Reader(message);
+    match (r.u16()?, own.as_mut()) {
+        // The player's own record (`startup_selfdata`): its length, then ids, look, place, name.
+        (12, _) => {
+            r.skip(4 + 8)?;
+            let mut body = Actor { guid: r.u64()?, model: r.i32()?, ..Actor::person() };
+            (body.head, body.hair) = (r.text()?, r.text()?);
+            (body.hair_color, body.eye_color) = (r.i32()?, r.i32()?);
+            (body.skin_tone, body.face_paint) = (r.text()?, r.text()?);
+            body.customization = r.text()?;
+            r.skip(20)?;
+            (body.position, body.heading) = r.place()?;
+            r.skip(12)?;
+            body.name = format!("{} {}", r.text()?, r.text()?).trim().to_owned();
+            if let Some(before) = own.take().filter(|before| before.guid == body.guid) {
+                body.attachments = before.attachments;
+            }
+            out.push(Event::SelfMoved { position: body.position, heading: body.heading });
+            *own = Some(body);
+        }
+        (38, Some(body)) => match r.u16()? {
+            // Something put on in one job (`Inventory`), and the job.
+            5 => {
+                r.skip(4)?;
+                let piece = attachment(&mut r)?;
+                if r.i32()? != body.profile {
+                    return None;
+                }
+                body.attachments.retain(|worn| worn.slot != piece.slot);
+                body.attachments.push(piece);
+            }
+            // And taken off.
+            6 => {
+                let slot = r.i32()?;
+                if r.i32()? != body.profile {
+                    return None;
+                }
+                body.attachments.retain(|worn| worn.slot != slot);
+            }
+            // The active job: its record, which begins with its id, and all it wears.
+            21 => {
+                let length = r.u32()? as usize;
+                let profile = Reader(r.take(length)?).i32()?;
+                body.attachments = attachments(&mut r)?;
+                body.profile = profile;
+            }
+            _ => return None,
+        },
+        _ => return None,
+    }
+    out.push(Event::Own(Box::new(own.clone()?)));
+    Some(())
 }
 
 fn read(message: &[u8], out: &mut Vec<Event>) -> Option<()> {
     let mut r = Reader(message);
     match r.u16()? {
-        // The player's own record: a length, ids, two texts, counters, looks, then the place.
-        12 => {
-            r.skip(4 + 8 + 8 + 4)?;
-            r.text()?;
-            r.text()?;
-            r.skip(8)?;
-            for _ in 0..3 {
-                r.text()?;
-            }
-            r.skip(20)?;
-            let (position, heading) = r.place()?;
-            out.push(Event::SelfMoved { position, heading });
-            // The rest (inventory, quests, coins) is for the interface.
-            out.push(Event::Packet(message.to_vec()));
-        }
         31 => {
             let name = r.text()?;
             r.skip(4)?;
@@ -129,6 +211,12 @@ fn read(message: &[u8], out: &mut Vec<Event>) -> Option<()> {
                 r.skip(2)?;
                 out.push(Event::Removed { guid: r.u64()? });
             }
+            8 => {
+                let (guid, animation) = (r.u64()?, r.i32()?);
+                r.skip(4)?;
+                out.push(Event::Animated { guid, animation, base: r.take(1)? != [0] });
+            }
+            26 => out.push(Event::Animated { guid: r.u64()?, animation: r.i32()?, base: true }),
             _ => return None,
         },
         38 => {
@@ -175,36 +263,16 @@ fn player(r: &mut Reader) -> Option<Actor> {
     let model = r.i32()?;
     r.skip(12)?;
     let (position, heading) = r.place()?;
-    let count = r.u32()?;
-    if count > MAX_ATTACHMENTS {
-        return None;
-    }
-    let mut attachments = Vec::new();
-    for _ in 0..count {
-        attachments.push(NpcAttachment {
-            model_name: r.text()?,
-            texture_alias: r.text()?,
-            tint_alias: r.text()?,
-            tint_id: r.i32()?,
-            composite_effect_id: r.i32()?,
-            slot: r.i32()?,
-        });
-    }
+    let attachments = attachments(r)?;
     let (head, hair) = (r.text()?, r.text()?);
     let (hair_color, eye_color) = (r.i32()?, r.i32()?);
     r.skip(4)?;
     Some(Actor {
         guid,
-        kind: ActorKind::Player,
         name: format!("{first} {last}").trim().to_owned(),
-        name_id: 0,
         model,
-        scale: 1.0,
         position,
         heading,
-        texture: String::new(),
-        tint: String::new(),
-        tint_id: 0,
         attachments,
         head,
         hair,
@@ -214,6 +282,26 @@ fn player(r: &mut Reader) -> Option<Actor> {
         face_paint: r.text()?,
         customization: r.text()?,
         interactable: true,
+        ..Actor::person()
+    })
+}
+
+fn attachments(r: &mut Reader) -> Option<Vec<NpcAttachment>> {
+    let count = r.u32()?;
+    if count > MAX_ATTACHMENTS {
+        return None;
+    }
+    (0..count).map(|_| attachment(r)).collect()
+}
+
+fn attachment(r: &mut Reader) -> Option<NpcAttachment> {
+    Some(NpcAttachment {
+        model_name: r.text()?,
+        texture_alias: r.text()?,
+        tint_alias: r.text()?,
+        tint_id: r.i32()?,
+        composite_effect_id: r.i32()?,
+        slot: r.i32()?,
     })
 }
 
@@ -248,6 +336,7 @@ fn npc(message: &[u8]) -> Option<Actor> {
         face_paint: String::new(),
         customization: spawn.model_customization,
         interactable: spawn.is_interactable != 0,
+        profile: 0,
     })
 }
 
@@ -307,7 +396,7 @@ mod tests {
 
     fn events(message: &[u8]) -> Vec<Event> {
         let mut out = Vec::new();
-        decode(message.to_vec(), &mut out);
+        decode(message.to_vec(), &mut Some(Actor::person()), &mut out);
         out
     }
 
@@ -336,5 +425,43 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// The equipment messages, with the server's own writer of an attachment.
+    #[test]
+    fn clothes_follow_the_active_job() {
+        let piece = |model: &str, slot: i32| {
+            let id = 9i32.to_le_bytes();
+            let packet = osfr_tools::inventory::equip_change_packet(
+                1,
+                9,
+                Some(&NpcAttachment { model_name: model.into(), slot, ..Default::default() }),
+                slot,
+                6,
+            );
+            // 35/6: header, guid, item id, the attachment, then the job and two more numbers.
+            [id.as_slice(), &packet[16..packet.len() - 12]].concat()
+        };
+        let mut own = Some(Actor::person());
+        let mut send = |kind: u8, body: &[u8]| {
+            let mut out = Vec::new();
+            decode([&[38, 0, kind, 0], body].concat(), &mut own, &mut out);
+            assert!(matches!(out.last(), Some(Event::Packet(_))));
+            match out.swap_remove(0) {
+                Event::Own(body) => Some(
+                    body.attachments.iter().map(|worn| worn.model_name.clone()).collect::<Vec<_>>(),
+                ),
+                _ => None,
+            }
+        };
+        let job = |id: i32| id.to_le_bytes();
+        let hat = &piece("hat", 1)[4..];
+        let active = [&4u32.to_le_bytes(), job(6).as_slice(), &1u32.to_le_bytes(), hat].concat();
+        assert_eq!(send(21, &active).unwrap(), ["hat"]);
+        let on = |model, slot, id| [piece(model, slot).as_slice(), &job(id), &[0; 5]].concat();
+        assert_eq!(send(5, &on("boots", 5, 6)).unwrap(), ["hat", "boots"]);
+        assert_eq!(send(5, &on("crown", 1, 6)).unwrap(), ["boots", "crown"]);
+        assert_eq!(send(5, &on("helmet", 1, 7)), None, "another job's clothes");
+        assert_eq!(send(6, &[job(5), job(6)].concat()).unwrap(), ["crown"]);
     }
 }
