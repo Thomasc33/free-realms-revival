@@ -106,7 +106,7 @@ impl Accounts {
             }
             changes.push(change(self, id, if known.is_some() { Change::Changed } else { Change::New }));
         }
-        for before in before {
+        if let Some(before) = before {
             let gone = before.others().filter(|(id, account)| !same(self, id, account));
             changes.extend(gone.map(|(id, _)| change(before, id, Change::Gone)));
         }
