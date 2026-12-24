@@ -61,7 +61,7 @@ fn animation(guid: u64, id: i32, base: bool) -> Vec<u8> {
     ])
 }
 
-/// 35/16, reader 0x008e5f50: guid, u64 (0), effect, i32 (0), delay (0), x y z 1, clear (0).
+/// 35/16, reader 0x008e5f50: guid, u64 (0), effect, delay (0), lifetime (0), x y z 1, clear (0).
 fn play_effect(guid: u64, effect: i32) -> Vec<u8> {
     let position: Vec<u8> = [STAR[0], STAR[1], STAR[2], 1.0]
         .iter()

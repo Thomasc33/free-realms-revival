@@ -133,6 +133,8 @@ fn clean_shaven_changes_self_data_and_add_pc_and_survives_relog() {
     assert_eq!(&trophy[..4], &[35, 0, 16, 0]);
     assert_eq!(&trophy[4..12], &1u64.to_le_bytes());
     assert_eq!(&trophy[20..24], &15895i32.to_le_bytes(), "Stylist bronze trophy");
+    // The client takes the first number as the delay and the second as the lifetime.
+    assert_eq!(&trophy[24..32], &1000u64.to_le_bytes(), "a second later, for its own time");
     let mut complete = vec![150, 0, 3, 0, 0, 0];
     complete.extend(1090519292u32.to_le_bytes());
     assert!(contains(&outcome.replies, &complete), "the player earned Stylist");

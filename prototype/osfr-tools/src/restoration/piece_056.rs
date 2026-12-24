@@ -767,9 +767,11 @@ pub fn decode_remove_composite_effect(bytes: &[u8]) -> Result<(u64, i32), Status
     Ok((read_u64(bytes, 4)?, read_i32(bytes, 12)?))
 }
 
-/// `PlayerUpdatePacketPlayCompositeEffect` (35/16): guid, u64 (0), composite effect id, i32 (0),
-/// delay ms, position (x, y, z, 1) and the clear flag (0). Client reader `0x008e5f50`
-/// (PlayClient case 0x10, called at `0x00931cfd`) reads exactly these fields. Moved from
+/// `PlayerUpdatePacketPlayCompositeEffect` (35/16): guid, u64 (0), composite effect id,
+/// delay ms, lifetime ms (0: the effect's own), position (x, y, z, 1) and the clear flag (0). Client
+/// reader `0x008e5f50` (PlayClient case 0x10, called at `0x00931cfd`) reads exactly these fields; the
+/// call at `0x00931e7f` hands them to `0x00969590`, and `0x00969a34` adds the first to the start
+/// time and takes the second as the lifetime. Moved from
 /// `encounter.rs` (T458) so world events share the one writer.
 pub fn encode_play_composite_effect(
     guid: u64,
@@ -789,8 +791,8 @@ pub(crate) fn encode_delayed_composite_effect(
     bytes.extend(guid.to_le_bytes());
     bytes.extend(0_u64.to_le_bytes());
     push_i32(&mut bytes, composite_effect_id);
-    push_i32(&mut bytes, 0);
     bytes.extend(delay_ms.to_le_bytes());
+    push_i32(&mut bytes, 0);
     for value in [position[0], position[1], position[2], 1.0] {
         bytes.extend(value.to_le_bytes());
     }
@@ -1029,4 +1031,14 @@ fn read_u64(bytes: &[u8], offset: usize) -> Result<u64, StatusError> {
         expected: offset + 8,
         got: bytes.len(),
     })
+}
+
+#[cfg(test)]
+mod delayed_effect_tests {
+    /// The client reads the delay first and the lifetime second (`0x008e5f50`, `0x00969a34`).
+    #[test]
+    fn the_delay_stands_before_the_lifetime() {
+        let packet = super::encode_delayed_composite_effect(7, 15895, [0.; 3], 1000);
+        assert_eq!(packet[20..32], [15895_i32, 1000, 0].map(i32::to_le_bytes).concat());
+    }
 }
