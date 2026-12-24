@@ -1,0 +1,44 @@
+{
+ "schema_version": 1,
+ "records": [
+  {
+   "npc_id": 9790070001,
+   "name": "Dot Hearthwick",
+   "name_string_id": 7090101,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver",
+    "vendor"
+   ],
+   "model_id": 24,
+   "position": [
+    -1265.2,
+    -15.0,
+    374.5
+   ],
+   "heading": 1.57,
+   "scale": 1.0,
+   "placement": "reference_data",
+   "placement_source": "plus-home",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen by us, at the houses of Sunrise Street; on the ground, clear of walls and people by the server's own terrain files.",
+   "greeting_string_id": 7090102,
+   "quest_ids_given": [
+    4106001,
+    4106002,
+    4106003
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": "Pictures, rugs, wallpaper, floors and furniture",
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) Open Door Days: made by this project, not part of the original game."
+    }
+   ]
+  }
+ ]
+}

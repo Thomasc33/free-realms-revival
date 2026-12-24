@@ -1,0 +1,248 @@
+{
+ "rows": {
+  "$append": [
+   {
+    "fixture_definition_id": 3518001,
+    "item_definition_id": 3518001,
+    "model_id": 3518501,
+    "category": "52",
+    "lua_call": "",
+    "texture_alias": "plus-home-open-door-treehouse",
+    "tint_alias": "",
+    "default_tint_id": 0,
+    "provenance": "(R) Open Door Days: made by this project, not part of the original game. Shape and drawing are the pack's own."
+   },
+   {
+    "fixture_definition_id": 3518002,
+    "item_definition_id": 3518002,
+    "model_id": 3518501,
+    "category": "52",
+    "lua_call": "",
+    "texture_alias": "plus-home-open-door-supper",
+    "tint_alias": "",
+    "default_tint_id": 0,
+    "provenance": "(R) Open Door Days: made by this project, not part of the original game. Shape and drawing are the pack's own."
+   },
+   {
+    "fixture_definition_id": 3518003,
+    "item_definition_id": 3518003,
+    "model_id": 3518501,
+    "category": "52",
+    "lua_call": "",
+    "texture_alias": "plus-home-open-door-lighthouse",
+    "tint_alias": "",
+    "default_tint_id": 0,
+    "provenance": "(R) Open Door Days: made by this project, not part of the original game. Shape and drawing are the pack's own."
+   },
+   {
+    "fixture_definition_id": 3518004,
+    "item_definition_id": 3518004,
+    "model_id": 3518502,
+    "category": "52",
+    "lua_call": "",
+    "texture_alias": "plus-home-open-door-hen",
+    "tint_alias": "",
+    "default_tint_id": 0,
+    "provenance": "(R) Open Door Days: made by this project, not part of the original game. Shape and drawing are the pack's own."
+   },
+   {
+    "fixture_definition_id": 3518005,
+    "item_definition_id": 3518005,
+    "model_id": 3518502,
+    "category": "52",
+    "lua_call": "",
+    "texture_alias": "plus-home-open-door-teacup",
+    "tint_alias": "",
+    "default_tint_id": 0,
+    "provenance": "(R) Open Door Days: made by this project, not part of the original game. Shape and drawing are the pack's own."
+   },
+   {
+    "fixture_definition_id": 3518006,
+    "item_definition_id": 3518006,
+    "model_id": 3518502,
+    "category": "52",
+    "lua_call": "",
+    "texture_alias": "plus-home-open-door-balloon",
+    "tint_alias": "",
+    "default_tint_id": 0,
+    "provenance": "(R) Open Door Days: made by this project, not part of the original game. Shape and drawing are the pack's own."
+   },
+   {
+    "fixture_definition_id": 3518007,
+    "item_definition_id": 3518007,
+    "model_id": 3518502,
+    "category": "52",
+    "lua_call": "",
+    "texture_alias": "plus-home-open-door-open-door",
+    "tint_alias": "",
+    "default_tint_id": 0,
+    "provenance": "(R) Open Door Days: made by this project, not part of the original game. Shape and drawing are the pack's own."
+   },
+   {
+    "fixture_definition_id": 3518008,
+    "item_definition_id": 3518008,
+    "model_id": 3518503,
+    "category": "54",
+    "lua_call": "",
+    "texture_alias": "plus-home-open-door-house-rug",
+    "tint_alias": "",
+    "default_tint_id": 0,
+    "provenance": "(R) Open Door Days: made by this project, not part of the original game. Shape and drawing are the pack's own."
+   },
+   {
+    "fixture_definition_id": 3518009,
+    "item_definition_id": 3518009,
+    "model_id": 3518503,
+    "category": "54",
+    "lua_call": "",
+    "texture_alias": "plus-home-open-door-patch-rug",
+    "tint_alias": "",
+    "default_tint_id": 0,
+    "provenance": "(R) Open Door Days: made by this project, not part of the original game. Shape and drawing are the pack's own."
+   },
+   {
+    "fixture_definition_id": 3518010,
+    "item_definition_id": 3518010,
+    "model_id": 3518504,
+    "category": "54",
+    "lua_call": "",
+    "texture_alias": "plus-home-open-door-pond-rug",
+    "tint_alias": "",
+    "default_tint_id": 0,
+    "provenance": "(R) Open Door Days: made by this project, not part of the original game. Shape and drawing are the pack's own."
+   },
+   {
+    "fixture_definition_id": 3518011,
+    "item_definition_id": 3518011,
+    "model_id": 3518504,
+    "category": "54",
+    "lua_call": "",
+    "texture_alias": "plus-home-open-door-sunflower-rug",
+    "tint_alias": "",
+    "default_tint_id": 0,
+    "provenance": "(R) Open Door Days: made by this project, not part of the original game. Shape and drawing are the pack's own."
+   },
+   {
+    "fixture_definition_id": 3518012,
+    "item_definition_id": 3518012,
+    "model_id": 3518505,
+    "category": "54",
+    "lua_call": "",
+    "texture_alias": "plus-home-open-door-boats",
+    "tint_alias": "",
+    "default_tint_id": 0,
+    "provenance": "(R) Open Door Days: made by this project, not part of the original game. Shape and drawing are the pack's own."
+   },
+   {
+    "fixture_definition_id": 3518013,
+    "item_definition_id": 3518013,
+    "model_id": 3518505,
+    "category": "54",
+    "lua_call": "",
+    "texture_alias": "plus-home-open-door-lemons",
+    "tint_alias": "",
+    "default_tint_id": 0,
+    "provenance": "(R) Open Door Days: made by this project, not part of the original game. Shape and drawing are the pack's own."
+   },
+   {
+    "fixture_definition_id": 3518014,
+    "item_definition_id": 3518014,
+    "model_id": 3518505,
+    "category": "54",
+    "lua_call": "",
+    "texture_alias": "plus-home-open-door-stars",
+    "tint_alias": "",
+    "default_tint_id": 0,
+    "provenance": "(R) Open Door Days: made by this project, not part of the original game. Shape and drawing are the pack's own."
+   },
+   {
+    "fixture_definition_id": 3518015,
+    "item_definition_id": 3518015,
+    "model_id": 3518505,
+    "category": "54",
+    "lua_call": "",
+    "texture_alias": "plus-home-open-door-planks",
+    "tint_alias": "",
+    "default_tint_id": 0,
+    "provenance": "(R) Open Door Days: made by this project, not part of the original game. Shape and drawing are the pack's own."
+   },
+   {
+    "fixture_definition_id": 3518016,
+    "item_definition_id": 3518016,
+    "model_id": 3518505,
+    "category": "54",
+    "lua_call": "",
+    "texture_alias": "plus-home-open-door-checks",
+    "tint_alias": "",
+    "default_tint_id": 0,
+    "provenance": "(R) Open Door Days: made by this project, not part of the original game. Shape and drawing are the pack's own."
+   },
+   {
+    "fixture_definition_id": 3518017,
+    "item_definition_id": 3518017,
+    "model_id": 3518505,
+    "category": "54",
+    "lua_call": "",
+    "texture_alias": "plus-home-open-door-flower-tiles",
+    "tint_alias": "",
+    "default_tint_id": 0,
+    "provenance": "(R) Open Door Days: made by this project, not part of the original game. Shape and drawing are the pack's own."
+   },
+   {
+    "fixture_definition_id": 3518018,
+    "item_definition_id": 3518018,
+    "model_id": 1859,
+    "category": "53",
+    "lua_call": "",
+    "texture_alias": "pixie-loungechair-L1",
+    "tint_alias": "dyetint",
+    "default_tint_id": 247,
+    "provenance": "(R) Open Door Days: made by this project, not part of the original game. Shape and drawing are those of the client's item 36157, with another dye."
+   },
+   {
+    "fixture_definition_id": 3518019,
+    "item_definition_id": 3518019,
+    "model_id": 1846,
+    "category": "54",
+    "lua_call": "",
+    "texture_alias": "human-floorlamp-L1",
+    "tint_alias": "dyetint",
+    "default_tint_id": 253,
+    "provenance": "(R) Open Door Days: made by this project, not part of the original game. Shape and drawing are those of the client's item 36142, with another dye."
+   },
+   {
+    "fixture_definition_id": 3518020,
+    "item_definition_id": 3518020,
+    "model_id": 1826,
+    "category": "52",
+    "lua_call": "",
+    "texture_alias": "pixie-bookcase-L1",
+    "tint_alias": "dyetint",
+    "default_tint_id": 250,
+    "provenance": "(R) Open Door Days: made by this project, not part of the original game. Shape and drawing are those of the client's item 36111, with another dye."
+   },
+   {
+    "fixture_definition_id": 3518021,
+    "item_definition_id": 3518021,
+    "model_id": 1864,
+    "category": "53",
+    "lua_call": "",
+    "texture_alias": "pixie-outdoorbench-L1",
+    "tint_alias": "dyetint",
+    "default_tint_id": 254,
+    "provenance": "(R) Open Door Days: made by this project, not part of the original game. Shape and drawing are those of the client's item 36165, with another dye."
+   },
+   {
+    "fixture_definition_id": 3518022,
+    "item_definition_id": 3518022,
+    "model_id": 3518506,
+    "category": "52",
+    "lua_call": "",
+    "texture_alias": "plus-home-open-door-welcome-clock",
+    "tint_alias": "",
+    "default_tint_id": 0,
+    "provenance": "(R) Open Door Days: made by this project, not part of the original game. Shape and drawing are the pack's own."
+   }
+  ]
+ }
+}
