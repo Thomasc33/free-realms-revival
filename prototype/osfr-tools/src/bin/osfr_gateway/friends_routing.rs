@@ -738,6 +738,18 @@ mod tests {
         assert!(parse(&[40, 0, 3, 0]).unwrap().is_none());
     }
 
+    /// The client reads a friend's row to the byte or drops the list (`00c7fd50`).
+    #[test]
+    fn a_friend_list_is_read_whole_with_friends_online_and_offline() {
+        let named = |first: &str| SocialName::new(first, "Fixture").unwrap();
+        let friends = [(7, named("Alpha")), (8, named("Beta")), (9, named("Gamma"))].into();
+        let list = osfr_tools::social_lists::encode_friend_list(&friends, &[7, 9].into()).unwrap();
+        let rows = piece_087::decode_friend_list(&list[3..]).expect("read to the last byte");
+        let seen = |row: &piece_087::FriendEntry| (row.guid, row.online, row.is_in_static_zone);
+        assert_eq!(rows.iter().map(seen).collect::<Vec<_>>(), [(7, true, true), (8, false, false), (9, true, true)]);
+        assert_eq!(rows[2].name.first_name, "Gamma");
+    }
+
     /// A name nobody online has is looked up in the account store (parsed once, reused until
     /// the file changes); the character's social list is loaded from beside their state file,
     /// the request waits there (and is saved), and the pop-up opens when they log in.
