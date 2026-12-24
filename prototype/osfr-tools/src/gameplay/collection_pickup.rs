@@ -515,7 +515,9 @@ impl Gameplay {
         // or silently fall back to a different entry when the named one is absent.
         let entry = match row_entry {
             Some(id) => world.catalogue.entry(id).and_then(|(entry, _)| {
-                (item.is_none() || entry.item_definition_id == item).then_some(id)
+                // The bow string's entry names no item (its name is shared); see the find above.
+                let bow_string = id == 1615 && item == Some(45_094);
+                (item.is_none() || bow_string || entry.item_definition_id == item).then_some(id)
             }),
             None => item.and_then(|item| world.catalogue.entry_for_item(item)),
         };
