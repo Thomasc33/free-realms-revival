@@ -5,7 +5,7 @@
   "reports": {
     "keep_days": 90,
     "per_hour": 5,
-    "most_bytes": 2097152,
+    "most_bytes": 8388608,
     "heard_minutes": 60,
     "lines": 30,
     "speakers": 64,

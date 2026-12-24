@@ -24,7 +24,7 @@ pub static LIMITS: LazyLock<Limits> = LazyLock::new(|| {
     serde_json::from_str::<serde_json::Value>(include_str!("../../data/content/moderation.json"))
         .ok()
         .and_then(|file| serde_json::from_value(file["reports"].clone()).ok())
-        .unwrap_or(Limits { keep_days: 90, per_hour: 5, most_bytes: 2 << 20, heard_minutes: 60, lines: 30, speakers: 64 })
+        .unwrap_or(Limits { keep_days: 90, per_hour: 5, most_bytes: 8 << 20, heard_minutes: 60, lines: 30, speakers: 64 })
 });
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -90,7 +90,16 @@ pub struct Report {
     pub lines: Vec<Line>,
 }
 
+/// (R) The longest line that is remembered, in characters, and what stands behind one that was cut.
+pub const MAX_LINE: usize = 500;
+pub const CUT: &str = " [...]";
+
 impl Limits {
+    /// The bytes of the longest report, nearly: four for each character, and what is around a line.
+    pub fn longest(&self) -> usize {
+        2 * self.lines * (4 * MAX_LINE + 100) + 4000
+    }
+
     pub fn keeps(&self, report: &Report, now: u64) -> bool {
         now.saturating_sub(report.time) < self.keep_days * 86_400
     }
@@ -109,15 +118,20 @@ pub struct Found {
     pub reports: Vec<Report>,
     /// Lines of the file that are no report this program knows. They stay in it.
     pub unreadable: usize,
+    pub unreadable_bytes: usize,
 }
 
 impl Found {
-    pub fn unreadable_line(&self) -> Option<String> {
-        match self.unreadable {
-            0 => None,
-            1 => Some("1 report cannot be read. It is still in the file.".into()),
-            many => Some(format!("{many} reports cannot be read. They are still in the file.")),
+    pub fn unreadable_line(&self, limits: &Limits) -> Option<String> {
+        let line = match self.unreadable {
+            0 => return None,
+            1 => "1 report cannot be read. It is still in the file.".into(),
+            many => format!("{many} reports cannot be read. They are still in the file."),
+        };
+        if self.unreadable_bytes + limits.longest() <= limits.most_bytes {
+            return Some(line);
         }
+        Some(line + " The file is full of such lines, so new reports are lost. Repair or delete them in player-reports.jsonl.")
     }
 }
 
@@ -128,10 +142,10 @@ pub fn read(file: &Path) -> io::Result<Found> {
         bytes => bytes?,
     };
     let mut found = Found::default();
-    for (_, report) in rows(&bytes) {
+    for (row, report) in rows(&bytes) {
         match report {
             Some(report) => found.reports.push(report),
-            None => found.unreadable += 1,
+            None => (found.unreadable, found.unreadable_bytes) = (found.unreadable + 1, found.unreadable_bytes + row.len() + 1),
         }
     }
     found.reports.reverse();
@@ -160,11 +174,14 @@ pub fn characters(accounts: &Path) -> io::Result<Vec<Owned>> {
 
 impl Report {
     /// Who is behind the reported character today. Its name may belong to somebody else by now, and after a
-    /// restored backup its number too, so only the account counts.
-    pub fn today(&self, now: &[Owned]) -> String {
+    /// restored backup its number too, so only the account counts. `None`: the account file cannot be read.
+    pub fn today(&self, now: Option<&[Owned]>) -> String {
         if self.about_account == 0 {
             return "The server does not know the account.".into();
         }
+        let Some(now) = now else {
+            return format!("Account {}. The accounts of this world cannot be read, so its characters are not known.", self.about_account);
+        };
         let theirs = || now.iter().filter(|one| one.account == self.about_account).map(|one| &one.character);
         let list: Vec<_> = theirs().map(|one| format!("{} (number {})", plain(&one.name), one.character)).collect();
         let gone = if theirs().any(|one| one.character == self.about.character) { "" } else { "That character is deleted. " };

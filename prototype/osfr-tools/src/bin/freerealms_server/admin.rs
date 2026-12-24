@@ -178,10 +178,9 @@ pub fn reports(world: &World, args: &Arguments) -> Result<u8, String> {
     let found = player_reports::read(&file).map_err(|error| format!("Cannot read {}: {error}", file.display()))?;
     let all = found.reports.len();
     let shown = if args.has("--all") { all } else { all.min(10) };
-    let now = if shown == 0 { Vec::new() } else {
-        let accounts = world.accounts();
-        player_reports::characters(&accounts).map_err(|error| format!("Cannot read {}: {error}", accounts.display()))?
-    };
+    let accounts = world.accounts();
+    // Without them the reports are still worth reading.
+    let now = player_reports::characters(&accounts);
     for report in &found.reports[..shown] {
         let (from, about) = (&report.from, &report.about);
         println!("{} UTC  {} (number {}, account {})", stamp(report.time), clean(&about.name), about.character, report.about_account);
@@ -196,8 +195,8 @@ pub fn reports(world: &World, args: &Arguments) -> Result<u8, String> {
         for line in &report.lines {
             println!("  {} [{}]\n{}", stamp(line.time), clean(&line.channel), quoted(&line.text));
         }
-        println!("  {}", report.today(&now));
-        if report.about_account != 0 {
+        println!("  {}", report.today(now.as_deref().ok()));
+        if report.about_account != 0 && now.is_ok() {
             println!("  To keep them out: freerealms-server ban --account {}", report.about_account);
         }
         println!();
@@ -208,7 +207,10 @@ pub fn reports(world: &World, args: &Arguments) -> Result<u8, String> {
         all if all > shown => println!("{shown} of {all} reports. All of them: freerealms-server reports --all"),
         all => println!("{all} in all. They are deleted after {} days.", player_reports::LIMITS.keep_days),
     }
-    if let Some(line) = found.unreadable_line() {
+    if let Err(error) = now && shown > 0 {
+        println!("Cannot read the accounts, {}: {error}", accounts.display());
+    }
+    if let Some(line) = found.unreadable_line(&player_reports::LIMITS) {
         println!("{line} Look at {}", file.display());
     }
     Ok(0)

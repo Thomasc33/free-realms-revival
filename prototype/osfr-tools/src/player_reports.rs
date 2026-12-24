@@ -14,6 +14,7 @@ use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::{fs, io};
+use std::io::{Read, Seek, SeekFrom, Write};
 
 mod kept;
 pub use kept::*;
@@ -110,6 +111,15 @@ fn text(inner: &[u8], at: &mut usize, most: usize) -> Option<String> {
 /// Every row stays one line, and a control character does not grow sixfold in it.
 fn clean(text: &str) -> String {
     text.replace(char::is_control, " ").trim().to_owned()
+}
+
+/// A changed client could fill the file with a few long lines.
+fn short(text: &str) -> String {
+    let text = clean(text);
+    match text.char_indices().nth(MAX_LINE) {
+        Some((at, _)) => text[..at].to_owned() + CUT,
+        None => text,
+    }
 }
 
 pub fn yes() -> Vec<u8> {
@@ -237,7 +247,7 @@ impl Book {
     /// Somebody wrote something, and these characters were sent it.
     pub fn heard(&mut self, listeners: impl Iterator<Item = u64>, speaker: &Someone, private: bool, channel: &str, text: &str, now: u64) {
         let oldest = self.oldest_line(now);
-        self.heard.note(listeners, speaker, private, Line { time: now, channel: channel.into(), text: clean(text) }, oldest);
+        self.heard.note(listeners, speaker, private, Line { time: now, channel: channel.into(), text: short(text) }, oldest);
     }
 
     /// Whom a player means by a name, among those who wrote to them.
@@ -267,7 +277,7 @@ impl Book {
         }
         times.push(now);
         let report = Report { time: now, account, from, about: them.person, about_account: them.account, kind, words, lines };
-        match self.store(Some(&report), |_| true) {
+        match self.add(&report) {
             Ok(()) => Outcome::Taken,
             Err(error) => {
                 eprintln!("player reports: {error}");
@@ -302,6 +312,28 @@ impl Book {
         replace_bytes(&mark, now.to_string().as_bytes())
     }
 
+    /// Behind the others while there is room, so the game does not wait for a large file to be read and written.
+    fn add(&self, report: &Report) -> io::Result<()> {
+        let row = serde_json::to_vec(report)?;
+        let mut file = fs::OpenOptions::new().read(true).append(true).create(true).open(&self.file)?;
+        let long = file.metadata()?.len();
+        if long == 0 || long + row.len() as u64 + 2 > self.limits.most_bytes as u64 {
+            drop(file);
+            return self.store(Some(report), |_| true);
+        }
+        let mut last = [0];
+        file.seek(SeekFrom::End(-1))?;
+        file.read_exact(&mut last)?;
+        // The host's editor may have left no line end.
+        let end: &[u8] = if last == *b"\n" { b"" } else { b"\n" };
+        let written = file.write_all(&[end, &row, b"\n"].concat()).and_then(|()| file.sync_data());
+        if written.is_err() {
+            // A full disk leaves no half row behind.
+            let _ = file.set_len(long);
+        }
+        written
+    }
+
     /// The file is read again each time, so what the host deletes in it stays deleted. Rows that cannot be read
     /// stay as they are, whatever their age.
     fn store(&self, new: Option<&Report>, keep: impl Fn(&Report) -> bool) -> io::Result<()> {
@@ -332,17 +364,26 @@ impl Book {
         if fixed + rows.last().map_or(0, long) > self.limits.most_bytes {
             return Err(io::Error::other("rows that cannot be read fill the file"));
         }
-        while rows.iter().map(long).sum::<usize>() > self.limits.most_bytes {
-            let mut fills = HashMap::<u64, usize>::new();
-            for (account, row) in rows.iter() {
-                if let Some(account) = account {
-                    *fills.entry(*account).or_default() += row.len();
-                }
+        let mut all: usize = rows.iter().map(long).sum();
+        // Of each account: how much, and which rows, the oldest first.
+        let mut fills = HashMap::<u64, (usize, VecDeque<usize>)>::new();
+        for (at, row) in rows.iter().enumerate() {
+            if let Some(account) = row.0 {
+                let (bytes, places) = fills.entry(account).or_default();
+                *bytes += long(row);
+                places.push_back(at);
             }
-            let most = fills.into_iter().max_by_key(|(account, long)| (*long, *account)).map(|(account, _)| account);
-            let Some(at) = rows.iter().position(|(account, _)| account.is_some() && *account == most) else { break };
-            rows.remove(at);
         }
+        let mut gone = vec![false; rows.len()];
+        while all > self.limits.most_bytes {
+            let Some((bytes, places)) = fills.iter_mut().max_by_key(|(account, (bytes, _))| (*bytes, **account)).map(|(_, fill)| fill) else { break };
+            let Some(at) = places.pop_front() else { break };
+            gone[at] = true;
+            *bytes -= long(&rows[at]);
+            all -= long(&rows[at]);
+        }
+        let mut gone = gone.into_iter();
+        rows.retain(|_| gone.next() != Some(true));
         Ok(())
     }
 }
@@ -453,6 +494,27 @@ mod tests {
     }
 
     #[test]
+    fn long_lines_are_cut_and_many_accounts_with_long_reports_push_nobody_out() {
+        let dir = folder("long");
+        let file = dir.join("reports.jsonl");
+        let mut book = Book::open(&file, LIMITS.clone(), START).unwrap();
+        assert_eq!(send(&mut book, 1, "the only one", START), Outcome::Taken);
+        // Four bytes for each character is the longest that a line can get.
+        for line in 0..2 * LIMITS.lines as u64 {
+            book.heard(100..150, &someone(2), line % 2 == 0, "tell", &"\u{1F600}".repeat(MAX_LINE + 1), START);
+        }
+        for account in 100..150 {
+            assert_eq!(send(&mut book, account, "x", START), Outcome::Taken);
+        }
+        let found = read(&file).unwrap();
+        assert_eq!(found.reports.len(), 51);
+        assert_eq!(found.reports[0].lines[0].text, "\u{1F600}".repeat(MAX_LINE) + CUT);
+        let longest = fs::read(&file).unwrap().split(|byte| *byte == b'\n').map(<[u8]>::len).max().unwrap();
+        assert!(longest <= LIMITS.longest(), "{longest}");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn an_old_backup_gives_no_reported_number_to_a_new_player() {
         let dir = folder("numbers");
         let (file, accounts) = (dir.join("reports.jsonl"), dir.join("accounts.json"));
@@ -528,7 +590,7 @@ mod tests {
             fs::write(&file, serde_json::json!({"store": {"characters": rows}}).to_string()).unwrap();
             let (from, about) = (person(1), person(2));
             let report = Report { time: 0, account: 10, from, about, about_account: 20, kind: Kind::Bullying, words: String::new(), lines: vec![] };
-            report.today(&super::characters(&file).unwrap())
+            report.today(super::characters(&file).ok().as_deref())
         };
         assert_eq!(today(&[(2, 20, "Renamed"), (3, 30, "P2")]), "Account 20 has now: Renamed (number 2).");
         assert_eq!(today(&[(4, 20, "Second"), (3, 30, "P2")]), "That character is deleted. Account 20 has now: Second (number 4).");

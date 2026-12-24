@@ -18,8 +18,8 @@ pub(crate) struct HostedReports {
     /// The files as they were read last: when each was written, and how long it is.
     seen: [Option<(SystemTime, u64)>; 2],
     found: Found,
-    /// Who has which character now.
-    now: Vec<Owned>,
+    /// Who has which character now, if that can be read.
+    now: Option<Vec<Owned>>,
     problem: Option<String>,
 }
 
@@ -35,17 +35,16 @@ impl HostedReports {
             let found = std::fs::metadata(file).ok()?;
             Some((found.modified().ok()?, found.len()))
         });
-        if seen == self.seen {
-            return;
-        }
-        let found = read(&files[0]).and_then(|found| {
-            let now = if found.reports.is_empty() { Vec::new() } else { characters(&files[1])? };
-            Ok((found, now))
-        });
         // What could not be read is tried again.
-        self.seen = if found.is_ok() { seen } else { [None; 2] };
-        self.problem = found.as_ref().err().map(ToString::to_string);
-        (self.found, self.now) = found.unwrap_or_default();
+        if seen[0] != self.seen[0] || self.problem.is_some() {
+            let found = read(&files[0]);
+            self.problem = found.as_ref().err().map(ToString::to_string);
+            self.found = found.unwrap_or_default();
+        }
+        if seen[1] != self.seen[1] || self.now.is_none() {
+            self.now = characters(&files[1]).ok();
+        }
+        self.seen = seen;
     }
 }
 
@@ -120,10 +119,10 @@ impl Launcher {
                  when your realm runs.",
                 LIMITS.keep_days
             ), Color32::WHITE);
-            if running.is_none() && !found.reports.is_empty() {
+            if running.is_none() && owned.is_some() && !found.reports.is_empty() {
                 say(ui, "To ban somebody, start your realm first.", Color32::WHITE);
             }
-            if let Some(line) = found.unreadable_line() {
+            if let Some(line) = found.unreadable_line(&LIMITS) {
                 say(ui, &line, GOLD);
             }
             ui.separator();
@@ -136,10 +135,10 @@ impl Launcher {
             }
             let now = book::now();
             for report in found.reports.iter().take(shown) {
-                let today = report.today(owned);
+                let today = report.today(owned.as_deref());
                 row(ui, report, &today, now);
                 let account = report.about_account;
-                if account != 0 {
+                if account != 0 && owned.is_some() {
                     let label = format!("Ban account {account}");
                     if theme::button(ui, &self.art, &label, Vec2::new(220.0, 36.0), running.is_some(), theme::ButtonSkin::Standard).clicked() {
                         ban = Some((account, today));
@@ -209,6 +208,13 @@ mod tests {
         top("That character is deleted. Account 5 has now: Tim Ash (number 4).");
         top("Ban account 5");
         top("1 report cannot be read. It is still in the file.");
+        // Without the accounts the reports are still there, and nobody is called deleted.
+        std::fs::remove_file(LocalSettings::packaged(&root).account_store()).unwrap();
+        app.hosted_reports.looked = None;
+        frame_at(&ctx, &mut app, vec![], size);
+        let list = frame_at(&ctx, &mut app, vec![], size);
+        assert!(caption(&list, "[first](http://x)").is_some() && caption(&list, "Ban account 5").is_none());
+        assert!(caption(&list, "Account 5. The accounts of this world cannot be read, so its characters are not known.").is_some());
         std::fs::remove_dir_all(root).unwrap();
     }
 }

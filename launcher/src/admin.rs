@@ -267,6 +267,9 @@ impl Panel {
         if self.addr != Some(addr) {
             *self = Self { addr: Some(addr), ..Self::default() };
         }
+        // After "Sign out" too: the question signs in again, or its Confirm would stay dead.
+        self.signed_out = false;
+        self.error.clear();
         self.page = Page::Players;
         self.confirm = Some(Write {
             path: format!("/accounts/{account}/moderate"),

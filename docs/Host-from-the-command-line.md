@@ -226,9 +226,10 @@ freerealms-server reports --all
 ```
 
 It shows who reported whom, when and why, and the last lines that person wrote to the reporter lately: up to 30 private
-ones and 30 others, as they were written, without stars. The lines come from the server, not from the reporter, so nobody
-can make them up. What a player wrote always stands behind a `>`. "The server remembers no lines" does not mean that
-nothing was written: it forgets them an hour after the last one, and when it restarts.
+ones and 30 others, as they were written, without stars. The lines come from the server, not from the reporter, so
+nobody can make them up. What a player wrote always stands behind a `>`, and a line of more than 500 characters ends in
+`[...]`. "The server remembers no lines" does not mean that nothing was written: it forgets them an hour after the last
+one, and when it restarts.
 
 To keep somebody out, use the account number from the report. It stays right when the character was deleted or renamed; a
 name may belong to somebody else by now.
@@ -245,7 +246,7 @@ you restore an old backup. An account made after that backup is gone then, and s
 - A report is deleted after 90 days while the server runs, or earlier when there are very many: then the oldest of whoever
   sent the most. A clock that jumps ahead deletes nothing at once.
 - "Reports cannot be read" means that lines in the file are damaged or from a newer version. They stay in the file, also
-  after 90 days, until you repair or delete them.
+  after 90 days, until you repair or delete them. If they fill the file (8 MB), new reports are lost; the list says so.
 - To delete all reports, stop the server and delete everything in the `reports` folder in your server folder.
 - **Keep them to yourself.** They hold private messages, perhaps of children, and account numbers. They are in no backup,
   no log and not in the public list.
