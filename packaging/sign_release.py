@@ -72,6 +72,12 @@ SERVER_FILES = {
     "LICENSE": "LICENSE", "LICENSE-Apache-2.0.txt": "LICENSE-Apache-2.0.txt", "NOTICE": "NOTICE",
     "packaging/licenses/THIRD-PARTY-LICENSES-server.txt": LICENSES,
 }
+# The same for the Linux archives, which packaging/linux/build-server.sh packs: these, VERSION, and the programs in bin/.
+LINUX_FILES = {
+    "packaging/linux/server/": "", "packaging/cloud/install.sh": "install.sh", "launcher/release-key.pub": "release-key.pub",
+    "LICENSE": "LICENSE", "LICENSE-Apache-2.0.txt": "LICENSE-Apache-2.0.txt", "NOTICE": "NOTICE",
+    "packaging/licenses/THIRD-PARTY-LICENSES-server.txt": LICENSES,
+}
 NOT_SHIPPED = ("prototype/osfr-tools/admin-web/test/",)
 TAG = re.compile(r"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
 
@@ -168,22 +174,20 @@ def upstream_manifest(tag, folder=None):
     return manifest
 
 
-def repository_files(commit):
-    """{server path: bytes} of every server file kept in the repository at `commit`.
+def files_at(commit, places):
+    """{path in the package: bytes} of the files that `places` names, as in SERVER_FILES, in the repository at `commit`.
     Git's own bytes, so a CR LF or edited working copy cannot leak in."""
     found = {}
     for line in run("git", "ls-tree", "-r", "-z", "--full-tree", commit, "--",
-                    *(name.rstrip("/") for name in SERVER_FILES)).split("\0"):
+                    *(name.rstrip("/") for name in places)).split("\0"):
         if not line:
             continue
         info, path = line.split("\t", 1)
         if path.startswith(NOT_SHIPPED):
             continue
-        for source, target in SERVER_FILES.items():
+        for source, target in places.items():
             if path == source or (source.endswith("/") and path.startswith(source)):
                 found[target + path[len(source):]] = info.split()[2]
-    if not any(path.startswith("content/") for path in found):
-        raise Refused(f"Commit {commit} has no server content.")
     if LICENSES not in found:
         raise Refused(f"Commit {commit} lacks the licences of the server's libraries. Run packaging/licenses.py and commit.")
     # One git process for all of them: `<id> blob <size>`, a line end, the bytes, a line end.
@@ -194,6 +198,14 @@ def repository_files(commit):
         size = int(data[at:end].split()[2])
         found[path] = data[end + 1:end + 1 + size]
         at = end + size + 2
+    return found
+
+
+def repository_files(commit):
+    """{server path: bytes} of every server file kept in the repository at `commit`."""
+    found = files_at(commit, SERVER_FILES)
+    if not any(path.startswith("content/") for path in found):
+        raise Refused(f"Commit {commit} has no server content.")
     return found
 
 
@@ -311,6 +323,41 @@ def check_server_zip(path, programs, entries, number):
     if odd:
         raise Refused(f"{name} holds files that this release does not sign: {', '.join(sorted(odd)[:10])}")
     lacks = sorted(file for file in ours.keys() | free if file not in found)
+    if lacks:
+        raise Refused(f"{name} lacks {', '.join(lacks[:10])}")
+    if said != number:
+        raise Refused(f"{name} says it is version {said[:20]!r}, not {number}.")
+
+
+def check_linux_archive(path, platform, commit, number):
+    """A Linux server archive holds the commit's own files, its version and programs for `platform`, and nothing else.
+    Its install.sh becomes the updater that runs as root on rented servers."""
+    name, top = path.name, "free-realms-server/"
+    ours = {file: (0o644, data) for file, data in files_at(commit, LINUX_FILES).items()}
+    ours["install.sh"] = 0o755, ours["install.sh"][1]
+    programs = {"bin/" + program.removesuffix(".exe") for program in ZIP_PROGRAMS}
+    found, odd, said = set(), [], None
+    with tarfile.open(path) as archive:
+        for item in archive:
+            if item.isdir() and item.name in ("free-realms-server", top + "bin") and item.mode == 0o755:
+                continue
+            file = item.name.removeprefix(top)
+            # An odd kind of entry, such as a link, a second one of the same name, or one outside the folder.
+            if not item.isfile() or file in found or not item.name.startswith(top):
+                odd.append(file)
+                continue
+            found.add(file)
+            data = archive.extractfile(item).read()
+            if file == "VERSION" and item.mode == 0o644:
+                said = data.decode(errors="replace").strip()
+            elif file in programs and item.mode == 0o755:
+                if kinds(data) != {platform}:
+                    raise Refused(f"{file} is not a program for {platform}, which {name} needs.")
+            elif ours.get(file) != (item.mode, data):
+                odd.append(file)
+    if odd:
+        raise Refused(f"{name} holds files that this release does not sign: {', '.join(sorted(odd)[:10])}")
+    lacks = sorted((ours.keys() | programs | {"VERSION"}) - found)
     if lacks:
         raise Refused(f"{name} lacks {', '.join(lacks[:10])}")
     if said != number:
@@ -459,6 +506,9 @@ def publish(args):
         for name in present:
             if name == SERVER_ZIP or name in OTHER_SERVER_ZIPS:
                 check_server_zip(out / name, out, entries, args.tag[1:])
+        for platform, name in NATIVE_SERVERS.items():
+            if platform.startswith("linux"):
+                check_linux_archive(out / name, platform, commit, args.tag[1:])
         native = write_native_manifests(args.tag, out, entries)
         made += native
         made += [sign_file(key, out / name).name for name in (LAUNCHER_MANIFEST, SERVER_MANIFEST, *native)

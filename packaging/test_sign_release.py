@@ -8,6 +8,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -41,6 +42,37 @@ def header(platform):
         return (bytes.fromhex("cafebabe00000002") + b"".join(table)).ljust(64, b"\0") + b"".join(halves)
     processor = 0x0100000C if platform.endswith("arm64") else 0x01000007
     return bytes.fromhex("cffaedfe") + processor.to_bytes(4, "little")
+
+
+def linux_files(platform):
+    """{name: (mode, bytes)} of what packaging/linux/build-server.sh packs, with stand-ins for the programs."""
+    def ours(path):
+        return tool.run("git", "show", f"HEAD:{path}", binary=True)
+    files = {f"bin/{name.removesuffix('.exe')}": (0o755, header(platform) + name.encode()) for name in tool.ZIP_PROGRAMS}
+    for path in ("packaging/linux/server/README.md", "packaging/linux/server/free-realms-server.service",
+                 "packaging/linux/server/prepare.py", "LICENSE", "LICENSE-Apache-2.0.txt", "NOTICE", "launcher/release-key.pub"):
+        files[Path(path).name] = 0o644, ours(path)
+    files["THIRD-PARTY-LICENSES.txt"] = 0o644, ours("packaging/licenses/THIRD-PARTY-LICENSES-server.txt")
+    files["install.sh"] = 0o755, ours("packaging/cloud/install.sh")
+    files["VERSION"] = 0o644, TAG[1:].encode() + b"\n"
+    return files
+
+
+def linux_archive(files, *more):
+    """The .tar.gz with these files; `more` are entries of any kind."""
+    out = io.BytesIO()
+    with tarfile.open(fileobj=out, mode="w:gz") as archive:
+        for folder in ("free-realms-server", "free-realms-server/bin"):
+            item = tarfile.TarInfo(folder)
+            item.type, item.mode = tarfile.DIRTYPE, 0o755
+            archive.addfile(item)
+        for name, (mode, data) in files.items():
+            item = tarfile.TarInfo("free-realms-server/" + name)
+            item.mode, item.size = mode, len(data)
+            archive.addfile(item, io.BytesIO(data))
+        for item in more:
+            archive.addfile(item)
+    return out.getvalue()
 
 
 class FakeGitHub:
@@ -116,14 +148,7 @@ class SignRelease(unittest.TestCase):
                 server_zip.pack(TAG[1:], temp, Path(temp, name))
                 cls.built[name] = Path(temp, name).read_bytes()
             for platform in ("linux-x64", "linux-arm64"):
-                name = tool.NATIVE_SERVERS[platform]
-                with tarfile.open(Path(temp, name), "w:gz") as archive:
-                    for program in ("osfr-gateway", "osfr-login", "osfr-account"):
-                        data = header(platform) + program.encode()
-                        item = tarfile.TarInfo(f"free-realms-server/bin/{program}")
-                        item.size = len(data)
-                        archive.addfile(item, io.BytesIO(data))
-                cls.built[name] = Path(temp, name).read_bytes()
+                cls.built[tool.NATIVE_SERVERS[platform]] = linux_archive(linux_files(platform))
         cls.built |= {name: header(platform) + b"launcher" for platform, name in tool.NATIVE_LAUNCHERS.items()}
         del cls.built["freerealms-server.exe"]  # only inside the zip
 
@@ -267,10 +292,9 @@ class SignRelease(unittest.TestCase):
             hub = FakeGitHub({n: b for n, b in self.built.items() if n != name})
             self.refused(f"The draft lacks {name}", self.publish, hub, "--allow-missing")
         archive = tool.NATIVE_SERVERS["linux-x64"]
-        with tarfile.open(self.temp / "empty", "w:gz"):
-            pass
-        hub = FakeGitHub({**self.built, archive: (self.temp / "empty").read_bytes()})
-        self.refused(f"{archive} lacks osfr-gateway.exe", self.publish, hub)
+        files = {name: data for name, data in linux_files("linux-x64").items() if name != "bin/osfr-gateway"}
+        hub = FakeGitHub({**self.built, archive: linux_archive(files)})
+        self.refused(f"{archive} lacks bin/osfr-gateway", self.publish, hub)
 
     def test_a_program_for_another_kind_of_computer_is_refused(self):
         mixed = {"osfr-launcher-macos-arm64": self.built["osfr-launcher-macos-x64"]}
@@ -368,6 +392,36 @@ class SignRelease(unittest.TestCase):
         with self.assertRaisesRegex(tool.Refused, "not a program for macos-arm64 and macos-x64"):
             (self.temp / "freerealms-server").write_bytes(header("macos-arm64") + b"one kind only")
             server_zip.pack(TAG[1:], self.temp, self.temp / "free-realms-server-macos-universal.zip")
+
+    def test_the_linux_server_archives_hold_exactly_what_the_commit_has(self):
+        # install.sh from this archive becomes the updater that runs as root on every rented server.
+        link = tarfile.TarInfo("free-realms-server/content")
+        link.type, link.linkname = tarfile.SYMTYPE, "/etc"
+        second = tarfile.TarInfo("free-realms-server/NOTICE")
+        outside = tarfile.TarInfo("../install.sh")
+        for platform in ("linux-x64", "linux-arm64"):
+            name, good = tool.NATIVE_SERVERS[platform], linux_files(platform)
+            other = header("linux-arm64" if platform == "linux-x64" else "linux-x64") + b"other"
+            cases = {
+                "does not sign: keys/server.id": linux_archive({**good, "keys/server.id": (0o600, b"secret")}),
+                "does not sign: install.sh": linux_archive({**good, "install.sh": (0o755, b"#!/bin/sh\n")}),
+                "does not sign: prepare.py": linux_archive({**good, "prepare.py": (0o4755, good["prepare.py"][1])}),
+                "says it is version '0.1.0'": linux_archive({**good, "VERSION": (0o644, b"0.1.0\n")}),
+                "lacks THIRD-PARTY-LICENSES.txt": linux_archive(
+                    {file: data for file, data in good.items() if file != "THIRD-PARTY-LICENSES.txt"}),
+                "bin/freerealms-server is not a program for": linux_archive({**good, "bin/freerealms-server": (0o755, other)}),
+                "does not sign: content": linux_archive(good, link),
+                "does not sign: NOTICE": linux_archive(good, second),
+                "does not sign: ../install.sh": linux_archive(good, outside),
+            }
+            for says, data in cases.items():
+                with self.subTest(says, platform=platform):
+                    (self.temp / name).write_bytes(data)
+                    with self.assertRaisesRegex(tool.Refused, re.escape(says)):
+                        tool.check_linux_archive(self.temp / name, platform, "HEAD", TAG[1:])
+            hub = FakeGitHub({**self.built, name: next(iter(cases.values()))})
+            self.refused("does not sign: keys/server.id", self.publish, hub, "--yes")
+            self.assertTrue(hub.draft)
 
     def test_the_launcher_accepts_these_signatures(self):
         launcher = tool.ROOT / "launcher"
