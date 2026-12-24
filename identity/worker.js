@@ -210,10 +210,10 @@ async function collect(env, { code, verifier }) {
 const ownerOf = (env, { provider, subject }) =>
   env.DB.prepare("SELECT account FROM logins WHERE provider = ? AND subject = ?").bind(provider, subject).first();
 // Both only while the account exists: another request may delete it in between, and a login without an account could
-// never sign in again.
+// never sign in again. Another request may also have added the same login first; look the owner up afterwards.
 const addLogin = (env, { provider, subject }, account) =>
   env.DB.prepare(
-    "INSERT INTO logins (provider, subject, account, added) SELECT ?1, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM accounts WHERE id = ?3)",
+    "INSERT OR IGNORE INTO logins (provider, subject, account, added) SELECT ?1, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM accounts WHERE id = ?3)",
   ).bind(provider, subject, account, seconds());
 const addSession = (env, hash, account, expires) =>
   env.DB.prepare(
@@ -229,13 +229,14 @@ const POSTS = {
       // The same first sign-in always gives the same account, so deleting it is not a way around a server's ban,
       // and nothing has to be remembered about a deleted one.
       account = toHex(await keyed(env.PEPPER, "account-v1", `${login.provider}\n${login.subject}`));
-      // It is still there without this login: blocked and then deleted.
-      if (await env.DB.prepare("SELECT 1 FROM accounts WHERE id = ?").bind(account).first())
-        refuse(409, "This sign-in no longer belongs to a shared ID.");
-      await env.DB.batch([
-        env.DB.prepare("INSERT INTO accounts (id, created) VALUES (?, ?)").bind(account, seconds()),
-        addLogin(env, login, account),
-      ]);
+      if (!(await env.DB.prepare("SELECT 1 FROM accounts WHERE id = ?").bind(account).first()))
+        await env.DB.batch([
+          env.DB.prepare("INSERT OR IGNORE INTO accounts (id, created) VALUES (?, ?)").bind(account, seconds()),
+          addLogin(env, login, account),
+        ]);
+      // The same player may be signing in twice at once, and the other request made it all in between. Only an account
+      // that still has no such login is one that was blocked and then deleted.
+      account = (await ownerOf(env, login))?.account ?? refuse(409, "This sign-in no longer belongs to a shared ID.");
     }
     const session = random();
     const expires = seconds() + SESSION_SECONDS;
@@ -255,9 +256,9 @@ const POSTS = {
     const sent = await fields(request, ["session", "code", "verifier"]);
     const { account } = await signedIn(env, sent.session);
     const login = await collect(env, sent);
-    const owner = await ownerOf(env, login);
-    if (owner && owner.account !== account) refuse(409, "This sign-in already belongs to another shared ID.");
-    if (!owner && !(await addLogin(env, login, account).run()).meta.changes) refuse(401, "Sign in again.");
+    await addLogin(env, login, account).run();
+    const owner = (await ownerOf(env, login)) ?? refuse(401, "Sign in again.");
+    if (owner.account !== account) refuse(409, "This sign-in already belongs to another shared ID.");
     return {};
   },
 

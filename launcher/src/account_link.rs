@@ -22,6 +22,8 @@ pub const ISSUER_URL: &str = "";
 
 /// What `linked_identity.rs` in the server reads: a statement for the login with this server, key and nonce.
 pub(crate) const STATEMENT_BYTES: usize = 105;
+/// `call`'s answer when the issuer no longer knows the session; `auth::login_at` looks for it.
+pub(crate) const SESSION_ENDED: &str = "Your shared ID sign-in has ended. Sign in again in Settings; press Sign out first.";
 /// (R) Long enough to type a password and use a second factor.
 const BROWSER_WAIT: Duration = Duration::from_secs(300);
 const REQUEST_WAIT: Duration = Duration::from_secs(2);
@@ -181,7 +183,7 @@ fn call(base: &str, path: &str, body: &Value) -> Result<Value> {
         .map_err(|_| "The shared ID service did not answer.".to_owned())?;
     match status {
         200 => serde_json::from_slice(&reply).map_err(|_| "The shared ID service gave an odd answer.".into()),
-        401 => Err("Your shared ID sign-in has ended. Sign in again in Settings.".into()),
+        401 => Err(SESSION_ENDED.into()),
         403 => Err("This shared ID is blocked.".into()),
         409 => Err("This sign-in belongs to another shared ID, or to a blocked one.".into()),
         429 => Err("Too many tries. Wait a minute.".into()),

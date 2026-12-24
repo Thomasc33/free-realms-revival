@@ -339,34 +339,51 @@ test("a stolen session cannot lock the player out for good", async () => {
   assert.notEqual(await player(await signIn("discord", "thief")), mine, "and the end for the thief");
 });
 
-test("an account deleted in the middle of a request leaves nothing behind", async () => {
-  // The delete lands right after the one-time code is spent.
-  const during = async (act) => {
-    const { prepare } = env.DB;
-    env.DB.prepare = (sql) => {
-      const it = prepare(sql);
-      if (sql.startsWith("SELECT account FROM logins")) {
-        const { first } = it;
-        it.first = async () => {
-          const row = await first();
-          env.DB.db.exec("DELETE FROM logins; DELETE FROM sessions; DELETE FROM accounts");
-          return row;
-        };
-      }
-      return it;
-    };
-    const { status } = await act();
-    env.DB.prepare = prepare;
-    assert.equal(status, 401);
-    for (const table of ["accounts", "logins", "sessions", "codes"]) assert.equal(rows(table).length, 0, table);
+/** Lets `act` happen once, right after the service's first statement that starts with `sql`. */
+function after(sql, act) {
+  const { prepare } = env.DB;
+  env.DB.prepare = (text) => {
+    const it = prepare(text);
+    if (text.startsWith(sql)) {
+      const { first } = it;
+      it.first = async () => {
+        env.DB.prepare = prepare;
+        const row = await first();
+        await act();
+        return row;
+      };
+    }
+    return it;
   };
+}
+
+test("an account deleted in the middle of a request leaves nothing behind", async () => {
+  const gone = () => env.DB.db.exec("DELETE FROM logins; DELETE FROM sessions; DELETE FROM accounts");
   const session = await signIn("google", "a");
   const link = await browser("apple", "x");
-  await during(() => post("/link", { session, code: link.code, verifier: link.me.verifier }));
+  after("DELETE FROM codes", gone);
+  assert.equal((await post("/link", { session, code: link.code, verifier: link.me.verifier })).status, 401);
+  for (const table of ["accounts", "logins", "sessions", "codes"]) assert.equal(rows(table).length, 0, table);
   await signIn("google", "a");
   const again = await browser("google", "a");
-  await during(() => post("/token", { code: again.code, verifier: again.me.verifier }));
+  after("SELECT account FROM logins", gone);
+  assert.equal((await post("/token", { code: again.code, verifier: again.me.verifier })).status, 401);
+  for (const table of ["accounts", "logins", "sessions", "codes"]) assert.equal(rows(table).length, 0, table);
   await signIn("google", "a");
+});
+
+test("two first sign-ins at once both work, as one player", async () => {
+  // The second one finishes at each point where the first has looked and not yet written.
+  for (const [user, sql] of [["a", "SELECT account FROM logins"], ["b", "SELECT 1 FROM accounts"]]) {
+    const [one, two] = [await browser("google", user), await browser("google", user)];
+    const token = ({ code, me }) => post("/token", { code, verifier: me.verifier });
+    let second;
+    after(sql, async () => (second = await token(two)));
+    const first = await token(one);
+    assert.deepEqual([first.status, second.status], [200, 200], sql);
+    assert.equal(await player(first.body.session), await player(second.body.session));
+  }
+  assert.deepEqual([rows("accounts").length, rows("logins").length], [2, 2]);
 });
 
 test("another website cannot send the sign-in form", async () => {

@@ -136,12 +136,29 @@ impl IssuerKeys {
     }
 }
 
+/// What `record` did for a player who may come in.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Recorded {
+    New,
+    Known,
+    /// Linked before; only the time of this visit could not be written. The next login tries again.
+    KnownUnsaved(io::ErrorKind),
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Link {
     account: u64,
     /// When the issuer last vouched for this player, in Unix seconds.
     seen: u64,
+}
+
+impl Link {
+    /// Vouched for less than `limit` seconds ago. A time in the future comes from a clock that was once set ahead and
+    /// counts for nothing, but for the error every clock is allowed.
+    fn within(&self, limit: u64, now: u64) -> bool {
+        self.seen <= now.saturating_add(SKEW) && now.saturating_sub(self.seen) < limit
+    }
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -219,15 +236,16 @@ impl LinkedIdentities {
         }
     }
 
-    /// After a proven login. Returns whether this is a new link.
-    pub fn record(&mut self, player: &PlayerId, account: u64, now: u64) -> io::Result<bool> {
+    /// After a proven login. An error means that a new link was not kept; a player linked before is never refused
+    /// because of a full or read-only disk.
+    pub fn record(&mut self, player: &PlayerId, account: u64, now: u64) -> io::Result<Recorded> {
         if self.conflicts(player, Some(account)) {
             return Err(bad("the shared ID belongs to another account"));
         }
         let id = hex(player);
         let before = self.links.links.get(&id).cloned();
-        if before.as_ref().is_some_and(|link| now.saturating_sub(link.seen) < REFRESH) {
-            return Ok(false);
+        if before.as_ref().is_some_and(|link| link.within(REFRESH, now)) {
+            return Ok(Recorded::Known);
         }
         self.links.links.insert(id.clone(), Link { account, seen: now });
         let saved = serde_json::to_vec_pretty(&self.links)
@@ -235,13 +253,18 @@ impl LinkedIdentities {
             .and_then(|bytes| character_store::replace_bytes(&self.path, &bytes));
         if let Err(error) = saved {
             // Memory and file stay the same.
-            match before {
-                Some(link) => self.links.links.insert(id, link),
-                None => self.links.links.remove(&id),
+            return match before {
+                Some(link) => {
+                    self.links.links.insert(id, link);
+                    Ok(Recorded::KnownUnsaved(error.kind()))
+                }
+                None => {
+                    self.links.links.remove(&id);
+                    Err(error)
+                }
             };
-            return Err(error);
         }
-        Ok(before.is_none())
+        Ok(if before.is_none() { Recorded::New } else { Recorded::Known })
     }
 
     fn conflicts(&self, player: &PlayerId, account: Option<u64>) -> bool {
@@ -253,7 +276,7 @@ impl LinkedIdentities {
     }
 
     fn vouched_lately(&self, account: u64, now: u64) -> bool {
-        self.links.links.values().any(|link| link.account == account && now.saturating_sub(link.seen) < GRACE)
+        self.links.links.values().any(|link| link.account == account && link.within(GRACE, now))
     }
 }
 
@@ -413,7 +436,7 @@ mod tests {
 
         let mut accept = server(Policy::Accept, "accept");
         assert_eq!(accept.check(Some(&fresh(1)), &HERE, None, false, NOW), Ok(Some([1; 16])));
-        assert_eq!(accept.record(&[1; 16], 5, NOW).unwrap(), true);
+        assert_eq!(accept.record(&[1; 16], 5, NOW).unwrap(), Recorded::New);
         for (statement, account) in [(None, None), (Some(b"junk".to_vec()), Some(6)), (Some(fresh(1)), Some(6))] {
             assert_eq!(accept.check(statement.as_deref(), &HERE, account, false, NOW), Ok(None));
         }
@@ -431,7 +454,7 @@ mod tests {
         assert_eq!(check(&realm, None, Some(5), NOW), Err(Refusal::Missing), "an old account without a shared ID");
         assert_eq!(realm.check(None, &HERE, Some(5), true, NOW), Ok(None), "an admin");
         assert_eq!(check(&realm, Some(1), Some(5), NOW), Ok(Some([1; 16])));
-        assert!(realm.record(&[1; 16], 5, NOW).unwrap());
+        assert_eq!(realm.record(&[1; 16], 5, NOW).unwrap(), Recorded::New);
         // A new handle does not shake off a ban, and nobody moves an account to another shared ID.
         assert_eq!(check(&realm, Some(1), None, NOW), Err(Refusal::OtherAccount));
         assert_eq!(check(&realm, Some(1), Some(6), NOW), Err(Refusal::OtherAccount));
@@ -443,7 +466,7 @@ mod tests {
         assert_eq!(realm.check(Some(&[0; STATEMENT_BYTES]), &HERE, Some(5), false, NOW), Err(Refusal::UnknownVersion));
 
         // The links survive a restart; a damaged file stops the start.
-        assert!(!realm.record(&[1; 16], 5, NOW + GRACE).unwrap());
+        assert_eq!(realm.record(&[1; 16], 5, NOW + GRACE).unwrap(), Recorded::Known);
         let keys = realm.path.with_extension("keys");
         fs::write(&keys, text(issuer(7).verifying_key().as_bytes())).unwrap();
         let open = || LinkedIdentities::open(Policy::Require, Some(&keys), realm.path.clone());
@@ -459,10 +482,30 @@ mod tests {
     }
 
     #[test]
-    fn a_link_that_cannot_be_saved_is_not_kept_in_memory() {
+    fn a_visit_dated_in_the_future_does_not_stretch_the_grace() {
+        let mut realm = server(Policy::Require, "future");
+        let ahead = NOW + 365 * 24 * 3600;
+        realm.record(&[1; 16], 5, ahead).unwrap();
+        assert_eq!(realm.check(None, &HERE, Some(5), false, ahead), Ok(None));
+        assert_eq!(realm.check(None, &HERE, Some(5), false, NOW), Err(Refusal::Missing), "the clock was put right");
+        assert_eq!(realm.check(None, &HERE, Some(5), false, ahead - SKEW), Ok(None), "a small correction");
+        // The next statement puts the time right again.
+        assert_eq!(realm.record(&[1; 16], 5, NOW).unwrap(), Recorded::Known);
+        assert_eq!(realm.check(None, &HERE, Some(5), false, NOW), Ok(None));
+        fs::remove_file(&realm.path).unwrap();
+    }
+
+    #[test]
+    fn only_a_new_link_has_to_be_saved() {
         let mut realm = server(Policy::Require, "unsaved");
         realm.path = realm.path.join("no-such-folder").join("links.json");
         assert!(realm.record(&[1; 16], 5, NOW).is_err());
         assert!(realm.links.links.is_empty());
+        let link = Link { account: 5, seen: NOW };
+        realm.links.links.insert(hex(&[1; 16]), link.clone());
+        let later = NOW + REFRESH;
+        assert_eq!(realm.check(Some(&statement(7, 1, &HERE, later, later + 120)), &HERE, Some(5), false, later), Ok(Some([1; 16])));
+        assert!(matches!(realm.record(&[1; 16], 5, later), Ok(Recorded::KnownUnsaved(_))));
+        assert_eq!(realm.links.links.values().collect::<Vec<_>>(), [&link], "the next login tries again");
     }
 }

@@ -6,7 +6,7 @@ use osfr_tools::{
     account::{AccountFlags, SlotPolicy},
     account_store::{AccountStore, AccountStoreLock, STAFF_LOCK_WAIT},
     identity::Resources,
-    linked_identity::{LinkedIdentities, Login, Policy, STATEMENT_BYTES},
+    linked_identity::{LinkedIdentities, Login, Policy, Recorded, STATEMENT_BYTES},
     login::{self, LoginConfig, LoginService, Rc4},
     login_auth::{Enrollment, LoginAuth, LoginFailures, failure_key, login_handle_hash},
     net_policy::{Admission, Bucket, IpLimiter},
@@ -461,10 +461,14 @@ impl Broker {
                             self.limits.succeeded(&tries);
                             if let (Some(shared_id), Some(account)) = (shared_id, account) {
                                 match self.shared_ids.record(&shared_id, account, time) {
-                                    Ok(true) => eprintln!("{}", json!({"event":"shared_id_linked","account_id":account})),
-                                    Ok(false) => {}
+                                    Ok(Recorded::New) => eprintln!("{}", json!({"event":"shared_id_linked","account_id":account})),
+                                    Ok(Recorded::Known) => {}
+                                    Ok(Recorded::KnownUnsaved(kind)) => {
+                                        eprintln!("{}", json!({"event":"shared_id_save_failed","new":false,"error":kind.to_string()}));
+                                    }
+                                    // Without the link, "one account for each" would not hold for this player.
                                     Err(error) => {
-                                        eprintln!("{}", json!({"event":"shared_id_save_failed","error":error.to_string()}));
+                                        eprintln!("{}", json!({"event":"shared_id_save_failed","new":true,"error":error.kind().to_string()}));
                                         if self.shared_ids.policy() == Policy::Require {
                                             return None;
                                         }

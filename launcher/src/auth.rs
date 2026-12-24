@@ -34,6 +34,7 @@ pub enum AuthError {
     KeyStorage,
     RandomUnavailable,
     SharedIdNeeded,
+    SharedIdEnded,
 }
 
 impl fmt::Display for AuthError {
@@ -50,6 +51,7 @@ impl fmt::Display for AuthError {
             Self::KeyStorage => "Cannot access the private profile files. Check their permissions.",
             Self::RandomUnavailable => "The operating system could not generate a secure key.",
             Self::SharedIdNeeded => "This server only takes players with a shared ID, or already knows yours under another name. See Advanced settings.",
+            Self::SharedIdEnded => "This server only takes players with a shared ID, and your sign-in for it has ended. Under Advanced settings press Sign out, sign in again, then join again.",
         })
     }
 }
@@ -450,6 +452,8 @@ pub(crate) fn login_with(profile: &Profile, address: SocketAddr, issuer: &str) -
     let session = if wanted == Wanted::No { None } else { account_link::saved(issuer) };
     match login_at(profile, address, session.as_ref().map(|session| (issuer, session))) {
         Err(AuthError::Refused) if wanted == Wanted::Needed => Err(AuthError::SharedIdNeeded),
+        // A server that only welcomes a shared ID refused for a reason of its own.
+        Err(AuthError::SharedIdEnded) if wanted != Wanted::Needed => Err(AuthError::Refused),
         result => result,
     }
 }
@@ -541,15 +545,21 @@ fn login_at(
     }
     // The key is not even loaded until the peer passes the pin check.
     let (public, signature) = sign_login(profile, &profile.server_identity, &challenge[33..65])?;
-    let statement = shared_id.and_then(|(issuer, session)| {
-        account_link::statement(issuer, session, &profile.server_identity, &public, &challenge[33..65]).ok()
+    let statement = shared_id.map(|(issuer, session)| {
+        account_link::statement(issuer, session, &profile.server_identity, &public, &challenge[33..65])
     });
+    // Not an error yet: the server may let the player in without a statement.
+    let ended = matches!(&statement, Some(Err(reason)) if reason == account_link::SESSION_ENDED);
+    let statement = statement.and_then(|statement| statement.ok());
     let mut proof = if statement.is_some() { b"AUTH2\x05" } else { b"AUTH2\x02" }.to_vec();
     proof.extend(&challenge[33..65]);
     proof.extend(public);
     proof.extend(signature);
     proof.extend(statement.iter().flatten());
-    let reply = exchange(address, &proof)?;
+    let reply = exchange(address, &proof).map_err(|error| match error {
+        AuthError::Refused if ended => AuthError::SharedIdEnded,
+        error => error,
+    })?;
     if !reply[1..33]
         .iter()
         .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(b))

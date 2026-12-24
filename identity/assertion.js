@@ -27,7 +27,8 @@ export async function keyed(pepper, purpose, text) {
   return new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${purpose}\n${text}`)));
 }
 
-/** The player's ID on one server. Two servers cannot tell that their IDs are the same person. */
+/** The player's ID on one server. Servers with different identities cannot tell that their IDs are the
+ *  same person; servers that share one identity get the same ID (DESIGN.md, "Left open"). */
 export const playerId = async (pepper, account, server) =>
   (await keyed(pepper, "player-v1", `${account}\n${server}`)).slice(0, 16);
 
