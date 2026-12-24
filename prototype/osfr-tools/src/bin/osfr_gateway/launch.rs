@@ -82,7 +82,7 @@ impl Launch {
                     let dat = Path::new(&value).join("en_us_data.dat");
                     stock_text = Some(Arc::new(osfr_tools::world_text::stock_hashes(&dat)?));
                     // L072: names for the referee panel's lists.
-                    osfr_tools::world_text::install_locale(osfr_tools::world_text::locale_rows(&dat)?);
+                    osfr_tools::world_text::install_locale(osfr_tools::world_text::client_rows(&dat, content.as_deref())?);
                 }
                 "--terrain" => {
                     terrain = Some(Arc::new(osfr_tools::terrain::Terrain::load(Path::new(
