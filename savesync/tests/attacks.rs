@@ -380,7 +380,43 @@ fn a_lock_that_can_only_be_read_is_enough() {
     let server = start_server(&root).unwrap();
     assert!(matches!(phone.snapshot(), Err(Error::Running)));
     drop(server);
+    for name in ["characters/.osfr-gateway.lock", "character.json.gateway.lock"] {
+        fs::set_permissions(root.join("state").join(name), fs::Permissions::from_mode(0o444)).unwrap();
+    }
     phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+}
+
+/// The replaced world is put away last, so that this is possible must be known first.
+#[test]
+fn a_world_that_cannot_be_kept_is_not_replaced() {
+    let scratch = Scratch::new();
+    let (pc, phone) = pc_and_phone(&scratch);
+    let root = scratch.join("phone");
+    phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+    let before = coins(&root);
+    play(&scratch.join("pc"), 1);
+    // Fails on every system, and for root too.
+    fs::write(root.join("state-backups"), "").unwrap();
+    let why = phone.import(&snapshot(&pc), Replace::IfNewer).unwrap_err().to_string();
+    assert!(why.contains("state-backups"), "{why}");
+    assert_eq!(coins(&root), before);
+    assert!(!root.join("state.ready").exists() && !root.join("state.replaced").exists());
+    fs::remove_file(root.join("state-backups")).unwrap();
+    phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+    assert_eq!(coins(&root), coins(&scratch.join("pc")));
+    assert_eq!(phone.backups().unwrap().len(), 1);
+}
+
+/// The apps take a `state/` for a world, and so would offer nothing else any more.
+#[test]
+fn a_refused_first_import_leaves_no_empty_world() {
+    let scratch = Scratch::new();
+    let (pc, _) = pc_and_phone(&scratch);
+    let root = scratch.join("phone");
+    let refuse: savesync::Check = Box::new(|_| Err("no".into()));
+    let phone = World::open(&root, device("Phone", 2), Some(refuse)).unwrap();
+    assert!(matches!(phone.import(&snapshot(&pc), Replace::IfNewer), Err(Error::Refused(_))));
+    assert!(!root.join("state").exists());
 }
 
 /// The app died after the second move of a first import, so nobody heard `Imported::account`.
