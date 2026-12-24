@@ -289,14 +289,14 @@
    "pool_key": "plus-home-big-hand",
    "zone_definition_id": 1,
    "position": [
-    -1478.5,
-    -35.27,
-    408.0
+    -1413.2,
+    -28.15,
+    345.8
    ],
-   "heading": 1.6,
+   "heading": -0.24,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen by us, between the warpstone and the flowers of Queensfields; on the ground and reachable by the server's own terrain files."
+    "position": "(R) Chosen by us, beside the warpstone of Sanctuary; on the ground and reachable by the server's own terrain files."
    }
   },
   {
@@ -341,7 +341,7 @@
    "heading": 1.2,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen by us, beside the roses at the warpstone of Merry Vale; on the ground and reachable by the server's own terrain files."
+    "position": "(R) Chosen by us, beside the pink flowers at the warpstone of Merry Vale; on the ground and reachable by the server's own terrain files."
    }
   },
   {
@@ -364,14 +364,14 @@
    "pool_key": "plus-home-little-hand",
    "zone_definition_id": 1,
    "position": [
-    -759.4,
-    0.05,
-    837.6
+    -722.2,
+    8.31,
+    943.0
    ],
-   "heading": 0.7,
+   "heading": -1.32,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen by us, between the wheelbarrow and the game table in Lakeshore; on the ground and reachable by the server's own terrain files."
+    "position": "(R) Chosen by us, beside the warpstone of Lakeshore; on the ground and reachable by the server's own terrain files."
    }
   },
   {
@@ -394,14 +394,14 @@
    "pool_key": "plus-home-chime",
    "zone_definition_id": 1,
    "position": [
-    406.3,
-    47.29,
-    343.7
+    -448.6,
+    -4.34,
+    181.9
    ],
-   "heading": -1.5,
+   "heading": 0.76,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen by us, in front of the Singing Crystal Mines; on the ground and reachable by the server's own terrain files."
+    "position": "(R) Chosen by us, beside the warpstone of Highroad Junction; on the ground and reachable by the server's own terrain files."
    }
   }
  ]

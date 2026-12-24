@@ -107,7 +107,7 @@
    "model": "plus_home_open_door_picture_tall.adr",
    "texture": "plus-home-open-door-open-door",
    "tint": "",
-   "no_trade": false,
+   "no_trade": true,
    "no_sale": true,
    "members_only": false,
    "tintable": false
@@ -338,7 +338,7 @@
   },
   {
    "id": 3518022,
-   "like": 36111,
+   "like": 36101,
    "name": 7090042,
    "description": 7090043,
    "icon": 3519018,
@@ -347,7 +347,7 @@
    "model": "plus_home_open_door_welcome_clock.adr",
    "texture": "plus-home-open-door-welcome-clock",
    "tint": "",
-   "no_trade": false,
+   "no_trade": true,
    "no_sale": true,
    "members_only": false,
    "tintable": false

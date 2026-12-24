@@ -68,7 +68,7 @@ SHAPES = {
     "rug": Shape(sheet(3.0, 2.0, 0.012), 1876),
     "rug_round": Shape(disc(1.25, 0.012), 1762),
     "panel": Shape(sheet(3.0, 3.0, 0.02), 1876),
-    "welcome_clock": Shape(clock(), 1826, lying=False),
+    "welcome_clock": Shape(clock(), 4611, lying=False),
 }
 GOLD, OAK, PINE, PLUM, SEA = ("#a86a1e", "#f0c56a"), ("#6b4531", "#a9784f"), ("#a9784f", "#ecc995"), ("#4a3560", "#8b6aa6"), ("#2b3558", "#8ea6d8")
 
@@ -112,7 +112,7 @@ PIECES = [
     Piece("lamp", "36142", 190, "Lamp That Waits Up",
           "It stays on until the last guest is home. Then it pretends that it was asleep."),
     Piece("borrowed_books", "36111", 230, "Shelf of Borrowed Books",
-          "Every book on it belongs to somebody else. They all know. They like to visit."),
+          "Every book on it belongs to somebody else. They all know. They like to visit. Hang it on a wall."),
     Piece("goodbye_bench", "36165", 140, "Bench for Long Goodbyes",
           "For guests who say 'well, I should go' and then stay another hour."),
     Piece("welcome_clock", "welcome_clock", 0, "The Welcome Clock",
@@ -121,8 +121,9 @@ PIECES = [
 # Another dye than the game's own piece has, of the ones the game mixes for furniture.
 # The shelf is dyed all over, so its dye is the colour of wood: 250 (midnight) made it one dark blue block.
 DYES = {"story_chair": 247, "lamp": 253, "borrowed_books": 234, "goodbye_bench": 254}
-# The game's own item that each new shape starts from; a player without the pack sees that one.
-LIKE = {"picture_wide": 36170, "picture_tall": 36170, "rug": 36181, "rug_round": 36182, "panel": 36181, "welcome_clock": 36111}
+# The game's own item that each new shape starts from. The clock stands on the floor, so it starts from the wardrobe,
+# and its stand-in model above (4611) is the game's own grandfather clock.
+LIKE = {"picture_wide": 36170, "picture_tall": 36170, "rug": 36181, "rug_round": 36182, "panel": 36181, "welcome_clock": 36101}
 
 
 class Find(NamedTuple):
@@ -134,24 +135,24 @@ class Find(NamedTuple):
     where: str
 
 
-# In the order in which Dot asks for them. All of them left by warpstone, so all of them are near one.
+# In the order in which Dot asks for them. The quest says that each is close to a different warpstone, and the check holds it to that.
 FINDS = [
-    Find("big_hand", "Big Hand", "Find the Big Hand near the warpstone in Queensfields",
-         (-1478.5, -35.27, 408.0), 1.6, "between the warpstone and the flowers of Queensfields"),
+    Find("big_hand", "Big Hand", "Find the Big Hand by the warpstone in Sanctuary",
+         (-1413.2, -28.15, 345.8), -0.24, "beside the warpstone of Sanctuary"),
     Find("little_door", "Little Door", "Find the Little Door by the Cobblestone Village fence",
          (-1907.1, -39.5, 407.4), 0.0, "beside the fence at the warpstone of Cobblestone Village"),
     Find("cuckoo", "Cuckoo", "Find the Cuckoo by the wooden owl in Greenwood Forest",
          (-1583.9, -45.3, -556.0), 0.0, "beside the carved owl at the warpstone of Greenwood Forest"),
-    Find("key", "Winding Key", "Find the Winding Key among the roses of Merry Vale",
-         (-1184.7, -34.71, -439.4), 1.2, "beside the roses at the warpstone of Merry Vale"),
+    Find("key", "Winding Key", "Find the Winding Key by the pink flowers of Merry Vale",
+         (-1184.7, -34.71, -439.4), 1.2, "beside the pink flowers at the warpstone of Merry Vale"),
     Find("pendulum", "Pendulum", "Find the Pendulum by the warpstone at Stillwater Crossing",
          (-1268.0, -49.59, 787.8), 0.0, "beside the warpstone of Stillwater Crossing"),
-    Find("little_hand", "Little Hand", "Find the Little Hand near the game table in Lakeshore",
-         (-759.4, 0.05, 837.6), 0.7, "between the wheelbarrow and the game table in Lakeshore"),
+    Find("little_hand", "Little Hand", "Find the Little Hand by the warpstone in Lakeshore",
+         (-722.2, 8.31, 943.0), -1.32, "beside the warpstone of Lakeshore"),
     Find("twelve", "Number Twelve", "Find the Number Twelve near the warpstone in Snowhill",
          (55.4, 30.79, 363.0), -1.0, "in the snow beside the warpstone of Snowhill"),
-    Find("chime", "Chime", "Find the Chime outside the Singing Crystal Mines",
-         (406.3, 47.29, 343.7), -1.5, "in front of the Singing Crystal Mines"),
+    Find("chime", "Chime", "Find the Chime by the warpstone at Highroad Junction",
+         (-448.6, -4.34, 181.9), 0.76, "beside the warpstone of Highroad Junction"),
 ]  # fmt: skip
 
 
@@ -197,7 +198,7 @@ def quests(say: Texts, items: dict[str, int]) -> list[dict[str, object]]:
         25, "house_rug")
     first["objectives"] = [
         talk(say, 1, POE, "Invite Poe Tatters, near the banker, to tea", [
-            ("Tea at Dot's? I would love to. Shall I bring my cards? Last time we played for biscuits, and I went home with a full hat.", "Bring the cards!"),
+            ("Tea at Dot's? I would love to. I can show my card trick. You pick a card, and I find it in my hat.", "Bring the cards!"),
             ("And the hat. Tell her that I will come. Tell her too that her clock is late. It has not chimed all week.", "I will tell her."),
         ]),
         talk(say, 2, BORDON, "Invite Bordon Cloo, by the cooking table, to tea", [
@@ -209,8 +210,8 @@ def quests(say: Texts, items: dict[str, int]) -> list[dict[str, object]]:
 
     second = quest(
         QUEST + 1, "The Clock That Went Out",
-        "Dot's Welcome Clock got tired of waiting for guests. Its eight parts went out by warpstone to look for some. Each part is close to a different warpstone. Bring them all home.",
-        "Poe is right. The clock is late, because the clock is gone! It used to chime whenever somebody came in. Nobody came for so long that its eight parts went out to look for guests. They took the warpstone. The Big Hand went first, of course. It loves to point. Would you follow them? None of them went far from a warpstone. They have very short legs.",
+        "Dot's Welcome Clock got tired of waiting for guests. Its eight parts travelled by warpstone to look for some. Each part is close to a different warpstone. Bring them all home.",
+        "Poe is right. The clock is late, because the clock is gone! It used to chime whenever somebody came in. Nobody came for so long that its eight parts went out to look for guests. They travelled by warpstone. The Big Hand got no further than our own. It loves to point at the others. Would you follow them? None of them went far from a warpstone. They have very short legs.",
         "Listen! It is chiming! That means somebody came in, and that is you. Take the clock home with you. No, really. It wants to see guests, and I think that your house will have more of them.",
         60, "welcome_clock")
     second["objectives"] = [
@@ -238,7 +239,7 @@ def quests(say: Texts, items: dict[str, int]) -> list[dict[str, object]]:
             ("Then dance, badly, so that everybody else feels brave.", "I can do that!"),
         ]),
         talk(say, 3, DOT, "Go back to Dot and tell her what Tiger said", [
-            ("Quite right. Now, your house. Open the Housing Directory and submit your home to it. Then everybody can find your door, and leave you a vote.", "What if nobody comes?"),
+            ("Quite right. Now, your house. Go home and press Submit. That puts your home in the Housing Directory. Then everybody can find your door, and leave you a vote.", "What if nobody comes?"),
             ("Then you go first! Pick a house from the Housing Directory, walk in, look at everything and leave a kind vote. The one you visit may well visit you back.", "I will go visiting."),
         ]),
     ]  # fmt: skip
@@ -285,7 +286,7 @@ def rows() -> dict[str, object]:
         items.append({
             "id": number, "like": like, "name": say(piece.name), "description": say(piece.text), "icon": picture_id,
             "icon_tint": dye, "price": piece.price, "model": model, "texture": texture, "tint": tint,
-            "no_trade": False, "no_sale": not piece.price, "members_only": False, "tintable": False,
+            "no_trade": not piece.price, "no_sale": not piece.price, "members_only": False, "tintable": False,
         })  # fmt: skip
         places.append({
             "fixture_definition_id": number, "item_definition_id": number, "model_id": model_id, "category": row["category"],
