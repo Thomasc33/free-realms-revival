@@ -380,6 +380,9 @@ fn a_lock_that_can_only_be_read_is_enough() {
     let server = start_server(&root).unwrap();
     assert!(matches!(phone.snapshot(), Err(Error::Running)));
     drop(server);
+    for name in ["characters/.osfr-gateway.lock", "character.json.gateway.lock"] {
+        fs::set_permissions(root.join("state").join(name), fs::Permissions::from_mode(0o444)).unwrap();
+    }
     phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
 }
 

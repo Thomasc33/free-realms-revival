@@ -242,12 +242,13 @@ impl World {
     fn inside(&self, state: &Path) -> Result<Held> {
         let mut held = Held::default();
         for name in ["characters/.osfr-gateway.lock", "character.json.gateway.lock"] {
-            // Made if missing, so that a first start is kept out too.
-            match File::options().read(true).write(true).create(true).truncate(false).open(state.join(name)) {
-                Ok(file) => {
+            // Made if missing, so that a first start is kept out too. Reading is enough to lock one.
+            match open_lock(&state.join(name)) {
+                Ok(Some(file)) => {
                     free(&file)?;
                     held.0.push(file);
                 }
+                Ok(None) => return Err(io::Error::from(io::ErrorKind::PermissionDenied).into()),
                 Err(error) if error.kind() == io::ErrorKind::NotFound => {}
                 Err(error) => return Err(error.into()),
             }
