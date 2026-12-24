@@ -1420,13 +1420,11 @@ impl Inventory {
             ));
         }
         for item in &self.state.items {
-            if !self.content.definitions.contains_key(&item.definition_id)
-                && !of_a_mod(item.definition_id)
-                && !self.content.default_state.items.iter().any(|initial| {
-                    initial.id == item.id
-                        && initial.definition_id == item.definition_id
-                        && initial.tint == item.tint
-                })
+            // An item of a mod that is off, or of a newer release that another device of the player
+            // has, waits in the save: refusing it would keep the player out of the world.
+            if item.definition_id <= 0
+                && !self.content.definitions.contains_key(&item.definition_id)
+                && !self.of_the_start(item)
             {
                 return Err(invalid("saved inventory has an unknown definition"));
             }
@@ -1458,17 +1456,8 @@ impl Inventory {
                     .find(|item| item.id == equipment.item_id)
                     .ok_or_else(|| invalid("unowned saved equipment"))?;
                 let Some(definition) = self.content.definitions.get(&item.definition_id) else {
-                    let is_default_undefined_item =
-                        self.content.default_state.items.iter().any(|initial| {
-                            initial.id == item.id
-                                && initial.definition_id == item.definition_id
-                                && initial.tint == item.tint
-                        });
-                    if is_default_undefined_item || of_a_mod(item.definition_id) {
-                        // (R) Keep the saved link; startup packet views clear it.
-                        continue;
-                    }
-                    return Err(invalid("unknown saved equipment definition"));
+                    // (R) Keep the saved link; startup packet views clear it.
+                    continue;
                 };
                 // A newer version of its mod may have changed where it goes. It waits in the save too.
                 if !profile.fits(definition, equipment.slot) && !of_a_mod(item.definition_id) {
@@ -1486,11 +1475,14 @@ impl Inventory {
         visible
             .items
             .retain(|item| self.content.definitions.contains_key(&item.definition_id));
-        let owned: BTreeMap<_, _> = self.state.items.iter().map(|item| (item.id, item.definition_id)).collect();
+        let owned: BTreeMap<_, _> = self.state.items.iter().map(|item| (item.id, item)).collect();
         for equipment in &mut visible.equipment {
             let worn = owned.get(&equipment.item_id).copied();
-            let mods = worn.is_some_and(of_a_mod);
-            let shown = worn.and_then(|id| self.content.definitions.get(&id)).is_some_and(|definition| {
+            let defined = worn.and_then(|item| self.content.definitions.get(&item.definition_id));
+            let mods = worn.is_some_and(|item| {
+                of_a_mod(item.definition_id) || defined.is_none() && !self.of_the_start(item)
+            });
+            let shown = defined.is_some_and(|definition| {
                 let profile = self.content.profiles.get(&equipment.profile_id);
                 !mods || profile.is_some_and(|profile| profile.fits(definition, equipment.slot))
             });
@@ -1506,7 +1498,15 @@ impl Inventory {
         visible
     }
 
-    /// Clothes of a mod that is off, or whose newer version made them for another place, are not
+    /// An item every new player is given; some of them have no row in the captured data.
+    fn of_the_start(&self, item: &InventoryItem) -> bool {
+        let same = |start: &InventoryItem| {
+            (start.id, start.definition_id, start.tint) == (item.id, item.definition_id, item.tint)
+        };
+        self.content.default_state.items.iter().any(same)
+    }
+
+    /// Clothes of a mod that is off or of a newer release, or whose newer version made them for another place, are not
     /// shown, and the client shows no world to a player without a shirt or trousers. So this owned
     /// piece is shown there, the plainest one. The save keeps what was worn, and the mod brings it
     /// back.

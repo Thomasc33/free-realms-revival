@@ -289,7 +289,7 @@ fn startup_withholds_three_owned_items_missing_from_catalogue_and_keeps_saved_st
 }
 
 #[test]
-fn clothes_of_a_mod_that_is_off_wait_in_the_save_and_something_else_is_shown() {
+fn clothes_unknown_here_wait_in_the_save_and_something_else_is_shown() {
     let fixture = Fixture::new();
     let mut state = fixture.inventory().state().clone();
     state.items.push(item(9, 3_500_001));
@@ -306,8 +306,13 @@ fn clothes_of_a_mod_that_is_off_wait_in_the_save_and_something_else_is_shown() {
     assert_eq!(inventory.state(), &bare);
     assert_eq!(signed(&inventory.profile_equipment(1), 8), i32::MAX);
     assert_eq!(signed(&inventory.profile_attachments(1).unwrap(), 0), 1);
-    // Any other unknown item is still a mistake in the save.
-    state.items[2].definition_id = 3_400_000;
+    // So does an item of a newer release, which the player's other device may have.
+    state.items[2].definition_id = 32_647;
+    let inventory = Inventory::load(&fixture.path, Some(state.clone())).unwrap();
+    assert_eq!((inventory.state(), signed(&inventory.profile_equipment(1), 8)), (&state, 7));
+    assert_eq!(inventory.client_visible_state().items.len(), state.items.len() - 1);
+    // A number that no item can have is a mistake in the save.
+    state.items[2].definition_id = 0;
     assert!(Inventory::load(&fixture.path, Some(state)).is_err());
 }
 
@@ -620,7 +625,7 @@ fn corrupt_content_and_invalid_saved_state_are_rejected() {
     state.items[0].count = 0;
     assert!(Inventory::validate_state(&state).is_err());
     let mut state = inventory.state().clone();
-    state.items[0].definition_id = 999;
+    state.items[0].definition_id = 0;
     assert!(Inventory::load(&f.path, Some(state)).is_err());
     let mut state = inventory.state().clone();
     state.equipment[0].item_id = 99;

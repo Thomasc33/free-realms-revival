@@ -785,8 +785,7 @@ impl ActionBarItems for View<'_> {
     fn waits(&self, binding: &ActionBarBinding) -> bool {
         let id = binding.definition_id;
         let owned = |i: &InventoryItem| i.id == binding.item_instance_id && i.definition_id == id && i.count > 0;
-        crate::mods::basics::NEW_IDS.contains(&id)
-            && self.0.presentation(id).is_err()
+        self.0.presentation(id).is_err()
             && self.0.state().items.iter().any(owned)
     }
 }
