@@ -198,7 +198,7 @@ impl RecipeCatalog {
         let path = if packaged.is_file() {
             packaged
         } else {
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("data/content/recipes.json")
+            crate::content::bundled_content().join("recipes.json")
         };
         let file: RecipeFile = read_json(&path)?;
         let ids: HashSet<i32> = file

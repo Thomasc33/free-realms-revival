@@ -94,7 +94,7 @@ jobs:
           @(
             "OSFR_WINDRES=$bin\aarch64-w64-mingw32-windres.exe"
             "CARGO_TARGET_AARCH64_PC_WINDOWS_GNULLVM_LINKER=$bin\aarch64-w64-mingw32-clang.exe"
-            'CARGO_TARGET_AARCH64_PC_WINDOWS_GNULLVM_RUSTFLAGS=-C target-feature=+crt-static'
+            "CARGO_TARGET_AARCH64_PC_WINDOWS_GNULLVM_RUSTFLAGS=-C target-feature=+crt-static --remap-path-prefix=$env:USERPROFILE=~"
           ) | Out-File $env:GITHUB_ENV -Append -Encoding utf8
       - name: Build
         run: |

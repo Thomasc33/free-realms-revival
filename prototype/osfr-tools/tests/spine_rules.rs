@@ -187,3 +187,20 @@ fn spine_rules_only_ratchet_down() {
         fs::write(&file, lowered + "\n").unwrap();
     }
 }
+
+/// A released program must not hold the path of the folder it was built in, which names somebody's
+/// home folder. `content::shipped_folder` is the one place that may use it, in debug builds only.
+#[test]
+fn only_shipped_folder_names_the_build_folder() {
+    let sources = production_sources(Path::new(env!("CARGO_MANIFEST_DIR")));
+    let named: Vec<_> = sources
+        .iter()
+        .filter(|(path, lines)| {
+            !path.ends_with("src/content.rs")
+                && !path.components().any(|part| part.as_os_str() == "restoration")
+                && lines.iter().any(|line| line.contains("CARGO_MANIFEST_DIR"))
+        })
+        .map(|(path, _)| path)
+        .collect();
+    assert!(named.is_empty(), "use content::shipped_folder instead: {named:?}");
+}

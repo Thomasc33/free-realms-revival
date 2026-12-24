@@ -1150,7 +1150,7 @@ fn load_recipes(directory: &Path) -> io::Result<HashMap<String, Recipe>> {
     let path = if package_path.is_file() {
         package_path
     } else {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("data/content/recipes.json")
+        crate::content::bundled_content().join("recipes.json")
     };
     let file: RecipeFile = serde_json::from_slice(&fs::read(&path)?).map_err(invalid)?;
     let item_definitions: HashSet<_> = file

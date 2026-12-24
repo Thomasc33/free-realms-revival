@@ -299,6 +299,16 @@ impl Client {
             .expect("Games window did not open the gathering board")
     }
 
+    /// One move of the test's own player. The server answers a move it refuses with the board
+    /// instead of an error, so a player that has gone wrong must be caught here.
+    fn make_move(&mut self, b: &Board, run: &Type8Run, action: &str) -> Type8Run {
+        self.send(type8_payload(run.instance_id, action)).unwrap_or_else(|e| panic!("{action}: {e}"));
+        let next = self.run(b.job);
+        let seen = |r: &Type8Run| (r.board.clone(), r.score, r.collected.clone());
+        assert!(seen(&next) != seen(run), "the board refused {action}");
+        next
+    }
+
     pub(super) fn play_board(&mut self, id: i32, score: u32, target: Option<i32>) -> u32 {
         let b = &BOARDS[&id];
         let packet = if let Some(row) = b.row {
@@ -370,9 +380,7 @@ impl Client {
                 self.send(movie(&idle)).unwrap();
             }
             let action = b.action(&run, target, !farm && run.score < score);
-            self.send(movie(&action))
-                .unwrap_or_else(|e| panic!("game {id}: {action}: {e}"));
-            run = self.run(b.job);
+            run = self.make_move(b, &run, &action);
         }
         assert_eq!(
             run.phase,

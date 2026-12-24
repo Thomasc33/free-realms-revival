@@ -409,12 +409,17 @@ impl LoginService {
                 let _lock = AccountStoreLock::acquire(&self.config.account_store_file)?;
                 self.reload_account_store()?;
                 let (store, account_id) = self.store_and_account()?;
+                let own = (creation.first_name.clone(), creation.last_name.clone());
+                let temporary = (creation.temporary_first_name.clone(), creation.temporary_last_name.clone());
+                let mut refused = None;
                 if !matches!(server, 0 | 1) {
+                    refused = Some(account::NameCheckStatus::ServerFailure);
                     outcome.creation_rejection = Some("unsupported local server".into());
                     outcome.replies.push(create_reply(2, 0));
                 } else if self.refuses_name(&creation.first_name, &creation.last_name)
                     || self.refuses_name(&creation.temporary_first_name, &creation.temporary_last_name)
                 {
+                    refused = Some(account::NameCheckStatus::Profane);
                     outcome.replies.push(create_reply(CharacterCreateStatus::InvalidName.client_code(), 0));
                 } else {
                     let mut staged = store.clone();
@@ -437,10 +442,29 @@ impl LoginService {
                         }
                         self.account_store = Some(staged);
                         outcome.created = true;
-                    } else if reply.status == CharacterCreateStatus::Failed {
-                        outcome.creation_rejection = Some("character creation failed".into());
+                    } else {
+                        if reply.status == CharacterCreateStatus::Failed {
+                            outcome.creation_rejection = Some("character creation failed".into());
+                        }
+                        refused = Some(match reply.status {
+                            CharacterCreateStatus::NameTaken | CharacterCreateStatus::TemporaryNameTaken => {
+                                account::NameCheckStatus::Taken
+                            }
+                            CharacterCreateStatus::InvalidName => account::NameCheckStatus::Invalid,
+                            _ => account::NameCheckStatus::ServerFailure,
+                        });
                     }
                     outcome.replies.push(reply.message_bytes);
+                }
+                // After a refused creation the original client waits for ever: its messages for it
+                // (ErrorCodesCharCreate.txt) have no rows, and 0x0070fdc0 then stays where it is. It
+                // takes the answer to a name check at any time (0x00710e20), says why and goes back
+                // to the name screen.
+                if let Some(status) = refused {
+                    let taken_too = create_reply(CharacterCreateStatus::TemporaryNameTaken.client_code(), 0);
+                    let of_temporary = own.0.is_empty() || outcome.replies[0] == taken_too;
+                    let (first, last) = if of_temporary { &temporary } else { &own };
+                    outcome.replies.push(account::name_check_reply(server, first, last, status).message_bytes);
                 }
             }
             7 => {

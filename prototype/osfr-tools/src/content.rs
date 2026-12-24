@@ -13,7 +13,23 @@ pub const SCHEMA_VERSION: u32 = 1;
 
 /// The server's bundled authored content directory.
 pub fn bundled_content() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/content")
+    shipped_folder("content", "data/content")
+}
+
+/// A folder that comes with the server. Tests and a developer's debug build take it from the
+/// repository, `in_crate`.
+#[cfg(any(test, debug_assertions))]
+pub fn shipped_folder(_beside: &str, in_crate: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join(in_crate)
+}
+
+/// A folder that comes with the server: `beside` the running program, as the releases pack it. The
+/// repository's path must not be in a released program: it names the home folder of whoever built it
+/// (`packaging/sign_release.py` refuses such a program).
+#[cfg(not(any(test, debug_assertions)))]
+pub fn shipped_folder(beside: &str, _in_crate: &str) -> PathBuf {
+    let program = std::env::current_exe().unwrap_or_default();
+    program.with_file_name(beside)
 }
 
 /// The NPC content set `Gameplay::load` binds: the save's own directory when it

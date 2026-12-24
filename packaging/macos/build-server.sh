@@ -18,6 +18,7 @@ trap 'rm -rf "$work"' EXIT
 cd "$repo/prototype/osfr-tools"
 target="${CARGO_TARGET_DIR:-target}"
 export MACOSX_DEPLOYMENT_TARGET=11.0 OSFR_RELEASE_VERSION="$version"
+export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME=~" # no path of this computer in the programs
 cargo "+${RUST_TOOLCHAIN:-1.99.0}" build --release --locked --target aarch64-apple-darwin --target x86_64-apple-darwin \
     --bin freerealms-server --bin osfr-gateway --bin osfr-login --bin osfr-account
 for name in freerealms-server osfr-gateway osfr-login osfr-account; do

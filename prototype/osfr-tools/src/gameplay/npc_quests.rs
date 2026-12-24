@@ -17,7 +17,7 @@ impl Gameplay {
         content_dir: &Path,
         character_id: u64,
     ) -> io::Result<()> {
-        let bundled = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/content");
+        let bundled = crate::content::bundled_content();
         let source = if content_dir.join("quests").is_dir()
             && content_dir.join("jobs.json").is_file()
             && content_dir.join("npcs").is_dir()

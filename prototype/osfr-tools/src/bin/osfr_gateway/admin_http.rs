@@ -2,8 +2,8 @@
 //!
 //! - **Where:** off unless asked for. `--admin-port N` listens on 127.0.0.1:N; `--admin-bind
 //!   IP:PORT` on any address, for remote use (PLAN 4.8). Both need `--account-store`. The panel's
-//!   files come from `--admin-web DIR` (default `admin-web/` beside the executable, else the
-//!   crate's own `admin-web/`) and item icons from the client install, `--admin-client DIR`
+//!   files come from `--admin-web DIR` (default `admin-web/` beside the executable, else, in a
+//!   debug build, the crate's own) and item icons from the client install, `--admin-client DIR`
 //!   (default: the folder above `--client-logs`).
 //! - **Login:** there are no passwords (owner: launcher-held Ed25519 keys; the store keeps public
 //!   keys only). `POST /admin/api/login/challenge` gives a nonce; the panel signs
@@ -111,7 +111,7 @@ impl Config {
             .filter(|dir| dir.is_dir());
         let web = web
             .or(beside_exe)
-            .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("admin-web"));
+            .unwrap_or_else(|| osfr_tools::content::shipped_folder("admin-web", "admin-web"));
         let client = client.or_else(|| Some(options.client_logs.as_ref()?.parent()?.to_owned()));
         Ok(Some(Self {
             bind,
