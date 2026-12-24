@@ -84,7 +84,7 @@ player looked. Playing is noticed by content, not by clock, so a wrong clock can
 **Import**, in order: check format, checksums, names, sizes and JSON; check the server version; compare revisions; write
 all to `state.incoming/` and flush it; let the app's `Check` load it with the server's own loaders; rename to
 `state.ready/`; move the old `state/` aside; move the new one in; file the old one under `state-backups/`. Until the old
-world moves, any failure leaves everything as it was. After a crash in between, `World::open` finishes the import; if the
+world moves, any failure leaves everything as it was; whether `state-backups/` can be written to is tried before that. After a crash in between, `World::open` finishes the import; if the
 power went before all of it was on the disk, its checksums show that and the old world comes back. **The apps must call
 `World::open` before they start the local server**: until it has finished the import, the server refuses to start with "a
 world is still being moved in" (`save_lease::Unfinished`). A server from before that rule could make a new, empty world in

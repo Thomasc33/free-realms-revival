@@ -32,6 +32,8 @@ use std::{
     time::{Duration, Instant, UNIX_EPOCH},
 };
 
+/// See [`World::can_keep`].
+const PROBE: &str = ".try";
 const MAX_LINEAGE: u64 = 2 * MAX_HEADER as u64;
 /// (R) A played world is well under 1 MB, so this holds hundreds.
 const MAX_BACKUPS: u64 = 256 << 20;
@@ -457,7 +459,7 @@ impl World {
         for entry in entries {
             let entry = entry?;
             let Ok(name) = entry.file_name().into_string() else { continue };
-            if !entry.file_type()?.is_dir() {
+            if !entry.file_type()?.is_dir() || name == PROBE {
                 continue;
             }
             // As it is now. One that a cut off save keeps from being read still says what it was.
@@ -588,6 +590,7 @@ impl World {
                 self.inside(&state)?;
             }
             if walk(&state)?.iter().any(|(path, what)| !needless(path, *what)) {
+                self.can_keep()?;
                 self.room()?;
             }
             fs::create_dir_all(staging.join("characters"))?;
@@ -636,9 +639,16 @@ impl World {
         if kept >= MAX_BACKUPS { Err(Error::BackupsFull(kept >> 20)) } else { Ok(()) }
     }
 
+    /// The replaced world is put away last. Try it with an empty folder while nothing has moved.
+    fn can_keep(&self) -> Result<()> {
+        let (backups, probe) = (self.backups_dir(), self.backups_dir().join(PROBE));
+        let trial = self.root.join("state.incoming").join(PROBE);
+        let tried = fs::create_dir_all(&backups).and_then(|()| remove(&probe)).and_then(|()| fs::create_dir_all(&trial)).and_then(|()| rename(&trial, &probe));
+        Ok(tried.and_then(|()| fs::remove_dir(&probe)).map_err(|error| named(&backups, error))?)
+    }
+
     fn to_backups(&self, from: &Path) -> Result<PathBuf> {
         let revision = lineage(from).ok().flatten().map_or_else(|| "unknown".into(), |known| known.tip.revision.to_string());
-        let named = |path: &Path, error: io::Error| io::Error::new(error.kind(), format!("{}: {error}", path.display()));
         fs::create_dir_all(self.backups_dir()).map_err(|error| named(&self.backups_dir(), error))?;
         let name = format!("{}-{revision}", now());
         let mut to = self.backups_dir().join(&name);
@@ -674,6 +684,10 @@ fn entries(files: &Files) -> Vec<Entry> {
         sha256: hex(&sha256(bytes)),
     };
     files.iter().map(entry).collect()
+}
+
+fn named(path: &Path, error: io::Error) -> io::Error {
+    io::Error::new(error.kind(), format!("{}: {error}", path.display()))
 }
 
 fn free(lock: &File) -> Result<()> {
