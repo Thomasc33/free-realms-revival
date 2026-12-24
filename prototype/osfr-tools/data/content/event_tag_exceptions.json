@@ -215,6 +215,11 @@
       "reason": "the year-round Medic escort Risky Research (3090030) in Cray Caves, not Easter eggs"
     },
     {
+      "id": "node:101284",
+      "looks_like": "halloween",
+      "reason": "the alchemist's cauldron of the year-round quest 3958689 in Shrouded Glade"
+    },
+    {
       "id": "node:385",
       "looks_like": "snow_days",
       "reason": "picked up for the year-round Getting the Girl (3953175)"

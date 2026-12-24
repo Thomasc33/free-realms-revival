@@ -176,6 +176,7 @@ NODE_YEAR_ROUND = {
     "quest-blossom": "picked up for the year-round Grave Blossoms (3955608)",
     "quest-treats": "picked up for the year-round Pookie's Treats (3951364)",
     "quest-present-3": "picked up for the year-round Getting the Girl (3953175)",
+    "quest-glade-cauldron": "the alchemist's cauldron of the year-round quest 3958689 in Shrouded Glade",
     "quest-ingredient": "picked up for the year-round Chef: Harvest Hiccup! (3050017)",
 }
 ENTRANCE_YEAR_ROUND = {
