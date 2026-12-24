@@ -1,0 +1,39 @@
+{
+ "schema_version": 1,
+ "records": [
+  {
+   "npc_id": 9790020001,
+   "name": "Odette Oddsock",
+   "name_string_id": 7020045,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "vendor"
+   ],
+   "model_id": 4583,
+   "position": [
+    -1257.0,
+    -15.0,
+    420.0
+   ],
+   "heading": 1.2,
+   "scale": 1.0,
+   "placement": "reference_data",
+   "placement_source": "plus-outfits",
+   "placement_confidence": "high",
+   "position_reason": "A player stood here in the client; the ground is at -15.0. The model is (R).",
+   "greeting_string_id": 7020046,
+   "quest_ids_given": [],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": "Odd jobs outfits",
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) New in this pack, not part of the original game."
+    }
+   ]
+  }
+ ]
+}
