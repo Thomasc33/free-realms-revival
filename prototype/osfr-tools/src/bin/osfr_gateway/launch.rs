@@ -19,7 +19,7 @@ impl Launch {
         let mut mods = Vec::new();
         let bind: SocketAddr = args
             .next()
-            .ok_or("usage: osfr-gateway 127.0.0.1:PORT --state FILE [--reference DIR] [--content DIR] [--identity FILE] [--account-store FILE] [--seconds N] [--max-sessions 1..1024] [--portrait-uploads] [--trace FILE] [--tick-stats-seconds N] [--security-log FILE] [--group-invite-ttl-ms N] [--guild-invite-ttl-ms N] [--stop-with-stdin] [--dev-tools] [--admin-port N | --admin-bind IP:PORT] [--admin-web DIR] [--admin-client DIR]")?
+            .ok_or("usage: osfr-gateway 127.0.0.1:PORT --state FILE [--reference DIR] [--content DIR] [--identity FILE] [--account-store FILE] [--seconds N] [--max-sessions 1..1024] [--portrait-uploads] [--trace FILE] [--tick-stats-seconds N] [--terrain DIR [--paged-terrain]] [--security-log FILE] [--group-invite-ttl-ms N] [--guild-invite-ttl-ms N] [--stop-with-stdin] [--dev-tools] [--admin-port N | --admin-bind IP:PORT] [--admin-web DIR] [--admin-client DIR]")?
             .parse()?;
         let (mut reference, mut state, mut seconds, mut content, mut identity, mut account_store) =
             (None, None, 0, None, None, None);
@@ -29,7 +29,7 @@ impl Launch {
         let (mut allow_lan, mut allow_public) = (false, false);
         let mut studio_port = 47_800;
         let mut client_logs = None;
-        let mut terrain = None;
+        let (mut terrain, mut paged_terrain) = (None::<PathBuf>, false);
         let mut resources = None;
         let mut world = None;
         let mut stock_text = None;
@@ -50,6 +50,10 @@ impl Launch {
             }
             if key == "--dev-tools" {
                 dev_tools = true;
+                continue;
+            }
+            if key == "--paged-terrain" {
+                paged_terrain = true;
                 continue;
             }
             if key == "--allow-lan" || key == "--allow-public" {
@@ -84,11 +88,7 @@ impl Launch {
                     // L072: names for the referee panel's lists.
                     osfr_tools::world_text::install_locale(osfr_tools::world_text::locale_rows(&dat)?);
                 }
-                "--terrain" => {
-                    terrain = Some(Arc::new(osfr_tools::terrain::Terrain::load(Path::new(
-                        &value,
-                    ))?))
-                }
+                "--terrain" => terrain = Some(PathBuf::from(value)),
                 "--resources" => {
                     resources = Some(Arc::new(osfr_tools::style_cards::ClientTables::load(
                         Path::new(&value),
@@ -115,6 +115,11 @@ impl Launch {
         if reference.is_none() && content.is_none() {
             return Err("without --reference the startup messages come from --content".into());
         }
+        let terrain = match terrain {
+            Some(dir) if paged_terrain => Some(osfr_tools::terrain::Terrain::load_paged(&dir)?),
+            Some(dir) => Some(osfr_tools::terrain::Terrain::load(&dir)?),
+            None => None,
+        };
         let handoff_key = handoff_key_file
             .map(fs::read)
             .transpose()?
@@ -135,7 +140,7 @@ impl Launch {
             dev_tools,
             studio_port,
             client_logs,
-            terrain,
+            terrain: terrain.map(Arc::new),
             resources,
             world,
             stock_text,

@@ -795,6 +795,37 @@ fn login_reply_fields(success: bool, membership: bool, max_characters: i32) -> V
     out
 }
 
+/// SHA-256 of the login transport key; the key itself is never shipped, only taken from the
+/// player's own `FreeRealms.exe`.
+const CLIENT_KEY_SHA256: &str = "61af8e29bc4e31ee0d642b55aca16c14fe0e25c8996cbab7ee6e558c64fa28f1";
+
+/// The 16-byte login key in a client executable, which keeps it as base64 between two zero bytes.
+pub fn client_key(exe: &[u8]) -> Option<[u8; 16]> {
+    exe.windows(26).find_map(|w| {
+        if w[0] != 0 || w[25] != 0 || &w[23..25] != b"==" {
+            return None;
+        }
+        let mut bits = 0u128;
+        for (index, c) in w[1..23].iter().enumerate() {
+            let value = match c {
+                b'A'..=b'Z' => c - b'A',
+                b'a'..=b'z' => c - b'a' + 26,
+                b'0'..=b'9' => c - b'0' + 52,
+                b'+' => 62,
+                b'/' => 63,
+                _ => return None,
+            };
+            // 22 characters hold 132 bits; the last four are padding.
+            bits = match index {
+                21 => bits << 2 | u128::from(value >> 4),
+                _ => bits << 6 | u128::from(value),
+            };
+        }
+        let out = bits.to_be_bytes();
+        (format!("{:x}", Sha256::digest(out)) == CLIENT_KEY_SHA256).then_some(out)
+    })
+}
+
 pub fn create_reply(result: i32, guid: u64) -> Vec<u8> {
     let mut out = vec![6];
     out.extend(result.to_le_bytes());

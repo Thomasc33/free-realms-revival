@@ -80,6 +80,8 @@ mod portrait_http;
 mod gm_panel_routing;
 #[path = "osfr_gateway/client_area_routing.rs"]
 mod client_area_routing;
+#[path = "osfr_gateway/control.rs"]
+pub mod control;
 #[path = "osfr_gateway/moderation.rs"]
 mod moderation;
 #[path = "osfr_gateway/offer_routing.rs"]
@@ -4417,10 +4419,18 @@ fn contain<T>(
     catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|_| Err("internal_error".into()))
 }
 
-fn run() -> Result<(), Box<dyn std::error::Error>> {
-    let trace_path = trace_path_from_args();
-    let tick_window = tick_stats::TickStats::window_from_args(env::args().skip(1))?;
-    let mut launch = launch::Launch::parse(env::args().skip(1))?;
+/// Serve with these command-line options until the time is up, standard input ends
+/// (`--stop-with-stdin`) or `control` stops it; every player is saved on the way out, also after a
+/// fault. `ready` gets the bound address. `main` is this call; a phone makes it on a thread.
+pub fn run(
+    args: &[String],
+    control: Option<control::Control>,
+    ready: impl FnOnce(SocketAddr),
+) -> Result<(), Box<dyn std::error::Error>> {
+    let args = || args.iter().cloned();
+    let trace_path = args().skip_while(|arg| arg != "--trace").nth(1).map(PathBuf::from);
+    let tick_window = tick_stats::TickStats::window_from_args(args())?;
+    let mut launch = launch::Launch::parse(args())?;
     launch.apply_mods()?;
     let stop = launch.stop_with_stdin.then(osfr_tools::supervised::stop_with_stdin).transpose()?;
     let mut server = Server::with_limit(launch.options, launch.max_sessions)?;
@@ -4429,33 +4439,36 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     server.trace = trace_path.as_deref().map(trace::Trace::open).transpose()?;
     server.tick_stats = tick_stats::TickStats::new(tick_window);
-    server.admin = admin_http::open_from_args(&server.options)?;
+    server.admin = admin_http::open_from_args(args(), &server.options)?;
     event(
         json!({"event":"listening","address":server.local_addr()?.to_string(),"max_sessions":server.world.max_sessions,"dev_tools":server.options.dev_tools}),
     );
+    ready(server.local_addr()?);
     while (server.options.seconds == 0
         || server.start.elapsed() < Duration::from_secs(server.options.seconds))
         && !stop.as_ref().is_some_and(|stop| stop.load(std::sync::atomic::Ordering::Relaxed))
+        && !control.as_ref().is_some_and(control::Control::stopped)
     {
-        server.step()?;
+        if let Err(error) = server.step() {
+            // A phone's system can take the socket away while the app sleeps.
+            match server.shutdown() {
+                Ok(()) => control.iter().for_each(control::Control::saved),
+                Err(unsaved) => eprintln!("osfr-gateway: {unsaved}"),
+            }
+            return Err(error);
+        }
+        if let Some(control) = &control {
+            control.serve(&mut server);
+        }
     }
     server.shutdown()?;
+    control.iter().for_each(control::Control::saved);
     event(json!({"event":"stopped"}));
     Ok(())
 }
 
-fn trace_path_from_args() -> Option<PathBuf> {
-    let mut args = env::args().skip(1);
-    while let Some(arg) = args.next() {
-        if arg == "--trace" {
-            return args.next().map(PathBuf::from);
-        }
-    }
-    None
-}
-
 fn main() {
-    if let Err(error) = run() {
+    if let Err(error) = run(&env::args().skip(1).collect::<Vec<_>>(), None, |_| {}) {
         eprintln!("osfr-gateway: {error}");
         std::process::exit(1);
     }

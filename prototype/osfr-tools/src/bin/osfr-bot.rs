@@ -240,6 +240,11 @@ pub struct Bot {
     last_sent: Instant,
     inbox: VecDeque<Vec<u8>>,
     pub received: Vec<(u16, Option<u16>, usize)>,
+    /// Every message the server sends, for a client that shows the world ([`Bot::take_messages`]).
+    /// Set it before `login`, which already receives the zone and the player.
+    pub tap: Option<Vec<Vec<u8>>>,
+    /// Print nothing.
+    pub silent: bool,
     /// Set by ClientBeginZoning (31); the gateway waits for ready/loaded again.
     rezone: bool,
     in_world: bool,
@@ -252,10 +257,15 @@ pub struct Bot {
 
 impl Bot {
     pub fn connect(config: BotConfig) -> Result<Self, String> {
-        Self::connect_protocol(config, None)
+        Self::open(config, None, false)
     }
 
-    fn connect_protocol(config: BotConfig, key: Option<&[u8]>) -> Result<Self, String> {
+    /// `connect` without a line of output.
+    pub fn connect_silent(config: BotConfig) -> Result<Self, String> {
+        Self::open(config, None, true)
+    }
+
+    fn open(config: BotConfig, key: Option<&[u8]>, silent: bool) -> Result<Self, String> {
         // L053: Windows will not send from a loopback socket to a LAN/VPN gateway, so bind the
         // unspecified address for one; a loopback gateway keeps the loopback-only bind.
         let socket = UdpSocket::bind(match (config.gateway.is_ipv6(), config.gateway.ip().is_loopback()) {
@@ -344,6 +354,8 @@ impl Bot {
             last_sent: Instant::now(),
             inbox: VecDeque::new(),
             received: Vec::new(),
+            tap: None,
+            silent,
             rezone: false,
             in_world: false,
             login_crypto: key
@@ -364,6 +376,9 @@ impl Bot {
     }
 
     fn log(&self, line: &str) {
+        if self.silent {
+            return;
+        }
         println!(
             "[{} {:>6}ms] {line}",
             self.config.name,
@@ -525,6 +540,9 @@ impl Bot {
                                 self.log(&format!("<- {family}{label} len={}", inner.len()));
                             }
                             self.rezone |= family == 31 && self.in_world;
+                            if let Some(tap) = &mut self.tap {
+                                tap.push(inner.clone());
+                            }
                             self.received.push((family, sub, inner.len()));
                             self.inbox.push_back(inner);
                         }
@@ -559,6 +577,14 @@ impl Bot {
             std::thread::sleep(Duration::from_millis(2));
         }
         Ok(())
+    }
+
+    /// What the tap holds, oldest first. The scripted flow's own lists are dropped with it, so a
+    /// client that plays for hours does not keep every message.
+    pub fn take_messages(&mut self) -> Vec<Vec<u8>> {
+        self.inbox.clear();
+        self.received.clear();
+        self.tap.as_mut().map(std::mem::take).unwrap_or_default()
     }
 
     pub fn pump(&mut self, duration: Duration) -> Result<(), String> {
@@ -806,6 +832,10 @@ fn word(input: &mut &[u8]) -> Result<u32, String> {
     Ok(u32::from_le_bytes(take(input, 4)?.try_into().unwrap()))
 }
 
+fn long(input: &mut &[u8]) -> Result<u64, String> {
+    Ok(u64::from(word(input)?) | u64::from(word(input)?) << 32)
+}
+
 fn login_string<'a>(input: &mut &'a [u8], limit: usize) -> Result<&'a str, String> {
     let count = word(input)? as usize;
     if count > limit {
@@ -819,8 +849,223 @@ fn login_request(client: &mut Bot, body: &[u8]) -> Result<Vec<u8>, String> {
     client.wait_for(Duration::from_secs(5), |_| true)
 }
 
-/// AUTH2 is reconstructed policy (R). Native layouts reuse login.rs and the
-/// W94 reference client; provenance is in Key-pair Login Contract.md.
+/// A realm's answer to the first AUTH2 message.
+pub struct Challenge {
+    pub server_id: [u8; 32],
+    nonce: [u8; 32],
+}
+
+/// AUTH2 type 1. AUTH2 is reconstructed policy (R); provenance is in Key-pair Login Contract.md.
+pub fn auth_challenge(broker: SocketAddr, handle: &str) -> Result<Challenge, String> {
+    let mut request = b"AUTH2\x01".to_vec();
+    put_string(&mut request, handle);
+    let reply = auth_exchange(broker, &request)?;
+    if reply[0] != 1 {
+        return Err("broker refused".into());
+    }
+    if reply[65..69] != 60u32.to_le_bytes() {
+        return Err("invalid broker lifetime".into());
+    }
+    let mut challenge = Challenge { server_id: [0; 32], nonce: [0; 32] };
+    challenge.server_id.copy_from_slice(&reply[1..33]);
+    challenge.nonce.copy_from_slice(&reply[33..65]);
+    Ok(challenge)
+}
+
+/// AUTH2 type 2: prove the key and get the one-time login token.
+pub fn auth_prove(
+    broker: SocketAddr,
+    challenge: &Challenge,
+    handle: &str,
+    signing: &SigningKey,
+) -> Result<[u8; 32], String> {
+    let mut proof = b"AUTH2\x02".to_vec();
+    proof.extend_from_slice(&challenge.nonce);
+    proof.extend(signing.verifying_key().to_bytes());
+    proof.extend(
+        signing
+            .sign(
+                &signing_message(&challenge.server_id, &challenge.nonce, handle)
+                    .map_err(|_| "invalid signing transcript")?,
+            )
+            .to_bytes(),
+    );
+    let reply = auth_exchange(broker, &proof)?;
+    if reply[0] != 1 {
+        return Err("broker refused".into());
+    }
+    if !reply[1..33]
+        .iter()
+        .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(b))
+        || reply[33..].iter().any(|b| *b != 0)
+    {
+        return Err("invalid broker token reply".into());
+    }
+    let mut token = [0; 32];
+    token.copy_from_slice(&reply[1..33]);
+    Ok(token)
+}
+
+/// One row of the character list.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ListedCharacter {
+    pub guid: u64,
+    pub server: u32,
+    /// 1 is playable.
+    pub status: u32,
+    /// The appearance record the character screen renders (`login.rs` `appearance_payload`).
+    pub look: Vec<u8>,
+}
+
+/// Where the login server sends a selected character.
+pub struct Handoff {
+    pub gateway: SocketAddr,
+    pub guid: u64,
+    pub ticket: String,
+}
+
+/// The native login session: list, create and select characters. Native layouts reuse login.rs
+/// and the W94 reference client. Dropping it disconnects.
+pub struct NativeLogin(Bot);
+
+impl Drop for NativeLogin {
+    fn drop(&mut self) {
+        self.0.disconnect();
+    }
+}
+
+impl NativeLogin {
+    pub fn open(
+        login: SocketAddr,
+        transport_key: &[u8],
+        mut token: [u8; 32],
+        connection_id: u32,
+        silent: bool,
+    ) -> Result<Self, String> {
+        let mut client = Self(Bot::open(
+            BotConfig {
+                gateway: login,
+                name: "login".into(),
+                connection_id,
+                guid: 0,
+                ticket: String::new(),
+                version: String::new(),
+                expect_timeout_ms: 5000,
+                quiet: true,
+            },
+            Some(transport_key),
+            silent,
+        )?);
+        let mut body = vec![1];
+        body.extend(32u32.to_le_bytes());
+        body.extend_from_slice(&token);
+        body.extend(0u32.to_le_bytes()); // Fingerprint: empty, no authority.
+        token.fill(0);
+        let sent = client.0.send_message(&body, "native Session login");
+        body.fill(0);
+        sent?;
+        let accepted = client.0.wait_for(Duration::from_secs(5), |_| true)?;
+        if accepted.get(..6) != Some(&[2, 1, 1, 0, 0, 0]) {
+            return Err("native login refused".into());
+        }
+        Ok(client)
+    }
+
+    pub fn characters(&mut self) -> Result<Vec<ListedCharacter>, String> {
+        let list = login_request(&mut self.0, &[11])?;
+        let mut input = list.as_slice();
+        // 2 is the list of an account without characters.
+        if take(&mut input, 1)? != [12] || !matches!(word(&mut input)?, 1 | 2) {
+            return Err("character list refused".into());
+        }
+        if take(&mut input, 1)?[0] > 1 {
+            return Err("invalid character list".into());
+        }
+        let count = word(&mut input)?;
+        if count > 32 {
+            return Err("character list exceeds bound".into());
+        }
+        let mut characters = Vec::new();
+        for _ in 0..count {
+            let guid = long(&mut input)?;
+            let server = word(&mut input)?;
+            let status = word(&mut input)?;
+            let length = word(&mut input)? as usize;
+            let look = take(&mut input, length)?.to_vec();
+            characters.push(ListedCharacter { guid, server, status, look });
+        }
+        if !input.is_empty() {
+            return Err("trailing character list data".into());
+        }
+        Ok(characters)
+    }
+
+    /// Create a character and answer its guid.
+    pub fn create(&mut self, creation: &osfr_tools::identity::NativeCreation) -> Result<u64, String> {
+        let data = creation.encode();
+        let mut body = vec![5];
+        body.extend(1i32.to_le_bytes());
+        body.extend((data.len() as u32).to_le_bytes());
+        body.extend(data);
+        let reply = login_request(&mut self.0, &body)?;
+        let mut input = reply.as_slice();
+        if take(&mut input, 1)? != [6] {
+            return Err("invalid character creation reply".into());
+        }
+        match (word(&mut input)?, long(&mut input)?) {
+            (1, guid) if guid != 0 => Ok(guid),
+            (status, _) => Err(format!("character creation refused ({status})")),
+        }
+    }
+
+    pub fn select(&mut self, guid: u64, server: u32) -> Result<Handoff, String> {
+        let mut body = vec![7];
+        body.extend(guid.to_le_bytes());
+        body.extend(server.to_le_bytes());
+        let mut data = Vec::new();
+        put_string(&mut data, "en_US");
+        data.extend(8i32.to_le_bytes());
+        data.extend([0, 0]);
+        data.extend([0; 8]);
+        body.extend((data.len() as u32).to_le_bytes());
+        body.extend(data);
+        let reply = login_request(&mut self.0, &body)?;
+        let mut input = reply.as_slice();
+        if take(&mut input, 1)? != [8]
+            || take(&mut input, 8)? != guid.to_le_bytes()
+            || word(&mut input)? != server
+            || word(&mut input)? != 1
+        {
+            return Err("character selection refused".into());
+        }
+        let length = word(&mut input)? as usize;
+        if input.len() != length {
+            return Err("invalid gateway handoff length".into());
+        }
+        let gateway: SocketAddr = login_string(&mut input, 128)?
+            .parse()
+            .map_err(|_| "invalid gateway address")?;
+        let ticket = login_string(&mut input, 128)?.to_owned();
+        let key = login_string(&mut input, 128)?;
+        if !matches!(ticket.len(), 16 | 24 | 32)
+            || !ticket.is_ascii()
+            || key != ticket
+            || take(&mut input, 8)? != guid.to_le_bytes()
+        {
+            return Err("invalid gateway credentials".into());
+        }
+        take(&mut input, 8)?;
+        for _ in 0..3 {
+            login_string(&mut input, 128)?;
+        }
+        if !input.is_empty() {
+            return Err("trailing gateway handoff data".into());
+        }
+        Ok(Handoff { gateway, guid, ticket })
+    }
+}
+
+/// The command line's login: everything from one profile file.
 fn broker_handoff(
     path: &Path,
     selected: Option<u64>,
@@ -861,149 +1106,25 @@ fn broker_handoff(
     raw.fill(0);
     let transport_key = read_bounded(&base.join(profile.login_key_file), 256)?;
     login::Rc4::new(&transport_key).map_err(|_| "invalid login transport key")?;
-    let mut challenge = b"AUTH2\x01".to_vec();
-    put_string(&mut challenge, &profile.handle);
-    let challenge = auth_exchange(profile.broker, &challenge)?;
-    if challenge[0] != 1 {
-        return Err("broker refused".into());
-    }
-    if challenge[1..33] != pin {
+    let challenge = auth_challenge(profile.broker, &profile.handle)?;
+    if challenge.server_id[..] != pin[..] {
         return Err("server identity mismatch".into());
     }
-    if u32::from_le_bytes(challenge[65..69].try_into().unwrap()) != 60 {
-        return Err("invalid broker lifetime".into());
-    }
-    let mut proof = b"AUTH2\x02".to_vec();
-    proof.extend_from_slice(&challenge[33..65]);
-    proof.extend(signing.verifying_key().to_bytes());
-    proof.extend(
-        signing
-            .sign(
-                &signing_message(
-                    pin.as_slice().try_into().unwrap(),
-                    challenge[33..65].try_into().unwrap(),
-                    &profile.handle,
-                )
-                .map_err(|_| "invalid signing transcript")?,
-            )
-            .to_bytes(),
-    );
-    let mut token = auth_exchange(profile.broker, &proof)?;
-    if token[0] != 1 {
-        return Err("broker refused".into());
-    }
-    if !token[1..33]
-        .iter()
-        .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(b))
-        || token[33..].iter().any(|b| *b != 0)
-    {
-        return Err("invalid broker token reply".into());
-    }
+    let token = auth_prove(profile.broker, &challenge, &profile.handle, &signing)?;
     println!("broker authenticated");
     // No native UDP socket exists until the proof and identity have passed.
-    let mut client = Bot::connect_protocol(
-        BotConfig {
-            gateway: profile.login,
-            name: "login".into(),
-            connection_id,
-            guid: 0,
-            ticket: String::new(),
-            version: String::new(),
-            expect_timeout_ms: 5000,
-            quiet: true,
-        },
-        Some(&transport_key),
-    )?;
-    let result = (|| {
-        let mut body = vec![1];
-        body.extend(32u32.to_le_bytes());
-        body.extend_from_slice(&token[1..33]);
-        body.extend(0u32.to_le_bytes()); // Fingerprint: empty, no authority.
-        token.fill(0);
-        let sent = client.send_message(&body, "native Session login");
-        body.fill(0);
-        sent?;
-        let accepted = client.wait_for(Duration::from_secs(5), |_| true)?;
-        if accepted.get(..6) != Some(&[2, 1, 1, 0, 0, 0]) {
-            return Err("native login refused".into());
-        }
-        let list = login_request(&mut client, &[11])?;
-        let mut input = list.as_slice();
-        if take(&mut input, 1)? != [12] || word(&mut input)? != 1 {
-            return Err("character list refused".into());
-        }
-        if take(&mut input, 1)?[0] > 1 {
-            return Err("invalid character list".into());
-        }
-        let count = word(&mut input)?;
-        if count > 32 {
-            return Err("character list exceeds bound".into());
-        }
-        let mut choice = None;
-        for _ in 0..count {
-            let guid = u64::from_le_bytes(take(&mut input, 8)?.try_into().unwrap());
-            let server = word(&mut input)?;
-            let status = word(&mut input)?;
-            let length = word(&mut input)? as usize;
-            take(&mut input, length)?;
-            if status == 1 && selected.is_none_or(|id| id == guid) && choice.is_none() {
-                choice = Some((guid, server));
-            }
-        }
-        if !input.is_empty() {
-            return Err("trailing character list data".into());
-        }
-        let (guid, server) = choice.ok_or("selected character unavailable")?;
-        let mut body = vec![7];
-        body.extend(guid.to_le_bytes());
-        body.extend(server.to_le_bytes());
-        let mut data = Vec::new();
-        put_string(&mut data, "en_US");
-        data.extend(8i32.to_le_bytes());
-        data.extend([0, 0]);
-        data.extend([0; 8]);
-        body.extend((data.len() as u32).to_le_bytes());
-        body.extend(data);
-        let reply = login_request(&mut client, &body)?;
-        let mut input = reply.as_slice();
-        if take(&mut input, 1)? != [8]
-            || take(&mut input, 8)? != guid.to_le_bytes()
-            || word(&mut input)? != server
-            || word(&mut input)? != 1
-        {
-            return Err("character selection refused".into());
-        }
-        let length = word(&mut input)? as usize;
-        if input.len() != length {
-            return Err("invalid gateway handoff length".into());
-        }
-        let address: SocketAddr = login_string(&mut input, 128)?
-            .parse()
-            .map_err(|_| "invalid gateway address")?;
-        if !osfr_tools::net_policy::allowed(address.ip(), allow_lan) {
-            return Err("gateway handoff requires loopback, or a private-network address with --allow-lan".into());
-        }
-        let ticket = login_string(&mut input, 128)?.to_owned();
-        let key = login_string(&mut input, 128)?;
-        if !matches!(ticket.len(), 16 | 24 | 32)
-            || !ticket.is_ascii()
-            || key != ticket
-            || take(&mut input, 8)? != guid.to_le_bytes()
-        {
-            return Err("invalid gateway credentials".into());
-        }
-        take(&mut input, 8)?;
-        for _ in 0..3 {
-            login_string(&mut input, 128)?;
-        }
-        if !input.is_empty() {
-            return Err("trailing gateway handoff data".into());
-        }
-        println!("native login selected character {guid}");
-        Ok((address, guid, ticket))
-    })();
-    client.disconnect();
-    result
+    let mut client = NativeLogin::open(profile.login, &transport_key, token, connection_id, false)?;
+    let choice = client
+        .characters()?
+        .into_iter()
+        .find(|row| row.status == 1 && selected.is_none_or(|id| id == row.guid))
+        .ok_or("selected character unavailable")?;
+    let handoff = client.select(choice.guid, choice.server)?;
+    if !osfr_tools::net_policy::allowed(handoff.gateway.ip(), allow_lan) {
+        return Err("gateway handoff requires loopback, or a private-network address with --allow-lan".into());
+    }
+    println!("native login selected character {}", handoff.guid);
+    Ok((handoff.gateway, handoff.guid, handoff.ticket))
 }
 
 const USAGE: &str = "usage: osfr-bot --gateway 127.0.0.1:PORT [--script FILE] [--cmd STEP]...
