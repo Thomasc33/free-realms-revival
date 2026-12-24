@@ -10,3 +10,6 @@ description = "The mobile client's solo server and network client, without any g
 ed25519-dalek = { version = "2.2", default-features = false, features = ["std", "fast"] }
 getrandom = "0.2.17"
 osfr-tools = { path = "../../prototype/osfr-tools", features = ["embedded"] }
+
+[target.'cfg(target_vendor = "apple")'.dev-dependencies]
+libc = "0.2"
