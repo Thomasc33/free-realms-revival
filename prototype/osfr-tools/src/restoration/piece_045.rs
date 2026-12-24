@@ -24,18 +24,12 @@
 //! the recovered shapes, not recovered server code. Nothing in this module grants an item, changes
 //! economy state, or proves native equip; the lead still owns native acceptance.
 //!
-//! INTEGRATION: when the lead registers `pub mod piece_045;`, replace the `#[path]` include below
-//! with `use crate::inventory::{Inventory, InventoryState};` and drop the re-export block. Until
-//! then the owned test target includes the module by path, exactly as `tests/inventory.rs` uses
-//! the crate module.
+//! INTEGRATION: the library does not register this module; `tests/piece_045.rs` includes it by path.
+//! It works on the library's own inventory, so the test needs none of what `inventory.rs` uses.
 
 use std::io;
 
-#[path = "../inventory.rs"]
-pub mod inventory;
-
-#[allow(unused_imports)]
-pub use inventory::{Inventory, InventoryState};
+use osfr_tools::inventory::Inventory;
 
 /// Recovered appearance slots: `Slot` -> `CategoryId` pairs from the pinned starter catalogue,
 /// with the number of recovered rows in that pair. Slots 7+ (tools, weapons, shards, jewelry) are

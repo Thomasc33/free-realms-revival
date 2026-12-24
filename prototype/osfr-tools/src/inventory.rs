@@ -17,8 +17,7 @@ use std::{
     time::SystemTime,
 };
 
-// `osfr_tools::`, not `crate::`: `restoration/piece_045.rs` includes this file by path.
-use osfr_tools::le;
+use crate::le;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -2103,8 +2102,7 @@ impl Inventory {
 }
 
 /// A system chat line (family 15/3, the form `chat::system` sends) carrying a
-/// fixed, escape-free reason. Built here because `restoration/piece_045.rs`
-/// includes this file without the crate's `chat` module; a test pins equality.
+/// fixed, escape-free reason. A test pins that it equals `chat`'s own.
 fn refused(reason: &str) -> InventoryOutcome {
     let mut line = header(15, 3);
     line.extend((reason.len() as u32).to_le_bytes());

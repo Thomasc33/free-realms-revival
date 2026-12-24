@@ -17,22 +17,14 @@
 //! RECONSTRUCTED policy over those facts. Nothing here runs the native client, grants an item or
 //! proves native equip; the private gate below replays a real saved snapshot off-line.
 //!
-//! This file is a `#[path]` include so it exercises the real module before the lead registers
-//! `pub mod piece_045;` and the matching declarations in `src/lib.rs`.
-
-// T530: the included `inventory.rs` shares the attachment row type of `crate::startup_world`, so
-// this test crate compiles that module too (it depends only on serde).
-#[path = "../src/startup_world.rs"]
-#[allow(dead_code)]
-mod startup_world;
+//! The library does not register `piece_045`, so it is a `#[path]` include here. The inventory it
+//! works on is the library's own.
 
 #[path = "../src/restoration/piece_045.rs"]
 #[allow(dead_code)]
 mod piece_045;
 
-use osfr_inventory::{EquippedItem, Inventory, InventoryItem, InventoryState};
-// The path-included inventory decodes equipment into the library's weapon facts.
-use osfr_tools::encounter;
+use osfr_tools::inventory::{EquippedItem, Inventory, InventoryItem, InventoryState};
 use piece_045::{
     Appearance, COSMETIC_SLOTS, CosmeticError, assert_profiles_identical, capture_profiles,
     cosmetic_slot, inspect, parse_equip_reply, parse_profile_attachments, replay_equip,
@@ -47,11 +39,6 @@ use std::{
 };
 
 static SEQUENCE: AtomicU64 = AtomicU64::new(0);
-
-/// Re-export shim so the vectors below can name the included module's `Inventory` type.
-mod osfr_inventory {
-    pub use super::piece_045::inventory::{EquippedItem, Inventory, InventoryItem, InventoryState};
-}
 
 fn digest(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))

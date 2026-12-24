@@ -366,7 +366,8 @@ fn the_frozen_brain_kits_and_director_stubs_decide_nothing() {
         Err(286)
     );
 
-    let fight = director::Fight { id: 96, ..Default::default() };
+    let mut fight = director::Fight::default();
+    fight.id = 96;
     let mut run = director::begin(&fight, &director::Party::default());
     assert_eq!(run.fight, 96);
     director::on_fact(&mut run, &director::Signal::Named("go".into()), &mut acts);
