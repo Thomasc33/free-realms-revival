@@ -146,6 +146,10 @@ fn release_end_screen(
 fn seeded(fixture: &Fixture, active: i32, unlocked: &[i32]) -> Gameplay {
     let mut state = fixture.game(None).state();
     seed_active_profile(&mut state, active, unlocked);
+    if active == CHEF {
+        // Merigold offers it before the Chef line.
+        seed_quest(&mut state, INTRODUCE_YOURSELF, QuestStatus::Completed, &[1]);
+    }
     fixture.game(Some(state))
 }
 
@@ -330,6 +334,8 @@ fn chef_trainer_unlock_opens_the_job_gate_and_pays() {
     );
     switch_job(&mut game, &simone, CHEF, now + 1);
 
+    // Merigold offers a Chef both her quests, one after the other.
+    introduce_yourself(&mut game, &character_at(RAINA), &mut now);
     ranger_requisition(&mut game, &mut now);
     assert_eq!(profile_xp(&game, CHEF), 100); // L926: wiki stars
     assert_eq!(active_job(&game), CHEF, "the turn-in must not switch jobs");
