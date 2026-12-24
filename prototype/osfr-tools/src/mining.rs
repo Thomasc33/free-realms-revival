@@ -2505,7 +2505,9 @@ fn shuffle_tiles(
         .iter()
         .map(|&position| run.order[board_index(spec, position)])
         .collect();
-    let destinations = shuffle_placements(&drawn_values, &placements);
+    // The walk compares `getValue()`, which leaves the lock out.
+    let matching: Vec<u16> = drawn_values.iter().copied().map(unlocked_value).collect();
+    let destinations = shuffle_placements(&matching, &placements);
     for index in 0..n {
         // The mover of index `i` is the tile drawn at `(i + n - 1) % n`, which
         // the recovered list parks for slot `i`.

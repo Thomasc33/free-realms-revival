@@ -607,6 +607,38 @@ fn runtime_shuffle_folds_equal_neighbours_the_as2_way() {
 }
 
 #[test]
+fn runtime_shuffle_compares_locked_tiles_without_their_lock() {
+    // `[401, locked 401, 402]` folds like `[401, 401, 402]`: the walk asks `getValue`,
+    // and only `getNetworkValue` carries the lock. The lock moves with its tile.
+    const LOCKED: u16 = SELECTABLE + 100;
+    let (_fixture, mut engine, _) = wide_action_engine(
+        TILE_POWERUP_SHUFFLE,
+        &[
+            (3, 10, TILE_POWERUP_SHUFFLE),
+            (4, 10, SELECTABLE),
+            (5, 10, LOCKED),
+            (6, 10, SELECTABLE_TWO),
+            (8, 10, SELECTABLE),
+            (9, 10, SELECTABLE),
+            (10, 10, SELECTABLE),
+        ],
+        "3,10,4,10,5,10,6,10,",
+        4,
+    );
+    engine.seed_random_queue(&vec![0_u16; 70]).unwrap();
+    engine.seed_tile_queue(&vec![TILE_EMPTY; 70]).unwrap();
+    engine
+        .handle(&client_payload(
+            FIRST_INSTANCE,
+            "OnActionMsg\t953\t3,10,4,10,5,10,6,10,",
+        ))
+        .unwrap();
+    assert_eq!(board_at(&engine, 4, 10), SELECTABLE_TWO);
+    assert_eq!(board_at(&engine, 5, 10), LOCKED);
+    assert_eq!(board_at(&engine, 6, 10), SELECTABLE);
+}
+
+#[test]
 fn shuffle_placement_walk_matches_the_as2_targets() {
     // Direct port check for `StartShuffle` 1213-1245. `shuffle_placements`
     // returns the destination for the mover of each index; the mover itself is
