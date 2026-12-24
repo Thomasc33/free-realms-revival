@@ -887,7 +887,15 @@
   {"npc_id": 9000000235, "name": "Zachery", "town": "stillwater", "string_ids": [6302634, 6302635]},
   {"npc_id": 9600000008, "name": "Tad Timbertale", "town": "stillwater", "string_ids": [6302636, 6302637]},
   {"spawn_guid": 100000001460, "name": "Passwind", "town": "stillwater", "string_ids": [6302638]},
-  {"spawn_guid": 100000002971, "name": "Jillian", "town": "stillwater", "string_ids": [6302639]}
+  {"spawn_guid": 100000002971, "name": "Jillian", "town": "stillwater", "string_ids": [6302639]},
+  {"npc_id": 9000000156, "name": "Mr. Miles", "town": "zoo", "string_ids": [6302700, 6302701]},
+  {"npc_id": 9500002005, "name": "Vicki", "town": "zoo", "string_ids": [6302702]},
+  {"npc_id": 9500000260, "name": "Nugglewug", "town": "zoo", "string_ids": [6302703, 6302704]},
+  {"npc_id": 9500000261, "name": "Old Gregory", "town": "zoo", "string_ids": [6302705, 6302706]},
+  {"npc_id": 9500000262, "name": "Shana Hailglow", "town": "zoo", "string_ids": [6302707, 6302708]},
+  {"npc_id": 9500000263, "name": "Tom Shalsey", "town": "zoo", "string_ids": [6302709, 6302710]},
+  {"npc_id": 9500000264, "name": "Zanna Sugarzing", "town": "zoo", "string_ids": [6302711, 6302712]},
+  {"spawn_guid": 100000001317, "name": "Pipagug", "town": "zoo", "string_ids": [6302713]}
  ],
  "texts": {
   "6300000": "I hide the eggs, I count the eggs, and I still find one in my shoe every spring.",
@@ -2166,6 +2174,20 @@
   "6302636": "Bears knock over my woodpile every night. I think it's the same bear. I think he's bored.",
   "6302637": "Every log's got a story in it. Mostly it's \"I was a tree.\"",
   "6302638": "Grrrumble! *something smells of wet fur and beans*",
-  "6302639": "I'd wade in, but the water's cold, my boots are new, and I'm very sensible."
+  "6302639": "I'd wade in, but the water's cold, my boots are new, and I'm very sensible.",
+  "6302700": "The bears are on this side of the fence, and the guests are on that side. That's the whole job.",
+  "6302701": "Never run from a bear with a sandwich. Never walk up to one with a sandwich, either.",
+  "6302702": "Frogs? In my bag? That's my stomach. It ribbits when I'm hungry.",
+  "6302703": "One, two, seven, four... Hold still, children! Nugglewug must start again.",
+  "6302704": "Field trip is easy. Bring twelve, take home twelve. Any twelve!",
+  "6302705": "You're standing in my quiet.",
+  "6302706": "The well says hello. I don't. That's how we split the work.",
+  "6302707": "The animals I can manage. It's the robgoblins with the boomers I lose sleep over.",
+  "6302708": "Listen! That's an elephant. That's a lion. That... that's my stomach.",
+  "6302709": "What's striped and grumpy and sleeps till noon? No, not the tiger. My roommate.",
+  "6302710": "I tell the animals a riddle every morning. The hyenas are a wonderful audience.",
+  "6302711": "Sugar clouds, fizzy drops, licorice longer than you are!",
+  "6302712": "Candy's for guests, not for goats. The goats disagree.",
+  "6302713": "Pipagug wants to pet all the animals. ALL of them. Sign says no. Sign is mean."
  }
 }
