@@ -84,7 +84,10 @@ impl Launcher {
         let mut on = self.counting.on();
         let switch = ui.checkbox(&mut on, SWITCH);
         theme::focus_outline(ui, &switch);
-        ui.small(format!("{WHAT} {WHO}"));
+        let why = ui.small(format!("{WHAT} {WHO}"));
+        if switch.gained_focus() {
+            ui.scroll_to_rect(switch.rect.union(why.rect), None); // below the fold for a keyboard player
+        }
         if switch.changed() {
             self.counting.told = true;
             self.counting.on.store(on, Ordering::Relaxed);
