@@ -166,3 +166,12 @@ pub(crate) fn uname() -> Option<(String, String)> {
         Some((system, text(names.nodename.as_ptr())))
     }
 }
+
+/// What this computer is called, for the player's other devices.
+pub fn computer_name() -> String {
+    #[cfg(unix)]
+    let name = uname().map(|(_, name)| name).unwrap_or_default();
+    #[cfg(not(unix))]
+    let name = std::env::var("COMPUTERNAME").unwrap_or_default();
+    name.split('.').next().unwrap_or_default().to_owned()
+}

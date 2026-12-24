@@ -8,6 +8,7 @@ mod controller;
 mod diagnostics;
 mod download;
 mod modding;
+mod own_world;
 mod problem;
 mod redesign;
 mod runner;
@@ -26,7 +27,7 @@ use osfr_launcher::{
     assets::Responder,
     auth::{self, AuthError},
     full_assets,
-    local::{LOCAL_HANDLE, LocalRealm, LocalSettings},
+    local::{LocalRealm, LocalSettings},
     patch::{self, PatchReport, PatchSource, Progress},
     platform,
     release::{self, ReleaseSource},
@@ -303,55 +304,6 @@ fn client_text(client: &Path, content: &Path) {
         Ok(added) => log::info!("added {added} text rows to the client locale"),
         Err(error) => log::warn!("client text: {error}"),
     }
-}
-
-/// Make and enroll this PC's local profile once. A marker file records the enrollment, so a failed one is
-/// retried. This is also what makes `server/state`, and so the world.
-fn own_login(local: &LocalSettings) -> Result<(), String> {
-    let realm_dir = auth::ensure_profile_directory(LOCAL_PROFILE)
-        .map_err(auth_error_message)?
-        .join("realm");
-    // Enroll before the servers start: in account-store mode osfr-login refuses a missing store
-    // and never creates one from network input. The profile keeps only the fixed local broker.
-    let broker = format!("127.0.0.1:{}", osfr_launcher::local::BROKER_PORT);
-    // v0.3.2: the markers live with the profile, the store with this server install. A new install
-    // folder (or a removed server/state) has no store yet, so enroll and make admin again.
-    let fresh_store = !local.account_store().is_file();
-    let enrolled = realm_dir.join("enrolled");
-    if fresh_store || !enrolled.is_file() {
-        let public_key = match auth::load_profile(LOCAL_PROFILE) {
-            Ok(_) => auth::print_public_key(LOCAL_PROFILE).map_err(auth_error_message)?,
-            Err(_) => {
-                let identity = osfr_launcher::local::server_identity(&realm_dir.join("server.id"))
-                    .map_err(|e| e.to_string())?;
-                let hex: String = identity.iter().map(|b| format!("{b:02x}")).collect();
-                create_join_profile_with(
-                    &broker,
-                    &broker,
-                    &hex,
-                    LOCAL_HANDLE,
-                    LOCAL_PROFILE,
-                    auth::new_key,
-                    auth::save_profile,
-                )?
-                .public_key
-            }
-        };
-        let id = osfr_launcher::local::enroll(local, &public_key).map_err(|e| e.to_string())?;
-        std::fs::write(&enrolled, id.to_string()).map_err(|e| e.to_string())?;
-    }
-    // L070: this PC's own account is the realm's admin, once. ponytail: a marker from before
-    // L070 holds no id; the launcher's enrollment made the store, so its account is id 1.
-    let admin = realm_dir.join("admin");
-    if fresh_store || !admin.is_file() {
-        let id = std::fs::read_to_string(&enrolled)
-            .ok()
-            .and_then(|id| id.trim().parse().ok())
-            .unwrap_or(1);
-        osfr_launcher::local::make_admin(local, id).map_err(|e| e.to_string())?;
-        std::fs::write(&admin, b"").map_err(|e| e.to_string())?;
-    }
-    Ok(())
 }
 
 /// T771: start the local servers, then prepare and launch the client against the local login port.
@@ -1141,7 +1093,7 @@ impl Launcher {
                 // No other launcher may put characters here while this one makes the world. Only
                 // systems with the packages' app have something to copy.
                 let making = platform::USES_WINE.then(|| osfr_launcher::bring::starting(&root, new_world.load(Ordering::Relaxed)));
-                let made = making.transpose().and_then(|_making| own_login(&local));
+                let made = making.transpose().and_then(|_making| own_world::Own::of(&root)?.prepare());
                 if root.join("server/state").exists() {
                     new_world.store(false, Ordering::Relaxed); // made, or the player hears of the other one now
                 }

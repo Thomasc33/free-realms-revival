@@ -1,0 +1,197 @@
+//! The player's own world before anything uses it: this computer's login for it, a move that was cut off,
+//! the account. The order matters. `savesync` comes first, or the server's tools make a new, empty world
+//! where one is still on its way in.
+use super::{LOCAL_PROFILE, auth_error_message, create_join_profile_with};
+use osfr_launcher::{
+    auth,
+    local::{self, LOCAL_HANDLE, LocalSettings},
+    platform,
+};
+use savesync::{Device, Error, Version, World};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+pub(crate) struct Own {
+    pub local: LocalSettings,
+    /// The folder that holds `state/`.
+    server: PathBuf,
+    /// The installed server; `None` if it does not say.
+    pub version: Option<Version>,
+    /// The markers: `enrolled` holds the account's number, `admin` says that it was made admin once.
+    realm: PathBuf,
+    key: [u8; 32],
+    /// The key was made just now, so no world that is here knows it.
+    new_key: bool,
+}
+
+impl Own {
+    /// With this computer's login key, which is made if there is none. The world is not touched.
+    pub fn of(root: &Path) -> Result<Self, String> {
+        let realm = auth::ensure_profile_directory(LOCAL_PROFILE).map_err(auth_error_message)?.join("realm");
+        let known = auth::load_profile(LOCAL_PROFILE).is_ok();
+        let key = if known {
+            auth::print_public_key(LOCAL_PROFILE).map_err(auth_error_message)?
+        } else {
+            // The profile keeps only the fixed local broker.
+            let broker = format!("127.0.0.1:{}", local::BROKER_PORT);
+            let identity = local::server_identity(&realm.join("server.id")).map_err(|e| e.to_string())?;
+            let hex: String = identity.iter().map(|b| format!("{b:02x}")).collect();
+            let (new, save) = (auth::new_key, auth::save_profile);
+            create_join_profile_with(&broker, &broker, &hex, LOCAL_HANDLE, LOCAL_PROFILE, new, save)?.public_key
+        };
+        Ok(Self {
+            local: LocalSettings::packaged(root),
+            server: root.join("server"),
+            version: local::server_release(root).parse().ok(),
+            realm,
+            key: super::parse_server_identity(&key).ok_or("This computer's login key cannot be read.")?,
+            new_key: !known,
+        })
+    }
+
+    /// Finishes a move that was cut off. `Error::Running` while a game has the world.
+    pub fn open(&self) -> savesync::Result<World> {
+        let device = Device {
+            name: platform::computer_name(),
+            server: self.version.unwrap_or(Version(0, 0, 0)),
+            login_key: self.key,
+        };
+        let tool = self.local.clone();
+        let check = move |state: &Path| {
+            local::check_accounts(&tool, state).map_err(|error| {
+                log::warn!("the server refused a world that was to come in: {error}");
+                "the game server cannot read its players".to_owned()
+            })
+        };
+        let world = World::open(&self.server, device, Some(Box::new(check)))?;
+        // A damaged account file must not stop the start: the server may still repair it.
+        if let Err(error) = self.mark(&world, false) {
+            log::warn!("the account of the own world: {error}");
+        }
+        Ok(world)
+    }
+
+    /// Note whose account is in the world. Without this the next start enrolls the player again, which
+    /// `osfr-account` refuses. `replaced`: another world has just come in, with its own roles.
+    pub fn mark(&self, world: &World, replaced: bool) -> savesync::Result<()> {
+        if self.new_key && !replaced {
+            return Ok(()); // the login was lost, and enrolling says so
+        }
+        let Some(id) = world.account()? else { return Ok(()) };
+        let enrolled = self.realm.join("enrolled");
+        let before = fs::read_to_string(&enrolled).ok();
+        fs::create_dir_all(&self.realm)?;
+        if before.as_deref().map(str::trim) != Some(id.to_string().as_str()) {
+            fs::write(&enrolled, id.to_string())?;
+        }
+        // Enrolled here, but not admin yet: `enroll` still has that to do.
+        if replaced || before.is_none() {
+            fs::write(self.realm.join("admin"), b"")?;
+        }
+        Ok(())
+    }
+
+    /// All of it, before the servers start.
+    pub fn prepare(&self) -> Result<(), String> {
+        match self.open() {
+            // No world is ever moved into a hosted server.
+            Ok(_) | Err(Error::HostedServer) => self.enroll(),
+            Err(Error::Running) => Err(local::PLAYED_ELSEWHERE.into()),
+            Err(error) => Err(error.to_string()),
+        }
+    }
+
+    /// Enroll this computer's key once. A marker file records it, so a failed one is retried. This is also
+    /// what makes `server/state`, and so a new world: in account-store mode osfr-login refuses a missing
+    /// store and never creates one from network input.
+    fn enroll(&self) -> Result<(), String> {
+        // v0.3.2: the markers live with the profile, the store with this server install. A new install
+        // folder (or a removed server/state) has no store yet, so enroll and make admin again.
+        let fresh_store = !self.local.account_store().is_file();
+        let enrolled = self.realm.join("enrolled");
+        if fresh_store || !enrolled.is_file() {
+            let key: String = self.key.iter().map(|b| format!("{b:02x}")).collect();
+            let id = local::enroll(&self.local, &key).map_err(|e| e.to_string())?;
+            fs::write(&enrolled, id.to_string()).map_err(|e| e.to_string())?;
+        }
+        // L070: this PC's own account is the realm's admin, once. ponytail: a marker from before
+        // L070 holds no id; the launcher's enrollment made the store, so its account is id 1.
+        let admin = self.realm.join("admin");
+        if fresh_store || !admin.is_file() {
+            let id = fs::read_to_string(&enrolled).ok().and_then(|id| id.trim().parse().ok()).unwrap_or(1);
+            local::make_admin(&self.local, id).map_err(|e| e.to_string())?;
+            fs::write(&admin, b"").map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use savesync::Replace;
+    use serde_json::json;
+
+    /// A launcher's folder whose `osfr-account` writes down what it was asked and makes the store.
+    fn launcher(name: &str) -> (PathBuf, Own) {
+        let root = std::env::temp_dir().join(format!("osfr-own-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let (server, realm) = (root.join("server"), root.join("realm"));
+        fs::create_dir_all(server.join("bin")).unwrap();
+        fs::create_dir_all(&realm).unwrap();
+        let tool = server.join("bin/osfr-account");
+        let script = format!(
+            "#!/bin/sh\necho \"$1\" >> '{0}/asked'\n[ \"$1\" = create ] && echo '{{}}' > \"$3\" && echo created account 1\nexit 0\n",
+            root.display()
+        );
+        fs::write(&tool, script).unwrap();
+        platform::make_runnable(&tool).unwrap();
+        let version = Some(Version(9, 0, 0));
+        let own = Own { local: LocalSettings::packaged(&root), server, version, realm, key: [2; 32], new_key: false };
+        (root, own)
+    }
+
+    fn asked(root: &Path) -> String {
+        fs::read_to_string(root.join("asked")).unwrap_or_default().split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn a_first_start_makes_the_account_and_finishes_what_was_left_of_it() {
+        let (root, own) = launcher("first");
+        own.prepare().unwrap();
+        assert_eq!(asked(&root), "create set-role");
+        // The account was made, but not its role: the next start does that, and only that.
+        fs::remove_file(own.realm.join("admin")).unwrap();
+        own.prepare().unwrap();
+        own.prepare().unwrap();
+        assert_eq!(asked(&root), "create set-role set-role");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// The launcher ended while the first world of a computer came in. PLAY must go on with that world, not
+    /// make an empty one, and must leave the player's account and role in it as they are.
+    #[test]
+    fn play_finishes_a_cut_off_move_before_it_looks_for_an_account() {
+        let (there, theirs) = launcher("phone");
+        let hash: [u8; 32] = sha2::Digest::finalize(sha2::Digest::chain_update(<sha2::Sha256 as sha2::Digest>::new(), LOCAL_HANDLE)).into();
+        let store = json!({"schema_version": 1, "store": {
+            "accounts": {"7": {"login_name_hash": hash, "character_guids": [1]}},
+            "characters": {"1": {"identity": {"first_name": "Ari", "last_name": "Vale"}}}, "roles": {}, "public_keys": {"7": []}, "sanctions": {},
+        }});
+        fs::create_dir_all(theirs.server.join("state")).unwrap();
+        fs::write(theirs.local.account_store(), store.to_string()).unwrap();
+        let world = theirs.open().unwrap().snapshot().unwrap().unwrap();
+
+        let (here, own) = launcher("cut-off");
+        own.open().unwrap().import(&world, Replace::IfNewer).unwrap();
+        fs::rename(own.server.join("state"), own.server.join("state.ready")).unwrap();
+        fs::remove_file(here.join("asked")).unwrap(); // the check of the world that came in
+        own.prepare().unwrap();
+        assert_eq!(asked(&here), "");
+        assert_eq!(fs::read_to_string(own.realm.join("enrolled")).unwrap(), "7");
+        assert!(own.realm.join("admin").is_file() && own.server.join("state/savesync.json").is_file());
+        [there, here].into_iter().for_each(|root| fs::remove_dir_all(root).unwrap());
+    }
+}

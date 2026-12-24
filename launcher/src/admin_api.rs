@@ -1,7 +1,8 @@
 //! Native access to the gateway we started. Blocking calls; run on the panel worker.
 //! Only HTTP/1.1 JSON with a length and connection close, as sent by admin_http.rs.
 
-use super::{LOCAL_HANDLE, LOCAL_PROFILE, auth, parse_server_identity};
+use super::{LOCAL_PROFILE, auth, parse_server_identity};
+use osfr_launcher::local::LOCAL_HANDLE;
 use serde_json::{Value, json};
 use std::{
     io::{Read, Write},
