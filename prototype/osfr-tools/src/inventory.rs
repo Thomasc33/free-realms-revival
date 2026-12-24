@@ -476,11 +476,6 @@ impl Content {
     }
 }
 
-/// An item that a mod brought (docs/Modding.md). Without the mod it waits in the save.
-fn of_a_mod(definition_id: i32) -> bool {
-    crate::mods::basics::NEW_IDS.contains(&definition_id)
-}
-
 fn empty_state() -> InventoryState {
     InventoryState {
         coins: 0,
@@ -1454,22 +1449,8 @@ impl Inventory {
             {
                 return Err(invalid("invalid saved equipment layout"));
             }
-            if equipment.item_id != 0 {
-                let item = self
-                    .state
-                    .items
-                    .iter()
-                    .find(|item| item.id == equipment.item_id)
-                    .ok_or_else(|| invalid("unowned saved equipment"))?;
-                let Some(definition) = self.content.definitions.get(&item.definition_id) else {
-                    // (R) Keep the saved link; startup packet views clear it.
-                    continue;
-                };
-                // A newer version of its mod may have changed where it goes. It waits in the save too.
-                if !profile.fits(definition, equipment.slot) && !of_a_mod(item.definition_id) {
-                    return Err(invalid("saved equipment does not match profile or slot"));
-                }
-            }
+            // (R) The worn item may be unknown here, or another version may have changed where it goes.
+            // The saved link stays; `client_visible_state` does not show it.
         }
         Ok(())
     }
@@ -1485,18 +1466,16 @@ impl Inventory {
         for equipment in &mut visible.equipment {
             let worn = owned.get(&equipment.item_id).copied();
             let defined = worn.and_then(|item| self.content.definitions.get(&item.definition_id));
-            let mods = worn.is_some_and(|item| {
-                of_a_mod(item.definition_id) || defined.is_none() && !self.of_the_start(item)
-            });
             let shown = defined.is_some_and(|definition| {
                 let profile = self.content.profiles.get(&equipment.profile_id);
-                !mods || profile.is_some_and(|profile| profile.fits(definition, equipment.slot))
+                profile.is_some_and(|profile| profile.fits(definition, equipment.slot))
             });
+            let waits = worn.is_some_and(|item| defined.is_some() || !self.of_the_start(item));
             if equipment.item_id != 0 && !shown {
                 let (profile, slot) = (equipment.profile_id, equipment.slot);
                 let instead = match slot {
-                    WEAPON_SLOT if mods => self.instead(&self.state, profile, slot),
-                    _ if mods && REQUIRED_PROFILE_SLOTS.contains(&slot) => (self.instead(&self.state, profile, slot))
+                    WEAPON_SLOT if waits => self.instead(&self.state, profile, slot),
+                    _ if waits && REQUIRED_PROFILE_SLOTS.contains(&slot) => (self.instead(&self.state, profile, slot))
                         .or_else(|| self.lent(profile, slot, &mut visible.items)),
                     _ => None,
                 };
@@ -1514,10 +1493,10 @@ impl Inventory {
         self.content.default_state.items.iter().any(same)
     }
 
-    /// Clothes of a mod that is off or of a newer release, or whose newer version made them for another place, are not
-    /// shown, and the client shows no world to a player without a shirt or trousers. So this owned
-    /// piece is shown there, the plainest one; so is a weapon in the hand. The save keeps what was worn, and the mod brings it
-    /// back.
+    /// Clothes that are unknown here, or that this version made for another place, are not shown, and
+    /// the client shows no world to a player without a shirt or trousers. So this owned piece is shown
+    /// there, the plainest one; so is a weapon in the hand. The save keeps what was worn, and the mod or
+    /// the release that knows it brings it back.
     fn instead(&self, state: &InventoryState, profile_id: i32, slot: i32) -> Option<i32> {
         let profile = self.content.profiles.get(&profile_id)?;
         let fitting = state.items.iter().filter(|item| item.spendable() > 0).filter_map(|item| {

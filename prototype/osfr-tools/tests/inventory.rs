@@ -654,14 +654,17 @@ fn identical_catalog_duplicates_are_allowed_but_conflicts_reject() {
 }
 
 #[test]
-fn saved_equipment_cannot_bypass_class_or_slot_requirements() {
+fn worn_things_that_another_version_made_for_another_job_or_slot_wait_in_the_save() {
     for (field, value) in [("class_id", 2), ("slot", 4)] {
         let mut f = Fixture::new();
         let mut state = f.inventory().state().clone();
         state.equipment[0].item_id = 8;
         f.content["definitions"][1][field] = json!(value);
         f.write();
-        assert!(Inventory::load(&f.path, Some(state)).is_err());
+        let inventory = Inventory::load(&f.path, Some(state.clone())).unwrap();
+        assert_eq!(inventory.state(), &state, "{field}");
+        assert_eq!(signed(&inventory.profile_equipment(1), 8), 7, "{field}: the other shirt is shown");
+        assert!(inventory.clone().handle(&command(42, 3, &[8, 1, 3])).is_err(), "{field}: nobody can put it on");
     }
 }
 

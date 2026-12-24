@@ -1,8 +1,9 @@
 //! The weapon of a job whose own weapon waits in the save: one of a mod that is off, or of a newer
-//! release that another device of the player has. The save keeps it in the hand, so it is back where
-//! it is known, unless the player has taken another since. Meanwhile the plainest owned one is used.
+//! release that another device of the player has, or one that this version made for another job. The
+//! save keeps it in the hand, so it is back where it is known, unless the player has taken another
+//! since. Meanwhile the plainest owned one is used.
 
-use super::{Inventory, InventoryOutcome, InventoryState, WEAPON_SLOT, invalid, of_a_mod, worn_packets};
+use super::{Inventory, InventoryOutcome, InventoryState, WEAPON_SLOT, invalid, worn_packets};
 use std::io;
 
 impl Inventory {
@@ -29,7 +30,7 @@ impl Inventory {
         match self.content.definitions.get(&item.definition_id) {
             Some(definition) => {
                 let job = self.content.profiles.get(&profile);
-                of_a_mod(item.definition_id) && !job.is_some_and(|job| job.fits(definition, WEAPON_SLOT))
+                !job.is_some_and(|job| job.fits(definition, WEAPON_SLOT))
             }
             None => !self.of_the_start(item),
         }
