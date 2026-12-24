@@ -111,6 +111,7 @@ sudo bash install.sh --name "My Realm" --game-files game-files.frgame
 | find out what is wrong | `freerealms-server doctor` |
 | become the admin, after you joined once | `freerealms-server admin add YOUR-NAME` |
 | update to the newest version | `sudo free-realms-install` |
+| read what players reported about others | `freerealms-server reports` |
 | make a backup now | `sudo free-realms-backup` |
 | stop, start | `sudo systemctl stop free-realms-server`, or `start` |
 | see what it says | `journalctl -u free-realms-server -f` |

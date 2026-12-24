@@ -214,6 +214,32 @@ doubled letters make no difference, nor do spaces between single letters. The fi
 Names and texts that are already saved stay as they are. The words that are always there are in
 `prototype/osfr-tools/data/name_filter.txt`.
 
+## Player reports
+
+A player can report another one: in the old game with a click on the name in the chat, or with `/report NAME`. The phone
+app has a page for it. The player is told whether the report was kept. The other one is not told, and nobody is punished
+by a report: you decide.
+
+```sh
+freerealms-server reports
+freerealms-server reports --all
+```
+
+It shows who reported whom, when and why, and the last lines that person wrote to the reporter in the hour before, as they were
+written, without stars. The lines come from the server, not from the reporter, so nobody can make them up. Then use
+`mute`, `kick` or `ban` (see above). An empty list of lines means only that nothing was written, or that the
+server was restarted since.
+
+- Look now and then: the server does not tell you about a new report.
+- Each account can send five reports an hour.
+- A report is deleted after 90 days while the server runs, or earlier when there are very many. To delete them all, delete the file
+  `reports/player-reports.jsonl` in your server folder.
+- **Keep them to yourself.** They hold private messages, perhaps of children. They are in no backup, no log and not in
+  the public list.
+- If somebody asks a child for pictures, an address or a meeting, keep a copy of the report and tell the police.
+
+A server that the launcher hosts takes no reports yet.
+
 ## Mods
 
 Mods change your world, and can give players new pictures and sounds. They go in the `mods` folder of your server
@@ -276,7 +302,7 @@ details are in the `logs` folder.
 | Mac | `~/Library/Application Support/FreeRealmsServer` |
 | Linux | `/var/lib/free-realms-server` if you made it there, else `~/.local/share/free-realms-server` |
 
-`server.conf` in that folder holds your settings, in plain text. **Never send anyone the `keys` or `state` folder.**
+`server.conf` in that folder holds your settings, in plain text. **Never send anyone the `keys`, `state` or `reports` folder.**
 
 ## Get on the public list
 
