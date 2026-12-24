@@ -271,12 +271,12 @@ What differs by system is in `src/platform.rs` and those files.
   compares the two). It makes the Windows folder in `prefix/` and first proves that 32-bit programs run in it. What
   the game says in Wine goes to `game.log` beside it. The client reaches local servers on 127.0.0.1.
 - **One Wine for one Windows folder:** `prefix/made-by-wine` names the Wine that made it, and no other one opens it. The
-  packages keep the same files by the same rules (`packaging/common/core.sh`), so both can use one folder in turn.
+  packages up to v0.5.1 kept the same files by the same rules, so the launcher can use their folder.
 - **What the game sees:** the client's folder, as drive `Y:` if no other drive holds it. A Windows folder that is new has no
   `Z:` drive for the whole disk and no links to the player's Desktop, Documents and so on. It is marked before Wine fills
   it (`prefix/closed-by-package`) and closed again at every start. An older folder without the mark, and a CrossOver
   bottle, stay as they are.
-- **Characters from the packages:** those apps keep the player's data inside the Windows folder, this launcher in the
+- **Characters from the packages up to v0.5.1:** those apps keep the player's data inside the Windows folder, this launcher in the
   folders above. While it has no characters of its own it offers to copy them, with the login keys and the game
   (`src/bring.rs`). The two are separate after that, and the window says so.
 - **Window size:** the game must fit between the Mac's menu bar and Dock, or macOS shrinks its window and the picture is
@@ -337,14 +337,11 @@ of its own and a macOS sandbox profile around everything.
 
 ### Known gaps
 
-- The release workflow builds no launchers for these systems, so there is nothing yet to update to. The Linux server
-  archives lack `osfr-account`, which the launcher needs, so `sign_release.py` writes no Linux server manifest until
-  `packaging/linux/build-server.sh` builds it.
-- An update replaces the launcher's own file. That fails where the player may not write (a `.deb`, an AppImage), and
-  inside a Mac `.app` it breaks the app's signature. Packages need to run a copy from the data folder, as the
-  Windows-in-Wine packages do.
+- The workflow jobs that build launchers for these systems (`native-launchers.yml`) have not run yet.
+- An update replaces the launcher's own file, so do not start one that lies inside a Mac `.app` or in a folder you may not write
+  to. The packages start a copy in the player's folder (`packaging/common/start.sh`).
 - A game or a player key inside the Windows folder of the older Wine packages is not found by itself. Choose the game folder in Settings.
-- The launcher does not add DirectX files to Wine; the packages do that with winetricks.
+- The launcher does not add DirectX files to Wine. The game brings its own `d3dx9_31.dll`.
 
 ## Building
 

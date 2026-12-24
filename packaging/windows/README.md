@@ -59,12 +59,8 @@ Take the same x64 files. **Not tested on an ARM PC.** Windows 11 on ARM
 [runs x64 and x86 programs](https://learn.microsoft.com/en-us/windows/arm/overview) in its own emulation, and the game is x86
 in any case. Windows 10 on ARM runs no x64 programs: the setup program refuses to install there.
 
-An ARM launcher builds (`packaging-checks.yml` keeps it as `launcher-windows-arm64`) but is not released, because the
-launcher cannot yet look after an ARM copy of itself:
-
-- its update always installs the x64 `osfr-launcher.exe`, so an ARM copy would turn into an x64 one at the first update;
-- the realm it installs has x64 server programs, which then run in emulation;
-- its exe has no icon: `launcher/build.rs` makes one only for x64.
+`osfr-launcher-windows-arm64.exe` is the launcher as an ARM program, for people who want to try it: put it in a folder of its own and open it. It
+updates itself and its servers to ARM ones. It has no installer, because nobody has tried it with the game yet.
 
 The game's sandbox asks Windows for protections (`MITIGATIONS` in `launcher/src/sandbox.rs`) that nobody has tried with an
 emulated x86 game. The checks run the sandbox tests on GitHub's ARM machines, but there the stand-in game is an ARM program.
