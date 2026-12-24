@@ -62,8 +62,7 @@ impl Client {
             if let Some(idle) = board.idle(&run) {
                 self.send(movie(&idle)).unwrap();
             }
-            self.send(movie(&board.action(&run, None, false))).unwrap();
-            run = self.run(HUNT);
+            run = self.make_move(&board, &run, &board.action(&run, None, false));
         }
         let earned = run.collected[bowl];
         assert!((1..10).contains(&earned));
@@ -158,8 +157,7 @@ impl Client {
                 if let Some(idle) = board.idle(&run) {
                     self.send(type8_payload(id, &idle)).unwrap();
                 }
-                self.send(type8_payload(id, &board.action(&run, None, false))).unwrap();
-                run = self.run(HUNT);
+                run = self.make_move(&board, &run, &board.action(&run, None, false));
                 let progress = counts(&self.game, q.id);
                 let cleared = u32::from(run.phase == Type8Phase::LevelComplete);
                 match q.id {
