@@ -928,7 +928,7 @@ impl FishingService {
             } if !distance.is_finite() || *distance < 0.0 || !finite_vec(*position) => {
                 return Err(Error::InvalidValue);
             }
-            ClientRequest::ReelIn { flag, .. } if *flag != 1 => {
+            ClientRequest::ReelIn { flag, .. } if *flag > 1 => {
                 return Err(Error::InvalidValue);
             }
             _ => {}
@@ -1000,8 +1000,14 @@ impl FishingService {
                 change.changed = true;
             }
             ClientRequest::ReelIn { flag, .. } => {
-                debug_assert_eq!(flag, 1);
                 let attempt = tracked.attempt.ok_or(Error::OutOfOrder)?;
+                // The phone app's fight on the line can be lost: flag 0 says that the line snapped.
+                // The original client always sends 1.
+                if flag == 0 {
+                    change.replies.extend(escape(tracked, actor));
+                    change.changed = true;
+                    return Ok(change);
+                }
                 // The client's tip: "tug on your line. It works best if the fish has a question
                 // mark over its head" (interest, sub 10 false/true). Its state 4 sends one sub 7
                 // per cast and then only waits for the result, so a tug the player was shown the

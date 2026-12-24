@@ -1201,6 +1201,21 @@ fn reeling_before_the_hook_pays_nothing() {
 }
 
 #[test]
+fn a_snapped_line_lets_the_fish_go_at_once_and_the_next_cast_works() {
+    let mut round = Round::started(true);
+    round.send(&cast_at(10.0), T0 + 10).unwrap();
+    round.service.tick(PLAYER, T0 + 10 + bite_ms()).unwrap();
+    round.service.tick(PLAYER, T0 + 10 + hook_ms()).unwrap();
+    let mut snapped = reel();
+    *snapped.last_mut().unwrap() = 0;
+    let lost = round.send(&snapped, T0 + 20 + hook_ms()).unwrap().unwrap();
+    assert!(!lost.paid);
+    assert_eq!(ids(&lost.replies), vec![(138, 10), (138, 14)], "the fish escapes");
+    assert_eq!(round.fish_held(), 0);
+    assert!(round.send(&cast_at(10.0), T0 + 30 + hook_ms()).is_ok());
+}
+
+#[test]
 fn letting_the_hooked_fish_wait_too_long_pays_nothing() {
     let mut round = Round::started(true);
     round.send(&cast_at(10.0), T0 + 10).unwrap();
