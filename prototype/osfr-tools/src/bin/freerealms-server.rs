@@ -18,6 +18,8 @@ mod config;
 mod doctor;
 #[path = "freerealms_server/files.rs"]
 mod files;
+#[path = "freerealms_server/game.rs"]
+mod game;
 #[path = "freerealms_server/mods.rs"]
 mod mods;
 #[path = "freerealms_server/run.rs"]
@@ -56,16 +58,23 @@ Any time:
   allow-key NAME KEY    let a new computer play an account
   backup [FOLDER]       copy players, settings and keys (stop the server first)
   restore FOLDER        bring a backup back
+  export-game [FILE]    on your home PC: the few game files a rented server needs, as one file
   doctor                find out why something does not work
-  registry-entry --owner GITHUB-NAME --region EU [--description TEXT] [--website URL]
-                        a file for the public server list
+  registry-entry --owner GITHUB-NAME --region EU --accept-terms [--description TEXT] [--website URL]
+                        a file for the public server list; its terms:
+                        docs/Server-operator-terms.md
 
 Flags for setup:
   --name NAME           what your server is called
   --private | --friends | --public    only this computer | home network or VPN | the internet
   --address IP          your address, for --friends and --public
   --invited-only | --anyone           who may make an account
-  --game DIR            your game folder, the one with FreeRealms.exe (it is only read)
+  --cheats on|off       may every player cheat on their own character (off: admins only)
+  --starting-coins N | --starting-station-cash N
+                        what a new character starts with, 0 to 1000000 (or: game)
+  --coin-rate N | --xp-rate N         percent of the usual game, 100 to 1000
+  --game DIR            your game folder, the one with FreeRealms.exe (it is only read),
+                        or the file that export-game made
   --content DIR         the server's world content, if it is not found by itself
   --import launcher     start with the players of your launcher's own world (or a folder)
   --programs DIR        where osfr-gateway and osfr-login are
@@ -95,8 +104,14 @@ const SETUP_FLAGS: &[Flag] = &[
     ("--login-port", true),
     ("--account-port", true),
     ("--yes", false),
+    ("--cheats", true),
+    ("--starting-coins", true),
+    ("--starting-station-cash", true),
+    ("--coin-rate", true),
+    ("--xp-rate", true),
 ];
-const REGISTRY_FLAGS: &[Flag] = &[("--owner", true), ("--region", true), ("--description", true), ("--website", true)];
+const REGISTRY_FLAGS: &[Flag] =
+    &[("--owner", true), ("--region", true), ("--description", true), ("--website", true), ("--accept-terms", false)];
 
 pub struct Arguments {
     pub words: Vec<String>,
@@ -204,6 +219,7 @@ fn command(arguments: &[String]) -> Result<u8, String> {
         "setup" => (SETUP_FLAGS, 0, 0),
         "run" | "status" | "stop" | "doctor" => (&[], 0, 0),
         "invite" | "backup" => (&[], 0, 1),
+        "export-game" => (&[("--game", true)], 0, 1),
         "restore" => (&[("--yes", false)], 1, 1),
         "players" => (&[("--all", false)], 0, 0),
         "say" => (&[], 1, usize::MAX),
@@ -244,6 +260,7 @@ fn command(arguments: &[String]) -> Result<u8, String> {
         "backup" => backup::backup(&world, &args),
         "restore" => backup::restore(&world, &args),
         "registry-entry" => admin::registry_entry(&world, &args),
+        "export-game" => game::export(&args),
         "doctor" => check(&world),
         "mods" => mods::command(&world, &args),
         op => admin::moderate(&world, op, &args),

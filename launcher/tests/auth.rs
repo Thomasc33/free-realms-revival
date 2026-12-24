@@ -31,6 +31,8 @@ fn isolated(case: &str) {
         .args(["--exact", case, "--nocapture"])
         .env("W100_CHILD", "1")
         .env("APPDATA", &root)
+        .env("HOME", &root)
+        .env("XDG_CONFIG_HOME", &root)
         .output()
         .unwrap();
     let success = result.status.success();
@@ -95,7 +97,8 @@ fn key_round_trip_location_permissions_and_cli() {
     let directory = auth::profile_directory("test-realm").unwrap();
     assert_eq!(
         directory,
-        PathBuf::from(std::env::var_os("APPDATA").unwrap())
+        osfr_launcher::platform::config_home()
+            .unwrap()
             .join("FreeRealmsExpanded/profiles/test-realm")
     );
     let key = directory.join("key.ed25519");
@@ -292,7 +295,7 @@ fn real_broker_enrol_generated_key_and_receive_token() {
     let initial = auth::new_key("bootstrap").unwrap();
     let store = root.join("accounts.json");
     let provision = |args: &[&str]| {
-        let output = Command::new(binaries.join("osfr-account.exe"))
+        let output = Command::new(binaries.join(osfr_launcher::platform::program("osfr-account")))
             .args(args)
             .arg("--store")
             .arg(&store)
@@ -306,7 +309,7 @@ fn real_broker_enrol_generated_key_and_receive_token() {
     };
     provision(&["create", "--handle", "acct_001", "--public-key", &initial]);
     provision(&["add-key", "--account-id", "1", "--public-key", &public]);
-    let child = Command::new(binaries.join("osfr-login.exe"))
+    let child = Command::new(binaries.join(osfr_launcher::platform::program("osfr-login")))
         .args([
             "--bind",
             "127.0.0.1:0",

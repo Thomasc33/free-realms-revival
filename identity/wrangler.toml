@@ -1,0 +1,47 @@
+# The shared ID service as a Cloudflare Worker with a D1 database. README.md has the steps. No secret is ever here:
+# PEPPER, SIGNING_KEY_A, SIGNING_KEY_B and the providers' secrets go in with `npx wrangler secret put NAME`.
+name = "shared-id"
+main = "worker.js"
+compatibility_date = "2026-06-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+# Anything but "yes" switches the service off.
+ISSUER_OPEN = "no"
+# Which secret signs: "A" or "B" (README.md, Changing the signing key).
+SIGNING_KEY_USE = "A"
+# (R) The highest age of digital consent in the EU; younger players are not offered a shared ID.
+MIN_AGE = "16"
+# A provider is offered once its public ID is here and its secret is stored.
+GOOGLE_CLIENT_ID = ""
+APPLE_CLIENT_ID = ""
+APPLE_TEAM_ID = ""
+APPLE_KEY_ID = ""
+DISCORD_CLIENT_ID = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "shared-id"
+# `npx wrangler d1 create shared-id` prints it.
+database_id = "00000000-0000-0000-0000-000000000000"
+
+# Requests a minute, counted by Cloudflare in each of its locations; nothing is stored by us.
+[[ratelimits]]
+name = "SENDER_LIMIT"
+namespace_id = "7301"
+simple = { limit = 30, period = 60 }
+
+[[ratelimits]]
+name = "ACCOUNT_LIMIT"
+namespace_id = "7302"
+simple = { limit = 20, period = 60 }
+
+# Once a day: throw away what has expired.
+[triggers]
+crons = ["17 4 * * *"]
+
+# Cloudflare's own request logs would hold players' internet addresses.
+[observability]
+enabled = false
+head_sampling_rate = 0

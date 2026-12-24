@@ -6,6 +6,7 @@ use super::files::{World, copy_tree, swap_in};
 use super::run::stamp;
 use super::system::{private_dir, write_private};
 use osfr_tools::account_store::AccountStore;
+use osfr_tools::server_rules;
 use std::fs;
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
@@ -84,6 +85,10 @@ pub fn restore(world: &World, args: &Arguments) -> Result<u8, String> {
     let fresh = world.data.join("state.new");
     let _ = fs::remove_dir_all(&fresh);
     copy_tree(&from.join("state"), &fresh)?;
+    // An older backup does not take the mark of a world that had cheats on away.
+    if server_rules::cheats_used(&world.state()) {
+        server_rules::remember_cheats(&fresh).map_err(|error| format!("Cannot keep the cheats mark: {error}"))?;
+    }
     let _ = fs::remove_file(fresh.join("identity.accounts.json.lock"));
     swap_in(&fresh, &world.state(), false)?;
     private_dir(&world.state())?;

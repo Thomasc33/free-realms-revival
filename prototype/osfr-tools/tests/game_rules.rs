@@ -108,6 +108,7 @@ fn configured_global_toggles_trials_and_quest_limits_are_applied() {
                 allowed: true,
             },
         ],
+        ..RulePolicy::default()
     };
     let member_rules = GameRuleSet::new(MembershipState::new(true, None), policy.clone());
     let nonmember_rules = GameRuleSet::new(MembershipState::new(false, None), policy);

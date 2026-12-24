@@ -80,6 +80,28 @@ class DirectoryTests(unittest.TestCase):
         self.assertEqual([r["name"] for r in rows], ["Housing Party"])
         self.assertNotIn("listing_key", rows[0])
 
+    def test_signed_rules_are_shown_and_anything_else_is_left_out(self):
+        rules = {"cheats": False, "cheats_used": True, "starting_coins": 500, "coin_rate": 100, "xp_rate": 200}
+        a = signed(self.key, self.broker.port, self.server_id, rules=rules)
+        good = self.key.sign(directory.rules_message(a, rules)).hex()
+
+        def shown(**changes):
+            directory.callers.clear()
+            self.assertEqual(self.announce({**a, **changes})[0], 200)
+            row, = directory.listing(int(time.time()))
+            return row.get("rules")
+
+        self.assertEqual(shown(rules_sig=good), rules)
+        self.assertIsNone(shown(), "an older launcher signs no rules")
+        self.assertIsNone(shown(rules_sig=good, rules={**rules, "cheats_used": False}), "changed after signing")
+        for bad in ([], "x", {**rules, "extra": 1}, {**rules, "cheats": 0}, {**rules, "cheats": True, "cheats_used": False},
+                    {**rules, "xp_rate": 10**9}, {**rules, "starting_coins": -1}, {**rules, "coin_rate": "<b>"}, {}):
+            try:
+                sig = self.key.sign(directory.rules_message(a, bad)).hex()
+            except (TypeError, ValueError):
+                sig = good
+            self.assertIsNone(shown(rules=bad, rules_sig=sig), bad)
+
     def test_a_forged_announce_signature_is_refused(self):
         a = signed(self.key, self.broker.port, self.server_id)
         a["name"] = "Changed After Signing"

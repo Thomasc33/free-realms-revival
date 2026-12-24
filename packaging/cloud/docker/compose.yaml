@@ -1,0 +1,36 @@
+# docs/hosting/Docker.md is the guide. Next to this file, make a file .env with:
+#   ADDRESS=your internet address
+#   SERVER_NAME=My Realm
+# and put game-files.frgame (from: freerealms-server export-game) in the folder import.
+name: free-realms
+services:
+  server:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        VERSION: ${VERSION:-}
+    environment:
+      ADDRESS: ${ADDRESS:?Write ADDRESS=your internet address in the file .env}
+      SERVER_NAME: ${SERVER_NAME:-}
+    ports:
+      - "20041:20041/udp"
+      - "20042:20042/udp"
+      - "20043:20043/tcp"
+    volumes:
+      - data:/data
+      - ./import:/import:ro
+    # Closing saves every character first.
+    stop_grace_period: 90s
+    init: true
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2560m
+    pids_limit: 256
+    logging:
+      driver: local
+volumes:
+  data:

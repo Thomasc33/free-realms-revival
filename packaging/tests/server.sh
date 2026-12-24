@@ -4,7 +4,7 @@
 # upstream's key. No test may have the real game, so its tables and login key are made up here.
 # Usage: packaging/tests/server.sh PACKAGE-FOLDER
 set -euo pipefail
-archive="$(readlink -f "$1")/free-realms-server-linux-x86_64.tar.gz"
+archive="$(readlink -f "$1")/free-realms-server-linux-$(uname -m).tar.gz"
 upstream_key=998a7468c421bdad44991972d3a01a906100e1aa863bb908bf448a13facb37cd
 data=/var/lib/free-realms-server
 from=(--repository FadedSociety/free-realms-expanded --tag v0.1.52)
@@ -138,7 +138,7 @@ sudo journalctl --vacuum-time=1s >/dev/null 2>&1
 sudo systemctl start "$unit"
 until_ready journal
 server stop
-sleep 7
+sleep 17 # longer than RestartSec in the service
 [ "$(systemctl is-active "$unit" || true)" = inactive ]
 nothing_left
 

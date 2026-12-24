@@ -27,6 +27,27 @@ zeroize = "1.8"
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_JobObjects", "Win32_System_SystemServices", "Win32_System_Threading"] }
 
+# eframe opens no window on Linux without a choice of display system.
+[target.'cfg(target_os = "linux")'.dependencies]
+eframe = { version = "=0.33.3", default-features = false, features = ["x11", "wayland"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# Already in the lockfile through eframe; src/platform.rs asks for the room between menu bar and Dock.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSScreen"] }
+
+# HTTPS and hashes, which Windows brings itself (src/patch/portable.rs).
+[target.'cfg(any(unix, osfr_portable))'.dependencies]
+md-5 = "0.10"
+sha2 = "0.10"
+ureq = { version = "2.12.1", default-features = false, features = ["tls"] }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(osfr_portable)'] }
+
 # glutin 0.32.3 as published, plus a second try in Wine, in src/api/wgl/context.rs: without it no window opens
 # in Wine on macOS. Remove when upstream asks for a forward-compatible context itself.
 [patch.crates-io]

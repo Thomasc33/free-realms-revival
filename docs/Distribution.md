@@ -43,11 +43,17 @@ details. The launcher downloads the game from the community host, as the origina
 | `osfr-launcher.exe`, `launcher-manifest.json`, `launcher-manifest.json.sig` | release workflow, then signed |
 | `osfr-gateway.exe`, `osfr-login.exe`, `osfr-account.exe`, `server-manifest.json`, `server-manifest.json.sig` | same |
 | `free-realms-server-windows-x86_64.zip`: the three server programs above, `freerealms-server.exe`, `admin-web`, our world content, licences and the guide | release workflow, `packaging/server_zip.py` |
+| `free-realms-server-windows-arm64.zip`, `free-realms-server-macos-universal.zip`: the same for those computers, with programs of their own | release workflow, `package-server.yml` |
 | `FreeRealmsRevival-Setup-x64.exe`, `FreeRealmsRevival-x64.msi` | `packaging/windows/` |
 | `FreeRealmsRevival-x86_64.AppImage`, `free-realms-revival_amd64.deb`, `free-realms-server-linux-x86_64.tar.gz` | `packaging/linux/` |
+| `free-realms-server-linux-aarch64.tar.gz` | `packaging/linux/`, in `package-server.yml` |
 | `FreeRealmsRevival.dmg` | `packaging/macos/` |
 | `<12 hex digits>_<path>`: server content this project changed, one asset per file | signing step |
 | `SHA256SUMS.txt`, `SHA256SUMS.txt.sig` | signing step |
+
+Three of these are optional: `free-realms-server-windows-arm64.zip`, `free-realms-server-macos-universal.zip` and
+`free-realms-server-linux-aarch64.tar.gz`. If the job of one fails, the draft is made without it and its notes say so.
+Without any other built file there is no draft. `packaging/release_files.py` holds both lists.
 
 `server-manifest.json` lists every server file with its size and SHA-256. Files this project changed are on our
 release. Unchanged content stays on the upstream release: such an entry has `"upstream": "<upstream tag>"` and is
@@ -75,9 +81,17 @@ players. The workflow builds a **draft** release; `packaging/sign_release.py` ch
   "listing_key": "<64 lowercase hex digits: public half of the Ed25519 key that proves the identity>",
   "owner": "<GitHub login>",
   "region": "NA | EU | AS | OC | SA | AF",
-  "website": "https://... (optional)"
+  "website": "https://... (optional)",
+  "terms": "<accepted version of docs/Server-operator-terms.md>",
+  "rules": {"cheats": false, "cheats_used": false, "starting_coins": 0, "starting_station_cash": 0, "coin_rate": 100, "xp_rate": 100}
 }
 ```
+
+`terms` is needed in every new or changed entry; an older entry without it still loads and is published.
+
+`rules` is optional: older entries, launchers and announces lack it, and every reader treats it as not said. It is the
+host's own word. A changed server can lie, so it is shown as "The host says" and nothing depends on it. The live
+directory takes the same object with its own signature, so older directories still accept the announce.
 
 Addresses are public IP literals, the same for both, on ports 20042 and 20043. DNS names are refused: the launcher's
 login takes only an IP, and a name could be pointed at a private address after the check.

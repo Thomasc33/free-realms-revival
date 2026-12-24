@@ -86,6 +86,10 @@ rm "$results/click.sh"
 [ -s "$results/window.txt" ] || { echo 'the launcher window did not open' >&2; show_logs; exit 1; }
 [ -x "$data/wine/bin/wine" ]
 cmp "$launcher/osfr-launcher.exe" /usr/lib/free-realms-revival/osfr-launcher.exe
+# The Windows folder is closed: no Z: drive, no links to the player's own folders.
+[ -d "$data/prefix/drive_c/users/$(id -un)/Documents" ]
+[ ! -L "$data/prefix/dosdevices/z:" ]
+[ -z "$(find "$data/prefix/drive_c/users" -type l -lname '/*')" ]
 cp "$data/launcher.log" "$results/winhttp.log"
 # HTTPS through WinHTTP: the launcher asks GitHub for news and updates when it starts. Any answer
 # proves the connection: it is 404 while the repository is private or has no release.
@@ -95,7 +99,8 @@ stop_wine
 
 say 'the launcher draws its own screenshot'
 rm -f "$results/launcher.png"
-screen timeout 180 free-realms-revival --screenshot "Z:${results//\//\\}\\launcher.png"
+screen timeout 180 free-realms-revival --screenshot 'C:\launcher.png'
+cp "$data/prefix/drive_c/launcher.png" "$results/"
 file "$results/launcher.png" | tee /dev/stderr | grep -q 'PNG image data'
 
 say 'a login key can be made, and only its owner can read it'
@@ -129,7 +134,8 @@ line = info.get_commandline()
 assert GLib.shell_parse_argv(line)[1] == [sys.argv[2]], line
 PY
 rm -f "$results/appimage.png"
-screen timeout 180 "$folder/FreeRealmsRevival-x86_64.AppImage" --settings-page --screenshot "Z:${results//\//\\}\\appimage.png"
+screen timeout 180 "$folder/FreeRealmsRevival-x86_64.AppImage" --settings-page --screenshot 'C:\appimage.png'
+cp "$data/prefix/drive_c/appimage.png" "$results/"
 [ -s "$results/appimage.png" ]
 "$folder/FreeRealmsRevival-x86_64.AppImage" --remove-menu-entry
 [ ! -e "$entry" ]

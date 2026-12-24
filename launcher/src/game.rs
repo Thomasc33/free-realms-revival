@@ -3,7 +3,7 @@
 //! The 2014 client has a race in its start-up: on a busy PC about half the starts end in an access
 //! violation at 0x00D7FB45 within seconds, before any network traffic (measured 2026-12-21; the same
 //! without our sandbox or art). The launcher starts FreeRealms.exe itself, with no batch file or
-//! `cmd` between them, so it sees that exit code and tries again.
+//! `cmd` between them, so it sees that exit code and tries again. On macOS and Linux it runs in Wine.
 //!
 //! The cause: the client's crash reporter (`00d7d4e0`) starts a thread, does not find its uploader
 //! program, and clears the pointer (`01bf328c`) that thread is about to read. A file of that name is
@@ -13,12 +13,7 @@
 use crate::{LoginProvider, Result, regular};
 use std::{
     fs,
-    os::windows::{
-        io::{AsRawHandle, OwnedHandle},
-        process::CommandExt,
-    },
     path::PathBuf,
-    process::Command,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -27,9 +22,15 @@ use std::{
     thread,
     time::{Duration, Instant, SystemTime},
 };
-use windows_sys::Win32::System::Threading::{
-    GetExitCodeProcess, TerminateProcess, WaitForSingleObject,
-};
+
+#[cfg(unix)]
+mod unix;
+#[cfg(windows)]
+mod windows;
+#[cfg(unix)]
+use unix::Running;
+#[cfg(windows)]
+use windows::Running;
 
 /// How a launch treats the sandbox (`sandbox.rs`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,24 +61,6 @@ const PAUSE: Duration = Duration::from_secs(1);
 /// the client needs some of that to load. An older one is replaced before another try.
 const TOKEN_FRESH: Duration = Duration::from_secs(20);
 
-struct Running {
-    process: OwnedHandle,
-    job: Option<OwnedHandle>,
-}
-
-impl Running {
-    /// The exit code once it has ended.
-    fn ended(&self) -> std::io::Result<Option<u32>> {
-        let (process, mut code) = (self.process.as_raw_handle(), 0);
-        // SAFETY: a live process handle this value owns, and a local for the answer.
-        match unsafe { WaitForSingleObject(process, 0) } {
-            0x102 => Ok(None), // WAIT_TIMEOUT
-            0 if unsafe { GetExitCodeProcess(process, &mut code) } != 0 => Ok(Some(code)),
-            _ => Err(std::io::Error::last_os_error()),
-        }
-    }
-}
-
 /// Everything one start needs, kept for the next.
 pub(crate) struct Start {
     pub root: PathBuf,
@@ -99,29 +82,15 @@ impl Start {
             log::warn!("{UPLOADER}: {error}; the game may need a few tries to start");
         }
         if self.protection != Protection::Off {
-            match crate::sandbox::start(&self.root, &self.arguments, &self.root.join(".sandbox")) {
-                Ok((process, job)) => {
-                    return Ok(Running {
-                        process,
-                        job: Some(job),
-                    });
-                }
+            match Running::sandboxed(&self.root, &self.arguments) {
+                Ok(running) => return Ok(running),
                 Err(error) if self.protection == Protection::Required => {
                     return Err(format!("{UNPROTECTED} ({error})"));
                 }
                 Err(error) => log::warn!("sandbox: {error}; this PC's own realm starts without"),
             }
         }
-        let child = Command::new(executable)
-            .args(&self.arguments)
-            .current_dir(&self.root)
-            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW; no shell/batch execution.
-            .spawn()
-            .map_err(|_| "Could not start the supplied client. Prepared files and backups were preserved.")?;
-        Ok(Running {
-            process: child.into(),
-            job: None,
-        })
+        Running::plain(&executable, &self.root, &self.arguments)
     }
 
     fn renew_login(&mut self) -> Result<()> {
@@ -203,7 +172,7 @@ impl Game {
     /// How the game ended, or `None` while it runs. Call it often: it also starts the client again
     /// after a start-up crash, without waiting for it.
     pub fn try_wait(&mut self) -> std::io::Result<Option<Ending>> {
-        let next = match &self.state {
+        let next = match &mut self.state {
             State::Ended(ending) => return Ok(Some(*ending)),
             State::Running { now, .. } => match now.ended()? {
                 None => return Ok(None),
@@ -267,29 +236,23 @@ impl Game {
             let since = SystemTime::now();
             let result = renewed.and_then(|()| start.run());
             if let Err(mpsc::SendError((_, _, Ok(unwanted)))) = sender.send((start, since, result))
-                && unwanted.job.is_none()
             {
-                // The launcher let go of the game meanwhile; a job would have ended it.
-                // SAFETY: a live handle of the process started just above.
-                unsafe { TerminateProcess(unwanted.process.as_raw_handle(), 1) };
+                unwanted.end(); // the launcher let go of the game meanwhile
             }
         });
         State::Restarting(receiver)
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, windows))]
     pub(crate) fn id(&self) -> u32 {
         match &self.state {
-            // SAFETY: a live process handle.
-            State::Running { now, .. } => unsafe {
-                windows_sys::Win32::System::Threading::GetProcessId(now.process.as_raw_handle())
-            },
+            State::Running { now, .. } => now.id(),
             _ => 0,
         }
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, windows))]
 mod tests {
     use super::*;
     use crate::SessionToken;
@@ -312,7 +275,7 @@ mod tests {
         }
     }
     impl Fake {
-        /// cmd.exe under the game's name, running `script`. Each start adds a line with its session
+        /// The 32-bit cmd.exe under the game's name, running `script`. Each start adds a line with its session
         /// to `Logs/starts`; `%N%` is how many there have been.
         fn new(name: &str, script: &str) -> Self {
             let root = std::env::temp_dir()
@@ -321,7 +284,7 @@ mod tests {
             let _ = fs::remove_dir_all(root.parent().unwrap());
             fs::create_dir_all(root.join("Logs")).unwrap();
             let windows = PathBuf::from(std::env::var_os("SystemRoot").unwrap());
-            fs::copy(windows.join(r"System32\cmd.exe"), root.join("FreeRealms.exe")).unwrap();
+            fs::copy(windows.join(r"SysWOW64\cmd.exe"), root.join("FreeRealms.exe")).unwrap();
             let count = "@echo off\r\n>>Logs\\starts echo %*\r\nset N=0\r\n\
                          for /f %%a in (Logs\\starts) do set /a N+=1 >nul\r\n";
             fs::write(root.join("fake.bat"), format!("{count}{script}\r\n")).unwrap();

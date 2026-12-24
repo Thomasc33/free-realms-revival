@@ -161,7 +161,7 @@ fn run() -> Result<(), String> {
             fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         }
     } else {
-        fs::write(&path, grid.to_bytes()).map_err(|e| format!("{}: {e}", path.display()))?;
+        replace_bytes(&path, &grid.to_bytes()).map_err(|e| format!("{}: {e}", path.display()))?;
     }
     if obstacles {
         // Runtime objects belong to this terrain tile; a placement far outside the
