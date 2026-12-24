@@ -81,11 +81,11 @@
   "name": "Sanctuary in High Detail",
   "version": "1.0.0",
   "author": "Free Realms Revival",
-  "description": "Sanctuary painted anew with much finer detail: grass with single blades, chipped cobbles, carved wood, new flowers, pots, lamps and lily pads. Every picture is our own. Size 68 MB. Needs more graphics memory, so it is not for weak computers: if the game stutters or closes, turn this pack off in the launcher and press Play again. Use one Sanctuary look at a time.",
+  "description": "Sanctuary painted anew with much finer detail: grass with single blades, chipped cobbles, carved wood, new flowers, pots, lamps and lily pads. Every picture is our own. Needs more graphics memory, so it is not for weak computers: if the game stutters or closes, turn this pack off in the launcher and press Play again. Use one Sanctuary look at a time.",
   "world": false,
-  "size": 67952477,
-  "sha256": "2ffbc1932be655dce7cc29109ecadff600a564ea7c87e0d041f8a89d48401798",
-  "asset": "pack-plus-town-sanctuary-2ffbc193.zip"
+  "size": 67952465,
+  "sha256": "6fc17b84c0978f404b047825604c3fac99fc989deda666b49c26d7ba0b728888",
+  "asset": "pack-plus-town-sanctuary-6fc17b84.zip"
  },
  {
   "id": "plus-ui-postcards",
