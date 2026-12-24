@@ -17,10 +17,13 @@ const PROGRAM: Fix = Fix {
     path: "FreeRealms.exe",
     original: "26cc1c522a45e71fb57882da515f65bac45c8c8b8c7e740c0cea81c52a733351",
     // `tools/client-fixes/interface_scale.py` prints it.
-    fixed: "9c5b9584e16d0869ceabacb70b6e44c5c02c810480c8c3dd2108c317bfff4a00",
+    fixed: "63cd9e49778da900cb3a2a795c8c8afd91d6d790ec61ce1466a2c58e340ff18e",
     // Every later patch must list here the `fixed` hash of each one that was released, or players who
     // have that program keep it.
-    previous: &["2900bf37ef9948479f963a651a1ed0819a6435e83506ba55e1caae272524bd99"],
+    previous: &[
+        "2900bf37ef9948479f963a651a1ed0819a6435e83506ba55e1caae272524bd99",
+        "9c5b9584e16d0869ceabacb70b6e44c5c02c810480c8c3dd2108c317bfff4a00",
+    ],
     make: |program| patched(program, include_bytes!("../../tools/client-fixes/interface_scale.patch")),
 };
 
@@ -129,6 +132,7 @@ mod tests {
     }
 
     /// With the game's own program: `OSFR_TEST_CLIENT_EXE=/path/FreeRealms.exe cargo test -- --ignored`.
+    /// `OSFR_TEST_OLDER_EXES` may list programs that earlier patches made, one for each `previous`.
     #[test]
     #[ignore = "needs the player's FreeRealms.exe"]
     fn the_real_program_is_enlarged_and_put_back() {
@@ -145,6 +149,18 @@ mod tests {
         ] {
             assert_eq!(apply(&folder, size), Ok(changed));
             assert_eq!(patch::sha256(&fs::read(&file).unwrap()).unwrap(), hash);
+        }
+        if let Some(older) = std::env::var_os("OSFR_TEST_OLDER_EXES") {
+            let mut seen = Vec::new();
+            for older in std::env::split_paths(&older).map(|path| fs::read(path).unwrap()) {
+                seen.push(patch::sha256(&older).unwrap());
+                for (size, hash) in [(InterfaceSize(200), PROGRAM.fixed), (InterfaceSize::ORIGINAL, PROGRAM.original)] {
+                    fs::write(&file, &older).unwrap();
+                    assert_eq!(apply(&folder, size), Ok(true));
+                    assert_eq!(patch::sha256(&fs::read(&file).unwrap()).unwrap(), hash);
+                }
+            }
+            assert_eq!(seen, PROGRAM.previous);
         }
         let choice = fs::read_to_string(folder.join(CHOICE_FILE)).unwrap();
         assert_eq!(choice, "[Interface]\r\nPercent=200\r\n");
