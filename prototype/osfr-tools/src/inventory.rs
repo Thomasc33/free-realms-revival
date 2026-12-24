@@ -25,6 +25,8 @@ use sha2::{Digest, Sha256};
 mod item_table;
 #[path = "inventory_v2_fixes.rs"]
 mod v2_fixes;
+#[path = "inventory_waiting.rs"]
+mod waiting;
 
 /// Occupied stacks one player's bag may hold. `validate_state` rejects a save
 /// above it and `grant` refuses a new stack at it.
@@ -241,6 +243,8 @@ fn slot_min_rank(slot: i32) -> i32 {
 /// applies a job outfit. The shipped slot table marks Chest and Legs required;
 /// see `notes/Build Guides/Gameplay/Character and Customization.md`.
 pub const REQUIRED_PROFILE_SLOTS: [i32; 2] = [3, 4];
+/// The weapon or tool in the hand.
+const WEAPON_SLOT: i32 = 7;
 
 /// The player facts equip eligibility needs, owned by the gameplay layer.
 /// (R) Server-side enforcement: the client only greys out and ignores some
@@ -1147,7 +1151,7 @@ impl Inventory {
         if required_class <= 0 {
             return None;
         }
-        let item_id = self.state.equipped_weapon_item(profile);
+        let item_id = self.weapon_in_hand(&self.state, profile);
         let item = self
             .state
             .items
@@ -1179,7 +1183,7 @@ impl Inventory {
     /// the item or definition is missing. Same join as `abilities::equipped_weapon_matches`;
     /// never reads `EquippedItem.category` as a class. Negative content values clamp to 0.
     pub fn equipped_wield_type(&self, profile: i32) -> i32 {
-        let item_id = self.state.equipped_weapon_item(profile);
+        let item_id = self.weapon_in_hand(&self.state, profile);
         self.state
             .items
             .iter()
@@ -1197,7 +1201,7 @@ impl Inventory {
             let mut entries = ability_entries(self.definition_record(definition)?)?;
             entries.find_map(|[slot, ability, _, _]| (ability == ability_id).then_some((definition, slot)))
         };
-        let item_id = self.state.equipped_weapon_item(profile);
+        let item_id = self.weapon_in_hand(&self.state, profile);
         let equipped = (self.state.items.iter()).find(|i| i.id == item_id && i.count > 0);
         // L1250: a release-table weapon's ids name their own row.
         let built = ability_id.checked_sub(ITEM_ABILITY_BASE).filter(|n| *n >= 0).map(|n| n / 2);
@@ -1212,11 +1216,13 @@ impl Inventory {
     /// offered item, an inactive outfit, or a count of identical items in the bag.
     pub(crate) fn equipped_passives(&self, profile: i32, level: u32) -> impl Iterator<Item = (i32, i32)> + '_ {
         let job = self.content.profiles.get(&profile);
+        let weapon = self.weapon_in_hand(&self.state, profile);
         self.state.equipment.iter().filter_map(move |worn| {
             if worn.profile_id != profile || worn.item_id == 0 {
                 return None;
             }
-            let item = self.state.items.iter().find(|i| i.id == worn.item_id && i.spendable() > 0)?;
+            let id = if worn.slot == WEAPON_SLOT { weapon } else { worn.item_id };
+            let item = self.state.items.iter().find(|i| i.id == id && i.spendable() > 0)?;
             let row = self.content.definitions.get(&item.definition_id)?;
             if row.slot != worn.slot || !job?.allows(row) || row.requirement.min_rank > level as i32 {
                 return None;
@@ -1246,7 +1252,7 @@ impl Inventory {
     /// `profile`'s slot-7 weapon's own ability entries `(slot, ability id)`; empty when no weapon
     /// is equipped or its row names none.
     pub fn equipped_weapon_abilities(&self, profile: i32) -> Vec<(i32, i32)> {
-        let item_id = self.state.equipped_weapon_item(profile);
+        let item_id = self.weapon_in_hand(&self.state, profile);
         (self.state.items.iter())
             .find(|i| i.id == item_id && i.count > 0)
             .and_then(|item| ability_entries(self.definition_record(item.definition_id)?))
@@ -1487,12 +1493,14 @@ impl Inventory {
                 !mods || profile.is_some_and(|profile| profile.fits(definition, equipment.slot))
             });
             if equipment.item_id != 0 && !shown {
-                let needed = mods && REQUIRED_PROFILE_SLOTS.contains(&equipment.slot);
-                let instead = needed.then(|| {
-                    let (profile, slot) = (equipment.profile_id, equipment.slot);
-                    self.instead(profile, slot).or_else(|| self.lent(profile, slot, &mut visible.items))
-                });
-                equipment.item_id = instead.flatten().unwrap_or(0);
+                let (profile, slot) = (equipment.profile_id, equipment.slot);
+                let instead = match slot {
+                    WEAPON_SLOT if mods => self.instead(&self.state, profile, slot),
+                    _ if mods && REQUIRED_PROFILE_SLOTS.contains(&slot) => (self.instead(&self.state, profile, slot))
+                        .or_else(|| self.lent(profile, slot, &mut visible.items)),
+                    _ => None,
+                };
+                equipment.item_id = instead.unwrap_or(0);
             }
         }
         visible
@@ -1508,11 +1516,11 @@ impl Inventory {
 
     /// Clothes of a mod that is off or of a newer release, or whose newer version made them for another place, are not
     /// shown, and the client shows no world to a player without a shirt or trousers. So this owned
-    /// piece is shown there, the plainest one. The save keeps what was worn, and the mod brings it
+    /// piece is shown there, the plainest one; so is a weapon in the hand. The save keeps what was worn, and the mod brings it
     /// back.
-    fn instead(&self, profile_id: i32, slot: i32) -> Option<i32> {
+    fn instead(&self, state: &InventoryState, profile_id: i32, slot: i32) -> Option<i32> {
         let profile = self.content.profiles.get(&profile_id)?;
-        let fitting = self.state.items.iter().filter(|item| item.spendable() > 0).filter_map(|item| {
+        let fitting = state.items.iter().filter(|item| item.spendable() > 0).filter_map(|item| {
             let definition = self.content.definitions.get(&item.definition_id)?;
             let needs = &definition.requirement;
             profile
@@ -2090,23 +2098,11 @@ impl Inventory {
             .find(|entry| has_row(entry))
             .ok_or_else(|| invalid("unknown equipment slot"))?;
         let changed = entry.item_id != id;
-        let mut reply = header(38, 5);
-        put(&mut reply, id);
-        write_attachment(&mut reply, definition, item.tint, slot);
-        put(&mut reply, profile_id);
-        put(&mut reply, definition.class_id);
-        reply.push(1);
-        let mut visible = header(35, 6);
-        visible.extend(self.content.player_guid.to_le_bytes());
-        put(&mut visible, id);
-        write_attachment(&mut visible, definition, item.tint, slot);
-        put(&mut visible, profile_id);
-        put(&mut visible, 0);
-        put(&mut visible, definition.wield_type);
+        let replies = worn_packets(self.content.player_guid, item, definition, profile_id);
         entry.item_id = id;
         entry.category = slot;
         Ok(InventoryOutcome {
-            replies: vec![reply, visible],
+            replies,
             changed,
             ..InventoryOutcome::default()
         })
@@ -2493,6 +2489,24 @@ fn item_update(item: &InventoryItem) -> Vec<u8> {
         rental_expiration: item.rental.as_ref().map_or(0, |rental| rental.expiration),
     })
 }
+/// The owner puts `item` on in its own slot: 38/5, then the 35/6 that everybody sees.
+fn worn_packets(player: u64, item: &InventoryItem, definition: &Definition, profile_id: i32) -> Vec<Vec<u8>> {
+    let mut reply = header(38, 5);
+    put(&mut reply, item.id);
+    write_attachment(&mut reply, definition, item.tint, definition.slot);
+    put(&mut reply, profile_id);
+    put(&mut reply, definition.class_id);
+    reply.push(1);
+    let mut visible = header(35, 6);
+    visible.extend(player.to_le_bytes());
+    put(&mut visible, item.id);
+    write_attachment(&mut visible, definition, item.tint, definition.slot);
+    put(&mut visible, profile_id);
+    put(&mut visible, 0);
+    put(&mut visible, definition.wield_type);
+    vec![reply, visible]
+}
+
 /// One attachment row from a definition and an instance tint, on the same wire fields every
 /// attachment packet uses (three strings, tint, effect, slot).
 fn attachment_row(

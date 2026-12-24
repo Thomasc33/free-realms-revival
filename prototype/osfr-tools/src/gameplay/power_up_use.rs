@@ -158,8 +158,8 @@ impl Gameplay {
             return Ok(());
         };
         if !abilities.supports_basic(profile)
-            || before.equipped_weapon_item(profile)
-                == self.inventory.state().equipped_weapon_item(profile)
+            || self.inventory.weapon_in_hand(before, profile)
+                == self.inventory.weapon_in_hand(self.inventory.state(), profile)
         {
             return Ok(());
         }
@@ -175,7 +175,7 @@ impl Gameplay {
             return;
         };
         let state = self.inventory.state();
-        let instance = state.equipped_weapon_item(profile);
+        let instance = self.inventory.weapon_in_hand(state, profile);
         let item_id = state
             .items
             .iter()

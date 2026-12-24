@@ -911,7 +911,7 @@ impl FishingService {
                 validate_cast(*target, tracked.anchor)?;
                 if let Some(class) = tracked.rod_class {
                     let inventory = &tracked.rewards.inventory;
-                    let rod = inventory.state().equipped_weapon_item(FISHERMAN_PROFILE);
+                    let rod = inventory.weapon_in_hand(inventory.state(), FISHERMAN_PROFILE);
                     if tracked.rewards.profiles.active != FISHERMAN_PROFILE
                         || !inventory.state().items.iter().any(|item| {
                             item.id == rod

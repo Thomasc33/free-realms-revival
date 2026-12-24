@@ -213,7 +213,7 @@ impl Gameplay {
     /// an owned one, else a new grant. A job whose starter table has no slot-7 piece is left
     /// as it is.
     pub(super) fn ensure_tool(&mut self, job: i32, out: &mut Outcome) -> io::Result<()> {
-        if self.inventory.state().equipped_weapon_item(job) != 0 {
+        if self.inventory.state().equipped_weapon_item(job) != 0 && !self.inventory.weapon_waits(job) {
             return Ok(());
         }
         // Slot 7 is the weapon/tool slot (`InventoryState::equipped_weapon_item`).
@@ -225,6 +225,7 @@ impl Gameplay {
                 .find(|&definition| self.inventory.definition_slot(definition) == Some(7))
         });
         match tool {
+            Some(definition) if self.inventory.weapon_waits(job) => self.stand_in_weapon(job, definition, out),
             Some(definition) => self.give_starter_piece(job, definition, true, out),
             None => Ok(()),
         }
@@ -247,6 +248,13 @@ impl Gameplay {
             .abilities
             .as_ref()
             .and_then(|abilities| abilities.starter_weapon(job));
+        if let Some(definition) = starter.filter(|_| self.inventory.weapon_waits(job)) {
+            // With a full bag there is none, and the switch goes on without a weapon.
+            if self.stand_in_weapon(job, definition, out).is_err() {
+                eprintln!("jobs: no room for a starter weapon for job {job}");
+            }
+            return Ok(());
+        }
         if !has_weapon
             && let Some(definition) = starter
             && self.inventory.has_definition(definition)
@@ -265,6 +273,14 @@ impl Gameplay {
             out.changed |= equipped.changed;
             out.replies.extend(equipped.replies);
         }
+        Ok(())
+    }
+
+    /// A job whose own weapon waits in the save, and that owns no other, works with a new starter one.
+    fn stand_in_weapon(&mut self, job: i32, definition: i32, out: &mut Outcome) -> io::Result<()> {
+        let given = self.inventory.stand_in_weapon(definition, job)?;
+        out.changed |= given.changed;
+        out.replies.extend(given.replies);
         Ok(())
     }
 
