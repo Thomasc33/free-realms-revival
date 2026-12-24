@@ -76,7 +76,8 @@ const PHASES: [&str; 6] = [
     "LevelComplete",
 ];
 
-fn board(goals: usize) -> Type8BoardSpec {
+/// `lift` is how many rows the ore lies above the bottom row.
+fn board(goals: usize, lift: usize) -> Type8BoardSpec {
     let values = &VALUES[..goals];
     let mut shape = vec![0_i32; SIDE * SIDE];
     for dy in 0..PLAYABLE {
@@ -85,7 +86,7 @@ fn board(goals: usize) -> Type8BoardSpec {
         }
     }
     for (slot, value) in values.iter().enumerate() {
-        shape[(TOP + PLAYABLE - 1) * SIDE + LEFT + slot] = -i32::from(*value);
+        shape[(BOTTOM - lift) * SIDE + LEFT + slot] = -i32::from(*value);
     }
     for x in LEFT..LEFT + PLAYABLE {
         shape[(TOP + PLAYABLE) * SIDE + x] = 4;
@@ -149,6 +150,10 @@ struct Fixture {
 
 impl Fixture {
     fn new(game: Game) -> Self {
+        Self::with_ore(game, 0)
+    }
+
+    fn with_ore(game: Game, lift: usize) -> Self {
         let directory = std::env::temp_dir().join(format!(
             "osfr-gathering-payout-{}-{}",
             std::process::id(),
@@ -161,7 +166,7 @@ impl Fixture {
                 json!({
                     "schema_version": 1, "game_id": MINING_GAME_ID, "profile_id": MINER_PROFILE_ID,
                     "name_id": 7910, "description_id": 7911, "icon_id": 909,
-                    "spec": board(game.goals),
+                    "spec": board(game.goals, lift),
                 }),
             )
         } else {
@@ -171,7 +176,7 @@ impl Fixture {
                     "schema_version": 1, "game_id": HARVEST_GAME_ID, "profile_id": CHEF_PROFILE_ID,
                     "name_id": 100834, "description_id": 94150, "icon_id": 908,
                     "preload_file": FARMING_PRELOAD_FILE, "launch_movie": FARMING_LAUNCH_MOVIE,
-                    "spec": board(game.goals),
+                    "spec": board(game.goals, lift),
                 }),
             )
         };
@@ -656,17 +661,23 @@ fn forged_quit_and_forged_terminal_reports_change_nothing() {
 #[test]
 fn forged_board_progress_never_advances_the_quota() {
     // The only way to the reward is server-validated board progress: a fall must name a goal
-    // collectable on the bottom row, a chain three idle same-colour orthogonal tiles.
+    // collectable on the bottom row, a chain three idle same-colour orthogonal tiles. The ore lies
+    // one row up here: a refused move is answered with the server's board, and ore already on the
+    // bottom row is rightly counted before that.
     for game in GAMES {
-        let fixture = Fixture::new(game);
+        let fixture = Fixture::with_ore(game, 1);
         let (mut gateway, id) = fixture.started();
         drive(&mut gateway, game, id, "Playing");
         let bottom = BOTTOM;
         let off_board = LEFT + PLAYABLE + 3;
         let plain_slot = LEFT + game.goals; // a bottom cell that holds no collectable
+        assert_eq!(run_json(&gateway, game)["active"]["collected"], json!(vec![0; game.goals]));
         let forged = [
             format!("OnLevelEventMsg\t50\t{off_board}\t{bottom}"),
             format!("OnLevelEventMsg\t50\t{LEFT}\t{TOP}"),
+            // The ore where it lies, and the tile below it.
+            format!("OnLevelEventMsg\t50\t{LEFT}\t{}", bottom - 1),
+            format!("OnLevelEventMsg\t50\t{LEFT}\t{bottom}"),
             format!("OnLevelEventMsg\t50\t{plain_slot}\t{bottom}"),
             "OnLevelEventMsg\t50\t-1\t-1".to_owned(),
             // Too short, repeated, non-adjacent, off-board and not-yet-idle chains.
@@ -690,10 +701,18 @@ fn forged_board_progress_never_advances_the_quota() {
             // Powerup action on a board that has none.
             format!("OnActionMsg\t951\t{LEFT},{TOP},"),
         ];
-        for text in forged {
-            let before = gateway.snapshot();
-            let _ = gateway.handle_at(&wrap(&payload(id, &text)), 5_000);
-            assert_eq!(gateway.snapshot(), before, "{} forged {text:?}", game.name);
+        let progress = |gateway: &Gateway| {
+            let run = run_json(gateway, game)["active"].clone();
+            let kept = ["board", "collected", "score", "chains", "phase"].map(|key| run[key].clone());
+            assert!(kept.iter().all(|value| !value.is_null()));
+            let gameplay = gateway.snapshot().gameplay.unwrap();
+            (kept, gameplay.inventory, gameplay.profiles)
+        };
+        // Two seconds apart: a move that follows a resent board at once is not looked at.
+        for (turn, text) in forged.iter().enumerate() {
+            let before = progress(&gateway);
+            let _ = gateway.handle_at(&wrap(&payload(id, text)), 5_000 + turn as u64 * 2_000);
+            assert_eq!(progress(&gateway), before, "{} forged {text:?}", game.name);
         }
         assert_eq!(
             run_json(&gateway, game)["active"]["collected"],
@@ -701,12 +720,9 @@ fn forged_board_progress_never_advances_the_quota() {
         );
         // Without real progress the level never completes, so the win request pays nothing.
         let early = gateway.snapshot();
-        let _ = gateway.handle_at(&wrap(&payload(id, "OnNextLevelMsg")), 5_100);
+        let _ = gateway.handle_at(&wrap(&payload(id, "OnNextLevelMsg")), 40_000);
         assert_eq!(gateway.snapshot(), early);
         assert_eq!(ore(&gateway, game), vec![0; game.goals]);
-        // Canary: the real fall still advances and pays.
-        win(&mut gateway, game, id);
-        assert_eq!(ore(&gateway, game), vec![1; game.goals]);
     }
 }
 

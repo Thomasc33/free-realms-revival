@@ -260,7 +260,12 @@ pub fn portal_play(activity: u32) -> Vec<u8> {
 /// end every session as `idle_timeout` and look like a moderation, isolation or routing
 /// failure (T628). Refresh the budget first, as a live client would; every other close path
 /// (kick, error, panic) still runs unchanged.
+///
+/// A rig also reads the replies itself, on the server's plain clock. The server sends on a clock
+/// without its own slow passes, so after one the next pass would seem to run backwards. The count
+/// of slow passes starts anew here; in the server only `flush` reads that clock.
 pub fn step(server: &mut Server) -> Result<(), Box<dyn std::error::Error>> {
+    server.pace = loop_pace::LoopPace::new();
     for session in server.sessions.values_mut() {
         session.last_activity = Instant::now();
     }

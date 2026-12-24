@@ -1025,9 +1025,15 @@ fn a_saved_row_race_restores_with_its_own_rules_and_credits_its_row() {
         "the one-lap rule survived the save"
     );
 
-    // A table that lost the saved row refuses the save instead of racing it by other rules.
+    // A table that lost the saved row drops the race instead of racing it by other rules. The
+    // character still loads, and the entry stays so that the login can take the player back.
     f.write_rows(json!([row(28, Some("sg_kt_track"), None, None)]));
-    assert!(KartGateway::load(&f.0, Some(saved)).is_err());
+    let mut dropped = KartGateway::load(&f.0, Some(saved)).unwrap().unwrap();
+    assert!(dropped.state().active.is_some() && dropped.state().race.is_none());
+    let before = (coins(&inventory), xp(&profiles));
+    let paid = dropped.claim_reward_with_event(&mut inventory, &mut profiles, Default::default());
+    assert!(paid.is_err() || paid.unwrap().minigame_id.is_none());
+    assert_eq!((coins(&inventory), xp(&profiles)), before);
 }
 
 #[test]

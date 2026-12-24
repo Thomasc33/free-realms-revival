@@ -40,10 +40,20 @@ pub fn start(g: &mut Gateway, now: u64) {
     text(g, "OnStartLevelMsg\t0", now);
 }
 pub fn reach_quota(g: &mut Gateway, now: u64) {
+    let current = |g: &Gateway| g.snapshot().gameplay.unwrap().forging.unwrap().active.unwrap();
+    let clock = std::cell::Cell::new(now);
     drive_board(
         g,
-        |g| g.snapshot().gameplay.unwrap().forging.unwrap().active.unwrap(),
-        |g, s| { text(g, s, now); },
+        current,
+        |g, s| {
+            let before = current(g).reshuffles;
+            text(g, s, clock.get());
+            if current(g).reshuffles != before {
+                // The movie takes no move while it lays out the new board.
+                clock.set(clock.get() + 1_500);
+                g.tick_at(clock.get()).unwrap();
+            }
+        },
     );
 }
 

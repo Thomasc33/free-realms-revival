@@ -311,6 +311,26 @@ fn a_stall_past_the_idle_budget_ends_no_rig_session() {
     );
 }
 
+/// A slow pass is taken off the clock the server sends on, but not off the one the rig drains on.
+/// The next pass then seemed to run backwards and ended sessions that a ban had not touched.
+#[test]
+fn a_slow_pass_ends_no_rig_session() {
+    if !super::super::tests::test_support::bin_test_target("l042") {
+        return;
+    }
+    let files = Files::new("slow-pass");
+    let mut rig = Rig::new(&files);
+    let keys = [MO, PIP].map(|index| rig.join(index).unwrap());
+    rig.step();
+    std::thread::sleep(Duration::from_millis(400));
+    rig.server.pace.pass_ended();
+    for key in keys {
+        rig.drain(key);
+    }
+    rig.step();
+    assert!(keys.iter().all(|key| rig.live(*key)));
+}
+
 #[test]
 fn moderator_cannot_target_admin_moderator_or_self() {
     if !super::super::tests::test_support::bin_test_target("l042") {

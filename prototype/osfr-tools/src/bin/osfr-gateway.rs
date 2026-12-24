@@ -3582,8 +3582,10 @@ impl Server {
         }
         let start = self.start;
         self.drain_input(recv, || start.elapsed().as_millis() as u64)?;
-        let now_ms = self.start.elapsed().as_millis() as u64;
-        let peer_ms = self.settle_stall(step_started, now_ms);
+        // One reading for both clocks: a freeze between two would set the peers' clock back.
+        let read = Instant::now();
+        let now_ms = read.duration_since(self.start).as_millis() as u64;
+        let peer_ms = self.settle_stall(step_started, read, now_ms);
         // (R) 20 Hz simulation; ACK/retry flushing still runs every step.
         let tick_due = now_ms >= self.next_tick_ms;
         let tick_started = tick_due.then(Instant::now);
