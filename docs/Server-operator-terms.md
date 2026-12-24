@@ -14,13 +14,16 @@ They are the conditions for using **the services this project runs**:
 - the public server list: the entries in `servers/`, the website's list, and the live list that the launcher
   announces to;
 - a shared sign-in, if the project ever offers one;
-- the project's name, logo and other branding, for example to present a server as part of Free Realms Revival.
+- the launcher as this project publishes it: its Servers tab, and what it lists or announces for your server.
 
 They are **not** a licence for the software and add nothing to it. The software's licence is the
 [AGPL-3.0-or-later](../LICENSE), and that stays as it is. You may run the server program, change it and share it
-under that licence without accepting these terms. If you do not want to accept them, do not list your server
-and do not use the services above. Playing alone, and playing with friends through join details, never needs a
-listing or a shared sign-in.
+under that licence without accepting these terms. That includes the no-money rule below: it is a condition of
+our services, never an extra condition on the code. The launcher's code has the same licence, so the same goes
+for it.
+
+If you do not want to accept these terms, do not list your server and do not use the services above. Playing
+alone, and playing with friends through join details, never needs a listing or a shared sign-in.
 
 ## 1. No money for anything in the game
 
@@ -90,6 +93,6 @@ Open questions, not answers:
 - Is accepting by a tick box and a version in a public file enough, and can a minor accept?
 - Do sections 1 and 2 hold as conditions of a free service, in the countries where most hosts live?
 - How do these terms sit beside sections 7 and 10 of the AGPL, which do not let anyone add restrictions to the
-  software licence? The intention is to restrict only the services and the branding.
+  software licence? The intention is to restrict only the services.
 - What may the project say about its name and logo, given that the original game's names belong to others?
 - What does collecting donations mean for a host's taxes and consumer rules? This text gives no advice on it.
