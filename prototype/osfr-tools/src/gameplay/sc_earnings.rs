@@ -88,7 +88,7 @@ impl Gameplay {
             self.reward_profiles(),
             self.reward_bag_capacity(),
         )
-        .with_boost(self.consumable_effects.boost())
+        .with_boost(self.payout_boost())
         .with_curves(self.profiles.as_ref().map(Profiles::curves).unwrap_or_default())
     }
 

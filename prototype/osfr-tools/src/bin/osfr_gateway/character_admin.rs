@@ -384,7 +384,7 @@ fn load_offline(options: &Options, target: u64) -> Result<Gateway, AdminError> {
         .map_err(|error| failed(format!("the save did not load: {error}")))?;
     gateway.set_game_rules(GameRuleSet::new(
         MembershipState::new(account.flags.membership, None),
-        RulePolicy::default(),
+        options.rules.policy(),
     ));
     let mut identity = record.identity.clone();
     identity.guid = target;

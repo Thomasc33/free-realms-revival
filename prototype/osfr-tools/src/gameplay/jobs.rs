@@ -487,9 +487,12 @@ impl Gameplay {
             return Ok(());
         };
         let level = level.clamp(1, 20);
-        let profile = self.profiles.as_ref().unwrap().active();
+        let Some(profile) = self.profiles.as_ref().map(Profiles::active) else {
+            out.replies.push(chat::system("This realm has no jobs."));
+            return Ok(());
+        };
         let before = self.job_level(profile);
-        let profiles = self.profiles.as_mut().unwrap();
+        let profiles = self.profiles_mut()?;
         let previous = profiles
             .state()
             .experience

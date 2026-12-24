@@ -140,6 +140,7 @@ pub mod rewards;
 pub mod road_graph;
 pub mod secure_channel;
 pub mod security_log;
+pub mod server_rules;
 pub mod session;
 pub mod ship_combat;
 pub mod shop_stock;

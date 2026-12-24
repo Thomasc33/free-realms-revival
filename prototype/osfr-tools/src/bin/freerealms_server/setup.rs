@@ -7,6 +7,7 @@ use super::doctor::{self, Level};
 use super::files::{LOCALE, World, copy_tree, swap_in};
 use super::system::write_private;
 use osfr_tools::net_policy::is_private_network;
+use osfr_tools::server_rules::{self, ServerRules};
 use std::fs;
 use std::io::{BufRead, IsTerminal, Write};
 use std::net::{IpAddr, Ipv4Addr, UdpSocket};
@@ -64,6 +65,7 @@ pub fn setup(world: &World, args: &Arguments) -> Result<u8, String> {
 
     println!("\nSettings saved in {}", world.config().display());
     println!("Name: {}   Access: {}", config.name, config.access.word());
+    println!("Rules: {}", config.rules);
     println!("Server fingerprint: {}", super::files::fingerprint(&identity));
     let problems: Vec<_> = doctor::examine(world, &config, false)
         .into_iter()
@@ -184,6 +186,7 @@ fn choose(config: &mut Config, args: &Arguments, input: &mut Input) -> Result<()
         (_, true) => config.invited_only = false,
         _ => {}
     }
+    rules(&mut config.rules, args, input)?;
     if let Some(dir) = args.get("--programs") {
         let dir = std::path::absolute(dir).map_err(|error| format!("--programs: {error}"))?;
         config.programs = Some(dir);
@@ -192,6 +195,43 @@ fn choose(config: &mut Config, args: &Arguments, input: &mut Input) -> Result<()
         if let Some(text) = args.get(flag) {
             *port = text.parse().map_err(|_| format!("{flag} takes a port number."))?;
         }
+    }
+    Ok(())
+}
+
+/// Flags name single rules; without any, one question keeps them all or asks for each.
+fn rules(rules: &mut ServerRules, args: &Arguments, input: &mut Input) -> Result<(), String> {
+    let had_cheats = rules.cheats;
+    let named = server_rules::FLAGS.iter().zip(server_rules::KEYS).filter_map(|(flag, key)| Some((key, args.get(flag)?)));
+    let named: Vec<_> = named.collect();
+    for (key, value) in &named {
+        // In a flag "game" is the empty value of the settings file.
+        rules.set(key, if *value == "game" { "" } else { value })?;
+    }
+    if input.is_some() && named.is_empty() {
+        println!("\nRules: {rules}.");
+        let change = question(input, "Change the rules? yes or no", "no", |text| match text {
+            "yes" => Ok(true),
+            "no" => Ok(false),
+            _ => Err("please type yes or no.".into()),
+        })?;
+        let asks = [
+            "Cheats: may every player give their own character levels, coins and items? on or off",
+            "Coins a new character starts with, or game for the game's own start",
+            "Station Cash a new character starts with, or game",
+            "Coins earned, in percent (100 is normal, 200 is double)",
+            "XP earned, in percent",
+        ];
+        for ((key, ask), now) in server_rules::KEYS.iter().zip(asks).zip(rules.values()).filter(|_| change) {
+            let now = if now.is_empty() { "game".into() } else { now };
+            *rules = question(input, ask, &now, |text| {
+                let mut next = *rules;
+                next.set(key, if text == "game" { "" } else { text }).map(|_| next)
+            })?;
+        }
+    }
+    if rules.cheats && !had_cheats {
+        println!("\nCheats are on. Once the server has run like this, its world stays marked \"cheats have been used\", also if you turn them off later.");
     }
     Ok(())
 }
@@ -379,12 +419,12 @@ mod tests {
 
     #[test]
     fn pressing_enter_makes_a_private_server() {
-        assert_eq!(answers("\n\n", &[]).unwrap(), Config::default());
+        assert_eq!(answers("\n\n\n", &[]).unwrap(), Config::default());
     }
 
     #[test]
     fn a_wrong_answer_is_asked_again_and_public_needs_a_yes() {
-        let public = answers("x\nHousing Party\n9\n3\nyes\n192.168.1.20\n8.8.4.4\n", &[]).unwrap();
+        let public = answers("x\nHousing Party\n9\n3\nyes\n192.168.1.20\n8.8.4.4\n\n", &[]).unwrap();
         assert_eq!((public.access, public.name.as_str()), (Access::Public, "Housing Party"));
         assert!(public.invited_only, "strangers do not make accounts unless the host says so");
         for stop in ["Housing Party\n3\n\n", "Housing Party\n3\nno\n", "Housing Party\n3\n", ""] {
@@ -394,9 +434,21 @@ mod tests {
 
     #[test]
     fn flags_answer_their_own_question() {
-        let friends = answers("", &["--name", "Our Realm", "--friends", "--address", "100.100.1.2"]).unwrap();
+        let friends = answers("\n", &["--name", "Our Realm", "--friends", "--address", "100.100.1.2"]).unwrap();
         assert_eq!(friends.bind().to_string(), "100.100.1.2");
         assert!(answers("", &["--name", "Our Realm", "--friends", "--public"]).is_err());
+    }
+
+    #[test]
+    fn rules_are_asked_only_when_wanted_and_flags_set_single_ones() {
+        let asked = answers("\n\nyes\nmaybe\non\n500\n2000000\n0\n\n300\n", &[]).unwrap().rules;
+        let wanted = ServerRules { cheats: true, starting_coins: Some(500), starting_station_cash: Some(0), coin_rate: 100, xp_rate: 300 };
+        assert_eq!(asked, wanted);
+        let one = answers("\n\n", &["--starting-coins", "250"]).unwrap().rules;
+        assert_eq!(one, ServerRules { starting_coins: Some(250), ..Default::default() });
+        for bad in [["--cheats", "yes"], ["--starting-coins", "-5"], ["--starting-station-cash", "1000001"], ["--coin-rate", "50"]] {
+            assert!(answers("\n\n\n", &bad).is_err(), "{bad:?}");
+        }
     }
 
     #[test]

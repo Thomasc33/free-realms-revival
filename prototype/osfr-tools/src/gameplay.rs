@@ -49,6 +49,7 @@ mod checkers_table;
 mod hosted_chess;
 mod music_table;
 mod outcome_merge;
+mod own_cheats;
 mod spot_table;
 mod treasure_war_table;
 mod sword_table;
@@ -222,6 +223,9 @@ pub struct GameplayState {
     /// Every wheel's spins (day, extra spins, streak); absent until a wheel is spun.
     #[serde(default, skip_serializing_if = "crate::daily_wheel::Ledger::is_empty")]
     pub wheel_spins: crate::daily_wheel::Ledger,
+    /// A cheat changed this character (`own_cheats.rs`); never cleared, absent until then.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cheats_used: bool,
 }
 
 /// Opt-in Harvesting candidate bound by this gateway integration: Farnum's
@@ -394,6 +398,7 @@ pub struct Gameplay {
     /// The encounter holds the job's max health (`startup_health.rs`); not saved.
     health_synced: bool,
     game_rules: GameRuleSet,
+    cheats_used: bool,
     profile_content_directory: Option<PathBuf>,
     recipe_catalog: Arc<crate::recipes::RecipeCatalog>,
     learned_recipes: BTreeSet<u32>,
@@ -711,6 +716,7 @@ impl Gameplay {
             .unwrap_or_default();
         let earned_cards = state.as_ref().map(|s| s.earned_cards.clone()).unwrap_or_default();
         let mut warp = Box::new(cloned(directory, "travel", || travel::registry(directory))?);
+        let cheats_used = state.as_ref().is_some_and(|s| s.cheats_used);
         let saved_derby = state.as_ref().and_then(|s| s.derby.clone());
         let saved_hunt = state.as_ref().and_then(|s| s.artifact_hunt.clone());
         let saved_chess = state.as_ref().and_then(|s| s.chess);
@@ -1234,6 +1240,7 @@ impl Gameplay {
             npc_quests_synced: false,
             health_synced: false,
             game_rules: GameRuleSet::default(),
+            cheats_used,
             profile_content_directory: directory
                 .join("profiles.json")
                 .is_file()
@@ -1549,6 +1556,7 @@ impl Gameplay {
             last_spin_day: self.daily_wheel.last_spin_day(),
             wheel_spins: self.daily_wheel.ledger().clone(),
             earned_cards: self.earned_cards.clone(),
+            cheats_used: self.cheats_used,
         };
         content_presence::restore_skipped(&mut state, &self.dormant);
         state
@@ -2066,6 +2074,7 @@ impl Gameplay {
         }
         if self.kart_entry.as_ref().is_some_and(|k| k.active()) {
             let mut staged = self.clone();
+            let boost = staged.payout_boost();
             let kart = staged.kart_entry.as_mut().ok_or_else(|| unloaded("kart"))?;
             let before = kart.state().clone();
             let mut replies = kart.tick(now_ms)?;
@@ -2087,7 +2096,7 @@ impl Gameplay {
                 kart.claim_reward_with_event(
                     &mut staged.inventory,
                     profiles,
-                    staged.consumable_effects.boost(),
+                    boost,
                 )?
             } else {
                 crate::kart_gateway::KartRewardClaim::default()
@@ -2442,7 +2451,7 @@ impl Gameplay {
         }
         let capacity = self.reward_bag_capacity();
         let rewards = RewardState::new(self.inventory.clone(), self.reward_profiles(), capacity)
-            .with_boost(self.consumable_effects.boost());
+            .with_boost(self.payout_boost());
         let mut staged = self.progression_extras.clone();
         let change = staged.handle(inner, &rewards, &self.achievement_bindings)?;
         if !change.handled {
@@ -2671,6 +2680,7 @@ impl Gameplay {
         now_ms: u64,
     ) -> io::Result<Outcome> {
         let mut out = Outcome::default();
+        let boost = self.payout_boost();
         let kart = self.kart_entry.as_mut().ok_or_else(|| unloaded("kart"))?;
         if !kart.active() {
             if self.activity_busy() {
@@ -2707,7 +2717,7 @@ impl Gameplay {
                 let claim = kart.claim_reward_with_event(
                     &mut self.inventory,
                     profiles,
-                    self.consumable_effects.boost(),
+                    boost,
                 )?;
                 minigame = claim.minigame_id.map(|id| (id, claim.result()));
                 out.replies.extend(claim.replies);
@@ -2901,8 +2911,12 @@ impl Gameplay {
                     say(out, "Usage: realm coins <amount>".into());
                     return Ok(true);
                 };
-                self.grant_reward(coins.min(1_000_000), &[], out)?;
-                say(out, format!("Gave {coins} coins."));
+                let coins = coins.min(1_000_000);
+                let line = match self.grant_reward(coins, &[], out) {
+                    Ok(()) => format!("Gave {coins} coins."),
+                    Err(error) => format!("Could not give coins: {error}"),
+                };
+                say(out, line);
             }
             ["battle", id] => {
                 let Ok(battle) = id.parse::<u32>() else {
@@ -3366,7 +3380,12 @@ impl Gameplay {
 
     /// Developer commands need `--dev-tools` or a server-owned role
     /// (account store), plus a role that may run this command (`reload` is keyed with its target, e.g. `reload battles`).
+    /// Where the host turned cheats on, a player's own few cheats too (`own_cheats.rs`).
     pub fn may_run(&self, command: &str) -> bool {
+        self.staff_may_run(command) || self.may_cheat(command)
+    }
+
+    pub(crate) fn staff_may_run(&self, command: &str) -> bool {
         let mut words = command.split_whitespace();
         let first = words.next().unwrap_or_default();
         let key = if first == "reload" {
@@ -3411,7 +3430,9 @@ impl Gameplay {
         if !self.developer_command_denied(inner, guid)? {
             return Ok(None);
         }
-        let mut message = if self.role_commands {
+        let mut message = if self.game_rules.policy.cheats {
+            crate::server_rules::OWN_CHEATS_HELP
+        } else if self.role_commands {
             "Cannot do that: your account role does not allow this command."
         } else {
             "Cannot do that: developer command requires --dev-tools and an authorized account role."
@@ -4426,7 +4447,7 @@ impl Gameplay {
     /// Experience for the active job; a level that unlocks a job ability
     /// refreshes the ability bar at once. L087: a live star booster raises it.
     fn award_job_xp(&mut self, amount: u32, out: &mut Outcome) -> io::Result<()> {
-        let amount = self.consumable_effects.boost().stars(amount);
+        let amount = self.payout_boost().stars(amount);
         let profile = self.profiles()?.active();
         let before = self.job_level(profile);
         let profiles = self.profiles_mut()?;

@@ -83,7 +83,7 @@ impl Gameplay {
         out: &mut Outcome,
     ) -> io::Result<Option<(u32, u32)>> {
         // L087: a live coin booster raises the coins here; `award_job_xp` raises the stars.
-        let boost = self.consumable_effects.boost();
+        let boost = self.payout_boost();
         let coins = boost.coins(reward.coins);
         // L927: a field kill pays the active job's per-kill `activity_xp` in place of its row's
         // XP; a row that pays none still pays none.
