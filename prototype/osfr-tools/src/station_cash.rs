@@ -1503,11 +1503,14 @@ pub fn place_order(
     grant_lot: LotGrant,
 ) -> OrderOutcome {
     if busy {
-        return refusal(order, ORDER_FAILURE);
+        return refusal_saying(order, ORDER_FAILURE, "Finish what you are playing before you buy.");
     }
     let (listing, detail, total, replay) = match price(catalogue, wallet, inventory.state(), order)
     {
         Ok(priced) => priced,
+        Err(ORDER_FAILURE) if already_owned(catalogue, inventory.state(), order) => {
+            return refusal_saying(order, ORDER_FAILURE, "You have this already.");
+        }
         Err(result) => return refusal(order, result),
     };
     // The client restarts tracking IDs at 1. A matching paid order grants nothing, so a
@@ -1543,7 +1546,7 @@ pub fn place_order(
             Err(_) => return refusal(order, ORDER_FAILURE),
         };
         if staged.state().bag_stacks() > bag_capacity {
-            return refusal(order, ORDER_FAILURE);
+            return refusal_saying(order, ORDER_FAILURE, "Your bag is full.");
         }
         *inventory = staged;
         (granted.replies, granted.granted)
@@ -1620,15 +1623,22 @@ fn price<'a>(
     Ok((listing, detail, total, replay))
 }
 
+/// Whether an otherwise good order names something that is sold once and owned.
+fn already_owned(catalogue: &Catalogue, inventory: &InventoryState, order: &OrderRequest) -> bool {
+    let plain = !order.gift && !order.coupon && order.details.len() == 1;
+    plain && catalogue.listing(order.details[0].bundle_id).is_some_and(|listing| listing.owned_by(inventory))
+}
+
 fn refusal(order: &OrderRequest, result: u32) -> OrderOutcome {
+    refusal_saying(order, result, &order.tracking_id.to_string())
+}
+
+/// A refusal with its reason where the order id stands, as the disabled shop and spent event stock
+/// answer (`order_packet`).
+fn refusal_saying(order: &OrderRequest, result: u32, words: &str) -> OrderOutcome {
     OrderOutcome {
         result_code: result,
-        replies: vec![order_packet(
-            order.tracking_id,
-            result,
-            &order.tracking_id.to_string(),
-            0,
-        )],
+        replies: vec![order_packet(order.tracking_id, result, words, 0)],
         ..OrderOutcome::default()
     }
 }
