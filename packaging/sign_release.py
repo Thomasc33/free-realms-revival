@@ -335,29 +335,21 @@ def check_server_zip(path, programs, entries, number):
 
 
 def plain_tar(path):
-    """The bytes of a .tar.gz that every reader of tar sees in the same way: plain headers, one entry after the other, and
-    zeros to the end. Python and GNU tar treat odd headers differently, and one could hide a second install.sh in them."""
+    """The bytes of a .tar.gz that every program unpacks in the same way: exactly what comes out when the entries that Python
+    sees are packed again as GNU tar does. In odd headers, or after the end, one could hide a second install.sh."""
     try:
         data = gzip.decompress(path.read_bytes())
-    except (OSError, EOFError, zlib.error):
-        raise Refused(f"{path.name} is not a whole .tar.gz.") from None
-    at = entries = 0
-    while any(data[at:at + 512]):
-        head = data[at:at + 512]
-        size = re.fullmatch(rb"([0-7]{11})[\0 ]", head[124:136])
-        # The type is a file, a folder or a link, and the part that some readers put before the name is empty.
-        if not size or head[156:157] not in b"0125" or any(head[345:]):
-            raise Refused(f"{path.name} has an entry that only some programs would unpack, at byte {at}.")
-        at += 512 + (int(size[1], 8) + 511) // 512 * 512
-        entries += 1
-    if any(data[at:]):
-        raise Refused(f"{path.name} has something after its end.")
-    try:
-        members = tarfile.open(fileobj=io.BytesIO(data), mode="r:").getmembers()
-    except tarfile.TarError:
-        members = []
-    if len(members) != entries:
-        raise Refused(f"{path.name} has an entry that only some programs would unpack.")
+        again = b""
+        with tarfile.open(fileobj=io.BytesIO(data), mode="r:") as archive:
+            for item in archive:
+                content = archive.extractfile(item).read() if item.isreg() else b""
+                if len(content) != item.size:
+                    raise Refused(f"{path.name} has an odd entry, {item.name}.")
+                again += item.tobuf(tarfile.GNU_FORMAT, "ascii", "strict") + content + bytes(-len(content) % 512)
+    except (OSError, EOFError, ValueError, zlib.error, tarfile.TarError):
+        raise Refused(f"{path.name} is not a whole, plain .tar.gz.") from None
+    if not data.startswith(again) or any(data[len(again):]):
+        raise Refused(f"{path.name} has an entry that some programs would unpack in another way.")
     return data
 
 

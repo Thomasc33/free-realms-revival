@@ -62,7 +62,7 @@ def linux_files(platform):
 def linux_archive(files, *more):
     """The .tar.gz with these files; `more` are entries of any kind."""
     out = io.BytesIO()
-    with tarfile.open(fileobj=out, mode="w:gz") as archive:
+    with tarfile.open(fileobj=out, mode="w:gz", format=tarfile.GNU_FORMAT) as archive:
         for folder in ("free-realms-server", "free-realms-server/bin"):
             item = tarfile.TarInfo(folder)
             item.type, item.mode = tarfile.DIRTYPE, 0o755
@@ -443,8 +443,8 @@ class SignRelease(unittest.TestCase):
             # What Python's tarfile does not see but GNU tar unpacks, and the other way round.
             plain = gzip.decompress(linux_archive(good))
             end = len(plain.rstrip(b"\0")) + 511 & ~511
-            evil = tarfile.TarInfo("free-realms-server/install.sh").tobuf(tarfile.USTAR_FORMAT)
-            for what, header_at in {"device": 329, "size": 124, "prefix": 345, "none": None}.items():
+            evil = tarfile.TarInfo("free-realms-server/install.sh").tobuf(tarfile.GNU_FORMAT)
+            for what, header_at in {"device": 329, "size": 124, "mode": 100, "time": 136, "prefix": 345, "none": None}.items():
                 changed = bytearray(evil)
                 if header_at:
                     changed[header_at:header_at + 7] = b"zzzzzzz"
@@ -454,6 +454,12 @@ class SignRelease(unittest.TestCase):
                     (self.temp / name).write_bytes(gzip.compress(raw, 1))
                     with self.subTest(what, at=start - end), self.assertRaises(tool.Refused):
                         tool.check_linux_archive(self.temp / name, platform, "HEAD", TAG[1:])
+            link_with_size = tarfile.TarInfo("free-realms-server/bin")  # who skips the size, and who takes it for the next entry?
+            link_with_size.type, link_with_size.linkname, link_with_size.size = tarfile.SYMTYPE, "x", 512
+            raw = plain[:end] + link_with_size.tobuf(tarfile.GNU_FORMAT) + evil + bytes(1024)
+            (self.temp / name).write_bytes(gzip.compress(raw, 1))
+            with self.assertRaisesRegex(tool.Refused, "odd entry"):
+                tool.check_linux_archive(self.temp / name, platform, "HEAD", TAG[1:])
             hub = FakeGitHub({**self.built, name: next(iter(cases.values()))})
             self.refused("does not sign: keys/server.id", self.publish, hub, "--yes")
             self.assertTrue(hub.draft)
