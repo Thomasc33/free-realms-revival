@@ -4,13 +4,19 @@
 #
 # The caller sets: DATA (our writable folder), PACKAGE (folder with osfr-launcher.exe and VERSION),
 # WINE_CANDIDATES, PRIVATE_WINE_BIN, WINE_WHAT, and the functions ui_busy, ui_error and offer_wine.
+# It may set wine_fits, which says whether a Wine that was found may open our prefix.
 
-PREFIX="$DATA/prefix"
-PRIVATE_WINE="$DATA/wine"
-LAUNCHER_DIR="$PREFIX/drive_c/FreeRealmsRevival"
-LAUNCHER="$LAUNCHER_DIR/osfr-launcher.exe"
-STAMP="$LAUNCHER_DIR/installed-by-package"
-LOG="$DATA/setup.log"
+use_data() { # FOLDER: keep everything there from now on
+    DATA="$1"
+    PREFIX="$DATA/prefix"
+    PRIVATE_WINE="$DATA/wine"
+    LAUNCHER_DIR="$PREFIX/drive_c/FreeRealmsRevival"
+    LAUNCHER="$LAUNCHER_DIR/osfr-launcher.exe"
+    STAMP="$LAUNCHER_DIR/installed-by-package"
+    CLOSED="$PREFIX/closed-by-package"
+    LOG="$DATA/setup.log"
+}
+use_data "$DATA"
 
 log() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>"$LOG"; }
 
@@ -152,16 +158,62 @@ runs_32bit() {
     [ "$(run_wine 'C:\windows\syswow64\cmd.exe' /c 'echo frr-32bit-ok' 2>>"$LOG" | tr -d '\r\n')" = 'frr-32bit-ok' ]
 }
 
+# The folders that Wine makes as links to the player's own, for each Windows user.
+WINE_LINKS=(Desktop Documents Downloads Music Pictures Videos AppData/Roaming/Microsoft/Windows/Templates)
+
+wine_link() { # LINK: Wine made it, not the player
+    local target
+    target="$(readlink "$1")" || return 1
+    case "$target" in /*) ;; *) return 1 ;; esac
+    [ -s "$CLOSED" ] || return 0 # the player has not used this prefix yet
+    case "$target" in
+        "$HOME" | "$HOME"/Desktop | "$HOME"/Documents | "$HOME"/Downloads | "$HOME"/Music | "$HOME"/Pictures) return 0 ;;
+        "$HOME"/Movies | "$HOME"/Videos | "$HOME"/Templates) return 0 ;;
+    esac
+    return 1
+}
+
+# Wine shows Windows programs the whole disk as Z: and the player's own Documents, Desktop and so on
+# as folders of the Windows user. Take both away. Only in a prefix that make_prefix marked when it was
+# new: in an older one the player may have files behind those links. This hides the player's files; it
+# is no sandbox. Wine makes Z: only in a new prefix, and those links only for a missing folder. So every
+# start puts missing ones back before Wine runs, also after a stop between "rm" and "mkdir" below.
+close_prefix() {
+    local link user name
+    [ -f "$CLOSED" ] || return 0
+    for link in "$PREFIX/dosdevices/"?:; do
+        [ "$(readlink "$link")" = / ] || continue
+        rm "$link" 2>>"$LOG" || return 1
+    done
+    for user in "$PREFIX/drive_c/users"/*; do
+        if [ ! -d "$user" ] || [ "${user##*/}" = Public ]; then continue; fi
+        for name in "${WINE_LINKS[@]}"; do
+            link="$user/$name"
+            # The player moved AppData to a disk that is not there now: leave it alone.
+            case "$name" in AppData/*) if [ -L "$user/AppData" ] && [ ! -d "$user/AppData" ]; then continue; fi ;; esac
+            if wine_link "$link"; then
+                rm "$link" 2>>"$LOG" || return 1
+            fi
+            if [ ! -e "$link" ] && [ ! -L "$link" ]; then
+                mkdir -p "$link" 2>>"$LOG" || return 1
+            fi
+        done
+    done
+}
+
 # make_prefix: fails, and leaves no half-made prefix, if this Wine cannot run 32-bit programs.
 make_prefix() {
     local fresh=1
     [ -f "$PREFIX/system.reg" ] && fresh=0
     mkdir -p "$PREFIX"
+    # Marked before Wine fills it, so that a setup that is cut off is closed the next time.
+    [ -e "$PREFIX/drive_c" ] || : >"$CLOSED"
     log "prefix with $WINE ($("$WINE" --version 2>/dev/null))"
     if [ "$fresh" -eq 1 ]; then
         # Without mscoree and mshtml Wine skips its offers to fetch .NET and a web engine.
         WINEDLLOVERRIDES='mscoree,mshtml=' run_wine wineboot -i >>"$LOG" 2>&1 || log "wineboot said $?"
     fi
+    close_prefix || log 'the prefix could not be closed'
     if runs_32bit; then
         return 0
     fi
@@ -191,6 +243,10 @@ find_wine() { # sets WINE; a Wine from the system comes first, our private copy 
     refused="$(cat "$DATA/wine-refused" 2>/dev/null)"
     for candidate in "${FRR_WINE:-}" "${WINE_CANDIDATES[@]}" "$PRIVATE_WINE_BIN"; do
         if [ ! -x "$candidate" ] || [ "$candidate" = "$refused" ]; then continue; fi
+        if declare -F wine_fits >/dev/null && ! wine_fits "$candidate"; then
+            log "$candidate is not the kind of Wine for this prefix"
+            continue
+        fi
         major="$(wine_major "$candidate")" || continue
         if [ "$major" -lt 8 ]; then
             log "$candidate is Wine $major: too old"
@@ -202,8 +258,20 @@ find_wine() { # sets WINE; a Wine from the system comes first, our private copy 
     return 1
 }
 
-# Find a Wine that runs 32-bit programs and make the prefix with it, asking the player as needed.
+# A Wine that works and, if the prefix is one of the closed ones, a prefix that is closed.
 ready_wine() {
+    find_working_wine || return 1
+    if close_prefix; then
+        # From now on, other links in there are the player's.
+        if [ -f "$CLOSED" ] && [ ! -s "$CLOSED" ]; then echo closed >"$CLOSED"; fi
+        return 0
+    fi
+    ui_error "Your own folders could not be taken out of the Windows folder. Details: $LOG"
+    return 1
+}
+
+# Find a Wine that runs 32-bit programs and make the prefix with it, asking the player as needed.
+find_working_wine() {
     local tries now
     for tries in 1 2 3; do
         if ! find_wine; then

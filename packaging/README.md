@@ -9,6 +9,35 @@ You need `git`, [`gh`](https://cli.github.com) (signed in) and [`uv`](https://do
 `%APPDATA%\FreeRealmsRevival\release-signing-key.hex` (64 hex digits; `--key` names another file). Keep an offline
 copy: launchers accept no other key, so if it is lost, every player must install again by hand.
 
+## What runs where (2026-12-23)
+
+**Tested** means that an automatic test starts it on that kind of machine. **Besides Windows on a PC, the game itself was played on one
+Mac only, in two short runs** ([what was seen](macos/README.md)). The rows marked "new" have jobs in `packaging-checks.yml` that have **not run yet**.
+
+| For | File | Built | Tested |
+|---|---|---|---|
+| Windows, PC: launcher | `FreeRealmsRevival-Setup-x64.exe`, `-x64.msi` | yes | yes |
+| Windows 11, ARM: launcher | the same x64 files, in Windows' own emulation | yes | no |
+| Windows 11, ARM: ARM launcher | none in a release ([why](windows/README.md#windows-on-arm)) | links on a PC; checks job is new | no |
+| Linux, PC: launcher in Wine | `.AppImage`, `_amd64.deb` | yes | launcher yes, game no |
+| Linux, ARM: launcher in Hangover | experiment, `_arm64.deb` from the checks only ([more](linux/README.md#64-bit-arm)) | new | no |
+| Mac, Apple Silicon: launcher in Wine 11.0 with Rosetta 2 | `FreeRealmsRevival.dmg` | yes | launcher yes, game no |
+| Mac, Apple Silicon, macOS 27: launcher in Mach9, offered first | the same `.dmg` ([more](macos/README.md#mach9-without-rosetta-2)) | yes | checks job is new; setup and, apart from it, the game by hand on one Mac |
+| Mac, Intel: launcher in Wine | the same `.dmg` | yes | Wine hangs on GitHub's virtual Macs |
+| Server: Windows, PC | `free-realms-server-windows-x86_64.zip` | yes | yes |
+| Server: Windows, ARM | `free-realms-server-windows-arm64.zip` | links on a PC; workflow job is new | no |
+| Server: Linux, PC | `free-realms-server-linux-x86_64.tar.gz` | yes | yes, with systemd |
+| Server: Linux, ARM | `free-realms-server-linux-aarch64.tar.gz` | links on a PC (musl); workflow job is new | no |
+| Server: Mac, both kinds | `free-realms-server-macos-universal.zip` | on one Mac; workflow job is new | its own check passed on that Mac, both halves; no player joined |
+
+On Linux `free-realms-server-linux-$(uname -m).tar.gz` names the right file. Change this table when a job has run.
+
+A release needs the files for PCs and the `.dmg`; without one of them no draft is made. The three server files for ARM and
+Mac are **optional** (`packaging/release_files.py` holds both lists). If the job of an optional file fails, the draft is
+made without it: the run ends red, its summary and the draft's notes name the missing file, and `sign_release.py` warns.
+Publish without it, or delete the draft, fix the job and build again. Whether these three jobs pass on GitHub is not
+known yet: run "Packaging checks" first.
+
 ## Cut a release
 
 1. Set the new version in `launcher/Cargo.toml` and in `launcher/Cargo.lock` (the `osfr-launcher` entry), commit,
@@ -21,7 +50,8 @@ copy: launchers accept no other key, so if it is lost, every player must install
    ```
 
    Pushing a tag `v0.4.0` does the same.
-3. Write the notes. The first bullet under `## New` is the news line on the launcher's Play page.
+   The run is also red when only an optional file is missing. The draft is there then: read the run's summary.
+3. Write the notes. Keep the part "Not in this release" if the draft has one. The first bullet under `## New` is the news line on the launcher's Play page.
 
    ```
    gh release edit v0.4.0 -R Thomasc33/free-realms-revival --notes-file notes.md

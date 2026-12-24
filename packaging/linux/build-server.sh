@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build free-realms-server-linux-x86_64.tar.gz. Build on the oldest distribution to support: the
+# Build free-realms-server-linux-x86_64.tar.gz, or -aarch64 on a 64-bit ARM computer. Build on the oldest distribution to support: the
 # programs need at least its glibc. Usage: packaging/linux/build-server.sh VERSION OUTPUT-FOLDER
 # SPDX-License-Identifier: AGPL-3.0-or-later
 set -euo pipefail
@@ -8,6 +8,8 @@ if [ $# -ne 2 ] || ! [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     exit 2
 fi
 version="$1"
+arch="$(uname -m)"
+case "$arch" in x86_64 | aarch64) ;; *) echo "No server package for $arch" >&2; exit 1 ;; esac
 mkdir -p "$2"
 out="$(readlink -f "$2")"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -27,5 +29,5 @@ strip "$top/bin/"*
 install -m 644 "$here/server/"* "$repo/LICENSE" "$repo/LICENSE-Apache-2.0.txt" "$repo/NOTICE" "$repo/launcher/release-key.pub" "$top/"
 printf '%s\n' "$version" >"$top/VERSION"
 tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@${SOURCE_DATE_EPOCH:-$(git -C "$repo" log -1 --format=%ct)}" \
-    -C "$work" -cf - free-realms-server | gzip -n9 >"$out/free-realms-server-linux-x86_64.tar.gz"
+    -C "$work" -cf - free-realms-server | gzip -n9 >"$out/free-realms-server-linux-$arch.tar.gz"
 ls -l "$out"

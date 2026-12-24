@@ -23,6 +23,8 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+from release_files import OPTIONAL, REQUIRED
+
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
@@ -41,14 +43,11 @@ SERVER_ZIP = "free-realms-server-windows-x86_64.zip"
 # The same server for other computers: {zip: ending of its program names}. The native
 # launchers get their programs too (NATIVE_SERVERS), as files of their own.
 OTHER_SERVER_ZIPS = {"free-realms-server-windows-arm64.zip": ".exe", "free-realms-server-macos-universal.zip": ""}
+OTHER_KINDS = {"free-realms-server-windows-arm64.zip": {"windows-arm64"},
+               "free-realms-server-macos-universal.zip": {"macos-arm64", "macos-x64"}}
 MAC_GUIDE = "READ-ME-FIRST.txt"
-PACKAGES = (
-    "FreeRealmsRevival-Setup-x64.exe", "FreeRealmsRevival-x64.msi",
-    "FreeRealmsRevival-x86_64.AppImage", "free-realms-revival_amd64.deb",
-    "free-realms-server-linux-x86_64.tar.gz", "free-realms-server-linux-aarch64.tar.gz", "FreeRealmsRevival.dmg",
-    *OTHER_SERVER_ZIPS,
-)
-BUILT = (LAUNCHER, *PROGRAMS, SERVER_ZIP, *PACKAGES)
+PACKAGES = tuple(name for name in REQUIRED if name not in (LAUNCHER, *PROGRAMS, SERVER_ZIP))
+BUILT = (*REQUIRED, *OPTIONAL)
 # The native launcher and server of the other kinds of computer. Each kind has signed manifests of its own,
 # `launcher-manifest-KIND.json` and `server-manifest-KIND.json`, with "platform": KIND inside
 # (launcher/src/release.rs, `manifest_name`). Launchers for these are not built by the workflow yet, so a
@@ -208,6 +207,37 @@ def program(path):
     return data
 
 
+def kinds(data):
+    """The kinds of computer that a built program starts on, by its own headers."""
+    def number(at, size=4, order="little"):
+        return int.from_bytes(data[at:at + size], order)
+    mac = {0x01000007: "macos-x64", 0x0100000C: "macos-arm64"}
+    if data.startswith(b"MZ"):
+        at = number(60)
+        found = {0x8664: "windows-x64", 0xAA64: "windows-arm64"}.get(number(at + 4, 2))
+        return {found} if found and data[at:at + 4] == b"PE\0\0" else set()
+    if data.startswith(b"\x7fELF\x02\x01"):
+        return {62: {"linux-x64"}, 183: {"linux-arm64"}}.get(number(18, 2), set())
+    if data.startswith(bytes.fromhex("cffaedfe")):
+        return {mac[number(4)]} if number(4) in mac else set()
+    if not data.startswith(bytes.fromhex("cafebabe")):
+        return set()
+    found = set()
+    for at in range(8, 8 + 20 * min(number(4, order="big"), 8), 20):
+        kind, start = number(at, order="big"), number(at + 8, order="big")
+        if data[start:start + 8] != bytes.fromhex("cffaedfe") + kind.to_bytes(4, "little") or kind not in mac:
+            return set()  # a table that names a program which is not there
+        found.add(mac[kind])
+    return found
+
+
+def check_kind(data, zip_name, program_name):
+    """A program in the zip for another computer must be one for that computer."""
+    if kinds(data) != OTHER_KINDS[zip_name]:
+        raise Refused(f"{program_name} is not a program for {' and '.join(sorted(OTHER_KINDS[zip_name]))}, "
+                      f"which {zip_name} needs.")
+
+
 def write_manifests(tag, upstream, commit, launcher, server, out):
     """Write both manifests and the changed files they name to `out`; return the names written."""
     version(tag)
@@ -250,9 +280,9 @@ def write_manifests(tag, upstream, commit, launcher, server, out):
     return sorted(written)
 
 
-def check_server_zip(path, programs, entries):
+def check_server_zip(path, programs, entries, number):
     """The server zip holds only what this release signs: the very programs that launchers get, from
-    one build, and the content of the manifest. So no game file, key or stray file can be in it.
+    one build, and the content of the manifest, all of version `number`. So no game file, key or stray file can be in it.
     In a zip for another computer the programs are its own; the rest must still be the manifest's."""
     name = Path(path).name
     top = "free-realms-server/"
@@ -267,6 +297,11 @@ def check_server_zip(path, programs, entries):
         ours |= {program: sha256(Path(programs, program).read_bytes()) for program in PROGRAMS}
     with zipfile.ZipFile(path) as archive:
         found = {file.removeprefix(top): sha256(archive.read(file)) for file in archive.namelist() if file.startswith(top)}
+        said = archive.read(top + "VERSION").decode(errors="replace").strip() if "VERSION" in found else number
+        if name in OTHER_SERVER_ZIPS:
+            for file in (program.removesuffix(".exe") + OTHER_SERVER_ZIPS[name] for program in ZIP_PROGRAMS):
+                if file in found:
+                    check_kind(archive.read(top + file), name, file)
         odd = [file for file in archive.namelist() if not file.startswith(top)]
     odd += [file for file, digest in found.items() if file not in free and ours.get(file) != digest]
     if odd:
@@ -274,24 +309,8 @@ def check_server_zip(path, programs, entries):
     lacks = sorted(file for file in ours.keys() | free if file not in found)
     if lacks:
         raise Refused(f"{name} lacks {', '.join(lacks[:10])}")
-
-
-def kinds(data):
-    """The kinds of computer that a built program starts on, by its header."""
-    def number(at, size, order="little"):
-        return int.from_bytes(data[at:at + size], order)
-    if data.startswith(b"MZ"):
-        header = number(0x3C, 4)
-        found = {0x8664: "windows-x64", 0xAA64: "windows-arm64"}.get(number(header + 4, 2))
-        return {found} if found and data[header:header + 4] == b"PE\0\0" else set()
-    if data.startswith(b"\x7fELF\x02\x01"):
-        return {62: {"linux-x64"}, 183: {"linux-arm64"}}.get(number(18, 2), set())
-    mac = {0x01000007: "macos-x64", 0x0100000C: "macos-arm64"}
-    if data.startswith(bytes.fromhex("cffaedfe")):
-        return {mac[number(4, 4)]} if number(4, 4) in mac else set()
-    if data.startswith(bytes.fromhex("cafebabe")):
-        return {mac.get(number(8 + 20 * at, 4, "big")) for at in range(min(number(4, 4, "big"), 8))} - {None}
-    return set()
+    if said != number:
+        raise Refused(f"{name} says it is version {said[:20]!r}, not {number}.")
 
 
 def native_program(name, data, platform):
@@ -410,9 +429,12 @@ def publish(args):
     key = load_key(args.key)
     upstream = upstream_manifest(args.upstream_tag)
     names = {asset["name"] for asset in info["assets"]}
-    missing = [name for name in BUILT if name not in names]
+    missing = [name for name in REQUIRED if name not in names]
     if missing and not (args.allow_missing and set(missing) <= set(PACKAGES)):
         raise Refused("The draft lacks " + ", ".join(missing) + ". (--allow-missing goes on without packages.)")
+    without = [name for name in OPTIONAL if name not in names]
+    if without:
+        print("WARNING: this release goes out WITHOUT " + ", ".join(without) + ". The notes should say so.")
 
     with tempfile.TemporaryDirectory(prefix="osfr-release-") as temp:
         out = Path(temp)
@@ -437,7 +459,7 @@ def publish(args):
         entries = json.loads((out / SERVER_MANIFEST).read_bytes())["files"]
         for name in present:
             if name == SERVER_ZIP or name in OTHER_SERVER_ZIPS:
-                check_server_zip(out / name, out, entries)
+                check_server_zip(out / name, out, entries, args.tag[1:])
         native = write_native_manifests(args.tag, out, present, entries)
         made += native
         made += [sign_file(key, out / name).name for name in (LAUNCHER_MANIFEST, SERVER_MANIFEST, *native)

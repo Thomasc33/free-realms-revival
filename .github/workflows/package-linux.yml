@@ -13,6 +13,10 @@ on:
         description: Install and start what was built, with Wine, on a virtual screen
         type: boolean
         default: true
+      arm64-desktop:
+        description: Experimental, not for releases - also make the .deb for 64-bit ARM
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -67,6 +71,7 @@ jobs:
       - name: Build
         env:
           VERSION: ${{ inputs.version }}
+          FRR_ARM64: ${{ inputs.arm64-desktop && '1' || '' }}
         run: bash packaging/linux/build.sh launcher-windows/osfr-launcher.exe "$VERSION" dist
       - name: Install and start it in Wine
         if: inputs.test
@@ -86,4 +91,10 @@ jobs:
             dist/FreeRealmsRevival-x86_64.AppImage
             dist/free-realms-revival_amd64.deb
             dist/free-realms-server-linux-x86_64.tar.gz
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.arm64-desktop
+        with:
+          name: linux-arm64-experiment # not "package-...": the release must not pick it up
+          path: dist/free-realms-revival_arm64.deb
           if-no-files-found: error
