@@ -2478,6 +2478,10 @@ impl Drop for Launcher {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     platform::keep_files_private();
     let raw_args: Vec<_> = std::env::args_os().skip(1).collect();
+    if raw_args == ["--version"] {
+        println!("{}", env!("CARGO_PKG_VERSION")); // the packages ask which of two launchers is newer
+        return Ok(());
+    }
     if let Some(result) =
         osfr_launcher::key_command(raw_args.iter().map(|arg| arg.to_str().unwrap_or("")))
     {
@@ -2650,7 +2654,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .with_min_inner_size([640.0, 480.0])
             // A screenshot run must not take the keyboard from whoever is at the PC.
             .with_active(screenshot.is_none())
-            .with_title("Free Realms Expanded - Launcher"),
+            .with_title("Free Realms Expanded - Launcher")
+            .with_app_id("free-realms-revival"), // the name of the Linux menu entry
         renderer: eframe::Renderer::Glow,
         ..Default::default()
     };

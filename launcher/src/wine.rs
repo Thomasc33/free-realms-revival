@@ -1,6 +1,6 @@
 //! Wine, for the game itself: the launcher and the servers are native programs on macOS and Linux,
-//! and only `FreeRealms.exe` needs it. The rules are those of the packages' `packaging/common/core.sh`
-//! and `packaging/macos/free-realms-revival.sh`, and both use the same files and folders:
+//! and only `FreeRealms.exe` needs it. The packages up to v0.5.1 ran the
+//! Windows launcher in Wine and kept these same files and folders by the same rules, so theirs are found:
 //!
 //! - `prefix/`: the Windows folder. `prefix/closed-by-package` is there when one of us marked it as it
 //!   was new, and has text once the player has used it. Only a marked folder is ever closed or removed.
@@ -30,7 +30,7 @@ pub const NO_WINE: &str = "Free Realms is a Windows program, and this computer n
 const OLDEST: u32 = 8;
 /// (R) The CrossOver bottle the launcher makes for the game.
 const BOTTLE: &str = "Free Realms Revival";
-/// The files that `core.sh` keeps too; see above.
+/// The files that those packages kept too; see above.
 const CLOSED: &str = "closed-by-package";
 const MAKER: &str = "made-by-wine";
 const PRIVATE: &str = "private";
@@ -446,8 +446,8 @@ fn maker(data: &Path, kind: Kind) -> Option<String> {
 /// Wine shows Windows programs the whole disk as Z:, and the player's own Desktop, Documents and so on
 /// as folders of the Windows user (macOS would also ask the player about each). Take both away, but only
 /// in a folder that was marked when it was new: in another one the player may have files behind those
-/// links. A program that means to can still reach every file: this is tidiness, not a sandbox. The same
-/// as `close_prefix` in `core.sh`: also what a stop between "remove" and "make" left is put right.
+/// links. A program that means to can still reach every file: this is tidiness, not a sandbox. This
+/// puts right what a stop between "remove" and "make" left, too.
 fn close(prefix: &Path, home: &Path) -> std::io::Result<()> {
     let Ok(marker) = fs::metadata(prefix.join(CLOSED)) else { return Ok(()) };
     let used = marker.len() > 0;
@@ -732,11 +732,9 @@ mod tests {
         }
     }
 
-    /// The packages and the launcher must fetch the same Wine and close the same links.
+    /// The packaging lists every program that is downloaded, these too.
     #[test]
-    fn the_pins_and_links_are_the_packages() {
-        let Ok(core) = fs::read_to_string("../packaging/common/core.sh") else { return };
-        assert!(core.lines().any(|line| line == format!("WINE_LINKS=({})", LINKS.join(" "))));
+    fn the_pins_are_the_packages() {
         let Ok(pins) = fs::read_to_string("../packaging/common/pins.sh") else { return };
         for (name, build) in [("LINUX", LINUX), ("MACOS", MACOS), ("MACOS_ARM64", MACOS_ARM64)] {
             for line in [
