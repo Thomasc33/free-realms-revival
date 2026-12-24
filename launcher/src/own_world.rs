@@ -30,8 +30,6 @@ pub(crate) struct Own {
     /// The markers: `enrolled` holds the account's number, `admin` says that it was made admin once.
     realm: PathBuf,
     key: [u8; 32],
-    /// The key was made just now, so no world that is here knows it.
-    new_key: bool,
 }
 
 impl Own {
@@ -56,7 +54,6 @@ impl Own {
             version: local::server_release(root).parse().ok(),
             realm,
             key: super::parse_server_identity(&key).ok_or("This computer's login key cannot be read.")?,
-            new_key: !known,
         })
     }
 
@@ -112,10 +109,10 @@ impl Own {
     /// Note whose account is in the world. Without this the next start enrolls the player again, which
     /// `osfr-account` refuses. `replaced`: another world has just come in, with its own roles.
     pub fn mark(&self, world: &World, replaced: bool) -> savesync::Result<()> {
-        if self.new_key && !replaced {
-            return Ok(()); // the login was lost, and enrolling says so
-        }
         let Some(id) = world.account()? else { return Ok(()) };
+        if !replaced && !self.may_log_in(id) {
+            return Ok(()); // the login was lost, and enrolling says so each time
+        }
         let enrolled = self.realm.join("enrolled");
         let before = fs::read_to_string(&enrolled).ok();
         fs::create_dir_all(&self.realm)?;
@@ -128,6 +125,14 @@ impl Own {
             fs::write(&enrolled, id.to_string())?;
         }
         Ok(())
+    }
+
+    /// Whether that account holds this computer's key. Every world that comes in gets it (`savesync`).
+    fn may_log_in(&self, id: u64) -> bool {
+        let store = fs::read(self.local.account_store()).ok();
+        let store: serde_json::Value = store.and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
+        let keys = store["store"]["public_keys"][id.to_string()].as_array();
+        keys.is_some_and(|keys| keys.contains(&serde_json::json!(self.key)))
     }
 
     /// All of it, before the servers start.
@@ -186,7 +191,7 @@ pub(crate) mod tests {
         fs::write(&tool, script).unwrap();
         platform::make_runnable(&tool).unwrap();
         let version = Some(Version(9, 0, 0));
-        let own = Own { root: root.clone(), local: LocalSettings::packaged(&root), server, version, realm, key: [2; 32], new_key: false };
+        let own = Own { root: root.clone(), local: LocalSettings::packaged(&root), server, version, realm, key: [2; 32] };
         (root, own)
     }
 
@@ -196,7 +201,7 @@ pub(crate) mod tests {
         let hash: [u8; 32] = sha2::Digest::finalize(sha2::Digest::chain_update(<sha2::Sha256 as sha2::Digest>::new(), LOCAL_HANDLE)).into();
         let store = json!({"schema_version": 1, "store": {
             "accounts": {"7": {"login_name_hash": hash, "character_guids": [1]}},
-            "characters": {"1": {"identity": {"first_name": first, "last_name": "Vale"}}}, "roles": {}, "public_keys": {"7": []}, "sanctions": {},
+            "characters": {"1": {"identity": {"first_name": first, "last_name": "Vale"}}}, "roles": {}, "public_keys": {"7": [own.key]}, "sanctions": {},
         }});
         fs::create_dir_all(own.server.join("state")).unwrap();
         fs::write(own.local.account_store(), store.to_string()).unwrap();
@@ -217,6 +222,19 @@ pub(crate) mod tests {
         own.prepare().unwrap();
         own.prepare().unwrap();
         assert_eq!(asked(&root), "create set-role set-role");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// The world knows another key than this computer has now. Only enrolling says so, at every PLAY.
+    #[test]
+    fn a_lost_login_is_not_noted_as_enrolled() {
+        let (root, mut own) = played("lost", "Ari");
+        own.key = [3; 32];
+        fs::write(root.join("server/bin/osfr-account"), "#!/bin/sh\nexit 1\n").unwrap();
+        for _ in 0..2 {
+            assert!(own.prepare().is_err());
+            assert!(!own.realm.join("enrolled").exists());
+        }
         fs::remove_dir_all(root).unwrap();
     }
 
