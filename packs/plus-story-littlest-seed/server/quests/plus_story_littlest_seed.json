@@ -288,6 +288,18 @@
        "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
       }
      ]
+    },
+    {
+     "kind": "talk_to_npc",
+     "id": 4,
+     "text_string_id": 7300323,
+     "npc_id": 9790100001,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+      }
+     ]
     }
    ],
    "rewards": [

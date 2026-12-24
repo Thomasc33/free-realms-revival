@@ -2,13 +2,16 @@
 
 It reads the pack's quests, NPCs, pick-ups, job list and text, lays them over data/content, and reports:
 missing NPCs, items, enemies, minigames, pick-ups and texts; ids used twice or outside the pack's ranges; quests nobody
-can reach; talks that cannot end; texts nothing uses. With --client it also checks models and text-id clashes against a
+can reach; talks that cannot end; texts nothing uses; texts too long for the window or too hard to read; and anything a
+level 1 player alone cannot do: levels, jobs, strong enemies, long walks. It lists the STAND-IN rows. With --client it also checks models and text-id clashes against a
 client folder (read only). Exit code 1 when something is wrong.
 
 Usage: python3 scripts/story_pack_check.py packs/plus-story-littlest-seed [--client DIR]
 """
 import argparse
 import json
+import math
+import re
 import sys
 from pathlib import Path
 
@@ -21,7 +24,11 @@ RANGES = {"text": (7300000, 7499999), "small": (3512000, 3514999), "quest": (411
           "npc": (9790100000, 9790199999)}
 MAX_TOTAL_BYTES = 32 << 20  # quest_engine.rs: quests, NPCs and jobs.json together
 MAX_LINES, MAX_CHOICES, MAX_DEPTH = 16, 5, 2  # quest_dialogue.rs
-MAX_LABEL, MAX_BODY = 60, 540  # (R) labels stay on a button; the longest original quest text has 534 letters
+# The longest texts the shipped quests and trainers show: an answer has 26 letters, a line 420, an introduction 534.
+MAX_ANSWER, MAX_LINE, MAX_BODY, MAX_LABEL, MAX_GOAL = 26, 420, 534, 49, 60
+MAX_SENTENCE = 25  # (R) words; for readers of ten years
+MAX_ENEMY_LEVEL = 5  # (R) a level 1 Brawler has 500 health and needs about three blows
+MAX_LEG = 2600  # (R) metres in a straight line from one step to the next; five and a half minutes on foot
 QUEST_FIELDS = {
     "id", "title_string_id", "giver_npc_id", "prerequisite_quest_ids", "prerequisite_any_quest_ids",
     "excludes_quest_ids", "min_level", "job", "members_only", "enabled", "live_event", "repeatable", "repeat_hours",
@@ -32,7 +39,9 @@ GOALS = {
     "talk_to_npc": {"npc_id"}, "visit_position": {"zone_id", "position", "radius"},
     "emote_at": {"phrase_id", "zone_id", "position", "radius"}, "collect_node": {"node_type", "quantity"},
     "defeat": {"kinds", "count"}, "finish_minigame": {"minigame_id", "count"}, "deliver_item": {"npc_id", "item_id", "quantity"},
+    "use_item": {"item_id", "count"}, "perform_pet_trick": {"trick_id", "count"},
 }
+UNPROVEN = {"perform_pet_trick"}  # a quest with one of these must be skippable
 
 
 def read(path):
@@ -44,7 +53,8 @@ def records(folder):
 
 
 class Checker:
-    def __init__(self, pack, client):
+    def __init__(self, pack, client, show=False):
+        self.show = show
         self.pack, self.client, self.errors, self.used = pack, client, [], set()
         self.text = {int(k): v for k, v in read(pack / "text" / "en_us.json").items()}
         self.quests, self.npcs = records(pack / "server" / "quests"), records(pack / "server" / "npcs")
@@ -56,11 +66,30 @@ class Checker:
         enemies = read(CONTENT / "enemies.json")
         self.enemies = {row["id"]: row["actor_kind_id"] for value in enemies.values() if isinstance(value, list)
                         for row in value if isinstance(row, dict) and "actor_kind_id" in row}
-        self.in_field = {self.enemies.get(camp["definition"]) for camp in read(CONTENT / "field_camps.json")["camps"]}
-        self.minigames = {goal["minigame_id"] for quest in self.base_quests.values() if quest.get("enabled", True)
-                          for goal in quest["objectives"] if goal["kind"] == "finish_minigame"}
+        self.in_field, self.camp_places = {}, {}
+        bodies = {row["spawn_guid"]: row["position"] for value in read(CONTENT / "npc_spawns_extra.json").values()
+                  if isinstance(value, list) for row in value if isinstance(row, dict) and "spawn_guid" in row}
+        for camp in read(CONTENT / "field_camps.json")["camps"]:
+            kind = self.enemies.get(camp["definition"])
+            self.in_field[kind] = max(self.in_field.get(kind, 0), camp["level"])
+            self.camp_places.setdefault(kind, []).extend(bodies[m] for m in camp.get("members", []) if m in bodies)
+        self.minigames = self.open_games()
+        self.tricks = json.dumps(read(CONTENT / "pets.json"))
+        self.stand_ins, self.legs = [], []
         self.npc_ids = {**self.base_npcs, **{n["npc_id"]: n for n in self.npcs}}
         self.client_keys, self.models = self.read_client() if client else (None, None)
+
+    @staticmethod
+    def open_games():
+        """Minigames anybody may start alone without a job (gameplay/portal_games.rs): not mail, farms, ore or recipes."""
+        found = {20, 21}  # chess and checkers
+        for name, part in (("kart_rows", "rows"), ("derby_rows", "rows"), ("music_game", "games"), ("soccer", "games"),
+                           ("tower_defense", "games"), ("fishing_spots", "spots")):
+            content = read(CONTENT / f"{name}.json")
+            for row in content.get(part) or content.get("games") or []:
+                found.update(row[k] for k in ("game_id", "id") if isinstance(row.get(k), int))
+        found.add(read(CONTENT / "artifact_hunt.json")["game_id"])
+        return found
 
     def read_client(self):
         keys = set()
@@ -88,6 +117,9 @@ class Checker:
         if text_id in self.text:
             if len(self.text[text_id]) > most:
                 self.fail(where, f"text {text_id} has {len(self.text[text_id])} letters, more than {most}")
+            for sentence in re.split(r"[.!?]+['\")]*\s|\(", self.text[text_id]):
+                if len(sentence.split()) > MAX_SENTENCE:
+                    self.fail(where, f"text {text_id} has a sentence of {len(sentence.split())} words: {sentence[:50]}")
         elif self.client_keys is None or jenkins_lookup2(f"Global.Text.{text_id}") not in self.client_keys:
             self.fail(where, f"text {text_id} does not exist")
 
@@ -102,16 +134,16 @@ class Checker:
             self.fail(where, "answers are nested too deep")
         total = len(lines)
         for line in lines:
-            self.say(where, line["text_id"])
+            self.say(where, line["text_id"], MAX_LINE)
             choices = line.get("choices", [])
             if "response_text_id" in line:
-                self.say(where, line["response_text_id"], MAX_LABEL)
+                self.say(where, line["response_text_id"], MAX_ANSWER)
             if choices and all(choice.get("retry") for choice in choices):
                 self.fail(where, "no answer leads on")
             if len(choices) > MAX_CHOICES:
                 self.fail(where, "too many answers")
             for choice in choices:
-                self.say(where, choice["response_text_id"], MAX_LABEL)
+                self.say(where, choice["response_text_id"], MAX_ANSWER)
                 total += self.lines(where, choice.get("then", []), depth + 1)
         return total
 
@@ -123,7 +155,8 @@ class Checker:
             self.fail(where, f"{kind} lacks {sorted(missing)}")
             return None
         self.sources(where, goal)
-        self.say(where, goal["text_string_id"], 100)
+        self.say(where, goal["text_string_id"], MAX_GOAL)
+        self.stand_ins += [f"{where}: {tag['evidence'].split('STAND-IN ')[1]}" for tag in goal["source"] if "STAND-IN" in tag["evidence"]]
         if "npc_id" in goal:
             npc = self.npc_ids.get(goal["npc_id"])
             if not npc or not npc.get("model_id") or not npc.get("position") or npc.get("placement") == "instance":
@@ -139,10 +172,16 @@ class Checker:
                 self.fail(where, "conversation is too long")
         if kind == "collect_node" and node_types.get(goal["node_type"], 0) < goal["quantity"]:
             self.fail(where, f"{goal['node_type']}: {node_types.get(goal['node_type'], 0)} places for {goal['quantity']}")
-        if kind == "defeat" and not self.in_field & set(goal["kinds"]):
-            self.fail(where, "none of these enemies stands in the open world")
+        if kind == "defeat":
+            levels = [self.in_field[enemy] for enemy in goal["kinds"] if enemy in self.in_field]
+            if not levels:
+                self.fail(where, "none of these enemies stands in the open world")
+            elif max(levels) > MAX_ENEMY_LEVEL:
+                self.fail(where, f"enemies of level {max(levels)} are too strong for a new player")
+        if kind == "perform_pet_trick" and not re.search(rf"\b{goal['trick_id']}\b", self.tricks):
+            self.fail(where, f"trick {goal['trick_id']} does not exist")
         if kind == "finish_minigame" and goal["minigame_id"] not in self.minigames:
-            self.fail(where, f"minigame {goal['minigame_id']} is in no quest that works today")
+            self.fail(where, f"minigame {goal['minigame_id']} does not exist, or needs a job a new player lacks")
         return None
 
     def check_nodes(self):
@@ -187,6 +226,57 @@ class Checker:
             self.fail(f"quest {lost}", "nobody can reach it")
         followed = {p for q in self.quests for p in q["prerequisite_quest_ids"]}
         return sorted(quests.keys() - followed)
+
+    def places(self, quest):
+        """Where the player has to be for each step of a quest, the giver first."""
+        spots = [self.npc_ids[quest["giver_npc_id"]].get("position")] if quest["giver_npc_id"] in self.npc_ids else []
+        pools = {row["key"]: row["node_type"] for row in self.nodes["pools"]}
+        for goal in quest["objectives"]:
+            if "npc_id" in goal:
+                spots.append(self.npc_ids.get(goal["npc_id"], {}).get("position"))
+            elif "position" in goal:
+                spots.append(goal["position"])
+            elif goal["kind"] == "collect_node":
+                spots += [s["position"] for s in self.nodes["spawns"] if pools.get(s["pool_key"]) == goal["node_type"]][:1]
+            elif goal["kind"] == "defeat":
+                spots += [place for kind in goal["kinds"] for place in self.camp_places.get(kind, [])][:1]
+        return [spot for spot in spots if spot]
+
+    def new_player(self):
+        """What a level 1 player alone could not do, or would not know how to go on from."""
+        quests = {q["id"]: q for q in self.quests}
+        for quest in self.quests:
+            where = f"quest {quest['id']}"
+            if quest.get("job") or quest.get("members_only") or quest.get("min_level", 1) > 1 or quest.get("live_event"):
+                self.fail(where, "is closed to a new player")
+            if quest.get("repeatable", False) != ("repeat_hours" in quest):
+                self.fail(where, "repeatable and repeat_hours go together")
+            for item in quest.get("acceptance", {}).get("items", []):
+                self.sources(where, item)
+                if item["definition_id"] not in self.items:
+                    self.fail(where, f"item {item['definition_id']} does not exist")
+            for need in quest["prerequisite_quest_ids"]:
+                before = quests.get(need)
+                if not before or not before["objectives"]:
+                    continue
+                if any(goal["kind"] in UNPROVEN for goal in before["objectives"]):
+                    self.fail(where, f"waits for quest {need}, which must stay skippable")
+                name = self.npc_ids.get(quest["giver_npc_id"], {}).get("name", "?")
+                last, end = before["objectives"][-1].get("npc_id"), self.text.get(before["end_text_string_id"], "")
+                if quest["id"] == need + 1 and last != quest["giver_npc_id"] and not any(
+                        word in end for word in name.split() if word not in ("Mister", "Nana")):
+                    self.fail(where, f"quest {need} does not say that {name} is next")
+                if quest["id"] == need + 1 and last in self.npc_ids:
+                    self.leg(where, self.npc_ids[last]["position"], self.npc_ids[quest["giver_npc_id"]]["position"])
+            spots = self.places(quest)
+            for start, stop in zip(spots, spots[1:]):
+                self.leg(where, start, stop)
+
+    def leg(self, where, start, stop):
+        metres = round(math.dist(start[::2], stop[::2]))
+        self.legs.append((metres, where))
+        if metres > MAX_LEG:
+            self.fail(where, f"{metres} metres from one step to the next")
 
     def run(self):
         places, seen = self.check_nodes(), set(self.base_quests)
@@ -236,6 +326,9 @@ class Checker:
         if sorted(listed) != sorted(q["id"] for q in self.quests):
             self.fail("jobs.json", "must list every quest of the pack, or the server does not start")
         ends = self.reach()
+        self.new_player()
+        self.stand_ins += [f"spawn {row['id']}: {row['source_tags']['position'].split('STAND-IN ')[1]}"
+                           for row in self.nodes["spawns"] if "STAND-IN" in row["source_tags"]["position"]]
         for text_id in sorted(self.text):
             self.in_range(f"text {text_id}", "text", text_id)
             if text_id not in self.used:
@@ -249,6 +342,10 @@ class Checker:
             self.fail("size", "quests, NPCs and jobs together are over 32 MB")
         print(f"{len(self.quests)} quests, {len(self.npcs)} NPCs, {len(self.nodes['spawns'])} pick-ups, {len(self.text)} texts")
         print(f"quests nothing follows yet (ends of a chapter or side quests): {ends}")
+        print(f"longest walks in metres: {sorted(self.legs, reverse=True)[:4]}")
+        print(f"rows that stand in for another lane: {len(self.stand_ins)}")
+        if self.show:
+            print(*self.stand_ins, sep="\n")
         print(f"room left for all packs together: {MAX_TOTAL_BYTES - size:,} bytes")
         print("models and text keys checked against the client" if self.client else "no --client: models and text keys not checked")
         return self.errors
@@ -258,8 +355,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("pack", type=Path)
     parser.add_argument("--client", type=Path)
+    parser.add_argument("--stand-ins", action="store_true", help="list every row that waits for another lane")
     args = parser.parse_args()
-    errors = Checker(args.pack, args.client).run()
+    errors = Checker(args.pack, args.client, args.stand_ins).run()
     for error in errors:
         print("WRONG", error)
     print(f"{len(errors)} problems" if errors else "OK")
