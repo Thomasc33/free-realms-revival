@@ -42,18 +42,23 @@ const CLEARS: &[(u32, &[u32])] = &[
 
 const LAST_HOPE: u32 = 3_000_050;
 
-/// The story moves Eggert to the graveyard and takes Geoffrey out of the palace.
+/// The story moves Eggert to the graveyard and takes Geoffrey out of the palace, but not before
+/// his two errands outside the story can be taken and handed in.
 #[test]
 fn chapter_one_ends_with_the_queen_cured_and_geoffrey_gone() {
     const CAMP_EGGERT: u64 = 9_000_000_315;
     const GRAVE_EGGERT: u64 = 9_500_006_001;
     const SERGEANT: u64 = 9_500_006_002;
     const GEOFFREY: u64 = 9_000_000_330;
+    const ERRANDS: [u32; 2] = [3_000_030, 3_000_031];
+    const EGGERTS_ERRAND: u32 = 3_950_234;
     let fixture = battle_fixture().with_bulk_quests();
     add_battles(&fixture);
     add_combat_kits(&fixture);
     let book = shipped();
     let (mut state, _) = book.eligible(&fixture.game(None).state(), &[3_000_046]);
+    let done = || QuestProgress { status: QuestStatus::Completed, counts: vec![1] };
+    state.npc_quests.as_mut().unwrap().quests.insert(EGGERTS_ERRAND, done());
     seed_active_profile(&mut state, 43, &[]);
     quest_loadout::equip_weapon(&mut state, 43);
     let curves = osfr_tools::profiles::load_curves(fixture.path()).unwrap();
@@ -73,9 +78,9 @@ fn chapter_one_ends_with_the_queen_cured_and_geoffrey_gone() {
     for (id, expected) in [
         (3_000_046, [true, false, false, true]),
         (3_000_047, [false, true, false, true]),
-        (3_000_048, [true, true, false, true]),
+        (3_000_048, [false, true, false, true]),
         (3_000_049, [true, false, false, true]),
-        (LAST_HOPE, [true, false, false, false]),
+        (LAST_HOPE, [true, false, false, true]),
     ] {
         let quest = &book.records[&id];
         let (at, giver) = book.giver(CHARACTER, quest.giver_npc_id).unwrap();
@@ -85,6 +90,29 @@ fn chapter_one_ends_with_the_queen_cured_and_geoffrey_gone() {
         assert_eq!(quest_status(&client.game, id), QuestStatus::Completed);
         assert_eq!(cast(&mut client), expected, "after {id}");
     }
+    // The first errand was never taken, the second waits for its hand-in.
+    let (at, geoffrey) = book.giver(CHARACTER, GEOFFREY).unwrap();
+    client.at = at;
+    let offers = client.walk(geoffrey, None).unwrap();
+    assert_eq!(offers.iter().map(|offer| offer.1.quest_id).collect::<Vec<_>>(), [ERRANDS[0]]);
+    let mut state = client.game.state();
+    let quests = &mut state.npc_quests.as_mut().unwrap().quests;
+    quests.insert(ERRANDS[0], QuestProgress { status: QuestStatus::Completed, counts: Vec::new() });
+    quests.insert(ERRANDS[1], QuestProgress { status: QuestStatus::Active, counts: vec![1, 1, 1, 1, 1, 0] });
+    client.game = fixture.game(Some(state));
+    assert!(cast(&mut client)[3], "the second errand is open");
+    assert!(matches!(client.step(geoffrey), Ok(Step::TurnIn(id)) if id == ERRANDS[1]));
+    client.send(quest_end_reply(ERRANDS[1])).unwrap();
+    assert_eq!(quest_status(&client.game, ERRANDS[1]), QuestStatus::Completed);
+    assert!(!cast(&mut client)[3], "nothing keeps him");
+    // Eggert stays at his camp as well while his own errand can still be taken.
+    let mut state = client.game.state();
+    let quests = &mut state.npc_quests.as_mut().unwrap().quests;
+    quests.remove(&EGGERTS_ERRAND);
+    quests.remove(&3_000_049);
+    quests.remove(&LAST_HOPE);
+    client.game = fixture.game(Some(state));
+    assert_eq!(cast(&mut client)[..2], [true, true]);
 }
 
 /// On a live server the shared world draws battle starters for everybody. One that hangs on the
@@ -118,7 +146,7 @@ fn the_cultists_marker_switches_the_job_or_says_where_to_get_one() {
     add_battles(&fixture);
     add_combat_kits(&fixture);
     let at = character_at_for(CHARACTER, 0, [-888.0, -33.5, -376.0]);
-    let start = |jobs: &[i32]| {
+    let start = |jobs: &[i32], knocked_out: bool| {
         let mut state = fixture.game(None).state();
         let profiles = state.profiles.as_mut().unwrap();
         profiles.active = ADVENTURER;
@@ -126,18 +154,26 @@ fn the_cultists_marker_switches_the_job_or_says_where_to_get_one() {
         let mut game = fixture.game(Some(state));
         game.initialize_world(&at, 1000).unwrap();
         let card = send(&mut game, &at, &npc_interact(CULTIST), 1100);
+        if knocked_out {
+            game.receive_field_damage(u32::MAX, 1150, true).unwrap();
+        }
         let details = card.replies.iter().find(|p| p.starts_with(&[41, 0, 114, 0])).expect("the card");
         let go = send(&mut game, &at, &quest_battle::battle::go(details), 1200);
         (game.state().profiles.unwrap().active, go)
     };
-    let (job, go) = start(&[ADVENTURER, 43]);
+    let (job, go) = start(&[ADVENTURER, 43], false);
     assert!(go.zoning.is_some());
     assert_eq!(job, 43);
     assert_eq!(go.replies.iter().filter(|p| p.starts_with(&[41, 0, 120, 0])).count(), 1);
-    let (job, go) = start(&[ADVENTURER]);
+    // A Go that cannot start leaves the job alone.
+    let (job, go) = start(&[ADVENTURER, 43], true);
+    assert!(go.zoning.is_none() && npc_quest_chain::said(&go, "knocked out"));
+    assert_eq!(job, ADVENTURER);
+    let (job, go) = start(&[ADVENTURER], false);
     assert!(go.zoning.is_none());
     assert_eq!(job, ADVENTURER);
-    assert!(npc_quest_chain::said(&go, "See Carlos Brazenfist in Cobblestone Village"));
+    // 103: the client shows its own text by id.
+    assert!(go.replies.iter().any(|p| p.starts_with(&[103, 0]) && p[2..6] == 76_893_i32.to_le_bytes()));
 }
 
 const SECRET_INGREDIENT: u32 = 3_958_158;
@@ -2052,11 +2088,19 @@ impl Client {
                         actor.kind == "speaker" && fight.guid(Some(slot)) == e.guid
                     })
                 });
+                // Summoned help does not shield anybody; it may come for as long as the leader stands.
+                let guards = |tag: &str| run.enemies.iter().any(|e| e.health > 0
+                    && fight.roster.iter().enumerate().any(|(i, a)| {
+                        fight.guid(Some(i)) == e.guid && a.tags.iter().any(|t| t == tag)
+                    }));
                 let next = live.filter(|_| !speaking).min_by_key(|e| {
                     // Clear both of Verda's Seerdoctors and the Stranger's Greater
                     // Hound before their leaders. Roster order is alphabetical.
                     let protected = fight.roster.iter().enumerate().any(|(i, a)| {
-                        (a.guarded_by.is_some() || a.boss && matches!(battle, 13052 | 14008 | 14037 | 14083))
+                        (a.guarded_by.as_deref().is_some_and(guards)
+                            || fight.actors.get(&a.key).and_then(|row| row.protection.as_ref())
+                                .is_some_and(|p| guards(&p.tag))
+                            || a.boss && matches!(battle, 13052 | 14008 | 14037 | 14083))
                             && fight.guid(Some(i)) == e.guid
                     });
                     let priority = if matches!(battle, 14008 | 14003 | 14037) {

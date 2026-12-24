@@ -1,5 +1,5 @@
 //! The Gloam invasion of Shrouded Glade, both sides and the last battle, then the Skullz line
-//! of Sunstone Valley from Camellia's request to the rescue. Each is played in order.
+//! of Sunstone Valley from Dorn's first request to the rescue. Each is played in order.
 use super::*;
 use npc_quest_chain::{counts, send};
 use osfr_tools::encounter::{EncounterPhase, director::{self, entrances::Table, fight::{Fight, Side}}};
@@ -9,7 +9,7 @@ static DOORS: LazyLock<Table> = LazyLock::new(|| Table::load(&content_dir()).unw
 static FIGHTS: LazyLock<Vec<Fight>> = LazyLock::new(|| director::load_dir(&content_dir()).unwrap());
 
 const GLADE: std::ops::RangeInclusive<u32> = 3_958_685..=3_958_709;
-const FIRST: u32 = 3_958_669;
+const FIRST: u32 = 3_958_670;
 const LAST: u32 = 3_958_684;
 pub(super) const LINE: std::ops::RangeInclusive<u32> = FIRST..=LAST;
 const DORN: u64 = 9_500_000_668;
@@ -46,7 +46,7 @@ pub(super) const GLOAMED: std::ops::RangeInclusive<u32> = 1_414_001..=1_414_009;
 pub(super) const HUNTER: u32 = 930_017;
 pub(super) const THUG: u32 = 1_307_660;
 
-/// A level 20 warrior who has done everything before `first`.
+/// A level 20 Brawler who has done everything before `first`.
 fn hero(fixture: &Fixture, first: u32) -> Client {
     let book = shipped();
     let (mut state, _) = book.eligible(&fixture.game(None).state(), &[first]);
@@ -99,7 +99,7 @@ fn the_glade_invasion_runs_through_both_sides_to_the_last_battle() {
 }
 
 #[test]
-fn the_skullz_line_runs_from_camellia_to_the_rescue() {
+fn the_skullz_line_runs_from_dorn_to_the_rescue() {
     let fixture = world();
     let mut client = hero(&fixture, FIRST);
     for id in FIRST..=LAST {
@@ -107,6 +107,41 @@ fn the_skullz_line_runs_from_camellia_to_the_rescue() {
         assert_eq!(play(&fixture, &mut client, id, &[GOLMIE, DORN]),
             [!(3_958_679..LAST).contains(&id), id != LAST], "after {id}");
     }
+}
+
+/// House Cleaning: until the gladiators are down, touching the traps does nothing.
+#[test]
+fn the_rumbledome_traps_open_after_the_gladiators() {
+    const HOUSE_CLEANING: u32 = 3_958_678;
+    let fixture = world();
+    let mut client = hero(&fixture, HOUSE_CLEANING);
+    let mut state = client.game.state();
+    state.npc_quests.as_mut().unwrap().quests.insert(HOUSE_CLEANING,
+        QuestProgress { status: QuestStatus::Active, counts: vec![1, 0, 0, 0] });
+    client.game = fixture.game(Some(state));
+    let door = DOORS.entrances.iter().find(|d| d.fight == Some(14126)).unwrap();
+    let fight = FIGHTS.iter().find(|f| f.id == 14126).unwrap();
+    let traps: Vec<_> = fight.roster.iter().enumerate().filter(|(_, a)| a.interact.is_some()).collect();
+    assert_eq!(traps.len(), 4);
+    client.at = character_at_for(CHARACTER, 0, door.at);
+    client.game.initialize_world(&client.at, client.now).unwrap();
+    let mut arena = quest_battle::enter(&mut client.game, &client.at, door.guid, HOUSE_CLEANING, &mut client.now);
+    let mut fought = false;
+    // Half a minute: the opening, then with the first gladiator on the sand.
+    for round in 0..60 {
+        let (n, trap) = traps[round % traps.len()];
+        arena.position = trap.spot;
+        client.now += 500;
+        let tick = client.game.tick(&arena, client.now).unwrap();
+        let touch = send(&mut client.game, &arena, &npc_interact(fight.guid(Some(n))), client.now);
+        assert!(![tick, touch].iter().flat_map(|out| &out.replies).any(|p| p.starts_with(&[35, 0, 2, 0])
+            && p[4..12] == fight.guid(None).to_le_bytes()), "the way out opened in round {round}");
+        let run = client.game.state().encounter.unwrap().active.unwrap();
+        assert_eq!(run.phase, EncounterPhase::Fighting, "round {round}");
+        fought |= run.enemies.iter().any(|e| e.health > 0 && !e.dormant
+            && fight.roster.iter().enumerate().any(|(n, a)| a.side == Side::Enemy && fight.guid(Some(n)) == e.guid));
+    }
+    assert!(fought, "no gladiator came");
 }
 
 impl Client {
