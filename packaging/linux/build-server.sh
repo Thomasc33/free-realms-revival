@@ -19,6 +19,7 @@ trap 'rm -rf "$work"' EXIT
 umask 022
 
 cd "$repo/prototype/osfr-tools"
+export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME=~" # no path of this computer in the programs
 OSFR_RELEASE_VERSION="$version" cargo "+${RUST_TOOLCHAIN:-1.99.0}" build --release --locked \
     --bin freerealms-server --bin osfr-gateway --bin osfr-login --bin osfr-account
 
@@ -26,6 +27,7 @@ top="$work/free-realms-server"
 mkdir -p "$top/bin"
 install -m 755 target/release/freerealms-server target/release/osfr-gateway target/release/osfr-login target/release/osfr-account "$top/bin/"
 strip "$top/bin/"*
+python3 "$repo/packaging/home_paths.py" "$top/bin/"*
 install -m 644 "$here/server/"* "$repo/LICENSE" "$repo/LICENSE-Apache-2.0.txt" "$repo/NOTICE" "$repo/launcher/release-key.pub" "$top/"
 install -m 644 "$repo/packaging/licenses/THIRD-PARTY-LICENSES-server.txt" "$top/THIRD-PARTY-LICENSES.txt"
 install -m 755 "$repo/packaging/cloud/install.sh" "$top/" # so an installed server also updates its installer

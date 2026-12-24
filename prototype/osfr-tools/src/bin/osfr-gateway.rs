@@ -3675,7 +3675,7 @@ impl Server {
                     .gameplay()
                     .map(|g| g.content_dir().to_path_buf())
             })
-            .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/content"))
+            .unwrap_or_else(osfr_tools::content::bundled_content)
     }
 
     /// (R) Studio acts only as a verified admin, never the first arbitrary player.
@@ -3726,7 +3726,7 @@ impl Server {
         };
         let body_json =
             || serde_json::from_slice::<serde_json::Value>(&request.body).unwrap_or_default();
-        let studio_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("studio");
+        let studio_dir = osfr_tools::content::shipped_folder("studio", "studio");
         match (request.method.as_str(), path) {
             ("GET", "/api/packets") => {
                 let Some(key) = self.studio_session() else {

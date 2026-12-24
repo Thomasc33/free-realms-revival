@@ -35,7 +35,8 @@ impl Board {
     }
 
     // The client names the tiles selected by its advertised random queue. Dynamite
-    // draws one ring at a time; the other powerups draw from a row-major bag.
+    // draws one ring at a time; the other powerups draw from its list of tiles, oldest
+    // first (`InitRandomTileArray`), and a destruct lists the blockers last.
     fn press(&self, run: &Type8Run, at: usize) -> String {
         let power = run.board[at];
         let mut picks = vec![at];
@@ -50,6 +51,7 @@ impl Board {
                 };
                 (eligible && i != at).then_some(i)
             }));
+            pool.sort_by_key(|&i| (power == TILE_POWERUP_DESTRUCT && run.board[i] == TILE_BLOCKER, run.order[i]));
         }
         for &draw in run.random_queue.iter().take(self.powers[&power] - 1) {
             if power == TILE_POWERUP_DYNAMITE {

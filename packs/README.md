@@ -8,7 +8,7 @@ programs in `packs/tools`, never made from the game's own files. How packs work:
 | `plus-looks-painted` | 1 | Sanctuary in flat, warm, painted colours |
 | `plus-looks-winter` | 1 | Snow on the meadows, roofs, trees and paths |
 | `plus-looks-candy` | 1 | Frosting, chocolate paths and cotton candy trees |
-| `plus-town-sanctuary` | 1 | Sanctuary with much finer detail (68 MB; needs more graphics memory) |
+| `plus-town-sanctuary` | 1 | Sanctuary with much finer detail (needs more graphics memory) |
 | `plus-ui-postcards` | 1 | Seven new loading pictures in place of the old shop adverts |
 | `plus-outfits-oddjobs` | 2 | Eight outfits, sold for play money by Odette Oddsock |
 | `plus-story-littlest-seed` | 2 | The Littlest Seed: a new story of thirty quests in five chapters, and ten side quests |

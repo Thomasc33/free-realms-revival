@@ -1061,6 +1061,14 @@ impl NativeLogin {
 
     /// Create a character and answer its guid.
     pub fn create(&mut self, creation: &osfr_tools::identity::NativeCreation) -> Result<u64, String> {
+        match self.try_create(creation)? {
+            (1, guid) if guid != 0 => Ok(guid),
+            (status, _) => Err(format!("character creation refused ({status})")),
+        }
+    }
+
+    /// The status (`account::CharacterCreateStatus`) and the guid of the answer.
+    pub fn try_create(&mut self, creation: &osfr_tools::identity::NativeCreation) -> Result<(u32, u64), String> {
         let data = creation.encode();
         let mut body = vec![5];
         body.extend(1i32.to_le_bytes());
@@ -1071,10 +1079,43 @@ impl NativeLogin {
         if take(&mut input, 1)? != [6] {
             return Err("invalid character creation reply".into());
         }
-        match (word(&mut input)?, long(&mut input)?) {
-            (1, guid) if guid != 0 => Ok(guid),
-            (status, _) => Err(format!("character creation refused ({status})")),
+        Ok((word(&mut input)?, long(&mut input)?))
+    }
+
+    /// The status of a name (`account::NameCheckStatus`), by the request the creator sends (16, 210).
+    pub fn check_name(&mut self, first: &str, last: &str) -> Result<i32, String> {
+        let mut data = 210i16.to_le_bytes().to_vec();
+        for text in [first, last, "", "", ""] {
+            put_string(&mut data, text);
         }
+        let mut body = vec![16];
+        body.extend(1i32.to_le_bytes());
+        body.extend((data.len() as u32).to_le_bytes());
+        body.extend(data);
+        let reply = (self.0)(&body)?;
+        let mut input = reply.as_slice();
+        if take(&mut input, 1)? != [17] {
+            return Err("invalid name reply".into());
+        }
+        take(&mut input, 8)?; // The server and the length.
+        if take(&mut input, 2)? != 211i16.to_le_bytes() {
+            return Err("invalid name reply".into());
+        }
+        login_string(&mut input, 128)?;
+        login_string(&mut input, 128)?;
+        Ok(word(&mut input)? as i32)
+    }
+
+    /// Delete a character of this account; false when it has no such one.
+    pub fn delete(&mut self, guid: u64) -> Result<bool, String> {
+        let mut body = vec![9];
+        body.extend(guid.to_le_bytes());
+        let reply = (self.0)(&body)?;
+        let mut input = reply.as_slice();
+        if take(&mut input, 1)? != [10] || long(&mut input)? != guid {
+            return Err("invalid deletion reply".into());
+        }
+        Ok(word(&mut input)? == 1)
     }
 
     pub fn select(&mut self, guid: u64, server: u32) -> Result<Handoff, String> {

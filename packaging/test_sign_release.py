@@ -317,6 +317,14 @@ class SignRelease(unittest.TestCase):
         for data in (b"", b"MZ", b"MZ" + b"\xff" * 80, b"\x7fELF", bytes.fromhex("cafebabeffffffff"), b"\xcf\xfa\xed\xfe"):
             self.assertEqual(tool.kinds(data), set())
 
+    def test_a_program_that_names_its_builders_home_folder_is_refused(self):
+        for path in (rb"/Users/runner/.cargo/registry", rb"/home/runner/work", rb"C:\Users\runneradmin\.cargo"):
+            for name in ("osfr-launcher-linux-x64", "osfr-gateway.exe"):
+                built = {**self.built, name: self.built[name] + b"\0" + path + b"\0"}
+                self.refused("the computer it was built on", self.publish, FakeGitHub(built))
+        plain = rb"~/.cargo/registry /users/list C:\users\steamuser C:\Users\Rowan\AppData"
+        self.assertEqual(tool.home_paths.found(plain), [])
+
     def test_publish_refuses_anything_unproven(self):
         def hub(**change):
             made = FakeGitHub(self.built)

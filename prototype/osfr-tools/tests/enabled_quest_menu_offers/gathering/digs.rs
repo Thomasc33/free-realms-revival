@@ -53,8 +53,16 @@ impl Client {
             board.spec.selectable.contains(v) && board.spec.shape.get(i + width) == Some(&4)
         }).unwrap();
         let fall = format!("OnLevelEventMsg\t50\t{}\t{}", lip % width, lip / width);
-        assert!(self.send(movie(&fall)).is_err());
-        assert_eq!(self.run(HUNT), run);
+        // The move is refused: the movie gets this very board again and earns nothing.
+        let refused = self.send(movie(&fall)).unwrap();
+        let again = b"OnLevelEventMsg\t11\t1";
+        assert!(refused.replies.iter().any(|p| p.windows(again.len()).any(|s| s == again)));
+        let kept = self.run(HUNT);
+        assert_eq!((&kept.board, &kept.tile_queue), (&run.board, &run.tile_queue));
+        assert_eq!((&kept.collected, kept.score, kept.chains), (&run.collected, run.score, run.chains));
+        // Moves made before that board is laid out again belong to the old one.
+        self.now += 2_000;
+        run = kept;
         for _ in 0..500 {
             if run.collected[bowl] != 0 {
                 break;
@@ -62,8 +70,7 @@ impl Client {
             if let Some(idle) = board.idle(&run) {
                 self.send(movie(&idle)).unwrap();
             }
-            self.send(movie(&board.action(&run, None, false))).unwrap();
-            run = self.run(HUNT);
+            run = self.make_move(&board, &run, &board.action(&run, None, false));
         }
         let earned = run.collected[bowl];
         assert!((1..10).contains(&earned));
@@ -158,8 +165,7 @@ impl Client {
                 if let Some(idle) = board.idle(&run) {
                     self.send(type8_payload(id, &idle)).unwrap();
                 }
-                self.send(type8_payload(id, &board.action(&run, None, false))).unwrap();
-                run = self.run(HUNT);
+                run = self.make_move(&board, &run, &board.action(&run, None, false));
                 let progress = counts(&self.game, q.id);
                 let cleared = u32::from(run.phase == Type8Phase::LevelComplete);
                 match q.id {
