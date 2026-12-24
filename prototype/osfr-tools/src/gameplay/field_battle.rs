@@ -14,7 +14,7 @@ pub(super) const UNAVAILABLE_BATTLE_PRIZE: &str =
     "This battle is unavailable because one of its rewards cannot be granted.";
 
 /// The client's own advice to a player without a fighting job (Global.Text 76893).
-const NO_COMBAT_JOB: &str = "Get a combat job!  See Carlos Brazenfist in Cobblestone Village.";
+const NO_COMBAT_JOB: i32 = 76893;
 
 /// Result of a production field-battle start attempt.
 pub(super) enum BattleStart {
@@ -297,6 +297,15 @@ impl Gameplay {
             self.refuse_battle(battle, profile, UNAVAILABLE_BATTLE_PRIZE, out);
             return Ok(true);
         }
+        // A start the encounter would refuse (knocked out) must not leave the job switched.
+        let ready = self.encounter_mut().and_then(|encounter| {
+            encounter.prepare_fights()?;
+            encounter.can_begin(character)
+        });
+        if let Err(error) = ready {
+            self.refuse_battle(battle, profile, &error.to_string(), out);
+            return Ok(true);
+        }
         if let Some((notice, job)) = switch
             && self.switch_job_for_entry(job, character, out)?
         {
@@ -304,22 +313,21 @@ impl Gameplay {
             profile = job;
         }
         if !combat_job(self, profile) {
-            let line = if self.entry_combat_job().is_some() {
-                "Switch to a combat job before starting a battle."
+            if self.entry_combat_job().is_some() {
+                let line = "Switch to a combat job before starting a battle.";
+                self.refuse_battle(battle, profile, line, out);
             } else {
-                NO_COMBAT_JOB
-            };
-            self.refuse_battle(battle, profile, line, out);
+                out.replies.push(chat::notice(NO_COMBAT_JOB, 0));
+                self.return_battle_card(battle, profile, out);
+            }
             return Ok(true);
         }
         let Some(encounter) = self.encounter.as_mut() else {
             return Ok(false);
         };
-        let prepared = encounter.prepare_fights();
-        let begun = prepared.and_then(|()| encounter.begin(battle, character.clone(), profile));
-        let result = match begun {
+        let result = match encounter.begin(battle, character.clone(), profile) {
             Ok(result) => result,
-            // A refused `begin` (knocked out, busy) is a chat refusal with the
+            // A refused `begin` is a chat refusal with the
             // same screen, not a session error that ends the connection.
             Err(error) => {
                 self.refuse_battle(battle, profile, &error.to_string(), out);
@@ -394,6 +402,10 @@ impl Gameplay {
 
     fn refuse_battle(&mut self, battle: u32, profile: i32, message: &str, out: &mut Outcome) {
         out.replies.push(chat::system(message));
+        self.return_battle_card(battle, profile, out);
+    }
+
+    fn return_battle_card(&mut self, battle: u32, profile: i32, out: &mut Outcome) {
         if let Some(encounter) = self.encounter.as_mut() {
             if let Some(terminate) = encounter.dismiss_entrance(battle) {
                 out.replies.push(terminate);
