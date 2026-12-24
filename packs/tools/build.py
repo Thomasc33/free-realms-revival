@@ -1,4 +1,4 @@
-"""Paint every pack and zip it for a release: python3 packs/tools/build.py [--out DIR] [--accept]
+"""Paint every pack whose pictures are not in Git, and zip it for a release: python3 packs/tools/build.py [--out DIR] [--accept]
 
 Writes packs/build/<pack>/ and packs/build/<pack>-<version>.zip, then compares every file with
 packs/SHA256SUMS. About two minutes, up to 7 GB of memory. `--accept` writes a new list instead, for
@@ -33,6 +33,8 @@ JOBS = [
         ("plus_outfits.py", "plus-outfits-oddjobs"),
     ],
 ]
+# The other packs are in Git with all they have (packaging/packs.py zips them from there).
+PAINTED = tuple(folder or "plus-looks-" for line in JOBS for _, folder in line)
 
 
 def holds_sources(out: Path) -> bool:
@@ -46,7 +48,7 @@ def holds_sources(out: Path) -> bool:
 
 def copy_words(out: Path) -> list[str]:
     """mod.json, tables, texts and server files, with the same line ends on every system."""
-    packs = sorted(p.parent.name for p in PACKS.glob("plus-*/mod.json"))
+    packs = sorted(p.parent.name for p in PACKS.glob("plus-*/mod.json") if p.parent.name.startswith(PAINTED))
     for pack in packs:
         for path in (PACKS / pack).rglob("*"):
             if path.suffix in WORDS:

@@ -41,7 +41,7 @@ pip install -r packs/tools/requirements.txt
 python3 packs/tools/build.py
 ```
 
-This paints every pack into `packs/build`, compares each file with `packs/SHA256SUMS`, and makes one
+This paints the first six packs of the list into `packs/build`, compares each file with `packs/SHA256SUMS`, and makes one
 `.zip` per pack for a release. It takes two to three minutes and up to 7 GB of memory. The list was made
 with Python 3.14.2, numpy 2.4.2, scipy 1.17.0 and Pillow 12.1.1 on an Apple processor. If files differ, the
 program names them and any version that is not the one above, and zips nothing. Another kind of
