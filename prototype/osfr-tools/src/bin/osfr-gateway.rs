@@ -7,7 +7,7 @@ use osfr_tools::bundle_budget::BundleBudget;
 use osfr_tools::character_store::CharacterState;
 use osfr_tools::fotomat;
 use osfr_tools::game_rules::{GameRuleSet, MembershipState};
-use osfr_tools::game_store::{load_or_create, save};
+use osfr_tools::game_store::load_or_create;
 use osfr_tools::gameplay::Gameplay;
 use osfr_tools::gateway::{Gateway, GatewayOutcome};
 use osfr_tools::mods::named;
@@ -49,6 +49,9 @@ mod admin_move;
 mod ambient;
 #[path = "osfr_gateway/delivery.rs"]
 mod delivery;
+#[path = "osfr_gateway/save_failure.rs"]
+mod save_failure;
+use save_failure::save;
 #[path = "osfr_gateway/direct_packets.rs"]
 mod direct_packets;
 #[path = "osfr_gateway/encounter_invites.rs"]
@@ -2153,6 +2156,7 @@ impl Session {
             // position save would end it seconds later, and a tick would retry the move forever.
             // Postcommit queue errors below still disconnect; they cannot roll back saves.
             Err(_) if transfer && !writing => return Ok(false),
+            Err(error) if writing => return Err(save_failure::mark(error)),
             Err(error) => return Err(error),
         };
         if let Some(change) = change {
@@ -3551,9 +3555,7 @@ impl Server {
                                         self.sessions.insert(key, current);
                                     }
                                     Ok(true) => self.end_session(key, current, "client_disconnect"),
-                                    Err(error) => {
-                                        self.end_session(key, current, &error.to_string())
-                                    }
+                                    Err(error) => self.end_failed(key, current, &*error),
                                 }
                             }
                         }
@@ -3629,7 +3631,7 @@ impl Server {
                 current.flush(&self.socket, peer_ms)
             });
             if let Err(error) = result {
-                self.end_session(key, current, &error.to_string());
+                self.end_failed(key, current, &*error);
             } else if current.receiver.expire_reassembly(Instant::now()) {
                 // A fragmented message left incomplete past its fixed deadline
                 // (KeepAlive cannot extend it; Security Model L7).
@@ -4344,6 +4346,7 @@ impl Server {
                 let snapshot = session.gateway.snapshot();
                 if let Err(error) = save(&session.state_path, &snapshot) {
                     failed_pose = Some(snapshot.character);
+                    session.save_error.get_or_insert(error.kind().into());
                     return Err(error.into());
                 }
                 Ok(())
@@ -4392,6 +4395,9 @@ impl Server {
             {
                 fault("delivery");
             }
+        }
+        if let Some(error) = &session.save_error {
+            event(save_failure::lost_changes(&session, error.kind()));
         }
         event(json!({"event":"session_ended","reason":reason}));
         if let Some(trace) = &session.trace
