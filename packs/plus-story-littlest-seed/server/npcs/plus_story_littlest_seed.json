@@ -1,0 +1,187 @@
+{
+ "schema_version": 1,
+ "records": [
+  {
+   "npc_id": 9790100001,
+   "name": "Tuppence Thimblewick",
+   "name_string_id": 7320000,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 366,
+   "position": [
+    -1281.3,
+    -14.4,
+    376.6
+   ],
+   "heading": 1.2,
+   "scale": 1.0,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "greeting_string_id": 7320001,
+   "quest_ids_given": [
+    4110001,
+    4110002,
+    4110003,
+    4110004,
+    4110101
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ]
+  },
+  {
+   "npc_id": 9790100002,
+   "name": "Sprig",
+   "name_string_id": 7320010,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 4469,
+   "position": [
+    -1279.2,
+    -14.4,
+    377.8
+   ],
+   "heading": 1.2,
+   "scale": 0.8,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "greeting_string_id": 7320011,
+   "quest_ids_given": [],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ]
+  },
+  {
+   "npc_id": 9790100003,
+   "name": "Murk",
+   "name_string_id": 7320020,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 4201,
+   "position": [
+    -1002.4,
+    -52.5,
+    296.9
+   ],
+   "heading": 0.0,
+   "scale": 0.8,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "greeting_string_id": 7320021,
+   "quest_ids_given": [
+    4110006
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ]
+  },
+  {
+   "npc_id": 9790100004,
+   "name": "Professor Dabney Quibble",
+   "name_string_id": 7320030,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 490,
+   "position": [
+    -1022.6,
+    -29.2,
+    300.9
+   ],
+   "heading": 2.4,
+   "scale": 1.0,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "greeting_string_id": 7320031,
+   "quest_ids_given": [
+    4110005
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ]
+  },
+  {
+   "npc_id": 9790100005,
+   "name": "Bogwin",
+   "name_string_id": 7320040,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 221,
+   "position": [
+    -1298.8,
+    -14.4,
+    352.6
+   ],
+   "heading": 1.6,
+   "scale": 1.0,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "greeting_string_id": 7320041,
+   "quest_ids_given": [
+    4110102
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ]
+  }
+ ]
+}

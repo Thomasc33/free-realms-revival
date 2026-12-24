@@ -1,0 +1,353 @@
+{
+ "node_types": [
+  {
+   "key": "plus-story-morning-dew",
+   "name": "Morning Dew",
+   "name_id": 7320100,
+   "model_id": 541,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7320100,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-empty-jar",
+   "name": "Empty Jar",
+   "name_id": 7320101,
+   "model_id": 3832,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7320101,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-stray-letter",
+   "name": "Stray Letter",
+   "name_id": 7320102,
+   "model_id": 584,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7320102,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  }
+ ],
+ "pools": [
+  {
+   "key": "plus-story-morning-dew",
+   "node_type": "plus-story-morning-dew",
+   "zone_definition_id": 1,
+   "max_active_nodes": 5,
+   "respawn_seconds": 30,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-empty-jar",
+   "node_type": "plus-story-empty-jar",
+   "zone_definition_id": 1,
+   "max_active_nodes": 7,
+   "respawn_seconds": 30,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-stray-letter",
+   "node_type": "plus-story-stray-letter",
+   "zone_definition_id": 1,
+   "max_active_nodes": 4,
+   "respawn_seconds": 30,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  }
+ ],
+ "spawns": [
+  {
+   "id": 3512000,
+   "pool_key": "plus-story-morning-dew",
+   "zone_definition_id": 1,
+   "position": [
+    -1501.4,
+    -34.6,
+    380.6
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512001,
+   "pool_key": "plus-story-morning-dew",
+   "zone_definition_id": 1,
+   "position": [
+    -1493.9,
+    -35.0,
+    398.2
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512002,
+   "pool_key": "plus-story-morning-dew",
+   "zone_definition_id": 1,
+   "position": [
+    -1490.2,
+    -35.1,
+    404.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512003,
+   "pool_key": "plus-story-morning-dew",
+   "zone_definition_id": 1,
+   "position": [
+    -1485.0,
+    -35.2,
+    413.2
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512004,
+   "pool_key": "plus-story-morning-dew",
+   "zone_definition_id": 1,
+   "position": [
+    -1502.4,
+    -34.5,
+    374.9
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512005,
+   "pool_key": "plus-story-empty-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1291.0,
+    -14.5,
+    333.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512006,
+   "pool_key": "plus-story-empty-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1294.0,
+    -14.9,
+    296.4
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512007,
+   "pool_key": "plus-story-empty-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1270.0,
+    -14.4,
+    319.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512008,
+   "pool_key": "plus-story-empty-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1264.0,
+    -15.0,
+    416.5
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512009,
+   "pool_key": "plus-story-empty-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1258.4,
+    -14.5,
+    390.3
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512010,
+   "pool_key": "plus-story-empty-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1275.4,
+    -14.8,
+    306.4
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512011,
+   "pool_key": "plus-story-empty-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1287.9,
+    -14.4,
+    353.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512012,
+   "pool_key": "plus-story-stray-letter",
+   "zone_definition_id": 1,
+   "position": [
+    -1407.5,
+    -27.6,
+    358.5
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand round the Warpstone of Sanctuary; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512013,
+   "pool_key": "plus-story-stray-letter",
+   "zone_definition_id": 1,
+   "position": [
+    -1411.2,
+    -29.2,
+    361.3
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand round the Warpstone of Sanctuary; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512014,
+   "pool_key": "plus-story-stray-letter",
+   "zone_definition_id": 1,
+   "position": [
+    -1417.7,
+    -30.0,
+    360.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand round the Warpstone of Sanctuary; not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512015,
+   "pool_key": "plus-story-stray-letter",
+   "zone_definition_id": 1,
+   "position": [
+    -1422.6,
+    -28.0,
+    350.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand round the Warpstone of Sanctuary; not yet seen in the client."
+   }
+  }
+ ]
+}
