@@ -52,6 +52,9 @@ const MAX_SIDE: u32 = 4096;
 /// (R) What is wrong with a mod, in letters. The reason may quote a name out of the mod, and a
 /// stranger's name can be megabytes long: more than the Mods page can show.
 const MAX_NOTE: usize = 400;
+/// (R) How often a new look is put on a model of the game in one start, all mods and the server
+/// together. A server names looks without asking the player, and each one takes a moment.
+const MAX_WORN: usize = 4_000;
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 pub struct Manifest {
@@ -576,7 +579,7 @@ fn dye(
     notes: &mut Vec<String>,
 ) -> BTreeSet<String> {
     let mut actors: BTreeMap<String, Vec<u8>> = BTreeMap::new();
-    let (mut wrong, mut missed) = (Vec::new(), BTreeSet::new());
+    let (mut wrong, mut missed, mut worn) = (Vec::new(), BTreeSet::new(), 0);
     for look in all {
         let picture = basics::as_dds(&look.picture);
         let mask = look.tint_mask.as_deref().map(basics::as_dds);
@@ -587,6 +590,12 @@ fn dye(
         let wears = there.then(|| (picture.as_str(), mask.as_deref(), look.hidden().unwrap_or_default()));
         let new = looks::New { alias: &look.texture_alias, wears };
         for name in &look.models {
+            worn += 1;
+            if worn > MAX_WORN {
+                missed.insert(look.texture_alias.clone());
+                wrong.push("there are too many of them.".to_owned());
+                continue;
+            }
             let name = name.to_ascii_lowercase();
             let old = actors.get(&name).cloned().or_else(|| originals.file(client, &name));
             let made = old.ok_or_else(|| "the game has no such model.".to_owned()).and_then(|old| looks::add(&old, &new));

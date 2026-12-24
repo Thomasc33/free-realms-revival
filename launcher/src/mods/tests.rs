@@ -581,6 +581,14 @@ fn new_things_go_in_and_whoever_lacks_the_files_sees_the_games_own() {
     assert_eq!(shown(&[second]), (false, false, 1), "a look of the game stays as it is");
     dress(&client, &[], Default::default()).unwrap();
     assert!(tables.iter().all(|(name, text)| read(name) == *text) && !client.join(DRESSED).exists());
+    // A server that names looks without end does not hold up the start.
+    let look = |alias: String, model: &str, times| basics::Look { models: vec![model.to_owned(); times], texture_alias: alias, ..basics::parse_looks(clothing).unwrap().remove(0) };
+    let mut looks = vec![look("early".into(), "shirt.adr", 1)];
+    looks.extend((0..MAX_WORN / 16).map(|i| look(format!("many-{i}"), "no_such.adr", 16)));
+    looks.push(look("late".into(), "shirt.adr", 1));
+    dress(&client, &[], basics::Things { looks, ..Default::default() }).unwrap();
+    let made = fs::read(client.join(DRESSED).join("shirt.adr")).unwrap();
+    assert!(has(&made, b"early\0") && !has(&made, b"late\0"));
 }
 
 /// A stand-in release: every file whole, or from where an earlier try stopped.
