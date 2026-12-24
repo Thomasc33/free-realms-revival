@@ -18,6 +18,7 @@ use osfr_tools::account::{AccountFlags, SlotPolicy};
 use osfr_tools::account_store::{AccountRole, AccountStore, AccountStoreLock};
 use osfr_tools::login_auth::login_handle_hash;
 use osfr_tools::save_lease::{self, Unfinished};
+use osfr_tools::save_moves::{PREVIOUS, READY, REPLACED};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -49,6 +50,9 @@ pub const LOOK_TABLES: [&str; 3] = [
 ];
 /// The gateway reads the English text for item and quest names.
 pub const LOCALE: &str = "en_us_data.dat";
+
+/// The keys that make this server itself. `handoff.key` lives for one run only.
+pub const KEYS: [&str; 3] = ["server.id", "listing.key", "console.json"];
 
 #[derive(Clone, Debug)]
 pub struct World {
@@ -158,6 +162,132 @@ impl World {
         Ok(())
     }
 
+    fn previous(&self) -> PathBuf {
+        self.data.join(format!("state.{PREVIOUS}"))
+    }
+
+    /// The settings and the keys that make this server itself, as far as they are there.
+    pub fn copy_settings(&self, to: &Path) -> Result<(), String> {
+        private_dir(to)?;
+        private_dir(&to.join("keys"))?;
+        let files = KEYS.iter().map(|name| (self.key(name), to.join("keys").join(name)));
+        for (from, to) in files.chain([(self.config(), to.join("server.conf"))]) {
+            match fs::read(&from) {
+                Ok(bytes) => write_private(&to, &bytes)?,
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                Err(error) => return Err(format!("Cannot read {}: {error}", from.display())),
+            }
+        }
+        Ok(())
+    }
+
+    /// A folder in `backups/` that is not there yet.
+    pub fn new_backup(&self, kind: &str) -> PathBuf {
+        let time: String = super::run::stamp(super::admin::now()).replace(' ', "-").replace(':', "");
+        let named = |n| if n == 1 { format!("freerealms-{kind}-{time}") } else { format!("freerealms-{kind}-{time}-{n}") };
+        (1..).map(|n| self.backups().join(named(n))).find(|to| !to.exists()).unwrap_or_default()
+    }
+
+    /// Put `fresh` in place of `state/`, for the holder of `hold_saves`. What was here, if anything, moves
+    /// into `backups/` with its settings and keys; the answer is where. `keys` are written first, so that
+    /// a replacement cut off after them can simply be repeated. An error means that nothing was changed,
+    /// unless it says so.
+    pub fn replace_state(&self, fresh: &Path, kind: &str, keys: &[(&str, Vec<u8>)]) -> Result<Option<PathBuf>, String> {
+        let (state, previous) = (self.state(), self.previous());
+        if previous.exists() {
+            return Err(format!("{} is in the way. Move it to another folder, then try again. Nothing was changed.", previous.display()));
+        }
+        let failed = |error: io::Error| format!("Cannot replace {}: {error}", state.display());
+        let kept = if holds_files(&state).map_err(failed)? {
+            private_dir(&self.backups())?;
+            Some(self.new_backup(kind))
+        } else {
+            None
+        };
+        let mut old_keys = Vec::new();
+        for (name, _) in keys {
+            old_keys.push((*name, fs::read(self.key(name)).ok()));
+        }
+        let swapped = (|| {
+            if let Some(kept) = &kept {
+                self.copy_settings(kept)?;
+            }
+            for (name, bytes) in keys {
+                write_private(&self.key(name), bytes)?;
+            }
+            if state.exists() {
+                fs::rename(&state, &previous).map_err(failed)?;
+            }
+            fs::rename(fresh, &state).map_err(|error| match previous.exists().then(|| fs::rename(&previous, &state)) {
+                Some(Err(undo)) => format!(
+                    "{}. The world that was here could not be put back either ({undo}). It is in {}, and the next \
+                     freerealms-server command tries again.",
+                    failed(error),
+                    previous.display()
+                ),
+                _ => failed(error),
+            })
+        })();
+        if let Err(error) = swapped {
+            for (name, bytes) in old_keys {
+                let _ = match bytes {
+                    Some(bytes) => write_private(&self.key(name), &bytes),
+                    None => fs::remove_file(self.key(name)).map_err(|error| error.to_string()),
+                };
+            }
+            // Only the copies made above are in it. They stay if the world still waits to be put back.
+            if let Some(kept) = kept.filter(|_| !previous.exists()) {
+                let _ = fs::remove_dir_all(kept);
+            }
+            return Err(error);
+        }
+        let Some(kept) = kept else {
+            let _ = fs::remove_dir_all(&previous);
+            return Ok(None);
+        };
+        // If this fails, `finish_restore` of the next command does it.
+        Ok(Some(if fs::rename(&previous, kept.join("state")).is_ok() { kept } else { previous }))
+    }
+
+    /// A restore or import that was cut off leaves the world that was here in `state.previous`. Without a
+    /// `state/` it goes back, else into the backups. Before every command that starts or changes something.
+    pub fn finish_restore(&self) -> Result<(), String> {
+        let (state, previous) = (self.state(), self.previous());
+        if !previous.exists() {
+            return Ok(());
+        }
+        let _saves = match save_lease::hold_to_repair(&state) {
+            Ok(held) => held,
+            // A server plays on the world that is here, and the other one can wait.
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock && state.exists() => return Ok(()),
+            Err(error) => return Err(hold_failed(&self.data, &error)),
+        };
+        let failed = |error: io::Error| format!("Cannot move {}: {error}. Nothing was changed.", previous.display());
+        let transfer = [READY, REPLACED].iter().any(|ending| self.data.join(format!("state.{ending}")).exists());
+        // Another command may have done it meanwhile.
+        if !previous.exists() || (transfer && !state.exists()) {
+            return Ok(());
+        }
+        if !state.exists() {
+            fs::rename(&previous, &state).map_err(failed)?;
+            println!("A restore or import was cut off. The world that was here before it is back in its place.");
+        } else if holds_files(&previous).map_err(failed)? {
+            private_dir(&self.backups())?;
+            // The settings and keys that belong to it are there already, if it came so far.
+            let begun = fs::read_dir(self.backups()).map_err(failed)?.flatten().map(|entry| entry.path()).filter(|dir| {
+                let name = dir.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                name.starts_with("freerealms-before-") && dir.join("keys").is_dir() && !dir.join("state").exists()
+            });
+            let to = begun.max().unwrap_or_else(|| self.new_backup("before-restore"));
+            private_dir(&to)?;
+            fs::rename(&previous, to.join("state")).map_err(failed)?;
+            println!("A restore or import was cut off. The world that was here before it is kept in {}", to.display());
+        } else {
+            fs::remove_dir_all(&previous).map_err(failed)?;
+        }
+        Ok(())
+    }
+
     /// Held for as long as `run` lives. The system drops it with the process, however that ends.
     pub fn lock_run(&self) -> Result<File, String> {
         let file = self.open_lock().map_err(|e| format!("Cannot use {}: {e}", self.run().display()))?;
@@ -235,7 +365,9 @@ impl World {
 
     pub fn lock_accounts(&self) -> Result<AccountStoreLock, String> {
         AccountStoreLock::acquire(&self.accounts()).map_err(|error| {
-            if error.kind() == io::ErrorKind::AlreadyExists {
+            if Unfinished::is(&error) {
+                waiting(&self.data).unwrap_or_else(|| error.to_string())
+            } else if matches!(error.kind(), io::ErrorKind::AlreadyExists | io::ErrorKind::WouldBlock) {
                 "The account file is in use. Try again in a moment.".into()
             } else {
                 format!("Cannot lock the account file: {error}")
@@ -329,18 +461,88 @@ pub fn fingerprint(identity: &[u8; 32]) -> String {
 /// phone transfer replaces them meanwhile. The run lock alone is not enough: the launcher and a gateway
 /// started by hand do not take it.
 pub fn hold_saves(data: &Path) -> Result<Vec<File>, String> {
-    save_lease::hold(&data.join("state")).map_err(|error| match error.kind() {
+    save_lease::hold(&data.join("state")).map_err(|error| hold_failed(data, &error))
+}
+
+fn hold_failed(data: &Path, error: &io::Error) -> String {
+    match error.kind() {
         io::ErrorKind::WouldBlock => format!(
             "The world in {} is in use: a server or the game is running on it, or it is being copied. Close that first, then try again.",
             data.display()
         ),
-        _ if Unfinished::is(&error) => format!(
-            "A world is still being moved into {}: that was cut off before the end. Open the launcher or the phone app \
-             that was moving it once, and it finishes that by itself. Then try again. Nothing was changed.",
-            data.display()
-        ),
+        _ if Unfinished::is(error) => waiting(data).unwrap_or_else(|| error.to_string()),
         _ => format!("Cannot lock the world in {}: {error}", data.display()),
-    })
+    }
+}
+
+/// What to do about a world that waits beside `state/` in this folder, or `None` if none does.
+/// A hosted server never chooses between two worlds by itself, and `savesync` never opens its folder.
+pub fn waiting(data: &Path) -> Option<String> {
+    if !Unfinished::waits_beside(&data.join("state")) {
+        return None;
+    }
+    let there = |name: &str| data.join(name).exists();
+    let [ready, replaced] = [READY, REPLACED].map(|ending| format!("state.{ending}"));
+    let shown = data.display();
+    if !there(&ready) && !there(&replaced) {
+        return Some(format!(
+            "A restore or import in {shown} was cut off. The world that was there is in state.{PREVIOUS}. Put it back with: \
+             freerealms-server doctor --data \"{shown}\"   Then try again. Nothing was changed."
+        ));
+    }
+    if !there("server.conf") {
+        return Some(format!(
+            "A world is still being moved into {shown}: that was cut off before the end. Open the launcher or the phone app \
+             that was moving it once, and it finishes that by itself. Then try again. Nothing was changed."
+        ));
+    }
+    // `savesync` names the arriving world `state.ready`, moves `state` to `state.replaced`, then `state.ready` to `state`.
+    let state = match (there(&ready), there(&replaced)) {
+        (true, true) => ("the world made here after the move was cut off", "newer-world"),
+        (true, false) => ("the earlier world, which was here before", "earlier-world"),
+        _ => ("the arriving world, already in its place", "arriving-world"),
+    };
+    let all = [
+        (ready.as_str(), "the arriving world", "arriving-world"),
+        (replaced.as_str(), "the earlier world, which was here before", "earlier-world"),
+        ("state", state.0, state.1),
+    ];
+    let worlds: Vec<_> = all.into_iter().filter(|(name, ..)| there(name)).collect();
+    let mut text = format!(
+        "Moving a world into {shown} was cut off, and this server does not choose a world by itself. Nothing was changed. These are there:"
+    );
+    for (name, what, _) in &worlds {
+        text += &format!("\n  - {name}: {what}");
+    }
+    let mv = |from: &str, to: &str| format!("\n  - mv \"{}\" \"{}\"", data.join(from).display(), data.join(to).display());
+    for (keep, what, _) in &worlds {
+        text += &format!("\nTo play {keep} ({what}), type this:");
+        for (name, _, aside) in worlds.iter().filter(|(name, ..)| name != keep) {
+            let free = (1..).map(|n| if n == 1 { (*aside).to_owned() } else { format!("{aside}-{n}") }).find(|name| !there(name));
+            text += &mv(name, &free.unwrap_or_default());
+        }
+        if *keep != "state" {
+            text += &mv(keep, "state");
+        }
+    }
+    text += "\nEvery other world stays in this folder under its new name. After that: freerealms-server setup --yes";
+    Some(text)
+}
+
+/// Whether there is anything to lose in a folder of saves: more than empty folders and locks.
+fn holds_files(dir: &Path) -> io::Result<bool> {
+    let entries = match fs::read_dir(dir) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        entries => entries?,
+    };
+    for entry in entries {
+        let entry = entry?;
+        let lock = entry.path().extension().is_some_and(|ending| ending == "lock");
+        if if entry.file_type()?.is_dir() { holds_files(&entry.path())? } else { !lock } {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// Folders and plain files only: a link could lead anywhere.
@@ -361,7 +563,8 @@ pub fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Put a finished copy in place of the old folder, which is kept as `<name>.previous` if asked.
+/// Put a finished copy in place of the old folder, which is kept as `<name>.previous` if asked. Never for
+/// the players' world: that is `World::replace_state`.
 pub fn swap_in(fresh: &Path, place: &Path, keep: bool) -> Result<(), String> {
     let failed = |error: io::Error| format!("Cannot replace {}: {error}", place.display());
     let mut old = place.as_os_str().to_owned();

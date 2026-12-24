@@ -353,36 +353,103 @@ fn a_world_in_use_is_neither_copied_nor_replaced() {
     host.ok(&restore);
 }
 
-/// A phone transfer was cut off between its two moves: there is no `state/`, or one made since.
+fn only_backup(host: &Host) -> PathBuf {
+    let mut all = fs::read_dir(host.data.join("backups")).unwrap();
+    let one = all.next().unwrap().unwrap().path();
+    assert!(all.next().is_none());
+    one
+}
+
+/// Without `server.conf` or without its accounts file a world is still a world.
 #[test]
-fn an_unfinished_transfer_stops_backup_restore_and_import() {
+fn a_world_with_missing_files_is_moved_to_the_backups_and_not_deleted() {
+    let (host, bare) = (Host::new("lost"), Host::new("lost-new"));
+    host.setup();
+    host.ok(&["backup"]);
+    let backup = only_backup(&host);
+    let restore = ["restore", backup.to_str().unwrap(), "--yes"];
+    let import = ["setup", "--yes", "--name", "Bare", "--import", host.data.to_str().unwrap()];
+    for (command, accounts) in [(&restore[..], "{\"mine\":1}"), (&import, "")] {
+        let _ = fs::remove_dir_all(&bare.data);
+        fs::create_dir_all(bare.data.join("state/characters")).unwrap();
+        fs::write(bare.data.join("state/characters/1.json"), "mine").unwrap();
+        if !accounts.is_empty() {
+            fs::write(bare.data.join("state/identity.accounts.json"), accounts).unwrap();
+        }
+        let (_, text) = bare.call(command);
+        let kept = only_backup(&bare);
+        assert!(text.contains(kept.to_str().unwrap()), "{text}");
+        assert_eq!(fs::read(kept.join("state/characters/1.json")).unwrap(), b"mine");
+        assert!(bare.data.join("state/identity.accounts.json").exists() && !bare.data.join("state/characters/1.json").exists());
+    }
+}
+
+/// A folder with a cut-off transfer became a hosted server: nothing chooses a world, or makes one,
+/// until the host has followed the steps.
+#[test]
+fn a_hosted_server_with_an_unfinished_transfer_says_how_to_keep_either_world() {
     let (host, new) = (Host::new("cut"), Host::new("cut-new"));
     host.setup();
     host.ok(&["backup"]);
-    let backup = fs::read_dir(host.data.join("backups")).unwrap().next().unwrap().unwrap().path();
+    let backup = only_backup(&host);
     let restore = ["restore", backup.to_str().unwrap(), "--yes"];
-    let state = host.data.join("state");
-    fs::rename(&state, host.data.join("state.replaced")).unwrap();
-    let refused = |host: &Host, command: &[&str], folder: &Path| {
-        let text = host.refused(command);
-        assert!(text.contains("Open the launcher or the phone app") && text.contains(folder.to_str().unwrap()), "{text}");
-    };
     let into = ["setup", "--yes", "--import", backup.to_str().unwrap()];
-    for command in [&["backup"][..], &restore, &["setup", "--yes"], &into] {
-        refused(&host, command, &host.data);
-        assert!(!state.exists(), "{command:?} made a folder in the gap");
+    let at = |name: &str| host.data.join(name);
+    fs::rename(at("state"), at("state.replaced")).unwrap();
+    fs::create_dir(at("state.ready")).unwrap();
+    for command in [&["backup"][..], &restore, &["setup", "--yes"], &into, &["doctor"], &["run"], &["admin", "add", "Bob"]] {
+        let text = host.refused(command);
+        assert!(text.contains("state.ready: the arriving world") && text.contains("state.replaced: the earlier world"), "{text}");
+        assert!(!text.contains("The server can start.") && !at("state").exists(), "{text}");
     }
-    refused(&new, &["setup", "--yes", "--name", "New", "--import", host.data.to_str().unwrap()], &host.data);
-    fs::create_dir(&state).unwrap();
-    for command in [&["backup"][..], &restore, &into] {
-        refused(&host, command, &host.data);
+    assert!(new.refused(&["setup", "--yes", "--name", "New", "--import", host.data.to_str().unwrap()]).contains("state.replaced"));
+    assert_eq!(only_backup(&host), backup);
+    // The steps for the earlier world, as they are printed.
+    let text = host.refused(&["doctor"]);
+    let steps = text.split("To play state.replaced").nth(1).unwrap();
+    for step in steps.lines().filter(|line| line.contains("mv ")) {
+        let names: Vec<&str> = step.split('"').collect();
+        fs::rename(names[1], names[3]).unwrap();
     }
-    assert_eq!(fs::read_dir(&state).unwrap().count(), 0);
-    assert_eq!(fs::read_dir(host.data.join("backups")).unwrap().count(), 1);
-    // The transfer is finished: everything works again.
-    fs::remove_dir(&state).unwrap();
-    fs::rename(host.data.join("state.replaced"), &state).unwrap();
-    host.ok(&restore);
+    assert!(at("arriving-world").exists() && at("state/identity.accounts.json").exists());
+    assert!(host.ok(&["doctor"]).contains("The server can start."));
+}
+
+/// A restore that was killed between its two moves.
+#[test]
+fn the_next_command_puts_back_the_world_of_a_killed_restore() {
+    let host = Host::new("half");
+    host.setup();
+    host.ok(&["backup"]);
+    let backup = only_backup(&host);
+    let (state, previous) = (host.data.join("state"), host.data.join("state.previous"));
+    let mine = fs::read(state.join("identity.accounts.json")).unwrap();
+    for command in [&["setup", "--yes"][..], &["doctor"], &["restore", backup.to_str().unwrap(), "--yes"]] {
+        fs::rename(&state, &previous).unwrap();
+        assert!(host.ok(command).contains("back in its place"));
+        assert!(!previous.exists() && fs::read(state.join("identity.accounts.json")).unwrap() == mine);
+    }
+    // And one killed after them: that world is not deleted.
+    fs::create_dir(&previous).unwrap();
+    fs::write(previous.join("identity.json"), "earlier").unwrap();
+    host.ok(&["doctor"]);
+    let mut backups = fs::read_dir(host.data.join("backups")).unwrap().flatten();
+    assert!(!previous.exists() && backups.any(|kept| kept.path().join("state/identity.json").exists()));
+}
+
+/// The keys come before the world, so an import that stops at them has done nothing yet.
+#[test]
+fn an_import_that_stopped_at_the_keys_can_be_repeated() {
+    let (host, new) = (Host::new("source"), Host::new("again"));
+    host.setup();
+    let import = ["setup", "--yes", "--name", "Again", "--import", host.data.to_str().unwrap()];
+    fs::create_dir_all(new.data.join("keys/listing.key/in the way")).unwrap();
+    new.refused(&import);
+    assert!(!new.data.join("state/identity.accounts.json").exists());
+    fs::remove_dir_all(new.data.join("keys/listing.key")).unwrap();
+    assert!(new.refused(&import).contains("Not ready to start yet"));
+    let identity = |host: &Host| fs::read(host.data.join("keys/server.id")).unwrap();
+    assert_eq!(identity(&new), identity(&host));
 }
 
 #[test]

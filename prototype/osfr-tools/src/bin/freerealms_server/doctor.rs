@@ -1,7 +1,7 @@
 //! `doctor`: every reason the server might not start or not be reached, each with what to do.
 //! `run` refuses to start on the same list, so both always agree.
 use super::config::{Access, Config, PORTS};
-use super::files::{LOCALE, TABLES, World};
+use super::files::{LOCALE, TABLES, World, waiting};
 use super::system::check_private;
 use std::fs;
 use std::io::ErrorKind;
@@ -60,7 +60,9 @@ pub fn examine(world: &World, config: &Config, running: bool) -> Vec<Finding> {
         _ => found.push(bad("Cannot tell which folder this program is in.")),
     }
     files(world, &mut found);
-    if world.accounts().exists() {
+    if let Some(message) = waiting(&world.data) {
+        found.push(bad(message));
+    } else if world.accounts().exists() {
         match world.load_accounts() {
             Ok(_) => found.push(good("Accounts can be read.")),
             Err(error) => found.push(bad(format!("{error}. Bring them back with: freerealms-server restore FOLDER"))),

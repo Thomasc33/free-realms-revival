@@ -222,6 +222,7 @@ freerealms-server restore FOLDER
 ```
 
 `backup` prints the folder it made. It holds the server's secret keys: keep it to yourself.
+`restore` deletes nothing: the world that was here moves into `backups`, and it says where.
 
 ## Bring your launcher world along (Windows)
 

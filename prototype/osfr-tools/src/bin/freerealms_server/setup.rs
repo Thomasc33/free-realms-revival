@@ -4,7 +4,7 @@
 use super::Arguments;
 use super::config::{Access, Config, address, realm_name};
 use super::doctor::{self, Level};
-use super::files::{LOCALE, World, copy_tree, hold_saves, swap_in};
+use super::files::{LOCALE, World, copy_tree, hold_saves, swap_in, waiting};
 use super::game::GameFiles;
 use super::system::write_private;
 use osfr_tools::net_policy::is_private_network;
@@ -26,6 +26,9 @@ Before you open a server to the whole internet:
 For friends only, a VPN such as Tailscale with --friends is much safer.";
 
 pub fn setup(world: &World, args: &Arguments) -> Result<u8, String> {
+    if let Some(message) = waiting(&world.data) {
+        return Err(message);
+    }
     let new = !world.config().exists();
     if new {
         refuse_foreign_folder(&world.data)?;
@@ -100,7 +103,7 @@ fn refuse_foreign_folder(data: &Path) -> Result<(), String> {
             data.display()
         ));
     }
-    let known = ["content", "terrain", "client", "state", "state.lock", "keys", "logs", "backups", "run", "mods", "mod-packs", "modded-content"];
+    let known = ["content", "terrain", "client", "state", "state.lock", "state.accounts.lock", "keys", "logs", "backups", "run", "mods", "mod-packs", "modded-content"];
     let Ok(entries) = fs::read_dir(data) else { return Ok(()) };
     for entry in entries.flatten() {
         // `.new` and `.previous` are left by a setup that was interrupted.
@@ -357,7 +360,9 @@ fn content(world: &World, args: &Arguments) -> Result<(), String> {
 fn import(world: &World, source: &str) -> Result<(), String> {
     let _here = hold_saves(&world.data)?;
     if world.accounts().exists() {
-        return Err("This server already has accounts. Import only into a new --data folder.".into());
+        return Err("This server already has accounts. Import only into a new --data folder. If an import into this one was \
+            cut off, its players are here already: run setup again without --import."
+            .into());
     }
     let from = match source {
         "launcher" => launcher_folder("server").ok_or("There is no launcher world on this computer. Name its server folder instead.")?,
@@ -380,17 +385,16 @@ fn import(world: &World, source: &str) -> Result<(), String> {
         server_rules::remember_cheats(&fresh).map_err(|error| format!("Cannot keep the cheats mark: {error}"))?;
     }
     let _ = fs::remove_file(fresh.join("identity.accounts.json.lock"));
-    swap_in(&fresh, &world.state(), false)?;
-    super::system::private_dir(&world.state())?;
     // The launcher keeps its realm's identity with its profile; other folders keep it in keys/.
     let profile = std::env::var_os("APPDATA")
         .map(|home| PathBuf::from(home).join("FreeRealmsExpanded").join("profiles").join("local-realm").join("realm"))
         .filter(|_| launcher_folder("server").is_some_and(|dir| dir == from));
+    let mut keys = Vec::new();
     for name in ["server.id", "listing.key"] {
         let places = [Some(from.join("keys").join(name)), profile.as_ref().map(|dir| dir.join(name))];
         let kept = places.into_iter().flatten().find_map(|path| fs::read(path).ok()).filter(|bytes| bytes.len() == 32);
         match kept {
-            Some(bytes) => write_private(&world.key(name), &bytes)?,
+            Some(bytes) => keys.push((name, bytes)),
             None if name == "server.id" => {
                 println!("Note: that world's identity was not found, so this server gets a new one. Friends must join it again.");
             }
@@ -398,8 +402,13 @@ fn import(world: &World, source: &str) -> Result<(), String> {
         }
     }
     // A world of this program brings its console account along.
-    if let Ok(bytes) = fs::read(from.join("keys").join("console.json")) {
-        write_private(&world.key("console.json"), &bytes)?;
+    let console = fs::read(from.join("keys").join("console.json")).ok();
+    keys.extend(console.clone().map(|bytes| ("console.json", bytes)));
+    if let Some(kept) = world.replace_state(&fresh, "before-import", &keys)? {
+        println!("What was here is kept in {}", kept.display());
+    }
+    super::system::private_dir(&world.state())?;
+    if console.is_some() {
         return Ok(());
     }
     println!(

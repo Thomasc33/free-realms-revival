@@ -351,6 +351,38 @@ fn a_world_a_server_made_in_the_gap_is_put_aside_once_it_has_stopped() {
     assert_eq!((kept.len(), kept.iter().filter(|known| **known).count()), (2, 1));
 }
 
+/// The app died before the first move of a first import, and `osfr-account` or a login then made a
+/// `state/` with nothing but an account.
+#[test]
+fn an_account_made_in_the_gap_never_costs_the_arriving_world() {
+    let scratch = Scratch::new();
+    let (pc, phone) = pc_and_phone(&scratch);
+    let root = scratch.join("phone");
+    phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+    fs::rename(root.join("state"), root.join("state.ready")).unwrap();
+    enrol(&root, key(2));
+    let phone = quick(&root);
+    assert_eq!(coins(&root), coins(&scratch.join("pc")));
+    assert_eq!(phone.backups().unwrap().len(), 1);
+}
+
+/// As after a command with `sudo`: the gateway starts with such a lock too.
+#[cfg(unix)]
+#[test]
+fn a_lock_that_can_only_be_read_is_enough() {
+    use std::os::unix::fs::PermissionsExt;
+    let scratch = Scratch::new();
+    let (pc, phone) = pc_and_phone(&scratch);
+    let root = scratch.join("phone");
+    for name in ["state.lock", "state.accounts.lock", "savesync.lock"] {
+        fs::set_permissions(root.join(name), fs::Permissions::from_mode(0o444)).unwrap();
+    }
+    let server = start_server(&root).unwrap();
+    assert!(matches!(phone.snapshot(), Err(Error::Running)));
+    drop(server);
+    phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+}
+
 /// The app died after the second move of a first import, so nobody heard `Imported::account`.
 #[test]
 fn the_account_of_a_recovered_first_import_can_still_be_asked_for() {

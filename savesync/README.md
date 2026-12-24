@@ -110,8 +110,8 @@ One file, `state.lock` beside `state/`, stands for the whole world and never mov
 (`osfr_tools::save_lease`), and this crate holds it for the whole of every operation. A server that starts meanwhile
 refuses with "save lease", also during a first import, when there is no `state/` yet. So every call answers `Running` while
 the game runs, the list of earlier worlds included. If `state.lock` belongs to another user, as after a command with `sudo`,
-the server opens it only for reading and locks that. It goes on without this lock only where the file is missing and cannot
-be made.
+the server and this crate open it only for reading and lock that. The server goes on without this lock only where the file
+is missing and cannot be made.
 
 The order of the locks is the same on both sides:
 
@@ -119,18 +119,22 @@ The order of the locks is the same on both sides:
 |---|---|---|
 | 0 | `savesync.lock` | its own: one operation at a time |
 | 1 | `state.lock` | held for the whole operation |
-| 2 | `state/characters/.osfr-gateway.lock` | held for the whole operation, in the new world too; on Windows looked at and let go |
-| 3 | `state/character.json.gateway.lock` | the same |
-| 4 | `state/identity.accounts.json.lock` | **never taken**, and it does not travel. It is a file whose existence is the lock, and one left by a crash would refuse every login |
+| 2 | `state.accounts.lock` | held for the whole operation. Every change of the accounts takes it for a moment, shared |
+| 3 | `state/characters/.osfr-gateway.lock` | held for the whole operation, in the new world too; on Windows looked at and let go |
+| 4 | `state/character.json.gateway.lock` | the same |
+| 5 | `state/identity.accounts.json.lock` | **never taken**, and it does not travel. It is a file whose existence is the lock, and one left by a crash would refuse every login |
 
-Windows moves no folder in which a file is open, so 2 and 3 alone could not protect a move there. Elsewhere they keep out a
+Windows moves no folder in which a file is open, so 3 and 4 alone could not protect a move there. Elsewhere they keep out a
 server that does not know `state.lock`, but for one moment: between the two moves there is no `state/`. If such a server
 starts right then, it has an empty world, the import answers `Running`, and the next operation after it has stopped finishes
 the import. Nothing is lost, but the player sees an empty world until then. **So the apps must offer a transfer only with
 servers that take `state.lock`,** the phone's own included: `Solo::start` must get its locks from `save_lease::take`.
 
-`freerealms-server` holds 1, 2 and 3 as well while it imports (in both worlds), backs up or restores (`save_lease::hold`),
-so it never copies half of a transfer. It too refuses while an import waits to be finished. `osfr-account` and `osfr-login` take only lock 4: do not run them during an import.
+`freerealms-server` holds 1 to 4 as well while it imports (in both worlds), backs up or restores (`save_lease::hold`),
+so it never copies half of a transfer. It too refuses while an import waits to be finished. `osfr-account` and
+`osfr-login` take 2 and 5 for each change of the accounts, also while the game runs. During an import, or while one waits,
+they refuse. If a `state/` without any saves is there beside a waiting world all the same, the next `World::open` puts it in
+the backups and brings the waiting world in.
 If a trade or gift claim was cut off, the crate asks for one start of the game, which repairs it.
 
 **Different server versions.** A snapshot carries the server release that last wrote it. An older device refuses it and

@@ -175,7 +175,8 @@ returns:
 3. `state/character.json.gateway.lock`.
 
 Whoever comes second, another server or a transfer, gets an error and changes nothing. Only under all
-three it takes `identity.accounts.json.lock`, to add this device's key. If that file is left over from a
+three it takes `state.accounts.lock` (beside the folder, shared, for a moment) and
+`identity.accounts.json.lock`, to add this device's key. If that file is left over from a
 killed app, it is removed after staying unchanged for half a second. A login that creates a character
 takes it too. The folder must be called `state`, or a transfer would use other locks; `Solo::start`
 refuses another name. Use one `device` folder for one `state`.

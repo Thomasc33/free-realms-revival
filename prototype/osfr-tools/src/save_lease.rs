@@ -1,22 +1,33 @@
-//! Who may use a world's saves: one gateway, or a program that replaces the folder (`savesync`).
-use crate::save_moves::{READY, REPLACED};
+//! Who may use a world's saves: one gateway, or a program that copies or replaces the folder.
+//!
+//! The locks, in the order in which they are taken. All are held by the system for an open file, so
+//! none outlives its program, but for the last, which is a file that exists. The first four never
+//! move with the folder.
+//!
+//! | | Lock | Alone | Shared |
+//! |---|---|---|---|
+//! | 0 | `run/lock` (`freerealms-server`), `savesync.lock` (`savesync`) | one `run`, `backup` or `restore`; one transfer | |
+//! | 1 | `state.lock` | a realm's gateway and `Solo::start` ([`take`]); `backup`, `restore`, `setup --import` ([`hold`]); `savesync` | gateways without accounts, which may share a folder |
+//! | 2 | `state.accounts.lock` | [`hold`]; `savesync` | every change of the accounts, codes or shop counters, for the moment it takes ([`accounts`], in `AccountStoreLock`): `osfr-login`, `osfr-account`, the gateway, `freerealms-server`, `Solo` |
+//! | 3 | `state/characters/.osfr-gateway.lock` | as 1 | as 1 |
+//! | 4 | `state/character.json.gateway.lock` | as 1, and each gateway without accounts | |
+//! | 5 | `state/identity.accounts.json.lock` | every change of the accounts (`AccountStoreLock`) | |
+//!
+//! So accounts can change while a server runs, which does not take 2, but not while the folder is
+//! copied or replaced. Whoever changes accounts takes only 2 and 5. The gateway does so while it holds
+//! 1, 3 and 4: that cannot block, since nobody holds 2 alone without 1. After 1 or 2, and before
+//! anything is made, everybody looks for a world that waits ([`Unfinished`]).
+use crate::save_moves::{ACCOUNTS_LOCK, ACCOUNTS_WAIT, LOCK, PREVIOUS, READY, REPLACED, beside, open_lock};
 use std::{
-    ffi::OsString,
-    fs::{self, File},
+    fs::{self, File, TryLockError},
     io,
-    path::{Path, PathBuf},
+    path::Path,
+    time::{Duration, Instant},
 };
 
-/// `state.lock` beside a `state/` folder. It never moves with the folder, so it also covers the
-/// moment in which there is none, and on Windows it does not keep the folder from moving.
-pub fn beside(folder: &Path) -> Option<PathBuf> {
-    let mut name = OsString::from(folder.file_name()?);
-    name.push(".lock");
-    Some(folder.with_file_name(name))
-}
-
-/// Why [`take`] and [`hold`] refuse a save whose import or restore was cut off. A server would make a new, empty
-/// world in the gap. The program that moves worlds finishes it (`savesync::World::open`).
+/// Why nobody may use a save whose import or restore was cut off. A server would make a new, empty
+/// world in the gap. The program that moved the world finishes it: `savesync::World::open`, or for
+/// `state.previous` the next command of `freerealms-server`.
 #[derive(Debug)]
 pub struct Unfinished;
 
@@ -29,18 +40,19 @@ impl std::fmt::Display for Unfinished {
 impl std::error::Error for Unfinished {}
 
 impl Unfinished {
-    /// Whether this is why [`take`] or [`hold`] failed.
+    /// Whether this is why [`take`], [`hold`] or [`accounts`] failed.
     pub fn is(error: &io::Error) -> bool {
         error.get_ref().is_some_and(|inner| inner.is::<Self>())
     }
 
     pub fn waits_beside(folder: &Path) -> bool {
-        [READY, REPLACED].iter().any(|ending| {
-            let mut name = folder.file_name().unwrap_or_default().to_owned();
-            name.push(".");
-            name.push(ending);
-            folder.with_file_name(name).exists()
-        })
+        let there = |ending| beside(folder, ending).exists();
+        // With a world in its place `state.previous` is only a leftover.
+        there(READY) || there(REPLACED) || (there(PREVIOUS) && !folder.exists())
+    }
+
+    fn look(folder: &Path) -> io::Result<()> {
+        if Self::waits_beside(folder) { Err(io::Error::other(Self)) } else { Ok(()) }
     }
 }
 
@@ -55,16 +67,16 @@ impl Unfinished {
 pub fn take(state: &Path, realm: bool) -> io::Result<Vec<File>> {
     let mut held = Vec::new();
     let folder = state.parent().filter(|path| !path.as_os_str().is_empty());
-    if let Some(lock) = folder.and_then(beside) {
-        if let Some(parent) = lock.parent() {
+    if let Some(folder) = folder.filter(|folder| folder.file_name().is_some()) {
+        if let Some(parent) = folder.parent() {
             fs::create_dir_all(parent)?;
         }
-        if let Some(file) = open_beside(&lock)? {
+        // Without the lock: a host may let the server write only inside its folders, and then
+        // nothing else can replace the folder there either.
+        if let Some(file) = open_lock(&beside(folder, LOCK))? {
             held.push(claim(file, realm)?);
         }
-    }
-    if folder.is_some_and(Unfinished::waits_beside) {
-        return Err(io::Error::other(Unfinished));
+        Unfinished::look(folder)?;
     }
     let folder = folder.unwrap_or(Path::new("."));
     let directory = if realm { folder.join("characters") } else { folder.to_path_buf() };
@@ -80,12 +92,19 @@ pub fn take(state: &Path, realm: bool) -> io::Result<Vec<File>> {
 /// same order, all of them alone. Nothing is made inside, and the folder may be read-only or missing.
 /// An unfinished transfer refuses it too: the folder may be the wrong world, or be put aside later.
 pub fn hold(folder: &Path) -> io::Result<Vec<File>> {
+    let held = hold_to_repair(folder)?;
+    Unfinished::look(folder)?;
+    Ok(held)
+}
+
+/// [`hold`] for the program that finishes a replacement that was cut off.
+pub fn hold_to_repair(folder: &Path) -> io::Result<Vec<File>> {
     let mut held = Vec::new();
-    if let Some(file) = beside(folder).map(|lock| open_beside(&lock)).transpose()?.flatten() {
+    if let Some(file) = open_lock(&beside(folder, LOCK))? {
         held.push(claim(file, true)?);
     }
-    if Unfinished::waits_beside(folder) {
-        return Err(io::Error::other(Unfinished));
+    if let Some(file) = open_lock(&beside(folder, ACCOUNTS_LOCK))? {
+        held.push(claim_within(file, true, ACCOUNTS_WAIT)?);
     }
     for inside in ["characters/.osfr-gateway.lock", "character.json.gateway.lock"] {
         match File::open(folder.join(inside)) {
@@ -103,22 +122,38 @@ pub fn hold(folder: &Path) -> io::Result<Vec<File>> {
     Ok(held)
 }
 
+/// For one change of a file beside the accounts, `store`: the folder stays where it is until this is
+/// dropped. A running server does not matter. Only a folder called `state` is ever replaced, so any
+/// other needs no lock; `None` then, and where [`take`] goes on without one.
+pub fn accounts(store: &Path, wait: Duration) -> io::Result<Option<File>> {
+    let store = std::path::absolute(store)?;
+    let Some(folder) = store.parent().filter(|folder| folder.file_name().is_some_and(|name| name == "state")) else {
+        return Ok(None);
+    };
+    if let Some(parent) = folder.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let held = open_lock(&beside(folder, ACCOUNTS_LOCK))?.map(|file| claim_within(file, false, wait)).transpose()?;
+    Unfinished::look(folder)?;
+    Ok(held)
+}
+
 fn open(path: &Path) -> io::Result<File> {
     File::options().read(true).write(true).create(true).truncate(false).open(path)
 }
 
-/// The lock may belong to another user, such as root after a command with sudo: reading is enough
-/// to lock it. `None` only if it is missing and cannot be made: a host may let the server write only
-/// inside its folders, and then nothing else can replace the folder there either.
-fn open_beside(lock: &Path) -> io::Result<Option<File>> {
-    let refused = match open(lock) {
-        Err(error) if matches!(error.kind(), io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem) => error,
-        opened => return opened.map(Some),
-    };
-    match File::open(lock) {
-        Ok(file) => Ok(Some(file)),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(_) => Err(io::Error::new(refused.kind(), format!("{} belongs to another user: {refused}", lock.display()))),
+fn claim_within(file: File, alone: bool, wait: Duration) -> io::Result<File> {
+    let until = Instant::now() + wait;
+    loop {
+        match if alone { file.try_lock() } else { file.try_lock_shared() } {
+            Ok(()) => return Ok(file),
+            Err(TryLockError::WouldBlock) if Instant::now() < until => std::thread::sleep(Duration::from_millis(10)),
+            Err(TryLockError::WouldBlock) => {
+                let why = if alone { "the accounts are being changed" } else { "the world is being copied or replaced" };
+                return Err(io::Error::new(io::ErrorKind::WouldBlock, format!("{why}; try again in a moment")));
+            }
+            Err(TryLockError::Error(error)) => return Err(error),
+        }
     }
 }
 
@@ -150,6 +185,19 @@ mod tests {
         // A transfer that was cut off between its two moves: nothing is made in the gap.
         fs::rename(root.join("state"), root.join("state.replaced")).unwrap();
         assert!(Unfinished::is(&take(&state, true).unwrap_err()));
+        assert!(!root.join("state").exists());
+        fs::rename(root.join("state.replaced"), root.join("state")).unwrap();
+        // Accounts may change while a server runs, but not while the folder is replaced or missing.
+        let store = root.join("state/identity.accounts.json");
+        let change = || crate::account_store::AccountStoreLock::acquire(&store).map(drop);
+        let server = take(&state, true).unwrap();
+        change().unwrap();
+        drop(server);
+        let replacing = hold(&root.join("state")).unwrap();
+        fs::rename(root.join("state"), root.join("state.previous")).unwrap();
+        assert_eq!(change().unwrap_err().kind(), io::ErrorKind::WouldBlock);
+        drop(replacing);
+        assert!(Unfinished::is(&change().unwrap_err()) && Unfinished::is(&take(&state, true).unwrap_err()));
         assert!(!root.join("state").exists());
         fs::remove_dir_all(root).unwrap();
     }

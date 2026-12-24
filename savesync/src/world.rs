@@ -22,14 +22,14 @@ use crate::{
     snapshot::{Entry, FORMAT, Kind, LINEAGE, MAX_BYTES, MAX_HEADER, is_json, kind},
     stats::{self, Curves},
 };
-use save_moves::{READY, REPLACED};
+use save_moves::{ACCOUNTS_LOCK, ACCOUNTS_WAIT, LOCK, PREVIOUS, READY, REPLACED, beside, open_lock};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
     fs::{self, File, TryLockError},
     io::{self, Read, Write},
     path::{Path, PathBuf},
-    time::{Duration, UNIX_EPOCH},
+    time::{Duration, Instant, UNIX_EPOCH},
 };
 
 const MAX_LINEAGE: u64 = 2 * MAX_HEADER as u64;
@@ -155,12 +155,26 @@ impl World {
         if self.root.join("server.conf").exists() {
             return Err(Error::HostedServer);
         }
-        let open = |name| File::options().read(true).write(true).create(true).truncate(false).open(self.root.join(name));
-        let (turn, world) = (open("savesync.lock")?, open("state.lock")?);
+        // As the gateway opens them: one of another user counts, if it can be read.
+        let open = |path: PathBuf| {
+            let missing = || io::Error::new(io::ErrorKind::PermissionDenied, format!("{} cannot be made", path.display()));
+            open_lock(&path)?.ok_or_else(missing)
+        };
+        let turn = open(self.root.join("savesync.lock"))?;
         turn.lock()?;
         let turn = Held(vec![turn]);
+        let world = open(beside(&self.state(), LOCK))?;
         free(&world)?;
-        let world = Held(vec![world]);
+        let mut world = Held(vec![world]);
+        let accounts = open(beside(&self.state(), ACCOUNTS_LOCK))?;
+        let until = Instant::now() + ACCOUNTS_WAIT;
+        while let Err(error) = free(&accounts) {
+            if !matches!(error, Error::Running) || Instant::now() >= until {
+                return Err(error);
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        world.0.push(accounts);
         let before = self.inside(&self.state())?;
         self.recover()?;
         // It may be another folder now.
@@ -186,6 +200,11 @@ impl World {
             }
             remove(&ready)?;
         }
+        // A restore by `freerealms-server` that was cut off. Only its own folders have `server.conf`.
+        let previous = beside(&state, PREVIOUS);
+        if previous.exists() && ![&state, &ready, &replaced].iter().any(|folder| folder.exists()) {
+            rename(&previous, &state)?;
+        }
         self.finish().map(drop)
     }
 
@@ -198,6 +217,11 @@ impl World {
             if replaced.exists() && state.exists() {
                 // The old world had already moved aside, so a server made this one since.
                 self.to_backups(&state)?;
+            }
+            // Without saves it is hardly the world that this import was to replace, but one that a tool
+            // or an older server began since. Neither of the two may be lost.
+            if state.exists() && !saves(&walk(&state)?) {
+                rename(&state, &replaced)?;
             }
             if state.exists() {
                 remove(&ready)?;
@@ -614,7 +638,8 @@ impl World {
 
     fn to_backups(&self, from: &Path) -> Result<PathBuf> {
         let revision = lineage(from).ok().flatten().map_or_else(|| "unknown".into(), |known| known.tip.revision.to_string());
-        fs::create_dir_all(self.backups_dir())?;
+        let named = |path: &Path, error: io::Error| io::Error::new(error.kind(), format!("{}: {error}", path.display()));
+        fs::create_dir_all(self.backups_dir()).map_err(|error| named(&self.backups_dir(), error))?;
         let name = format!("{}-{revision}", now());
         let mut to = self.backups_dir().join(&name);
         let mut count = 1;
@@ -622,7 +647,7 @@ impl World {
             count += 1;
             to = self.backups_dir().join(format!("{name}-{count}"));
         }
-        rename(from, &to)?;
+        rename(from, &to).map_err(|error| named(&to, error))?;
         Ok(to)
     }
 }

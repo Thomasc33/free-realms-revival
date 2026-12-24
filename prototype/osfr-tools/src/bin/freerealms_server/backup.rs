@@ -2,7 +2,7 @@
 //! The game's own login key is left out, and so is the world content: neither is the host's.
 use super::Arguments;
 use super::config::Config;
-use super::files::{World, copy_tree, hold_saves, swap_in};
+use super::files::{KEYS, World, copy_tree, hold_saves};
 use super::run::stamp;
 use super::system::{private_dir, write_private};
 use osfr_tools::account_store::AccountStore;
@@ -10,9 +10,6 @@ use osfr_tools::server_rules;
 use std::fs;
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
-
-/// The keys that make this server itself. `handoff.key` lives for one run only.
-const KEYS: [&str; 3] = ["server.id", "listing.key", "console.json"];
 
 pub fn backup(world: &World, args: &Arguments) -> Result<u8, String> {
     world.load_config()?;
@@ -39,14 +36,7 @@ fn save(world: &World, parent: &Path, kind: &str) -> Result<PathBuf, String> {
     }
     private_dir(&to)?;
     copy_tree(&world.state(), &to.join("state"))?;
-    fs::create_dir(to.join("keys")).map_err(|error| format!("Cannot make the backup: {error}"))?;
-    for name in KEYS {
-        if let Ok(bytes) = fs::read(world.key(name)) {
-            write_private(&to.join("keys").join(name), &bytes)?;
-        }
-    }
-    let settings = fs::read(world.config()).map_err(|error| format!("Cannot read the settings: {error}"))?;
-    write_private(&to.join("server.conf"), &settings)?;
+    world.copy_settings(&to)?;
     Ok(to)
 }
 
@@ -82,10 +72,6 @@ pub fn restore(world: &World, args: &Arguments) -> Result<u8, String> {
     world.make_private()?;
     let _lock = world.lock_run()?;
     let _saves = hold_saves(&world.data)?;
-    if world.config().exists() {
-        let kept = save(world, &world.backups(), "before-restore")?;
-        println!("What was here is kept in {}", kept.display());
-    }
     let fresh = world.data.join("state.new");
     let _ = fs::remove_dir_all(&fresh);
     copy_tree(&from.join("state"), &fresh)?;
@@ -94,7 +80,9 @@ pub fn restore(world: &World, args: &Arguments) -> Result<u8, String> {
         server_rules::remember_cheats(&fresh).map_err(|error| format!("Cannot keep the cheats mark: {error}"))?;
     }
     let _ = fs::remove_file(fresh.join("identity.accounts.json.lock"));
-    swap_in(&fresh, &world.state(), false)?;
+    if let Some(kept) = world.replace_state(&fresh, "before-restore", &[])? {
+        println!("What was here is kept in {}", kept.display());
+    }
     private_dir(&world.state())?;
     for (name, bytes) in keys {
         write_private(&world.key(name), &bytes)?;

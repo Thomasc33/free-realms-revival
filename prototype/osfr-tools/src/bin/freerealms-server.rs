@@ -246,6 +246,9 @@ fn command(arguments: &[String]) -> Result<u8, String> {
             .into());
     }
     let world = World { data: data_folder(&args)? };
+    if matches!(name, "setup" | "run" | "doctor" | "backup" | "restore" | "admin" | "allow-key") {
+        world.finish_restore()?;
+    }
     match name {
         "setup" => setup::setup(&world, &args),
         "run" => run::run(&world),
@@ -276,7 +279,9 @@ fn check(world: &World) -> Result<u8, String> {
             doctor::Level::Note => "note   ",
             doctor::Level::Bad => "PROBLEM",
         };
-        println!("{mark}  {}", system::clean(&finding.text));
+        let mut lines = finding.text.lines().map(system::clean);
+        println!("{mark}  {}", lines.next().unwrap_or_default());
+        lines.for_each(|line| println!("         {line}"));
     }
     let bad = found.iter().filter(|finding| finding.level == doctor::Level::Bad).count();
     println!("{}", if bad == 0 { "\nThe server can start.".into() } else { format!("\n{bad} to fix before the server can start.") });
