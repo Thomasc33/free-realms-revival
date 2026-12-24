@@ -7,7 +7,8 @@ set -eu
 version="$(cat /opt/free-realms-server/VERSION)"
 if [ "$(cat /data/run/world-version 2>/dev/null || true)" != "$version" ]; then
     echo "Downloading the world of version $version (about 650 MB the first time) ..."
-    python3 /opt/free-realms-server/prepare.py /data | tail -n 1
+    python3 /opt/free-realms-server/prepare.py /data >/tmp/prepare.txt
+    tail -n 1 /tmp/prepare.txt
 fi
 set -- --yes --public --address "${ADDRESS:?Set ADDRESS to the internet address of this computer.}"
 [ -z "${SERVER_NAME:-}" ] || set -- "$@" --name "$SERVER_NAME"

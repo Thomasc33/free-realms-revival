@@ -57,7 +57,7 @@ done
 
 work="$(mktemp -d)"
 chmod 711 "$work"
-swapped=no was_running=no
+swapped=no was_running=no started=no backup=''
 # shellcheck disable=SC2329 # the trap below calls it
 # Whatever goes wrong half way, the old programs come back and a server that ran runs again.
 finish() {
@@ -65,11 +65,20 @@ finish() {
     trap - EXIT
     if [ "$code" -ne 0 ] && [ "$swapped" = yes ]; then
         echo 'Bringing the previous version back ...' >&2
+        # The new one may still run, or systemd may still be starting it again and again.
+        systemctl stop "$SERVICE" || true
         rm -rf "$APP"
         mv "$APP.previous" "$APP"
-        runuser -u "$ACCOUNT" -- python3 "$APP/prepare.py" "$DATA" >&2 || true
+        install -m 644 "$APP/free-realms-server.service" /etc/systemd/system/ && systemctl daemon-reload || true
+        (cd / && runuser -u "$ACCOUNT" -- python3 "$APP/prepare.py" "$DATA" >/dev/null) || true
+        # Once the new version ran, only the backup is sure to fit the old one.
+        if [ "$started" = yes ] && [ -n "$backup" ]; then
+            server restore "$backup" --yes >&2 || true
+        fi
     fi
     if [ "$code" -ne 0 ] && [ "$was_running" = yes ]; then
+        # After many failed starts systemd refuses to try again until it is told to forget them.
+        systemctl reset-failed "$SERVICE" 2>/dev/null || true
         systemctl start "$SERVICE" || true
     fi
     rm -rf "$work"
@@ -182,7 +191,9 @@ fi
 if [ "$old" != "$new" ]; then
     if [ -n "$old" ] && [ -f "$DATA/server.conf" ]; then
         say 'Making a backup before the update'
-        server backup
+        server backup >"$work/backup.txt"
+        cat "$work/backup.txt"
+        backup="$(sed -n 's/^Backup made: //p' "$work/backup.txt")"
     fi
     say "Installing version $new"
     rm -rf "$APP.new" "$APP.previous"
@@ -320,6 +331,8 @@ fi
 say 'Starting'
 systemctl enable --quiet --now free-realms-backup.timer
 systemctl enable --quiet "$SERVICE"
+systemctl reset-failed "$SERVICE" 2>/dev/null || true
+started=yes
 systemctl start "$SERVICE"
 for _ in $(seq 150); do
     server status >"$work/status.txt" 2>&1 || true

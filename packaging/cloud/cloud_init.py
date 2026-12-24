@@ -44,7 +44,7 @@ def main() -> None:
     if len(text) > AWS_LIMIT:
         raise SystemExit(f"cloud-init.yaml would have {len(text)} bytes; AWS takes {AWS_LIMIT}.")
     if "--check" not in sys.argv[1:]:
-        TARGET.write_text(text, encoding="ascii", newline="\n")
+        TARGET.write_bytes(text.encode("ascii"))
         print(f"{TARGET.name}: {len(text)} bytes")
         return
     # Compare what it unpacks to: another zlib may pack the same script differently.
