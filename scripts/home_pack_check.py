@@ -8,6 +8,7 @@ With --client it also checks models and text keys against a client folder (read 
 Usage: python3 scripts/home_pack_check.py [packs/plus-home-open-door] [--client DIR]
 """
 import argparse
+import math
 import re
 import sys
 from pathlib import Path
@@ -19,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 story.RANGES = {"text": (7090000, 7099999), "small": (3518000, 3520999), "quest": (4106000, 4106999),
                 "npc": (9790070000, 9790079999)}
 MOST_FIXTURES, MOST_ALIAS = 4096, 64  # housing_service.rs; (R) no name in the game is longer
+ELBOW_ROOM = 4  # metres: seen in the client, the X key takes the person beside a pick-up, not the pick-up
 FILE_NAME = re.compile(rb"[a-z0-9_]+\.(?:dds|dme|dma)")
 
 
@@ -110,8 +112,19 @@ class HomeChecker(story.Checker):
             if "vendor" not in self.npc_ids.get(vendor["npc_id"], {}).get("roles", []):
                 self.fail(f"npc {vendor['npc_id']}", "sells, but is no shopkeeper")
 
+    def room(self):
+        """Nobody stands right beside a pick-up."""
+        files = sorted((story.CONTENT / "npcs").glob("*.json")) + sorted((self.pack / "server" / "npcs").glob("*.json"))
+        people = [row for path in files for row in story.read(path)["records"]
+                  if row.get("position") and row.get("model_id") and row.get("placement") != "instance"]  # the rest never stand in the world
+        for spawn in story.read(self.pack / "server" / "quest_nodes.json")["spawns"]:
+            near = min(people, key=lambda row: math.dist(row["position"], spawn["position"]))
+            if (gap := math.dist(near["position"], spawn["position"])) < ELBOW_ROOM:
+                self.fail(f"pick-up {spawn['id']}", f"only {gap:.1f} m from npc {near['npc_id']}")
+
     def run(self):
         self.drawings()
+        self.room()
         self.furniture()
         self.shop()
         errors = super().run()

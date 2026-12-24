@@ -289,9 +289,9 @@
    "pool_key": "plus-home-big-hand",
    "zone_definition_id": 1,
    "position": [
-    -1486.0,
-    -35.15,
-    409.0
+    -1478.5,
+    -35.27,
+    408.0
    ],
    "heading": 1.6,
    "source_tag": "reconstructed",
@@ -305,8 +305,8 @@
    "zone_definition_id": 1,
    "position": [
     -1907.1,
-    -39.45,
-    410.4
+    -39.5,
+    407.4
    ],
    "heading": 0.0,
    "source_tag": "reconstructed",
@@ -319,9 +319,9 @@
    "pool_key": "plus-home-cuckoo",
    "zone_definition_id": 1,
    "position": [
-    -1584.4,
-    -45.4,
-    -553.0
+    -1583.9,
+    -45.3,
+    -556.0
    ],
    "heading": 0.0,
    "source_tag": "reconstructed",
@@ -334,9 +334,9 @@
    "pool_key": "plus-home-key",
    "zone_definition_id": 1,
    "position": [
-    -1184.2,
-    -34.8,
-    -435.9
+    -1184.7,
+    -34.71,
+    -439.4
    ],
    "heading": 1.2,
    "source_tag": "reconstructed",
@@ -394,9 +394,9 @@
    "pool_key": "plus-home-chime",
    "zone_definition_id": 1,
    "position": [
-    403.3,
-    47.43,
-    344.2
+    406.3,
+    47.29,
+    343.7
    ],
    "heading": -1.5,
    "source_tag": "reconstructed",

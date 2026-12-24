@@ -136,13 +136,13 @@ class Find(NamedTuple):
 # In the order in which Dot asks for them. All of them left by warpstone, so all of them are near one.
 FINDS = [
     Find("big_hand", "Big Hand", "Find the Big Hand near the warpstone in Queensfields",
-         (-1486.0, -35.15, 409.0), 1.6, "between the warpstone and the flowers of Queensfields"),
+         (-1478.5, -35.27, 408.0), 1.6, "between the warpstone and the flowers of Queensfields"),
     Find("little_door", "Little Door", "Find the Little Door by the Cobblestone Village fence",
-         (-1907.1, -39.45, 410.4), 0.0, "beside the fence at the warpstone of Cobblestone Village"),
+         (-1907.1, -39.5, 407.4), 0.0, "beside the fence at the warpstone of Cobblestone Village"),
     Find("cuckoo", "Cuckoo", "Find the Cuckoo by the wooden owl in Greenwood Forest",
-         (-1584.4, -45.4, -553.0), 0.0, "beside the carved owl at the warpstone of Greenwood Forest"),
+         (-1583.9, -45.3, -556.0), 0.0, "beside the carved owl at the warpstone of Greenwood Forest"),
     Find("key", "Winding Key", "Find the Winding Key among the roses of Merry Vale",
-         (-1184.2, -34.8, -435.9), 1.2, "beside the roses at the warpstone of Merry Vale"),
+         (-1184.7, -34.71, -439.4), 1.2, "beside the roses at the warpstone of Merry Vale"),
     Find("pendulum", "Pendulum", "Find the Pendulum by the warpstone at Stillwater Crossing",
          (-1268.0, -49.59, 787.8), 0.0, "beside the warpstone of Stillwater Crossing"),
     Find("little_hand", "Little Hand", "Find the Little Hand near the game table in Lakeshore",
@@ -150,7 +150,7 @@ FINDS = [
     Find("twelve", "Number Twelve", "Find the Number Twelve near the warpstone in Snowhill",
          (55.4, 30.79, 363.0), -1.0, "in the snow beside the warpstone of Snowhill"),
     Find("chime", "Chime", "Find the Chime outside the Singing Crystal Mines",
-         (403.3, 47.43, 344.2), -1.5, "in front of the Singing Crystal Mines"),
+         (406.3, 47.29, 343.7), -1.5, "in front of the Singing Crystal Mines"),
 ]  # fmt: skip
 
 
