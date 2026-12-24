@@ -196,9 +196,28 @@ impl Launcher {
 
     /// A window with a question. Returns the button that was pressed.
     fn question(&self, ctx: &egui::Context, title: &str, text: &[String], buttons: &[(&'static str, f32)]) -> Option<&'static str> {
-        let size = (ctx.content_rect().size() - Vec2::splat(48.0)).min(Vec2::new(680.0, 470.0));
+        let buttons: Vec<_> = buttons.iter().map(|&(label, width)| (label, width, true)).collect();
+        self.dialog(ctx, "rd-wine", Vec2::new(680.0, 470.0), title, &buttons, |ui| {
+            for text in text {
+                ui.label(RichText::new(text).color(Color32::WHITE));
+                ui.add_space(6.0);
+            }
+        })
+    }
+
+    /// The same with any content. Each button has a label, a width and whether it can be pressed.
+    pub(crate) fn dialog(
+        &self,
+        ctx: &egui::Context,
+        id: &str,
+        size: Vec2,
+        title: &str,
+        buttons: &[(&'static str, f32, bool)],
+        content: impl FnOnce(&mut egui::Ui),
+    ) -> Option<&'static str> {
+        let size = (ctx.content_rect().size() - Vec2::splat(48.0)).min(size);
         let mut pressed = None;
-        egui::Modal::new(egui::Id::new("rd-wine"))
+        egui::Modal::new(egui::Id::new(id))
             .backdrop_color(Color32::from_black_alpha(170))
             .frame(egui::Frame::NONE)
             .show(ctx, |ui| {
@@ -209,17 +228,12 @@ impl Launcher {
                     panel_title(ui, title);
                     ui.add_space(6.0);
                     let room = (ui.available_height() - 60.0).max(60.0);
-                    egui::ScrollArea::vertical().max_height(room).show(ui, |ui| {
-                        for text in text {
-                            ui.label(RichText::new(text).color(Color32::WHITE));
-                            ui.add_space(6.0);
-                        }
-                    });
+                    egui::ScrollArea::vertical().max_height(room).show(ui, content);
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
-                        for (label, width) in buttons {
+                        for (label, width, ready) in buttons {
                             let skin = theme::ButtonSkin::Standard;
-                            if theme::button(ui, &self.art, label, Vec2::new(*width, 44.0), true, skin).clicked() {
+                            if theme::button(ui, &self.art, label, Vec2::new(*width, 44.0), *ready, skin).clicked() {
                                 pressed = Some(*label);
                             }
                         }

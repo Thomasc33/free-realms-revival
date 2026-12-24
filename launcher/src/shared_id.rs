@@ -1,5 +1,6 @@
 //! Settings: the optional shared ID. Nothing here is shown while no issuer is configured.
 use super::*;
+use age_gate::{Age, Next};
 use osfr_launcher::account_link::{self, ISSUER_URL, SignIn};
 
 type Work = mpsc::Receiver<osfr_launcher::Result<String>>;
@@ -16,11 +17,11 @@ pub(crate) struct SharedId {
 }
 
 impl SharedId {
-    pub(crate) fn settings(&mut self, ui: &mut egui::Ui) {
-        self.show(ui, ISSUER_URL);
+    pub(crate) fn settings(&mut self, ui: &mut egui::Ui, age: &mut Age) {
+        self.show(ui, ISSUER_URL, age);
     }
 
-    fn show(&mut self, ui: &mut egui::Ui, issuer: &'static str) {
+    pub(crate) fn show(&mut self, ui: &mut egui::Ui, issuer: &'static str, age: &mut Age) {
         if issuer.is_empty() {
             return;
         }
@@ -45,12 +46,12 @@ impl SharedId {
             }
             if !signed_in {
                 if ui.button("Sign in with your browser").clicked() {
-                    self.browser(ui.ctx(), issuer, false);
+                    self.browser(ui.ctx(), issuer, false, age);
                 }
                 return;
             }
             if ui.button("Add another way to sign in").clicked() {
-                self.browser(ui.ctx(), issuer, true);
+                self.browser(ui.ctx(), issuer, true, age);
             }
             if ui.button("Copy my data").clicked() {
                 let ctx = ui.ctx().clone();
@@ -75,7 +76,10 @@ impl SharedId {
         }
     }
 
-    fn browser(&mut self, ctx: &egui::Context, issuer: &'static str, add: bool) {
+    pub(crate) fn browser(&mut self, ctx: &egui::Context, issuer: &'static str, add: bool, age: &mut Age) {
+        if !age.allows(Next::SignIn { add }) {
+            return;
+        }
         let session = if add { account_link::saved(issuer) } else { None };
         match SignIn::begin(issuer) {
             Ok(sign_in) => {
@@ -118,7 +122,7 @@ mod tests {
                 egui::CentralPanel::default().show(ctx, |ui| {
                     let mut page = SharedId::default();
                     page.signed_in = Some(false);
-                    used = ui.scope(|ui| page.show(ui, issuer)).response.rect.height();
+                    used = ui.scope(|ui| page.show(ui, issuer, &mut Age::default())).response.rect.height();
                 });
             });
             used

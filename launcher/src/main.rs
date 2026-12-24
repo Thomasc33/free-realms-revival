@@ -2,6 +2,7 @@
 
 mod admin;
 mod admin_api;
+mod age_gate;
 mod book;
 mod controller;
 mod diagnostics;
@@ -630,6 +631,8 @@ pub(crate) struct Launcher {
     modding: modding::Modding,
     problem: problem::Problem,
     shared_id: shared_id::SharedId,
+    /// Who may play with others (`age_gate.rs`): the answer, and the question on screen.
+    age: age_gate::Age,
     /// The host has read that listing shows their home address.
     list_warned: bool,
     /// Favorite and recently played servers.
@@ -771,6 +774,7 @@ impl Launcher {
             modding: modding::Modding::default(),
             problem: problem::Problem::new(cc),
             shared_id: shared_id::SharedId::default(),
+            age: age_gate::Age::default(),
             browser: Vec::new(),
             browser_rx: None,
             browser_problems: Vec::new(),
@@ -891,6 +895,11 @@ impl Launcher {
             || self.modding.busy()
             || self.child.is_some()
         {
+            return;
+        }
+        let server = &self.servers[self.selected];
+        let own = server.is_local() && strangers::on_this_pc(&server.address);
+        if !own && !self.age.allows(age_gate::Next::Play) {
             return;
         }
         if self.client_job.is_some() {
@@ -1034,6 +1043,9 @@ impl Launcher {
             || self.pending_local.is_some()
             || self.child.is_some()
         {
+            return;
+        }
+        if self.host && !self.age.allows(age_gate::Next::HostAndPlay) {
             return;
         }
         if self.client_job.is_some() {
@@ -1489,6 +1501,9 @@ impl Launcher {
     }
 
     fn create_join_profile(&mut self) {
+        if !self.age.allows(age_gate::Next::CreateKey) {
+            return;
+        }
         let profile_id = next_profile_id(&self.profiles);
         match create_join_profile_with(
             self.join_address.trim(),
@@ -1771,6 +1786,9 @@ impl Launcher {
 
     /// Settings: ask the typed broker for its identity, once the player accepts contacting it.
     pub(crate) fn ask_identity(&mut self) {
+        if !self.age.allows(age_gate::Next::AskIdentity) {
+            return;
+        }
         let next = strangers::Next::AskIdentity;
         if !self.strangers.may_connect(&self.join_broker, None, next) {
             return;
@@ -2107,7 +2125,7 @@ impl Launcher {
         .on_hover_text(if platform::USES_WINE {
             "The sandbox that keeps the game away from your files exists only in Windows. In Wine, a hostile server could use a flaw in this old game to reach your files."
         } else { "Keeps the game away from your files and other programs, in case a server is hostile. Turn it off only if the game will not start, and then only play on servers whose host you know." });
-        self.shared_id.settings(ui);
+        self.shared_id.settings(ui, &mut self.age);
         ui.add_space(8.0);
         ui.label(RichText::new("Language and realm updates").font(theme::display(22.0)));
         let locale = theme::text_field(

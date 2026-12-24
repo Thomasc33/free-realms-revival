@@ -126,6 +126,8 @@ impl Launcher {
             });
         if self.unprotected.is_some() {
             self.unprotected_window(ctx);
+        } else if self.age.step.is_some() {
+            self.age_window(ctx);
         } else if self.runner.asking() {
             self.wine_window(ctx);
         } else if self.runner.offering() {
@@ -300,7 +302,7 @@ impl Launcher {
             .map(|app| app.join("launcher.json"))
     }
 
-    fn prefs_json(&self) -> String {
+    pub(super) fn prefs_json(&self) -> String {
         serde_json::json!({
             "client": self.client.trim(),
             "host": self.host,
@@ -309,6 +311,7 @@ impl Launcher {
             "list_realm": self.list_realm,
             "list_terms": if self.list_warned { osfr_launcher::directory::TERMS } else { "" },
             "known_servers": self.strangers.known,
+            osfr_launcher::age::FIELD: self.age.answer.map(|answer| answer.saved()),
             "server_mods": self.modding.saved(),
             "test_realm": self.test_realm,
             "realm_name": self.realm_name.trim(),
@@ -400,6 +403,11 @@ impl Launcher {
         if self.host && !self.host_internet {
             self.host_choices = osfr_launcher::local::host_addresses();
             self.host_address = self.host_choices.first().copied();
+        }
+        // Settings copied from the package later do not replace an answer given here.
+        self.age.answer = self.age.answer.or_else(|| osfr_launcher::age::Answer::read(&prefs[osfr_launcher::age::FIELD]));
+        if self.age.solo_only() {
+            self.own_world();
         }
         self.prefs_saved = self.prefs_json();
     }
@@ -626,6 +634,9 @@ impl Launcher {
     /// address entry for the same realm (from older launchers) is replaced by the joined one.
     /// Nothing is sent to a stranger's server before the player has read the warning.
     pub(super) fn join_realm(&mut self) -> bool {
+        if !self.age.allows(age_gate::Next::Join) {
+            return false;
+        }
         let next = strangers::Next::Join;
         let pasted = parse_server_identity(&self.join_identity);
         if !self.strangers.may_connect(&self.join_broker, pasted, next) {
@@ -703,7 +714,7 @@ impl Launcher {
         let Some(realm) = self
             .local
             .as_ref()
-            .filter(|_| self.list_realm && self.host_internet)
+            .filter(|_| self.list_realm && self.host_internet && self.age.allows(age_gate::Next::List))
         else {
             return;
         };
@@ -765,6 +776,9 @@ impl Launcher {
 
     /// The lines for the "Add my server" form. The realm must run, so that GitHub can check it.
     fn copy_for_github(&mut self, ctx: &egui::Context) {
+        if !self.age.allows(age_gate::Next::List) {
+            return;
+        }
         let public = self.host_public.trim().parse::<std::net::IpAddr>().ok();
         let seed = listing_key_path()
             .filter(|_| self.local.is_some())
@@ -967,7 +981,7 @@ impl Launcher {
                             self.join_broker_edited = true;
                             self.join_proof = (!listing.listing_key.is_empty())
                                 .then(|| (listing.identity.clone(), listing.listing_key.clone()));
-                            self.join_open = true;
+                            self.open_join();
                         }
                         ui.add_space(6.0);
                     }
@@ -1570,8 +1584,7 @@ impl Launcher {
                         );
                         self.record_focus(FocusTarget::AddRealm, &join);
                         if join.clicked() {
-                            self.join_open = true;
-                            self.realm_popup = false;
+                            self.open_join();
                         }
                         if ui.button("Done").clicked() {
                             self.realm_popup = false;
@@ -1652,6 +1665,33 @@ impl Launcher {
         );
     }
 
+    /// The cards on the Host tab: 0 just me, 1 friends nearby, 2 the internet.
+    pub(super) fn host_for(&mut self, ctx: &egui::Context, card: usize) {
+        if card > 0 && !self.age.allows(age_gate::Next::Host(card)) {
+            return;
+        }
+        self.host = card > 0;
+        self.host_internet = card == 2;
+        if card == 2 && self.host_public.trim().is_empty() {
+            self.lookup_public_ip(ctx);
+        }
+        if card == 1 && self.host_choices.is_empty() {
+            self.host_choices = osfr_launcher::local::host_addresses();
+            self.host_address = self.host_choices.first().copied();
+        }
+    }
+
+    pub(super) fn list_my_realm(&mut self) {
+        if !self.age.allows(age_gate::Next::List) {
+            return;
+        }
+        if self.list_warned {
+            self.list_realm = true;
+        } else {
+            self.strangers.ask(strangers::Caution::ListRealm);
+        }
+    }
+
     fn host_setup(&mut self, ui: &mut egui::Ui) {
         panel_title(ui, "Host a realm");
         ui.add_space(8.0);
@@ -1700,15 +1740,7 @@ impl Launcher {
                 color,
             );
             if response.clicked() {
-                self.host = index > 0;
-                self.host_internet = index == 2;
-                if index == 2 && self.host_public.trim().is_empty() {
-                    self.lookup_public_ip(ui.ctx());
-                }
-                if index == 1 && self.host_choices.is_empty() {
-                    self.host_choices = osfr_launcher::local::host_addresses();
-                    self.host_address = self.host_choices.first().copied();
-                }
+                self.host_for(ui.ctx(), index);
             }
             ui.add_space(6.0);
         }
@@ -1775,8 +1807,8 @@ impl Launcher {
                 &mut list,
                 RichText::new("List my realm in the Servers tab").color(Color32::WHITE),
             );
-            if list && !self.list_realm && !self.list_warned {
-                self.strangers.ask(strangers::Caution::ListRealm);
+            if list && !self.list_realm {
+                self.list_my_realm();
             } else {
                 self.list_realm = list;
             }
@@ -2235,11 +2267,11 @@ mod join_tests {
 }
 
 #[cfg(test)]
-mod update_popup_tests {
+pub(super) mod update_popup_tests {
     use super::*;
 
     /// The smallest window, 640 x 480, holds 800 x 600 points: `update` zooms it to 0.8.
-    fn frame(ctx: &egui::Context, app: &mut Launcher, events: Vec<egui::Event>) -> egui::FullOutput {
+    pub(crate) fn frame(ctx: &egui::Context, app: &mut Launcher, events: Vec<egui::Event>) -> egui::FullOutput {
         frame_at(ctx, app, events, Vec2::new(800.0, 600.0))
     }
 
@@ -2256,7 +2288,7 @@ mod update_popup_tests {
     }
 
     /// Locate painted, unclipped text, not a widget that might be hidden below the fold.
-    fn caption(frame: &egui::FullOutput, label: &str) -> Option<egui::Rect> {
+    pub(crate) fn caption(frame: &egui::FullOutput, label: &str) -> Option<egui::Rect> {
         fn find(shape: &egui::Shape, clip: egui::Rect, label: &str) -> Option<egui::Rect> {
             match shape {
                 egui::Shape::Text(text) if text.galley.text() == label => {
@@ -2270,7 +2302,7 @@ mod update_popup_tests {
         frame.shapes.iter().find_map(|s| find(&s.shape, s.clip_rect, label))
     }
 
-    fn click(ctx: &egui::Context, app: &mut Launcher, pos: egui::Pos2) -> egui::FullOutput {
+    pub(crate) fn click(ctx: &egui::Context, app: &mut Launcher, pos: egui::Pos2) -> egui::FullOutput {
         let button = |pressed| egui::Event::PointerButton {
             pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE,
         };
@@ -2496,6 +2528,7 @@ mod update_popup_tests {
         let ctx = egui::Context::default();
         let cc = eframe::CreationContext::_new_kittest(ctx.clone());
         let mut app = Launcher::new(&cc, Some("preview.png".into()), false, Rc::new(Cell::new(false)), false, Some(1.0)).unwrap();
+        app.age.answer = Some(osfr_launcher::age::Answer { allowed: true, day: (2026, 12, 23) });
         app.servers_page = true;
         app.browser = vec![osfr_launcher::directory::Listing {
             name: "Kart Night".into(),
@@ -2532,6 +2565,7 @@ mod update_popup_tests {
         let ctx = egui::Context::default();
         let cc = eframe::CreationContext::_new_kittest(ctx.clone());
         let mut app = Launcher::new(&cc, Some("preview.png".into()), false, Rc::new(Cell::new(false)), false, Some(1.0)).unwrap();
+        app.age.answer = Some(osfr_launcher::age::Answer { allowed: true, day: (2026, 12, 23) });
         app.servers_page = true;
         assert!(caption(&frame(&ctx, &mut app, vec![]), strangers::NOTICE).is_some());
         app.join_open = true;

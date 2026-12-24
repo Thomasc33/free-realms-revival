@@ -145,6 +145,24 @@ with `osfr-account`), then launches your client against it. The servers stop whe
 stay in `server/state`. Logs are in the local profile's `realm/logs` folder under
 `%APPDATA%\FreeRealmsExpanded\profiles`.
 
+### Under 16: your own world only
+
+Players under 16 play their own world on their own computer, with everything in it. Joining other servers, hosting for
+others (friends on a VPN too), listing a realm and the shared ID are for players of 16 and over.
+
+- The launcher asks for the month and year of birth at the first try to do one of those things. It never asks at the
+  start or for your own world. Somebody whose 16th birthday is in the current month counts as younger until the month is over.
+- It saves only the outcome and the day of the answer, in `launcher.json`:
+  `"play_with_others":{"allowed":false,"day":"2026-12-23"}`. The month and year of birth are not saved, logged, sent or
+  put in a problem report.
+- After "own world only" it does not ask again for a year.
+- **Wrong answer?** A parent, or an adult who made a mistake, can reset it: close the launcher, open `launcher.json` in a
+  text editor, change the word `play_with_others` to `reset`, and save. The launcher asks again at the next try. The file is in
+  `%APPDATA%\FreeRealmsExpanded` on Windows, `~/Library/Application Support/FreeRealmsExpanded` on a Mac and
+  `~/.config/FreeRealmsExpanded` on Linux.
+- **What this cannot do.** It is the launcher's own rule and it believes the answer. A server cannot check it, and a
+  changed launcher can skip it.
+
 ### Host for friends
 
 Tick **Host for friends (LAN or VPN)** before **Play locally** to run the realm on this PC's LAN address, or
