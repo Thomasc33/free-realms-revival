@@ -32,8 +32,11 @@ anything but Windows on a PC.** The rows marked "new" have jobs in `packaging-ch
 
 On Linux `free-realms-server-linux-$(uname -m).tar.gz` names the right file. Change this table when a job has run.
 
-A release needs every file above that is not an experiment. If one of the new server jobs fails, no draft is made: run
-"Packaging checks" first.
+A release needs the files for PCs and the `.dmg`; without one of them no draft is made. The three server files for ARM and
+Mac are **optional** (`packaging/release_files.py` holds both lists). If the job of an optional file fails, the draft is
+made without it: the run ends red, its summary and the draft's notes name the missing file, and `sign_release.py` warns.
+Publish without it, or delete the draft, fix the job and build again. Whether these three jobs pass on GitHub is not
+known yet: run "Packaging checks" first.
 
 ## Cut a release
 
@@ -47,7 +50,8 @@ A release needs every file above that is not an experiment. If one of the new se
    ```
 
    Pushing a tag `v0.4.0` does the same.
-3. Write the notes. The first bullet under `## New` is the news line on the launcher's Play page.
+   The run is also red when only an optional file is missing. The draft is there then: read the run's summary.
+3. Write the notes. Keep the part "Not in this release" if the draft has one. The first bullet under `## New` is the news line on the launcher's Play page.
 
    ```
    gh release edit v0.4.0 -R Thomasc33/free-realms-revival --notes-file notes.md
