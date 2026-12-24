@@ -82,7 +82,6 @@
     "wolf_1": {"definition": "wolf", "at": [587, 61.05, 519], "dormant": true, "tags": ["gloam", "wolves"]},
     "wolf_2": {"definition": "wolf", "at": [600, 61.25, 521], "dormant": true, "tags": ["gloam", "wolves"]},
     "wolf_3": {"definition": "wolf", "at": [584, 61.45, 511], "dormant": true, "tags": ["gloam", "wolves"]},
-    "wolf_4": {"definition": "wolf", "at": [591, 61.05, 523], "dormant": true, "tags": ["gloam", "wolves"]},
     "construct_1": {"definition": "construct", "at": [639, 61.25, 542], "dormant": true, "tags": ["gloam", "stones"]},
     "construct_2": {"definition": "construct", "at": [623, 61.65, 548], "dormant": true, "tags": ["gloam", "stones"]},
     "construct_3": {"definition": "construct", "at": [631, 61.25, 533], "dormant": true, "tags": ["gloam", "stones"]}
@@ -118,7 +117,7 @@
       "pressure": {"within": 5, "damage": 75, "every_ms": 1000},
       "heal_percent": 25
     },
-    {"id": "wolves", "kind": "defeat", "text_id": 438232, "target": {"tag": "wolves"}, "count": 4, "primary": true},
+    {"id": "wolves", "kind": "defeat", "text_id": 438232, "target": {"tag": "wolves"}, "count": 3, "primary": true},
     {
       "id": "leg_3",
       "kind": "escort",
@@ -198,6 +197,6 @@
       "kind": "reconstructed",
       "evidence": "(R) No footage. The road runs behind the academy to the broken bridge, as the lines say, and starts above the lower gardens because the garden bridges carry no ground on the server. Who says which line is chosen. Numbers, spots, ranks, moves and rewards are chosen."
     },
-    {"kind": "reconstructed", "evidence": "(R) No source gives a level: 9, as the released battles of difficulty 4."}
+    {"kind": "reconstructed", "evidence": "(R) No source gives a level: 9, as the released battles of difficulty 4. A level 9 player alone wins with at most two knock-outs in the pacing simulator: three wolves, not four."}
   ]
 }

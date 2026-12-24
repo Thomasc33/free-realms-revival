@@ -51,7 +51,7 @@
       "name_id": 439219,
       "model_id": 4011,
       "texture_alias": "skullz_skullthug",
-      "rank": "elite",
+      "rank": "tough",
       "nameplate": "normal",
       "behaviour": {
         "notice": 20,
@@ -72,7 +72,6 @@
     "thug_1_3": {"definition": "thug", "at": [327, 100.85, 391], "tags": ["ambush", "ambush_1"]},
     "thug_2_1": {"definition": "commander", "at": [472, 104.65, 407], "tags": ["ambush", "ambush_2"]},
     "thug_2_2": {"definition": "thug", "at": [467, 104.65, 409], "tags": ["ambush", "ambush_2"]},
-    "thug_2_3": {"definition": "thug", "at": [469, 104.15, 403], "tags": ["ambush", "ambush_2"]},
     "thug_3_1": {"definition": "commander", "at": [349, 101.05, 349], "tags": ["ambush", "ambush_3"]},
     "thug_3_2": {"definition": "thug", "at": [344, 101.35, 351], "tags": ["ambush", "ambush_3"]},
     "thug_3_3": {"definition": "thug", "at": [346, 101.65, 345], "tags": ["ambush", "ambush_3"]},
@@ -145,7 +144,7 @@
       "route": "track",
       "speed": 4.1,
       "follow_m": 2000,
-      "pressure": {"within": 6, "damage": 300, "every_ms": 1000},
+      "pressure": {"within": 6, "damage": 150, "every_ms": 1000},
       "stops": {"1": {"signal": "countdown"}}
     }
   ],
@@ -212,6 +211,6 @@
       "kind": "reconstructed",
       "evidence": "(R) Golmie's teleporters are not built: the player runs ahead of Dorn, as the client's own older hints say. The road joins the arches in the only order that climbs without a jump. Countdown lines come from another race. Brock starts early and is passed near the end. Loss lines are not shown. Numbers, spots, ranks, moves and rewards are chosen."
     },
-    {"kind": "reconstructed", "evidence": "(R) No source gives a level: 9, as the released battles of difficulty 4."}
+    {"kind": "reconstructed", "evidence": "(R) No source gives a level: 9, as the released battles of difficulty 4. A level 9 player alone wins with at most two knock-outs in the pacing simulator: tough commanders, one thug fewer and a softer pressure on Dorn."}
   ]
 }

@@ -1228,7 +1228,7 @@ impl EncounterEngine {
                 let paused = goal.stops.get(&leg).is_some_and(|s| run.stop_pending(&s.signal));
                 let guarded = |leg: usize, run: &Run| goal.stops.get(&(leg + 1))
                     .and_then(|s| s.blocked_by.as_deref()).is_some_and(|tag| run.guarded(tag));
-                if paused || guarded(leg, run) || !players.iter().any(|p| near(*p, at, follow)) {
+                if paused || guarded(leg, run) || !players.iter().any(|p| distance(*p, at) <= follow) {
                     if run.bind.walking.remove(&i) {
                         out.replies.push(animation(guid, 1, true));
                     }

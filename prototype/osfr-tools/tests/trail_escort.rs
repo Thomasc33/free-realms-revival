@@ -111,6 +111,20 @@ fn first_arrival_heals_survivors_and_the_rear_still_rounds_the_bend_after_reload
 }
 
 #[test]
+fn a_rider_far_uphill_does_not_stop_an_escort_that_never_waits() {
+    let mut fight = trail();
+    fight["objectives"][0]["follow_m"] = json!(2000);
+    let mut engine = enter_trail(fight);
+    let lead = guid(&engine, "captain_1");
+    let step = engine.tick([0., 40., 60.], BRAWLER, 1250).unwrap().replies;
+    assert_eq!(moved(&step, lead), Some([0., 0., 1.]));
+    // An ordinary escort still waits for a player on another floor.
+    let mut engine = enter_trail(trail());
+    let step = engine.tick([0., 40., 0.], BRAWLER, 1250).unwrap().replies;
+    assert_eq!(moved(&step, lead), None);
+}
+
+#[test]
 fn losing_the_last_captain_only_fails_before_the_final_tower() {
     let fight = parse(&trail());
     for secured in [false, true] {
