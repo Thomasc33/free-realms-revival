@@ -70,7 +70,6 @@ pub(crate) fn apply(client: &Path, size: InterfaceSize) -> Result<bool> {
 }
 
 /// Whether the program in `client` is the one that sizes its interface and its window by the display scale.
-#[cfg(unix)]
 pub(crate) fn applied(client: &Path) -> bool {
     std::fs::read(client.join(PROGRAM.path)).is_ok_and(|bytes| patch::sha256(&bytes).is_ok_and(|hash| hash == PROGRAM.fixed))
 }

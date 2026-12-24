@@ -120,7 +120,7 @@ pub fn retina() -> bool {
     }
 }
 
-#[cfg(all(unix, not(target_os = "macos")))]
+#[cfg(not(target_os = "macos"))]
 pub fn retina() -> bool {
     false
 }
