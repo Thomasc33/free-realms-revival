@@ -408,8 +408,19 @@ impl Wine {
     /// program would open at half the size. Only Mach9: the other Wine draws too slowly for four times the pixels (R).
     fn sharpen(&self, on: bool) {
         let marker = self.prefix().join(SHARP);
-        if self.kind != Kind::Mach9 || self.crossover || on == marker.is_file() {
+        if self.kind != Kind::Mach9 || self.crossover {
             return;
+        }
+        // Wine's own settings count as well as the marker: a start may have ended between the two.
+        let set = fs::read(self.prefix().join("user.reg"))
+            .is_ok_and(|text| String::from_utf8_lossy(&text).contains("\"RetinaMode\"=\"y\""));
+        let marked = marker.is_file();
+        if on == marked && on == set {
+            return;
+        }
+        // The marker is there before the settings are, and goes after them.
+        if on && fs::write(&marker, "").is_err() {
+            return log::warn!("wine: Retina pixels left off: the marker cannot be written");
         }
         let (retina, scale) = if on { ("\"y\"", "dword:000000c0") } else { ("-", "-") };
         let text = format!(
@@ -421,8 +432,11 @@ impl Wine {
             .and_then(|()| self.command("").args(["regedit", "/S", &format!(r"C:\{SHARP}")]).output())
             .is_ok_and(|out| out.status.success());
         let _ = fs::remove_file(&file);
-        let kept = done && if on { fs::write(&marker, "").is_ok() } else { fs::remove_file(&marker).is_ok() };
-        log::info!("wine: Retina pixels {}: {kept}", if on { "on" } else { "off" });
+        // Gone when the settings are taken back, and when they could not be made.
+        if on != done {
+            let _ = fs::remove_file(&marker);
+        }
+        log::info!("wine: Retina pixels {}: {done}", if on { "on" } else { "off" });
     }
 
     /// The command that starts the client. Wine takes the Unix path and shows the game the same
@@ -796,25 +810,43 @@ mod tests {
         platform::make_runnable(&program).unwrap();
         Wine::new(program, data, Kind::Normal).unwrap()
     }
-    /// Retina pixels are set once, taken back once, and only Mach9 gets them.
+    /// Retina pixels are set and taken back once each, the marker is there before they are, and settings
+    /// without a marker, or a marker without settings, are put right.
     #[cfg(unix)]
     #[test]
-    fn retina_pixels_are_set_once_and_taken_back() {
+    fn retina_pixels_and_their_marker_survive_an_interrupted_start() {
         let mut wine = stand_in("retina", "unused");
-        let script = "#!/bin/sh\ncat \"$WINEPREFIX/drive_c/retina.reg\" >>\"$WINEPREFIX/seen\"\n";
-        fs::create_dir_all(wine.prefix().join("drive_c")).unwrap();
+        let prefix = wine.prefix();
+        fs::create_dir_all(prefix.join("drive_c")).unwrap();
+        // As Wine: the values go to user.reg. It also notes each run, and whether the marker was there.
+        let script = "#!/bin/sh\ncd \"$WINEPREFIX\"\n[ -e retina.reg ] && echo marked >>runs || echo bare >>runs\n\
+                      [ -e broken ] && exit 1\ngrep -v '=-' drive_c/retina.reg >user.reg\nexit 0\n";
         fs::write(&wine.program, script).unwrap();
-        let seen = |wine: &Wine| fs::read_to_string(wine.prefix().join("seen")).unwrap_or_default();
-        wine.kind = Kind::Normal;
+        let marker = prefix.join(SHARP);
+        let state = || {
+            let set = fs::read_to_string(prefix.join("user.reg")).is_ok_and(|text| text.contains("dword:000000c0"));
+            (marker.is_file(), set, fs::read_to_string(prefix.join("runs")).unwrap_or_default())
+        };
         wine.sharpen(true);
-        assert_eq!(seen(&wine), "");
+        assert_eq!(state(), (false, false, String::new()), "only Mach9");
         wine.kind = Kind::Mach9;
-        fs::create_dir_all(wine.prefix().join("drive_c")).unwrap();
-        for (on, set) in [(false, 0), (true, 1), (true, 1), (false, 1)] {
+        wine.sharpen(false);
+        assert_eq!(state(), (false, false, String::new()));
+        fs::write(prefix.join("broken"), "").unwrap();
+        wine.sharpen(true);
+        assert_eq!(state(), (false, false, "marked\n".into()), "a failed regedit takes the marker away");
+        fs::remove_file(prefix.join("broken")).unwrap();
+        for on in [true, true, false, false] {
             wine.sharpen(on);
-            assert_eq!(seen(&wine).matches("\"LogPixels\"=dword:000000c0").count(), set);
         }
-        assert_eq!(seen(&wine).matches("\"RetinaMode\"=-").count(), 1);
+        assert_eq!(state(), (false, false, "marked\n".repeat(3)));
+        wine.sharpen(true);
+        fs::remove_file(&marker).unwrap();
+        wine.sharpen(false);
+        assert_eq!(state(), (false, false, "marked\n".repeat(4) + "bare\n"), "settings without a marker are cleared");
+        fs::write(&marker, "").unwrap();
+        wine.sharpen(true);
+        assert_eq!((state().0, state().1), (true, true), "a marker without settings");
         fs::remove_dir_all(&wine.data).unwrap();
     }
     /// The links that show the game the player's own files.
