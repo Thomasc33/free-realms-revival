@@ -142,6 +142,7 @@ impl Launcher {
             self.welcome_window(ctx);
             self.caution_window(ctx);
             self.offer_window(ctx);
+            self.count_window(ctx);
         }
     }
 
@@ -314,6 +315,7 @@ impl Launcher {
             "list_terms": if self.list_warned { osfr_launcher::directory::TERMS } else { "" },
             "known_servers": self.strangers.known,
             osfr_launcher::age::FIELD: self.age.answer.map(|answer| answer.saved()),
+            counting::FIELD: self.counting.saved(),
             "server_mods": self.modding.saved(),
             "test_realm": self.test_realm,
             "realm_name": self.realm_name.trim(),
@@ -408,6 +410,7 @@ impl Launcher {
         }
         // Settings copied from the package later do not replace an answer given here.
         self.age.answer = self.age.answer.or_else(|| osfr_launcher::age::Answer::read(&prefs[osfr_launcher::age::FIELD]));
+        self.counting.load(&prefs[counting::FIELD]);
         if self.age.solo_only() {
             self.own_world();
         }

@@ -1085,7 +1085,8 @@ fn news_items(body: &[u8]) -> Result<Vec<NewsItem>> {
     };
     Ok(list
         .iter()
-        .filter(|r| r.get("draft").and_then(|v| v.as_bool()) != Some(true))
+        // The release that counts players (docs/Player-Count.md) is a prerelease, and no news.
+        .filter(|r| ["draft", "prerelease"].iter().all(|k| r.get(k).and_then(|v| v.as_bool()) != Some(true)))
         .map(|r| {
             let text = |k: &str| r.get(k).and_then(|v| v.as_str()).unwrap_or("").to_owned();
             // A release named after its bare tag still says whose it is.
@@ -1191,9 +1192,10 @@ mod news_tests {
     fn news_lists_published_releases_and_keeps_only_github_links() {
         let body = br#"[{"name":"v0.4.0: our first","tag_name":"v0.4.0","published_at":"2026-10-30T22:00:00Z","html_url":"https://github.com/Thomasc33/free-realms-revival/releases/tag/v0.4.0","draft":false},
             {"name":"","tag_name":"v9","published_at":"2026-10-31T00:00:00Z","html_url":"https://evil.example/x","draft":false},
+            {"name":"player-count","published_at":"2026-11-02T00:00:00Z","draft":false,"prerelease":true},
             {"name":"draft","published_at":"2026-11-01T00:00:00Z","draft":true}]"#;
         let items = news_items(body).unwrap();
-        assert_eq!(items.len(), 2, "drafts are not news");
+        assert_eq!(items.len(), 2, "drafts and prereleases are not news");
         assert_eq!(items[0].title, "v0.4.0: our first");
         assert_eq!(items[0].date, "2026-10-30");
         assert_eq!(

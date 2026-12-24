@@ -5,6 +5,7 @@ mod admin_api;
 mod age_gate;
 mod book;
 mod controller;
+mod counting;
 mod diagnostics;
 mod download;
 mod modding;
@@ -594,6 +595,7 @@ pub(crate) struct Launcher {
     shared_id: shared_id::SharedId,
     /// Who may play with others (`age_gate.rs`): the answer, and the question on screen.
     age: age_gate::Age,
+    counting: counting::Counting,
     /// The host has read that listing shows their home address.
     list_warned: bool,
     /// Favorite and recently played servers.
@@ -737,6 +739,7 @@ impl Launcher {
             problem: problem::Problem::new(cc),
             shared_id: shared_id::SharedId::default(),
             age: age_gate::Age::default(),
+            counting: counting::Counting::default(),
             browser: Vec::new(),
             browser_rx: None,
             browser_problems: Vec::new(),
@@ -1996,6 +1999,7 @@ impl Launcher {
         }
         ui.add_space(gap);
         self.wine_settings(ui, gap);
+        self.count_settings(ui, gap);
         ui.horizontal(|ui| {
             let back = theme::button(
                 ui,
@@ -2288,6 +2292,7 @@ impl eframe::App for Launcher {
                         Ok((child, responder, realm)) => {
                             self.child = Some((child, responder));
                             self.local = Some(realm);
+                            self.counting.played();
                             self.start_announcer();
                             self.message =
                                 "Playing on this computer. The local realm stops when the client closes."
@@ -2314,6 +2319,7 @@ impl eframe::App for Launcher {
                         Ok(child) => {
                             self.child = Some(child);
                             self.note_played();
+                            self.counting.played();
                             self.message = "Client started. Keep the launcher open while you play. Backups are in its .friend-launcher-backups folder.".into();
                         }
                         Err(error) if error.starts_with(UNPROTECTED) => {
