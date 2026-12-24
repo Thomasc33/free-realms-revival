@@ -345,6 +345,7 @@ impl Launcher {
             "height": self.settings.height,
             "window_fitted": !self.fit_window,
             "original_files": self.original_files,
+            "interface_size": self.interface_size.percent(),
             "controller": self.controller_on,
             "sandbox": self.sandbox,
             "wine": self.runner.choice.trim(),
@@ -380,6 +381,7 @@ impl Launcher {
             }
         }
         self.original_files = prefs["original_files"].as_bool().unwrap_or(false);
+        self.interface_size = InterfaceSize::from_saved(prefs["interface_size"].as_u64());
         self.controller_on = prefs["controller"].as_bool().unwrap_or(self.controller_on);
         self.sandbox = prefs["sandbox"].as_bool().unwrap_or(true);
         let text_of = |key: &str| {

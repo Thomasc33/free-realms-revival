@@ -11,8 +11,11 @@
 //! The result must have a known SHA-256 too, or nothing is written. Any other file is left alone.
 //! The same edits in Python, which these are tested against, are `tools/client-fixes/patch.py`.
 use crate::{
-    LOCALE_LIMIT, Result, bounded_read, character_select::pack_entry, client_text, io_error, no_link, patch, safe_target,
-    write_new,
+    LOCALE_LIMIT, Result, bounded_read,
+    character_select::pack_entry,
+    client_text,
+    interface_size::{self, InterfaceSize},
+    io_error, no_link, patch, safe_target, write_new,
 };
 use std::{fs, path::Path};
 
@@ -59,9 +62,23 @@ const PRICE_TEXTS: [u16; 2] = [1819, 1821];
 const PRICE_RED: [u8; 4] = [0xef, 0x66, 0x16, 0xff];
 const PRICE_GOLD: [u8; 4] = [0xff, 0xd2, 0x3f, 0xff];
 
+/// What the player wants of the game's files.
+#[derive(Clone, Copy)]
+pub struct Choice {
+    /// The game's own files, without any fix.
+    pub original: bool,
+    pub interface: InterfaceSize,
+}
+
+impl Choice {
+    pub const ORIGINAL: Self = Self { original: true, interface: InterfaceSize::ORIGINAL };
+}
+
 /// Apply the fixes to `client`, or with `original` put the game's own files back. Never stops a
 /// launch: a file that is not a known one stays as it is, with a line in the log.
-pub fn apply(client: &Path, original: bool) {
+pub fn apply(client: &Path, choice: Choice) {
+    let original = choice.original;
+    let interface = if original { InterfaceSize::ORIGINAL } else { choice.interface };
     let done = if original { "restored" } else { "fixed" };
     for (what, result) in [
         (
@@ -74,6 +91,7 @@ pub fn apply(client: &Path, original: bool) {
         ),
         ("shop text", shop_text(client, original)),
         ("shop prices", shop_prices(client, original)),
+        ("interface size", interface_size::apply(client, interface)),
     ] {
         match result {
             Ok(true) => log::info!("client fixes: {what} {done}"),
@@ -84,16 +102,16 @@ pub fn apply(client: &Path, original: bool) {
 }
 
 /// A file that is replaced as a whole, from exactly one known original.
-struct Fix {
-    path: &'static str,
-    original: &'static str,
-    fixed: &'static str,
+pub(crate) struct Fix {
+    pub path: &'static str,
+    pub original: &'static str,
+    pub fixed: &'static str,
     /// What earlier versions of these fixes wrote: rebuilt from the backup they left.
-    previous: &'static [&'static str],
-    make: fn(&[u8]) -> Option<Vec<u8>>,
+    pub previous: &'static [&'static str],
+    pub make: fn(&[u8]) -> Option<Vec<u8>>,
 }
 
-fn whole_file(client: &Path, file: &Fix, original: bool) -> Result<bool> {
+pub(crate) fn whole_file(client: &Path, file: &Fix, original: bool) -> Result<bool> {
     let root = patch::root(client)?;
     if fs::symlink_metadata(root.join(file.path)).is_err() {
         return Ok(false); // not downloaded yet
@@ -287,7 +305,7 @@ fn text_colour(tag: &[u8]) -> Option<Option<usize>> {
 }
 
 /// Whole file or nothing: written beside the target, then renamed over it.
-fn write(root: &Path, relative: &str, bytes: &[u8]) -> Result<()> {
+pub(crate) fn write(root: &Path, relative: &str, bytes: &[u8]) -> Result<()> {
     let target = safe_target(root, relative)?;
     let staged = root.join(format!("{relative}.revival-tmp"));
     if fs::symlink_metadata(&staged).is_ok() {
@@ -756,7 +774,7 @@ mod tests {
         assert_eq!(shop_text(&folder.0, true), Ok(false));
         folder.write("LoadingScreen.xml", b"<LoadingScreens/>");
         assert!(whole_file(&folder.0, &LOADING_SCREENS, false).is_err());
-        apply(&folder.0, false);
+        apply(&folder.0, Choice { original: false, ..Choice::ORIGINAL });
         assert_eq!(folder.read("LoadingScreen.xml"), b"<LoadingScreens/>");
         assert_eq!(folder.read(FILE), b"someone's own scripts");
         assert_eq!(folder.read(BACKUP), b"not ours");
@@ -853,8 +871,8 @@ mod tests {
             folder.write(SHOP_MOVIE_COPY, theirs);
             assert!(shop_prices(&folder.0, false).unwrap_err().contains("someone else"));
             assert_eq!(shop_prices(&folder.0, true), Ok(false));
-            apply(&folder.0, false);
-            apply(&folder.0, true);
+            apply(&folder.0, Choice { original: false, ..Choice::ORIGINAL });
+            apply(&folder.0, Choice::ORIGINAL);
             assert_eq!(folder.read(SHOP_MOVIE_COPY), theirs);
         }
     }
@@ -983,13 +1001,13 @@ mod tests {
                 assert!(folder.read(dat) == folder.read("out/en_us_data.dat"));
                 assert!(folder.read(dir) == folder.read("out/en_us_data.dir"));
             }
-            apply(&folder.0, true);
+            apply(&folder.0, Choice::ORIGINAL);
             for (name, stock) in [FILE, dat, dir, screens].iter().zip(&stock) {
                 assert!(&folder.read(name) == stock, "{name}");
             }
         }
         // A repair puts the original back while our backup is there; the next launch fixes it again.
-        apply(&folder.0, false);
+        apply(&folder.0, Choice { original: false, ..Choice::ORIGINAL });
         folder.write(FILE, &stock[0]);
         assert_eq!(scripts(&folder.0, false), Ok(true));
         assert_eq!(patch::sha256(&folder.read(FILE)).unwrap(), SCRIPTS.fixed);

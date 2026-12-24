@@ -8,6 +8,7 @@ pub mod auth;
 pub mod bring;
 pub mod character_select;
 pub mod client_fixes;
+pub mod interface_size;
 pub mod client_text;
 pub mod directory;
 pub mod fill;
@@ -199,8 +200,8 @@ impl LaunchSettings {
 
     pub fn validate(self) -> Result<()> {
         // (R) Bound accidental/pathological local settings, not recovered game limits.
-        if !(640..=3840).contains(&self.width) || !(480..=2160).contains(&self.height) {
-            return Err("Window size must be 640–3840 by 480–2160.".into());
+        if !(640..=7680).contains(&self.width) || !(480..=4320).contains(&self.height) {
+            return Err("Window size must be 640–7680 by 480–4320.".into());
         }
         Ok(())
     }

@@ -7,8 +7,13 @@
 // text and shapes are drawn sharp instead of being enlarged.
 //
 // `python tools/client-fixes/interface_scale.py` compiles this and writes `interface_scale.patch`.
-// The program has one fixed base and no relocations, so its functions are called by address.
-#include <windows.h>
+// The program has one fixed base and no relocations, so its functions are called by address, and Windows'
+// through its own import table. No header is needed, so any clang builds it, on any system.
+#define WINAPI __attribute__((stdcall))
+typedef unsigned int DWORD;
+typedef const char *LPCSTR;
+typedef void *HANDLE;
+typedef struct { int left, top, right, bottom; } RECT;
 
 #define EXE(type, address) (*(__typeof__(type) *)(address))
 typedef struct { double number; int type, pad; } Value;   // Lua 5.1 TValue; type 3 is a number
@@ -21,34 +26,64 @@ typedef void *__thiscall Move(void *window, int x, int y, int w, int h, int flag
 #define MOVE ((Move *)0x004072e2)
 
 static void *system_call(const char *library, const char *name) {
-    return (void *)EXE(FARPROC (WINAPI *)(HMODULE, LPCSTR), 0x017512e4)(EXE(HMODULE (WINAPI *)(LPCSTR), 0x017512e0)(library), name);
+    return EXE(void *(WINAPI *)(HANDLE, LPCSTR), 0x017512e4)(EXE(HANDLE (WINAPI *)(LPCSTR), 0x017512e0)(library), name);
 }
 
 /* the size */
 
 // Percent: 0 is automatic, 100 the original size, else that many percent. See launcher/src/interface_size.rs.
-static float chosen_scale(int width, int height, int dpi) {
+static int chosen_percent(void) {
     int (WINAPI *read)(LPCSTR, LPCSTR, int, LPCSTR) = system_call("kernel32.dll", "GetPrivateProfileIntA");
-    int percent = read ? read("Interface", "Percent", 0, ".\\InterfaceSize.ini") : 100;
+    return read ? read("Interface", "Percent", 0, ".\\InterfaceSize.ini") : 100;
+}
+
+static float chosen_scale(int width, int height, int dpi) {
+    int percent = chosen_percent();
     float scale = percent / 100.0f;
     if (!percent) {
         // The share of the height it has at 1080p, or Windows' own scaling when that is more; never both.
         // Windows used to enlarge the finished picture by that scaling, so this keeps the size and is sharp.
         scale = height / 1080.0f;
         if (dpi / 96.0f > scale) scale = dpi / 96.0f;
+        if (scale < 1.15f) scale = 1;   // 1920 x 1200 stays as it was too
     }
-    // The original interface needs 1024 x 768.
-    if (scale > width / 1024.0f) scale = width / 1024.0f;
-    if (scale > height / 768.0f) scale = height / 768.0f;
+    // The biggest original windows (the shop) need 1280 x 800.
+    if (scale > width / 1280.0f) scale = width / 1280.0f;
+    if (scale > height / 800.0f) scale = height / 800.0f;
     return scale > 1 ? scale : 1;
+}
+
+// Nothing changes on a screen of up to 1080 lines: Windows then still enlarges the picture as it always did.
+static int real_pixels;
+static void entry(void) {
+    HANDLE (WINAPI *screen)(HANDLE) = system_call("user32.dll", "GetDC");
+    int (WINAPI *release)(HANDLE, HANDLE) = system_call("user32.dll", "ReleaseDC");
+    int (WINAPI *aware)(void) = system_call("user32.dll", "SetProcessDPIAware");
+    if (!screen || !release || !aware) return;
+    HANDLE dc = screen(0);
+    int lines = EXE(int (WINAPI *)(HANDLE, int), 0x01751060)(dc, 117);   // DESKTOPVERTRES: the real lines
+    release(0, dc);
+    if (lines > 1080) real_pixels = aware();
+}
+
+static int desktop_dpi(void) {
+    int (WINAPI *dpi)(void) = real_pixels ? system_call("user32.dll", "GetDpiForSystem") : 0;
+    return dpi ? dpi() : 96;
+}
+
+// The window's size in UserOptions.ini stays in the desktop's units, as before; the window itself is in real pixels now.
+static int __thiscall read_size(void *options, const char *section, const char *key, int missing, int a, int b, int c) {
+    return ((int (__thiscall *)(void *, const char *, const char *, int, int, int, int))0x00910880)(options, section, key, missing, a, b, c) * desktop_dpi() / 96;
+}
+static void __thiscall write_size(void *options, const char *section, const char *key, int value, int a, int b) {
+    ((void (__thiscall *)(void *, const char *, const char *, int, int, int))0x009109c0)(options, section, key, value * 96 / desktop_dpi(), a, b);
 }
 
 static void __cdecl update(void) {
     char *window = EXE(char *, 0x01be11d0);
     RECT r;
-    int (WINAPI *dpi)(void) = system_call("user32.dll", "GetDpiForSystem");
-    if (!window || !EXE(BOOL (WINAPI *)(HWND, RECT *), 0x017514d0)(*(HWND *)(window + 0x34), &r) || r.bottom <= 0) return;
-    float scale = chosen_scale(r.right, r.bottom, dpi ? dpi() : 96);
+    if (!window || !EXE(int (WINAPI *)(HANDLE, RECT *), 0x017514d0)(*(HANDLE *)(window + 0x34), &r) || r.bottom <= 0) return;
+    float scale = chosen_scale(r.right, r.bottom, desktop_dpi());
     if (scale == SCALE) return;
     ((void (__thiscall *)(void *, float))0x00818360)(GUI, scale);   // SetUiScale
     void *scene = ((void *(__cdecl *)(const char *))0x00c1a4d0)("GameScene");
@@ -70,8 +105,8 @@ static void redirect(char *at, unsigned char disp, const void *pointer) {
     DWORD old;
     for (int i = 0; i < 5; i++) if ((unsigned char)at[i] != store[i]) return;
     if ((unsigned char)at[5] != disp) return;
-    BOOL (WINAPI *protect)(void *, SIZE_T, DWORD, DWORD *) = EXE(void *, 0x017513bc);
-    if (!protect(at, 6, PAGE_EXECUTE_READWRITE, &old)) return;
+    int (WINAPI *protect)(void *, DWORD, DWORD, DWORD *) = EXE(void *, 0x017513bc);
+    if (!protect(at, 6, 0x40, &old)) return;
     at[0] = (char)0xff; at[1] = 0x15; *(const void **)(at + 2) = pointer;   // call [pointer]
     protect(at, 6, old, &old);
 }
@@ -80,7 +115,7 @@ static void redirect(char *at, unsigned char disp, const void *pointer) {
 
 static void __thiscall init(void *gui, float one) {          // 008a684d, was SetUiScale(1)
     ((void (__thiscall *)(void *, float))0x00818360)(gui, one);
-    char *gfx = (char *)EXE(HMODULE (WINAPI *)(LPCSTR), 0x017512d8)("GFxWrap.dll");
+    char *gfx = (char *)EXE(HANDLE (WINAPI *)(LPCSTR), 0x017512d8)("GFxWrap.dll");
     if (gfx) {
         redirect(gfx + 0x5382, 0x3c, &render_scale_at);
         redirect(gfx + 0x2153, 0x2c, &viewport_scale_at);
@@ -96,6 +131,11 @@ static void *__thiscall set_y(void *window, int x, int y, int w, int h, int flag
 static void times(Lua *lua, int count, float by) {
     for (int i = 1; i <= count && lua->top - i >= lua->base; i++) {
         Value *v = lua->top - i;
+        // A text that is a number counts as one: the talking camera is given its place as texts.
+        if (v->type == 4 && ((int (__cdecl *)(Lua *, int))0x00e3a5f0)(lua, -i)) {
+            v->number = ((double (__cdecl *)(Lua *, int))0x00e3a770)(lua, -i);
+            v->type = 3;
+        }
         if (v->type == 3) v->number *= by;
     }
 }
@@ -117,23 +157,60 @@ FROM_SCRIPT(ui_market_camera, 0x00c177e0, 2)
 FROM_SCRIPT(edit_set_size, 0x00c27870, 2)
 FROM_SCRIPT(edit_set_placement, 0x00c27e80, 4)
 
-/* before anything else: real pixels instead of an enlarged picture where Windows scales the desktop */
+// How large a text came out: lines, height, width. The chat bubbles are made to fit it.
+static int __cdecl edit_get_info(Lua *lua) { int n = ((Script *)0x00c277f0)(lua); if (n == 3) times(lua, 2, 1 / SCALE); return n; }
 
-static void entry(void) {
-    BOOL (WINAPI *aware)(void) = system_call("user32.dll", "SetProcessDPIAware");
-    if (aware) aware();
+/* the interface's own fonts (chat bubbles): made for more dots per inch, so the letters are drawn larger, not enlarged */
+
+static void __cdecl font_dpi(int *dpi, int vertical) {
+    float scale = GUI && SCALE > 1 ? SCALE : 1;
+    dpi[0] = (int)(dpi[0] * scale + 0.5f), dpi[1] = (int)(vertical * scale + 0.5f);
 }
+__attribute__((naked)) static void font_made(void) {         // 00454a5f: [ebp-60] and [ebp-5c] = esi are the font's dpi
+    __asm__("movl %%ecx, -0x58(%%ebp)\n pushal\n leal -0x60(%%ebp), %%eax\n pushl %%esi\n pushl %%eax\n call %P0\n addl $8, %%esp\n popal\n ret" :: "i"(font_dpi));
+}
+
+/* the mouse pointers: 38 files of 32 x 32, kept by the program in a list by number */
+
+static struct { HANDLE drawn, big; float scale; } pointers[64];
+static HANDLE pointer(HANDLE drawn) {
+    HANDLE (WINAPI *copy)(HANDLE, DWORD, int, int, DWORD) = system_call("user32.dll", "CopyImage");
+    float scale = SCALE;
+    if (!copy || scale <= 1) return drawn;
+    for (int i = 0; i < 64; i++) {
+        if (pointers[i].drawn == drawn && pointers[i].scale == scale) return pointers[i].big;
+        if (pointers[i].drawn && pointers[i].drawn != drawn) continue;
+        HANDLE big = copy(drawn, 2, (int)(32 * scale), (int)(32 * scale), 0);   // IMAGE_CURSOR, the hot spot moves along
+        if (!big) return drawn;
+        // The one before may still be on the screen. It is left alone: a few hundred bytes at each new size.
+        pointers[i].drawn = drawn, pointers[i].big = big, pointers[i].scale = scale;
+        return big;
+    }
+    return drawn;
+}
+static HANDLE WINAPI set_pointer(HANDLE drawn) { return EXE(HANDLE (WINAPI *)(HANDLE), 0x01751564)(pointer(drawn)); }
+static void __thiscall window_pointer(void *window, HANDLE drawn) { ((void (__thiscall *)(void *, HANDLE))0x008bab00)(window, pointer(drawn)); }
+
+/* before anything else: real pixels on a large screen, instead of a picture that Windows enlarges */
+
 __attribute__((naked, used)) void start(void) { __asm__("call %P0\n movl $0x00d83687, %%eax\n jmp *%%eax" :: "i"(entry)); }
 
 /* read by interface_scale.py: where, what is there now (to be sure), and what comes there;
    0 is the one place in the script function tables that names it */
 
-enum { CALL = 1, POINTER = 2 };
+enum { CALL = 1, POINTER = 2, IMPORT = 3, CODE = 4 };
 __attribute__((used, section(".hooks"))) static const struct { int kind, at, was; const void *now; } hooks[] = {
     { CALL, 0x008a684d, 0x00818360, init },
     { CALL, 0x00917226, 0x009797a0, resized },
+    { CALL, 0x00915fd8, 0x00910880, read_size },
+    { CALL, 0x00915ffc, 0x00910880, read_size },
+    { CALL, 0x00917abf, 0x009109c0, write_size },
+    { CALL, 0x00917add, 0x009109c0, write_size },
     { CALL, 0x0082058c, 0x004072e2, set_x },
     { CALL, 0x008205dc, 0x004072e2, set_y },
+    { CALL, 0x00a46b20, 0x008bab00, window_pointer },
+    { IMPORT, 0x00a46b16, 0x01751564, set_pointer },
+    { CODE, 0x00454a5f, 0x89a84d89, font_made },
     { POINTER, 0, 0x00c29050, window_get_position },
     { POINTER, 0, 0x00c290f0, window_get_size },
     { POINTER, 0, 0x00c29170, window_get_canvas },
@@ -147,6 +224,7 @@ __attribute__((used, section(".hooks"))) static const struct { int kind, at, was
     { POINTER, 0, 0x00c17860, ui_camera },
     { POINTER, 0, 0x00c177e0, ui_market_camera },
     { POINTER, 0, 0x00c27df0, edit_get_size },
+    { POINTER, 0, 0x00c277f0, edit_get_info },
     { POINTER, 0, 0x00c27870, edit_set_size },
     { POINTER, 0, 0x00c27e80, edit_set_placement },
 };

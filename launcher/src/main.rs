@@ -28,7 +28,9 @@ use osfr_launcher::{
     UNPROTECTED,
     assets::Responder,
     auth::{self, AuthError},
+    client_fixes::Choice,
     full_assets,
+    interface_size::InterfaceSize,
     local::{LocalRealm, LocalSettings},
     patch::{self, PatchReport, PatchSource, Progress},
     platform,
@@ -304,7 +306,7 @@ fn start_local(
     client: &Path,
     locale: Option<&Path>,
     settings: LaunchSettings,
-    original_files: bool,
+    fixes: Choice,
     protection: Protection,
     looks: modding::Start,
 ) -> Result<(Game, Option<Responder>, LocalRealm), String> {
@@ -315,7 +317,7 @@ fn start_local(
     osfr_launcher::local::ensure_creator_overlay(client).map_err(|e| e.to_string())?;
     character_select_names(client);
     client_text(client, &local.content);
-    osfr_launcher::client_fixes::apply(client, original_files);
+    osfr_launcher::client_fixes::apply(client, fixes);
     extra_files(std::path::Path::new(&client));
     looks.dress(client);
     let realm = LocalRealm::start(local, client, &realm_dir).map_err(|e| {
@@ -490,6 +492,7 @@ pub(crate) enum FocusTarget {
     ResolutionSmall,
     ResolutionLarge,
     ResolutionHuge,
+    InterfaceSize(u16),
     ControllerToggle,
     PatchUrl,
     PatchMirror,
@@ -558,6 +561,7 @@ pub(crate) struct Launcher {
     room: Option<(f32, f32)>,
     /// Play without `client_fixes`, on the game's own files.
     original_files: bool,
+    interface_size: InterfaceSize,
     settings_page: bool,
     /// Redesign 2026-10-30: the Host tab (hosting controls, setup check, HOST & PLAY).
     host_page: bool,
@@ -718,6 +722,7 @@ impl Launcher {
             fit_window: false,
             room: None,
             original_files: false,
+            interface_size: InterfaceSize::AUTOMATIC,
             settings_page,
             host_page: false,
             realm_popup: false,
@@ -941,7 +946,7 @@ impl Launcher {
             (true, true) => Protection::Preferred,
             (true, false) => Protection::Required,
         };
-        let original_files = self.original_files;
+        let fixes = Choice { original: self.original_files, interface: self.interface_size };
         let content = self
             .launcher_dir
             .as_deref()
@@ -959,7 +964,7 @@ impl Launcher {
             if let Some(content) = &content {
                 client_text(&client, content);
             }
-            osfr_launcher::client_fixes::apply(&client, original_files);
+            osfr_launcher::client_fixes::apply(&client, fixes);
             extra_files(std::path::Path::new(&client));
             looks.dress(&client);
             let mut login: Box<dyn LoginProvider + Send> = Box::new(RealmLogin {
@@ -1080,7 +1085,7 @@ impl Launcher {
         } else {
             Protection::Off
         };
-        let original_files = self.original_files;
+        let fixes = Choice { original: self.original_files, interface: self.interface_size };
         let looks = self.mods_start(Vec::new());
         let stopping = self.stopping.take();
         let new_world = self.runner.new_world.clone();
@@ -1101,7 +1106,7 @@ impl Launcher {
                     &client,
                     locale.as_deref(),
                     settings,
-                    original_files,
+                    fixes,
                     protection,
                     looks,
                 )
@@ -1893,6 +1898,42 @@ impl Launcher {
         ui.separator();
     }
 
+    fn interface_size_ui(&mut self, ui: &mut egui::Ui, title: impl Fn(&mut egui::Ui, &str)) {
+        ui.horizontal(|ui| {
+            title(ui, "Interface size");
+            ui.small(if self.original_files {
+                "The original game files are on, so it stays original."
+            } else if self.interface_size == InterfaceSize::AUTOMATIC {
+                "Buttons and text keep their size in large game windows."
+            } else {
+                "Used at the next PLAY, smaller if the window has no room."
+            });
+        });
+        ui.horizontal_wrapped(|ui| {
+            for (size, label) in InterfaceSize::STEPS {
+                let skin = theme::ButtonSkin::Tab { selected: self.interface_size == size };
+                let wide = if size.percent() > 100 { 76.0 } else { 112.0 };
+                let step = theme::button(ui, &self.art, label, Vec2::new(wide, 38.0), !self.original_files, skin);
+                self.record_focus(FocusTarget::InterfaceSize(size.percent()), &step);
+                if step.clicked() {
+                    self.interface_size = size;
+                }
+            }
+        });
+    }
+
+    /// The same setting in a small window, where the row above has no room: one button that goes to the next step.
+    fn interface_size_button(&mut self, ui: &mut egui::Ui) {
+        let steps = InterfaceSize::STEPS;
+        let at = steps.iter().position(|(size, _)| *size == self.interface_size).unwrap_or(0);
+        let label = format!("Interface size: {}", self.interface_size.label());
+        let step = theme::button(ui, &self.art, &label, Vec2::new(250.0, 38.0), !self.original_files, theme::ButtonSkin::Standard);
+        self.record_focus(FocusTarget::InterfaceSize(0), &step);
+        if step.clicked() {
+            self.interface_size = steps[(at + 1) % steps.len()].0;
+        }
+    }
+
     pub(crate) fn settings_ui(&mut self, ui: &mut egui::Ui) {
         let compact = ui.ctx().content_rect().height() < 740.0;
         let gap = if compact { 3.0 } else { 12.0 };
@@ -1914,7 +1955,7 @@ impl Launcher {
             let width = ui.add_sized(
                 Vec2::new(field, 36.0),
                 egui::DragValue::new(&mut self.settings.width)
-                    .range(640..=3840)
+                    .range(640..=7680)
                     .suffix(" px"),
             );
             self.record_focus(FocusTarget::WindowWidth, &width);
@@ -1923,7 +1964,7 @@ impl Launcher {
             let height = ui.add_sized(
                 Vec2::new(field, 36.0),
                 egui::DragValue::new(&mut self.settings.height)
-                    .range(480..=2160)
+                    .range(480..=4320)
                     .suffix(" px"),
             );
             self.record_focus(FocusTarget::WindowHeight, &height);
@@ -1953,6 +1994,8 @@ impl Launcher {
         }
         ui.add_space(gap);
         if !compact {
+            self.interface_size_ui(ui, title);
+            ui.add_space(gap);
             title(ui, "Controls");
         }
         let controller = ui
@@ -1963,6 +2006,14 @@ impl Launcher {
             .on_hover_text("D-pad: move    A: select    B: back    Start: settings");
         self.record_focus(FocusTarget::ControllerToggle, &controller);
         theme::focus_outline(ui, &controller);
+        if compact {
+            // Beside it, without making the line higher.
+            let beside = egui::Rect::from_min_max(
+                controller.rect.right_top() + Vec2::new(12.0, -7.0),
+                egui::pos2(ui.max_rect().right(), controller.rect.bottom()),
+            );
+            self.interface_size_button(&mut ui.new_child(egui::UiBuilder::new().max_rect(beside)));
+        }
         if self.controller_on && !compact {
             ui.small(&self.controller_status);
         }

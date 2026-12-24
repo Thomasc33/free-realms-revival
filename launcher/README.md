@@ -194,8 +194,15 @@ See [publishing a client snapshot](R2.md) for the format and operator commands.
 
 Use **Pause** and **Resume Download** to take a break. When the button changes to **Play Now!**, press it to start. Click either runner to make them jump.
 
-**Settings** keeps window size, controller navigation and the game folder up front. Open **Advanced settings** at the bottom for manual realm enrollment, language overlays, patch configuration and admin tools. Our releases never carry client files. If PLAY reports that DirectX is missing
+**Settings** keeps window size, interface size, controller navigation and the game folder up front. Open **Advanced settings** at the bottom for manual realm enrollment, language overlays, patch configuration and admin tools. Our releases never carry client files. If PLAY reports that DirectX is missing
 (`d3dx9_31.dll`), the link under the message opens Microsoft's DirectX End-User Runtime page.
+
+**Interface size** is for game windows of more than 1080 lines, where the original buttons and text become tiny. *Automatic*
+gives them the share of the picture they have at 1080 lines, or Windows' own scaling when that is more, and never makes
+them so large that the shop no longer fits. The fixed steps work in any window with room. The text is drawn at the new
+size, not enlarged, and the world keeps the full resolution. It changes `FreeRealms.exe`, only when that is the known
+original, and keeps the original beside it; *Original* puts it back (`src/interface_size.rs`,
+`../tools/client-fixes/interface_scale.c`).
 
 ### What the release contains
 
