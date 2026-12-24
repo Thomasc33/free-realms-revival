@@ -1,8 +1,8 @@
 //! T771: one-click local play. The launcher starts this machine's own realm (osfr-gateway and
 //! osfr-login from a `server/` folder beside it), and PLAY joins it through the ordinary realm
 //! login. The servers are child processes the launcher owns: dropping [`LocalRealm`] stops them.
-//! No shell, no batch file, no Python. The server id is made once and kept, so the local profile
-//! and its enrolled key stay valid across runs.
+//! No shell, no batch file, no Python; on every system they are native programs. The server id is made
+//! once and kept, so the local profile and its enrolled key stay valid across runs.
 
 use std::{
     fs,
@@ -166,7 +166,7 @@ pub fn ensure_creator_overlay(client: &Path) -> io::Result<()> {
 /// Every path the local realm needs, explicit so nothing is guessed at launch.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LocalSettings {
-    /// osfr-gateway.exe, osfr-login.exe and osfr-account.exe.
+    /// osfr-gateway, osfr-login and osfr-account (`.exe` in Windows).
     pub bin_dir: PathBuf,
     /// Gameplay content; the gateway builds world entry from its `startup/` folder.
     pub content: PathBuf,
@@ -270,11 +270,15 @@ impl LocalSettings {
             .unwrap_or_default()
     }
 
+    /// One of the server's programs, as this system names it.
+    pub fn program(&self, name: &str) -> PathBuf {
+        self.bin_dir.join(crate::platform::program(name))
+    }
+
     /// Required server inputs that do not exist; PLAY refuses while any is missing. The login
     /// key is not one: [`LocalRealm::start`] takes it from the client.
     pub fn missing(&self) -> Vec<PathBuf> {
-        let files = ["osfr-gateway.exe", "osfr-login.exe", "osfr-account.exe"]
-            .map(|name| self.bin_dir.join(name));
+        let files = ["osfr-gateway", "osfr-login", "osfr-account"].map(|name| self.program(name));
         let mut missing: Vec<PathBuf> = files.into_iter().filter(|path| !path.is_file()).collect();
         if !self.content.is_dir() {
             missing.push(self.content.clone());
@@ -594,7 +598,7 @@ pub fn make_admin(settings: &LocalSettings, account_id: u64) -> io::Result<()> {
 }
 
 fn account_tool(settings: &LocalSettings, args: &[String]) -> io::Result<String> {
-    let mut command = Command::new(settings.bin_dir.join("osfr-account.exe"));
+    let mut command = Command::new(settings.program("osfr-account"));
     command.args(args);
     #[cfg(windows)]
     {
@@ -750,7 +754,7 @@ impl LocalRealm {
         };
         let gateway = gateway_args(settings, client, &plan);
         realm.spawn(
-            &settings.bin_dir.join("osfr-gateway.exe"),
+            &settings.program("osfr-gateway"),
             &gateway,
             "gateway",
         )?;
@@ -776,7 +780,7 @@ impl LocalRealm {
             realm.wait(|| udp_taken(plan.gateway), "gateway")?;
         }
         let login = login_args(settings, client, &plan);
-        realm.spawn(&settings.bin_dir.join("osfr-login.exe"), &login, "login")?;
+        realm.spawn(&settings.program("osfr-login"), &login, "login")?;
         realm.wait(
             || TcpStream::connect_timeout(&reach(plan.broker), Duration::from_millis(200)).is_ok(),
             "login",
@@ -808,6 +812,11 @@ impl LocalRealm {
             use std::os::windows::process::CommandExt;
             command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
         }
+        // The server stops when this pipe closes, and the system closes it with the launcher, however
+        // that ends: a crashed launcher otherwise leaves its servers on their ports. The child holds
+        // our end. (Every server for these systems knows the option; Windows has a job for this.)
+        #[cfg(unix)]
+        command.arg("--stop-with-stdin").stdin(Stdio::piped());
         self.children.push(command.spawn()?);
         #[cfg(windows)]
         if let Some(child) = self.children.last() {
@@ -892,6 +901,7 @@ mod tests {
         fs::create_dir_all(old.join("client")).unwrap();
         fs::write(old.join(&save), b"characters").unwrap();
         fs::write(old.join("client").join("FreeRealms.exe"), b"exe").unwrap();
+        #[cfg(windows)] // elsewhere a file in use can be moved
         {
             use std::os::windows::fs::OpenOptionsExt;
             let _in_use = fs::OpenOptions::new()

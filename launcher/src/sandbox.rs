@@ -744,7 +744,8 @@ mod tests {
         fs::create_dir_all(client.join("Logs")).unwrap();
         let client = client.canonicalize().unwrap();
         let windows = PathBuf::from(std::env::var_os("SystemRoot").unwrap());
-        fs::copy(windows.join(r"System32\cmd.exe"), client.join("FreeRealms.exe")).unwrap();
+        // The 32-bit one: the game is an Intel 32-bit program, which Windows on ARM emulates.
+        fs::copy(windows.join(r"SysWOW64\cmd.exe"), client.join("FreeRealms.exe")).unwrap();
         fs::write(root.join("secret.txt"), "secret").unwrap();
         // Private to the account, as Documents is: the temp folder may be open to every account.
         let me = format!("*{}:F", account().unwrap());
@@ -847,7 +848,7 @@ mod tests {
         let client = root.join("client");
         fs::create_dir_all(&client).unwrap();
         let windows = PathBuf::from(std::env::var_os("SystemRoot").unwrap());
-        fs::copy(windows.join(r"System32\ping.exe"), client.join("FreeRealms.exe")).unwrap();
+        fs::copy(windows.join(r"SysWOW64\ping.exe"), client.join("FreeRealms.exe")).unwrap();
         let client = client.canonicalize().unwrap();
         let arguments = ["-n", "60", "127.0.0.1"].map(str::to_owned);
         let (process, job) = start(&client, &arguments, &root.join("home")).unwrap();

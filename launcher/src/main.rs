@@ -9,6 +9,7 @@ mod download;
 mod modding;
 mod problem;
 mod redesign;
+mod runner;
 mod strangers;
 
 /// The status line a fresh launcher starts with; the Get started button stands in for it.
@@ -25,6 +26,7 @@ use osfr_launcher::{
     full_assets,
     local::{LOCAL_HANDLE, LocalRealm, LocalSettings},
     patch::{self, PatchReport, PatchSource, Progress},
+    platform,
     release::{self, ReleaseSource},
 };
 use std::{
@@ -244,23 +246,35 @@ fn extra_files(client: &std::path::Path) {
     }
 }
 
-/// Where the client and the local server live. A80: %LOCALAPPDATA%\FreeRealmsExpanded, with an
-/// old install beside the exe moved there (`local::adopt_install`); the exe's own folder only
-/// when Windows gives no LOCALAPPDATA. A screenshot run (`adopt` false) moves nothing.
+/// Where the client and the local server live (`platform::install_home`). A80: in Windows
+/// %LOCALAPPDATA%\FreeRealmsExpanded, with an old install beside the exe moved there
+/// (`local::adopt_install`); the exe's own folder only when the system names no home. A screenshot run (`adopt` false) moves nothing.
 fn launcher_folder(adopt: bool) -> Option<PathBuf> {
     let exe = std::env::current_exe()
         .ok()?
         .parent()
         .map(Path::to_path_buf)?;
-    let home = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
-        .map(|path| path.join("FreeRealmsExpanded"));
+    let home = platform::install_home();
     Some(match home {
-        Some(home) if adopt => osfr_launcher::local::adopt_install(&exe, &home),
+        // Only the Windows launcher ever kept its files beside itself.
+        Some(home) if adopt && cfg!(windows) => osfr_launcher::local::adopt_install(&exe, &home),
+        Some(home) if adopt => {
+            if let Err(error) = std::fs::create_dir_all(&home) {
+                log::warn!("could not make the launcher's folder: {error}");
+            }
+            home
+        }
         Some(home) => home,
         None => exe,
     })
+}
+
+/// On macOS and Linux the game needs Wine. Before any login and server: the first time takes minutes.
+fn ready_to_run() -> Result<(), String> {
+    if platform::USES_WINE {
+        osfr_launcher::wine::ready()?;
+    }
+    Ok(())
 }
 
 /// The stock character select lists ids, not names; a client without the known movie is skipped
@@ -643,6 +657,7 @@ pub(crate) struct Launcher {
     sandbox: bool,
     /// The realm whose sandbox could not be set up, and why: the player is asked what to do.
     unprotected: Option<(String, String)>,
+    runner: runner::Runner,
     /// The asset responder lives exactly as long as the client it serves.
     child: Option<(Game, Option<Responder>)>,
     /// T771: the servers "Play locally" started; dropping it stops them when the client closes.
@@ -799,6 +814,7 @@ impl Launcher {
             approved: None,
             sandbox: true,
             unprotected: None,
+            runner: runner::Runner::default(),
             client_job: None,
             download_pending: false,
             download_preview: false,
@@ -949,6 +965,10 @@ impl Launcher {
         self.message = "Preparing client files and backups...".into();
         // One bounded preparation job; keep the window responsive during locale I/O.
         std::thread::spawn(move || {
+            if let Err(error) = ready_to_run() {
+                let _ = sender.send(Err(error));
+                return;
+            }
             character_select_names(&client);
             if let Some(content) = &content {
                 client_text(&client, content);
@@ -1076,15 +1096,17 @@ impl Launcher {
         self.pending_local = Some(receiver);
         self.message = "Starting the local realm...".into();
         std::thread::spawn(move || {
-            let _ = sender.send(start_local(
-                &local,
-                &client,
-                locale.as_deref(),
-                settings,
-                original_files,
-                protection,
-                looks,
-            ));
+            let _ = sender.send(ready_to_run().and_then(|()| {
+                start_local(
+                    &local,
+                    &client,
+                    locale.as_deref(),
+                    settings,
+                    original_files,
+                    protection,
+                    looks,
+                )
+            }));
         });
     }
 
@@ -1138,6 +1160,7 @@ impl Launcher {
             && !self.play_after_server
             && self.server_job.is_none()
             && self.client_job.is_none()
+            && !self.runner.busy()
             && self.patch_job.is_none()
             && self.news_rx.is_none()
             && self.browser_rx.is_none()
@@ -1938,6 +1961,7 @@ impl Launcher {
             }
         }
         ui.add_space(gap);
+        self.wine_settings(ui, gap);
         ui.horizontal(|ui| {
             let back = theme::button(
                 ui,
@@ -2030,9 +2054,15 @@ impl Launcher {
         ui.add_space(8.0);
         ui.checkbox(
             &mut self.sandbox,
-            "Run the game in a protective sandbox (recommended)",
+            if platform::USES_WINE {
+                "Ask before playing on someone else's server without a sandbox (recommended)"
+            } else {
+                "Run the game in a protective sandbox (recommended)"
+            },
         )
-        .on_hover_text("Keeps the game away from your files and other programs, in case a server is hostile. Turn it off only if the game will not start, and then only play on servers whose host you know.");
+        .on_hover_text(if platform::USES_WINE {
+            "The sandbox that keeps the game away from your files exists only in Windows. In Wine, a hostile server could use a flaw in this old game to reach your files."
+        } else { "Keeps the game away from your files and other programs, in case a server is hostile. Turn it off only if the game will not start, and then only play on servers whose host you know." });
         ui.add_space(8.0);
         ui.label(RichText::new("Language and realm updates").font(theme::display(22.0)));
         let locale = theme::text_field(
@@ -2189,7 +2219,12 @@ impl eframe::App for Launcher {
                 Ok(found) => self.launcher_update = found.map(|(tag, notes)| LauncherOffer {
                     tag, notes, state: UpdateState::Offered,
                 }),
-                Err(error) => log::warn!("Could not check for launcher updates: {error}"),
+                Err(error) => {
+                    log::warn!("Could not check for launcher updates: {error}");
+                    if error.ends_with(release::NOT_FOR_THIS_COMPUTER) {
+                        self.message = error;
+                    }
+                }
             }
         }
         self.poll_launcher_update(ctx);
@@ -2197,6 +2232,7 @@ impl eframe::App for Launcher {
         self.poll_patch();
         self.poll_server();
         self.poll_client();
+        self.poll_wine();
         self.poll_mods(ctx);
         self.poll_report(ctx);
         if let Some(receiver) = &self.pending_local {
@@ -2212,6 +2248,7 @@ impl eframe::App for Launcher {
                                 "Playing on this PC. The local realm stops when the client closes."
                                     .into();
                         }
+                        Err(error) if self.runner.takes(&error) => self.message = "The game was not started.".into(),
                         Err(error) => self.message = error,
                     }
                 }
@@ -2239,6 +2276,7 @@ impl eframe::App for Launcher {
                             self.message = "The game was not started.".into();
                             self.unprotected = Some((realm, error));
                         }
+                        Err(error) if self.runner.takes(&error) => self.message = "The game was not started.".into(),
                         Err(error) => self.message = error,
                     }
                 }
@@ -2343,6 +2381,7 @@ impl Drop for Launcher {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    platform::keep_files_private();
     let raw_args: Vec<_> = std::env::args_os().skip(1).collect();
     if let Some(result) =
         osfr_launcher::key_command(raw_args.iter().map(|arg| arg.to_str().unwrap_or("")))
@@ -2379,6 +2418,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut mods_preview = None;
     let mut report_preview = None;
     let mut listed_preview = false;
+    let mut wine_preview = false;
     let mut window_size = [940.0, 790.0];
     let mut args = raw_args.into_iter();
     while let Some(arg) = args.next() {
@@ -2447,6 +2487,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         } else if arg == "--test-listed" {
             host_page = true;
             listed_preview = true;
+        } else if arg == "--test-wine" {
+            wine_preview = true;
         } else if arg == "--test-join" {
             join_window_preview = true;
         } else if arg == "--test-guide" {
@@ -2488,6 +2530,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err(
             "--test-patch-progress requires --screenshot; it performs no downloads.".into(),
         );
+    }
+    if wine_preview && screenshot.is_none() {
+        return Err("--test-wine requires --screenshot; it downloads and starts nothing.".into());
     }
     if join_preview && screenshot.is_none() {
         return Err("--test-join-flow requires --screenshot; it creates no profile or key.".into());
@@ -2580,6 +2625,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 launcher.book.learn(&launcher.browser);
             }
             launcher.strangers.caution = caution_preview;
+            if wine_preview {
+                launcher.runner = runner::Runner::preview();
+            }
             if let Some(offer) = mods_preview {
                 launcher.preview_mods(offer);
             }
@@ -2719,7 +2767,7 @@ mod tests {
         let bin = dir.join("server").join("bin");
         std::fs::create_dir_all(&bin).unwrap();
         std::fs::create_dir_all(dir.join("server").join("content")).unwrap();
-        for name in ["osfr-gateway.exe", "osfr-login.exe", "osfr-account.exe"] {
+        for name in ["osfr-gateway", "osfr-login", "osfr-account"].map(platform::program) {
             std::fs::write(bin.join(name), b"").unwrap();
         }
         app.launcher_dir = Some(dir.clone());

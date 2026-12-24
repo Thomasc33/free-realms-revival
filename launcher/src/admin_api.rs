@@ -265,7 +265,7 @@ mod tests {
         getrandom::getrandom(&mut key).unwrap();
         fs::write(&handoff, key).unwrap();
         let mut child = Gateway(
-            Command::new(settings.bin_dir.join("osfr-gateway.exe"))
+            Command::new(settings.program("osfr-gateway"))
                 .args(["127.0.0.1:0", "--admin-port", "0", "--seconds", "20"])
                 .arg("--state")
                 .arg(&settings.save)

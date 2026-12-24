@@ -14,10 +14,13 @@ pub mod local;
 pub mod mods;
 pub mod patch;
 mod pattern;
+pub mod platform;
 pub mod release;
 pub mod reports;
 pub mod scrub;
+pub mod wine;
 mod game;
+#[cfg(windows)]
 mod sandbox;
 mod welcome;
 
@@ -78,6 +81,9 @@ pub const DIRECTX_RUNTIME_URL: &str = "https://www.microsoft.com/en-us/download/
 /// Windows install lacks (the owner's second PC, 2026-10-29). It loads from the client folder or the
 /// 32-bit system folder (SysWOW64 on 64-bit Windows).
 pub fn directx_missing(client: &Path) -> bool {
+    if platform::USES_WINE {
+        return false; // Wine has its own
+    }
     let windows =
         std::env::var_os("WINDIR").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
     let wow64 = windows.join("SysWOW64");

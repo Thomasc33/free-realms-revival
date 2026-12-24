@@ -90,7 +90,14 @@ fn encoded(text: &str) -> String {
         .collect()
 }
 
+/// Such as "Linux 6.8.0-45-generic aarch64".
+#[cfg(unix)]
+pub fn system() -> String {
+    crate::platform::uname().map_or_else(|| "Unix".into(), |(system, _)| system)
+}
+
 /// Such as "Windows 10.0.26100".
+#[cfg(windows)]
 pub fn system() -> String {
     #[repr(C)]
     struct Version {
@@ -114,7 +121,7 @@ pub fn system() -> String {
 }
 
 /// What the launcher's own log messages start with. The rest can name folders and people.
-const LAUNCHER_LINES: [&str; 16] = [
+const LAUNCHER_LINES: [&str; 17] = [
     "Could not check for launcher updates",
     "Could not restore the previous launcher",
     "Launcher panic",
@@ -131,6 +138,7 @@ const LAUNCHER_LINES: [&str; 16] = [
     "sandbox",
     "the game could not be started again",
     "the game crashed as it started",
+    "wine",
 ];
 
 pub fn launcher_line(level: log::Level, message: &str) -> Option<String> {
@@ -318,6 +326,7 @@ mod tests {
     #[test]
     fn the_windows_version_is_known() {
         let system = system();
-        assert!(system.starts_with("Windows ") && !system.starts_with("Windows 0."), "{system}");
+        let good = if cfg!(windows) { "Windows " } else { "" };
+        assert!(system.starts_with(good) && !system.starts_with("Windows 0.") && system.len() > 5, "{system}");
     }
 }

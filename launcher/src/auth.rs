@@ -142,18 +142,15 @@ fn valid_id(id: &str) -> Result<(), AuthError> {
 }
 
 /// The location is derived only from the OS profile, never the executable/game.
-/// This performs no writes and rejects relative/missing APPDATA (no cwd fallback).
+/// This performs no writes and rejects a relative/missing profile folder (no cwd fallback).
 pub fn profile_directory(id: &str) -> Result<PathBuf, AuthError> {
     valid_id(id)?;
     Ok(app_root()?.join("profiles").join(id))
 }
 
 fn app_root() -> Result<PathBuf, AuthError> {
-    let appdata = PathBuf::from(std::env::var_os("APPDATA").ok_or(AuthError::KeyStorage)?);
-    if !appdata.is_absolute() {
-        return Err(AuthError::KeyStorage);
-    }
-    Ok(appdata.join("FreeRealmsExpanded"))
+    let home = crate::platform::config_home().ok_or(AuthError::KeyStorage)?;
+    Ok(home.join("FreeRealmsExpanded"))
 }
 
 /// The launcher's own folder (launcher.json and the profiles), created private and checked.
@@ -161,6 +158,9 @@ fn app_root() -> Result<PathBuf, AuthError> {
 /// before any profile existed; a folder holding only that file is remade private.
 pub fn ensure_app_directory() -> Result<PathBuf, AuthError> {
     let app = app_root()?;
+    // A new account may have no ~/.config yet; Windows always makes APPDATA.
+    #[cfg(unix)]
+    fs::create_dir_all(app.parent().ok_or(AuthError::KeyStorage)?).map_err(|_| AuthError::KeyStorage)?;
     // Reject junctions/symlinks in every existing ancestor before creating files.
     for ancestor in app.ancestors() {
         match fs::symlink_metadata(ancestor) {
@@ -588,13 +588,11 @@ impl Drop for SessionToken {
 
 #[cfg(unix)]
 fn private_permissions(path: &Path, directory: bool) -> Result<(), AuthError> {
-    use std::os::unix::fs::PermissionsExt;
-    let mode = fs::metadata(path)
-        .map_err(|_| AuthError::KeyStorage)?
-        .permissions()
-        .mode()
-        & 0o777;
-    if mode != if directory { 0o700 } else { 0o600 } {
+    use std::os::unix::fs::MetadataExt;
+    let found = fs::symlink_metadata(path).map_err(|_| AuthError::KeyStorage)?;
+    // SAFETY: geteuid only reads this process's user id.
+    let own = found.uid() == unsafe { libc::geteuid() };
+    if !own || found.mode() & 0o777 != if directory { 0o700 } else { 0o600 } {
         return Err(AuthError::KeyStorage);
     }
     Ok(())

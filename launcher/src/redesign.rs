@@ -126,6 +126,8 @@ impl Launcher {
             });
         if self.unprotected.is_some() {
             self.unprotected_window(ctx);
+        } else if self.runner.asking() {
+            self.wine_window(ctx);
         } else if modal {
             self.update_window(ctx);
         } else {
@@ -287,7 +289,8 @@ impl Launcher {
         self.ip_rx = Some(rx);
     }
 
-    /// v0.3.2: the choices players expect back next time, in `%APPDATA%/FreeRealmsExpanded/launcher.json`.
+    /// v0.3.2: the choices players expect back next time, in `FreeRealmsExpanded/launcher.json` under
+    /// `platform::config_home`.
     /// v0.3.4: through auth, so the folder is made private (and repaired) before launcher.json.
     fn prefs_path() -> Option<std::path::PathBuf> {
         auth::ensure_app_directory()
@@ -317,6 +320,7 @@ impl Launcher {
             "original_files": self.original_files,
             "controller": self.controller_on,
             "sandbox": self.sandbox,
+            "wine": self.runner.choice.trim(),
         })
         .to_string()
     }
@@ -359,6 +363,7 @@ impl Launcher {
                 .to_owned()
         };
         self.client = text_of("client");
+        self.runner.load(text_of("wine"));
         // v0.3.4: a moved launcher folder takes its own client/ when the saved one is gone.
         if let Some(beside) = self.launcher_dir.as_ref().map(|root| root.join("client")) {
             let beside = beside.display().to_string();

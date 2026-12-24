@@ -1,7 +1,8 @@
 //! The local server from GitHub Releases: installed on first use, checked on each start.
 //! Built on `patch.rs` (URL rules, resumable size+SHA-256 verified downloads, manifest checks).
 //! Remote bytes are untrusted until they match the release manifest; nothing here executes them.
-//! The manifest must carry an Ed25519 signature (`server-manifest.json.sig`, 64 raw bytes) from
+//! The manifest must carry an Ed25519 signature (`server-manifest.json.sig`, 64 raw bytes; other
+//! systems than Windows x64 have manifests of their own, see [`manifest_name`]) from
 //! the release key pinned below, so control of the GitHub repository alone cannot push binaries
 //! to existing installs. The private key never leaves the maintainer's machine.
 //!
@@ -18,6 +19,7 @@ use crate::{
         Entry, Limits, MANIFEST_LIMIT, Manifest, Progress, Url, backoff, cancelled, download,
         fetch_bytes, fetch_optional, hash_reader, matches, parse, root, target, valid_path,
     },
+    platform::{self, WINDOWS_X64},
 };
 use ed25519_dalek::{Signature, VerifyingKey};
 use semver::Version;
@@ -26,7 +28,6 @@ use std::{
     collections::BTreeSet,
     fs::{self, File, OpenOptions},
     io::Write,
-    os::windows::{fs::OpenOptionsExt, process::CommandExt},
     path::{Path, PathBuf},
     sync::atomic::AtomicBool,
 };
@@ -35,8 +36,50 @@ use std::{
 pub const REPO: &str = "Thomasc33/free-realms-revival";
 /// Where the server files this project does not change are published (see [`Entry::upstream`]).
 const UPSTREAM_REPO: &str = "FadedSociety/free-realms-expanded";
-const MANIFEST_ASSET: &str = "server-manifest.json";
-const SIGNATURE_ASSET: &str = "server-manifest.json.sig";
+/// Ends the error for a release that has nothing for this kind of computer.
+pub const NOT_FOR_THIS_COMPUTER: &str = "Nothing was changed.";
+
+/// `kind` is "server" or "launcher". Every kind of computer has a manifest of its own. Windows x64
+/// has the plain name, the only one there was when its first launchers went out; the others also
+/// state their `platform` inside, under the signature, so that no one can pass one off as another.
+pub fn manifest_name(kind: &str, platform: &str) -> String {
+    if platform == WINDOWS_X64 {
+        format!("{kind}-manifest.json")
+    } else {
+        format!("{kind}-manifest-{platform}.json")
+    }
+}
+
+/// The signed manifest of `kind` in release `tag`, for `source`'s kind of computer and no other.
+fn signed_manifest(
+    source: &ReleaseSource,
+    kind: &str,
+    tag: &str,
+    limits: &Limits,
+    cancel: &AtomicBool,
+) -> Result<(Manifest, Vec<u8>, Vec<u8>)> {
+    let base = source.download_base.trim_end_matches('/');
+    let name = manifest_name(kind, source.platform);
+    let url = Url::release(&format!("{base}/{tag}/{name}"))?;
+    let signature_url = Url::release(&format!("{base}/{tag}/{name}.sig"))?;
+    let time = std::time::Duration::from_secs(30);
+    let raw = attempt(cancel, 3, || fetch_optional(&url, MANIFEST_LIMIT, time, cancel))?
+        .ok_or_else(|| not_published(kind, tag, source.platform))?;
+    let signature = attempt(cancel, 3, || fetch_bytes(&signature_url, 64, cancel))?;
+    verify(&source.key, &raw, &signature)?;
+    let manifest = parse(&raw, limits)?;
+    if manifest.tag.as_deref() != Some(tag) {
+        return Err(format!("The {kind} manifest is for a different release."));
+    }
+    if manifest.platform.as_deref().unwrap_or(WINDOWS_X64) != source.platform {
+        return Err(format!("The {kind} manifest is for a different kind of computer. {NOT_FOR_THIS_COMPUTER}"));
+    }
+    Ok((manifest, raw, signature))
+}
+
+fn not_published(kind: &str, tag: &str, platform: &str) -> String {
+    format!("Release {tag} has no {kind} for this kind of computer ({platform}). {NOT_FOR_THIS_COMPUTER}")
+}
 /// The public half of the release signing key (Ed25519), from `release-key.pub`. A malformed file
 /// stops the build.
 pub const RELEASE_KEY: [u8; 32] = parse_key(include_bytes!("../release-key.pub"));
@@ -89,6 +132,8 @@ pub struct ReleaseSource {
     pub upstream_base: String,
     /// Ed25519 key the manifest signature must verify against.
     pub key: [u8; 32],
+    /// The kind of computer to take files for (`platform::NAME`).
+    pub platform: &'static str,
 }
 
 impl Default for ReleaseSource {
@@ -98,6 +143,7 @@ impl Default for ReleaseSource {
             download_base: format!("https://github.com/{REPO}/releases/download"),
             upstream_base: format!("https://github.com/{UPSTREAM_REPO}/releases/download"),
             key: RELEASE_KEY,
+            platform: platform::NAME,
         }
     }
 }
@@ -135,6 +181,11 @@ fn valid_upstream(tag: &str) -> bool {
             .is_some_and(|v| v.pre.is_empty() && v.build.is_empty())
 }
 
+/// The server's programs, as opposed to its data. Only these may be started on macOS and Linux.
+fn runnable(path: &str) -> bool {
+    path.strip_prefix("bin/").is_some_and(|name| !name.contains('/'))
+}
+
 fn under_state(path: &str) -> bool {
     let lower = path.to_ascii_lowercase();
     lower == "state" || lower.starts_with("state/")
@@ -149,10 +200,7 @@ fn create_only(path: &str) -> bool {
         || lower.ends_with(".pem")
 }
 
-fn check(manifest: &Manifest, tag: &str) -> Result<()> {
-    if manifest.tag.as_deref() != Some(tag) {
-        return Err("The server manifest is for a different release.".into());
-    }
+fn check(manifest: &Manifest) -> Result<()> {
     for entry in &manifest.files {
         let named = entry.asset.as_deref().is_some_and(|a| valid_name(a, 100));
         if !named || under_state(&entry.path) {
@@ -169,10 +217,10 @@ fn check(manifest: &Manifest, tag: &str) -> Result<()> {
 fn verify(key: &[u8; 32], manifest: &[u8], signature: &[u8]) -> Result<()> {
     let signature: [u8; 64] = signature
         .try_into()
-        .map_err(|_| "The server manifest signature is malformed.")?;
+        .map_err(|_| "The manifest signature is malformed.")?;
     VerifyingKey::from_bytes(key)
         .and_then(|key| key.verify_strict(manifest, &Signature::from_bytes(&signature)))
-        .map_err(|_| "The server manifest is not signed by the release key.".into())
+        .map_err(|_| "The download is not signed by the release key.".into())
 }
 
 fn attempt<T>(cancel: &AtomicBool, tries: u32, mut run: impl FnMut() -> Result<T>) -> Result<T> {
@@ -406,16 +454,8 @@ pub fn sync(
     }
     status.phase = "Update available";
     progress(&status);
-    let asset_url = |asset: &str| Url::release(&format!("{base}/{tag}/{asset}"));
-    let raw = attempt(cancel, 3, || {
-        fetch_bytes(&asset_url(MANIFEST_ASSET)?, MANIFEST_LIMIT, cancel)
-    })?;
-    let signature = attempt(cancel, 3, || {
-        fetch_bytes(&asset_url(SIGNATURE_ASSET)?, 64, cancel)
-    })?;
-    verify(&source.key, &raw, &signature)?;
-    let manifest = parse(&raw, &LIMITS)?;
-    check(&manifest, &tag)?;
+    let (manifest, raw, signature) = signed_manifest(source, "server", &tag, &LIMITS, cancel)?;
+    check(&manifest)?;
 
     // Pass 1: what differs. Read-only on server/; every installed path is validated here.
     fs::create_dir_all(server).map_err(io_error)?;
@@ -453,7 +493,7 @@ pub fn sync(
             let asset = entry.asset.as_deref().unwrap_or_default();
             let url = match &entry.upstream {
                 Some(tag) => Url::release(&format!("{upstream}/{tag}/{asset}"))?,
-                None => asset_url(asset)?,
+                None => Url::release(&format!("{base}/{tag}/{asset}"))?,
             };
             status.phase = "Downloading";
             attempt(cancel, 3, || {
@@ -470,6 +510,9 @@ pub fn sync(
                 )
             })?;
             files += 1;
+        }
+        if runnable(&entry.path) {
+            platform::make_runnable(&target(&staging, &entry.path)?).map_err(io_error)?;
         }
         done += entry.size;
         status.files_done += 1;
@@ -520,13 +563,11 @@ pub fn sync(
 }
 
 /// A82 (owner 2026-12-02): the launcher updates itself when the player accepts the popup. Its
-/// releases carry `launcher-manifest.json`, signed with the same release key as the server's and
-/// naming one file, the exe. Nothing downloaded runs until that signature and the exe's size and
+/// releases carry `launcher-manifest.json` ([`manifest_name`]), signed with the same release key as
+/// the server's and naming one file, the program for that kind of computer. Nothing downloaded runs until that signature and the exe's size and
 /// SHA-256 check out.
 pub const LAUNCHER_REPO: &str = REPO;
-const LAUNCHER_MANIFEST: &str = "launcher-manifest.json";
-const LAUNCHER_SIGNATURE: &str = "launcher-manifest.json.sig";
-const LAUNCHER_EXE: &str = "osfr-launcher.exe";
+const LAUNCHER_EXE: &str = if cfg!(windows) { "osfr-launcher.exe" } else { "osfr-launcher" };
 const PREVIOUS_PREFIX: &str = "previous-for-";
 const LAUNCHER_LIMITS: Limits = Limits {
     files: 1,
@@ -568,6 +609,12 @@ pub fn launcher_offer(
         draft: bool,
         #[serde(default)]
         prerelease: bool,
+        #[serde(default)]
+        assets: Vec<Asset>,
+    }
+    #[derive(Deserialize)]
+    struct Asset {
+        name: String,
     }
     cancelled(cancel)?;
     let api = Url::release(&source.api_url)?;
@@ -576,8 +623,15 @@ pub fn launcher_offer(
     };
     let latest: Latest = serde_json::from_slice(&json)
         .map_err(|_| "Invalid launcher release information from GitHub.")?;
-    Ok((!latest.draft && !latest.prerelease && newer(&latest.tag_name, current))
-        .then(|| (latest.tag_name, latest.body.unwrap_or_default())))
+    if latest.draft || latest.prerelease || !newer(&latest.tag_name, current) {
+        return Ok(None);
+    }
+    // Windows x64 is in every release; another build may come later, or never.
+    let manifest = manifest_name("launcher", source.platform);
+    if source.platform != WINDOWS_X64 && !latest.assets.iter().any(|asset| asset.name == manifest) {
+        return Err(not_published("launcher", &latest.tag_name, source.platform));
+    }
+    Ok(Some((latest.tag_name, latest.body.unwrap_or_default())))
 }
 
 /// The latest launcher release's tag when it is newer than `current` (this build's version).
@@ -603,26 +657,12 @@ pub fn update_launcher(
         return Err("That launcher release is not newer than this one.".into());
     }
     let base = source.download_base.trim_end_matches('/');
-    let asset_url = |asset: &str| Url::release(&format!("{base}/{tag}/{asset}"));
-    let manifest_url = asset_url(LAUNCHER_MANIFEST)?;
-    let signature_url = asset_url(LAUNCHER_SIGNATURE)?;
     let mut status = Progress {
         phase: "Checking",
         ..Default::default()
     };
     progress(&status);
-    let raw = attempt(cancel, 3, || {
-        fetch_bytes(&manifest_url, MANIFEST_LIMIT, cancel)
-    })?;
-    let signature = attempt(cancel, 3, || {
-        fetch_bytes(&signature_url, 64, cancel)
-    })?;
-    verify(&source.key, &raw, &signature)
-        .map_err(|_| "The launcher download is not signed by the release key.".to_owned())?;
-    let manifest = parse(&raw, &LAUNCHER_LIMITS)?;
-    if manifest.tag.as_deref() != Some(tag) {
-        return Err("The launcher manifest is for a different release.".into());
-    }
+    let (manifest, ..) = signed_manifest(source, "launcher", tag, &LAUNCHER_LIMITS, cancel)?;
     let [entry]: [Entry; 1] = manifest.files.try_into()
         .map_err(|_| "The launcher manifest must name only the launcher.")?;
     let asset = entry.asset.as_deref().filter(|a| valid_name(a, 100));
@@ -632,7 +672,7 @@ pub fn update_launcher(
     if entry.size == 0 {
         return Err("The launcher manifest names an empty executable.".into());
     }
-    let url = asset_url(asset)?;
+    let url = Url::release(&format!("{base}/{tag}/{asset}"))?;
     let folder = root(exe.parent().ok_or("The launcher has no folder.")?)?;
     let exe = folder.join(exe.file_name().ok_or("The launcher has no file name.")?);
     writable_launcher(&exe)?;
@@ -670,6 +710,7 @@ pub fn update_launcher(
             return Err("The downloaded launcher failed its check.".into());
         }
     }
+    platform::make_runnable(&staged).map_err(io_error)?;
     writable_launcher(&exe)?;
     cancelled(cancel)?;
     let previous = format!("{PREVIOUS_PREFIX}{}.exe", entry.sha256.to_ascii_lowercase());
@@ -700,12 +741,50 @@ fn sibling(exe: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(name)
 }
 
+/// Held while an update is under way. On error: what happened, and whether another launcher has it.
+#[cfg(windows)]
+type Lock = File;
+#[cfg(windows)]
+fn lock_file(path: &Path) -> std::result::Result<Lock, (std::io::Error, bool)> {
+    use std::os::windows::fs::OpenOptionsExt;
+    OpenOptions::new().write(true).create_new(true).share_mode(0)
+        .custom_flags(0x0400_0000) // FILE_FLAG_DELETE_ON_CLOSE
+        .open(path)
+        .map_err(|e| { let taken = matches!(e.raw_os_error(), Some(32 | 80 | 183)); (e, taken) })
+}
+
+/// The system lets go of the lock with its process; a file left behind by a crash means nothing.
+#[cfg(unix)]
+struct Lock(PathBuf, #[expect(dead_code, reason = "holds the lock")] File);
+#[cfg(unix)]
+fn lock_file(path: &Path) -> std::result::Result<Lock, (std::io::Error, bool)> {
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+    let failed = |e| (e, false);
+    let file = OpenOptions::new().write(true).create(true).truncate(false).mode(0o600)
+        .custom_flags(libc::O_NOFOLLOW).open(path).map_err(failed)?;
+    if let Err(e) = file.try_lock() {
+        let taken = matches!(e, fs::TryLockError::WouldBlock);
+        return Err((e.into(), taken));
+    }
+    // Its last owner may have removed the file between our open and our lock.
+    if file.metadata().map_err(failed)?.nlink() != 1 {
+        return Err((std::io::Error::other("the lock changed hands"), true));
+    }
+    Ok(Lock(path.to_owned(), file))
+}
+#[cfg(unix)]
+impl Drop for Lock {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.0); // while it is still locked
+    }
+}
+
 // Windows cannot overwrite a running image. Keep the old image in a directory reserved for
 // this particular executable, on the same volume. Never use the user's `<exe>.old` or recursively
 // remove anything. The exclusive, create-new lock vanishes on *handle close*, even after a crash.
 struct LauncherStage {
     dir: PathBuf,
-    _lock: File,
+    _lock: Lock,
     downloading: bool,
 }
 
@@ -717,12 +796,9 @@ impl LauncherStage {
         // Wait for that lock only; an installer must not queue behind another installer.
         let mut retries = if create { 0 } else { 9 };
         let lock = loop {
-            match OpenOptions::new().write(true).create_new(true).share_mode(0)
-                .custom_flags(0x0400_0000) // FILE_FLAG_DELETE_ON_CLOSE
-                .open(&lock_path)
-            {
+            match lock_file(&lock_path) {
                 Ok(file) => break file,
-                Err(e) if retries > 0 && matches!(e.raw_os_error(), Some(32 | 80 | 183)) => {
+                Err((_, true)) if retries > 0 => {
                     retries -= 1;
                     std::thread::sleep(std::time::Duration::from_millis(100));
                 }
@@ -784,9 +860,13 @@ impl LauncherUpdate {
             if !matches(&self.exe, &self.entry, &AtomicBool::new(false))? {
                 return Err("The installed launcher changed before restart.".into());
             }
-            std::process::Command::new(&self.exe)
-                .creation_flags(0x0800_0000) // CREATE_NO_WINDOW for console builds; ignored by GUI apps
-                .spawn()
+            let mut command = std::process::Command::new(&self.exe);
+            #[cfg(windows)]
+            {
+                use std::os::windows::process::CommandExt;
+                command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW for console builds; ignored by GUI apps
+            }
+            command.spawn()
                 .map_err(|e| format!("The new launcher did not start: {e}"))
         };
         match launch() {
@@ -901,11 +981,26 @@ mod tests {
             bytes
         };
         let tag = std::env::var("OSFR_SIGNED_TAG").unwrap();
-        check(&parse(&read(MANIFEST_ASSET), &LIMITS).unwrap(), &tag).unwrap();
-        let launcher = parse(&read(LAUNCHER_MANIFEST), &LAUNCHER_LIMITS).unwrap();
+        let server = parse(&read("server-manifest.json"), &LIMITS).unwrap();
+        assert_eq!(server.tag.as_deref(), Some(tag.as_str()));
+        check(&server).unwrap();
+        let launcher = parse(&read("launcher-manifest.json"), &LAUNCHER_LIMITS).unwrap();
         assert_eq!(launcher.tag.as_deref(), Some(tag.as_str()));
-        assert_eq!(launcher.files[0].path, LAUNCHER_EXE);
+        assert_eq!(launcher.files[0].path, "osfr-launcher.exe");
         read("SHA256SUMS.txt");
+        // The test release has a launcher and a server for every other kind of computer.
+        for platform in ["windows-arm64", "macos-arm64", "macos-x64", "linux-x64", "linux-arm64"] {
+            let ending = if platform.starts_with("windows") { ".exe" } else { "" };
+            for (kind, limits, program) in
+                [("server", &LIMITS, "bin/osfr-account"), ("launcher", &LAUNCHER_LIMITS, "osfr-launcher")]
+            {
+                let manifest = parse(&read(&manifest_name(kind, platform)), limits).unwrap();
+                assert_eq!(manifest.platform.as_deref(), Some(platform));
+                assert_eq!(manifest.tag.as_deref(), Some(tag.as_str()));
+                check(&manifest).unwrap();
+                assert!(manifest.files.iter().any(|file| file.path == format!("{program}{ending}")));
+            }
+        }
     }
 
     /// Live check, run by hand (`cargo test -- --ignored live_github`): real TLS to api.github.com,
