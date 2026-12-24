@@ -29,6 +29,7 @@ resources="$app/Contents/Resources"
 mkdir -p "$app/Contents/MacOS" "$resources"
 install -m 755 "$here/free-realms-revival.sh" "$app/Contents/MacOS/free-realms-revival"
 install -m 644 "$repo/packaging/common/start.sh" "$repo/LICENSE" "$repo/NOTICE" "$resources/"
+install -m 644 "$repo/packaging/licenses/THIRD-PARTY-LICENSES-launcher.txt" "$resources/THIRD-PARTY-LICENSES.txt"
 # As data, not to be started in here: a launcher that updated itself in place would break the seal below.
 install -m 644 "$work/osfr-launcher" "$resources/osfr-launcher"
 printf '%s\n' "$version" >"$resources/VERSION"

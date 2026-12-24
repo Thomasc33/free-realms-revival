@@ -35,6 +35,22 @@ A release needs every one of these files, and the native launcher and server for
 made, and the run names it (`packaging/release_files.py`). `sign_release.py` checks the same list again. Many of these jobs are new: run
 "Packaging checks" first.
 
+## Licences of the libraries
+
+Every package holds `THIRD-PARTY-LICENSES.txt`: the licence texts of the Rust libraries in its programs, from the lock file.
+After every change to a `Cargo.lock`, or to Rust's version, write them again and commit them:
+
+```
+cargo install cargo-about --locked --version 0.9.3   # once
+python3 packaging/licenses.py                         # launcher, server, and the phone app where this checkout has it
+```
+
+The job "licenses" fails when a file is missing or old, and when a library has no licence, has no licence text, or has a
+licence that is not in `packaging/licenses/about.toml`. Add a licence there only if it may be combined with
+AGPL-3.0-or-later. `rust-std.txt` is Rust's own library, put together by hand for the version that the releases are built with.
+The sign-in service (`identity/`) uses no library; the same check fails when it does.
+A launcher that is downloaded without its package (`osfr-launcher...`) has no such file beside it.
+
 ## Cut a release
 
 1. Set the new version in `launcher/Cargo.toml` and in `launcher/Cargo.lock` (the `osfr-launcher` entry), commit,

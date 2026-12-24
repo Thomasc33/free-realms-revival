@@ -156,6 +156,21 @@ jobs:
           path: server-windows/*
           if-no-files-found: error
 
+  licenses: # of the Rust libraries: every one known, fit for AGPL-3.0-or-later, and in the files the packages hold
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          rustup toolchain install 1.99.0 --profile minimal --no-self-update
+          RUSTUP_TOOLCHAIN=1.99.0 bash packaging/tests/licenses.sh
+
   native-launchers:
     needs: check
     if: needs.check.outputs.build == 'true'
@@ -243,7 +258,7 @@ jobs:
             packages/**/*.zip
 
   draft:
-    needs: [check, attest-programs, attest-packages]
+    needs: [check, licenses, attest-programs, attest-packages]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

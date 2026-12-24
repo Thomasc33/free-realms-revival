@@ -52,7 +52,8 @@ jobs:
           }
           Invoke-Checked (Resolve-Path installers/FreeRealmsRevival-Setup-x64.exe).Path '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
           if ((Get-FileHash $exe).Hash -ne (Get-FileHash launcher-windows/osfr-launcher.exe).Hash) { throw 'wrong launcher installed' }
-          foreach ($path in @($entry) + $links) { if (!(Test-Path $path)) { throw "missing $path" } }
+          $licences = Join-Path (Split-Path $exe) 'THIRD-PARTY-LICENSES.txt'
+          foreach ($path in @($entry, $licences) + $links) { if (!(Test-Path $path)) { throw "missing $path" } }
           # The .msi must see the same product, not install a second one.
           Invoke-Checked msiexec.exe '/i', "`"$((Resolve-Path installers/FreeRealmsRevival-x64.msi).Path)`"", '/qn', '/norestart'
           $quiet = (Get-ItemProperty $entry).QuietUninstallString -replace '^MsiExec\.exe ', ''

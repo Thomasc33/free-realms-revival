@@ -61,10 +61,12 @@ icon 512 "$icons/512x512/apps/free-realms-revival.png"
 ln -s ../lib/free-realms-revival/free-realms-revival.sh "$root/usr/bin/free-realms-revival"
 install -m 644 "$here/free-realms-revival.desktop" "$root/usr/share/applications/"
 install -m 644 "$here/README.md" "$repo/NOTICE" "$doc/"
+install -m 644 "$repo/packaging/licenses/THIRD-PARTY-LICENSES-launcher.txt" "$doc/THIRD-PARTY-LICENSES.txt"
 cat >"$doc/copyright" <<EOF
 Free Realms Revival, unofficial fan project.
 Source: https://github.com/Thomasc33/free-realms-revival (tag v$version)
-Licence: AGPL-3.0-or-later. The full text follows; third-party notices are in NOTICE.
+Licence: AGPL-3.0-or-later. The full text follows; third-party notices are in NOTICE and
+THIRD-PARTY-LICENSES.txt.
 
 EOF
 cat "$repo/LICENSE" >>"$doc/copyright"

@@ -20,6 +20,11 @@ WINE_MACOS_ARM64_URL='https://github.com/athei/mach9/releases/download/v0.8.1/wi
 WINE_MACOS_ARM64_SHA256='8919bf14223fe977c82be975122d651f3c5d4e9508d28d2f9ad1a7598b933a25'
 WINE_MACOS_ARM64_MB=115
 
+# Checks only (packaging/tests/licenses.sh): cargo-about finds the licences of the Rust libraries. This one is for a Linux PC;
+# on another computer: cargo install cargo-about --locked --version 0.9.3
+CARGO_ABOUT_URL='https://github.com/EmbarkStudios/cargo-about/releases/download/0.9.3/cargo-about-0.9.3-x86_64-unknown-linux-musl.tar.gz'
+CARGO_ABOUT_SHA256='3ad1e94ea1e63d69d1961f4fb15ccbbe9575d906111f96d2cb4dce6df48f71b4'
+
 # Build time only (packaging/linux/build.sh). The tool runs on a PC and makes the AppImages for both processors.
 APPIMAGETOOL_URL='https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage'
 APPIMAGETOOL_SHA256='ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0'

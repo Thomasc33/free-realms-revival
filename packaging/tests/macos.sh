@@ -30,6 +30,7 @@ plutil -lint "$app/Contents/Info.plist"
 [ "$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")" = free-realms-revival ]
 [ -x "$main" ]
 [ -s "$app/Contents/Resources/icon.icns" ]
+cmp "$app/Contents/Resources/THIRD-PARTY-LICENSES.txt" packaging/licenses/THIRD-PARTY-LICENSES-launcher.txt
 lipo "$app/Contents/Resources/osfr-launcher" -verify_arch arm64 x86_64
 sealed
 codesign -dv "$app" 2>&1 | tee "$results/codesign.txt"

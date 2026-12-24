@@ -10,6 +10,7 @@ data=/var/lib/free-realms-server
 from=(--repository FadedSociety/free-realms-expanded --tag v0.1.52)
 unit=free-realms-server
 scratch="$(mktemp -d)"
+licences="$(readlink -f packaging/licenses/THIRD-PARTY-LICENSES-server.txt)"
 
 say() { printf '\n== %s\n' "$*"; }
 server() { sudo -u free-realms ./bin/freerealms-server "$@"; }
@@ -47,6 +48,7 @@ say 'install'
 sudo tar -xzf "$archive" -C /opt --no-same-owner
 cd /opt/free-realms-server
 ls -l . bin
+cmp THIRD-PARTY-LICENSES.txt "$licences"
 sudo useradd --system --home-dir "$data" --shell /usr/sbin/nologin free-realms
 sudo install -d -m 700 -o free-realms -g free-realms "$data"
 

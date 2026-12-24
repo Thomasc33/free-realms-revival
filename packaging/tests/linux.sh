@@ -58,6 +58,10 @@ sudo apt-get install -yq "$packages/free-realms-revival_$(dpkg --print-architect
 desktop-file-validate /usr/share/applications/free-realms-revival.desktop
 [ -f /usr/share/icons/hicolor/256x256/apps/free-realms-revival.png ]
 
+say 'the licences of its libraries are there'
+dpkg-deb --fsys-tarfile "$packages/free-realms-revival_$(dpkg --print-architecture).deb" |
+    tar -xO ./usr/share/doc/free-realms-revival/THIRD-PARTY-LICENSES.txt | cmp - packaging/licenses/THIRD-PARTY-LICENSES-launcher.txt
+
 say 'every library is there, and the launcher makes a login key only the player can read'
 if ldd /usr/lib/free-realms-revival/osfr-launcher | grep 'not found'; then exit 1; fi
 key="$(free-realms-revival --new-key packaging-test)"

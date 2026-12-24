@@ -8,6 +8,7 @@ on:
   pull_request:
     paths:
       - 'packaging/**'
+      - '**/Cargo.lock'
       - 'launcher/vendor/**'
       - 'launcher/src/platform.rs'
       - 'prototype/osfr-tools/src/bin/freerealms*'
@@ -30,6 +31,17 @@ jobs:
           persist-credentials: false
       - id: version
         run: sed -n 's/^version = "\(.*\)"$/version=\1/p' launcher/Cargo.toml | head -n 1 >> "$GITHUB_OUTPUT"
+
+  licenses: # of the Rust libraries: every one known, fit for AGPL-3.0-or-later, and in the files the packages hold
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          rustup toolchain install 1.99.0 --profile minimal --no-self-update
+          RUSTUP_TOOLCHAIN=1.99.0 bash packaging/tests/licenses.sh
 
   launchers:
     needs: version

@@ -69,6 +69,7 @@ SERVER_FILES = {
     "prototype/osfr-tools/data/release/": "content/",
     "prototype/osfr-tools/admin-web/": "bin/admin-web/",
     "LICENSE": "LICENSE", "LICENSE-Apache-2.0.txt": "LICENSE-Apache-2.0.txt", "NOTICE": "NOTICE",
+    "packaging/licenses/THIRD-PARTY-LICENSES-server.txt": "THIRD-PARTY-LICENSES.txt",
 }
 NOT_SHIPPED = ("prototype/osfr-tools/admin-web/test/",)
 TAG = re.compile(r"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
@@ -182,6 +183,8 @@ def repository_files(commit):
                 found[target + path[len(source):]] = info.split()[2]
     if not any(path.startswith("content/") for path in found):
         raise Refused(f"Commit {commit} has no server content.")
+    if "THIRD-PARTY-LICENSES.txt" not in found:
+        raise Refused(f"Commit {commit} lacks the licences of the server's libraries. Run packaging/licenses.py and commit.")
     # One git process for all of them: `<id> blob <size>`, a line end, the bytes, a line end.
     data = run("git", "cat-file", "--batch", binary=True, stdin="".join(f"{b}\n" for b in found.values()).encode())
     at = 0

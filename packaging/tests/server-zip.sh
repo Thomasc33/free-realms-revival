@@ -15,6 +15,7 @@ else # Windows' own tar reads zips
 fi
 server="$work/free-realms-server/freerealms-server"
 [ ! -f "$server.exe" ] || server="$server.exe"
+[ -s "$work/free-realms-server/THIRD-PARTY-LICENSES.txt" ] || { echo "the licences of its libraries are missing" >&2; exit 1; }
 mkdir "$work/no-launcher"
 export LOCALAPPDATA="$work/no-launcher" # do not find a game on this computer
 "$@" "$server" setup --yes --name Test --data "$work/realm" || true

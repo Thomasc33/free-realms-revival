@@ -339,7 +339,7 @@ class SignRelease(unittest.TestCase):
         for name in ("osfr-gateway.exe", "content/housing_settings.json", "keys/server.id", "client/Resources/Models.txt"):
             with self.assertRaisesRegex(tool.Refused, "does not sign: " + name):
                 check(lambda files: files.update({name: b"other"}))
-        for name in ("freerealms-server.exe", "content/quests.json", "admin-web/index.html", "NOTICE"):
+        for name in ("freerealms-server.exe", "content/quests.json", "admin-web/index.html", "NOTICE", "THIRD-PARTY-LICENSES.txt"):
             with self.assertRaisesRegex(tool.Refused, "lacks " + name):
                 check(lambda files: files.pop(name))
 
