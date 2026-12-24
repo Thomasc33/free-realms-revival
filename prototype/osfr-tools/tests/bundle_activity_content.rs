@@ -6,6 +6,7 @@
 //! `encounters.json` hashes are also embedded in saved character state.
 
 use osfr_tools::{
+    character_store::CharacterState,
     derby_gateway::DerbyGateway,
     encounter::EncounterEngine,
     fishing_service::FishingSpots,
@@ -13,7 +14,7 @@ use osfr_tools::{
     harvesting::{
         self, CHEF_PROFILE_ID, FARMING_LAUNCH_MOVIE, FARMING_PRELOAD_FILE, HarvestContent,
     },
-    kart_gateway::KartGateway,
+    kart_gateway::{KartGateway, KartGatewayState},
     kart_lobby_native::{self, LobbyNativeBody},
     mining::{self, FIRST_MINING_INSTANCE, MINER_PROFILE_ID, MINING_GAME_ID, Type8Engine},
 };
@@ -164,15 +165,37 @@ fn frozen_activity_bytes_are_the_reviewed_snapshot() {
 /// this one, no older character could log in.
 #[test]
 fn a_save_from_before_the_wildwood_claim_limit_still_loads() {
-    let now = KartGateway::load(&data_content(), None).unwrap().unwrap().state().clone();
-    let with = |hash: &str| {
+    const BEFORE: &str = "b01169529a08a9314dc921860fa9c543eeb7772ee64f31d4f070cc9790c8a62a";
+    let mut kart = KartGateway::load(&data_content(), None).unwrap().unwrap();
+    let now = kart.state().clone();
+    let with = |now: &KartGatewayState, hash: &str| {
         let mut save = now.clone();
         save.content_sha256 = hash.into();
+        if let Some(race) = &mut save.race {
+            race.bounds.max_claims = 128;
+        }
         KartGateway::load(&data_content(), Some(save))
     };
-    let old = with("b01169529a08a9314dc921860fa9c543eeb7772ee64f31d4f070cc9790c8a62a").unwrap().unwrap();
+    let old = with(&now, BEFORE).unwrap().unwrap();
     assert_eq!(old.state(), &now, "saved again as a character of this content");
-    assert!(with(&"0".repeat(64)).is_err(), "any other content is still refused");
+    assert!(with(&now, &"0".repeat(64)).is_err(), "any other content is still refused");
+
+    // A save made during a Wildwood race also holds the old limit in the race itself.
+    kart.begin(&CharacterState {
+        guid: 77,
+        zone_id: 0,
+        position: [10., 20., 30.],
+        rotation: [0., 0., 1.],
+    })
+    .unwrap();
+    let mut register = vec![33, 0, 9, 0];
+    register.extend(77u64.to_le_bytes());
+    register.extend([0; 8]);
+    kart.handle(&register, 1_000).unwrap();
+    let racing = kart.state().clone();
+    assert!(racing.race.is_some(), "the save holds the race");
+    let old = with(&racing, BEFORE).unwrap().unwrap();
+    assert_eq!(old.state(), &racing, "the race under way is kept");
 }
 
 #[test]
