@@ -45,15 +45,96 @@ in the app: it is taken from the player's client and checked by its SHA-256. `So
 
 ### Events
 
-`Zone`, `SelfMoved`, `Added`, `Moved`, `Removed`, `Chat`, `System`, `Packet`, `Disconnected`.
+`Zone`, `SelfMoved`, `Own`, `Added`, `Moved`, `Animated`, `Removed`, `Chat`, `System`, `Packet`,
+`Disconnected`. What a renderer does with each is in the next section.
 
+- `Own` is the player's own body with everything worn. It comes on arrival (perhaps first without
+  clothes, a moment later with them) and again after a change of look, job or clothes.
 - `Added` carries the name, the model id (`Models.txt`), textures, tints, head, hair, attachments,
   scale, place and heading. The same guid can be added again with a new look.
 - `SelfMoved` is the server placing the player. `walk` is not echoed.
 - `Zone` ends every actor known so far. The client answers the zone change itself.
-- `Packet` is everything not decoded yet, for example animations (35/8), the answer to a click
-  (26/9) and the player's own record (12). `client.send` sends any request.
+- `Packet` is everything not decoded, for example the answer to a click (26/9). The messages behind
+  `Own` (12, 38/5, 38/6, 38/21) come as `Packet` too, for the interface. `client.send` sends any
+  request.
 - Names need the player's locale. `Solo` loads it; for a remote realm call `load_names(client)`.
+
+## Joining it with the renderer
+
+`mobile/app` draws one body from an `.agr` file at a fixed place. This is what replaces that. The two
+have not been joined yet: the calls below are this crate's, tried by `tests/solo.rs` and
+`examples/phone.rs`; the file rules were checked against the client's packs and tables.
+
+One value lives beside the frame loop: the `Solo`, the `Client`, `own: Option<Actor>`,
+`actors: HashMap<u64, Actor>` and the chat lines. Start and connect on a worker thread and hand both
+to the frame loop when they are ready (about 2 s).
+
+### Each frame
+
+```rust
+while let Some(event) = client.next_event(Duration::ZERO) {
+    match event {
+        Event::Zone(zone) => { actors.clear(); load_zone(&zone.name, &zone.sky); }
+        Event::SelfMoved { position, heading } => player.place(position, yaw(heading)),
+        Event::Own(body) => { dress(&body); own = Some(*body); }
+        Event::Added(actor) => { actors.insert(actor.guid, *actor); } // also replaces
+        Event::Moved { guid, position, heading } => glide(guid, position, yaw(heading)),
+        Event::Animated { guid, animation, base } => play(guid, animation, base),
+        Event::Removed { guid } => { actors.remove(&guid); }
+        Event::Chat { speaker, name, text } => say(speaker, name, text),
+        Event::System(text) => note(text),
+        Event::Packet(_) => {}
+        Event::Disconnected(why) => reconnect(why), // see "In the background"
+    }
+}
+player.step(…);                                                 // the renderer's own movement
+client.walk(player.feet.to_array(), heading(player.yaw));       // only while in the world
+```
+
+- **Axes** are the renderer's: x north, y up, z east, in metres, y at the feet. **Angles are not.**
+  Here 0 faces +z and the direction is `(sin h, cos h)` in (x, z); the renderer's `Player::yaw`
+  turns from x to z. So `yaw = FRAC_PI_2 - heading`, and `heading = FRAC_PI_2 - yaw`.
+- **Where to start.** Do not draw or `walk` the player before the first `SelfMoved`. Every later one
+  is a teleport: put the player there at once. Snapping to the ground is fine.
+- **Moving others.** `Moved` comes in steps, several a second for somebody who walks. Glide from the
+  drawn place to the new one over the time since the last step, and choose stand, walk or run from
+  that speed. (R)
+- **Order.** `Moved`, `Animated` or `Chat` may name a guid that is not known (yet): ignore it, except
+  that the player's own guid is `client.guid()` and is never in `Added`.
+
+### From an actor to files
+
+1. **Body.** `model` is a row of the client's `Resources/Models.txt` (`^` between columns): column 2
+   is the `.adr`, column 3 the race and column 6 the gender. A player is 1 `human_m.adr`,
+   60 `human_f.adr`, 2 `fairy_m.adr` or 61 `fairy_f.adr`. `texture` and `tint` name aliases of that
+   `.adr` (empty: its default ones). `scale` multiplies the size.
+2. **Head, hair, clothes.** `head`, `hair` and each `attachments[i].model_name` are more `.adr`
+   files on the body's skeleton, any of them possibly empty. Fill in the name first:
+   `<race>` is `human` or `fairy`, `<gender>` is `m` or `f`, and `<hairtype>` is `full`, or `hat`
+   when something is worn in slot 1 (R). Example: `freestyle_<race>_f_feet_heelboots.adr` becomes
+   `freestyle_human_f_feet_heelboots.adr`.
+3. **Colours.** An attachment's `texture_alias` picks the texture. Its colour is `tint_id`, the `id`
+   of a `TintVal` in `Resources/Tints.xml` (r, g, b from 0 to 1), applied to the materials that
+   `tint_alias` names. `Library::dress` takes only a name today and needs the colour as well.
+   (R) `skin_tone`, `face_paint` and `customization` are alias names too, and `hair_color` and
+   `eye_color` are tint ids.
+4. **Slots** are rows of `EquipmentSlotDefinitions.txt`: 1 head, 2 hands, 3 chest, 4 legs, 5 feet,
+   6 shoulders, 7 weapon, 17 a costume for the whole body.
+5. **Animations.** `Animated::animation` is the `id` of an `AnimationSlot` in
+   `Resources/AnimationTypes.xml`; its `name` (`loc_stand` is 1) is the slot name in the body's
+   `.adr`. `base` loops; the other kind plays once and returns to the last base or to standing.
+
+An actor whose files are missing should still stand there as a name: some rows of the original have
+no model in the packs.
+
+### Names, chat and touch
+
+- Draw `name` over an actor when it is not empty. Props such as wells and anvils are actors too.
+- `Chat::name` is empty for an NPC: take it from `actors[&speaker]`. The player's own line comes back
+  as a `Chat` with `speaker == client.guid()`, so do not print it when sending.
+- Send with `client.chat(text)`.
+- A tap on an actor with `interactable`: `client.interact(guid)`. The server wants the player near it.
+  The answer is a `Packet` (26/9, the menu), which nothing decodes yet; NPCs may also speak at once.
 
 ## Saving
 
@@ -77,18 +158,26 @@ background.
 
 1. On `didEnterBackground`, inside `beginBackgroundTask`: `solo.save()`. It took 13 to 34 ms on a PC.
 2. On return: if the app was away for more than a minute, or `client` reports `Disconnected`, make a
-   new `Client`. The server ends sessions that were silent for 60 seconds, and saves them.
+   new `Client`. The server ends sessions that were silent for 60 seconds, and saves them. A frozen
+   app froze its server too, so the old session may still seem alive: replace it all the same. Try
+   `Client::connect` again for a few seconds before showing an error, as long as `running()`.
 3. If `solo.running()` is false the system took a socket: `solo.stop()`, then `Solo::start` again.
    The player was saved when that happened.
 
 To replace `state` (a sync), stop first and start after. To be safe rather than quick, stop on every
-move to the background: starting again in the same process took 0.7 s on a PC.
+move to the background: starting again in the same process took 0.7 s on a PC and 0.2 to 0.3 s on a Mac.
 
 **Android** can keep the process for a long time, freeze it or kill it. Do the same in `onStop`.
 Loopback sockets need the `INTERNET` permission too. Other apps can reach loopback ports, but the
 login needs this device's key and the gateway a ticket from the login.
 
-None of this section has been tried on a phone yet.
+**Tried** with `examples/phone.sh`, on a Mac and in an iPhone simulator (iOS 27): the process frozen
+for 65 s; frozen for 65 s after its sockets were taken with the system call iOS itself uses; and
+killed right after `save()`. The player was back at the same spot each time. The client and
+`running()` noticed lost sockets at once. In one of the first simulator runs with lost sockets the
+login could not be reached after the restart; more than twenty further runs did not repeat it, and
+its cause is not known. **Not tried:** a real iPhone or iPad, the app states of a real app
+(`beginBackgroundTask`, memory warnings), battery use, and Android.
 
 ## Limits
 
@@ -112,8 +201,16 @@ Release build on a Windows PC, the 0.4.1 server files, one player:
 | Desktop gateway, heights only | 262 MB | 5.5 s |
 | `Solo` and `Client`, paged terrain | 272 MB | 2.1 s |
 
-The first two are the gateway alone, on a busier machine. Starting `Solo` a second time peaked at
-345 MB for a moment.
+The first two are the gateway alone, on a busier machine.
+
+`examples/phone.rs`, release build on an M4 Pro, memory as the system counts it against an app:
+
+| `Solo` and `Client` | Playing | After restarts | Ready after | In the world after |
+|---|---|---|---|---|
+| Mac | 266 to 277 MB | 311 MB, steady over six | 0.7 to 1.4 s | 0.8 s |
+| iPhone simulator | 149 to 161 MB | up to 257 MB | 1.1 s; 4.9 s the very first time | 0.8 s |
+
+A phone is slower than either, and the renderer's memory comes on top.
 
 The 541 MB of `terrain` are nearly all placed-object collision (`zone_*.obs`, 255 MB for the
 overworld alone). The solo server passes `--paged-terrain`: heights are loaded, collision is read
@@ -130,3 +227,16 @@ cargo test --release -- --nocapture
 `tests/solo.rs` needs `FREEREALMS_NET_FIXTURE`, a folder with copies of an installed game's
 `content`, `terrain`, `client` and optionally `state`; it skips without it. It never writes there
 and uses free loopback ports. Never point it at files in use: it is meant for copies.
+
+`examples/phone.rs` plays the ways a phone treats an app, with the same fixture. In a simulator it
+needs no screen and no app:
+
+```
+cargo build --release --example phone --target aarch64-apple-ios-sim
+examples/phone.sh <target folder>/aarch64-apple-ios-sim/release/examples/phone <fixture> <work folder> <simulator id>
+```
+
+Leave out the simulator id (and `--target`) to run it on the Mac itself.
+
+The server needs nothing from the build machine: `tests/solo.rs` also passes with this repository
+made unreadable to it.
