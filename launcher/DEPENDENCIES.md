@@ -50,6 +50,8 @@ crate, HTTP client crate in Windows, async runtime, Python runtime or game-conte
 | qrcode, by kennytm | 0.15.0 | MIT OR Apache-2.0 | The code that the phone reads. Without its default features it has no dependency of its own; the launcher draws the squares itself |
 
 All new packages in `Cargo.lock` (macOS graph) allow MIT, Apache-2.0 or BSD-3-Clause.
+`fiat-crypto` (MIT OR Apache-2.0 OR BSD-1-Clause, read in the published 0.3.0 package) is only named there:
+curve25519-dalek uses it with a build setting that we do not set, so no build of ours contains it.
 
 ## Game sandbox (2026-12-21)
 
