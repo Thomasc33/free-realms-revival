@@ -2477,11 +2477,12 @@ impl Session {
 /// (R) Longest a pose-only change waits before it is written (crash loss bound).
 const POSITION_SAVE_MS: u64 = 5_000;
 
-/// Use the current document, not the disconnecting session's old gameplay.
+/// Use the current document, not the disconnecting session's old gameplay. A pose from another zone
+/// is dropped: a zone change was saved, then a later write failed, and the file is the newer truth.
 fn retry_placement(path: &Path, pose: &CharacterState) -> io::Result<()> {
     let mut current = osfr_tools::game_store::read_snapshot(path)?;
     if current.character.guid != pose.guid || current.character.zone_id != pose.zone_id {
-        return Err(invalid_io("pending placement does not match the saved character or zone"));
+        return Ok(());
     }
     current.character = pose.clone();
     save(path, &current)

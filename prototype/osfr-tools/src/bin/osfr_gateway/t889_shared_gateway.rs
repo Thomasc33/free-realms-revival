@@ -283,6 +283,33 @@ fn a_failed_save_at_a_zone_change_ends_the_session_in_the_old_place() {
     assert_eq!(saved.character.position, position, "and the old place");
 }
 
+/// The zone change reached the character file, a later write of the same message failed, and so did
+/// the last save at the end. The waiting pose names the old zone: it must not lock the player out.
+#[test]
+fn a_waiting_pose_from_the_old_zone_never_refuses_the_next_login() {
+    let Some(mut table) = table("t889-oldpose", TURNSTILE_AT, [BRAWLER, BRAWLER]) else {
+        return;
+    };
+    let key = table.keys[0];
+    let server = &mut table.server;
+    let session = server.sessions.remove(&key).unwrap();
+    let path = session.state_path.clone();
+    let mut newer = session.gateway.snapshot();
+    newer.character.zone_id = 48000001;
+    // A folder in the file's place refuses the save, whoever runs the test.
+    fs::remove_file(&path).unwrap();
+    fs::create_dir(&path).unwrap();
+    server.end_session(key, session, "test");
+    assert_eq!(server.world.pending_placements.len(), 1, "the old pose waits");
+    fs::remove_dir(&path).unwrap();
+    osfr_tools::game_store::save(&path, &newer).unwrap();
+
+    server.world.recover_placement(&path).expect("the login goes on");
+    assert!(server.world.pending_placements.is_empty());
+    let saved = osfr_tools::game_store::read_snapshot(&path).unwrap();
+    assert_eq!(saved.character.zone_id, 48000001, "the saved zone change stays");
+}
+
 /// L096 (owner 2026-11-01: the speedway gates, not NPCs, let you into the races): the two actors
 /// the live server stood on the Wildwood turnstile offer the race and the derby; the racer who
 /// stood in for the gate (Johnny Thunder) no longer offers the race.
