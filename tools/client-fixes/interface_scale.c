@@ -171,6 +171,13 @@ FROM_SCRIPT(ui_market_camera, 0x00c177e0, 2)
 FROM_SCRIPT(edit_set_size, 0x00c27870, 2)
 FROM_SCRIPT(edit_set_placement, 0x00c27e80, 4)
 
+// Where a person was clicked in the world: the round menu's script gets this without asking for it.
+static char __thiscall popup_place(void *gui, const char *name, int *at) {
+    char found = ((char (__thiscall *)(void *, const char *, int *))0x00976630)(gui, name, at);
+    if (found) *at = (int)(*at / SCALE);
+    return found;
+}
+
 // How large a text came out: lines, height, width. The chat bubbles are made to fit it.
 static int __cdecl edit_get_info(Lua *lua) { int n = ((Script *)0x00c277f0)(lua); if (n == 3) times(lua, 2, 1 / SCALE); return n; }
 
@@ -222,6 +229,8 @@ __attribute__((used, section(".hooks"))) static const struct { int kind, at, was
     { CALL, 0x00917add, 0x009109c0, write_size },
     { CALL, 0x0082058c, 0x004072e2, set_x },
     { CALL, 0x008205dc, 0x004072e2, set_y },
+    { CALL, 0x00a387c9, 0x00976630, popup_place },
+    { CALL, 0x00a387e6, 0x00976630, popup_place },
     { CALL, 0x00a46b20, 0x008bab00, window_pointer },
     { IMPORT, 0x00a46b16, 0x01751564, set_pointer },
     { CODE, 0x00454a5f, 0x89a84d89, font_made },
