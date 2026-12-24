@@ -15,6 +15,15 @@
     }
   ],
   "attacks": {
+    "ch1_grave_smash": {"kind": "melee", "reach": 3, "hit": 1, "interval_ms": 2600, "animation": 1001, "windup_ms": 600, "effect": 5409, "note": "Global.Text 426496 names a boss primary attack. (R) First H2H swipe, reach and rhythm."},
+    "ch1_vittorio_charge": {"kind": "burst", "at": "target", "range": 12, "radius": 2, "hit": 1.5, "interval_ms": 9000, "windup_ms": 900, "animation": 1011, "effect": 5622, "riders": [{"status": "knock_down", "ms": 1200, "knockback": 3}], "note": "Global.Text 412281, 426498: Vittorio's charge and its finisher. (R) Everything but the names."},
+    "ch1_leg_sweep": {"kind": "melee", "reach": 3, "hit": 1, "interval_ms": 9000, "windup_ms": 500, "animation": 1003, "effect": 5622, "riders": [{"status": "knock_down", "ms": 1200}], "note": "Global.Text 130374 Leg Sweep. (R) Who sweeps, clip, reach and stun."},
+    "ch1_rock_toss": {"kind": "lob", "range": 14, "radius": 1.5, "hit": 0.8, "interval_ms": 2600, "travel_ms": 700, "animation": 1111, "effect": 5447, "note": "Global.Text 130366 Rock toss, 130368 Randall extra attack. (R) Thrower, clip, flight and impact."},
+    "ch1_shock_paddles": {"kind": "melee", "reach": 2.8, "hit": 1.2, "interval_ms": 11000, "windup_ms": 700, "animation": 1004, "effect": 5622, "riders": [{"status": "stun", "ms": 1500}], "note": "Global.Text 130429 Shock Paddles. (R) Wielder, clip, reach and stun."},
+    "geoffrey_dark_bolt": {"kind": "lob", "range": 18, "radius": 1.5, "hit": 1, "interval_ms": 2600, "travel_ms": 600, "animation": 1111, "wire": "4627", "projectile_effect": 15330, "land_effect": 15194, "note": "Global.Text 139682 Geoffrey auto attack; n1qNWrOz4ro shows purple globes. Client effects 15330 PRJ_globe_purple_med, 15194 its fairy landing. (R) Pairing, clip, flight and radius."},
+    "geoffrey_big_orb": {"kind": "lob", "range": 20, "radius": 4, "hit": 1.6, "interval_ms": 12000, "windup_ms": 900, "travel_ms": 1100, "animation": 1131, "wire": "4627", "projectile_effect": 15370, "land_effect": 15626, "note": "Global.Text 139711 Geoffrey big orb. Client effects 15370, 15626. (R) Pairing, clip, flight, radius and hit."},
+    "geoffrey_dark_burst": {"kind": "burst", "at": "self", "radius": 7, "hit": 1.5, "interval_ms": 18000, "windup_ms": 0, "animation": 1133, "effect": 5622, "land_effect": 15626, "riders": [{"status": "knock_down", "ms": 1200, "knockback": 6}], "note": "Global.Text 139717 Geoffrey explode knockback, announced by 140016. Client effect 15626. (R) Radius, hit and displacement."},
+    "gloam_orb_pulse": {"kind": "burst", "at": "self", "radius": 3, "hit": 0.5, "interval_ms": 3000, "windup_ms": 600, "land_effect": 15194, "note": "Global.Text 139680 Gloam Orb, 139723 summoned by Geoffrey. (R) It pulses in place; radius, hit and rhythm."},
     "sampson_punch": {"kind": "melee", "reach": 2.5, "hit": 1, "interval_ms": 2300, "animation": 1001, "windup_ms": 412, "note": "(R) Model 398 fairy_sanctuary_m_01 supports com_h2h_attack_01 with contact at 0.4118 s. No special or status inferred in the 20–34 s gap."},
     "mailbit_explosive_throw": {
       "kind": "lob", "range": 18, "radius": 2.5, "hit": 1, "interval_ms": 2300,

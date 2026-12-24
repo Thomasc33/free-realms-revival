@@ -2457,43 +2457,6 @@
       "place_reason": "The guide provides no usable place text for this reference."
     },
     {
-      "ref_id": 9000000316,
-      "name": "Eggert the Mad appears",
-      "name_reason": null,
-      "candidate_names": [],
-      "kind": "npc",
-      "resolution": {
-        "npc_id": null,
-        "basis": "Eggert the Mad appears as the rescue target; his row 9000000315 does not list 3000048 and offer line 90943 names no speaker (quest-lines q3000048)"
-      },
-      "zone": null,
-      "zone_reason": "The guide names a place but does not resolve it to one of the canonical zones.",
-      "place": "Blackspore",
-      "name_string_id": null,
-      "name_string_id_reason": "(R) no actor-to-locale name mapping is present in this content batch",
-      "contexts": [
-        "adventurer:Part E. Chapter 1 (22 quests):E20:Chapter 1: Haunted by the Past"
-      ],
-      "source": [
-        {
-          "kind": "client",
-          "evidence": "notes/Build Guides/Content/Jobs/Adventurer.md: Quest line > Part E. Chapter 1 (22 quests), row E20; title 'Chapter 1: Haunted by the Past'; source tags [client][video oTsYJ8UqJc/00000 to /00074][wiki Eggert the Mad]"
-        },
-        {
-          "kind": "video",
-          "evidence": "notes/Build Guides/Content/Jobs/Adventurer.md: Quest line > Part E. Chapter 1 (22 quests), row E20; title 'Chapter 1: Haunted by the Past'; source tags [client][video oTsYJ8UqJc/00000 to /00074][wiki Eggert the Mad]"
-        },
-        {
-          "kind": "wiki",
-          "evidence": "notes/Build Guides/Content/Jobs/Adventurer.md: Quest line > Part E. Chapter 1 (22 quests), row E20; title 'Chapter 1: Haunted by the Past'; source tags [client][video oTsYJ8UqJc/00000 to /00074][wiki Eggert the Mad]"
-        },
-        {
-          "kind": "reconstructed",
-          "evidence": "(R) ref_id is a deterministic batch content key; no matching keyed NPC spawn record exists in this first batch"
-        }
-      ]
-    },
-    {
       "ref_id": 9000000320,
       "name": "Ernest †",
       "name_reason": null,

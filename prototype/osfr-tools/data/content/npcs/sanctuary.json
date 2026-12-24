@@ -27289,9 +27289,19 @@
             "kind": "reconstructed",
             "evidence": "(R) T378: use this recovered speaker line as the fixed default Talk greeting. The original server greeting/phase binding is not recovered; no text is invented and a later quest phase does not change the body."
           }
+        ],
+        "quest_gate": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Global.Text 130593 is his end; he leaves the palace once the antidote is given."
+          }
         ]
       },
-      "greeting_string_id": 90621
+      "greeting_string_id": 90621,
+      "quest_gate": {
+        "until_completed": 3000050,
+        "until_goal": 4
+      }
     },
     {
       "npc_id": 9500000485,

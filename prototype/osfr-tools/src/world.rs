@@ -290,7 +290,10 @@ struct ZoneName {
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(untagged, deny_unknown_fields)]
 pub enum QuestGate {
-    Until { until_completed: u32 },
+    /// Gone for good once the quest is completed, or already once that goal of it is met.
+    Until { until_completed: u32, #[serde(default)] until_goal: Option<u32> },
+    /// Drawn only between the completions of two quests.
+    Between { appears_after: u32, leaves_after: u32 },
     Absent { missing_after: u32, returns_after: u32 },
     During { quest: u32, objectives: Vec<u32> },
     Outside { unless_quest: u32, objectives: Vec<u32> },
@@ -298,10 +301,21 @@ pub enum QuestGate {
 
 impl QuestGate {
     pub(crate) fn open(&self, journal: Option<&crate::quest_engine::QuestEngine>) -> bool {
+        let completed = |quest: &u32| {
+            journal
+                .and_then(|q| q.progress(*quest))
+                .is_some_and(|p| p.status == crate::quest_engine::QuestStatus::Completed)
+        };
         match self {
-            Self::Until { until_completed } => !journal
-                .and_then(|q| q.progress(*until_completed))
-                .is_some_and(|p| p.status == crate::quest_engine::QuestStatus::Completed),
+            Self::Until { until_completed, until_goal } => {
+                // Goals are met in order, so the goal is behind the player once only later ones are open.
+                let passed = until_goal.is_some_and(|goal| {
+                    let open = journal.map(|q| q.current_objectives(*until_completed)).unwrap_or_default();
+                    !open.is_empty() && open.iter().all(|o| o.id > goal)
+                });
+                !completed(until_completed) && !passed
+            }
+            Self::Between { appears_after, leaves_after } => completed(appears_after) && !completed(leaves_after),
             Self::Absent { missing_after, returns_after } => {
                 use crate::quest_engine::QuestStatus::{Active, Completed};
                 !journal.is_some_and(|q| {
@@ -716,6 +730,13 @@ impl NpcVisibility {
             let draw_zone = npc.house_zone_id.unwrap_or(OPEN_WORLD_ZONE);
             if npc.house_zone_id.is_none() {
                 anchors.push((zone_id, position));
+            }
+            // A gate follows the character to the extra actor that draws it.
+            if let Some(gate) = &npc.quest_gate
+                && let Some((&actor, _)) = result.content_keys.iter()
+                    .find(|(_, key)| bound.contains(key) && **key == npc.npc_id)
+            {
+                Arc::make_mut(&mut result.quest_gates).push((actor, gate.clone()));
             }
             if !npc.drawn() {
                 continue;

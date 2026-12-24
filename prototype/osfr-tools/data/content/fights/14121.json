@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "id": 14121,
+  "kind": "battle",
+  "title_id": 90961,
+  "description_id": 130210,
+  "icon_id": 11416,
+  "difficulty": 4,
+  "entry": {"starter": {"definition": "vittorio", "at": [-2472, -26.4, 1264], "roam": 0}, "quest_ids": [3000049]},
+  "place": {"zone": 1249, "arena": "bs_random_encounter_01", "arrive": [161, 4.1, 131], "heading": [-0.64, 0, 0.77], "exit_door": [140, 3.62, 153]},
+  "rules": {
+    "knockouts": 5,
+    "group_max": 4,
+    "time_limit_s": 0,
+    "retry": true,
+    "score": {"per_enemy": 300, "per_knockout_left": 25000, "knockout_penalty": 5000, "quick_value": 100000, "quick_loss_per_s": 500}
+  },
+  "kinds": {
+    "vittorio": {
+      "definition_id": 1412101,
+      "name": "Vittorio",
+      "name_id": 91261,
+      "model_id": 840,
+      "rank": "boss",
+      "boss": true,
+      "nameplate": "normal",
+      "behaviour": {
+        "notice": 40,
+        "move_speed": 5,
+        "stance": {"move": "chase", "attack": "chugawug_rend"},
+        "rules": [
+          {"id": "charge", "when": {"every": {"ms": 9000, "first_ms": 4000}}, "if": [{"target_within": 12}], "do": [{"attack": {"id": "ch1_vittorio_charge"}}]},
+          {"id": "sweep", "when": {"every": {"ms": 9500, "first_ms": 8000}}, "if": [{"target_within": 3}], "do": [{"attack": {"id": "ch1_leg_sweep"}}]}
+        ]
+      }
+    },
+    "randall": {
+      "definition_id": 1412102,
+      "name": "Randall",
+      "name_id": 91259,
+      "model_id": 821,
+      "rank": "elite",
+      "nameplate": "normal",
+      "behaviour": {"notice": 40, "move_speed": 5, "stance": {"move": "keep_away", "min": 6, "max": 13, "attack": "ch1_rock_toss"}}
+    },
+    "dimitri": {
+      "definition_id": 1412103,
+      "name": "Dimitri",
+      "name_id": 91260,
+      "model_id": 832,
+      "rank": "elite",
+      "nameplate": "normal",
+      "behaviour": {
+        "notice": 40,
+        "move_speed": 4.5,
+        "stance": {"move": "chase", "attack": "melee"},
+        "rules": [
+          {"id": "paddles", "when": {"every": {"ms": 11000, "first_ms": 5000}}, "if": [{"target_within": 2.8}], "do": [{"attack": {"id": "ch1_shock_paddles"}}]},
+          {
+            "id": "first_aid",
+            "when": {"every": {"ms": 10000, "first_ms": 7000}},
+            "if": [{"tag_alive": {"tag": "actor:boss", "min": 1}}],
+            "do": [{"heal": {"who": "boss", "pct": 6}}]
+          }
+        ]
+      }
+    }
+  },
+  "actors": {
+    "boss": {"definition": "vittorio", "at": [118, 3.2, 160], "heading": 2.2, "boss": true, "tags": ["trio"]},
+    "randall": {"definition": "randall", "at": [122, 3.0, 165], "heading": 2.2, "tags": ["trio"]},
+    "dimitri": {"definition": "dimitri", "at": [113, 2.9, 157], "heading": 2.2, "tags": ["trio"]}
+  },
+  "objectives": [{"id": "trio", "kind": "defeat", "text_id": 130215, "target": {"tag": "trio"}, "count": 3, "primary": true}],
+  "script": [
+    {
+      "id": "caught",
+      "when": {"fight_started": {"after_ms": 1500}},
+      "once": true,
+      "do": [{"on": "actor:boss", "say": {"text_id": 130595, "how": "bubble"}}, {"on": "actor:randall", "say": {"text_id": 130596, "how": "bubble"}, "wait_ms": 2500}]
+    }
+  ],
+  "rewards": {"coins": 25, "job_xp": 50, "wheel": [], "drops": []},
+  "source": [
+    {
+      "kind": "client",
+      "evidence": "Global.Text 130209-130210, 130215-130216 battle, card and goal; 130595-130596 opening lines; 130366, 130368, 130374, 130429, 130431, 412281, 426498 their moves; models 840, 821, 832."
+    },
+    {
+      "kind": "video",
+      "evidence": "oTsYJ8Uq_Jc stills: five knockouts, the goal counts 1/3, Vittorio fights in his hat; its minimap shows this arena's creek loops, so spots are read from it at about 2.65 px per metre."
+    },
+    {"kind": "reconstructed", "evidence": "(R) Who uses which named move, the companions' spots, ranks, stars and rewards are chosen."}
+  ]
+}

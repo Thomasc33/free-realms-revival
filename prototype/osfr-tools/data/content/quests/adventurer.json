@@ -5202,7 +5202,7 @@
       ],
       "rewards": [
         {
-          "coins": 5,
+          "coins": 9,
           "items": [
             {
               "definition_id": 11011,
@@ -5238,8 +5238,24 @@
               "evidence": "L926: job XP 225 = the fanbyte wiki star reward (lab/kg/dossiers/jobs/adventurer.json, record 3000047)"
             },
             {
-              "kind": "reconstructed",
-              "evidence": "(R) No recovered source gives this quest's coins; it pays the usual few coins of the live client-only quests."
+              "kind": "wiki",
+              "evidence": "Coins 9: the quest's Fanbyte page."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Coins 9: the quest's Fanbyte page."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Coins 9: the quest's Fanbyte page."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Coins 9: the quest's Fanbyte page."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Coins 9: the quest's Fanbyte page."
             }
           ]
         }
@@ -5294,15 +5310,87 @@
     {
       "id": 3000048,
       "title_string_id": 90944,
-      "giver_npc_id": 9000000316,
+      "giver_npc_id": 9500000047,
       "prerequisite_quest_ids": [
         3000047
       ],
-      "objectives": [],
+      "objectives": [
+        {
+          "kind": "visit_position",
+          "id": 1,
+          "text_string_id": 90949,
+          "zone_id": 0,
+          "position": [
+            -2480.0,
+            -26.3,
+            1264.0
+          ],
+          "radius": 14.0,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 90949: the search in the southern graveyard."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Spot: the only hollow stump beside graves with blue roses in the south of the Sinking Graveyard (FabledRealms objects at -2481/1273 and -2483/1276); no footage fixes it."
+            }
+          ]
+        },
+        {
+          "kind": "complete_dungeon",
+          "id": 2,
+          "text_string_id": 90952,
+          "encounter_id": 14120,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 90952 and the battle card 115786-115788."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 90954,
+          "npc_id": 9500006001,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 90954: this quest's own text block."
+            }
+          ]
+        }
+      ],
       "rewards": [
         {
-          "coins": 0,
-          "items": [],
+          "coins": 9,
+          "items": [
+            {
+              "definition_id": 11017,
+              "count": 5,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Flabbergast Orb (tests/fixtures/quest_wiki_facts.json)."
+                }
+              ]
+            },
+            {
+              "definition_id": 7304,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Striped Sandals (tests/fixtures/quest_wiki_facts.json)."
+                },
+                {
+                  "kind": "reconstructed",
+                  "evidence": "(R) This name has several rows; the lowest id is used."
+                }
+              ]
+            }
+          ],
           "job_xp": {
             "1": 225
           },
@@ -5310,6 +5398,10 @@
             {
               "kind": "wiki",
               "evidence": "L926: job XP 225 = the fanbyte wiki star reward (lab/kg/dossiers/jobs/adventurer.json, record 3000048)"
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Coins 9 and the items: the quest's Fanbyte page."
             }
           ]
         }
@@ -5337,19 +5429,11 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) ContentDb v1 has no free-text objective field; no stable target IDs are inferred, so objectives is empty"
-        },
-        {
-          "kind": "reconstructed",
           "evidence": "(R) ContentDb v1 cannot store a quest display name; exact page title is retained in the source evidence tags"
         },
         {
           "kind": "reconstructed",
           "evidence": "(R) source explicitly says after row E19; mapped that page label to the preceding batch content key"
-        },
-        {
-          "kind": "reconstructed",
-          "evidence": "(R) reward values are unknown, qualitative, non-coin, or ambiguous in this schema; rewards left empty"
         },
         {
           "kind": "reconstructed",
@@ -5359,20 +5443,138 @@
       "description_string_id": 90945,
       "intro_text_string_id": 90943,
       "end_text_string_id": 90946,
-      "enabled": false
+      "enabled": true,
+      "members_only": true
     },
     {
       "id": 3000049,
       "title_string_id": 90957,
-      "giver_npc_id": 9000000315,
+      "giver_npc_id": 9500006001,
       "prerequisite_quest_ids": [
         3000048
       ],
-      "objectives": [],
+      "objectives": [
+        {
+          "kind": "complete_dungeon",
+          "id": 1,
+          "text_string_id": 90963,
+          "encounter_id": 14121,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 90963 and the battle card 130210, 130215-130216."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 90965,
+          "npc_id": 9500006001,
+          "dialogue_string_id": 91585,
+          "complete_after_dialogue": true,
+          "lines": [
+            {
+              "text_id": 91585
+            },
+            {
+              "text_id": 91587
+            }
+          ],
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 90965, spoken lines 91585, 91587: this quest's own text block."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 90967,
+          "npc_id": 9000000067,
+          "dialogue_string_id": 91601,
+          "complete_after_dialogue": true,
+          "lines": [
+            {
+              "text_id": 91601
+            },
+            {
+              "text_id": 91604
+            }
+          ],
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 90967, spoken lines 91601, 91604: this quest's own text block."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 4,
+          "text_string_id": 94412,
+          "npc_id": 9500006002,
+          "dialogue_string_id": 94410,
+          "complete_after_dialogue": true,
+          "lines": [
+            {
+              "text_id": 94410
+            }
+          ],
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 94412, spoken lines 94410: this quest's own text block."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 5,
+          "text_string_id": 94414,
+          "npc_id": 9000000067,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 94414: this quest's own text block."
+            }
+          ]
+        }
+      ],
       "rewards": [
         {
-          "coins": 0,
-          "items": [],
+          "coins": 30,
+          "items": [
+            {
+              "definition_id": 420,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Dress Shoes (tests/fixtures/quest_wiki_facts.json)."
+                },
+                {
+                  "kind": "reconstructed",
+                  "evidence": "(R) This name has several rows; the lowest id is used."
+                }
+              ]
+            },
+            {
+              "definition_id": 223,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Baseball Cap (tests/fixtures/quest_wiki_facts.json)."
+                },
+                {
+                  "kind": "reconstructed",
+                  "evidence": "(R) This name has several rows; the lowest id is used."
+                }
+              ]
+            }
+          ],
           "job_xp": {
             "1": 225
           },
@@ -5380,6 +5582,10 @@
             {
               "kind": "wiki",
               "evidence": "L926: job XP 225 = the fanbyte wiki star reward (lab/kg/dossiers/jobs/adventurer.json, record 3000049)"
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Coins 30 and the items: the quest's Fanbyte page."
             }
           ]
         }
@@ -5407,19 +5613,11 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) ContentDb v1 has no free-text objective field; no stable target IDs are inferred, so objectives is empty"
-        },
-        {
-          "kind": "reconstructed",
           "evidence": "(R) ContentDb v1 cannot store a quest display name; exact page title is retained in the source evidence tags"
         },
         {
           "kind": "reconstructed",
           "evidence": "(R) source explicitly says after row E20; mapped that page label to the preceding batch content key"
-        },
-        {
-          "kind": "reconstructed",
-          "evidence": "(R) reward values are unknown, qualitative, non-coin, or ambiguous in this schema; rewards left empty"
         },
         {
           "kind": "reconstructed",
@@ -5429,7 +5627,8 @@
       "description_string_id": 90958,
       "intro_text_string_id": 90956,
       "end_text_string_id": 90959,
-      "enabled": false
+      "enabled": true,
+      "members_only": true
     },
     {
       "id": 3000050,
@@ -5438,11 +5637,135 @@
       "prerequisite_quest_ids": [
         3000049
       ],
-      "objectives": [],
+      "objectives": [
+        {
+          "kind": "visit_position",
+          "id": 1,
+          "text_string_id": 90976,
+          "zone_id": 0,
+          "position": [
+            -1056.9,
+            4.7,
+            306.6
+          ],
+          "radius": 18.0,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 90976: hurry back to the Royal Palace."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The throne steps, where Geoffrey and the Queen stand; the radius is chosen."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 90978,
+          "npc_id": 9000000330,
+          "dialogue_string_id": 91613,
+          "complete_after_dialogue": true,
+          "lines": [
+            {
+              "text_id": 91613
+            },
+            {
+              "text_id": 91615
+            }
+          ],
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 90978, spoken lines 91613, 91615: this quest's own text block."
+            }
+          ]
+        },
+        {
+          "kind": "defeat",
+          "id": 3,
+          "text_string_id": 90980,
+          "model_id": 1412201,
+          "in_fight": 14122,
+          "count": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 90980; the battle card's first goal is 130717."
+            }
+          ]
+        },
+        {
+          "kind": "complete_dungeon",
+          "id": 4,
+          "text_string_id": 90982,
+          "encounter_id": 14122,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 90982; the battle card's second goal is 393202, at the top of the throne (393204)."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 5,
+          "text_string_id": 90984,
+          "npc_id": 9500000519,
+          "dialogue_string_id": 91624,
+          "complete_after_dialogue": true,
+          "lines": [
+            {
+              "text_id": 91624
+            }
+          ],
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 90984, spoken lines 91624: this quest's own text block."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) 91624 is the freed Queen's line in the same block; no page or video ties it to this very step."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 6,
+          "text_string_id": 94447,
+          "npc_id": 9500000519,
+          "dialogue_string_id": 94445,
+          "complete_after_dialogue": true,
+          "lines": [
+            {
+              "text_id": 94445
+            }
+          ],
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 94447, spoken lines 94445: this quest's own text block."
+            }
+          ]
+        }
+      ],
       "rewards": [
         {
-          "coins": 0,
-          "items": [],
+          "coins": 30,
+          "items": [
+            {
+              "definition_id": 50665,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Royal Guard Tabard (tests/fixtures/quest_wiki_facts.json)."
+                }
+              ]
+            }
+          ],
           "job_xp": {
             "1": 225
           },
@@ -5450,6 +5773,10 @@
             {
               "kind": "wiki",
               "evidence": "L926: job XP 225 = the fanbyte wiki star reward (lab/kg/dossiers/jobs/adventurer.json, record 3000050)"
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Coins 30 and the items: the quest's Fanbyte page."
             }
           ]
         }
@@ -5477,19 +5804,11 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) ContentDb v1 has no free-text objective field; no stable target IDs are inferred, so objectives is empty"
-        },
-        {
-          "kind": "reconstructed",
           "evidence": "(R) ContentDb v1 cannot store a quest display name; exact page title is retained in the source evidence tags"
         },
         {
           "kind": "reconstructed",
           "evidence": "(R) source explicitly says after row E21; mapped that page label to the preceding batch content key"
-        },
-        {
-          "kind": "reconstructed",
-          "evidence": "(R) reward values are unknown, qualitative, non-coin, or ambiguous in this schema; rewards left empty"
         },
         {
           "kind": "reconstructed",
@@ -5499,7 +5818,8 @@
       "description_string_id": 90971,
       "intro_text_string_id": 90969,
       "end_text_string_id": 90972,
-      "enabled": false
+      "enabled": true,
+      "members_only": true
     },
     {
       "id": 3000051,

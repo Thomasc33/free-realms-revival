@@ -6315,7 +6315,7 @@
       "name": "Realm Defender",
       "description": "Complete the Chapter 1 Storyline.",
       "threshold": 1,
-      "counter_key": "waiting:quest_disabled:3000050",
+      "counter_key": "quest_done:3000050",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Gold Trophy - 15 Points; Title: Story Teller",

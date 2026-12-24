@@ -33451,6 +33451,671 @@
         ]
       },
       "greeting_reason": "The client has no greeting for this NPC; its quests' own text carries the talk."
+    },
+    {
+      "npc_id": 9500006001,
+      "id_kind": "reconstructed_content_key",
+      "reference_ids": [
+        9000000316
+      ],
+      "name": "Eggert the Mad",
+      "name_reason": null,
+      "name_string_id": 45298,
+      "name_string_ids": [
+        {
+          "table": "client_locale",
+          "id": 45298
+        }
+      ],
+      "name_string_id_reason": null,
+      "zone": "Blackspore Swamp",
+      "zone_id": 1,
+      "zone_reason": null,
+      "region_pages": [
+        "Blackspore Swamp"
+      ],
+      "presence": "listed",
+      "title_or_role": [
+        "Eggert, trapped among the southern graves"
+      ],
+      "roles": [
+        "quest_giver"
+      ],
+      "enemy_kind": null,
+      "location_evidence": [
+        "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+      ],
+      "quests_given": [
+        {
+          "quest_id": 3000049,
+          "title": "Chapter 1: The Alchemy of Betrayal",
+          "title_string_id": 90957,
+          "relation": "gives",
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 90956, 90957: this NPC's offer."
+            }
+          ]
+        }
+      ],
+      "quest_ids_given": [
+        3000049
+      ],
+      "quests_given_text": [],
+      "quests_accepted": [],
+      "quests_accepted_reason": "Story steps only; the quest rows name them.",
+      "vendor_stock": null,
+      "vendor_stock_reason": "No vendor stock is recorded for this NPC.",
+      "services": [],
+      "services_reason": "No distinct service is recorded for this NPC.",
+      "position": [
+        -2480,
+        -26.0,
+        1268
+      ],
+      "position_w": null,
+      "rotation": [
+        0.0,
+        0.932039,
+        0.0,
+        0.362358
+      ],
+      "placement": "unanchored",
+      "placement_source": "reconstructed_unanchored_default",
+      "placement_confidence": "low",
+      "placement_candidates": [],
+      "capture_match": null,
+      "position_reason": "(R) Stands by the hollow stump beside graves (FabledRealms -2481/1273), ground -26.0; spot, facing and the span of quests are inferred.",
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Stands by the hollow stump beside graves (FabledRealms -2481/1273), ground -26.0; spot, facing and the span of quests are inferred."
+        }
+      ],
+      "heading": 2.4,
+      "model_id": 666,
+      "model_file_name": "changeling_eggertthemad_m.adr",
+      "greeting_reason": "The quest's own text carries the talk.",
+      "quest_gate": {
+        "appears_after": 3000047,
+        "leaves_after": 3000049
+      },
+      "field_sources": {
+        "npc_id": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Stands by the hollow stump beside graves (FabledRealms -2481/1273), ground -26.0; spot, facing and the span of quests are inferred."
+          }
+        ],
+        "id_kind": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "reference_ids": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "name": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "name_reason": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "name_string_id": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "name_string_ids": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "name_string_id_reason": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "zone": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "zone_id": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "zone_reason": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "region_pages": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "presence": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "title_or_role": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "roles": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "enemy_kind": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "location_evidence": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "quests_given": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "quest_ids_given": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "quests_given_text": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "quests_accepted": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "quests_accepted_reason": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "vendor_stock": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "vendor_stock_reason": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "services": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "services_reason": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "position": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          },
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Stands by the hollow stump beside graves (FabledRealms -2481/1273), ground -26.0; spot, facing and the span of quests are inferred."
+          }
+        ],
+        "position_w": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "rotation": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Stands by the hollow stump beside graves (FabledRealms -2481/1273), ground -26.0; spot, facing and the span of quests are inferred."
+          }
+        ],
+        "placement": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Stands by the hollow stump beside graves (FabledRealms -2481/1273), ground -26.0; spot, facing and the span of quests are inferred."
+          }
+        ],
+        "placement_source": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "placement_confidence": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "placement_candidates": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "capture_match": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "position_reason": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Stands by the hollow stump beside graves (FabledRealms -2481/1273), ground -26.0; spot, facing and the span of quests are inferred."
+          }
+        ],
+        "heading": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Stands by the hollow stump beside graves (FabledRealms -2481/1273), ground -26.0; spot, facing and the span of quests are inferred."
+          }
+        ],
+        "model_id": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Stands by the hollow stump beside graves (FabledRealms -2481/1273), ground -26.0; spot, facing and the span of quests are inferred."
+          }
+        ],
+        "model_file_name": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Stands by the hollow stump beside graves (FabledRealms -2481/1273), ground -26.0; spot, facing and the span of quests are inferred."
+          }
+        ],
+        "greeting_reason": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 90949, 90952, 90962: Eggert is found, saved and spoken to in the southern Blackspore graveyard."
+          }
+        ],
+        "quest_gate": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Stands by the hollow stump beside graves (FabledRealms -2481/1273), ground -26.0; spot, facing and the span of quests are inferred."
+          }
+        ]
+      }
+    },
+    {
+      "npc_id": 9500006002,
+      "id_kind": "reconstructed_content_key",
+      "reference_ids": [],
+      "name": "Sergeant",
+      "name_reason": null,
+      "name_string_id": 94407,
+      "name_string_ids": [
+        {
+          "table": "client_locale",
+          "id": 94407
+        }
+      ],
+      "name_string_id_reason": null,
+      "zone": "Briarwood",
+      "zone_id": 2,
+      "zone_reason": null,
+      "region_pages": [
+        "Briarwood"
+      ],
+      "presence": "listed",
+      "title_or_role": [
+        "Chugawug sergeant with the scouts' news"
+      ],
+      "roles": [
+        "ambient"
+      ],
+      "enemy_kind": null,
+      "location_evidence": [
+        "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+      ],
+      "quests_given": [],
+      "quest_ids_given": [],
+      "quests_given_text": [],
+      "quests_accepted": [],
+      "quests_accepted_reason": "Story steps only; the quest rows name them.",
+      "vendor_stock": null,
+      "vendor_stock_reason": "No vendor stock is recorded for this NPC.",
+      "services": [],
+      "services_reason": "No distinct service is recorded for this NPC.",
+      "position": [
+        44.0,
+        -30.8,
+        2822.0
+      ],
+      "position_w": null,
+      "rotation": [
+        0.0,
+        0.564642,
+        0.0,
+        0.825336
+      ],
+      "placement": "unanchored",
+      "placement_source": "reconstructed_unanchored_default",
+      "placement_confidence": "low",
+      "placement_candidates": [],
+      "capture_match": null,
+      "position_reason": "(R) Stands on the path between Darkthorne and Captain Chugug, body of the Chugawug soldiers; no footage of this actor found.",
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Stands on the path between Darkthorne and Captain Chugug, body of the Chugawug soldiers; no footage of this actor found."
+        }
+      ],
+      "heading": 1.2,
+      "model_id": 65,
+      "model_file_name": "chugawug_m_greenwood_soldier.adr",
+      "greeting_reason": "The quest's own text carries the talk.",
+      "quest_gate": {
+        "quest": 3000049,
+        "objectives": [
+          4
+        ]
+      },
+      "field_sources": {
+        "npc_id": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Stands on the path between Darkthorne and Captain Chugug, body of the Chugawug soldiers; no footage of this actor found."
+          }
+        ],
+        "id_kind": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "reference_ids": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "name": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "name_reason": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "name_string_id": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "name_string_ids": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "name_string_id_reason": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "zone": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "zone_id": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "zone_reason": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "region_pages": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "presence": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "title_or_role": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "roles": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "enemy_kind": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "location_evidence": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "quests_given": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "quest_ids_given": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "quests_given_text": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "quests_accepted": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "quests_accepted_reason": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "vendor_stock": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "vendor_stock_reason": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "services": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "services_reason": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "position": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          },
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Stands on the path between Darkthorne and Captain Chugug, body of the Chugawug soldiers; no footage of this actor found."
+          }
+        ],
+        "position_w": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "rotation": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Stands on the path between Darkthorne and Captain Chugug, body of the Chugawug soldiers; no footage of this actor found."
+          }
+        ],
+        "placement": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Stands on the path between Darkthorne and Captain Chugug, body of the Chugawug soldiers; no footage of this actor found."
+          }
+        ],
+        "placement_source": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "placement_confidence": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "placement_candidates": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "capture_match": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "position_reason": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Stands on the path between Darkthorne and Captain Chugug, body of the Chugawug soldiers; no footage of this actor found."
+          }
+        ],
+        "heading": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Stands on the path between Darkthorne and Captain Chugug, body of the Chugawug soldiers; no footage of this actor found."
+          }
+        ],
+        "model_id": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Stands on the path between Darkthorne and Captain Chugug, body of the Chugawug soldiers; no footage of this actor found."
+          }
+        ],
+        "model_file_name": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Stands on the path between Darkthorne and Captain Chugug, body of the Chugawug soldiers; no footage of this actor found."
+          }
+        ],
+        "greeting_reason": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 94407 name, 94410 line, 94412 goal, 94430 reminder: the sergeant is at hand while Darkthorne waits."
+          }
+        ],
+        "quest_gate": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Stands on the path between Darkthorne and Captain Chugug, body of the Chugawug soldiers; no footage of this actor found."
+          }
+        ]
+      }
     }
   ]
 }
