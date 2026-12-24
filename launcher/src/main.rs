@@ -826,6 +826,7 @@ impl Launcher {
             std::thread::spawn(move || {
                 if let Ok(exe) = std::env::current_exe() {
                     release::remove_old_launcher(&exe);
+                    release::refresh_licenses(&exe);
                 }
                 let _ = tx.send(release::launcher_offer(
                     &ReleaseSource::launcher(),

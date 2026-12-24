@@ -954,9 +954,87 @@ pub fn remove_old_launcher(exe: &Path) {
     }
 }
 
+/// Written by `packaging/licenses.py`: the licence texts of what is in this program.
+const LICENSES: &[u8] = include_bytes!("../../packaging/licenses/THIRD-PARTY-LICENSES-launcher.txt");
+
+/// A self-update replaces only the program. Put this version's licence texts beside it, but only in the
+/// folder that our packages run the launcher from: never in a Mac app, which is signed, and never among
+/// a player's downloads, where a file of that name may be theirs.
+pub fn refresh_licenses(exe: &Path) {
+    let own = if cfg!(windows) {
+        std::env::var_os("LOCALAPPDATA").map(|folder| Path::new(&folder).join("Programs/Free Realms Revival")) // packaging/windows/launcher.wxs
+    } else {
+        platform::install_home().map(|folder| folder.join("launcher")) // packaging/common/start.sh
+    };
+    if let Some(own) = own {
+        refresh_licenses_in(exe, &own);
+    }
+}
+
+fn refresh_licenses_in(exe: &Path, own: &Path) {
+    let Some(folder) = exe.parent().and_then(|folder| folder.canonicalize().ok()) else { return };
+    let linked = !fs::symlink_metadata(own).is_ok_and(|found| found.is_dir());
+    if linked || own.canonicalize().ok().as_ref() != Some(&folder) {
+        return;
+    }
+    let file = folder.join("THIRD-PARTY-LICENSES.txt");
+    let there = match fs::symlink_metadata(&file) {
+        Ok(found) => found.is_file(), // no link
+        // An uninstaller that did not bring the file would leave it, and its folder, behind.
+        Err(error) => !cfg!(windows) && error.kind() == std::io::ErrorKind::NotFound,
+    };
+    if there && fs::read(&file).ok().as_deref() != Some(LICENSES) {
+        // A new file in its place, so that no link is followed. A folder that cannot be written keeps the old text.
+        let new = folder.join("THIRD-PARTY-LICENSES.txt.new");
+        let _ = fs::remove_file(&new);
+        let written = OpenOptions::new().write(true).create_new(true).open(&new).and_then(|mut file| file.write_all(LICENSES));
+        if written.and_then(|()| fs::rename(&new, file)).is_err() {
+            let _ = fs::remove_file(new);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn licence_texts_are_renewed_only_in_the_launchers_own_folder() {
+        let top = std::env::temp_dir().join(format!("osfr-licences-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&top);
+        let [own, downloads, app] = ["own", "Downloads", "Free Realms.app/Contents/MacOS"].map(|name| top.join(name));
+        let text = |folder: &Path| fs::read(folder.join("THIRD-PARTY-LICENSES.txt")).ok();
+        for folder in [&own, &downloads, &app] {
+            fs::create_dir_all(folder).unwrap();
+            refresh_licenses_in(&folder.join("osfr-launcher"), &own);
+            assert_eq!(text(folder).is_some(), folder == &own && !cfg!(windows));
+            fs::write(folder.join("THIRD-PARTY-LICENSES.txt"), "old").unwrap();
+            refresh_licenses_in(&folder.join("osfr-launcher"), &own);
+            assert_eq!(text(folder).as_deref(), Some(if folder == &own { LICENSES } else { b"old" }));
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::symlink;
+            let (theirs, file) = (top.join("theirs"), own.join("THIRD-PARTY-LICENSES.txt"));
+            fs::write(&theirs, "theirs").unwrap();
+            for linked in [&theirs, &top.join("missing")] {
+                fs::remove_file(&file).unwrap();
+                symlink(linked, &file).unwrap();
+                refresh_licenses_in(&own.join("osfr-launcher"), &own);
+                assert!(fs::symlink_metadata(&file).unwrap().is_symlink() && !top.join("missing").exists());
+            }
+            fs::remove_file(&file).unwrap();
+            fs::hard_link(&theirs, &file).unwrap();
+            refresh_licenses_in(&own.join("osfr-launcher"), &own);
+            assert_eq!((text(&own).as_deref(), fs::read(&theirs).unwrap()), (Some(LICENSES), b"theirs".to_vec()));
+            // The launcher's folder itself leads to the downloads.
+            let led = top.join("led");
+            symlink(&downloads, &led).unwrap();
+            refresh_licenses_in(&led.join("osfr-launcher"), &led);
+            assert_eq!(text(&downloads).as_deref(), Some(&b"old"[..]));
+        }
+        fs::remove_dir_all(top).unwrap();
+    }
 
     #[test]
     fn the_release_key_file_is_read_with_any_line_end() {
