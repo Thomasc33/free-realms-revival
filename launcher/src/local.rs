@@ -732,10 +732,25 @@ fn admin_address(startup: &[u8]) -> Option<SocketAddr> {
 /// PLAY, while a game has the world: that of another launcher window, as a rule.
 pub const PLAYED_ELSEWHERE: &str = "Free Realms is already running from another launcher window. Close that game first.";
 
+/// The player's own world, while something else has its ports. Whoever answers there is not a stranger's server that
+/// pretends to be it: it is on this computer.
+pub const PORTS_TAKEN: &str = "Another Free Realms server is already running on this computer. Close the other launcher or server first, then press PLAY again.";
+
+/// Before our login server starts: only it may answer on `broker`, or [`LocalRealm::start`] takes another for it.
+fn nobody_answers(broker: SocketAddr) -> io::Result<()> {
+    match TcpStream::connect_timeout(&broker, Duration::from_millis(200)) {
+        Ok(_) => Err(io::Error::new(io::ErrorKind::AddrInUse, PORTS_TAKEN)),
+        Err(_) => Ok(()),
+    }
+}
+
 /// The gateway's own reasons that a player can do something about, in the player's words.
 fn why_refused(log: &str) -> Option<&'static str> {
     if log.contains("a world is still being moved in here") {
         Some("A move of your world was cut off. Press PLAY again: the launcher finishes the move first, then starts the game.")
+    } else if ["(os error 48)", "(os error 98)", "(os error 10048)"].iter().any(|taken| log.contains(taken)) {
+        // "Address already in use" on macOS, Linux and Windows; its words are in the system's language.
+        Some(PORTS_TAKEN)
     } else {
         (log.contains("save lease") && log.contains("would block")).then_some(PLAYED_ELSEWHERE)
     }
@@ -771,7 +786,7 @@ fn without_faulty<T>(
     let first = match start(mods) {
         Ok(started) => return Ok((started, Vec::new())),
         // Not again for each mod: that would take minutes.
-        Err(error) if mods.is_empty() || error.kind() == io::ErrorKind::TimedOut => return Err(error),
+        Err(error) if mods.is_empty() || matches!(error.kind(), io::ErrorKind::TimedOut | io::ErrorKind::AddrInUse) => return Err(error),
         Err(error) => error,
     };
     let Ok(started) = start(&[]) else { return Err(first) };
@@ -886,6 +901,8 @@ impl LocalRealm {
         } else {
             realm.wait(|| udp_taken(plan.gateway), "gateway")?;
         }
+        // Not earlier: for a second window with the same world the gateway has the better answer.
+        nobody_answers(realm.broker)?;
         let login = login_args(settings, client, &plan);
         realm.spawn(&settings.program("osfr-login"), &login, "login", saves)?;
         realm.wait(
@@ -947,13 +964,13 @@ impl LocalRealm {
                     let log = self.log_dir.join(format!("{name}.log"));
                     let said = fs::read(&log).unwrap_or_default();
                     let what = format!("The local {name} stopped ({status}){}; see {}", last_words(&said), log.display());
-                    return Err(io::Error::other(match why_refused(&String::from_utf8_lossy(&said)) {
+                    return Err(match why_refused(&String::from_utf8_lossy(&said)) {
                         Some(why) => {
                             log::warn!("{what}");
-                            why.to_owned()
+                            io::Error::new(if why == PORTS_TAKEN { io::ErrorKind::AddrInUse } else { io::ErrorKind::Other }, why)
                         }
-                        None => what,
-                    }));
+                        None => io::Error::other(what),
+                    });
                 }
             }
             std::thread::sleep(Duration::from_millis(200));
@@ -1076,6 +1093,25 @@ mod tests {
             Err(io::Error::other(format!("disk, {} mods", mods.len())))
         });
         assert_eq!((failed.unwrap_err().to_string().as_str(), tries), ("disk, 4 mods", 2));
+    }
+
+    /// Another server on the port of the player's own world is on this computer, and no reason to warn of a stranger.
+    #[test]
+    fn a_taken_port_says_that_another_server_runs_here() {
+        let other = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let broker = other.local_addr().unwrap();
+        let refused = nobody_answers(broker).unwrap_err();
+        assert_eq!((refused.kind(), refused.to_string().as_str()), (io::ErrorKind::AddrInUse, PORTS_TAKEN));
+        drop(other);
+        nobody_answers(broker).unwrap();
+        // A server that found the port taken by itself, and no second try without the mods.
+        assert_eq!(why_refused("osfr-login: Address already in use (os error 48)\n"), Some(PORTS_TAKEN));
+        let mut tries = 0;
+        let failed = without_faulty::<()>(&["one".into()], |_| {
+            tries += 1;
+            Err(io::Error::new(io::ErrorKind::AddrInUse, PORTS_TAKEN))
+        });
+        assert_eq!((failed.unwrap_err().kind(), tries), (io::ErrorKind::AddrInUse, 1));
     }
 
     #[cfg(unix)]

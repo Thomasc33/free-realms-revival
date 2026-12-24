@@ -339,7 +339,7 @@ fn start_local(
     osfr_launcher::local::ensure_creator_overlay(client).map_err(|e| e.to_string())?;
     prepare_client(client, Some(&local.content), original_files, &looks)?;
     let (realm, faulty) = LocalRealm::start_with_mods(local, client, &realm_dir).map_err(|e| {
-        let hint = if local.mods.is_empty() {
+        let hint = if local.mods.is_empty() || e.kind() == std::io::ErrorKind::AddrInUse {
             ""
         } else {
             " Mods that change your world are on; if one of them is the cause, turn it off on the Mods page."
