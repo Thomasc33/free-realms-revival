@@ -3,7 +3,8 @@ use crate::{Error, Header, Id, Replace, Result, Snapshot, World, world::Imported
 
 /// A place that can hold worlds: another device, a folder, later a service.
 pub trait Transport {
-    /// The newest revisions there. More than one means they grew apart.
+    /// The newest revisions there. More than one means they grew apart. [`Error::UnreadableThere`]
+    /// if the world there cannot be read but may be replaced.
     fn heads(&mut self) -> Result<Vec<Header>>;
     fn fetch(&mut self, revision: &Id) -> Result<Snapshot>;
     /// Must refuse, or keep both, when what is there is not among the ancestors.
@@ -15,7 +16,7 @@ pub enum Plan {
     /// No world on either side.
     Nothing,
     UpToDate,
-    /// This device is ahead.
+    /// This device is ahead, or the world there cannot be read: then its player decides.
     Send(Header),
     /// The other side is ahead. `mine` is what it continues, if anything.
     Receive { mine: Option<Header>, theirs: Header },
@@ -43,10 +44,14 @@ pub enum Done {
 pub fn plan(world: &World, there: &mut dyn Transport) -> Result<Plan> {
     let (mine, broken) = match world.snapshot() {
         Ok(mine) => (mine.map(|mine| mine.header), None),
-        Err(error) if unreadable(&error) => (None, Some(error)),
+        Err(error) if error.unreadable() => (None, Some(error)),
         Err(error) => return Err(error),
     };
-    let theirs = there.heads()?;
+    let theirs = match (there.heads(), &mine) {
+        // Its player is asked, and hears why.
+        (Err(Error::UnreadableThere(_)), Some(mine)) => return Ok(Plan::Send(mine.clone())),
+        (theirs, _) => theirs?,
+    };
     if let Some(error) = broken {
         if theirs.is_empty() {
             return Err(error);
@@ -73,13 +78,6 @@ pub fn plan(world: &World, there: &mut dyn Transport) -> Result<Plan> {
         (Some(mine), true) => Plan::Send(mine),
         (mine, false) => Plan::Choose { mine, theirs: news },
     })
-}
-
-/// The world itself is the trouble. Not a running game, a hosted server or a failing disk: those pass,
-/// and the world is as good as before.
-fn unreadable(error: &Error) -> bool {
-    use Error::*;
-    matches!(error, Unfinished | Damaged(_) | NoLocalPlayer | UnknownFile(_) | NewerFormat(_))
 }
 
 /// Do what `seen` says. It is worked out again first: if anything moved since the player looked,

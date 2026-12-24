@@ -98,8 +98,11 @@ pub struct Incoming<'a> {
     pub device: &'a str,
     /// The player's characters in that world.
     pub characters: Vec<Sheet>,
-    /// Their characters in the world that is here now, if there is one.
+    /// Their characters in the world that is here now, if there is one. None of them if it cannot be read.
     pub present: Option<Vec<Sheet>>,
+    /// Why the world that is here now cannot be read. Show it before the player gives that world up:
+    /// one start of the game may repair it.
+    pub unreadable: Option<String>,
     /// Everyone who could do more or less in that world, the player included. Show it: whoever saw
     /// the code may have added themselves.
     pub access: Vec<Access>,
@@ -252,13 +255,19 @@ fn hang_up(stream: &TcpStream) {
 
 fn take(world: &World, wire: &Wire, body: &[u8], accept: &mut dyn FnMut(&Incoming) -> bool) -> Result<()> {
     let theirs = Snapshot::decode(body)?;
+    let mut broken = false;
     if let Some(change) = world.incoming(&theirs)? {
         let (characters, present, access) = (change.characters, change.present, change.access);
-        if !accept(&Incoming { device: &wire.device, characters, present, access, only_history: change.only_history }) {
+        broken = change.unreadable.is_some();
+        let (unreadable, only_history) = (change.unreadable, change.only_history);
+        if !accept(&Incoming { device: &wire.device, characters, present, unreadable, access, only_history }) {
             return Err(Error::Declined);
         }
     }
     wire.left(Instant::now() + MESSAGE)?;
+    if broken {
+        return world.import_over_unreadable(&theirs).map(drop);
+    }
     // Never `Chosen`: a choice made on the phone arrives as a revision that names this PC's among
     // its ancestors, or not at all.
     world.import(&theirs, Replace::IfNewer).map(drop)
@@ -267,7 +276,11 @@ fn take(world: &World, wire: &Wire, body: &[u8], accept: &mut dyn FnMut(&Incomin
 fn answer(world: &World, what: u8, body: &[u8]) -> Result<Vec<u8>> {
     match what {
         HEADS => {
-            let heads: Vec<Header> = world.snapshot()?.map(|mine| mine.header).into_iter().collect();
+            let heads: Vec<Header> = match world.snapshot() {
+                // Words instead of a list.
+                Err(error) if error.unreadable() => return serde_json::to_vec(&error.to_string()).map_err(|_| Error::Damaged("the header")),
+                mine => mine?.map(|mine| mine.header).into_iter().collect(),
+            };
             serde_json::to_vec(&heads).map_err(|_| Error::Damaged("the header"))
         }
         FETCH => {
@@ -360,7 +373,11 @@ impl Joined {
 
 impl Transport for Joined {
     fn heads(&mut self) -> Result<Vec<Header>> {
-        let heads: Vec<Header> = serde_json::from_slice(&self.ask(HEADS, &[])?).map_err(|_| Error::Damaged("the header"))?;
+        let answer = self.ask(HEADS, &[])?;
+        if let Ok(why) = serde_json::from_slice::<String>(&answer) {
+            return Err(Error::UnreadableThere(shown(&why, 200)));
+        }
+        let heads: Vec<Header> = serde_json::from_slice(&answer).map_err(|_| Error::Damaged("the header"))?;
         heads.iter().try_for_each(Header::check)?;
         Ok(heads)
     }

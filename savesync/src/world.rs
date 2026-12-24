@@ -25,7 +25,7 @@ use crate::{
 use save_moves::{ACCOUNTS_LOCK, ACCOUNTS_WAIT, LOCK, PREVIOUS, READY, REPLACED, beside, open_lock};
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs::{self, File, TryLockError},
     io::{self, Read, Write},
     path::{Path, PathBuf},
@@ -36,6 +36,8 @@ use std::{
 const INSIDE: [&str; 2] = ["characters/.osfr-gateway.lock", "character.json.gateway.lock"];
 /// See [`World::can_keep`].
 const PROBE: &str = ".try";
+/// See [`World::open_up`]. The ending makes it a leftover for everybody.
+const TRIAL: &str = "savesync-try.tmp";
 const MAX_LINEAGE: u64 = 2 * MAX_HEADER as u64;
 /// (R) A played world is well under 1 MB, so this holds hundreds.
 const MAX_BACKUPS: u64 = 256 << 20;
@@ -119,6 +121,7 @@ impl Drop for Held {
 /// See [`World::incoming`].
 pub(crate) struct Change {
     pub present: Option<Vec<Sheet>>,
+    pub unreadable: Option<String>,
     pub characters: Vec<Sheet>,
     pub access: Vec<Access>,
     pub only_history: bool,
@@ -134,7 +137,9 @@ impl World {
         }
         fs::create_dir_all(root)?;
         let world = Self { root: root.into(), device, check, content: root.join("content") };
-        world.guard()?;
+        let _guard = world.guard()?;
+        // A first import that was killed could not.
+        world.tidy();
         Ok(world)
     }
 
@@ -196,20 +201,23 @@ impl World {
         Ok([self.inside(&self.state())?, world, turn])
     }
 
-    /// An operation that puts a world here. If it fails, the folder that [`Self::guard_for`] made for
-    /// the locks goes again: the apps would take it for a world.
+    /// An operation that puts a world here.
     fn bring_in(&self, work: impl FnOnce() -> Result<Imported>) -> Result<Imported> {
         let _guard = self.guard_for(true)?;
-        work().inspect_err(|_| {
-            let state = self.state();
-            let waits = [READY, REPLACED].iter().any(|name| beside(&state, name).exists());
-            let empty = walk(&state).is_ok_and(|files| files.iter().all(|(path, _)| INSIDE.contains(&path.as_str())));
-            if !waits && empty {
-                // While they are held, and never more than these.
-                INSIDE.iter().for_each(|name| drop(fs::remove_file(state.join(name))));
-                let _ = fs::remove_dir(state.join("characters")).and_then(|()| fs::remove_dir(&state));
-            }
-        })
+        work().inspect_err(|_| self.tidy())
+    }
+
+    /// The folder that [`Self::guard_for`] made for the locks goes again if no world came: the apps would
+    /// take it for one. Only while they are held, and never more than these.
+    fn tidy(&self) {
+        let state = self.state();
+        let waits = [READY, REPLACED].iter().any(|name| beside(&state, name).exists());
+        let empty = walk(&state).is_ok_and(|files| files.iter().all(|(path, _)| INSIDE.contains(&path.as_str())));
+        if !waits && empty {
+            INSIDE.iter().for_each(|name| drop(fs::remove_file(state.join(name))));
+            // Each only if nothing is in it.
+            [state.join("characters"), state].iter().for_each(|folder| drop(fs::remove_dir(folder)));
+        }
     }
 
     fn recover(&self) -> Result<()> {
@@ -231,7 +239,34 @@ impl World {
         if previous.exists() && ![&state, &ready, &replaced].iter().any(|folder| folder.exists()) {
             rename(&previous, &state)?;
         }
-        self.finish().map(drop)
+        let Err(error) = self.finish() else { return Ok(()) };
+        // The old world cannot be put away. The new one may only go if it is just as it came: the
+        // other device or the backups have it too.
+        if ready.exists() || !replaced.exists() || !whole(&state)? {
+            return Err(error);
+        }
+        self.undo()
+    }
+
+    /// An import that cannot be finished: the old world comes back, with what had moved on from it.
+    /// Cut off, this too is finished by [`Self::recover`].
+    fn undo(&self) -> Result<()> {
+        let [incoming, ready, replaced] = ["incoming", READY, REPLACED].map(|name| self.root.join(format!("state.{name}")));
+        let state = self.state();
+        if replaced.exists() && state.exists() {
+            // An import brings no such files but the lists, and those are copies.
+            for (path, what) in walk(&state)? {
+                if what == Kind::Local && !LISTS.contains(&path.as_str()) && !replaced.join(&path).exists() {
+                    move_now(&state.join(&path), &replaced.join(&path))?;
+                }
+            }
+            rename(&state, &incoming)?;
+        }
+        if replaced.exists() {
+            rename(&replaced, &state)?;
+        }
+        remove(&ready)?;
+        Ok(remove(&incoming)?)
     }
 
     /// The last steps of an import, from wherever they stopped: the new world in, the replaced one
@@ -414,12 +449,25 @@ impl World {
         self.install(theirs, tip, first)
     }
 
+    /// The player of this device gave up a world that cannot be read. If it can be by now, they did not
+    /// see what they would lose.
+    pub(crate) fn import_over_unreadable(&self, theirs: &Snapshot) -> Result<Imported> {
+        self.bring_in(|| match self.revise(0) {
+            Err(error) if error.unreadable() => self.import_held(theirs, Replace::Chosen),
+            Err(error) => Err(error),
+            Ok(_) => Err(Error::Changed),
+        })
+    }
+
     /// What `theirs` would change, for the player to see before a world that another device sends
     /// takes this one's place. `None`: it is the world that is here.
     pub(crate) fn incoming(&self, theirs: &Snapshot) -> Result<Option<Change>> {
         let _guard = self.guard()?;
         self.accepts(&theirs.header)?;
-        let mine = self.revise(0)?;
+        let (mine, unreadable) = match self.revise(0) {
+            Err(error) if error.unreadable() => (None, Some(error.to_string())),
+            mine => (mine?, None),
+        };
         if let Some(mine) = &mine {
             if mine.header.revision == theirs.header.revision {
                 return Ok(None);
@@ -430,7 +478,8 @@ impl World {
         }
         let before = mine.as_ref().map(Snapshot::accounts).transpose()?;
         Ok(Some(Change {
-            present: mine.as_ref().map(|mine| self.characters(&mine.header)),
+            present: mine.as_ref().map(|mine| self.characters(&mine.header)).or(unreadable.as_ref().map(|_| Vec::new())),
+            unreadable,
             characters: self.characters(&theirs.header),
             access: theirs.accounts()?.access_since(before.as_ref()),
             only_history: mine.is_some_and(|mine| mine.header.files == theirs.header.files),
@@ -642,6 +691,7 @@ impl World {
                 // An older server may have started since the first look.
                 self.inside(&state)?;
             }
+            self.open_up(&state)?;
             if walk(&state)?.iter().any(|(path, what)| !needless(path, *what)) {
                 self.can_keep()?;
                 self.room()?;
@@ -655,21 +705,50 @@ impl World {
         rename(&staging, &ready)?;
         // No flush between the two moves, so that the time without a world is short.
         if had && let Err(error) = move_now(&state, &replaced) {
-            self.finish()?;
+            remove(&ready)?;
             return Err(error.into());
         }
-        // If this fails, the next operation goes on from here.
-        if let Err(error) = rename(&ready, &state) {
-            // Only an older server gets in between: it made a world, and holds it.
-            return Err(if state.exists() { Error::Running } else { error.into() });
+        let done = rename(&ready, &state).map_err(Error::from).and_then(|()| self.finish());
+        if done.is_err() && ready.exists() && state.exists() {
+            // Only an older server gets in between: it made a world, and holds it. The next operation
+            // goes on from here.
+            return Err(Error::Running);
         }
-        self.finish()
+        done.or_else(|error| self.undo().and(Err(error)))
+    }
+
+    /// Everything that [`Self::put_away`] takes files out of must be writable, and so must the world's
+    /// own folder: macOS moves no other to a new place. The player's own folders are made so.
+    fn open_up(&self, world: &Path) -> Result<()> {
+        let files = walk(world)?;
+        let moves = |(path, what): &&(String, Kind)| *what == Kind::Local || needless(path, *what);
+        // With nothing else in it, the whole folder is deleted.
+        let all = files.iter().all(|file| moves(&file));
+        let from = files.iter().filter(|(_, what)| all || *what == Kind::Local);
+        let mut folders: BTreeSet<&Path> = from.flat_map(|(path, _)| Path::new(path).ancestors().skip(1)).collect();
+        folders.insert(Path::new(""));
+        for folder in folders.into_iter().map(|folder| world.join(folder)).filter(|folder| folder.exists()) {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let mut may = fs::metadata(&folder)?.permissions();
+                if may.mode() & 0o700 != 0o700 {
+                    may.set_mode(may.mode() | 0o700);
+                    fs::set_permissions(&folder, may).map_err(|error| named(&folder, error))?;
+                }
+            }
+            // It may be another user's: only trying tells.
+            let trial = folder.join(TRIAL);
+            remove(&trial).and_then(|()| File::create_new(&trial)).and_then(|_| remove(&trial)).map_err(|error| named(&folder, error))?;
+        }
+        Ok(())
     }
 
     /// The replaced world goes to the backups. Staff logs, savestates and the like stay with the
     /// device: they move on to the present world, so that no backup holds another copy. If nothing
     /// is left then, there was no world.
     fn put_away(&self, replaced: &Path) -> Result<Option<PathBuf>> {
+        self.open_up(replaced)?;
         for (path, what) in walk(replaced)? {
             let to = self.state().join(&path);
             if what == Kind::Local && !to.exists() {
@@ -680,7 +759,10 @@ impl World {
             }
         }
         if walk(replaced)?.iter().all(|(path, what)| needless(path, *what)) {
-            remove(replaced)?;
+            // In one step, so that a failure leaves all of it or nothing.
+            let gone = self.root.join("state.incoming");
+            rename(replaced, &gone)?;
+            remove(&gone)?;
             return Ok(None);
         }
         self.to_backups(replaced).map(Some)

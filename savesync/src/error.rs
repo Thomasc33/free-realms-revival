@@ -42,6 +42,9 @@ pub enum Error {
     Stopped,
     /// The other device's own words.
     Remote(String),
+    /// There is a world on the other device, but it cannot be read there, and this is why. Its player
+    /// may still take one in its place.
+    UnreadableThere(String),
     NoRandomness,
     Io(io::Error),
 }
@@ -70,6 +73,7 @@ impl fmt::Display for Error {
             Self::TimedOut => f.write_str("The other device stopped answering."),
             Self::Stopped => f.write_str("Stopped."),
             Self::Remote(why) => write!(f, "The other device says: {why}"),
+            Self::UnreadableThere(why) => write!(f, "The world on the other device cannot be read. It says: {why}"),
             Self::NoRandomness => f.write_str("This device gave no secure random numbers."),
             Self::Io(error) => write!(f, "A file or connection failed: {error}"),
         }
@@ -77,6 +81,15 @@ impl fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
+
+impl Error {
+    /// The world itself is the trouble, so its player may give it up for another. Not a running game, a
+    /// hosted server or a failing disk: those pass, and the world is as good as before. Nor a world of
+    /// a newer app: it could not come back from the backups before the update that also repairs this.
+    pub(crate) fn unreadable(&self) -> bool {
+        matches!(self, Self::Unfinished | Self::Damaged(_) | Self::NoLocalPlayer | Self::UnknownFile(_))
+    }
+}
 
 impl From<io::Error> for Error {
     fn from(error: io::Error) -> Self {

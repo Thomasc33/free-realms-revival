@@ -9,8 +9,9 @@ use osfr_tools::{
     login_auth::login_handle_hash,
 };
 use savesync::{
-    Access, Check, Error, Replace, Snapshot, Transport, World,
+    Access, Check, Error, Plan, Replace, Snapshot, Transport, World, carry_out,
     nearby::{Event, Incoming, Offer, join},
+    plan,
 };
 use std::{
     fs::{self, File},
@@ -427,6 +428,137 @@ fn a_world_that_cannot_be_kept_is_not_replaced() {
     phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
     assert_eq!(coins(&root), coins(&scratch.join("pc")));
     assert_eq!(phone.backups().unwrap().len(), 1);
+}
+
+/// macOS moves no folder to another place that may not be written to, and no system moves a file out of one.
+#[cfg(unix)]
+#[test]
+fn a_world_in_read_only_folders_is_replaced_and_kept() {
+    use std::os::unix::fs::PermissionsExt;
+    for folder in ["state", "state/admin-audit"] {
+        let scratch = Scratch::new();
+        let (pc, phone) = pc_and_phone(&scratch);
+        let root = scratch.join("phone");
+        phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+        fs::create_dir_all(root.join("state/admin-audit")).unwrap();
+        fs::write(root.join("state/admin-audit/1.json"), "{}").unwrap();
+        snapshot(&phone);
+        play(&scratch.join("pc"), 1);
+        fs::set_permissions(root.join(folder), fs::Permissions::from_mode(0o555)).unwrap();
+        let done = phone.import(&snapshot(&pc), Replace::Chosen);
+        // For the clean-up, if this fails.
+        for left in ["state", "state.replaced", "state.replaced/admin-audit"] {
+            let _ = fs::set_permissions(root.join(left), fs::Permissions::from_mode(0o755));
+        }
+        assert!(done.unwrap_or_else(|error| panic!("{folder}: {error}")).backup.unwrap().exists());
+        assert_eq!(coins(&root), coins(&scratch.join("pc")));
+        assert!(root.join("state/admin-audit/1.json").exists() && start_server(&root).is_ok());
+    }
+}
+
+/// Something that no look beforehand finds: here a file that may not be moved at all.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_world_that_cannot_be_put_away_after_all_comes_back() {
+    let scratch = Scratch::new();
+    let (pc, phone) = pc_and_phone(&scratch);
+    let root = scratch.join("phone");
+    phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+    let own = ["admin-audit/1.json", "characters/savestates/a.json"];
+    for name in own {
+        fs::create_dir_all(root.join("state").join(name).parent().unwrap()).unwrap();
+        fs::write(root.join("state").join(name), "{}").unwrap();
+    }
+    let before = coins(&root);
+    play(&scratch.join("pc"), 1);
+    let next = snapshot(&pc);
+    let flag = |flag: &str, file: PathBuf| assert!(Command::new("chflags").arg(flag).arg(file).status().unwrap().success());
+    for stuck in own {
+        flag("uchg", root.join("state").join(stuck));
+        let failed = phone.import(&next, Replace::IfNewer);
+        let back = root.join("state").join(stuck);
+        let at = if back.exists() { back } else { root.join("state.replaced").join(stuck) };
+        // As an earlier version left it: the new world in place, the old one beside it.
+        let half = || {
+            fs::rename(root.join("state"), root.join("state.replaced")).unwrap();
+            let there = scratch.join("other");
+            World::open(&there, device("Other", 3), None).unwrap().import(&next, Replace::IfNewer).unwrap();
+            fs::rename(there.join("state"), root.join("state")).unwrap();
+        };
+        let whole = failed.is_err() && coins(&root) == before && start_server(&root).is_ok();
+        let opened = whole.then(|| {
+            half();
+            World::open(&root, device("Phone", 2), None).is_ok() && coins(&root) == before && start_server(&root).is_ok()
+        });
+        let left = if opened == Some(true) || !whole { at } else { root.join("state.replaced").join(stuck) };
+        flag("nouchg", left);
+        assert_eq!((whole, opened), (true, Some(true)), "{stuck}");
+        assert!(own.iter().all(|name| root.join("state").join(name).exists()));
+        assert!(["incoming", "ready", "replaced"].iter().all(|name| !root.join(format!("state.{name}")).exists()));
+    }
+    phone.import(&next, Replace::IfNewer).unwrap();
+    assert_eq!(coins(&root), before + 1);
+}
+
+/// Killed, it could not tidy up itself.
+#[test]
+fn a_killed_first_import_leaves_no_empty_world() {
+    let scratch = Scratch::new();
+    let root = scratch.join("phone");
+    fs::create_dir_all(root.join("state/characters")).unwrap();
+    for name in ["characters/.osfr-gateway.lock", "character.json.gateway.lock"] {
+        fs::write(root.join("state").join(name), "").unwrap();
+    }
+    quick(&root);
+    assert!(!root.join("state").exists());
+}
+
+/// Its player decides, and hears that it is not a missing world that would be replaced.
+#[test]
+fn a_pc_whose_world_cannot_be_read_can_take_the_phones() {
+    let scratch = Scratch::new();
+    let (pc, phone) = pc_and_phone(&scratch);
+    phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+    play(&scratch.join("phone"), 5);
+    fs::write(scratch.join("pc/state/identity.accounts.json"), "{").unwrap();
+    for yes in [false, true] {
+        let offer = offer();
+        let code = offer.code().to_owned();
+        thread::scope(|threads| {
+            threads.spawn(|| {
+                let mut there = join(&code, "Phone").unwrap();
+                let seen = plan(&phone, &mut there).unwrap();
+                assert!(matches!(seen, Plan::Send(_)), "{seen:?}");
+                assert_eq!(carry_out(&phone, &mut there, &seen, None).is_ok(), yes);
+            });
+            let mut asked = 0;
+            let accept = &mut |incoming: &Incoming| {
+                asked += 1;
+                assert!(incoming.unreadable.is_some() && incoming.present.as_ref().is_some_and(Vec::is_empty));
+                yes
+            };
+            assert_eq!(offer.serve(&pc, &AtomicBool::new(false), &mut |_| (), accept).is_ok(), yes);
+            assert_eq!(asked, 1);
+        });
+        assert_eq!(pc.backups().unwrap().len(), usize::from(yes));
+    }
+    assert_eq!(coins(&scratch.join("pc")), coins(&scratch.join("phone")));
+}
+
+/// Once replaced, it could not come back before the same update.
+#[test]
+fn a_world_of_a_newer_app_asks_for_the_update_first() {
+    let scratch = Scratch::new();
+    let (pc, phone) = pc_and_phone(&scratch);
+    phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+    fs::write(scratch.join("phone/state/savesync.json"), r#"{"format":99}"#).unwrap();
+    let offer = offer();
+    let code = offer.code().to_owned();
+    thread::scope(|threads| {
+        threads.spawn(|| offer.serve(&pc, &AtomicBool::new(false), &mut |_| (), &mut |_| false));
+        let seen = plan(&phone, &mut join(&code, "Phone").unwrap());
+        assert!(matches!(seen, Err(Error::NewerFormat(99))), "{seen:?}");
+    });
 }
 
 /// The apps take a `state/` for a world, and so would offer nothing else any more.
