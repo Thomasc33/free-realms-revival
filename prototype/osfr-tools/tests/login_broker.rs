@@ -929,3 +929,87 @@ fn enrollment_keeps_to_the_handle_list_the_account_cap_and_the_claim_budget() {
     }
     let _ = fs::remove_file(&list);
 }
+
+/// The issuer's statement (`identity/assertion.js`) for one login, by a key made for this test.
+fn shared_id(player: u8, server: &[u8; 32], key: &SigningKey, nonce: &[u8]) -> Vec<u8> {
+    use sha2::{Digest, Sha256};
+    let issuer = SigningKey::from_bytes(&[77; 32]);
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    let mut out = vec![1];
+    out.extend(&Sha256::digest(issuer.verifying_key().as_bytes())[..8]);
+    out.extend([player; 16]);
+    out.extend(now.to_le_bytes());
+    out.extend((now + 120).to_le_bytes());
+    let message = [b"osfr-linked-id-v1", &out[..], server, key.verifying_key().as_bytes(), nonce].concat();
+    out.extend(issuer.sign(&message).to_bytes());
+    out
+}
+
+fn issuer_key_file(name: &str) -> PathBuf {
+    let key = SigningKey::from_bytes(&[77; 32]).verifying_key();
+    let hex: String = key.as_bytes().iter().map(|b| format!("{b:02x}")).collect();
+    let path = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("issuer-{}-{name}.txt", std::process::id()));
+    fs::write(&path, hex).unwrap();
+    path
+}
+
+/// A login of type 5: the ordinary proof with a statement behind it. `made_for` is the server the statement names.
+fn proof_with_id(address: SocketAddr, handle: &str, seed: u8, player: u8, made_for: &[u8; 32]) -> [u8; 69] {
+    let key = SigningKey::from_bytes(&[seed; 32]);
+    let c = challenge(address, handle);
+    assert_eq!(c[0], 1);
+    let nonce: [u8; 32] = c[33..65].try_into().unwrap();
+    let mut body = b"AUTH2\x05".to_vec();
+    body.extend(nonce);
+    body.extend(key.verifying_key().to_bytes());
+    body.extend(key.sign(&signing_message(&SERVER, &nonce, handle).unwrap()).to_bytes());
+    body.extend(shared_id(player, made_for, &key, &nonce));
+    exchange(address, &body)
+}
+
+fn proof_without_id(address: SocketAddr, handle: &str, seed: u8) -> [u8; 69] {
+    let c = challenge(address, handle);
+    proof(address, handle, &c, &SigningKey::from_bytes(&[seed; 32]), &SERVER)
+}
+
+const ASKS: &[u8] = b"AUTH2\x06\0\0\0\0";
+
+#[test]
+fn a_realm_that_requires_a_shared_id_takes_one_account_for_each_player() {
+    let keys = issuer_key_file("require");
+    let server = Server::open(&["--open-enrollment", "--shared-id", "require", "--shared-id-keys", keys.to_str().unwrap()]);
+    let at = server.auth;
+    assert_eq!(exchange(at, ASKS)[..2], [1, 2]);
+    assert_eq!(proof_without_id(at, "new_one", 20), [0; 69]);
+    assert_eq!(proof_with_id(at, "new_one", 20, 1, &[43; 32]), [0; 69], "made for another server");
+    let store = || AccountStore::load(&server.directory.join("accounts.json")).unwrap().account_ids().count();
+    assert_eq!(store(), 3, "a refused player leaves no account behind");
+    assert_eq!(proof_with_id(at, "new_one", 20, 1, &SERVER)[0], 1);
+    assert_eq!(store(), 4);
+    assert_eq!(proof_with_id(at, "second", 21, 1, &SERVER), [0; 69], "the same player again");
+    assert_eq!(store(), 4);
+    assert_eq!(proof_without_id(at, "new_one", 20)[0], 1, "known, while the issuer may be down");
+    let links = fs::read_to_string(server.directory.join("accounts.shared-ids.json")).unwrap();
+    assert!(links.contains(&"01".repeat(16)));
+    fs::remove_file(keys).unwrap();
+}
+
+#[test]
+fn a_shared_id_is_never_needed_unless_the_host_says_so() {
+    let server = Server::start(true);
+    assert_eq!(exchange(server.auth, ASKS), [0; 69], "off by default");
+    assert_eq!(proof_without_id(server.auth, HANDLE, 7)[0], 1);
+    assert_eq!(proof_with_id(server.auth, HANDLE, 7, 1, &SERVER)[0], 1, "and not looked at");
+    assert!(!server.directory.join("accounts.shared-ids.json").exists());
+
+    let keys = issuer_key_file("accept");
+    let server = Server::open(&["--shared-id", "accept", "--shared-id-keys", keys.to_str().unwrap()]);
+    assert_eq!(exchange(server.auth, ASKS)[..2], [1, 1]);
+    assert_eq!(proof_without_id(server.auth, HANDLE, 7)[0], 1);
+    assert_eq!(proof_with_id(server.auth, HANDLE, 7, 1, &[43; 32])[0], 1, "a bad statement is only no shared ID");
+    assert_eq!(proof_with_id(server.auth, HANDLE, 10, 1, &SERVER), [0; 69], "a shared ID is no key");
+    assert!(!server.directory.join("accounts.shared-ids.json").exists());
+    assert_eq!(proof_with_id(server.auth, HANDLE, 7, 1, &SERVER)[0], 1);
+    assert!(server.directory.join("accounts.shared-ids.json").exists());
+    fs::remove_file(keys).unwrap();
+}
