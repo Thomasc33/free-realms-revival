@@ -596,9 +596,12 @@ fn assert_pending_screen_recovery(
         npc_id,
         "the recovered end screen carries the actual turn-in actor"
     );
+    // Logging in also starts the title and achievement ledger; the rest stays as saved.
+    let mut expected = game.state();
+    expected.progression_extras = reconnected.state().progression_extras;
     assert_eq!(
         saved(&reconnected),
-        before,
+        serde_json::to_vec(&expected).unwrap(),
         "reconnect changed the saved state for pending quest {quest_id}"
     );
     *game = reconnected;
