@@ -13,6 +13,9 @@ mod rehearsal_tests;
 pub(super) const UNAVAILABLE_BATTLE_PRIZE: &str =
     "This battle is unavailable because one of its rewards cannot be granted.";
 
+/// The client's own advice to a player without a fighting job (Global.Text 76893).
+const NO_COMBAT_JOB: &str = "Get a combat job!  See Carlos Brazenfist in Cobblestone Village.";
+
 /// Result of a production field-battle start attempt.
 pub(super) enum BattleStart {
     Started,
@@ -301,12 +304,12 @@ impl Gameplay {
             profile = job;
         }
         if !combat_job(self, profile) {
-            self.refuse_battle(
-                battle,
-                profile,
-                "Switch to a combat job before starting a battle.",
-                out,
-            );
+            let line = if self.entry_combat_job().is_some() {
+                "Switch to a combat job before starting a battle."
+            } else {
+                NO_COMBAT_JOB
+            };
+            self.refuse_battle(battle, profile, line, out);
             return Ok(true);
         }
         let Some(encounter) = self.encounter.as_mut() else {
@@ -335,7 +338,7 @@ impl Gameplay {
     /// T440: the Go gates a group invite shares, minus the start screen and the prize preview: no
     /// busy activity, a combat job, the level floor. A knocked-out player passes; `begin` refuses it.
     fn group_battle_open(&self, battle: u32) -> bool {
-        let profile = self.group_entry_job(battle);
+        let profile = self.group_entry_job();
         !self.activity_busy()
             && self.battle_closed(battle).is_none()
             && self
@@ -349,16 +352,14 @@ impl Gameplay {
             })
     }
 
-    /// PB2: the job a group member enters `battle` in. An entrance switches a member who is not
-    /// in a combat job into their best one, exactly as its Go does; a battle marker keeps the job.
-    fn group_entry_job(&self, battle: u32) -> i32 {
+    /// PB2: the job a group member enters a battle in: a member who is not in a combat job goes
+    /// in their best one, exactly as their own Go would switch them.
+    fn group_entry_job(&self) -> i32 {
         let profile = self.profiles.as_ref().map_or(0, Profiles::active);
-        let combat = (self.abilities.as_ref()).is_some_and(|a| a.supports_basic(profile));
-        let entrance = (self.encounter.as_ref()).is_some_and(|e| e.is_entrance_battle(battle));
-        match (combat, entrance) {
-            (false, true) => self.entry_combat_job().unwrap_or(profile),
-            _ => profile,
+        if (self.abilities.as_ref()).is_some_and(|a| a.supports_basic(profile)) {
+            return profile;
         }
+        self.entry_combat_job().unwrap_or(profile)
     }
 
     /// T440: whether this player could press Go on `battle` now (the open gates and the prizes).
@@ -377,7 +378,7 @@ impl Gameplay {
             return Err(invalid("cannot join this battle now"));
         }
         let mut out = Outcome::default();
-        let job = self.group_entry_job(battle);
+        let job = self.group_entry_job();
         if self.profiles.as_ref().map(Profiles::active) != Some(job)
             && !self.switch_job_for_entry(job, character, &mut out)?
         {

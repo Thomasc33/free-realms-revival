@@ -720,29 +720,12 @@ fn refusals_change_nothing() {
     assert!(send(&mut gateway, &cancel, now + 500).began_zoning);
     assert_eq!(gateway.state().position, MARKER);
 
-    // Non-combat job: the same Go is a chat refusal that reopens the screen.
+    // Non-combat job: Go switches to the fighting job and starts (client text 634).
     let mut civilian = fixture.gateway(MARKER, 4003);
     let screen = open_battle(&mut civilian, MARKER_GUID, row, 400);
-    let before = (civilian.snapshot(), saved_bytes(&civilian));
-    let refused = send(&mut civilian, &go(&screen), 500);
-    assert!(!refused.began_zoning && !refused.state_changed);
-    assert!(
-        chat_text(&refused).contains("Switch to a combat job before starting a battle."),
-        "{}",
-        chat_text(&refused)
-    );
-    assert_eq!(
-        details(&refused).expect("the start screen reopens"),
-        screen.as_slice()
-    );
-    assert_eq!(
-        (civilian.snapshot(), saved_bytes(&civilian)),
-        before,
-        "a job refusal changes no state"
-    );
-    assert!(send(&mut civilian, &switch_job(BRAWLER), 600).state_changed);
-    let started = send(&mut civilian, &go(&screen), 700);
-    assert!(started.began_zoning, "the control job starts the battle");
+    let started = send(&mut civilian, &go(&screen), 500);
+    assert!(started.began_zoning, "{}", chat_text(&started));
+    assert_eq!(active_profile(&civilian), BRAWLER);
 
     // Knocked out: Go is a refusal, not a session-ending error.
     let mut knocked = fixture.gateway(MARKER, 4004);

@@ -467,10 +467,9 @@ fn the_marker_is_terrain_safe_and_clear_of_the_bixie_camp() {
     assert!((marker[1] - 2.4).abs() < 0.01);
 }
 
-/// 4. A non-combat active job is refused by the existing 41/108 gate, the
-/// start screen reopens unchanged, and the same Go starts after a job switch.
+/// 4. Go in a non-combat job switches to the fighting job and starts (client text 634).
 #[test]
-fn a_non_combat_job_is_refused() {
+fn a_non_combat_job_is_switched() {
     let fixture = Fixture::new();
     let file = battles();
     let row = battle(&file, BIXIE_HIVE);
@@ -482,29 +481,9 @@ fn a_non_combat_job_is_refused() {
     );
 
     let screen = open_battle(&mut gateway, MARKER_GUID, row, 400);
-    let before = (gateway.snapshot(), saved_bytes(&gateway));
-    let refused = send(&mut gateway, &go(&screen), 500);
-    assert!(!refused.began_zoning && !refused.state_changed);
-    assert!(
-        chat_text(&refused).contains("Switch to a combat job before starting a battle."),
-        "{}",
-        chat_text(&refused)
-    );
-    assert_eq!(
-        details(&refused).expect("the start screen reopens"),
-        screen.as_slice(),
-        "the same screen returns byte-for-byte"
-    );
-    assert_eq!(
-        (gateway.snapshot(), saved_bytes(&gateway)),
-        before,
-        "a job refusal changes no state"
-    );
-
-    // The control: after switching to the level-1 Brawler the same screen starts.
-    assert!(send(&mut gateway, &switch_job(BRAWLER), 600).state_changed);
-    let started = send(&mut gateway, &go(&screen), 700);
-    assert!(started.began_zoning, "the control job starts the battle");
+    let started = send(&mut gateway, &go(&screen), 500);
+    assert!(started.began_zoning, "{}", chat_text(&started));
+    assert_eq!(active_profile(&gateway), BRAWLER);
     assert_eq!(gateway.state().zone_id, ARENA_ZONE);
 }
 

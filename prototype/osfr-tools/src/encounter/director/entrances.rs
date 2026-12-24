@@ -754,10 +754,12 @@ impl EncounterEngine {
                 .is_some_and(|door| self.pending_battle.map(|(id, _)| id) == Some(door.encounter))
     }
 
-    /// The 41/120 for an automatic job switch on a placed entrance or roaming skirmish.
+    /// The 41/120 for an automatic job switch, on every way into a battle. The client says the
+    /// job "has been switched because you are entering a combat area" (Global.Text 634, 4595)
+    /// and refuses a battle by level only (4189-4191); it has no line that refuses a job.
     pub fn entrance_job_notice(&self, player: u64) -> Option<Vec<u8>> {
         let (id, instance) = self.pending_battle?;
-        let table = self.fight_state.doors.table.as_ref().filter(|_| self.is_entrance_battle(id))?;
+        let table = self.fight_state.doors.table.as_ref()?;
         Some(participant_message(
             id,
             instance,

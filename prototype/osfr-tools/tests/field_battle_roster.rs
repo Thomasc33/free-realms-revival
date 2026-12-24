@@ -897,21 +897,6 @@ fn full_route_pays_once(id: u32, reconnect_mid_activity: bool) {
     let mut gateway = fixture.gateway(marker);
 
     let details = open_battle(&mut gateway, spawner_guid, row, 500);
-    let before_refusal = gateway.snapshot();
-    let refused = send(&mut gateway, &go(&details), 600);
-    assert!(!refused.began_zoning);
-    assert!(!refused.state_changed);
-    assert!(
-        chat_text(&refused).contains("Switch to a combat job before starting a battle."),
-        "{}",
-        chat_text(&refused)
-    );
-    assert_eq!(
-        gateway.snapshot(),
-        before_refusal,
-        "a refused Go preserves the open start screen and all saved state"
-    );
-
     let switched = send(&mut gateway, &switch_job(BRAWLER), 700);
     assert!(switched.state_changed);
     let lowered = send(&mut gateway, &chat::local_request("realm level 3"), 800);

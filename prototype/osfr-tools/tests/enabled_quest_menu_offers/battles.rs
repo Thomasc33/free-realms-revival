@@ -108,6 +108,38 @@ fn a_shared_world_leaves_quest_starters_to_the_player() {
     menu_option(&click, TALK_LABEL);
 }
 
+/// The cultists' battle marker enters like the doors and roaming fights: with the client's 634
+/// notice and in the player's fighting job. A player without one gets the client's advice (76893).
+#[test]
+fn the_cultists_marker_switches_the_job_or_says_where_to_get_one() {
+    const CULTIST: u64 = 100_001_231_100;
+    const ADVENTURER: i32 = 1;
+    let fixture = battle_fixture().with_bulk_quests();
+    add_battles(&fixture);
+    add_combat_kits(&fixture);
+    let at = character_at_for(CHARACTER, 0, [-888.0, -33.5, -376.0]);
+    let start = |jobs: &[i32]| {
+        let mut state = fixture.game(None).state();
+        let profiles = state.profiles.as_mut().unwrap();
+        profiles.active = ADVENTURER;
+        profiles.unlocked = jobs.iter().copied().collect();
+        let mut game = fixture.game(Some(state));
+        game.initialize_world(&at, 1000).unwrap();
+        let card = send(&mut game, &at, &npc_interact(CULTIST), 1100);
+        let details = card.replies.iter().find(|p| p.starts_with(&[41, 0, 114, 0])).expect("the card");
+        let go = send(&mut game, &at, &quest_battle::battle::go(details), 1200);
+        (game.state().profiles.unwrap().active, go)
+    };
+    let (job, go) = start(&[ADVENTURER, 43]);
+    assert!(go.zoning.is_some());
+    assert_eq!(job, 43);
+    assert_eq!(go.replies.iter().filter(|p| p.starts_with(&[41, 0, 120, 0])).count(), 1);
+    let (job, go) = start(&[ADVENTURER]);
+    assert!(go.zoning.is_none());
+    assert_eq!(job, ADVENTURER);
+    assert!(npc_quest_chain::said(&go, "See Carlos Brazenfist in Cobblestone Village"));
+}
+
 const SECRET_INGREDIENT: u32 = 3_958_158;
 const EYE: u32 = 3_958_528;
 const EGGS: u32 = 3_958_529;
