@@ -132,10 +132,28 @@ impl Own {
         Ok(())
     }
 
+    fn accounts(&self) -> serde_json::Value {
+        let store = fs::read(self.local.account_store()).ok();
+        store.and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default()
+    }
+
+    /// How many others have an account in the world that is here.
+    pub fn others(&self) -> usize {
+        self.accounts()["store"]["accounts"].as_object().map_or(0, |all| all.len().saturating_sub(1))
+    }
+
+    /// The player chose it for the world that has just come in. If it is cut off, `enroll` does it at the next start.
+    pub fn be_admin(&self, world: &World) -> Result<(), String> {
+        let id = world.account().map_err(|error| error.to_string())?.ok_or("no account")?;
+        let marker = self.realm.join("admin");
+        let _ = fs::remove_file(&marker);
+        local::make_admin(&self.local, id).map_err(|error| error.to_string())?;
+        fs::write(marker, b"").map_err(|error| error.to_string())
+    }
+
     /// Whether that account holds this computer's key. Every world that comes in gets it (`savesync`).
     fn may_log_in(&self, id: u64) -> bool {
-        let store = fs::read(self.local.account_store()).ok();
-        let store: serde_json::Value = store.and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
+        let store = self.accounts();
         let keys = store["store"]["public_keys"][id.to_string()].as_array();
         keys.is_some_and(|keys| keys.contains(&serde_json::json!(self.key)))
     }
@@ -213,7 +231,7 @@ pub(crate) mod tests {
         (root, own)
     }
 
-    fn asked(root: &Path) -> String {
+    pub(crate) fn asked(root: &Path) -> String {
         fs::read_to_string(root.join("asked")).unwrap_or_default().split_whitespace().collect::<Vec<_>>().join(" ")
     }
 

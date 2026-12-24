@@ -25,6 +25,9 @@ const CLOSE: &str = "Close";
 const NEW_CODE: &str = "New code";
 const COPY: &str = "Copy code";
 const USE: &str = "Use it";
+/// The two instead of `USE` where the player would be no admin in their own world.
+const USE_ADMIN: &str = "Use it as admin";
+const USE_AS_IS: &str = "Use it as it is";
 const KEEP: &str = "Keep mine";
 /// Instead, while there is nothing here to keep.
 const NO: &str = "Not now";
@@ -36,6 +39,15 @@ enum Task {
     Earlier,
     Restore(String),
     Delete(String),
+}
+
+/// What the player says to the phone's world.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Answer {
+    No,
+    Yes,
+    /// And make me admin in it.
+    Admin,
 }
 
 /// The code as black and white squares, with its margin.
@@ -50,6 +62,8 @@ struct Question {
     access: Vec<String>,
     /// This computer has a world.
     here: bool,
+    /// The player's own solo world, in which they are no admin yet: they may choose to be.
+    admin: bool,
 }
 
 /// An earlier world, as the list shows it.
@@ -65,7 +79,7 @@ enum Note {
     /// Something that does not know the code tried. Said once for each code, however often it tries.
     Refused,
     Connected(String),
-    Ask(Question, mpsc::Sender<bool>),
+    Ask(Question, mpsc::Sender<Answer>),
     /// The world here is another one now.
     Changed,
     /// The end, in lines. `true`: a new code may help.
@@ -76,7 +90,7 @@ enum Note {
 enum Screen {
     Wait(String),
     Code { picture: egui::TextureHandle, code: Zeroizing<String>, until: Instant, note: &'static str },
-    Question(Question, mpsc::Sender<bool>),
+    Question(Question, mpsc::Sender<Answer>),
     Said(Vec<String>, bool),
     /// The third is the one whose deletion waits for a second press.
     Earlier(Vec<Kept>, String, Option<String>),
@@ -285,7 +299,8 @@ impl Launcher {
             }
             Screen::Question(question, answer) => {
                 let title = format!("Use the world from {}?", question.device);
-                let buttons = [(USE, 150.0, true), (if question.here { KEEP } else { NO }, 150.0, true)];
+                let no = (if question.here { KEEP } else { NO }, 130.0, true);
+                let buttons = if question.admin { vec![(USE_ADMIN, 190.0, true), (USE_AS_IS, 180.0, true), no] } else { vec![(USE, 150.0, true), no] };
                 let pressed = self.dialog(ctx, "rd-move-question", Vec2::new(640.0, 440.0), &title, &buttons, |ui| {
                     question.lines.iter().for_each(|line| white(ui, line));
                     for line in &question.access {
@@ -293,8 +308,13 @@ impl Launcher {
                     }
                 });
                 if let Some(pressed) = pressed {
-                    let _ = answer.send(pressed == USE);
-                    let text = if pressed == USE { format!("Your {HERE} takes the world from {}...", question.device) } else { "One moment...".into() };
+                    let said = match pressed {
+                        USE_ADMIN => Answer::Admin,
+                        USE | USE_AS_IS => Answer::Yes,
+                        _ => Answer::No,
+                    };
+                    let _ = answer.send(said);
+                    let text = if said != Answer::No { format!("Your {HERE} takes the world from {}...", question.device) } else { "One moment...".into() };
                     (Screen::Wait(text), None)
                 } else {
                     (Screen::Question(question, answer), None)
@@ -453,6 +473,7 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
         wanted: bool,
         kept: bool,
         received: bool,
+        admin: bool,
         /// The phone took the world that is here, and only tells so.
         history: bool,
         /// From the player's yes until all is noted.
@@ -488,11 +509,17 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
             let device = called(incoming.device);
             let lines = question(&device, &incoming.characters, incoming.present.as_deref(), incoming.only_history);
             let here = incoming.present.is_some();
-            let access = access(&incoming.access, here);
-            tell(Note::Ask(Question { device, lines, access, here }, answer));
+            let admin = offers_admin(&incoming.access, own.others());
+            let mut access = access(&incoming.access, here);
+            if admin {
+                access.push(ADMIN.into());
+            }
+            tell(Note::Ask(Question { device, lines, access, here, admin }, answer));
             // The window drops its end when it closes, and that is a no.
-            let yes = player.recv().unwrap_or(false) && !stop.load(Ordering::Relaxed);
+            let said = player.recv().ok().filter(|_| !stop.load(Ordering::Relaxed)).unwrap_or(Answer::No);
+            let yes = said != Answer::No;
             let mut seen = seen.borrow_mut();
+            seen.admin = admin && said == Answer::Admin;
             if yes {
                 match own.turn() {
                     Ok(turn) => seen.turn = Some(turn),
@@ -507,7 +534,7 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
             yes
         },
     );
-    let Seen { device, sent, wanted, kept, received, history, turn: _turn, why } = seen.into_inner();
+    let Seen { device, sent, wanted, kept, received, admin, history, turn: _turn, why } = seen.into_inner();
     let unchanged = format!("Nothing was changed on this {HERE}.");
     let mut again = false;
     let mut lines = Vec::new();
@@ -521,6 +548,15 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
         lines.push(format!("Your {HERE} now has the progress from {device}."));
         if kept {
             lines.push("Your earlier world is kept under Earlier worlds.".into());
+        }
+        if admin {
+            lines.push(match own.be_admin(world) {
+                Ok(()) => "You are admin in it.".into(),
+                Err(error) => {
+                    log::warn!("the role in the world that came in: {error}");
+                    "You are not admin in it yet. The next PLAY tries that again.".into()
+                }
+            });
         }
         if !closed_before && own.local.whitelist().is_file() {
             lines.push(NOBODY_NEW.into());
@@ -600,6 +636,17 @@ fn question(device: &str, there: &[Sheet], here: Option<&[Sheet]>, only_history:
         None => lines.push(format!("There is no world on this {HERE} yet.")),
     }
     lines
+}
+
+const ADMIN: &str = "This is your own world. As admin you can use the Admin page and cheats in it (suggested).";
+
+/// Whether the player may choose to be admin in the world that comes in: they are here (or would be, in a
+/// new world), are not there, and nobody else plays in it. `others`: how many do in the world that is here.
+/// No world ever comes into a hosted server: `World::open` refuses its folder.
+fn offers_admin(all: &[Access], others: usize) -> bool {
+    let not_yet = |one: &Access| one.you && one.before.as_deref() == Some("admin") && one.after.as_deref().is_some_and(|role| role != "admin");
+    let gone = all.iter().filter(|one| !one.you && one.after.is_none()).count();
+    all.iter().any(not_yet) && all.iter().all(|one| one.you || one.after.is_none()) && gone == others
 }
 
 /// What changes for whom, and what to do about it.
@@ -687,7 +734,7 @@ impl Launcher {
                 }
             }
             1 => Screen::Question(
-                Question { device: "a phone with a name of forty letters..".into(), lines: vec![format!("There: {names}."); 3], access: vec![format!("New player who can join: {names} (admin)."); 3], here: true },
+                Question { device: "a phone with a name of forty letters..".into(), lines: vec![format!("There: {names}."); 3], access: vec![format!("New player who can join: {names} (admin)."); 3], here: true, admin: true },
                 mpsc::channel().0,
             ),
             _ => Screen::Earlier(vec![kept("1"), kept("2")], NOBODY_NEW.into(), Some("2".into())),
@@ -738,6 +785,14 @@ mod tests {
     /// What the window is told while a phone brings its world and the player says yes.
     #[cfg(unix)]
     fn bring(own: &Own, phone: &Own, at_the_question: impl Fn()) -> Vec<String> {
+        bring_as(own, phone, |_| {
+            at_the_question();
+            Answer::Yes
+        })
+    }
+
+    #[cfg(unix)]
+    fn bring_as(own: &Own, phone: &Own, answers: impl Fn(&Question) -> Answer) -> Vec<String> {
         let (world, theirs) = (own.open().unwrap(), phone.open().unwrap());
         let offer = Offer::open(&[std::net::Ipv4Addr::LOCALHOST.into()], LIFE).unwrap();
         let code = offer.code().to_owned();
@@ -750,10 +805,7 @@ mod tests {
                 let _ = savesync::carry_out(&theirs, &mut there, &seen, mine);
             });
             let tell = |note| match note {
-                Note::Ask(_, answer) => {
-                    at_the_question();
-                    answer.send(true).unwrap();
-                }
+                Note::Ask(question, answer) => answer.send(answers(&question)).unwrap(),
                 Note::Said(lines, _) => *said.borrow_mut() = lines,
                 _ => {}
             };
@@ -809,6 +861,37 @@ mod tests {
         own.prepare().unwrap();
         assert!(has("Ari") && !own.cut_off() && fs::read_dir(&kept).unwrap().count() == 1);
         [here, there].into_iter().for_each(|root| fs::remove_dir_all(root).unwrap());
+    }
+
+    /// A world begun on the phone: its player becomes admin here only by choosing it.
+    #[cfg(unix)]
+    #[test]
+    fn a_player_is_made_admin_of_their_own_world_only_when_they_say_so() {
+        use own_world::tests::{asked, launcher, played};
+        for (answer, role) in [(Answer::Yes, false), (Answer::Admin, true)] {
+            let ((here, own), (there, phone)) = (launcher("admin"), played("admin-phone", "Ari"));
+            let said = bring_as(&own, &phone, |question| {
+                assert!(question.admin);
+                answer
+            });
+            assert_eq!((asked(&here).contains("set-role"), said.iter().any(|line| line == "You are admin in it.")), (role, role), "{said:?}");
+            own.prepare().unwrap();
+            assert_eq!(asked(&here).matches("set-role").count(), usize::from(role));
+            [here, there].into_iter().for_each(|root| std::fs::remove_dir_all(root).unwrap());
+        }
+    }
+
+    #[test]
+    fn admin_is_offered_only_in_a_world_of_ones_own() {
+        let one = |you, before: Option<&str>, after: Option<&str>| Access {
+            you, characters: Vec::new(), before: before.map(Into::into), after: after.map(Into::into), keys: false, sanctions: false,
+        };
+        let me = || one(true, Some("admin"), Some("player"));
+        assert!(offers_admin(&[me()], 0));
+        assert!(offers_admin(&[me(), one(false, Some("player"), None)], 1)); // the friend is only in the world here
+        assert!(!offers_admin(&[me()], 1)); // in both
+        assert!(!offers_admin(&[me(), one(false, None, Some("player"))], 0));
+        assert!(!offers_admin(&[one(true, Some("player"), Some("player"))], 0) && !offers_admin(&[], 0));
     }
 
     /// A phone with a wrong code tries for 20 seconds.
