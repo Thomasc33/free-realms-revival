@@ -278,7 +278,7 @@ fn dungeon_materials_follow_the_active_job_and_cannot_be_replayed() {
     for file in [
         osfr_tools::mining::CONTENT_FILE, osfr_tools::harvesting::CONTENT_FILE, "activity_catalogue.json",
         "opening-abilities.json", "job_abilities.json", "enemies.json", "instance_pacing.json",
-        "behaviours.json", "attacks.json", "entrances.json", "power_ups.json",
+        "behaviours.json", "attacks.json", "entrances.json", "power_ups.json", "status_effects.json",
     ] {
         fixture.copy_content(file);
     }
@@ -345,22 +345,76 @@ fn dungeon_materials_follow_the_active_job_and_cannot_be_replayed() {
         game.seed_collection_rolls(seed);
         if entry == 1615 {
             use osfr_tools::{game_rules::{GameRuleSet, MembershipState, RulePolicy}, quest_engine::QuestStatus};
-            let mut active = fixture.game(Some(base.clone())).state();
-            npc_quest_chain::seed_quest(&mut active, 3010032, QuestStatus::Active, &[6, 0, 0]);
-            seed_active_profile(&mut active, job, &[]);
-            quest_loadout::equip_weapon(&mut active, job);
-            active.profiles.as_mut().unwrap().experience.insert(job, curves[&job].xp_for(20));
-            let mut hunter = fixture.game(Some(active));
-            hunter.set_game_rules(GameRuleSet::new(MembershipState::new(true, None), RulePolicy::default()));
-            enter_material_room(&mut hunter, door, node, 100);
-            view(&mut hunter, &who);
-            hunter.seed_collection_rolls(seed);
+            let hunt = |counts: &[u32], full: bool| {
+                let mut active = fixture.game(Some(base.clone())).state();
+                npc_quest_chain::seed_quest(&mut active, 3010032, QuestStatus::Active, counts);
+                seed_active_profile(&mut active, job, &[]);
+                quest_loadout::equip_weapon(&mut active, job);
+                active.profiles.as_mut().unwrap().experience.insert(job, curves[&job].xp_for(20));
+                let mut hold = |item: i32| {
+                    let mut held = active.inventory.items[0].clone();
+                    held.id = active.inventory.items.iter().map(|item| item.id).max().unwrap() + 1;
+                    (held.definition_id, held.tint) = (item, 0);
+                    active.inventory.next_instance_id = Some(i64::from(held.id) + 1);
+                    active.inventory.items.push(held);
+                };
+                if counts[1] == 1 {
+                    hold(45094); // Bullseye's string, already bought
+                }
+                if full {
+                    // The door wants room for every prize, so the full bag holds one of each.
+                    let table = json::read(&bundled().join(format!("fights/{fight}.json")));
+                    for prize in table["rewards"]["wheel"].as_array().unwrap() {
+                        if prize["job"].as_i64().is_none_or(|of| of == i64::from(job)) {
+                            hold(prize["item_id"].as_i64().unwrap() as i32);
+                        }
+                    }
+                    fill_inventory(&mut active);
+                }
+                let rules = GameRuleSet::new(MembershipState::new(true, None), RulePolicy::default());
+                let mut hunter = fixture.game(Some(active));
+                hunter.set_game_rules(rules);
+                enter_material_room(&mut hunter, door, node, 100);
+                view(&mut hunter, &who);
+                hunter.seed_collection_rolls(seed);
+                hunter
+            };
+            // Only Archers draw this entry at all.
+            let shipped = json::read(&bundled().join("collection_nodes.json"));
+            for (profile, row) in shipped["node_types"].as_array().unwrap().iter()
+                .filter_map(|kind| kind["job_materials"].as_object()).flatten()
+            {
+                assert!(profile == "35" || row["drop_table"].as_array().unwrap().iter()
+                    .all(|drop| drop["collection_entry_id"] != 1615), "job {profile}");
+            }
+            // Before the clusters are done, and with the string in hand, it is only the entry.
+            for counts in [[5, 0, 0], [6, 1, 0]] {
+                let mut early = hunt(&counts, false);
+                let before = early.state();
+                let reply = raw_click(&mut early, node.guid, &who, 600);
+                assert_eq!(entry_packet(&reply), Some(&add_entry(1615)), "{counts:?}");
+                assert_eq!(state_delta(&before, &early.state()), [], "{counts:?}");
+            }
+            // A full bag keeps the spot and everything else for a later click.
+            let mut laden = hunt(&[6, 0, 0], true);
+            let before = snapshot(&laden);
+            let reply = raw_click(&mut laden, node.guid, &who, 600);
+            assert!(said(&reply.replies, "Your bag is full"));
+            assert!(!reply.changed && !removed(&reply.replies, node.guid));
+            assert_eq!(snapshot(&laden), before);
+            assert!(laden.npc_model(node.guid).is_some());
+
+            let mut hunter = hunt(&[6, 0, 0], false);
             let before = hunter.state();
             let reply = raw_click(&mut hunter, node.guid, &who, 600);
+            assert!(reply.changed && removed(&reply.replies, node.guid));
             assert_eq!(entry_packet(&reply), Some(&add_entry(1615)));
             assert_eq!(state_delta(&before, &hunter.state()), [(45094, 1)]);
             assert_eq!(hunter.inventory_state().coins, before.inventory.coins);
             assert_eq!(npc_quest_chain::counts(&hunter, 3010032), [6, 1, 0]);
+            let paid = hunter.state();
+            assert!(!raw_click(&mut hunter, node.guid, &who, 610).changed, "one string per spot");
+            assert_eq!(hunter.state().inventory, paid.inventory);
         }
         let before = game.state();
         let reply = raw_click(&mut game, node.guid, &who, 600);
@@ -920,7 +974,10 @@ fn an_explicit_drop_cannot_redirect_a_valid_item_to_a_different_entry() {
     let path = fixture.dir().join("collection_nodes.json");
     let mut content = json::read(&path);
     let other = catalogue().entry_for_item(23_427).unwrap();
-    for pool in content["pools"].as_array_mut().unwrap() {
+    // A dungeon's job materials have no drop table of their own.
+    for pool in content["pools"].as_array_mut().unwrap().iter_mut()
+        .filter(|pool| pool["drop_table"].as_array().is_some_and(|table| !table.is_empty()))
+    {
         pool["drop_table"] = json!([{
             "item_definition_id": WATER_ITEM, "collection_entry_id": other, "weight": 1
         }]);
@@ -998,7 +1055,10 @@ fn jobless_ring_and_blackspore_fossil_clicks_are_personal_and_not_harvest_games(
     for name in ["Mushroom Ring", "Rare Mushroom Ring", "Pile of Fossils", "Rare Pile of Fossils"] {
         assert!(seen.contains(name), "no live {name}");
     }
-    for chef in nodes.actors().filter(|node| matches!(node.name.as_str(), "Mushrooms" | "Rare Mushrooms")) {
+    // A quest has its own Mushrooms to pick up; those are not Chef sites.
+    for chef in nodes.actors().filter(|node| {
+        matches!(node.name.as_str(), "Mushrooms" | "Rare Mushrooms") && nodes.pickup_kind(node.guid).is_none()
+    }) {
         assert!(chef.presentation.notifications.iter().any(|marker| marker.image_id == 160));
         assert!(!nodes.actors().any(|node| nodes.is_collect(node.guid) && node.position == chef.position));
         let refused = click(&mut fresh, chef.guid, &at(chef.position), 1_000);

@@ -15,7 +15,7 @@ mod npc_quest_chain;
 
 use npc_quest_chain::{
     Fixture, accept, character_at_for, finish_quest, npc_location, offer, quest_status,
-    release_end_screen, seed_active_profile, talk_step,
+    release_end_screen, seed_active_profile, seed_quest, talk_step,
 };
 use osfr_tools::{
     gameplay::Gameplay,
@@ -62,6 +62,8 @@ fn fixture(reward: &[i32]) -> Fixture {
 fn chef(fixture: &Fixture, gender: Option<i32>) -> Gameplay {
     let mut state = fixture.game(None).state();
     seed_active_profile(&mut state, CHEF, &[1, CHEF]);
+    // Merigold offers Introduce Yourself first.
+    seed_quest(&mut state, 3_000_020, QuestStatus::Completed, &[1]);
     let mut game = fixture.game(Some(state));
     if let Some(gender) = gender {
         let identity = CharacterIdentity {

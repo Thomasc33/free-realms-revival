@@ -1020,6 +1020,10 @@ fn seeds() -> Vec<(&'static str, Vec<u8>)> {
     portrait.extend(8u32.to_le_bytes());
     portrait.extend(b"Headshot");
     result.push(("fotomat", portrait));
+    // A report about a name that is not there, the question whether reports are taken, and a report by guid.
+    result.push(("player_reports", [words(68, 1, &[3]), b"Bob".to_vec(), vec![0; 4]].concat()));
+    result.push(("player_reports", words(68, 100, &[])));
+    result.push(("player_reports", [words(68, 102, &[7, u32::MAX, u32::MAX]), vec![2, 0, 0, 0, 0]].concat()));
     result.push(("fotomat", vec![115, 0, 0xff, 0xff, 0xff, 0xff]));
     result.push(("unknown", words(0xffff, 0xffff, &[u32::MAX; 2])));
     let mut movement = 125u16.to_le_bytes().to_vec();

@@ -664,7 +664,7 @@ fn the_spawn_is_unique_and_the_quest_target_resolves() {
         .collect();
     assert_eq!(
         enabled,
-        vec![QUEST, 3_000_032, 3_000_033, 3_000_034, 3_000_035, 3_000_036],
+        [QUEST].into_iter().chain(3_000_030..=3_000_036).chain([3_000_046]).collect::<Vec<_>>(),
         "only the enabled Chapter 1 rows are offered at Geoffrey"
     );
     let record = read_json(&content_dir().join("quests/adventurer.json"))["records"]

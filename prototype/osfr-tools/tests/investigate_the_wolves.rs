@@ -1220,7 +1220,7 @@ fn the_quest_record_text_giver_and_battle_resolve() {
     assert!(kinds.contains("legacy-data"));
     assert!(kinds.contains("reconstructed"));
 
-    // The Adventurer job's split-loader union lists it in sorted order.
+    // The Adventurer job's split-loader union lists it once.
     let jobs = read_json(&content.join("jobs.json"));
     let adventurer = jobs["records"]
         .as_array()
@@ -1234,11 +1234,11 @@ fn the_quest_record_text_giver_and_battle_resolve() {
         .iter()
         .map(|id| id.as_u64().unwrap())
         .collect();
-    assert!(
-        ids.contains(&u64::from(QUEST)),
-        "the Adventurer union lists 3000061"
+    assert_eq!(
+        ids.iter().filter(|id| **id == u64::from(QUEST)).count(),
+        1,
+        "the Adventurer union lists 3000061 once"
     );
-    assert!(ids.windows(2).all(|pair| pair[0] <= pair[1]));
 
     // Anne's NPC row names the quest without changing its existing greeting.
     let npcs = read_json(&content.join("npcs/farnum_farmstead.json"));

@@ -224,17 +224,7 @@ fn every_vendor_shop_the_menu_offers_lists_its_priced_stock() {
     let inventory = Inventory::load(&round70_content::source(), None)
         .expect("the runtime item catalogue loads");
     let source = round70_content::source();
-    let mut state = Gameplay::load(&source, None).unwrap().state();
-    // Qualify for every purchase. vendor_sell checks rejection below the
-    // required rank and acceptance at the threshold on the same job.
-    let jobs = state.profiles.as_mut().unwrap();
-    let profiles = osfr_tools::profiles::Profiles::load(&source, None).unwrap();
-    for row in read_json(&source.join("profiles.json"))["profiles"].as_array().unwrap() {
-        let job = i32::try_from(row["id"].as_i64().unwrap()).unwrap();
-        jobs.unlocked.insert(job);
-        jobs.experience.insert(job, profiles.curve(job).xp_for(20));
-    }
-    state.inventory.coins = 2_000_000;
+    let state = qualified(&source);
     let mut game = Gameplay::load(&source, Some(state)).unwrap();
     game.set_game_rules(GameRuleSet::default());
     let mut purchases = 0;
@@ -376,6 +366,21 @@ fn check_sale(
     }
 }
 
+/// A rich player who qualifies for every purchase. vendor_sell checks rejection below the
+/// required rank and acceptance at the threshold on the same job.
+fn qualified(source: &std::path::Path) -> osfr_tools::gameplay::GameplayState {
+    let mut state = Gameplay::load(source, None).unwrap().state();
+    let jobs = state.profiles.as_mut().unwrap();
+    let profiles = osfr_tools::profiles::Profiles::load(source, None).unwrap();
+    for row in read_json(&source.join("profiles.json"))["profiles"].as_array().unwrap() {
+        let job = i32::try_from(row["id"].as_i64().unwrap()).unwrap();
+        jobs.unlocked.insert(job);
+        jobs.experience.insert(job, profiles.curve(job).xp_for(20));
+    }
+    state.inventory.coins = 2_000_000;
+    state
+}
+
 fn open_stock(
     game: &mut Gameplay,
     npc_id: u64,
@@ -398,7 +403,7 @@ fn open_stock(
     assert_eq!(u64::from(group.fields[3]) | (u64::from(group.fields[4]) << 32), npc_id);
     for entry in &group.entries {
         assert!(entry.can_buy && entry.name_id != 0,
-            "NPC {npc_id} ({name}) row {} cannot render a buyable name", entry.item_id);
+            "NPC {npc_id} ({name}) row {}: can buy {}, name {}", entry.item_id, entry.can_buy, entry.name_id);
     }
     group
 }
@@ -815,9 +820,7 @@ fn therin_sells_only_the_missing_crystals_and_fastvi_takes_both_once() {
 #[test]
 fn a_visit_expires_at_midnight_even_before_the_next_poll() {
     let source = round70_content::source();
-    let mut state = Gameplay::load(&source, None).unwrap().state();
-    state.inventory.coins = 2_000_000;
-    let mut game = Gameplay::load(&source, Some(state)).unwrap();
+    let mut game = Gameplay::load(&source, Some(qualified(&source))).unwrap();
     let mut service = service();
     let id = TRAVELLER[5];
     let (zone, position) = service.location(id).unwrap();
@@ -859,8 +862,8 @@ fn a_visit_expires_at_midnight_even_before_the_next_poll() {
 fn a_visit_ends_for_both_players_without_retiring_an_ordinary_shop() {
     let mut service = service();
     let source = round70_content::source();
-    let mut first = Gameplay::load(&source, None).unwrap();
-    let mut second = Gameplay::load(&source, None).unwrap();
+    let mut first = Gameplay::load(&source, Some(qualified(&source))).unwrap();
+    let mut second = first.clone();
     let mut now = NOW;
     let dynamic = |game: &mut Gameplay, player: &CharacterState, time| {
         game.handle_in_world(&[165, 0, 8, 0], player, time).unwrap().replies
