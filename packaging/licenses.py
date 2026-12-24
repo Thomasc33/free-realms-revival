@@ -50,7 +50,9 @@ VERSIONS = [
     (*MINGW, ".github/workflows/package-server.yml"),
     ("parts-installer", "Inno Setup {} ", r"INNO_VERSION: (\S+)", ".github/workflows/package-windows.yml"),
     ("parts-installer", "WiX {} ", r"WIX_VERSION: (\S+)", ".github/workflows/package-windows.yml"),
-    ("parts-appimage", "runtime {},", r"type2-runtime/releases/download/(\d+)/", "packaging/common/pins.sh"),
+    ("parts-appimage", "runtime {},", r"type2-runtime/(?:releases/download|archive/refs/tags)/(\d+)", "packaging/common/pins.sh"),
+    ("parts-appimage", "libfuse {},", r"/fuse-([\d.]+)\.tar", "packaging/common/pins.sh"),
+    ("parts-appimage", "squashfuse {} ", r"squashfuse/archive/([\d.]+)\.tar", "packaging/common/pins.sh"),
 ]
 # Where a program's own files and those of its packages are. The files of its Rust source that say what else it holds are there too.
 FOLDERS = {

@@ -350,8 +350,9 @@ class SignRelease(unittest.TestCase):
         self.refused("no installer at all", self.publish, bare, "--yes", "--allow-missing", *tool.PACKAGES)
         no_launcher = hub(assets={n: b for n, b in self.built.items() if n != tool.LAUNCHER})
         self.refused("lacks osfr-launcher.exe", self.publish, no_launcher, "--allow-missing", tool.LAUNCHER)
-        no_licenses = hub(assets={n: b for n, b in self.built.items() if n != tool.LICENSES})
-        self.refused("lacks THIRD-PARTY-LICENSES.txt", self.publish, no_licenses, "--allow-missing", tool.LICENSES)
+        for name in (tool.LICENSES, tool.RUNTIME_SOURCE):
+            without = hub(assets={n: b for n, b in self.built.items() if n != name})
+            self.refused("lacks " + name, self.publish, without, "--allow-missing", name)
 
     def test_the_draft_needs_every_file_and_names_the_missing_ones(self):
         artifacts, assets, notes = self.temp / "artifacts", self.temp / "assets", self.temp / "notes.md"

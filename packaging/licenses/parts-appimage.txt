@@ -1,6 +1,7 @@
 Not from Rust, only in the AppImages: the AppImage runtime 20251108, a small program in front of the package, unchanged. It is
-linked statically with the libraries below. Its source, with the build scripts and its change to libfuse, for building it
-again with another libfuse: https://github.com/AppImage/type2-runtime/tree/20251108
+linked statically with the libraries below. libfuse and its use here are covered by the LGPL-2.1. The source of the runtime and
+of libfuse, with the build scripts and its change to libfuse, for building it again with another libfuse, is beside the AppImages
+in every release: AppImage-runtime-source.tar.gz. It is also at https://github.com/AppImage/type2-runtime/tree/20251108
 Its start-up code from GCC 14.2.0 is under the GCC Runtime Library Exception, which asks for no notice.
 
 ------------------------------------------------------------------------------

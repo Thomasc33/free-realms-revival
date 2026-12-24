@@ -66,12 +66,14 @@ jobs:
         run: |
           bash packaging/linux/build.sh launchers/osfr-launcher-linux-x64 "$VERSION" dist
           bash packaging/linux/build.sh launchers/osfr-launcher-linux-arm64 "$VERSION" dist
+          bash packaging/linux/build-runtime-source.sh dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-linux
           path: |
             dist/FreeRealmsRevival-x86_64.AppImage
             dist/FreeRealmsRevival-aarch64.AppImage
+            dist/AppImage-runtime-source.tar.gz
             dist/free-realms-revival_amd64.deb
             dist/free-realms-revival_arm64.deb
             dist/free-realms-server-linux-x86_64.tar.gz

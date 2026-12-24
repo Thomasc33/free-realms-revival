@@ -26,6 +26,7 @@ REQUIRED = {
     "FreeRealmsRevival-x64.msi": "package-windows",
     "FreeRealmsRevival-x86_64.AppImage": "package-linux",
     "FreeRealmsRevival-aarch64.AppImage": "package-linux",
+    "AppImage-runtime-source.tar.gz": "package-linux",  # libfuse's licence asks for it beside the AppImages
     "free-realms-revival_amd64.deb": "package-linux",
     "free-realms-revival_arm64.deb": "package-linux",
     "free-realms-server-linux-x86_64.tar.gz": "package-linux",
@@ -44,6 +45,7 @@ NOTES = """Free Realms Revival is an unofficial fan project. It is not made or e
 ## Licences
 The project is under AGPL-3.0-or-later. `THIRD-PARTY-LICENSES.txt` below holds the licences of the libraries inside the programs.
 Every package has its own copy; if you pass on a single program, such as an `osfr-launcher` file, pass this file on with it.
+`AppImage-runtime-source.tar.gz` is the source of the small program in front of the two AppImages, with libfuse (LGPL-2.1). Players do not need it.
 """
 
 

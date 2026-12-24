@@ -32,3 +32,11 @@ APPIMAGE_RUNTIME_X86_64_URL='https://github.com/AppImage/type2-runtime/releases/
 APPIMAGE_RUNTIME_X86_64_SHA256='2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d'
 APPIMAGE_RUNTIME_AARCH64_URL='https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-aarch64'
 APPIMAGE_RUNTIME_AARCH64_SHA256='00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444'
+# The source of that runtime and of the two libraries it brings, for our release (packaging/linux/build-runtime-source.sh).
+# The versions of the libraries are those in its scripts/common/install-dependencies.sh.
+APPIMAGE_RUNTIME_SOURCE_URL='https://github.com/AppImage/type2-runtime/archive/refs/tags/20251108.tar.gz'
+APPIMAGE_RUNTIME_SOURCE_SHA256='4c4f6df4647c9f01f871d7edd3716d8aeeffda9d22ffbebe3fccd95a6ab52c95'
+LIBFUSE_SOURCE_URL='https://github.com/libfuse/libfuse/releases/download/fuse-3.15.0/fuse-3.15.0.tar.xz'
+LIBFUSE_SOURCE_SHA256='70589cfd5e1cff7ccd6ac91c86c01be340b227285c5e200baa284e401eea2ca0'
+SQUASHFUSE_SOURCE_URL='https://github.com/vasi/squashfuse/archive/0.5.2.tar.gz'
+SQUASHFUSE_SOURCE_SHA256='db0238c5981dabbd80ee09ae15387f390091668ca060a7bc38047912491443d3'

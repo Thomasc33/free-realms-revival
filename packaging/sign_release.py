@@ -44,6 +44,7 @@ PROGRAMS = ("osfr-gateway.exe", "osfr-login.exe", "osfr-account.exe")
 ZIP_PROGRAMS = ("freerealms-server.exe", *PROGRAMS)
 SERVER_ZIP = "free-realms-server-windows-x86_64.zip"
 LICENSES = "THIRD-PARTY-LICENSES.txt"
+RUNTIME_SOURCE = "AppImage-runtime-source.tar.gz"
 # The same server for other computers: {zip: ending of its program names}. The native
 # launchers get their programs too (NATIVE_SERVERS), as files of their own.
 OTHER_SERVER_ZIPS = {"free-realms-server-windows-arm64.zip": ".exe", "free-realms-server-macos-universal.zip": ""}
@@ -63,9 +64,9 @@ NATIVE_SERVERS = {
     "macos-arm64": "free-realms-server-macos-universal.zip", "macos-x64": "free-realms-server-macos-universal.zip",
     "linux-x64": "free-realms-server-linux-x86_64.tar.gz", "linux-arm64": "free-realms-server-linux-aarch64.tar.gz",
 }
-# What --allow-missing may leave out, by name and not all of them: installers, but no launcher, no server and no licences.
+# What --allow-missing may leave out, by name and not all of them: installers, but no launcher, no server, no licences and no source that a licence asks for.
 PACKAGES = tuple(name for name in REQUIRED if name not in (
-    LAUNCHER, LICENSES, *PROGRAMS, SERVER_ZIP, *NATIVE_LAUNCHERS.values(), *NATIVE_SERVERS.values()))
+    LAUNCHER, LICENSES, RUNTIME_SOURCE, *PROGRAMS, SERVER_ZIP, *NATIVE_LAUNCHERS.values(), *NATIVE_SERVERS.values()))
 LAUNCHER_MANIFEST, SERVER_MANIFEST, SUMS = "launcher-manifest.json", "server-manifest.json", "SHA256SUMS.txt"
 # Repository folders and files that a server release carries, and where they sit in it.
 SERVER_FILES = {

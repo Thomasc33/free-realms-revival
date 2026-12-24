@@ -53,6 +53,8 @@ the releases are built with; the check fails when a workflow or `pins.sh` names 
 The sign-in service (`identity/`) uses no library; the same check fails when it does.
 Fonts, pictures, sounds and other files inside a program are listed in `packaging/licenses/embedded.toml`, with the licence text of those
 that are somebody else's. The same check fails for a new file that is not in that list, and for a font without its text.
+The AppImages begin with a small program that is linked with libfuse. Its licence (LGPL-2.1, section 6d) asks for the source at the same place, so
+every release has `AppImage-runtime-source.tar.gz`. Never leave it out while there are AppImages.
 A release also has `THIRD-PARTY-LICENSES.txt` as a file of its own, for the programs that are downloaded without a package.
 
 ## Cut a release
