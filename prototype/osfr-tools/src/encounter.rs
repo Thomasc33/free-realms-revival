@@ -1191,9 +1191,9 @@ impl EncounterEngine {
         self.reset_session();
         self.fight_log.clear();
         let feedback = if guided {
-            "Entering the opening cave. Combat waves, balance and rewards are locally reconstructed."
+            "Entering the opening cave."
         } else {
-            "Entering the battle. Enemy behaviour, balance and rewards are locally reconstructed."
+            "Entering the battle."
         };
         Ok(EncounterOutcome {
             changed: true,

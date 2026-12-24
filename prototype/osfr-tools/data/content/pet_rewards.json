@@ -169,7 +169,7 @@
    "counter": "dungeon",
    "at": 5,
    "item_id": 15490,
-   "name": "Wolf (base blue)",
+   "name": "Wolf (blue)",
    "goal": "Clear 5 dungeons",
    "kind": "reconstructed",
    "basis": "(R) dragons, dinosaurs, wolves and the undead: dungeon trophies, after the Shrouded Gloam boss-chest pets (fanbyte wiki harvest 2026-11-02, Special Pets (FR))."
@@ -359,7 +359,7 @@
    "counter": "dungeon",
    "at": 43,
    "item_id": 15491,
-   "name": "Wolf (base brown)",
+   "name": "Wolf (brown)",
    "goal": "Clear 43 dungeons",
    "kind": "reconstructed",
    "basis": "(R) dragons, dinosaurs, wolves and the undead: dungeon trophies, after the Shrouded Gloam boss-chest pets (fanbyte wiki harvest 2026-11-02, Special Pets (FR))."
@@ -369,7 +369,7 @@
    "counter": "dungeon",
    "at": 45,
    "item_id": 15492,
-   "name": "Wolf (base green)",
+   "name": "Wolf (green)",
    "goal": "Clear 45 dungeons",
    "kind": "reconstructed",
    "basis": "(R) dragons, dinosaurs, wolves and the undead: dungeon trophies, after the Shrouded Gloam boss-chest pets (fanbyte wiki harvest 2026-11-02, Special Pets (FR))."
@@ -379,7 +379,7 @@
    "counter": "dungeon",
    "at": 47,
    "item_id": 15493,
-   "name": "Wolf (base grey)",
+   "name": "Wolf (grey)",
    "goal": "Clear 47 dungeons",
    "kind": "reconstructed",
    "basis": "(R) dragons, dinosaurs, wolves and the undead: dungeon trophies, after the Shrouded Gloam boss-chest pets (fanbyte wiki harvest 2026-11-02, Special Pets (FR))."
@@ -389,7 +389,7 @@
    "counter": "dungeon",
    "at": 49,
    "item_id": 15494,
-   "name": "Wolf (base metal)",
+   "name": "Wolf (metal)",
    "goal": "Clear 49 dungeons",
    "kind": "reconstructed",
    "basis": "(R) dragons, dinosaurs, wolves and the undead: dungeon trophies, after the Shrouded Gloam boss-chest pets (fanbyte wiki harvest 2026-11-02, Special Pets (FR))."
@@ -779,7 +779,7 @@
    "counter": "kill",
    "at": 25,
    "item_id": 7882,
-   "name": "Bat (base1 default)",
+   "name": "Bat",
    "goal": "Defeat 25 enemies",
    "kind": "reconstructed",
    "basis": "(R) miniatures of the world's own creatures: earned by fighting them."
