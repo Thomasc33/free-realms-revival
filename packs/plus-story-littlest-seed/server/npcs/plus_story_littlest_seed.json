@@ -135,7 +135,8 @@
    "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
    "greeting_string_id": 7320031,
    "quest_ids_given": [
-    4110005
+    4110005,
+    4110017
    ],
    "quests_given": [],
    "quests_accepted": [],
@@ -246,6 +247,150 @@
    "quest_ids_given": [
     4110011,
     4110012
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ]
+  },
+  {
+   "npc_id": 9790100009,
+   "name": "Professor Dabney Quibble",
+   "name_string_id": 7321080,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 490,
+   "position": [
+    59.6,
+    30.3,
+    364.5
+   ],
+   "heading": 4.0,
+   "scale": 1.0,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "greeting_string_id": 7321081,
+   "quest_ids_given": [
+    4110013
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ]
+  },
+  {
+   "npc_id": 9790100010,
+   "name": "Murk",
+   "name_string_id": 7321090,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 4201,
+   "position": [
+    -2099.5,
+    -33.2,
+    1074.0
+   ],
+   "heading": 0.5,
+   "scale": 0.8,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "greeting_string_id": 7321091,
+   "quest_ids_given": [
+    4110014,
+    4110015,
+    4110016
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ]
+  },
+  {
+   "npc_id": 9790100011,
+   "name": "Mister Hush",
+   "name_string_id": 7321100,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 1503,
+   "position": [
+    -1060.0,
+    -32.5,
+    309.0
+   ],
+   "heading": 1.0,
+   "scale": 1.0,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "greeting_string_id": 7321101,
+   "quest_ids_given": [],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ]
+  },
+  {
+   "npc_id": 9790100012,
+   "name": "Sprig",
+   "name_string_id": 7321110,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 4469,
+   "position": [
+    -1058.5,
+    -32.5,
+    311.0
+   ],
+   "heading": 1.0,
+   "scale": 0.8,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "greeting_string_id": 7321111,
+   "quest_ids_given": [
+    4110018
    ],
    "quests_given": [],
    "quests_accepted": [],
