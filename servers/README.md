@@ -79,11 +79,14 @@ example, not a real server:
   login on port 20042 and the login broker on port 20043.
 - The server proves its identity: it signs a fresh random number with its listing key.
 - At most three servers per person.
-- `terms`: the version of the [server operator terms](../docs/Server-operator-terms.md) that you accept. A listing
-  needs it. The terms are a condition of this list, not of the software: its licence is the AGPL, and you may run
-  a server without being listed.
+- `terms`: the version of the [server operator terms](../docs/Server-operator-terms.md) that you accept. Every
+  new or changed entry needs it; an older entry without it stays listed until its next change.
+  The terms are a condition of this list, not of the software: its licence is the AGPL, and you may run a server
+  without being listed.
 - `rules` (you may leave it out): what players should know before they join. `cheats`: every player may cheat on
-  their own character. `cheats_used`: cheats were on at some time; once this is true it stays true.
+  their own character. `cheats_used`: cheats were on at some time. A change to a listed entry
+  cannot take this back. It is not a guarantee: a host can lose the label by removing the entry and adding it
+  again, or by listing the server with a new identity.
   `starting_coins` and `starting_station_cash`: what a new character gets. `coin_rate` and `xp_rate`: percent of
   the usual game, 200 is double.
 

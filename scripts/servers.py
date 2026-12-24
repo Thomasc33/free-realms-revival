@@ -31,8 +31,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PUBLISHED = "https://thomasc33.github.io/free-realms-revival/servers.json"
 
-REQUIRED = ("name", "description", "address", "broker", "identity", "listing_key", "owner", "region", "terms")
-OPTIONAL = ("website", "rules")
+REQUIRED = ("name", "description", "address", "broker", "identity", "listing_key", "owner", "region")
+# `terms` is newer than the list: an older entry without it stays listed, a new or changed one needs it.
+OPTIONAL = ("website", "terms", "rules")
 # docs/Server-operator-terms.md: the versions an entry may have accepted; the form writes the last one.
 TERMS = ("2026-12-23",)
 # What the host says about the server; missing means not said. (type, least, most); the same as
@@ -130,8 +131,8 @@ def check_entry(entry):
         raise Refused("There is a field that the list does not have. See servers/README.md.")
     if not all(isinstance(v, str) for k, v in entry.items() if k != "rules"):
         raise Refused("Every value except the rules must be text in quotes.")
-    if entry["terms"] not in TERMS:
-        raise Refused("Read docs/Server-operator-terms.md; the terms field names the version you accept: " + TERMS[-1] + ".")
+    if "terms" in entry:
+        check_terms(entry)
     if "rules" in entry:
         check_rules(entry["rules"])
     for field, pattern, rule in (
@@ -165,6 +166,12 @@ def check_entry(entry):
             raise Refused("The website must be a plain https:// address, or left out.")
 
 
+def check_terms(entry):
+    """For every new or changed entry; `check_entry` alone lets an older one be without."""
+    if entry.get("terms") not in TERMS:
+        raise Refused("Read docs/Server-operator-terms.md; the terms field names the version you accept: " + TERMS[-1] + ".")
+
+
 def check_rules(rules):
     """The host's own words about the server. Only the shape can be checked: a changed server can lie."""
     wanted = set(RULES) - set(RULES_OPTIONAL)
@@ -180,7 +187,8 @@ def check_rules(rules):
 
 
 def keep_mark(old, new):
-    """A server that once had cheats on keeps saying so, for as long as it has the same identity."""
+    """A listed server that once had cheats on keeps saying so. Only while it stays listed with the same identity:
+    a host can lose the label by removing the entry and adding it again, or with a new identity."""
     used = lambda entry: bool(entry.get("rules", {}).get("cheats_used"))
     if old and new and old["identity"] == new["identity"] and used(old) and not used(new):
         raise Refused("This server was listed as one where cheats have been used. That label stays.")
@@ -254,6 +262,7 @@ def check_owner(base, head, author, maintainer):
     known = {entry["identity"]: entry for entry in base.values()}
     for slug in slugs:
         if slug in head:
+            check_terms(head[slug])
             keep_mark(known.get(head[slug]["identity"]), head[slug])
     return slugs
 
@@ -551,6 +560,8 @@ def run(args):
     entries = load(args.servers)
     if args.command == "check":
         print(f"{len(entries)} servers, all rules met.")
+        for slug in (slug for slug, entry in entries.items() if "terms" not in entry):
+            print(f"{slug}.json has no terms. A new or changed entry needs them: {TERMS[-1]}.")
     elif args.command == "probe":
         for slug, ok in prove_all(entries).items():
             print(f"{slug}: { {True: 'online', False: 'offline', None: 'cannot be checked from here'}[ok]}")

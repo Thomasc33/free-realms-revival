@@ -5,7 +5,7 @@
   "description": "The shape of servers/<name>.json. scripts/servers.py checks this and more: public addresses only, no duplicates, no links or official-sounding names, and only the owner may change an entry.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["name", "description", "address", "broker", "identity", "listing_key", "owner", "region", "terms"],
+  "required": ["name", "description", "address", "broker", "identity", "listing_key", "owner", "region"],
   "properties": {
     "name": {
       "type": "string",
@@ -49,7 +49,7 @@
       "pattern": "^https://([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,24}(/[A-Za-z0-9._~/+-]*)?$"
     },
     "terms": {
-      "description": "The version of docs/Server-operator-terms.md that the owner accepts for this listing.",
+      "description": "The version of docs/Server-operator-terms.md that the owner accepts for this listing. Every new or changed entry needs it; only an older entry may be without.",
       "enum": ["2026-12-23"]
     },
     "rules": {
@@ -59,7 +59,7 @@
       "required": ["cheats", "cheats_used", "coin_rate", "xp_rate"],
       "properties": {
         "cheats": { "description": "Players may cheat on their own character.", "type": "boolean" },
-        "cheats_used": { "description": "Cheats were on at some time. Stays true for good.", "type": "boolean" },
+        "cheats_used": { "description": "Cheats were on at some time. A change to a listed entry cannot take it back, but a host can by listing the server anew.", "type": "boolean" },
         "starting_coins": { "type": "integer", "minimum": 0, "maximum": 1000000 },
         "starting_station_cash": { "type": "integer", "minimum": 0, "maximum": 1000000 },
         "coin_rate": { "description": "Percent of the usual game.", "type": "integer", "minimum": 100, "maximum": 1000 },

@@ -137,6 +137,21 @@ class Rules(Folder):
         for bad in ("", "2020-01-01", "yes", None, True):
             refused(self, servers.check_entry, entry(terms=bad))
 
+    def test_an_entry_from_before_the_terms_stays_until_it_changes(self):
+        old = {k: v for k, v in entry().items() if k != "terms"}
+        self.put("old", old)
+        out = self.folder.parent / f"{self.folder.name}.json"
+        self.addCleanup(out.unlink, missing_ok=True)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(servers.main(["--servers", str(self.folder), "build", "--out", str(out),
+                                           "--no-probe", "--previous", str(self.folder / "old.json")]), 0)
+        self.assertEqual([row["slug"] for row in json.loads(out.read_text())["servers"]], ["old"])
+        check = lambda base, head: servers.check_owner(base, head, "some-host", False)
+        self.assertEqual(check({"old": old}, {"old": old, "new": entry(1)}), ["new"])
+        self.assertEqual(check({"old": old}, {"old": entry(description="New")}), ["old"])
+        for base in ({}, {"old": entry()}, {"old": {**old, "description": "Before"}}):
+            self.assertIn("terms", refused(self, check, base, {"old": old}))
+
     def test_rules_are_optional_and_every_wrong_value_is_refused(self):
         servers.check_entry(entry())
         servers.check_entry(entry(rules=rules()))

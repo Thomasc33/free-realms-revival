@@ -81,6 +81,8 @@ players. The workflow builds a **draft** release; `packaging/sign_release.py` ch
 }
 ```
 
+`terms` is needed in every new or changed entry; an older entry without it still loads and is published.
+
 `rules` is optional: older entries, launchers and announces lack it, and every reader treats it as not said. It is the
 host's own word. A changed server can lie, so it is shown as "The host says" and nothing depends on it. The live
 directory takes the same object with its own signature, so older directories still accept the announce.
