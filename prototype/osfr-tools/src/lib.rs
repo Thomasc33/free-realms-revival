@@ -125,6 +125,7 @@ pub mod supervised;
 pub mod sword_game;
 pub mod mystery_chest;
 pub mod mystery_chest_loot;
+pub mod name_filter;
 pub mod nameplate;
 pub mod net_policy;
 pub mod offer_boosts;
