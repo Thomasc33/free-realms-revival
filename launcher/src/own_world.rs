@@ -76,6 +76,10 @@ impl Own {
                 "the game server cannot read its players".to_owned()
             })
         };
+        // The servers can hold these with read access alone, `savesync` cannot. A copied folder may have them so.
+        for lock in ["savesync.lock", "state.lock", "state/characters/.osfr-gateway.lock", "state/character.json.gateway.lock"] {
+            platform::make_writable(&self.server.join(lock));
+        }
         let world = World::open(&self.server, device, Some(Box::new(check)))?;
         // A damaged account file must not stop the start: the server may still repair it.
         if let Err(error) = self.mark(&world, false) {
@@ -235,6 +239,20 @@ pub(crate) mod tests {
             assert!(own.prepare().is_err());
             assert!(!own.realm.join("enrolled").exists());
         }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn play_works_with_locks_that_may_only_be_read() {
+        let (root, own) = launcher("locks");
+        own.prepare().unwrap();
+        for lock in ["state.lock", "savesync.lock"] {
+            let path = own.server.join(lock);
+            let mut access = fs::metadata(&path).unwrap().permissions();
+            access.set_readonly(true);
+            fs::set_permissions(path, access).unwrap();
+        }
+        own.prepare().unwrap();
         fs::remove_dir_all(root).unwrap();
     }
 

@@ -135,6 +135,23 @@ pub fn make_runnable(path: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Let this user write to a file of theirs that says it may only be read. Any other file stays as it is.
+pub fn make_writable(path: &Path) {
+    let Ok(found) = std::fs::symlink_metadata(path) else { return };
+    let mut access = found.permissions();
+    if !found.is_file() || !access.readonly() {
+        return;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        access.set_mode(access.mode() | 0o200);
+    }
+    #[cfg(not(unix))]
+    access.set_readonly(false);
+    let _ = std::fs::set_permissions(path, access);
+}
+
 /// Whether `path` starts as this system's programs do. Windows refuses any other file by itself, but
 /// Unix hands one it does not know to the shell, which runs it as a script.
 pub fn is_program(path: &Path) -> bool {
