@@ -46,8 +46,8 @@ in the app: it is taken from the player's client and checked by its SHA-256. `So
 
 ### Events
 
-`Zone`, `SelfMoved`, `Own`, `Added`, `Moved`, `Animated`, `Removed`, `Chat`, `System`, `Packet`,
-`Disconnected`. What a renderer does with each is in the next section.
+`Zone`, `SelfMoved`, `Own`, `Added`, `Moved`, `Animated`, `Removed`, `Chat`, `System`, `Menu`,
+`Dialogue`, `QuestOffer`, `Packet`, `Expired`, `Disconnected`. What a renderer does with each is in the next section.
 
 - `Own` is the player's own body with everything worn. It comes on arrival (perhaps first without
   clothes, a moment later with them) and again after a change of look, job or clothes.
@@ -55,7 +55,13 @@ in the app: it is taken from the player's client and checked by its SHA-256. `So
   scale, place and heading. The same guid can be added again with a new look.
 - `SelfMoved` is the server placing the player. `walk` is not echoed.
 - `Zone` ends every actor known so far. The client answers the zone change itself.
-- `Packet` is everything not decoded, for example the answer to a click (26/9). The messages behind
+- `Menu` (26/9), `Dialogue` (26/3) and `QuestOffer` (49/1) carry text ids; `text(id)` gives the words.
+  They can also come unasked, on arrival for example.
+- `Expired` or `Disconnected` is the last event. `Expired`: the server ended the session because it
+  heard nothing from this client for a minute. It does not say so; the client notices that it stopped
+  answering, about 2 s after a suspended app wakes. `Disconnected` is every other end. The client never
+  enters again by itself.
+- `Packet` is everything not decoded, for example a shop. The messages behind
   `Own` (12, 38/5, 38/6, 38/21) come as `Packet` too, for the interface. `client.send` sends any
   request.
 - Names need the player's locale. `Solo` loads it; for a remote realm call `load_names(client)`.
@@ -84,8 +90,12 @@ while let Some(event) = client.next_event(Duration::ZERO) {
         Event::Removed { guid } => { actors.remove(&guid); }
         Event::Chat { speaker, name, text } => say(speaker, name, text),
         Event::System(text) => note(text),
+        Event::Menu(menu) => choose(menu),
+        Event::Dialogue(dialogue) => talk(dialogue),
+        Event::QuestOffer(offer) => quest(offer),
         Event::Packet(_) => {}
-        Event::Disconnected(why) => reconnect(why), // see "In the background"
+        Event::Expired => enter_again(), // both: see "In the background"
+        Event::Disconnected(why) => reconnect(why),
     }
 }
 player.step(…);                                                 // the renderer's own movement
@@ -135,7 +145,15 @@ no model in the packs.
   as a `Chat` with `speaker == client.guid()`, so do not print it when sending.
 - Send with `client.chat(text)`.
 - A tap on an actor with `interactable`: `client.interact(guid)`. The server wants the player near it.
-  The answer is a `Packet` (26/9, the menu), which nothing decodes yet; NPCs may also speak at once.
+  The answer is a `Menu`; NPCs may also speak at once. Send the player's answer with `client.send`:
+
+  | To | Bytes |
+  |---|---|
+  | `Menu` | `26, 0, 10, 0`, `guid` (u64), the choice's `id` (i32) |
+  | `Dialogue` | `26, 0, 6, 0`, the choice's `id` (i32) |
+  | `QuestOffer` | `49, 0, 2, 0, 0, 0`, `quest` (u32), `1` for yes or `0` for no |
+
+  Numbers are little-endian. The server closes a dialogue with the `Packet` `26, 0, 4, 0`.
 
 ## Saving
 
@@ -166,12 +184,13 @@ that without telling it, and may take its sockets. A solo server therefore does 
 background.
 
 1. On `didEnterBackground`, inside `beginBackgroundTask`: `solo.save()`. It took 13 to 34 ms on a PC.
-2. On return: if the app was away for more than a minute, or `client` reports `Disconnected`, make a
-   new `Client`. The server ends sessions that were silent for 60 seconds, and saves them. A frozen
-   app froze its server too, so the old session may still seem alive: replace it all the same. Try
-   `Client::connect` again for a few seconds before showing an error, as long as `running()`.
+2. On return, keep reading events. When `client` reports `Expired` or `Disconnected`, make a new
+   `Client`; the app need not watch the clock. The server ends sessions that were silent for 60
+   seconds, and saves them. A frozen app froze its server too, so the old session may also have
+   survived: then nothing is reported and play goes on. Try `Client::connect` again for a few seconds
+   before showing an error, as long as `running()`.
 3. If `solo.running()` is false the system took a socket: `solo.stop()`, then `Solo::start` again.
-   The player was saved when that happened.
+   The player was saved when that happened. The server may notice up to 0.2 s after the client.
 
 To replace `state` (a sync), stop first and start after. To be safe rather than quick, stop on every
 move to the background: starting again in the same process took 0.7 s on a PC and 0.2 to 0.3 s on a Mac.
@@ -186,8 +205,8 @@ that kept opening connections to the world's port did not keep the player out.
 
 **Tried** with `examples/phone.sh`, on a Mac and in an iPhone simulator (iOS 27): the process frozen
 for 65 s; frozen for 65 s after its sockets were taken with the system call iOS itself uses; and
-killed right after `save()`. The player was back at the same spot each time. The client and
-`running()` noticed lost sockets at once. One of the first simulator runs with lost sockets could not
+killed right after `save()`. The player was back at the same spot each time. The client noticed lost
+sockets at once, `running()` 0.05 to 0.16 s later. One of the first simulator runs with lost sockets could not
 reach the login after the restart, probably because starting a simulator stalls loopback TCP on the
 whole Mac; solo play no longer uses TCP to log in. **Not tried:** a real iPhone or iPad, the app states of a real app
 (`beginBackgroundTask`, memory warnings), battery use, and Android.

@@ -246,6 +246,10 @@ pub struct Bot {
     receiver: ReliableReceiver,
     started: Instant,
     last_sent: Instant,
+    /// Valid datagrams of the gateway, and how many of them answered a KeepAlive. A gateway that ended
+    /// the session for silence does not say so; it only stops answering.
+    pub heard: u64,
+    pub answers: u64,
     inbox: VecDeque<Vec<u8>>,
     pub received: Vec<(u16, Option<u16>, usize)>,
     /// Every message the server sends, for a client that shows the world ([`Bot::take_messages`]).
@@ -372,6 +376,8 @@ impl Bot {
             sender,
             started: Instant::now(),
             last_sent: Instant::now(),
+            heard: 0,
+            answers: 0,
             inbox: VecDeque::new(),
             received: Vec::new(),
             tap: None,
@@ -440,9 +446,14 @@ impl Bot {
             self.last_sent = Instant::now();
         }
         if self.last_sent.elapsed() > KEEPALIVE {
-            self.send_raw(6, &[])?;
+            self.keep_alive()?;
         }
         Ok(())
+    }
+
+    /// The gateway answers each one of a session it still has (`answers`).
+    pub fn keep_alive(&mut self) -> Result<(), String> {
+        self.send_raw(6, &[])
     }
 
     /// Queue one reliable application message; clears the expect inbox.
@@ -513,6 +524,7 @@ impl Bot {
             let Ok(packets) = decode_controls(&self.codec, &buffer[..length]) else {
                 continue; // bad CRC or foreign datagram
             };
+            self.heard += 1;
             for packet in packets {
                 match packet.opcode {
                     CUMULATIVE_ACK | SELECTIVE_ACK => {
@@ -573,6 +585,7 @@ impl Bot {
                         }
                     }
                     5 => return Err("gateway disconnected the session".into()),
+                    6 => self.answers += 1,
                     _ => {}
                 }
             }
@@ -760,6 +773,11 @@ impl Bot {
                 break;
             }
         }
+        self.hang_up();
+    }
+
+    /// Say goodbye without waiting for anything.
+    pub fn hang_up(&mut self) {
         let mut payload = self.config.connection_id.to_be_bytes().to_vec();
         payload.extend([0, 0]);
         let _ = self.send_raw(5, &payload);

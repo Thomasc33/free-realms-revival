@@ -42,7 +42,7 @@ fn listen(client: &Client, time: Duration, mut stop: impl FnMut(&Event) -> bool)
     let mut seen = Vec::new();
     while let Some(left) = end.checked_duration_since(Instant::now()) {
         let Some(event) = client.next_event(left.min(Duration::from_millis(50))) else { continue };
-        assert!(!matches!(event, Event::Disconnected(_)), "{event:?}");
+        assert!(!matches!(event, Event::Expired | Event::Disconnected(_)), "{event:?}");
         let done = stop(&event);
         seen.push(event);
         if done {

@@ -9,9 +9,12 @@ pub use client::{Character, CharacterRow, Client, Realm, characters, server_iden
 pub use looks::{StartingLook, new_character};
 pub use osfr_tools::{
     identity::NativeCreation, login::client_key as login_key,
+    npc_interaction::{
+        GOODBYE_CHOICE_RESPONSE as GOODBYE_CHOICE, QUEST_CHOICE_RESPONSE as QUEST_CHOICE,
+    },
     startup_world::NpcAttachment as Attachment,
 };
-pub use packets::{Actor, ActorKind, Event, Zone};
+pub use packets::{Actor, ActorKind, Choice, Dialogue, Event, Menu, QuestOffer, Zone, text};
 pub use solo::{Solo, SoloConfig};
 
 /// Give text ids their words, for actor names and speech: `client` is the folder with the player's

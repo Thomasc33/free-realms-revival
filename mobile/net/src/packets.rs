@@ -2,7 +2,9 @@
 //! writers and readers in `osfr_tools`, which cite the original client. Nothing here trusts the
 //! bytes: a message that does not parse is handed on raw.
 use osfr_tools::{
-    chat, social_chat,
+    chat,
+    npc_interaction::{decode_dialogue_26_3, decode_quest_offer_49_1},
+    social_chat,
     startup_world::{NpcAttachment, parse_add_npc},
     world_text::locale_text,
 };
@@ -29,9 +31,20 @@ pub enum Event {
     Chat { speaker: u64, name: String, text: String },
     /// A line without a speaker.
     System(String),
+    /// What can be done with a clicked actor (26/9). Send `[26, 0, 10, 0]`, `guid` and a choice's
+    /// `id` to pick one.
+    Menu(Menu),
+    /// An NPC speaks and waits for an answer (26/3): `[26, 0, 6, 0]` and a choice's `id`.
+    Dialogue(Dialogue),
+    /// A quest is offered (49/1) and stays open until answered: `[49, 0, 2, 0, 0, 0]`, `quest` and
+    /// a byte, 1 for yes.
+    QuestOffer(QuestOffer),
     /// Any other message, tunnel removed: a little-endian u16 family, mostly a u16 kind, the body.
     Packet(Vec<u8>),
-    /// The connection is over. Nothing follows.
+    /// The server ended the session because it heard nothing from this client for a minute: the app
+    /// was suspended, or the network was away. Nothing follows; a new `Client` enters again.
+    Expired,
+    /// The connection is over for any other reason. Nothing follows.
     Disconnected(String),
 }
 
@@ -42,6 +55,9 @@ impl Event {
             Self::Packet(message) => message.len(),
             Self::Chat { name, text, .. } => name.len() + text.len(),
             Self::System(text) => text.len(),
+            Self::Menu(Menu { choices, .. }) | Self::Dialogue(Dialogue { choices, .. }) => {
+                size_of::<Choice>() * choices.len()
+            }
             Self::Zone(zone) => zone.name.len() + zone.sky.len(),
             Self::Own(actor) | Self::Added(actor) => {
                 let worn = |piece: &NpcAttachment| {
@@ -67,6 +83,58 @@ impl Event {
             _ => 0,
         }
     }
+}
+
+/// The numbers named `text`, `name` and so on are ids for [`text`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Choice {
+    /// What to answer with.
+    pub id: i32,
+    pub text: i32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Menu {
+    pub guid: u64,
+    pub choices: Vec<Choice>,
+}
+
+/// `GOODBYE_CHOICE` among the ids ends the talk; `QUEST_CHOICE` leads to a `QuestOffer`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Dialogue {
+    pub text: i32,
+    pub choices: Vec<Choice>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct QuestOffer {
+    pub quest: u32,
+    pub name: i32,
+    pub intro: i32,
+    pub description: i32,
+}
+
+/// The words of a text id in the player's locale, without the markup for the original interface.
+/// `None` when there are none or no locale is loaded (`load_names`).
+pub fn text(id: i32) -> Option<String> {
+    locale_text(id).map(|text| plain(&text)).filter(|text| !text.is_empty())
+}
+
+fn plain(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some((before, tag)) = rest.split_once('<') {
+        out += before;
+        let Some((name, after)) = tag.split_once('>') else { break };
+        if name.to_lowercase().trim_end_matches(['/', ' ']) == "br" {
+            out.push('\n');
+        }
+        rest = after;
+    }
+    if !rest.contains('<') {
+        out += rest;
+    }
+    out.replace("\\n", "\n").trim().into()
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -146,6 +214,8 @@ impl Actor {
 
 /// (R) The most attachments of one player that are read or kept.
 const MAX_ATTACHMENTS: u32 = 64;
+/// The most rows the server puts in a menu.
+const MAX_CHOICES: u32 = 128;
 
 /// One message as events; a message that is not understood becomes one `Event::Packet`. `own` is
 /// the player's own body so far: its parts arrive in different messages.
@@ -290,6 +360,40 @@ fn read(message: &[u8], out: &mut Vec<Event>) -> Option<()> {
             }
             _ => return None,
         },
+        26 => match r.u16()? {
+            3 => {
+                let said = decode_dialogue_26_3(message).ok()?;
+                let choice = |row: &[u32; 5]| Choice { id: row[0] as i32, text: row[2] as i32 };
+                out.push(Event::Dialogue(Dialogue {
+                    text: said.initial_dwords[0] as i32,
+                    choices: said.choices.iter().map(choice).collect(),
+                }));
+            }
+            9 => {
+                let guid = r.u64()?;
+                r.skip(1)?;
+                let count = r.u32().filter(|count| *count <= MAX_CHOICES)?;
+                let choices = (0..count).map(|_| {
+                    let id = r.i32()?;
+                    r.skip(4)?;
+                    let text = r.i32()?;
+                    r.skip(16)?;
+                    Some(Choice { id, text })
+                });
+                let choices = choices.collect::<Option<_>>()?;
+                out.push(Event::Menu(Menu { guid, choices }));
+            }
+            _ => return None,
+        },
+        49 => {
+            let offer = decode_quest_offer_49_1(message).ok()?;
+            out.push(Event::QuestOffer(QuestOffer {
+                quest: offer.quest_id,
+                name: offer.name_string_id as i32,
+                intro: offer.intro_text_string_id as i32,
+                description: offer.description_string_id as i32,
+            }));
+        }
         77 => out.push(Event::System(chat::broadcast_text(message)?)),
         _ => return None,
     }
@@ -471,6 +575,44 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// With the server's own writers where it has public ones; the menu as `interaction_list_packet`.
+    #[test]
+    fn a_talk_is_read_whole_or_not_at_all() {
+        use osfr_tools::npc_interaction::*;
+        let words = |words: &[i32]| words.iter().flat_map(|w| w.to_le_bytes()).collect::<Vec<_>>();
+        let rows = words(&[2, 4, 11, 3300, 0, 0, 0, 0, -5, 12, 30139, 0, 0, 0, 0]);
+        let menu = [&[26, 0, 9, 0], &9u64.to_le_bytes()[..], &[0], &rows].concat();
+        let choices = |ids: [(i32, i32); 2]| ids.map(|(id, text)| Choice { id, text }).to_vec();
+        let mut said = decode_dialogue_26_3(&[&[26, 0, 3, 0][..], &[0; 89]].concat()).unwrap();
+        said.initial_dwords[0] = 24940;
+        said.choices = vec![dialogue_choice_row(310, 77), dialogue_choice_row(GOODBYE_CHOICE_RESPONSE, 8075)];
+        let mut offer = [&[49, 0, 1, 0, 0, 0], &words(&[501, 1, 2, 3, 4, 5])[..], &[0; 84]].concat();
+        for (message, event) in [
+            (menu.clone(), Event::Menu(Menu { guid: 9, choices: choices([(4, 3300), (-5, 30139)]) })),
+            (
+                encode_dialogue_26_3(&said).unwrap(),
+                Event::Dialogue(Dialogue { text: 24940, choices: choices([(310, 77), (300, 8075)]) }),
+            ),
+            (
+                offer.clone(),
+                Event::QuestOffer(QuestOffer { quest: 501, name: 3, intro: 1, description: 4 }),
+            ),
+        ] {
+            assert_eq!(events(&message), [event]);
+            for end in 0..message.len() {
+                assert_eq!(events(&message[..end]), [Event::Packet(message[..end].to_vec())]);
+            }
+        }
+        // A count the message does not hold, and another kind of the quest family.
+        for count in [3, 129, -1] {
+            let lie = [&menu[..13], &words(&[count]), &menu[17..]].concat();
+            assert!(matches!(events(&lie)[..], [Event::Packet(_)]));
+        }
+        offer[2] = 3;
+        assert!(matches!(events(&offer)[..], [Event::Packet(_)]));
+        assert_eq!(plain("Hi <font color='#fff'>you</font>!<br/>Bye <broken"), "Hi you!\nBye");
     }
 
     /// The equipment messages, with the server's own writer of an attachment.

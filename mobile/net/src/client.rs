@@ -19,7 +19,7 @@ use std::{
         mpsc::{Receiver, RecvTimeoutError, Sender, SyncSender, TryRecvError, channel, sync_channel},
     },
     thread::JoinHandle,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 
 /// The client build the server expects (`osfr-bot`'s default).
@@ -31,6 +31,11 @@ const MAX_EVENTS: usize = 32_768;
 /// (R) And their bytes: a realm may send large messages, and a phone has little memory.
 const MAX_EVENT_BYTES: usize = 64 << 20;
 const TICK: Duration = Duration::from_millis(10);
+/// The server ends a session it has not heard from for this long (`idle_timeout`), without a word.
+const SILENCE: Duration = Duration::from_secs(60);
+/// (R) A server in doubt is asked this often, and has this many chances to answer.
+const ASK_EVERY: Duration = Duration::from_millis(500);
+const ASKS: u32 = 4;
 
 /// Where to play and as whom. `Solo::realm` makes one for the solo server.
 #[derive(Clone)]
@@ -144,7 +149,7 @@ pub struct Client {
     events: Receiver<Event>,
     /// Bytes of the events nobody read yet.
     unread: Arc<AtomicUsize>,
-    ended: Arc<Mutex<Option<String>>>,
+    ended: Arc<Mutex<Option<Event>>>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -198,10 +203,14 @@ impl Client {
         let thread = std::thread::Builder::new()
             .name("realm-client".into())
             .spawn(move || {
-                let end = play(&mut bot, guid, &inbox, &outbox, &waiting).err();
-                bot.disconnect();
-                *reason.lock().unwrap_or_else(PoisonError::into_inner) =
-                    Some(end.unwrap_or("left the world".into()));
+                let end = play(&mut bot, guid, &inbox, &outbox, &waiting, SILENCE)
+                    .unwrap_or_else(Event::Disconnected);
+                if end == Event::Expired {
+                    bot.hang_up(); // Nobody is there to take what is still unsent.
+                } else {
+                    bot.disconnect();
+                }
+                *reason.lock().unwrap_or_else(PoisonError::into_inner) = Some(end);
                 drop(outbox); // Only now: a closed channel means the reason is there.
             })
             .map_err(|error| error.to_string())?;
@@ -227,10 +236,7 @@ impl Client {
                 Some(event)
             }
             Err(false) => None,
-            Err(true) => {
-                let reason = self.ended.lock().unwrap_or_else(PoisonError::into_inner).take();
-                reason.map(Event::Disconnected)
-            }
+            Err(true) => self.ended.lock().unwrap_or_else(PoisonError::into_inner).take(),
         }
     }
 
@@ -251,7 +257,8 @@ impl Client {
         self.send(&chat::local_request(text));
     }
 
-    /// Click on an actor. What follows (a dialogue, a shop, a menu) arrives as `Event::Packet`.
+    /// Click on an actor. What follows is mostly an `Event::Menu` or `Event::Dialogue`; a shop
+    /// arrives as `Event::Packet`.
     pub fn interact(&self, guid: u64) {
         self.send(&NpcInteractRequest { target: guid, trailing_flag: false }.encode());
     }
@@ -274,13 +281,76 @@ impl Drop for Client {
     }
 }
 
+/// A moment by both clocks: a sleeping phone stops the one, its owner may set the other.
+struct Moment(Instant, SystemTime);
+
+impl Moment {
+    fn now() -> Self {
+        Self(Instant::now(), SystemTime::now())
+    }
+
+    fn ago(&self) -> Duration {
+        self.0.elapsed().max(self.1.elapsed().unwrap_or_default())
+    }
+}
+
+/// Whether the server still has the session.
+struct Pulse {
+    silence: Duration,
+    /// The last sign that it does.
+    alive: Moment,
+    checked: Moment,
+    heard: u64,
+    asked: Option<Asked>,
+}
+
+struct Asked {
+    /// The answers there were before.
+    answers: u64,
+    times: u32,
+    last: Moment,
+}
+
+impl Pulse {
+    fn new(silence: Duration) -> Self {
+        Self { silence, alive: Moment::now(), checked: Moment::now(), heard: 0, asked: None }
+    }
+
+    /// True once the server has had no sign of this client for `silence` and does not answer. Call
+    /// it often, after reading everything that came. After a pause (a suspended app) only an answer
+    /// counts: other messages may be from before the server ended the session.
+    fn over(&mut self, bot: &mut Bot) -> Result<bool, String> {
+        let paused = std::mem::replace(&mut self.checked, Moment::now()).ago() >= self.silence / 6;
+        let heard = std::mem::replace(&mut self.heard, bot.heard) != bot.heard;
+        let answered = self.asked.as_ref().is_some_and(|asked| asked.answers != bot.answers);
+        if !paused && (answered || heard && self.asked.is_none()) {
+            (self.alive, self.asked) = (Moment::now(), None);
+        } else if paused || self.asked.is_none() && self.alive.ago() >= self.silence / 3 {
+            self.asked = Some(Asked { answers: bot.answers, times: 0, last: Moment::now() });
+        }
+        let Some(asked) = &mut self.asked else { return Ok(false) };
+        if asked.times > 0 && asked.last.ago() < ASK_EVERY {
+            return Ok(false);
+        }
+        if asked.times >= ASKS && self.alive.ago() >= self.silence {
+            return Ok(true);
+        }
+        bot.keep_alive()?;
+        (asked.times, asked.last) = (asked.times + 1, Moment::now());
+        Ok(false)
+    }
+}
+
+/// Until the player leaves or the connection ends; the last event says how.
 fn play(
     bot: &mut Bot,
     guid: u64,
     commands: &Receiver<Command>,
     events: &SyncSender<Event>,
     unread: &AtomicUsize,
-) -> Result<(), String> {
+    silence: Duration,
+) -> Result<Event, String> {
+    let mut pulse = Pulse::new(silence);
     let (mut place, mut sent) = (None, None::<Instant>);
     let (mut own, mut decoded) = (None, Vec::new());
     loop {
@@ -303,7 +373,8 @@ fn play(
                     bot.send_message(&bot::wrap(&message), "request")?;
                 }
                 Ok(Command::Leave) | Err(TryRecvError::Disconnected) => {
-                    return walk(bot, guid, &mut place);
+                    walk(bot, guid, &mut place)?;
+                    return Ok(Event::Disconnected("left the world".into()));
                 }
                 Err(TryRecvError::Empty) => break,
             }
@@ -313,6 +384,9 @@ fn play(
             sent = Some(Instant::now());
         }
         bot.pump(TICK)?;
+        if pulse.over(bot)? {
+            return Ok(Event::Expired);
+        }
     }
 }
 
@@ -334,5 +408,52 @@ mod tests {
         assert_eq!(ask("[::ffff:127.0.0.1]:9").unwrap(), "127.0.0.1:9");
         assert_eq!(ask("[2001:db8::1]:9").unwrap(), "[2001:db8::1]:9");
         assert!(ask("[::ffff:0.0.0.0]:9").is_err() && ask("[::ffff:169.254.1.1]:9").is_err());
+    }
+
+    /// A gateway that answers, then ends the session without a word, as the real one does.
+    #[test]
+    fn a_session_the_server_dropped_for_silence_is_reported() {
+        let silence = Duration::from_millis(1200);
+        let gateway = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        gateway.set_read_timeout(Some(Duration::from_millis(50))).unwrap();
+        let address = gateway.local_addr().unwrap();
+        let began = Instant::now();
+        let lives = silence * 3;
+        let server = std::thread::spawn(move || {
+            let (mut buffer, mut asked) = ([0; 512], 0);
+            while asked < ASKS {
+                let Ok((length, peer)) = gateway.recv_from(&mut buffer) else { continue };
+                match (&buffer[..length], began.elapsed() < lives) {
+                    ([0, 1, _, _, _, _, id @ ..], _) => {
+                        let accept = [&[0, 2], &id[..4], &[0; 7], &512u32.to_be_bytes()].concat();
+                        gateway.send_to(&accept, peer).unwrap();
+                    }
+                    ([0, 6], true) => drop(gateway.send_to(&[0, 6], peer).unwrap()),
+                    ([0, 6], false) => {
+                        // A last message that says nothing about the session.
+                        asked += 1;
+                        gateway.send_to(&[0, 21, 0, 0], peer).unwrap();
+                    }
+                    _ => {}
+                }
+            }
+        });
+        let mut bot = Bot::connect_silent(BotConfig {
+            gateway: address,
+            name: "client".into(),
+            connection_id: 7,
+            guid: 1,
+            ticket: String::new(),
+            version: VERSION.into(),
+            expect_timeout_ms: 1000,
+            quiet: true,
+        })
+        .unwrap();
+        let (_commands, inbox) = channel();
+        let (outbox, _events) = sync_channel(8);
+        let end = play(&mut bot, 1, &inbox, &outbox, &AtomicUsize::new(0), silence);
+        assert_eq!(end, Ok(Event::Expired));
+        assert!(began.elapsed() >= lives, "a quiet server that answers is not reported");
+        server.join().unwrap();
     }
 }

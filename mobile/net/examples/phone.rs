@@ -57,7 +57,7 @@ mod apple {
         moved: usize,
         animated: usize,
         chat: usize,
-        ended: Option<String>,
+        ended: Option<Event>,
     }
 
     fn listen(client: &Client, seconds: f32) -> Seen {
@@ -70,8 +70,8 @@ mod apple {
                 Some(Event::Moved { .. }) => seen.moved += 1,
                 Some(Event::Animated { .. }) => seen.animated += 1,
                 Some(Event::Chat { .. }) => seen.chat += 1,
-                Some(Event::Disconnected(why)) => {
-                    seen.ended = Some(why);
+                Some(end @ (Event::Expired | Event::Disconnected(_))) => {
+                    seen.ended = Some(end);
                     break;
                 }
                 _ => {}
@@ -166,10 +166,19 @@ mod apple {
                 std::thread::sleep(Duration::from_millis(50));
                 println!("continued after {:?}", slept.elapsed().unwrap());
                 let seen = listen(&client, 5.0);
+                // The two notice lost sockets each on their own.
+                let noticing = Instant::now();
+                while way == "lost" && solo.running() && noticing.elapsed().as_secs() < 5 {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                println!("server looked at for {:?} more", noticing.elapsed());
                 println!("client: {:?}; server running: {}", seen.ended, solo.running());
                 if way == "lost" {
                     assert!(seen.ended.is_some(), "the client noticed");
                     assert!(!solo.running(), "the server noticed");
+                } else {
+                    // Client and server woke together: the session is over, or it goes on.
+                    assert!(matches!(seen.ended, None | Some(Event::Expired)));
                 }
                 drop(client);
                 if !solo.running() {
