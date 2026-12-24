@@ -2252,6 +2252,8 @@ dependencies = [
  "log",
  "md-5",
  "miniz_oxide 0.8.9",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
  "semver",
  "serde",
  "serde_json",

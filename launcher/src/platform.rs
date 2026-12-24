@@ -79,6 +79,23 @@ pub fn install_home() -> Option<PathBuf> {
     Some(home_folder(Some("XDG_DATA_HOME"), ".local/share")?.join("free-realms-revival"))
 }
 
+/// The largest inside of a window on the main screen, where the game opens, in points: what the menu
+/// bar and the Dock leave, less a title bar. In a taller one the game's picture is squeezed: 1600 x 992
+/// showed as 1600 x 959 on a screen of 1080, and 1024 x 768 as 1024 x 748 on one of 810 (2026-12-23).
+/// `None` where the launcher goes by the size of the screen.
+#[cfg(target_os = "macos")]
+pub fn window_room() -> Option<(f32, f32)> {
+    const TITLE: f64 = 32.0; // macOS 27; earlier ones have 28
+    let main = objc2_app_kit::NSScreen::screens(objc2::MainThreadMarker::new()?).firstObject()?;
+    let room = main.visibleFrame().size;
+    Some((room.width as f32, (room.height - TITLE) as f32))
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn window_room() -> Option<(f32, f32)> {
+    None
+}
+
 /// Everything the launcher and the programs it starts write is for this account only, as Windows'
 /// profile folders are. Call it first in `main`.
 pub fn keep_files_private() {
@@ -118,20 +135,6 @@ pub fn make_runnable(path: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// System name, version and processor, and this computer's name.
-#[cfg(unix)]
-pub(crate) fn uname() -> Option<(String, String)> {
-    // SAFETY: a zeroed structure of the documented type; on success every field is NUL terminated.
-    unsafe {
-        let mut names: libc::utsname = std::mem::zeroed();
-        if libc::uname(&mut names) != 0 {
-            return None;
-        }
-        let text = |field: *const libc::c_char| std::ffi::CStr::from_ptr(field).to_string_lossy().into_owned();
-        let system = [names.sysname.as_ptr(), names.release.as_ptr(), names.machine.as_ptr()].map(text).join(" ");
-        Some((system, text(names.nodename.as_ptr())))
-    }
-}
 /// Whether `path` starts as this system's programs do. Windows refuses any other file by itself, but
 /// Unix hands one it does not know to the shell, which runs it as a script.
 pub fn is_program(path: &Path) -> bool {
@@ -149,3 +152,17 @@ pub fn is_program(path: &Path) -> bool {
         }
 }
 
+/// System name, version and processor, and this computer's name.
+#[cfg(unix)]
+pub(crate) fn uname() -> Option<(String, String)> {
+    // SAFETY: a zeroed structure of the documented type; on success every field is NUL terminated.
+    unsafe {
+        let mut names: libc::utsname = std::mem::zeroed();
+        if libc::uname(&mut names) != 0 {
+            return None;
+        }
+        let text = |field: *const libc::c_char| std::ffi::CStr::from_ptr(field).to_string_lossy().into_owned();
+        let system = [names.sysname.as_ptr(), names.release.as_ptr(), names.machine.as_ptr()].map(text).join(" ");
+        Some((system, text(names.nodename.as_ptr())))
+    }
+}

@@ -601,6 +601,8 @@ pub(crate) struct Launcher {
     /// v0.3.1: the realm chooser over the hero scene (Change).
     realm_popup: bool,
     /// Server browser: list the hosted realm, its name and description (saved in launcher.json).
+    /// The room this screen has for the game's window, once known.
+    room: Option<(f32, f32)>,
     list_realm: bool,
     test_realm: bool,
     realm_name: String,
@@ -752,6 +754,7 @@ impl Launcher {
             test_realm: false,
             realm_name: String::new(),
             realm_description: String::new(),
+            room: None,
             servers_page: false,
             modding: modding::Modding::default(),
             problem: problem::Problem::new(cc),
@@ -946,7 +949,7 @@ impl Launcher {
             packs = agreed;
         }
         let looks = self.mods_start(packs);
-        let settings = self.settings;
+        let settings = self.fitted(self.settings);
         let on_this_pc = address
             .parse::<std::net::SocketAddr>()
             .is_ok_and(|a| a.ip().is_loopback());
@@ -1084,7 +1087,7 @@ impl Launcher {
             return;
         }
         let locale = (!self.locale.trim().is_empty()).then(|| PathBuf::from(&self.locale));
-        let settings = self.settings;
+        let settings = self.fitted(self.settings);
         let protection = if self.sandbox {
             Protection::Preferred
         } else {
@@ -1118,6 +1121,15 @@ impl Launcher {
             self.message = "Free Realms needs Microsoft's DirectX End-User Runtime (d3dx9_31.dll is missing). Install it, then press PLAY again.".into();
         }
         self.directx_missing
+    /// The window size the game gets. In Wine it must fit the screen (`LaunchSettings::within`);
+    /// Windows itself opens any size as asked.
+    fn fitted(&self, settings: LaunchSettings) -> LaunchSettings {
+        match self.room {
+            Some(room) if platform::USES_WINE => settings.within(room.0, room.1),
+            _ => settings,
+        }
+    }
+
     }
 
     /// Install or update the local server from the latest GitHub release, off the UI thread.
@@ -1912,7 +1924,7 @@ impl Launcher {
                     &self.art,
                     label,
                     Vec2::new(if width == 1600 { 134.0 } else { 118.0 }, 38.0),
-                    true,
+                    self.fitted(LaunchSettings { width, height }) == LaunchSettings { width, height },
                     theme::ButtonSkin::Standard,
                 );
                 self.record_focus(target, &preset);
@@ -1929,6 +1941,10 @@ impl Launcher {
             .checkbox(
                 &mut self.controller_on,
                 "Use a controller to navigate the launcher",
+        let fitted = self.fitted(self.settings);
+        if fitted != self.settings {
+            ui.small(format!("Too large for this screen: the game will open at {} x {}.", fitted.width, fitted.height));
+        }
             )
             .on_hover_text("D-pad: move    A: select    B: back    Start: settings");
         self.record_focus(FocusTarget::ControllerToggle, &controller);
@@ -2170,13 +2186,15 @@ impl eframe::App for Launcher {
             }
         }
         if self.fit_window
-            && let Some(screen) = ctx.input(|i| {
-                let native = i.viewport().native_pixels_per_point.unwrap_or(1.0);
-                Some(i.viewport().monitor_size? * i.pixels_per_point() / native)
-            })
+            && let Some(room) = self.room
         {
             self.fit_window = false;
-            self.settings = LaunchSettings::for_screen(screen.x, screen.y);
+            self.settings = LaunchSettings::LARGEST.within(room.0, room.1);
+        let screen = ctx.input(|i| {
+            let native = i.viewport().native_pixels_per_point.unwrap_or(1.0);
+            Some(i.viewport().monitor_size? * i.pixels_per_point() / native)
+        });
+        self.room = platform::window_room().or(screen.map(|size| LaunchSettings::room(size.x, size.y)));
         }
         if self.font_client != self.client {
             self.font_client.clone_from(&self.client);

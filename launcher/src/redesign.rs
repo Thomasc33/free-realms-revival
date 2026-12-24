@@ -2155,7 +2155,7 @@ Open the **Host** tab and pick who can join:
 - **Just me**: only this PC.
 - **Friends nearby**: friends on the same Wi-Fi or on Tailscale join at the address the Host tab shows.
 - **Internet**: forward UDP 20041 and 20042 and TCP 20043 on your router to this PC, then enter your public IP (**Find it** looks it up). If your router's internet address differs from it or starts with 100.64 to 100.127, your provider shares one address between homes and forwarding will not work: use Tailscale instead.
-Press **HOST & PLAY** and allow the Windows firewall prompt for private networks. Then press **Copy join details** and send the realm address and server identity to your players. The realm runs while your game is open. To choose who can join, list their handles in server/state/whitelist.txt.
+Press **HOST & PLAY**. If your firewall asks, allow it for private networks. Then press **Copy join details** and send the realm address and server identity to your players. The realm runs while your game is open. To choose who can join, list their handles in server/state/whitelist.txt.
 
 ## 4. Join a friend's realm
 Press **Change** above PLAY NOW!, then **Join a friend's realm**. Paste the join details your host copied (realm address and server identity), check the fingerprint matches theirs, pick your name and press **Join**. Your key stays on this PC and no password is ever sent. Then press **PLAY NOW!**; your first login makes your account there.
@@ -2727,10 +2727,20 @@ mod update_popup_tests {
             ((1366.0, 768.0), (1350, 680)),
             ((320.0, 200.0), (640, 480)),
         ] {
-            let settings = LaunchSettings::for_screen(screen.0, screen.1);
+            let room = LaunchSettings::room(screen.0, screen.1);
+            let settings = LaunchSettings::LARGEST.within(room.0, room.1);
             assert_eq!((settings.width, settings.height), size);
             settings.validate().unwrap();
         }
+    }
+
+    #[test]
+    fn a_window_too_large_for_the_screen_is_made_to_fit_it() {
+        let size = |width, height| LaunchSettings { width, height };
+        assert_eq!(size(1024, 768).within(1920.0, 748.0), size(1024, 748));
+        assert_eq!(size(1600, 992).within(1920.0, 959.0), size(1600, 959));
+        assert_eq!(size(1280, 720).within(1920.0, 959.0), size(1280, 720));
+        assert_eq!(size(3840, 2160).within(200.0, 200.0), size(640, 480));
     }
 
     #[test]

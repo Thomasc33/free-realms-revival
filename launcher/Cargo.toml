@@ -34,6 +34,11 @@ eframe = { version = "=0.33.3", default-features = false, features = ["x11", "wa
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
+# Already in the lockfile through eframe; src/platform.rs asks for the room between menu bar and Dock.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSScreen"] }
+
 # HTTPS and hashes, which Windows brings itself (src/patch/portable.rs).
 [target.'cfg(any(unix, osfr_portable))'.dependencies]
 md-5 = "0.10"

@@ -34,6 +34,7 @@ None of these is in the Windows builds, which keep WinHTTP and CNG.
 | ureq | 2.12 | MIT OR Apache-2.0 | HTTPS downloads. Brings rustls (Apache-2.0 OR ISC OR MIT), ring (Apache-2.0 AND ISC) and webpki-roots (CDLA-Permissive-2.0): Mozilla's certificates, not the system's |
 | sha2, md-5 | 0.10 | MIT OR Apache-2.0 | Hashes that CNG makes in Windows |
 | libc | 0.2 | MIT OR Apache-2.0 | umask, user id, computer name and kind, opening files without following links |
+| objc2, objc2-app-kit (macOS only) | 0.6, 0.3 | MIT; Zlib OR Apache-2.0 OR MIT | The room between menu bar and Dock (`platform::window_room`); already in the lockfile through eframe |
 
 On Linux eframe also gets its x11 and wayland features, and gilrs needs the system's libudev.
 
