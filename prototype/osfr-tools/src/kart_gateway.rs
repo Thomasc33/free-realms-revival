@@ -128,6 +128,12 @@ pub struct ActiveKartEntry {
     pub row: Option<u32>,
 }
 
+// These two published kart_entry.json files differ only by Wildwood's `max_claims`, 128 and 279, so a
+// save of the first is a save of the second. Every character holds this hash, raced or not.
+// Pin both ends: another change to the file still needs its own compatibility review.
+const BEFORE_CLAIM_ROOM: &str = "b01169529a08a9314dc921860fa9c543eeb7772ee64f31d4f070cc9790c8a62a";
+const WITH_CLAIM_ROOM: &str = "3afed1e3ec560ff21975648b597452a7841c187b0012c8acc6f3ded8e654bfd5";
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct KartGatewayState {
@@ -674,7 +680,7 @@ impl KartGateway {
         })?;
         let (content, hash, (gates, tracks, ai, rows, texts_offset), (vehicles, looks, garage_content)) =
             shared;
-        let state = saved.unwrap_or(KartGatewayState {
+        let mut state = saved.unwrap_or(KartGatewayState {
             version: 1,
             content_sha256: hash.clone(),
             next_instance: 48_000_001,
@@ -683,6 +689,9 @@ impl KartGateway {
             last_paid_unix: None,
             loadouts: Loadouts::default(),
         });
+        if state.content_sha256 == BEFORE_CLAIM_ROOM && hash == WITH_CLAIM_ROOM {
+            state.content_sha256.clone_from(&hash);
+        }
         if state.version != 1
             || state.content_sha256 != hash
             || !(48_000_001..=i32::MAX as u32).contains(&state.next_instance)
@@ -732,7 +741,6 @@ impl KartGateway {
                 return Err(invalid("invalid active kart entry snapshot"));
             }
         }
-        let mut state = state;
         if orphaned {
             state.race = None;
         }

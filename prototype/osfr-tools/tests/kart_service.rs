@@ -4040,7 +4040,7 @@ fn private_capture_route_is_accepted() {
             max_speed_mps: 60.0,
             max_step_ms: 30_000,
             max_race_ms: 600_000,
-            max_claims: 128,
+            max_claims: 279,
             max_observations: 20_000,
             claim_window_ms: 3_000,
         },

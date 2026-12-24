@@ -7471,7 +7471,7 @@
       "max_speed_mps": 60.0,
       "max_step_ms": 600000,
       "max_race_ms": 600000,
-      "max_claims": 128,
+      "max_claims": 279,
       "max_observations": 120000
     },
     "gate_band": {

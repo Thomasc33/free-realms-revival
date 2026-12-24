@@ -53,7 +53,7 @@ const FILES: &[&str] = &[
 const FROZEN_SHA256: &[(&str, &str)] = &[
     (
         "encounters.json",
-        "2d465c7e70edcd725345f512c26883fb0d31124e2af89d1b103e432927b5d9a4",
+        "0208f1f8e1d9ff61a342393e061f0d8d3ddd0fb85e99f280430c94948bdb3791",
     ),
     (
         "encounter-template.bin",
@@ -61,7 +61,7 @@ const FROZEN_SHA256: &[(&str, &str)] = &[
     ),
     (
         "kart_entry.json",
-        "b01169529a08a9314dc921860fa9c543eeb7772ee64f31d4f070cc9790c8a62a",
+        "3afed1e3ec560ff21975648b597452a7841c187b0012c8acc6f3ded8e654bfd5",
     ),
     (
         "kart_lobby.json",
@@ -88,13 +88,13 @@ const FROZEN_SHA256: &[(&str, &str)] = &[
         // P-quest-games: the rich veins' rows 92-100, each its ore board paying the client's
         // bonus gem (malachite, garnet, amethyst, ruby, fire agate).
         // MG (C5): the four clickable powerups and a 5% powerup share on every board (R).
-        "a0e43ed70cf1711ad8b2de192018d8de10a5b791ced47d3002dac5060df6295d",
+        "1926e7eb8030d6d955a9b6231c0d47a16a8513e3defaedc46015c84d83fe48b2",
     ),
     (
         "harvesting.json",
         // L934: Chugaroot Farm (113) and Thorny Tillage (119).
         // MG (C5): powerups (5%, the four clickables) and locked tiles (8%) (R).
-        "c7930adfaf69c124d7d32da9b043c8135d3205d3d5103d732eea46bf337433a9",
+        "542c7436e2011e57ef3ce7746703788af436f92d60620d94f874a63650ccba58",
     ),
     (
         // L103: the six Mail Sorting boards.
@@ -158,6 +158,21 @@ fn frozen_activity_bytes_are_the_reviewed_snapshot() {
         let bytes = fs::read(data_content().join(name)).unwrap();
         assert_eq!(digest(&bytes), *expected, "{name} changed");
     }
+}
+
+/// Every character saves the hash of `kart_entry.json`. Without the step from the file of v0.5.1 to
+/// this one, no older character could log in.
+#[test]
+fn a_save_from_before_the_wildwood_claim_limit_still_loads() {
+    let now = KartGateway::load(&data_content(), None).unwrap().unwrap().state().clone();
+    let with = |hash: &str| {
+        let mut save = now.clone();
+        save.content_sha256 = hash.into();
+        KartGateway::load(&data_content(), Some(save))
+    };
+    let old = with("b01169529a08a9314dc921860fa9c543eeb7772ee64f31d4f070cc9790c8a62a").unwrap().unwrap();
+    assert_eq!(old.state(), &now, "saved again as a character of this content");
+    assert!(with(&"0".repeat(64)).is_err(), "any other content is still refused");
 }
 
 #[test]
