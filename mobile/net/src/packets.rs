@@ -110,7 +110,7 @@ impl Actor {
     }
 }
 
-/// (R) The most attachments of one player that are read.
+/// (R) The most attachments of one player that are read or kept.
 const MAX_ATTACHMENTS: u32 = 64;
 
 /// One message as events; a message that is not understood becomes one `Event::Packet`. `own` is
@@ -133,14 +133,14 @@ fn dress(message: &[u8], own: &mut Option<Actor>, out: &mut Vec<Event>) -> Optio
         (12, _) => {
             r.skip(4 + 8)?;
             let mut body = Actor { guid: r.u64()?, model: r.i32()?, ..Actor::person() };
-            (body.head, body.hair) = (r.text()?, r.text()?);
+            (body.head, body.hair) = (r.word()?, r.word()?);
             (body.hair_color, body.eye_color) = (r.i32()?, r.i32()?);
-            (body.skin_tone, body.face_paint) = (r.text()?, r.text()?);
-            body.customization = r.text()?;
+            (body.skin_tone, body.face_paint) = (r.word()?, r.word()?);
+            body.customization = r.word()?;
             r.skip(20)?;
             (body.position, body.heading) = r.place()?;
             r.skip(12)?;
-            body.name = format!("{} {}", r.text()?, r.text()?).trim().to_owned();
+            body.name = format!("{} {}", r.word()?, r.word()?).trim().to_owned();
             if let Some(before) = own.take().filter(|before| before.guid == body.guid) {
                 body.attachments = before.attachments;
             }
@@ -155,8 +155,13 @@ fn dress(message: &[u8], own: &mut Option<Actor>, out: &mut Vec<Event>) -> Optio
                 if r.i32()? != body.profile {
                     return None;
                 }
-                body.attachments.retain(|worn| worn.slot != piece.slot);
-                body.attachments.push(piece);
+                match body.attachments.iter().position(|worn| worn.slot == piece.slot) {
+                    Some(at) => body.attachments[at] = piece,
+                    None if body.attachments.len() < MAX_ATTACHMENTS as usize => {
+                        body.attachments.push(piece);
+                    }
+                    None => return None,
+                }
             }
             // And taken off.
             6 => {
@@ -177,6 +182,8 @@ fn dress(message: &[u8], own: &mut Option<Actor>, out: &mut Vec<Event>) -> Optio
         },
         _ => return None,
     }
+    // One of a batch is enough, and keeps many small messages from becoming many whole bodies.
+    out.retain(|event| !matches!(event, Event::Own(_)));
     out.push(Event::Own(Box::new(own.clone()?)));
     Some(())
 }
@@ -296,9 +303,9 @@ fn attachments(r: &mut Reader) -> Option<Vec<NpcAttachment>> {
 
 fn attachment(r: &mut Reader) -> Option<NpcAttachment> {
     Some(NpcAttachment {
-        model_name: r.text()?,
-        texture_alias: r.text()?,
-        tint_alias: r.text()?,
+        model_name: r.word()?,
+        texture_alias: r.word()?,
+        tint_alias: r.word()?,
         tint_id: r.i32()?,
         composite_effect_id: r.i32()?,
         slot: r.i32()?,
@@ -372,6 +379,11 @@ impl<'a> Reader<'a> {
     pub fn text(&mut self) -> Option<String> {
         let length = self.u32()? as usize;
         Some(String::from_utf8_lossy(self.take(length)?).into_owned())
+    }
+
+    /// The name of a person or an asset. (R) The packs' longest is far shorter.
+    fn word(&mut self) -> Option<String> {
+        self.text().filter(|text| text.len() <= 256)
     }
 
     /// Finite numbers only: a renderer must not be handed a NaN.
@@ -460,8 +472,12 @@ mod tests {
         assert_eq!(send(21, &active).unwrap(), ["hat"]);
         let on = |model, slot, id| [piece(model, slot).as_slice(), &job(id), &[0; 5]].concat();
         assert_eq!(send(5, &on("boots", 5, 6)).unwrap(), ["hat", "boots"]);
-        assert_eq!(send(5, &on("crown", 1, 6)).unwrap(), ["boots", "crown"]);
+        assert_eq!(send(5, &on("crown", 1, 6)).unwrap(), ["crown", "boots"]);
         assert_eq!(send(5, &on("helmet", 1, 7)), None, "another job's clothes");
         assert_eq!(send(6, &[job(5), job(6)].concat()).unwrap(), ["crown"]);
+        // A hostile realm cannot pile clothes up.
+        let piled = (0..500).filter_map(|slot| send(5, &on("rag", slot, 6))).last().unwrap();
+        assert_eq!(piled.len(), MAX_ATTACHMENTS as usize);
+        assert_eq!(send(5, &on(&"x".repeat(300), 1, 6)), None);
     }
 }
