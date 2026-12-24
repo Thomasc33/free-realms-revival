@@ -139,6 +139,43 @@ freerealms-server cheat "coins 1000"
 An admin can do everything, so do not give this to people you do not know well. `cheat` works on your own character,
 and only while you are playing.
 
+## Choose the rules
+
+`setup` asks whether you want to change the rules. You can also name single ones, with the server stopped:
+
+```sh
+freerealms-server setup --yes --cheats on --starting-coins 500 --starting-station-cash 100 --xp-rate 200
+```
+
+| In `server.conf` | Flag | What it does |
+|---|---|---|
+| `cheats` | `--cheats on` or `off` | `off` (the start): only admins can cheat. `on`: see below. |
+| `starting_coins` | `--starting-coins N` | Coins of a new character, 0 to 1000000. Empty, or `game`: the usual game (none). |
+| `starting_station_cash` | `--starting-station-cash N` | The same for Station Cash. Empty, or `game`: the usual small welcome. |
+| `coin_rate`, `xp_rate` | `--coin-rate N`, `--xp-rate N` | Coins and XP earned by playing, in percent: 100 is the usual game, 200 is double, 1000 is the most. Trades, sales, refunds and codes stay as they are. |
+
+A character gets its start once, when it first enters the world. That includes a character made before you set the
+numbers that never entered. A character that already played never gets it, also when its old save holds only pets or
+houses, and changing the numbers later changes nothing for it. A player who deletes a
+character and makes a new one gets a new start, so large numbers can be collected that way.
+
+**With cheats on,** every player can type these in the chat, for their own character only:
+
+- `realm level 10` sets the level of the job they are using
+- `realm coins 500` gives coins
+- `realm give 5` or `realm give 5 2` gives an item by its number
+- `realm goto NAME`, `realm goto X Z` or `realm goto X Y Z` moves them within the zone, to a character of the game
+  or a place
+
+They cannot do anything to another player, find or follow one, or use an admin's or moderator's powers. They can
+still trade or give away what they made this way, as with anything they own.
+
+**Cheats leave a mark that stays.** From the first start with cheats on, `status` and your entry in the public list
+say "cheats have been used" about this world, also after you turn them off, restore an older backup or
+import a world. A character that used a cheat is marked too, admins included: see the last column of `players --all`. The marks are
+plain files on your computer. They help an honest host tell players the truth; they are not proof, because anyone
+can change their own server and its files.
+
 ## Mods
 
 Mods change your world, and can give players new pictures and sounds. They go in the `mods` folder of your server
@@ -202,8 +239,15 @@ details are in the `logs` folder.
 
 Only for public servers. Your address and your GitHub name become public.
 
+First read the [server operator terms](Server-operator-terms.md): you sell nothing, and donations go only towards
+the real hosting costs and bring no benefit in the game. They are a condition of the list, not of the program.
+`--accept-terms` says that you accept them.
+
 ```sh
-freerealms-server registry-entry --owner YOUR-GITHUB-NAME --region EU --description "Everyone is welcome"
+freerealms-server registry-entry --owner YOUR-GITHUB-NAME --region EU --accept-terms --description "Everyone is welcome"
 ```
 
 It prints a file for the `servers` folder of this repository. Add it with a pull request.
+
+The file also says your rules: cheats, the start and the rates. Players see them in the launcher as "The host says".
+When you change the rules, make the file again and send the change.

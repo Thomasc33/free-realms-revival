@@ -57,14 +57,19 @@ Any time:
   backup [FOLDER]       copy players, settings and keys (stop the server first)
   restore FOLDER        bring a backup back
   doctor                find out why something does not work
-  registry-entry --owner GITHUB-NAME --region EU [--description TEXT] [--website URL]
-                        a file for the public server list
+  registry-entry --owner GITHUB-NAME --region EU --accept-terms [--description TEXT] [--website URL]
+                        a file for the public server list; its terms:
+                        docs/Server-operator-terms.md
 
 Flags for setup:
   --name NAME           what your server is called
   --private | --friends | --public    only this computer | home network or VPN | the internet
   --address IP          your address, for --friends and --public
   --invited-only | --anyone           who may make an account
+  --cheats on|off       may every player cheat on their own character (off: admins only)
+  --starting-coins N | --starting-station-cash N
+                        what a new character starts with, 0 to 1000000 (or: game)
+  --coin-rate N | --xp-rate N         percent of the usual game, 100 to 1000
   --game DIR            your game folder, the one with FreeRealms.exe (it is only read)
   --content DIR         the server's world content, if it is not found by itself
   --import launcher     start with the players of your launcher's own world (or a folder)
@@ -95,8 +100,14 @@ const SETUP_FLAGS: &[Flag] = &[
     ("--login-port", true),
     ("--account-port", true),
     ("--yes", false),
+    ("--cheats", true),
+    ("--starting-coins", true),
+    ("--starting-station-cash", true),
+    ("--coin-rate", true),
+    ("--xp-rate", true),
 ];
-const REGISTRY_FLAGS: &[Flag] = &[("--owner", true), ("--region", true), ("--description", true), ("--website", true)];
+const REGISTRY_FLAGS: &[Flag] =
+    &[("--owner", true), ("--region", true), ("--description", true), ("--website", true), ("--accept-terms", false)];
 
 pub struct Arguments {
     pub words: Vec<String>,

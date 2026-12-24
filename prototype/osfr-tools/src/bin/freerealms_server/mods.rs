@@ -3,6 +3,7 @@
 //! turns it off. Changes count from the next start.
 use crate::files::World;
 use crate::{Arguments, system};
+use osfr_tools::character_store::replace_bytes;
 use osfr_tools::mods::{self, Manifest, Pack};
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -55,7 +56,7 @@ pub fn prepare(world: &World) -> Result<(Vec<PathBuf>, Option<PathBuf>), String>
         return Ok((folders, None));
     }
     let bytes = mods::pack_list(&serde_json::to_vec(&packs).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-    fs::write(&list, bytes).map_err(|error| format!("Cannot write {}: {error}", list.display()))?;
+    replace_bytes(&list, &bytes).map_err(|error| format!("Cannot write {}: {error}", list.display()))?;
     Ok((folders, Some(list)))
 }
 
@@ -82,7 +83,7 @@ pub fn command(world: &World, args: &Arguments) -> Result<u8, String> {
                     author: String::new(),
                     description: String::new(),
                 };
-                fs::write(dir.join(mods::MANIFEST), serde_json::to_vec_pretty(&manifest)?)
+                replace_bytes(&dir.join(mods::MANIFEST), &serde_json::to_vec_pretty(&manifest)?)
             });
             made.map_err(|error| format!("Cannot make {}: {error}", dir.display()))?;
             println!("Made {}\nserver takes changes to the world, client takes pictures. The guide: docs/Modding.md", dir.display());
@@ -115,8 +116,8 @@ pub fn command(world: &World, args: &Arguments) -> Result<u8, String> {
                 url: String::new(),
             };
             fs::create_dir_all(world.packs())
-                .and_then(|()| fs::write(&file, &zip))
-                .and_then(|()| fs::write(note(world, id), serde_json::to_vec_pretty(&pack)?))
+                .and_then(|()| replace_bytes(&file, &zip))
+                .and_then(|()| replace_bytes(&note(world, id), &serde_json::to_vec_pretty(&pack)?))
                 .map_err(|error| format!("Cannot write {}: {error}", file.display()))?;
             println!("Made {} ({} KB)", file.display(), zip.len().div_ceil(1024));
             println!("Put this file on the web unchanged, for example on GitHub Pages (a GitHub release does not work). Then: freerealms-server mods link {id} https://...");
@@ -130,7 +131,7 @@ pub fn command(world: &World, args: &Arguments) -> Result<u8, String> {
             pack.url = url.to_owned();
             let bytes = serde_json::to_vec_pretty(&pack).map_err(|error| error.to_string())?;
             mods::pack_list(format!("[{}]", String::from_utf8_lossy(&bytes)).as_bytes()).map_err(|error| error.to_string())?;
-            fs::write(&path, bytes).map_err(|error| format!("Cannot write {}: {error}", path.display()))?;
+            replace_bytes(&path, &bytes).map_err(|error| format!("Cannot write {}: {error}", path.display()))?;
             println!("Players are asked whether they want {}.{later}", system::clean(&pack.name));
             Ok(0)
         }

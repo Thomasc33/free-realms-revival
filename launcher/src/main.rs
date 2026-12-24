@@ -2663,6 +2663,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     region: if owner.is_empty() { "" } else { "EU" }.into(),
                     online: *online,
                     stale: *online == Some(false),
+                    rules: osfr_launcher::rules::Rules::read(&[
+                        serde_json::json!({"cheats": false, "cheats_used": false, "starting_coins": 0, "coin_rate": 100, "xp_rate": 100}),
+                        serde_json::json!({"cheats": true, "cheats_used": true, "starting_coins": 5000, "coin_rate": 200, "xp_rate": 150}),
+                        serde_json::json!(null),
+                        serde_json::json!({"cheats": false, "cheats_used": true, "starting_coins": 1_000_000, "starting_station_cash": 1_000_000, "coin_rate": 999, "xp_rate": 999}),
+                    ][i]),
                     ..Default::default()
                 })
                 .collect();

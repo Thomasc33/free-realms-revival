@@ -1,6 +1,7 @@
 //! The one settings file, `server.conf`: `key = value` lines a person can read and change. Every
 //! value is checked here, on each load, because the file may have been edited by hand.
 use osfr_tools::net_policy::is_private_network;
+use osfr_tools::server_rules::{self, ServerRules};
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -44,6 +45,7 @@ pub struct Config {
     pub ports: [u16; 3],
     /// The folder with `osfr-gateway` and `osfr-login`; `None` is beside this program.
     pub programs: Option<PathBuf>,
+    pub rules: ServerRules,
 }
 
 impl Default for Config {
@@ -57,6 +59,7 @@ impl Default for Config {
             max_accounts: 64,
             ports: PORTS,
             programs: None,
+            rules: ServerRules::default(),
         }
     }
 }
@@ -87,8 +90,9 @@ impl Config {
             if value.chars().any(char::is_control) {
                 return Err(format!("line {at} holds a control character."));
             }
-            if !KEYS.contains(&key) {
-                return Err(format!("line {at} is not a setting this program knows. It knows: {}.", KEYS.join(", ")));
+            if !KEYS.contains(&key) && !server_rules::KEYS.contains(&key) {
+                let known = [&KEYS[..], &server_rules::KEYS].concat().join(", ");
+                return Err(format!("line {at} is not a setting this program knows. It knows: {known}."));
             }
             if values.insert(key, value).is_some() {
                 return Err(format!("line {at} sets {key} a second time."));
@@ -140,11 +144,15 @@ impl Config {
             }
             config.programs = Some(programs);
         }
+        for key in server_rules::KEYS {
+            config.rules.set(key, get(key).unwrap_or_default())?;
+        }
         Ok(config)
     }
 
     pub fn text(&self) -> String {
         let [game, login, accounts] = self.ports;
+        let [cheats, coins, station_cash, coin_rate, xp_rate] = self.rules.values();
         format!(
             "# Free Realms Revival server settings (unofficial fan project).\n\
              # Change a line and start the server again, or run: freerealms-server setup\n\
@@ -160,6 +168,16 @@ impl Config {
              accounts = {}\n\
              max_players = {}\n\
              max_accounts = {}\n\
+             \n\
+             # on: every player may give their own character levels, coins and items, and move around.\n\
+             # Once on, this world is marked \"cheats have been used\" for good. off: only admins may.\n\
+             cheats = {cheats}\n\
+             # What a new character starts with, 0 to 1000000. Empty: the game's own start.\n\
+             starting_coins = {coins}\n\
+             starting_station_cash = {station_cash}\n\
+             # Coins and XP earned, in percent of the usual game: 100 to 1000 (200 is double).\n\
+             coin_rate = {coin_rate}\n\
+             xp_rate = {xp_rate}\n\
              \n\
              # Leave the ports alone unless you must: other launchers expect these.\n\
              game_port = {game}\n\
@@ -271,6 +289,7 @@ mod tests {
             max_players: 40,
             ports: [21041, 21042, 21043],
             programs: Some(std::env::temp_dir()),
+            rules: ServerRules { cheats: true, starting_coins: Some(0), starting_station_cash: Some(1_000_000), coin_rate: 250, xp_rate: 1000 },
             ..Config::default()
         };
         assert_eq!(Config::parse(&public.text()).unwrap(), public);
@@ -315,6 +334,13 @@ mod tests {
             "game_port = 99999",
             "game_port = 20042",
             "programs = bin",
+            "cheats = yes",
+            "cheats = on\ncheats = off",
+            "starting_coins = -1",
+            "starting_coins = 1000001",
+            "starting_station_cash = 99999999999",
+            "coin_rate = 0",
+            "xp_rate = 1001",
         ] {
             assert!(Config::parse(bad).is_err(), "{bad:?}");
         }

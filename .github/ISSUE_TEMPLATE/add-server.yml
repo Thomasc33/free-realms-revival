@@ -39,12 +39,13 @@ body:
     id: details
     attributes:
       label: Details from the launcher
-      description: In the launcher, open Host and press "Copy for GitHub". Paste the four lines here and change nothing.
+      description: In the launcher, open Host and press "Copy for GitHub". Paste the lines here and change nothing.
       placeholder: |
         address: ...
         broker: ...
         identity: ...
         listing_key: ...
+        rules: ...
     validations:
       required: true
   - type: dropdown
@@ -76,4 +77,6 @@ body:
         - label: I understand that its IP address becomes public and cannot be made secret again.
           required: true
         - label: I am an adult, or a parent or guardian has read this page and agreed.
+          required: true
+        - label: I accept the [server operator terms](https://github.com/Thomasc33/free-realms-revival/blob/main/docs/Server-operator-terms.md) for this listing, version 2026-12-23. I do not sell anything, and donations bring no benefit in the game.
           required: true

@@ -25,7 +25,7 @@ impl Gameplay {
         for reward in quest.rewards {
             let mut inventory = self.inventory.clone();
             let mut quests = self.quests.clone();
-            let coins = self.consumable_effects.boost().coins(reward.coins);
+            let coins = self.payout_boost().coins(reward.coins);
             // A boys' or girls' reward piece goes only to that wearer.
             let mut items = reward.items.clone();
             items.retain(|&(id, _)| inventory.reward_fits_gender(id, self.gender));

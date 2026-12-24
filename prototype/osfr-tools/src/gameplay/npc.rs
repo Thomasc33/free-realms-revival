@@ -779,7 +779,7 @@ impl Gameplay {
             let bag_capacity = self.inventory.state().bag_capacity();
             let mut reward_state =
                 RewardState::new(self.inventory.clone(), profile_state.clone(), bag_capacity)
-                    .with_boost(self.consumable_effects.boost())
+                    .with_boost(self.payout_boost())
                     .with_gender(self.gender);
             let mut staged_engine = engine.clone();
             let Ok(bow) = self.present_turnin(quest_id) else {

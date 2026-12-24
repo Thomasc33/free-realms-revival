@@ -8,6 +8,7 @@ use super::system::{clean, write_private};
 use osfr_tools::account_store::{AccountRole, AccountStore};
 use osfr_tools::admin::{Staff, audit};
 use osfr_tools::login_auth::login_handle_hash;
+use osfr_tools::server_rules;
 use serde_json::{Value, json};
 use std::fs;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -52,6 +53,10 @@ pub fn status(world: &World) -> Result<u8, String> {
         Access::Public => format!("everyone on the internet, at {}", config.reach(1)),
     });
     println!("  New accounts  {}", if config.invited_only { "invited names only" } else { "anyone who can join" });
+    println!("  Rules         {}", config.rules);
+    if server_rules::cheats_used(&world.state()) {
+        println!("  Cheats        have been used in this world");
+    }
     println!("  Playing now   {} of {}", status["online"], config.max_players);
     println!("  Running for   {} h {} min", minutes / 60, minutes % 60);
     println!("  Restarts      {}", running.restarts);
@@ -138,11 +143,9 @@ pub fn players(world: &World, args: &Arguments) -> Result<u8, String> {
                 Some(at) => stamp(at),
                 None => "never".into(),
             };
-            let note = match (row["banned"] == true, row["muted"] == true) {
-                (true, _) => "banned",
-                (_, true) => "muted",
-                _ => "",
-            };
+            let note = [("banned", "banned"), ("muted", "muted"), ("cheats_used", "used cheats")];
+            let note: Vec<_> = note.iter().filter(|(key, _)| row[*key] == true).map(|(_, note)| *note).collect();
+            let note = note.join(", ");
             println!("{:<8} {:<28} {:<10} {seen:<20} {note}", row["character_id"].to_string(), player_name(row), word(&row["role"]));
         }
         println!("{} of {total} characters.", rows.len());
@@ -385,11 +388,14 @@ pub fn allow_key(world: &World, args: &Arguments) -> Result<u8, String> {
     Ok(0)
 }
 
+/// The version of docs/Server-operator-terms.md that a listing accepts (`scripts/servers.py` `TERMS`).
+const OPERATOR_TERMS: &str = "2026-12-23";
+
 /// A file for `servers/` in the project's repository (`servers/README.md`).
 pub fn registry_entry(world: &World, args: &Arguments) -> Result<u8, String> {
     let config = world.load_config()?;
     let listing = ed25519_dalek::SigningKey::from_bytes(&world.secret("listing.key")?);
-    let entry = entry(&config, &hex(&world.identity()?), &hex(listing.verifying_key().as_bytes()), args)?;
+    let entry = entry(&config, &hex(&world.identity()?), &hex(listing.verifying_key().as_bytes()), server_rules::cheats_used(&world.state()), args)?;
     let slug: Vec<String> = config
         .name
         .to_lowercase()
@@ -404,12 +410,15 @@ pub fn registry_entry(world: &World, args: &Arguments) -> Result<u8, String> {
     Ok(0)
 }
 
-fn entry(config: &Config, identity: &str, listing_key: &str, args: &Arguments) -> Result<String, String> {
+fn entry(config: &Config, identity: &str, listing_key: &str, cheats_used: bool, args: &Arguments) -> Result<String, String> {
     if config.access != Access::Public {
         return Err("Only a public server can be listed. This one is not: freerealms-server setup --public --address IP".into());
     }
     if config.ports[1..] != PORTS[1..] {
         return Err("The public list only takes servers on ports 20042 and 20043.".into());
+    }
+    if !args.has("--accept-terms") {
+        return Err("The public list has terms: docs/Server-operator-terms.md (no selling, no paid benefits). If you accept them, add --accept-terms".into());
     }
     let owner = args.get("--owner").ok_or("Add your GitHub name: --owner NAME")?;
     let name_like = |c: char| c.is_ascii_alphanumeric() || c == '-';
@@ -443,7 +452,9 @@ fn entry(config: &Config, identity: &str, listing_key: &str, args: &Arguments) -
         }
         lines.push(("website", website.to_owned()));
     }
-    let lines: Vec<_> = lines.iter().map(|(key, value)| format!("  {}: {}", json!(key), json!(value))).collect();
+    lines.push(("terms", OPERATOR_TERMS.to_owned()));
+    let mut lines: Vec<_> = lines.iter().map(|(key, value)| format!("  {}: {}", json!(key), json!(value))).collect();
+    lines.push(format!("  \"rules\": {}", config.rules.listing(cheats_used)));
     Ok(format!("{{\n{}\n}}", lines.join(",\n")))
 }
 
@@ -458,24 +469,29 @@ mod tests {
     #[test]
     fn a_registry_entry_has_the_shared_shape_and_only_for_a_public_server() {
         let public = Config::parse("name = Housing Party\naccess = public\naddress = 8.8.4.4").unwrap();
-        let flags = arguments(&["--owner", "some-body", "--region", "EU", "--description", "Come decorate"]);
-        let text = entry(&public, &"ab".repeat(32), &"cd".repeat(32), &flags).unwrap();
+        let flags = arguments(&["--owner", "some-body", "--region", "EU", "--description", "Come decorate", "--accept-terms"]);
+        let text = entry(&public, &"ab".repeat(32), &"cd".repeat(32), false, &flags).unwrap();
         let value: Value = serde_json::from_str(&text).unwrap();
         assert_eq!(value, json!({
             "name": "Housing Party", "description": "Come decorate", "address": "8.8.4.4:20042",
             "broker": "8.8.4.4:20043", "identity": "ab".repeat(32), "listing_key": "cd".repeat(32),
-            "owner": "some-body", "region": "EU",
+            "owner": "some-body", "region": "EU", "terms": OPERATOR_TERMS,
+            "rules": {"cheats": false, "cheats_used": false, "starting_coins": 0, "coin_rate": 100, "xp_rate": 100},
         }));
-        assert!(entry(&Config::default(), "", "", &flags).is_err());
+        assert!(entry(&Config::default(), "", "", false, &flags).is_err());
         for bad in [
-            &["--region", "EU"][..],
-            &["--owner", "some-body"],
-            &["--owner", "-x", "--region", "EU"],
-            &["--owner", "x", "--region", "Europe"],
-            &["--owner", "x", "--region", "EU", "--description", "<b>"],
-            &["--owner", "x", "--region", "EU", "--website", "http://example.org"],
+            &["--owner", "some-body", "--region", "EU"][..],
+            &["--region", "EU", "--accept-terms"],
+            &["--owner", "some-body", "--accept-terms"],
+            &["--owner", "-x", "--region", "EU", "--accept-terms"],
+            &["--owner", "x", "--region", "Europe", "--accept-terms"],
+            &["--owner", "x", "--region", "EU", "--description", "<b>", "--accept-terms"],
+            &["--owner", "x", "--region", "EU", "--website", "http://example.org", "--accept-terms"],
         ] {
-            assert!(entry(&public, "", "", &arguments(bad)).is_err(), "{bad:?}");
+            assert!(entry(&public, "", "", false, &arguments(bad)).is_err(), "{bad:?}");
         }
+        // Switched off again, the entry still says so.
+        let marked: Value = serde_json::from_str(&entry(&public, "", "", true, &flags).unwrap()).unwrap();
+        assert_eq!((&marked["rules"]["cheats"], &marked["rules"]["cheats_used"]), (&json!(false), &json!(true)));
     }
 }

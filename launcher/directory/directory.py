@@ -54,6 +54,40 @@ def announce_message(a):
     return b"osfr-announce-v1\n" + "\n".join(fields).encode()
 
 
+# What a host says about its rules: (type, least, most), as in scripts/servers.py. Words, not proof.
+RULES = {
+    "cheats": (bool, False, True),
+    "cheats_used": (bool, False, True),
+    "starting_coins": (int, 0, 1_000_000),
+    "starting_station_cash": (int, 0, 1_000_000),
+    "coin_rate": (int, 100, 1000),
+    "xp_rate": (int, 100, 1000),
+}
+RULES_OPTIONAL = ("starting_coins", "starting_station_cash")
+
+
+def rules_message(a, rules):
+    """Signed apart from the announce, so older directories and older launchers work with newer ones."""
+    said = [f"{key}={int(rules[key])}" for key in RULES if key in rules]
+    return b"osfr-rules-v1\n" + "\n".join([a["identity"], str(a["time"]), *said]).encode()
+
+
+def signed_rules(a, key):
+    """The announced rules, or None when they are missing, malformed or not signed by the realm's key."""
+    rules, sig = a.get("rules"), a.get("rules_sig")
+    if not isinstance(rules, dict) or not isinstance(sig, str) or not HEX64.fullmatch(sig):
+        return None
+    if set(rules) - set(RULES) or set(RULES) - set(RULES_OPTIONAL) - set(rules):
+        return None
+    for name, value in rules.items():
+        kind, least, most = RULES[name]
+        if type(value) is not kind or not least <= value <= most:
+            return None
+    if rules["cheats"] and not rules["cheats_used"]:
+        return None
+    return {k: rules[k] for k in RULES if k in rules} if verify(key, rules_message(a, rules), sig) else None
+
+
 def delist_message(d):
     return b"osfr-delist-v1\n" + f"{d['identity']}\n{d['time']}".encode()
 
@@ -158,6 +192,7 @@ def announce(a, source, now):
             "broker": a["broker"],
             "identity": identity,
             "listing_key": key,
+            "rules": signed_rules(a, key),
             "seen": now,
             "proved": old["proved"] if fresh else now,
         }
@@ -182,7 +217,7 @@ def listing(now):
         for identity in [i for i, e in entries.items() if now - e["seen"] >= TTL]:
             del entries[identity]
         rows = [
-            {k: e[k] for k in ("name", "description", "address", "broker", "identity")}
+            {k: e[k] for k in ("name", "description", "address", "broker", "identity", "rules") if e.get(k) is not None}
             for e in entries.values()
         ]
     return sorted(rows, key=lambda r: r["name"].lower())

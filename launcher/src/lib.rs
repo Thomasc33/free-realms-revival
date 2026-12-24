@@ -18,6 +18,7 @@ mod pattern;
 pub mod platform;
 pub mod release;
 pub mod reports;
+pub mod rules;
 pub mod scrub;
 pub mod wine;
 mod game;

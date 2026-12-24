@@ -30,6 +30,15 @@ struct Rig {
 impl Rig {
     /// One account per `(first name, role)`, each with one character named "<first> Test".
     fn new(tag: &str, people: &[(&'static str, AccountRole)], security_log: bool) -> Self {
+        Self::with(tag, people, security_log, |_| ())
+    }
+
+    fn with(
+        tag: &str,
+        people: &[(&'static str, AccountRole)],
+        security_log: bool,
+        change: impl FnOnce(&mut Options),
+    ) -> Self {
         let scratch = Scratch::new(tag);
         let resources = resources(scratch.path());
         let accounts = scratch.path().join("accounts.json");
@@ -75,6 +84,7 @@ impl Rig {
         options.account_store = Some(accounts.clone());
         options.handoff_key = HANDOFF.to_vec();
         options.security_log = security_log.then(|| scratch.path().join("security.jsonl"));
+        change(&mut options);
         let server = Server::new(options).unwrap();
         Self {
             scratch,
@@ -701,6 +711,11 @@ fn l081_gm_wheel_mutes_gifts_moves_and_sets_a_role() {
     assert!(lines.iter().any(|l| l == "Player kicked."), "{lines:?}");
     assert!(rig.session(bravo).kicked);
 }
+
+/// The host's rules (`server_rules`) on this rig too.
+#[cfg(test)]
+#[path = "server_rules_tests.rs"]
+mod server_rules_tests;
 
 /// G5's gateway tests use this rig (`gm_powers_tests.rs`).
 #[cfg(test)]

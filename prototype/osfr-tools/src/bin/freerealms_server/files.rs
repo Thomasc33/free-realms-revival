@@ -5,7 +5,8 @@
 //! server.conf                     the settings
 //! content/ terrain/               the world
 //! client/Resources client/locale  copied from the player's own game
-//! state/                          accounts, characters, whitelist.txt, admin-audit/
+//! state/                          accounts, characters, whitelist.txt, admin-audit/,
+//!                                 cheats-used.json (once cheats were on; never removed)
 //! keys/                           server.id (the identity), listing.key, console.json,
 //!                                 client-login-key.bin (from FreeRealms.exe), handoff.key
 //! logs/ backups/ run/             what the servers said, copies, and the running server's notes

@@ -262,6 +262,7 @@ fn options(temp: &TempDir, reference: &Reference, store: &Path, dev_tools: bool)
         security_log: Some(temp.0.join("security.jsonl")),
         group_invite_ttl_ms: osfr_tools::social_lists::DEFAULT_GROUP_INVITE_TTL_MS,
         guild_invite_ttl_ms: osfr_tools::guilds::DEFAULT_INVITE_WINDOW_MS,
+        rules: Default::default(),
     }
 }
 
