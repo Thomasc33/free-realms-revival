@@ -158,7 +158,7 @@ fn chef_orders_require_the_dishes_and_pay_once() {
 }
 
 impl Client {
-    fn buy_chef_supply(&mut self, vendor: u64, item: i32, amount: u32, price: u32) {
+    pub(super) fn buy_supply(&mut self, vendor: u64, item: i32, amount: u32, price: u32) {
         let actor;
         (self.at, actor) = shipped().giver(CHARACTER, vendor).unwrap();
         let menu = self.send(npc_interact(actor)).unwrap();
@@ -176,9 +176,9 @@ impl Client {
 
     pub(super) fn buy_broth(&mut self, q: &RawQuest, index: usize) {
         assert_eq!(q.objectives[index]["item_id"], BROTH);
-        self.buy_chef_supply(BORDON, BROTH, 2, 12);
+        self.buy_supply(BORDON, BROTH, 2, 12);
         assert_eq!(counts(&self.game, q.id)[index], 2);
-        self.buy_chef_supply(BORDON, BROTH, 1, 12);
+        self.buy_supply(BORDON, BROTH, 1, 12);
         assert_eq!(counts(&self.game, q.id)[index], 3);
     }
 
@@ -227,14 +227,14 @@ impl Client {
         if let Some(card @ (844 | 845 | 848 | 852)) = r.recipe_item_definition_id
             && !self.game.state().learned_recipes.contains(&id)
         {
-            self.buy_chef_supply(BORDON, card, 1, 540);
+            self.buy_supply(BORDON, card, 1, 540);
         }
         if matches!(q.id, STILLWATER | ROAST) {
             assert!(self.game.state().learned_recipes.contains(&id), "taught before opening the book");
         }
         let guid = if q.id == ROAST {
-            self.buy_chef_supply(ELDEN, 2859, 9, 12);
-            self.buy_chef_supply(ELDEN, 2900, 12, 12);
+            self.buy_supply(ELDEN, 2859, 9, 12);
+            self.buy_supply(ELDEN, 2900, 12, 12);
             100_000_002_216
         } else {
             q.objectives[0]["actor_guid"].as_u64().unwrap_or(100_000_002_417)

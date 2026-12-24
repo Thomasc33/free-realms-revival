@@ -1270,6 +1270,11 @@ fn play_route(
             client.forge_order(quest, i);
             continue;
         }
+        if let Some(lure) = angling::lure(objective) {
+            client.buy_supply(9_000_000_101, lure, 1, 50);
+            assert_eq!(counts(&client.game, id)[i], 1, "quest {id}: a bought lure");
+            continue;
+        }
         if let Some(hole) = angling::hole(objective) {
             client.fish_for(quest, i, hole);
             continue;
