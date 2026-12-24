@@ -225,11 +225,15 @@ fn a_direct_car_pose_reaches_the_match_so_the_ai_hunt_and_the_players_hits_count
         .iter()
         .min_by(|a, b| gap(ai_at(&table, **a).unwrap(), car).total_cmp(&gap(ai_at(&table, **b).unwrap(), car)))
         .unwrap();
-    car = ai_at(&table, victim).unwrap();
-    car[0] += 2.0;
-    handle_wire(&mut table, &direct(&wrap(&pose(me, car, 1_000))), now + 5);
-    now += 50;
-    tick_client(&mut table, now);
+    // It drives up from the side: a car that is suddenly there has no measured approach, and its
+    // report scores nothing. It stops just short, where the server does not see the contact itself.
+    for (stamp, away) in [(1_000, 10.0), (1_001, 8.0), (1_002, 6.0)] {
+        car = ai_at(&table, victim).unwrap();
+        car[0] += away;
+        handle_wire(&mut table, &direct(&wrap(&pose(me, car, stamp))), now + 5);
+        now += 50;
+        tick_client(&mut table, now);
+    }
     let hit = table.send(0, &hit_for(me, victim, 2_000.0), now + 10);
     let tally = (messages(&hit).into_iter()).find_map(|message| match message {
         DerbyMessage::VehicleState(state) if state.key == me => state.damage_dealt.checked_sub(state.damage_received),
@@ -292,21 +296,22 @@ fn a_hit_report_is_judged_on_the_newest_held_pose_not_the_last_ticked_one() {
         table.send(0, &countdown_for(me, count), 2_000 + (4 - count) as u64 * 1_000);
     }
     let mut now = 7_000;
-    // The match has the player's car far from everyone (a ticked pose).
-    let far = [373.99_f32, 6.0, 474.55];
+    // The match has the player's car out of reach of an AI car (a ticked pose).
+    let victim = npcs[0];
+    let mut far = gameplay(&table).derby_driver_position(victim).expect("the AI car is posed");
+    far[0] += 12.0;
     handle_wire(&mut table, &direct(&wrap(&pose(me, far, 10))), now);
     now += 50;
     tick_client(&mut table, now);
     assert_eq!(gameplay(&table).derby_driver_position(me), Some(far));
-    // Then, before the next tick: a pose 2 m from an AI car, held, and the ram report.
-    let victim = npcs[0];
+    // Then, before the next tick: a pose 6 m from that car, held, and the ram report.
     let mut close = gameplay(&table).derby_driver_position(victim).expect("the AI car is posed");
-    close[0] += 2.0;
-    handle_wire(&mut table, &direct(&wrap(&pose(me, close, 20))), now + 5);
+    close[0] += 6.0;
+    handle_wire(&mut table, &direct(&wrap(&pose(me, close, 20))), now + 115);
     let hit = reliable(&table, &wrap(&hit_for(me, victim, 2_000.0)), 0);
-    handle_wire(&mut table, &hit, now + 10);
+    handle_wire(&mut table, &hit, now + 120);
     assert_eq!(gameplay(&table).derby_driver_position(me), Some(close), "the held pose went first");
-    let replies = table.drain(0, now + 10);
+    let replies = table.drain(0, now + 120);
     let tally = (messages(&replies).into_iter()).find_map(|message| match message {
         DerbyMessage::VehicleState(state) if state.key == me => state.damage_dealt.checked_sub(state.damage_received),
         _ => None,
