@@ -2923,6 +2923,7 @@ fn behaviour_presets_drive_enemy_movement() {
     assert_eq!((summoner.run_ms, summoner.leash), (4000, 12.0));
 
     // A copy of the field enemies with the Hooligans given a behaviour.
+    let home = [502.4146_f32, 3.399731, 2168.283];
     let dir = std::env::temp_dir().join(format!("osfr-behaviours-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/content/field_enemies.json");
@@ -2932,6 +2933,10 @@ fn behaviour_presets_drive_enemy_movement() {
         for e in enemies["enemies"].as_array_mut().unwrap() {
             if e["name"] == "Hooligan" {
                 e["behaviour"] = behaviour.clone();
+                // This one stands in the open-combat region: elsewhere it only starts its battle.
+                if e["guid"] == HOOLIGAN {
+                    e["position"] = serde_json::json!(home);
+                }
                 // L1191: shipped rows no longer notice a player by distance; this copy's do.
                 e["attacks_in_overworld"] = serde_json::Value::Bool(true);
             }
@@ -2950,7 +2955,6 @@ fn behaviour_presets_drive_enemy_movement() {
             })
             .collect()
     };
-    let home = [-1971.408_f32, -34.51335, 539.8358];
     let near = [home[0] + 6.0, home[1], home[2]];
 
     let path = with(&mut enemies, "stationary".into());
