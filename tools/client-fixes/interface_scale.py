@@ -3,6 +3,8 @@
     python interface_scale.py CLIENT_EXE CLANG LLD [PATCHED_EXE]
 
 CLANG is any clang that knows 32-bit x86, LLD is `lld` or Rust's `rust-lld`.
+Another compiler makes other bytes from the same source, and so another `fixed` hash. The patch here was made with
+LLVM-MinGW's clang 23.1.8 (llvm-project 8bd1f7f0) and the rust-lld of Rust 1.100.1 (LLD 23.1.5); keep to these.
 
 The patch holds none of the program: a list of (offset, length, bytes), little-endian 32-bit numbers, where
 an offset at the end of the file adds to it. The launcher applies it (launcher/src/interface_size.rs).
