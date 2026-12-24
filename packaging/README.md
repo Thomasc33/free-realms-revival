@@ -49,8 +49,7 @@ python3 packaging/licenses.py                         # launcher, server, and th
 The job "licenses" fails when a file is missing or old, and when a library has no licence, has no licence text, or has a
 licence that is not in `packaging/licenses/about.toml`. Add a licence there only if it may be combined with
 AGPL-3.0-or-later. `rust-std.txt` (Rust's own library) and `parts-*.txt` were put together by hand from the official sources, for the versions that
-the releases are built with; the check fails when a workflow or `pins.sh` names another one. Only Inno Setup's version is not fixed: it is
-what GitHub's Windows machine has, and the job "Package for Windows" prints it. Compare it with `parts-installer.txt`.
+the releases are built with; the check fails when a workflow or `pins.sh` names another one.
 The sign-in service (`identity/`) uses no library; the same check fails when it does.
 Fonts, pictures, sounds and other files inside a program are listed in `packaging/licenses/embedded.toml`, with the licence text of those
 that are somebody else's. The same check fails for a new file that is not in that list, and for a font without its text.
@@ -78,7 +77,7 @@ A release also has `THIRD-PARTY-LICENSES.txt` as a file of its own, for the prog
 
    ```
    git fetch origin
-   uv run packaging/sign_release.py publish --tag v0.4.0 --upstream-tag v0.1.52
+   uv run --locked packaging/sign_release.py publish --tag v0.4.0 --upstream-tag v0.1.52
    ```
 
    `--upstream-tag` is the upstream server release that supplies the files we did not change. Use the newest one
@@ -86,7 +85,7 @@ A release also has `THIRD-PARTY-LICENSES.txt` as a file of its own, for the prog
 5. Try the draft's launcher and installers, then publish with the same command and `--yes`:
 
    ```
-   uv run packaging/sign_release.py publish --tag v0.4.0 --upstream-tag v0.1.52 --yes
+   uv run --locked packaging/sign_release.py publish --tag v0.4.0 --upstream-tag v0.1.52 --yes
    ```
 
 The repository must be public to publish: players download without an account, and GitHub keeps build attestations
@@ -131,7 +130,7 @@ to be shipped as ours.
 ## Tests
 
 ```
-uv run --no-project --with cryptography python packaging/test_sign_release.py
+uv run --no-project --with-requirements packaging/requirements.txt python packaging/test_sign_release.py
 ```
 
 They use throwaway keys and never touch GitHub or the real key. One of them runs the launcher's own verifier over

@@ -1,4 +1,4 @@
-"""uv run --no-project --with cryptography python packaging/test_sign_release.py
+"""uv run --no-project --with-requirements packaging/requirements.txt python packaging/test_sign_release.py
 
 Everything here uses throwaway keys and a stand-in for `gh`; the network and the real key are never
 touched. The last check asks the launcher's own verifier, so it needs a Rust toolchain: it uses

@@ -1,4 +1,4 @@
-Not from Rust, only in the Windows installers: the setup program of Inno Setup 6.7 (FreeRealmsRevival-Setup-x64.exe) and the
+Not from Rust, only in the Windows installers: the setup program of Inno Setup 6.7.4 (FreeRealmsRevival-Setup-x64.exe) and the
 dialogs of WiX 6.0.2 (FreeRealmsRevival-x64.msi, which the setup program also holds). The source of both is at the addresses.
 
 ------------------------------------------------------------------------------

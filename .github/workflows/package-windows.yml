@@ -21,7 +21,12 @@ jobs:
         shell: pwsh
     env:
       VERSION: ${{ inputs.version }}
+      # Another version: change it in packaging/licenses/parts-installer.txt too.
       WIX_VERSION: 6.0.2
+      WIX_SHA256: 13caed0aa86898c9952eb8ba82c6ac6b43d1575bb731ac848e5edf5490a10428
+      WIX_UI_SHA256: 5a9b12517290ca6fe8ba4280845291e31964dd2a2dd671aacebd2faa10c04a95
+      INNO_VERSION: 6.7.4
+      INNO_SHA256: a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,17 +35,28 @@ jobs:
         with:
           name: launcher-windows
           path: launcher-windows
-      - name: WiX (Inno Setup is on the runner already)
+      - name: WiX and Inno Setup, the pinned files and not what the runner has
         run: |
-          dotnet tool install wix --version $env:WIX_VERSION --tool-path wix
-          if ($LASTEXITCODE) { throw 'could not install wix' }
-          ./wix/wix.exe extension add -g "WixToolset.UI.wixext/$env:WIX_VERSION"
-          if ($LASTEXITCODE) { throw 'could not add the wix UI extension' }
-          "Inno Setup $((Get-Item "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe").VersionInfo.ProductVersion), licence in packaging/licenses/parts-installer.txt"
+          function Get-Pinned([string]$Url, [string]$Hash, [string]$File) {
+              Invoke-WebRequest $Url -OutFile $File
+              if ((Get-FileHash $File -Algorithm SHA256).Hash -ne $Hash) { throw "$Url is not the pinned file" }
+          }
+          New-Item -ItemType Directory tools | Out-Null
+          $nuget = 'https://api.nuget.org/v3-flatcontainer'
+          Get-Pinned "$nuget/wix/$env:WIX_VERSION/wix.$env:WIX_VERSION.nupkg" $env:WIX_SHA256 tools/wix.zip
+          Get-Pinned "$nuget/wixtoolset.ui.wixext/$env:WIX_VERSION/wixtoolset.ui.wixext.$env:WIX_VERSION.nupkg" $env:WIX_UI_SHA256 tools/wixui.zip
+          Expand-Archive tools/wix.zip tools/wix
+          Expand-Archive tools/wixui.zip tools/wixui
+          $release = "is-$($env:INNO_VERSION -replace '\.', '_')"
+          Get-Pinned "https://github.com/jrsoftware/issrc/releases/download/$release/innosetup-$env:INNO_VERSION.exe" $env:INNO_SHA256 tools/innosetup.exe
+          $inno = Join-Path $PWD 'tools\inno'
+          $setup = Start-Process ./tools/innosetup.exe '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', '/NOICONS', "/DIR=`"$inno`"" -Wait -PassThru
+          if ($setup.ExitCode -or !(Test-Path "$inno\ISCC.exe")) { throw "could not install Inno Setup ($($setup.ExitCode))" }
       - name: Build both installers
         run: >
           ./packaging/windows/build.ps1 -Launcher launcher-windows/osfr-launcher.exe -Version $env:VERSION
-          -Out installers -Wix ./wix/wix.exe -WixUi "WixToolset.UI.wixext/$env:WIX_VERSION"
+          -Out installers -Wix ./tools/wix/tools/net6.0/any/wix.dll
+          -WixUi ./tools/wixui/wixext6/WixToolset.UI.wixext.dll -Iscc ./tools/inno/ISCC.exe
       - name: Install, check, uninstall
         run: |
           $exe = "$env:LOCALAPPDATA\Programs\Free Realms Revival\osfr-launcher.exe"

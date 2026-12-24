@@ -80,7 +80,8 @@ packaging\windows\build.ps1 -Launcher osfr-launcher.exe -Version 0.4.0 -Out inst
 - **WiX 6.0.2** (needs the .NET SDK) makes the `.msi`. From version 6, the WiX makers ask for a maintenance fee from those who use
   their binaries to earn money; this project earns none. Version 7 also makes each user accept a licence agreement
   before it builds, so moving to it is the maintainer's decision. WiX 6 gets security fixes until 2027-02-05.
-- **Inno Setup 6.7** makes the `.exe`. It is on GitHub's Windows runners and free to use.
+- **Inno Setup 6.7.4** makes the `.exe`. It is free to use.
+- The workflow takes both from their makers, checks each file against a SHA-256, and uses nothing that the runner has installed.
 - `notice.txt` is the page both wizards show before installing. Keep it plain ASCII.
 - The icon and the wizard pictures come from `packaging/icon/make_icon.py` (`uv run packaging/icon/make_icon.py`). They are
   original drawings, with no game art.

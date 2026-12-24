@@ -48,6 +48,7 @@ VERSIONS = [
     (*MINGW, ".github/workflows/release.yml"),
     (*MINGW, ".github/workflows/native-launchers.yml"),
     (*MINGW, ".github/workflows/package-server.yml"),
+    ("parts-installer", "Inno Setup {} ", r"INNO_VERSION: (\S+)", ".github/workflows/package-windows.yml"),
     ("parts-installer", "WiX {} ", r"WIX_VERSION: (\S+)", ".github/workflows/package-windows.yml"),
     ("parts-appimage", "runtime {},", r"type2-runtime/releases/download/(\d+)/", "packaging/common/pins.sh"),
 ]
