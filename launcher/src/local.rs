@@ -763,7 +763,8 @@ pub struct LocalRealm {
 }
 
 /// Start with all of `mods`, or else without those that keep the server from starting, which are
-/// given back with what it said. A server that does not start without any mods has another trouble.
+/// given back with what it said. A server that does not start without any mods has another trouble,
+/// and so has one that takes too long: that wait happens once at most.
 fn without_faulty<T>(
     mods: &[PathBuf],
     mut start: impl FnMut(&[PathBuf]) -> io::Result<T>,
@@ -781,9 +782,10 @@ fn without_faulty<T>(
         // The one before stops first: both want the same world.
         drop(running.take());
         good.push(one.clone());
-        let tried = if good.len() == mods.len() { Err(io::Error::other(first.to_string())) } else { start(&good) };
-        match tried {
+        // With the last one this is all of them once more: the first time may have failed by chance.
+        match start(&good) {
             Ok(started) => running = Some(started),
+            Err(error) if error.kind() == io::ErrorKind::TimedOut => return Err(error),
             Err(error) => {
                 good.pop();
                 faulty.push((one.clone(), error.to_string()));
@@ -1068,6 +1070,19 @@ mod tests {
             .unwrap();
             let left: Vec<&str> = faulty.iter().map(|(folder, _)| folder.to_str().unwrap()).collect();
             assert_eq!((left, server.1.len()), (bad.to_vec(), mods.len() - bad.len()));
+        }
+        // By chance, once: nobody is to blame. Too slow later on: no more waiting.
+        for (then, tries_most) in [(None, 6), (Some(io::ErrorKind::TimedOut), 3)] {
+            let mut tries = 0;
+            let started = without_faulty(&mods, |mods| {
+                tries += 1;
+                match (tries, then) {
+                    (1, _) => Err(io::Error::other("the port was still in use")),
+                    (3, Some(kind)) => Err(kind.into()),
+                    _ => Ok(mods.len()),
+                }
+            });
+            assert_eq!((started.ok(), tries), (then.is_none().then(|| (4, Vec::new())), tries_most));
         }
         // Not the fault of a mod: the first error, and no more than two tries.
         let mut tries = 0;
