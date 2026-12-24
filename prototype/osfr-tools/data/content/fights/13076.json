@@ -21,7 +21,7 @@
     "enslaved": {"definition_id": 1307609, "name": "Enslaved Guardian", "name_id": 408590, "model_id": 1440, "texture_alias": "rocklarwarrior", "rank": "tough", "nameplate": "normal", "scale": 0.8, "behaviour": {"notice": 24, "chase_limit": 36, "move_speed": 4, "stance": {"move": "chase", "attack": "rocklar_punch"}, "rules": []}, "max_health": 12000},
     "freed": {"definition_id": 1307610, "name": "Freed Rocklar Guardian", "name_id": 409329, "model_id": 1440, "texture_alias": "rocklarwarrior", "rank": "tough", "nameplate": "normal", "side": "ally", "scale": 0.8},
     "artifact": {"definition_id": 1307612, "name": "Enormous Rocklar Artifact", "name_id": 407497, "model_id": 1579, "rank": "object", "nameplate": "hidden", "side": "ally", "scale": 1.0},
-    "bogse": {"definition_id": 1307613, "name": "Assistant Bogse", "name_id": 440419, "model_id": 684, "side": "ally", "rank": "normal", "nameplate": "normal"}
+    "bogse": {"definition_id": 1307613, "name": "Assistant Bogse", "name_id": 440419, "model_id": 382, "side": "ally", "rank": "normal", "nameplate": "normal"}
   },
   "actors": {
     "tunnel_1": {"definition": "tunnel", "tags": ["tunnels"], "behaviour": {"mode": "stationary", "notice": 16, "chase_limit": 20, "stance": {"move": "hold", "attack": null}, "rules": [{"id": "brood", "when": {"every": {"ms": 5000, "first_ms": 600}}, "if": [{"target_within": 16}], "do": [{"summon": {"kind": "tunnel_1_brood", "count": 1, "at": "self", "radius": 0.5}}]}]}, "at": [338, 75.0, 205]},
@@ -120,7 +120,7 @@
     {"kind": "client", "evidence": "Resources/SKY/sky_buried_temple.xml; 407495 queen, 439014 Garros and 409938 optional tunnels. 3979 giant with twin COG emitters; 1567 static hole, 1339 tarantulas, 1440 Rocklar Warrior, 1579 atop the baked model 1677 dais."},
     {"kind": "video", "evidence": "eKu9opRtAKU 2/8/30/46/62/96/122/134/236/410/422/428 s: five KOs, all three rows from entry, six independent tunnel kills, Garros first, exit by use, 289 coins, 104 stars, Power Punch Brawler Pants and two consumables; no wheel."},
     {"kind": "reconstructed", "evidence": "(R) Position estimates from pre-pull minimap clusters projected onto the collision floor. Spawn counts, unseen patrols, Shaper body, actor sizes, crystal variants, attack and release timing, 45% damage taken (2609→1174), combat HP, phase triggers and drop pools are reconstructions. Two slave releases; neither recording proves a spiderling wave on the hisses or an artifact click. Use the observed full-clear payout and same-tier job gear pool, not a guaranteed pants drop."},
-    {"kind": "reconstructed", "evidence": "(R) Quest:Rescue in the Ruins rev 25476 and Fanbyte 60670c place Bogse behind the exit. Client 440419–25. Model 684, the miner body of his crew chief Sarkin (9500000851); the earlier model 37 is in no client pack. Body, exact web position and speech timing inferred. Rescue still requires leaving victorious, not talking to a duplicate."}
+    {"kind": "reconstructed", "evidence": "(R) Quest:Rescue in the Ruins rev 25476 and Fanbyte 60670c place Bogse behind the exit. Client 440419–25. Dwarf miner body (382 dwarf_miner_m.adr; the client packs lack dwarf_m_miner_01.adr of model 37), exact web position and speech timing inferred. Rescue still requires leaving victorious, not talking to a duplicate."}
   ],
   "points": {
     "queen_room": [[176, 72.94, 330]]

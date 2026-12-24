@@ -1450,6 +1450,7 @@ fn precursor_tunnels_count_the_holes_not_their_broods_and_garros_blocks_the_quee
     assert_eq!(run.goal("garros"), Some((Active, 0, 1)));
     assert_eq!(run.goal("bonus"), Some((Active, 0, 6)));
     assert_eq!(run.alive("actor:bogse"), 0, "the rescue is journal-only");
+    assert_eq!(fight.resolved["bogse"].model_id, 382, "model 37 has no file in the client");
     let hole = actor(&fight, "tunnel_1");
     for dt in [100, 700, 900] {
         now += dt;
