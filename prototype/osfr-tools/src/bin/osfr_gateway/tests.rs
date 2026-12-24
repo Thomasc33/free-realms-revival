@@ -1853,6 +1853,11 @@ mod l011_vendor_save_failure;
 #[path = "quest_reward_save_failure.rs"]
 mod quest_reward_save_failure;
 
+/// One player's failed save in the shared-field tick ends that player's session alone.
+#[cfg(test)]
+#[path = "shared_field_save_failure.rs"]
+mod shared_field_save_failure;
+
 /// F276: a refused field replay through the real session writes no character save.
 #[cfg(test)]
 #[path = "f276_field_session_save.rs"]

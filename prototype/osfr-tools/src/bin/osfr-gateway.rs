@@ -483,6 +483,8 @@ struct Session {
     bundle_budget: BundleBudget,
     /// L042: a moderator's kick or ban; `Server::step` ends the session through `end_session`.
     kicked: bool,
+    /// A save of this character failed outside its own turn (`fail_save`); ended like `kicked`.
+    save_error: Option<io::Error>,
     /// L1177 (security): the CRC-32 this session's client announced in its 115 just before a
     /// portrait upload (`00b4fd60`). `portrait_http` takes an upload only when it matches.
     portrait_crc: Option<u32>,
@@ -1156,6 +1158,7 @@ impl Session {
             trace,
             bundle_budget: BundleBudget::outside(),
             kicked: false,
+            save_error: None,
             portrait_crc: None,
         })
     }
@@ -1614,7 +1617,7 @@ impl Session {
         sessions: &mut SessionMap,
         transport: Option<(u16, Option<u16>, &'static str, bool)>,
     ) -> Result<(), Box<dyn std::error::Error>> {
-        if self.kicked {
+        if self.kicked || self.save_error.is_some() {
             return Ok(()); // L042: dropped unread until `step` ends the session.
         }
         // One reply budget for the whole client message: `commit_outcome` charges the replies it
@@ -3108,9 +3111,16 @@ impl Server {
                 replies.extend(escort.replies);
             }
         }
-        // NPC/resource changes and packets publish only after affected saves.
+        // NPC/resource changes and packets publish only after affected saves. A player whose save
+        // fails keeps the state on disk, gets nothing of this tick and leaves; the field goes on.
         for key in &changed {
-            save(&self.sessions[key].state_path, &staged[key].snapshot())?;
+            let Some(session) = self.sessions.get_mut(key) else { continue };
+            if let Err(error) = save(&session.state_path, &staged[key].snapshot()) {
+                session.fail_save(error);
+                staged.remove(key);
+                private.remove(key);
+                heals.retain(|(caster, ..)| *caster != session.character_guid);
+            }
         }
         for (key, gateway) in staged {
             self.sessions.get_mut(&key).unwrap().gateway = gateway;
@@ -3601,6 +3611,9 @@ impl Server {
                 continue;
             };
             let result = contain(|| {
+                if let Some(error) = current.save_error.take() {
+                    return Err(error.into());
+                }
                 if tick_due {
                     current.tick(
                         &self.options,

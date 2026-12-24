@@ -382,6 +382,15 @@ impl Server {
     }
 }
 
+impl Session {
+    /// The save of a change that did not come from this player's own message (a shared field's
+    /// tick, a teammate's heal or quest credit) failed. The change must not be installed.
+    /// `Server::step` ends this session, and no other, before its next tick.
+    pub(super) fn fail_save(&mut self, error: io::Error) {
+        self.save_error.get_or_insert(error);
+    }
+}
+
 impl SharedWorld {
     /// Relay a heart once per kill, or a weapon effect once per cast or periodic tick.
     /// The caster already received their share. Save each member before the heal shows.
