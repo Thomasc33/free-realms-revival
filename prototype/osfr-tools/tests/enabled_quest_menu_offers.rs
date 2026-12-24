@@ -561,6 +561,12 @@ impl Client {
     fn walk_for(&mut self, actor: u64, target: Option<u32>, harvest: bool) -> Result<Vec<Offer>, String> {
         let mut offers = Vec::new();
         for _ in 0..MAX_TALKS {
+            // An accepted quest can turn its own giver into the door of its first battle.
+            if target.is_none() && !offers.is_empty() && self.send(npc_interact(actor))
+                .is_ok_and(|out| !out.replies.iter().any(|p| p.starts_with(&[26, 0, 9, 0])))
+            {
+                return Ok(offers);
+            }
             match if harvest { self.step_for(actor, 302) } else { self.step(actor) }? {
                 Step::Offer(offer) => {
                     let id = offer.1.quest_id;
@@ -1160,6 +1166,10 @@ fn play_route(
         }
         if id == 3110023 && i == 1 {
             assert_eq!(counts(&client.game, id), [1, 1, 0], "medicine in the same Howling Hills visit");
+            continue;
+        }
+        if id == 3_000_050 && i == 3 {
+            assert_eq!(counts(&client.game, id), [1, 1, 1, 1, 0, 0], "defeat and antidote in one visit");
             continue;
         }
         if id == 3110011 && i == 2 {

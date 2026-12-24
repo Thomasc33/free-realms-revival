@@ -37,8 +37,55 @@ const CLEARS: &[(u32, &[u32])] = &[
     (3030005, &[12400]), (HEWEYS_ESCAPE, &[13074]),
     (3110015, &[14045]), (3110017, &[14037]),
     (3958513, &[14028]), (3958520, &[14013]), (3160027, &[14075]),
-    (3958644, &[13076]),
+    (3958644, &[13076]), (3000048, &[14120]), (3000049, &[14121]), (LAST_HOPE, &[14122, 14122]),
 ];
+
+const LAST_HOPE: u32 = 3_000_050;
+
+/// The story moves Eggert to the graveyard and takes Geoffrey out of the palace.
+#[test]
+fn chapter_one_ends_with_the_queen_cured_and_geoffrey_gone() {
+    const CAMP_EGGERT: u64 = 9_000_000_315;
+    const GRAVE_EGGERT: u64 = 9_500_006_001;
+    const SERGEANT: u64 = 9_500_006_002;
+    const GEOFFREY: u64 = 9_000_000_330;
+    let fixture = battle_fixture().with_bulk_quests();
+    add_battles(&fixture);
+    add_combat_kits(&fixture);
+    let book = shipped();
+    let (mut state, _) = book.eligible(&fixture.game(None).state(), &[3_000_046]);
+    seed_active_profile(&mut state, 43, &[]);
+    quest_loadout::equip_weapon(&mut state, 43);
+    let curves = osfr_tools::profiles::load_curves(fixture.path()).unwrap();
+    state.profiles.as_mut().unwrap().experience.insert(43, curves[&43].xp_for(20));
+    let nodes = std::cell::OnceCell::new();
+    let (at, _) = book.giver(CHARACTER, GEOFFREY).unwrap();
+    let mut client = Client::new(fixture.game(Some(state)), at);
+    let cast = |c: &mut Client| {
+        let shown = |c: &mut Client, npc: u64| {
+            let (at, actor) = shipped().giver(CHARACTER, npc).unwrap();
+            c.game.update_npc_visibility(&at).unwrap();
+            c.game.npc_model(actor).is_some()
+        };
+        [CAMP_EGGERT, GRAVE_EGGERT, SERGEANT, GEOFFREY].map(|npc| shown(c, npc))
+    };
+    // Who stands in the world once each quest is done.
+    for (id, expected) in [
+        (3_000_046, [true, false, false, true]),
+        (3_000_047, [false, true, false, true]),
+        (3_000_048, [true, true, false, true]),
+        (3_000_049, [true, false, false, true]),
+        (LAST_HOPE, [true, false, false, false]),
+    ] {
+        let quest = &book.records[&id];
+        let (at, giver) = book.giver(CHARACTER, quest.giver_npc_id).unwrap();
+        client.at = at;
+        play_route(&mut client, quest, giver, &nodes, 1);
+        client.game = fixture.reload_serialized(&client.game);
+        assert_eq!(quest_status(&client.game, id), QuestStatus::Completed);
+        assert_eq!(cast(&mut client), expected, "after {id}");
+    }
+}
 
 const SECRET_INGREDIENT: u32 = 3_958_158;
 const EYE: u32 = 3_958_528;
@@ -323,7 +370,7 @@ fn jeni_and_sampson_keep_the_investigation_in_snowhill() {
     assert_eq!(ring(&client), before + 1);
 }
 
-fn add_combat_kits(fixture: &Fixture) {
+pub(super) fn add_combat_kits(fixture: &Fixture) {
     for name in ["weapon_kits.json", "status_effects.json", "combat_wire.json", "power_ups.json"] {
         fixture.copy_content(name);
     }
@@ -1052,7 +1099,7 @@ fn callie_to_iliya_uses_one_journal_and_checks_each_member_card() {
     }
 }
 
-fn battle_fixture() -> Fixture {
+pub(super) fn battle_fixture() -> Fixture {
     let fixture = Fixture::new();
     std::fs::copy(
         content_dir().with_file_name("release").join("job_xp_curve.json"),
@@ -1217,6 +1264,37 @@ impl Client {
             self.play_waves(quest, i, other, true);
         }
         self.play_waves(quest, i, battle, false);
+    }
+
+    /// The guards shield Geoffrey; only the antidote, not his defeat, opens the way out.
+    fn cure_the_queen(&mut self, mut arena: CharacterState, fight: &Fight) {
+        let guid = |key: &str| fight.guid(Some(fight.roster.iter().position(|a| a.key == key).unwrap()));
+        let (boss, queen) = (guid("boss"), guid("queen"));
+        let throne = fight.roster.iter().find(|a| a.key == "queen").unwrap().spot;
+        let mut quiet = 0;
+        for _ in 0..200 {
+            self.now += 700;
+            self.game.tick(&arena, self.now).unwrap();
+            let run = self.game.state().encounter.unwrap().active.unwrap();
+            let live = |e: &&osfr_tools::encounter::EnemyState| e.health > 0 && !e.dormant && e.guid != queen;
+            let guards = run.enemies.iter().filter(live).filter(|e| e.guid != boss).count();
+            let Some(next) = run.enemies.iter().filter(live).min_by_key(|e| e.guid == boss) else { break };
+            // He stands alone for good once no further guards come.
+            quiet = if guards > 0 { 0 } else { quiet + 1 };
+            if next.guid == boss && quiet < 12 {
+                continue;
+            }
+            quest_battle::kill_target(&mut self.game, &mut arena, &mut self.now, next);
+        }
+        assert_eq!(counts(&self.game, LAST_HOPE), [1, 1, 1, 0, 0, 0], "Geoffrey is down, the Queen still sick");
+        arena.position = throne;
+        self.now += 1_000;
+        send(&mut self.game, &arena, &npc_interact(queen), self.now);
+        self.now += 1_000;
+        self.game.tick(&arena, self.now).unwrap();
+        self.take_exit(&mut arena, fight);
+        quest_battle::leave(&mut self.game, &arena, &mut self.now);
+        assert_eq!(counts(&self.game, LAST_HOPE), [1, 1, 1, 1, 0, 0]);
     }
 
     fn recover_wand(&mut self, mut arena: CharacterState, door: u64, fight: &Fight) {
@@ -1617,6 +1695,9 @@ impl Client {
                 earned += 1;
                 assert_eq!(counts(&self.game, id)[i], earned);
                 continue;
+            }
+            if id == LAST_HOPE {
+                return self.cure_the_queen(arena, fight);
             }
             if id == RISKY_RESEARCH {
                 return self.escort_acade(arena, door.guid);
@@ -2129,7 +2210,7 @@ impl Client {
         println!("quest {id}: {earned}/{needed}, {wins} clears of {battle} in {}", scene.scene);
     }
 
-    fn take_exit(&mut self, arena: &mut CharacterState, fight: &Fight) {
+    pub(super) fn take_exit(&mut self, arena: &mut CharacterState, fight: &Fight) {
         arena.position = fight.exit_spot();
         self.now += 500;
         let clothing = |game: &Gameplay| {

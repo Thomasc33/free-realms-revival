@@ -7,7 +7,7 @@
   "icon_id": 11417,
   "difficulty": 5,
   "entry": {"interact": {"npc_guid": 9000000330}, "quest_ids": [3000050]},
-  "place": {"zone": 1286, "arena": "sg_ayani_interior", "arrive": [44, 20.0, 130], "heading": [1, 0, 0], "exit_door": [41.5, 20.0, 130]},
+  "place": {"zone": 1286, "arena": "sg_ayani_interior", "arrive": [57, 20.0, 130], "heading": [1, 0, 0], "exit_door": [42, 22.5, 130]},
   "rules": {
     "knockouts": 5,
     "group_max": 4,
@@ -152,7 +152,7 @@
       "kind": "video",
       "evidence": "n1qNWrOz4ro: guards come in twos, three times, then four; Geoffrey is shielded in purple meanwhile, throws purple globes, and the win pays 22 coins."
     },
-    {"kind": "client", "evidence": "sg_ayani_interior: the client's throne hall; floor 20.0, throne 96.26/29.25/129.9 measured from its own collision."},
+    {"kind": "client", "evidence": "sg_ayani_interior: the client's throne hall; floor 20.0, door landing 22.5, throne 96.26/29.25/129.9 measured from its own collision."},
     {"kind": "reconstructed", "evidence": "(R) Spots, ranks, the captain among the last four, move timing, stars, knockouts and job XP are chosen."}
   ]
 }

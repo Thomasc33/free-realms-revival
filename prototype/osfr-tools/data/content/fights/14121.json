@@ -6,7 +6,7 @@
   "description_id": 130210,
   "icon_id": 11416,
   "difficulty": 4,
-  "entry": {"starter": {"definition": "vittorio", "at": [-2472, -26.4, 1264], "roam": 0}, "quest_ids": [3000049]},
+  "entry": {"starter": {"definition": "vittorio", "at": [-2476, -26.2, 1264], "roam": 0}, "quest_ids": [3000049]},
   "place": {"zone": 1249, "arena": "bs_random_encounter_01", "arrive": [161, 4.1, 131], "heading": [-0.64, 0, 0.77], "exit_door": [140, 3.62, 153]},
   "rules": {
     "knockouts": 5,
