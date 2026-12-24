@@ -58,6 +58,7 @@
   "41192": {"tie": "likely", "evidence": "(R) the client's own line for somebody in this place or trade; that it was this person's is a guess"},
   "45142": {"tie": "likely", "evidence": "(R) the client's own line for somebody in this place or trade; that it was this person's is a guess"},
   "45148": {"tie": "client", "evidence": "Silversnow's lesson about Elves"},
+  "46910": {"tie": "likely", "evidence": "(R) the client's own line for somebody in this place or trade; that it was this person's is a guess"},
   "71293": {"tie": "likely", "evidence": "(R) the client's own line for somebody in this place or trade; that it was this person's is a guess"},
   "71295": {"tie": "likely", "evidence": "(R) the client's own line for somebody in this place or trade; that it was this person's is a guess"},
   "71297": {"tie": "likely", "evidence": "(R) the client's own line for somebody in this place or trade; that it was this person's is a guess"},
@@ -832,7 +833,14 @@
   {"spawn_guid": 100000033543, "name": "Human Girl", "town": "lakeshore", "string_ids": [6302170]},
   {"spawn_guid": 100000033544, "name": "Pixie Girl", "town": "lakeshore", "string_ids": [6302171]},
   {"spawn_guid": 100000033550, "name": "Guard", "town": "lakeshore", "string_ids": [6302172]},
-  {"spawn_guid": 100000004066, "name": "Glippy", "town": "lakeshore", "string_ids": [20919, 20920]}
+  {"spawn_guid": 100000004066, "name": "Glippy", "town": "lakeshore", "string_ids": [20919, 20920]},
+  {"npc_id": 9500000244, "name": "Aunt Daisy", "town": "cobblestone", "string_ids": [6302300, 6302301]},
+  {"npc_id": 9500000246, "name": "Gloria", "town": "cobblestone", "string_ids": [46910, 6302302]},
+  {"npc_id": 9500000247, "name": "Jennifer", "town": "cobblestone", "string_ids": [6302303, 6302304]},
+  {"npc_id": 9000000139, "name": "Majorie", "town": "cobblestone", "string_ids": [6302305, 6302306]},
+  {"npc_id": 9500000255, "name": "Roosey", "town": "cobblestone", "string_ids": [6302307, 6302308]},
+  {"npc_id": 9500000256, "name": "Spot", "town": "cobblestone", "string_ids": [6302309, 6302310]},
+  {"spawn_guid": 100000002059, "name": "Walker", "town": "cobblestone", "string_ids": [6302311]}
  ],
  "texts": {
   "6300000": "I hide the eggs, I count the eggs, and I still find one in my shoe every spring.",
@@ -2018,6 +2026,18 @@
   "6302169": "A light sprinkle at dawn, that's all they need. And a kind word.",
   "6302170": "We're playing \"guess what I'm thinking.\" It's cake. It's always cake.",
   "6302171": "I'm going to beat her at skipping stones. I got four hops! Well, two and a splash.",
-  "6302172": "Robgoblins took my lunch right out of my hand last week. My hand! I'm still upset."
+  "6302172": "Robgoblins took my lunch right out of my hand last week. My hand! I'm still upset.",
+  "6302300": "Ronnie never writes, but he does send laundry.",
+  "6302301": "Wipe your feet, sweetheart, there's a pie cooling and I won't have dust on it.",
+  "6302302": "The puppies pick you, you know. I only fill in the papers.",
+  "6302303": "A new pet needs food, water, and somebody to follow into the kitchen.",
+  "6302304": "We've had a busy morning! Two adoptions and one escape. He came back for lunch.",
+  "6302305": "Say \"sit\" like you mean it, and then give a treat like you mean that too!",
+  "6302306": "Spot learned three tricks this week. I learned that he likes my sandwiches.",
+  "6302307": "These gloves used to be my big sister's. Now everybody asks where I got them.",
+  "6302308": "I spar with the scarecrows. They've never won, but they've never complained either.",
+  "6302309": "Woof! *wags so hard his whole back half joins in*",
+  "6302310": "Arf arf! *drops a very wet ball on your boot*",
+  "6302311": "I walk to the bridge, I look at the water, I walk home. Best day there is, every day."
  }
 }
