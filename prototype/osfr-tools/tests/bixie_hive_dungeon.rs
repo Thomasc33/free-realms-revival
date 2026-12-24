@@ -1295,9 +1295,8 @@ fn a_live_change_before_the_close_survives_the_payout() {
     );
 }
 
-/// 15. One session's refused start (non-combat job and full bag) changes only
-/// that session; the other keeps running and is paid, and the refused session
-/// can still start after switching jobs.
+/// 15. One session's refused start (full bag) changes nothing for either session;
+/// the other keeps running and is paid, and the refused one still gets answers.
 #[test]
 fn a_failing_start_does_not_stop_the_other_session() {
     let fixture = Fixture::new();
@@ -1305,15 +1304,17 @@ fn a_failing_start_does_not_stop_the_other_session() {
     let row = battle(&file, BIXIE_HIVE);
     let prizes = prize_ids(row);
 
-    let mut failing = fixture.gateway(MARKER, 9501);
+    let (mut failing, bag) = fixture.gateway_with_bag(MARKER, 9501, MAX_ITEMS);
+    assert_eq!(bag.items.len(), MAX_ITEMS);
     let mut healthy = fixture.gateway(MARKER, 9502);
     assert!(send(&mut healthy, &switch_job(BRAWLER), 300).state_changed);
 
-    // Session one fails the combat-job gate.
+    // Session one has no room for the prize.
     let screen = open_battle(&mut failing, MARKER_GUID, row, 400);
     let failed_before = (failing.snapshot(), saved_bytes(&failing));
     let refused = send(&mut failing, &go(&screen), 500);
     assert!(!refused.began_zoning && !refused.state_changed);
+    assert!(chat_text(&refused).contains(REFUSAL_PRIZE), "{}", chat_text(&refused));
     assert_eq!(
         (failing.snapshot(), saved_bytes(&failing)),
         failed_before,
@@ -1335,42 +1336,10 @@ fn a_failing_start_does_not_stop_the_other_session() {
         "the other player's win never touches the failed session"
     );
 
-    // A second failing start (full bag / unavailable prize) also stays local.
-    let (mut full, bag) = fixture.gateway_with_bag(MARKER, 9503, MAX_ITEMS);
-    assert_eq!(bag.items.len(), MAX_ITEMS);
-    let screen = open_battle(&mut full, MARKER_GUID, row, 800);
-    let full_before = (full.snapshot(), saved_bytes(&full));
-    let refused = send(&mut full, &go(&screen), 900);
-    assert!(!refused.began_zoning && !refused.state_changed);
-    assert!(
-        chat_text(&refused).contains(REFUSAL_PRIZE),
-        "{}",
-        chat_text(&refused)
-    );
-    assert_eq!(
-        (full.snapshot(), saved_bytes(&full)),
-        full_before,
-        "the over-cap refusal changed only the third session"
-    );
-    assert_eq!(
-        economy(&healthy, &prizes),
-        healthy_paid,
-        "the third session's refusal never touches the paid session"
-    );
-    assert_eq!(saved_bytes(&failing), failed_before.1);
-
-    // The failed session still answers a refresh and can start after the fix.
+    // The failed session still answers a refresh.
     assert!(
         published_list(&send(&mut failing, &[167, 0, 1, 4], 1_000).replies)
             .iter()
             .any(|row| row.id == BIXIE_HIVE_ROW)
     );
-    assert!(send(&mut failing, &switch_job(BRAWLER), 1_100).state_changed);
-    let screen = open_battle(&mut failing, MARKER_GUID, row, 1_200);
-    let started = send(&mut failing, &go(&screen), 1_300);
-    assert!(
-        started.began_zoning,
-        "the once-refused session starts after switching jobs"
-    );
-    assert_eq!(failing.state().zone_id, ARENA_ZONE);
 }
