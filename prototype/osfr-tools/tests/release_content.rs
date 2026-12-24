@@ -1004,6 +1004,12 @@ fn the_opening_labels_bind_and_carry_their_locale_rows() {
         }
     }
     assert_eq!(offers, 25, "quest offer lines from the wiki");
+    // The townsfolk's own lines, each under its text id (`scripts/townsfolk_lines.py --write`).
+    let townsfolk = read_json(&content().join("townsfolk_lines.json"));
+    for (id, text) in townsfolk["texts"].as_object().unwrap() {
+        let hash = u64::from(osfr_tools::world_text::locale_hash(id.parse().unwrap()));
+        assert_eq!(rows.remove(&hash), text.as_str(), "townsfolk text id {id}");
+    }
     let mut used = std::collections::BTreeSet::new();
     for entry in journal["entries"].as_array().unwrap() {
         for (id, text) in [("name_id", "name"), ("description_id", "description")] {

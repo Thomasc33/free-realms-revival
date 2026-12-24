@@ -4,9 +4,69 @@
  "notice": "Text our server shows that the stock client locale lacks (opening objective labels; the town mailbox's Read mail, text id 6100101). The launcher adds these rows to the player's own locale; row hash = Jenkins lookup2 of \"Global.Text.<id>\"; rc-0136 quest offer lines the stock locale lacks, from the wiki (R), text ids 6200001 and up).",
  "rows": [
   {
+   "hash": 27463137,
+   "tag": "ucdt",
+   "text": "Bandage first, brave face second. That's what Dad always told me."
+  },
+  {
+   "hash": 33061552,
+   "tag": "ucdt",
+   "text": "Nice coin purse. Shame if nobody protected it. That's what I'm for, see?"
+  },
+  {
+   "hash": 45630777,
+   "tag": "ucdt",
+   "text": "I overloaded one Cloud World. One! And now everybody checks my math."
+  },
+  {
+   "hash": 78917797,
+   "tag": "ucdt",
+   "text": "He fetched the stick! He's keeping the stick. That still counts, right?"
+  },
+  {
+   "hash": 85161038,
+   "tag": "ucdt",
+   "text": "I'm not scared of Beatrix. I just remembered something I have to do far away."
+  },
+  {
+   "hash": 88077606,
+   "tag": "ucdt",
+   "text": "Bubble, bubble... oh, that's only my soup. Do stay for a bowl!"
+  },
+  {
    "hash": 90898473,
    "tag": "ucdt",
    "text": "Do you think you could help me get my Sweetwater Saspiralla shipment back?<BR>The delivery man got scared and lost several barrels somewhere in Thistlerow."
+  },
+  {
+   "hash": 92134758,
+   "tag": "ucdt",
+   "text": "June is a slowpoke. I counted to a hundred and he was still tying his shoe."
+  },
+  {
+   "hash": 92938799,
+   "tag": "ucdt",
+   "text": "I'd tell you a joke, but I haven't got the stomach for it."
+  },
+  {
+   "hash": 138056851,
+   "tag": "ucdt",
+   "text": "I swept the hall, then I swept it again, and now I can't find the broom."
+  },
+  {
+   "hash": 155285741,
+   "tag": "ucdt",
+   "text": "We're playing hide and seek. If you see May, look somewhere else."
+  },
+  {
+   "hash": 181826168,
+   "tag": "ucdt",
+   "text": "Do I look angry? This is my relaxed face."
+  },
+  {
+   "hash": 218320633,
+   "tag": "ucdt",
+   "text": "My joke book went missing once. It wasn't funny. Well, page twelve was."
   },
   {
    "hash": 225453572,
@@ -24,9 +84,29 @@
    "text": "Choose Blacksmith in the Jobs menu."
   },
   {
+   "hash": 283392818,
+   "tag": "ucdt",
+   "text": "Pixiewood Hills has the best shoes and the worst staircases."
+  },
+  {
+   "hash": 284497491,
+   "tag": "ucdt",
+   "text": "Every town is a movie set if you squint. Sanctuary hardly needs the squint!"
+  },
+  {
    "hash": 297330478,
    "tag": "ucdt",
    "text": "Looks like Peep and I are missing some sheep and they are due for a good shearing.<BR>They probably haven't wandered too far off. Think you could find and shear them for me?"
+  },
+  {
+   "hash": 309300793,
+   "tag": "ucdt",
+   "text": "An invitation should be delivered with a smile, or it's only paper."
+  },
+  {
+   "hash": 323586069,
+   "tag": "ucdt",
+   "text": "I'm a very small king of a very small patch. Mind the border, it's that daisy."
   },
   {
    "hash": 325825371,
@@ -34,9 +114,54 @@
    "text": "Switch to Miner"
   },
   {
+   "hash": 332578438,
+   "tag": "ucdt",
+   "text": "A cheap wand sulks. A good wand waits for you."
+  },
+  {
    "hash": 349228348,
    "tag": "ucdt",
    "text": "Gather Rainleaf bundles at the farm while playing as Chef."
+  },
+  {
+   "hash": 374362108,
+   "tag": "ucdt",
+   "text": "I've danced with bees and I've danced with bixies. Bees lead better."
+  },
+  {
+   "hash": 377155428,
+   "tag": "ucdt",
+   "text": "Good dirt is like good soup. You know it by the smell."
+  },
+  {
+   "hash": 426088393,
+   "tag": "ucdt",
+   "text": "Geedus not take anything. Geedus only look with hands!"
+  },
+  {
+   "hash": 476912901,
+   "tag": "ucdt",
+   "text": "I lost my shopping list, so I bought one of everything that rhymed."
+  },
+  {
+   "hash": 480623346,
+   "tag": "ucdt",
+   "text": "Sit! No, not you. Though you did that very nicely."
+  },
+  {
+   "hash": 489448924,
+   "tag": "ucdt",
+   "text": "When I'm big I'll fly over the World Tree and wave."
+  },
+  {
+   "hash": 522926462,
+   "tag": "ucdt",
+   "text": "I sketched the whole Inner Circle once, and a pigeon walked across it. I kept the footprints."
+  },
+  {
+   "hash": 535231136,
+   "tag": "ucdt",
+   "text": "My appointment slip says \"soon.\" It has said \"soon\" since spring."
   },
   {
    "hash": 543578419,
@@ -44,9 +169,69 @@
    "text": "I know you already defeated some racers here, but I need to make sure you can dominate the field.<BR>Take first place in enough races here to prove to me that you're the racer I should back."
   },
   {
+   "hash": 562026641,
+   "tag": "ucdt",
+   "text": "City folk throw away good junk. Best place in whole world."
+  },
+  {
+   "hash": 563515325,
+   "tag": "ucdt",
+   "text": "Did you see that kart? I'm going to be that fast. No, faster!"
+  },
+  {
+   "hash": 569940823,
+   "tag": "ucdt",
+   "text": "Neither rain, nor snow, nor an unfriendly puppy keeps the mail from moving!"
+  },
+  {
+   "hash": 574741833,
+   "tag": "ucdt",
+   "text": "Half of treasure hunting is digging. The other half is remembering where you parked the shovel."
+  },
+  {
+   "hash": 580182932,
+   "tag": "ucdt",
+   "text": "They keep offering me tiny cups of tea. I've had nineteen."
+  },
+  {
+   "hash": 581559963,
+   "tag": "ucdt",
+   "text": "Somebody left a barrel here and now it's a landmark."
+  },
+  {
+   "hash": 595155909,
+   "tag": "ucdt",
+   "text": "I trained young Fizzi myself. She counts faster. I count twice."
+  },
+  {
+   "hash": 596444980,
+   "tag": "ucdt",
+   "text": "Everyone expects me to turn into something. Mostly I turn pages."
+  },
+  {
    "hash": 639481644,
    "tag": "ucdt",
    "text": "Use the filled bucket on this fire. Follow the objectives in order."
+  },
+  {
+   "hash": 647898441,
+   "tag": "ucdt",
+   "text": "What do you call a pixie with no wings? A walk! I've got hundreds more."
+  },
+  {
+   "hash": 648328366,
+   "tag": "ucdt",
+   "text": "I shuffle my cards twice for luck and a third time to show off."
+  },
+  {
+   "hash": 649370773,
+   "tag": "ucdt",
+   "text": "Robes are practical, you know. Think of the pockets!"
+  },
+  {
+   "hash": 657271998,
+   "tag": "ucdt",
+   "text": "Boo. Sorry, that was my indoor voice."
   },
   {
    "hash": 669093933,
@@ -54,9 +239,84 @@
    "text": "Put out the second farm fire"
   },
   {
+   "hash": 671032522,
+   "tag": "ucdt",
+   "text": "Gauze, tonics, needles. Don't look at the needles, look at the pretty bottles!"
+  },
+  {
+   "hash": 673748339,
+   "tag": "ucdt",
+   "text": "I played louder than thunder once. These days the birds let me join in on Sundays."
+  },
+  {
    "hash": 673841104,
    "tag": "ucdt",
    "text": "I am the mighty Mekaletaliki! Do you take the Mighty Mekaletaliki Question Challenge?<BR>Find my brother and speak to him."
+  },
+  {
+   "hash": 720533967,
+   "tag": "ucdt",
+   "text": "The tunnel just up the road is full of butterflies in the afternoon. Nobody knows why."
+  },
+  {
+   "hash": 721457524,
+   "tag": "ucdt",
+   "text": "Read the address twice, run once. That's the whole secret of being a Postman."
+  },
+  {
+   "hash": 723272114,
+   "tag": "ucdt",
+   "text": "Patience, a pocket of treats, and more patience. That is how you train a pet."
+  },
+  {
+   "hash": 741211590,
+   "tag": "ucdt",
+   "text": "Banter's axle has my best nails in it. Whether they hold is up to the potholes."
+  },
+  {
+   "hash": 745603906,
+   "tag": "ucdt",
+   "text": "Shields on the left, helmets on the right, excuses out the door."
+  },
+  {
+   "hash": 779299284,
+   "tag": "ucdt",
+   "text": "Polished armor turns a blow. Rusty armor turns heads, and not in the good way."
+  },
+  {
+   "hash": 815146667,
+   "tag": "ucdt",
+   "text": "Osgood says I'm his most promising assistant. I'm also his only one."
+  },
+  {
+   "hash": 823061821,
+   "tag": "ucdt",
+   "text": "Mind the seedlings! They grow faster when you walk softly."
+  },
+  {
+   "hash": 828388262,
+   "tag": "ucdt",
+   "text": "A loaf shared is a loaf that tastes better. I've tested it plenty."
+  },
+  {
+   "hash": 852596339,
+   "tag": "ucdt",
+   "text": "Every animal is already talking to you. Most people simply forget to listen."
+  },
+  {
+   "hash": 950104150,
+   "tag": "ucdt",
+   "text": "I can hop from here to the fountain without touching the cracks. Almost. Nearly. Okay, no."
+  },
+  {
+   "hash": 974203675,
+   "tag": "ucdt",
+   "text": "The road through Queensfields is safer by daylight. Take it from someone who took it at night."
+  },
+  {
+   "hash": 976357200,
+   "tag": "ucdt",
+   "text": "Does your puppy have a favorite color? Mine picks whatever is most expensive."
   },
   {
    "hash": 978819444,
@@ -69,6 +329,51 @@
    "text": "Read mail"
   },
   {
+   "hash": 999366880,
+   "tag": "ucdt",
+   "text": "If the music stops, just dance louder."
+  },
+  {
+   "hash": 1012180478,
+   "tag": "ucdt",
+   "text": "A grand view, soft slippers, something sweet. What more does a pixie need?"
+  },
+  {
+   "hash": 1016778390,
+   "tag": "ucdt",
+   "text": "Yes, it's really me. No, I can't sing right now, my sparkle is resting."
+  },
+  {
+   "hash": 1044103283,
+   "tag": "ucdt",
+   "text": "You may stand in my hive, two-legs. Do not touch the honey. Do not even look sweetly at it."
+  },
+  {
+   "hash": 1063201027,
+   "tag": "ucdt",
+   "text": "I traded my bow for a deck of cards and never once ran out of arrows since."
+  },
+  {
+   "hash": 1070532630,
+   "tag": "ucdt",
+   "text": "It gets dark in the caverns, but the glowing mushrooms are lovely company."
+  },
+  {
+   "hash": 1071467498,
+   "tag": "ucdt",
+   "text": "My guards hum when they are happy. When they stop humming, you should be running."
+  },
+  {
+   "hash": 1091927080,
+   "tag": "ucdt",
+   "text": "My creation walks! Mostly into doors, but it walks!"
+  },
+  {
+   "hash": 1126313997,
+   "tag": "ucdt",
+   "text": "I keep my best beads in storage and my second-best beads in my hair."
+  },
+  {
    "hash": 1140211938,
    "tag": "ucdt",
    "text": "First things first, you'll need to pass your driver's test.<BR>After all, we can't have an inexperienced driver in the arena. It's just too dangerous!<BR><BR>You can talk to a few of the pros around the track to get tips on how to be a better demolition derby driver."
@@ -79,9 +384,74 @@
    "text": "Destroy the second Gloam artifact"
   },
   {
+   "hash": 1172375119,
+   "tag": "ucdt",
+   "text": "I'm not shopping. I'm guarding... very close to the shops."
+  },
+  {
+   "hash": 1197841168,
+   "tag": "ucdt",
+   "text": "If something in the bushes croaks at midnight, say hello. It's only polite."
+  },
+  {
+   "hash": 1228387304,
+   "tag": "ucdt",
+   "text": "One more shop, I said. That was six shops ago."
+  },
+  {
+   "hash": 1230519659,
+   "tag": "ucdt",
+   "text": "I only came for thread. Thread and, well, this hat."
+  },
+  {
+   "hash": 1260715987,
+   "tag": "ucdt",
+   "text": "Doctors work hard on Sanctuary's Medic Job Center, but scraped knees come to Queensfields!"
+  },
+  {
    "hash": 1281575943,
    "tag": "ucdt",
    "text": "Approach this Gloam artifact and interact with it. Follow the objectives in order."
+  },
+  {
+   "hash": 1285830981,
+   "tag": "ucdt",
+   "text": "The old changeling writings speak of a time before the Gloam. I'd like to read the end of that story."
+  },
+  {
+   "hash": 1302194965,
+   "tag": "ucdt",
+   "text": "Puppies don't run away. They run toward something more interesting."
+  },
+  {
+   "hash": 1327145096,
+   "tag": "ucdt",
+   "text": "My sister and I grew up in the same garden. I still remember her laugh."
+  },
+  {
+   "hash": 1345408224,
+   "tag": "ucdt",
+   "text": "The city eats what Queensfields grows, so be nice to your carrots."
+  },
+  {
+   "hash": 1419654801,
+   "tag": "ucdt",
+   "text": "I give tours of Memorial Caverns. The entrance is free, the screaming is extra."
+  },
+  {
+   "hash": 1423363315,
+   "tag": "ucdt",
+   "text": "Dasher picked the trousers. I picked everything that matches."
+  },
+  {
+   "hash": 1494339770,
+   "tag": "ucdt",
+   "text": "May says it's her turn, but her month comes first, so I always go last!"
+  },
+  {
+   "hash": 1523148295,
+   "tag": "ucdt",
+   "text": "You dare to stand before me? Hmph. At least wipe your feet."
   },
   {
    "hash": 1536688732,
@@ -89,14 +459,44 @@
    "text": "Choose Medic in the Jobs menu."
   },
   {
+   "hash": 1562718380,
+   "tag": "ucdt",
+   "text": "Hang a painting at eye level. If you live with pixies, hang it at everybody's eye level."
+  },
+  {
    "hash": 1565261483,
    "tag": "ucdt",
    "text": "Equip the Student Chef Shirt"
   },
   {
+   "hash": 1568168282,
+   "tag": "ucdt",
+   "text": "Royal honey tastes like sunshine that went to a good school."
+  },
+  {
+   "hash": 1603469476,
+   "tag": "ucdt",
+   "text": "Have you seen the shop windows on Sunset Street? My nose print is on all of them."
+  },
+  {
    "hash": 1608802218,
    "tag": "ucdt",
    "text": "Switch to Chef"
+  },
+  {
+   "hash": 1611606309,
+   "tag": "ucdt",
+   "text": "The quiet houses west of the city have the best gardens. Shh, don't spread it around."
+  },
+  {
+   "hash": 1612363293,
+   "tag": "ucdt",
+   "text": "Good boots, a wide bag, and a hat that says \"it's on the way!\" I sell all three."
+  },
+  {
+   "hash": 1658817476,
+   "tag": "ucdt",
+   "text": "Six hundred windows in this palace, and every one of them loves fingerprints."
   },
   {
    "hash": 1682003622,
@@ -109,6 +509,36 @@
    "text": "I made it all up! You just stole Chase Wheeler's high end parts for me! Hahaha!<BR>The only way you can make this right and win back his parts is to beat me in a race! if you do, I'll give you his parts back so you can go try and make amends!"
   },
   {
+   "hash": 1737967155,
+   "tag": "ucdt",
+   "text": "A broken axle teaches patience. Three broken axles teach you to pack a picnic."
+  },
+  {
+   "hash": 1747063709,
+   "tag": "ucdt",
+   "text": "Lights, camera... has anybody seen my camera?"
+  },
+  {
+   "hash": 1764305183,
+   "tag": "ucdt",
+   "text": "Punch from your feet, not your shoulders. And say sorry to the dummy afterwards."
+  },
+  {
+   "hash": 1803176829,
+   "tag": "ucdt",
+   "text": "Pirri drew me yesterday. I look very tall. I'm keeping it forever."
+  },
+  {
+   "hash": 1808766647,
+   "tag": "ucdt",
+   "text": "Small towers in the right place beat big towers in the wrong one. Remember that!"
+  },
+  {
+   "hash": 1832025353,
+   "tag": "ucdt",
+   "text": "If you spot dust in the throne room, you never saw it, and neither did the Queen."
+  },
+  {
    "hash": 1840311854,
    "tag": "ucdt",
    "text": "Wow, you made it to round three! Are you ready?<BR>Remember this order now... Good luck!<BR><BR>Tag Roberto, Ruberto, Ruberto, Ted, Roberto, Ribberto, Ted, Ruberto, Ted, and finally, Ribberto!"
@@ -119,9 +549,44 @@
    "text": "Put out the first farm fire"
   },
   {
+   "hash": 1863286538,
+   "tag": "ucdt",
+   "text": "Semi-retired means I only smash the guitar halfway."
+  },
+  {
+   "hash": 1865137649,
+   "tag": "ucdt",
+   "text": "The best Medics wash their hands and tell good jokes."
+  },
+  {
+   "hash": 1868803065,
+   "tag": "ucdt",
+   "text": "Feldman takes splendid pictures. Ask him about the big fish wall."
+  },
+  {
+   "hash": 1879136901,
+   "tag": "ucdt",
+   "text": "Magic is one part study, one part courage, and one part checking that your sleeve isn't on fire."
+  },
+  {
+   "hash": 1883375336,
+   "tag": "ucdt",
+   "text": "Have you met Rose? Or was that Violet? Oh, I give up. I wave at both."
+  },
+  {
+   "hash": 1895690907,
+   "tag": "ucdt",
+   "text": "Lightning is so hard to order in advance."
+  },
+  {
    "hash": 1925826233,
    "tag": "ucdt",
    "text": "Gather Gummyfruit bundles at the farm while playing as Chef."
+  },
+  {
+   "hash": 1930327795,
+   "tag": "ucdt",
+   "text": "Don't mind the rattling. That's just my knees saying good evening."
   },
   {
    "hash": 1931166351,
@@ -129,9 +594,54 @@
    "text": "Sorry, [*player*]. If I wasn't such a klutz, I'd have some candy to give you.<BR>I tripped on my way back from the barracks, and all the candy I was carrying fell into the water!<BR><BR>If you get it back for me, I'd be happy to give you some."
   },
   {
+   "hash": 2010003709,
+   "tag": "ucdt",
+   "text": "I've ordered nine hundred candles. Please don't tell the bakers yet."
+  },
+  {
+   "hash": 2014627495,
+   "tag": "ucdt",
+   "text": "Sparks mean you're doing it right. Smoke means you're doing it wrong."
+  },
+  {
+   "hash": 2022800145,
+   "tag": "ucdt",
+   "text": "Rule one: never sneak up on a ghost. They startle so easily."
+  },
+  {
+   "hash": 2023010411,
+   "tag": "ucdt",
+   "text": "Old maps are never wrong. The world just moved a bit."
+  },
+  {
+   "hash": 2025919908,
+   "tag": "ucdt",
+   "text": "Is that a stain or a pattern? I've been scrubbing it since breakfast."
+  },
+  {
    "hash": 2025975783,
    "tag": "ucdt",
    "text": "Harvest Gummyfruit"
+  },
+  {
+   "hash": 2027678493,
+   "tag": "ucdt",
+   "text": "My little one has already sniffed every tree in this park. She's starting over."
+  },
+  {
+   "hash": 2103986953,
+   "tag": "ucdt",
+   "text": "I've walked every street in this city, and my boots have written a letter of complaint."
+  },
+  {
+   "hash": 2108747963,
+   "tag": "ucdt",
+   "text": "Not every changeling wants to ruin your day. Some of us only want a snack and a nap."
+  },
+  {
+   "hash": 2111560920,
+   "tag": "ucdt",
+   "text": "Everybody looks at the ring. I look at the smile."
   },
   {
    "hash": 2114376375,
@@ -139,9 +649,39 @@
    "text": "Welcome to Sandstorm Speedway! Well, as you can tell, this place is new and not quite hoppin' with excitement yet.<BR>I bet people that signed up for Email Blasts know of some good people to bring over.<BR><BR>Will you help me find them?"
   },
   {
+   "hash": 2114739967,
+   "tag": "ucdt",
+   "text": "I timed myself round the block. The block gave up."
+  },
+  {
+   "hash": 2128985129,
+   "tag": "ucdt",
+   "text": "Kitty! Here, kitty... oh, that cat is faster than my entire family."
+  },
+  {
+   "hash": 2214232016,
+   "tag": "ucdt",
+   "text": "La la la... hmm, too high. Lo lo lo... too low. La-lo? Oh, that's lovely!"
+  },
+  {
+   "hash": 2221905127,
+   "tag": "ucdt",
+   "text": "The World Tree hums at night. Stand close and you'll feel it in your toes."
+  },
+  {
+   "hash": 2228896287,
+   "tag": "ucdt",
+   "text": "Careful with that orb, it bites. Well, it zaps. It bite-zaps."
+  },
+  {
    "hash": 2238816129,
    "tag": "ucdt",
    "text": "Destroy the first Gloam artifact"
+  },
+  {
+   "hash": 2241377584,
+   "tag": "ucdt",
+   "text": "Rock is like music, friend. You've got to hit it in the right spot."
   },
   {
    "hash": 2242540435,
@@ -149,9 +689,34 @@
    "text": "I saw a bunch of cats lugging around fish. All the cats in town are owned by someone, right?<BR>Can you check all the cats' bowls to see if one of the cats took Flax's fish? Remember, his fish wore collars."
   },
   {
+   "hash": 2247740704,
+   "tag": "ucdt",
+   "text": "Patrol tip: if you can smell honey, Queensfields is near. So are the bixies."
+  },
+  {
+   "hash": 2259267412,
+   "tag": "ucdt",
+   "text": "On your left, a tree. On your right, a better tree. That's the short tour!"
+  },
+  {
    "hash": 2293447836,
    "tag": "ucdt",
    "text": "People are going coco-nuts for my latest chilly drink creation! Will you help me keep up with the orders?<BR>Just grab some drinks from the bucket and be sure to finish the delivery before they melt!"
+  },
+  {
+   "hash": 2316788519,
+   "tag": "ucdt",
+   "text": "Who's a good dog? No, really, I need to know, there are twelve of them here."
+  },
+  {
+   "hash": 2337666935,
+   "tag": "ucdt",
+   "text": "Picky? Me? I simply know exactly which nine foods are any good."
+  },
+  {
+   "hash": 2345497275,
+   "tag": "ucdt",
+   "text": "Forty years of counting boots, and there's always one left over."
   },
   {
    "hash": 2374250638,
@@ -169,6 +734,41 @@
    "text": "Ok, you and I are going to race. If you beat Sparks, you can't be too bad. As they say, any publicity is good publicity right?<BR>A quick word of advice - try to stay positive after you loose. It will help your image.<BR><BR>Ready to mix it up?"
   },
   {
+   "hash": 2448471500,
+   "tag": "ucdt",
+   "text": "I practice my bow every morning in case today's the day."
+  },
+  {
+   "hash": 2450999604,
+   "tag": "ucdt",
+   "text": "Wings are fine, but a good walk clears the head."
+  },
+  {
+   "hash": 2471641478,
+   "tag": "ucdt",
+   "text": "Memorial Caverns has the finest echo in the realm. It also has changelings, so whisper."
+  },
+  {
+   "hash": 2507796246,
+   "tag": "ucdt",
+   "text": "A dwarf in pixie country! I've bumped my head on nothing at all since I got here."
+  },
+  {
+   "hash": 2516153898,
+   "tag": "ucdt",
+   "text": "Two spoons of honey in the morning and you'll fly without wings. Almost."
+  },
+  {
+   "hash": 2529116337,
+   "tag": "ucdt",
+   "text": "Hold still! No, the other still. You've got wonderful elbows to draw."
+  },
+  {
+   "hash": 2556803703,
+   "tag": "ucdt",
+   "text": "Is it true you've walked all the way around the World Tree? I got dizzy halfway."
+  },
+  {
    "hash": 2599990358,
    "tag": "ucdt",
    "text": "I came here looking for some royal honey, the sweetest and tastiest of the bixie honey, but it seems that there's been some sort of an uprising.<BR>I heard a bixie soldier named Fauzz was keeping the honey safe, but it sounds as if he's part of this rebellion!<BR><BR>Would you be willing to go into the Bixie Hive and hunt some down for me?"
@@ -184,9 +784,64 @@
    "text": "Wear the Student Chef Shirt in your Chef equipment screen."
   },
   {
+   "hash": 2632697137,
+   "tag": "ucdt",
+   "text": "Rows straight, boots muddy, hat on. That's a good day in Queensfields."
+  },
+  {
+   "hash": 2653117688,
+   "tag": "ucdt",
+   "text": "*tinkle* That's not a bell, that's my crown thinking."
+  },
+  {
+   "hash": 2653754563,
+   "tag": "ucdt",
+   "text": "Nobody goes hungry while I've got a ladle and two good elbows."
+  },
+  {
+   "hash": 2677258259,
+   "tag": "ucdt",
+   "text": "My feet hurt, my purse is empty, and I've never been happier."
+  },
+  {
+   "hash": 2688893368,
+   "tag": "ucdt",
+   "text": "One ribbon is neat, two is festive, and six is a costume."
+  },
+  {
+   "hash": 2689569376,
+   "tag": "ucdt",
+   "text": "A wand should feel like shaking hands with an old friend. A slightly tingly friend."
+  },
+  {
+   "hash": 2694184876,
+   "tag": "ucdt",
+   "text": "I hide the eggs, I count the eggs, and I still find one in my shoe every spring."
+  },
+  {
+   "hash": 2742253892,
+   "tag": "ucdt",
+   "text": "Not pink. Pinke. The \"e\" is for elegance."
+  },
+  {
+   "hash": 2791478186,
+   "tag": "ucdt",
+   "text": "Never go exploring without rope, a hat, and somebody to laugh at your jokes."
+  },
+  {
+   "hash": 2809490438,
+   "tag": "ucdt",
+   "text": "Out here you can hear the whole city and still count the butterflies."
+  },
+  {
    "hash": 2841312400,
    "tag": "ucdt",
    "text": "Switch to Brawler"
+  },
+  {
+   "hash": 2865220565,
+   "tag": "ucdt",
+   "text": "My brother Cinn farms turnips up in Snowhill. Turnips! In the snow! I worry about him."
   },
   {
    "hash": 2865714969,
@@ -194,9 +849,79 @@
    "text": "Have you seen Cutes today? She's got a really bad case of the hiccups! Poor girl... we have to help her!<BR>Now, I'm no expert, but I believe that the only way to cute hiccups is to give the hiccup-er a real scare! I have just the thing too!<BR><BR>Find Cutes Dozen, and scare those hiccups right out of her!"
   },
   {
+   "hash": 2891932983,
+   "tag": "ucdt",
+   "text": "Dang Dang plant one coin. Dang Dang wait. Dang Dang still waiting."
+  },
+  {
+   "hash": 2896041068,
+   "tag": "ucdt",
+   "text": "People see the hat and think I'm wicked. It just keeps the rain off, dear."
+  },
+  {
+   "hash": 2925566120,
+   "tag": "ucdt",
+   "text": "These woods all look the same, don't they? That tree especially. I've met it four times."
+  },
+  {
+   "hash": 2928895824,
+   "tag": "ucdt",
+   "text": "Ask Brody Sparfist about the forge. I only do the grinding, and I'm proud of it."
+  },
+  {
+   "hash": 2929974535,
+   "tag": "ucdt",
+   "text": "From up here the whole of Sunrise Street looks like a toy box."
+  },
+  {
+   "hash": 2940078454,
+   "tag": "ucdt",
+   "text": "Nomi told me to wait right here. I've been waiting so hard!"
+  },
+  {
+   "hash": 2943361294,
+   "tag": "ucdt",
+   "text": "Water in the morning, harvest when it's ripe, and never argue with a gummyfruit."
+  },
+  {
+   "hash": 2952643636,
+   "tag": "ucdt",
+   "text": "Four laps before breakfast! Well, three laps and a sit-down."
+  },
+  {
+   "hash": 2954400721,
+   "tag": "ucdt",
+   "text": "Being a ghost ninja is easy. Nobody hears you, nobody sees you, nobody invites you to lunch."
+  },
+  {
+   "hash": 3003940710,
+   "tag": "ucdt",
+   "text": "If the road south of the city feels bumpy, that's my wagon's opinion too."
+  },
+  {
    "hash": 3045898174,
    "tag": "ucdt",
    "text": "Choose Chef in the Jobs menu."
+  },
+  {
+   "hash": 3046982940,
+   "tag": "ucdt",
+   "text": "Is my hair doing the thing? It's supposed to do the thing."
+  },
+  {
+   "hash": 3066673983,
+   "tag": "ucdt",
+   "text": "See that flowerbed? I didn't sit on it. Somebody my size did."
+  },
+  {
+   "hash": 3078320133,
+   "tag": "ucdt",
+   "text": "I heard thumping under this street last night. The neighbors say pipes. I say stories."
+  },
+  {
+   "hash": 3107300682,
+   "tag": "ucdt",
+   "text": "Sanctuary stands because its people stand together. That includes you now."
   },
   {
    "hash": 3122949662,
@@ -204,9 +929,49 @@
    "text": "Destroy the third Gloam artifact"
   },
   {
+   "hash": 3162437384,
+   "tag": "ucdt",
+   "text": "Lost? The palace is up, the pet park is out, and the snacks are wherever the crowd is."
+  },
+  {
    "hash": 3172538054,
    "tag": "ucdt",
    "text": "Switch to Medic"
+  },
+  {
+   "hash": 3183737699,
+   "tag": "ucdt",
+   "text": "The Inner Circle is prettiest just after sunrise, before the pigeons hold their meeting."
+  },
+  {
+   "hash": 3213423409,
+   "tag": "ucdt",
+   "text": "Come by the tournament board if you like a game. Bring your thinking hat."
+  },
+  {
+   "hash": 3218340948,
+   "tag": "ucdt",
+   "text": "The bixies always come back for a rematch. I admire that, privately."
+  },
+  {
+   "hash": 3219333664,
+   "tag": "ucdt",
+   "text": "Everyone says periwinkle is blue. I've always felt more lilac."
+  },
+  {
+   "hash": 3257987621,
+   "tag": "ucdt",
+   "text": "Tiny hats, tiny boots, tiny capes! Your pet will thank you, or at least stop chewing your slippers."
+  },
+  {
+   "hash": 3260506155,
+   "tag": "ucdt",
+   "text": "It's only a scratch. A long, deep, very ouchy scratch."
+  },
+  {
+   "hash": 3263135996,
+   "tag": "ucdt",
+   "text": "If a guard waves at you, wave back. It's the most exciting part of our shift."
   },
   {
    "hash": 3265916211,
@@ -214,9 +979,49 @@
    "text": "Your next step is to tackle Tavil, who is leading the Shadown Talon Clan's operations in the Deep Mines. However, you need to be more experienced before I could send you on such a perilous task."
   },
   {
+   "hash": 3270560776,
+   "tag": "ucdt",
+   "text": "I used to live by the sea. Now I live by the bakery. I call that a fair trade."
+  },
+  {
+   "hash": 3281346944,
+   "tag": "ucdt",
+   "text": "A tired puppy is a good puppy. Take yours for a lap around the pet park."
+  },
+  {
+   "hash": 3314788499,
+   "tag": "ucdt",
+   "text": "A royal party needs three things: cake, music, and somebody to blame when the cake is late."
+  },
+  {
+   "hash": 3387856278,
+   "tag": "ucdt",
+   "text": "I once hid from my fans in a music shop. They sold out of my album while I stood there!"
+  },
+  {
    "hash": 3390432513,
    "tag": "ucdt",
    "text": "The Thunder Falls Crash for Coin is a highly sought after derby in which only the best drivers can participate.<BR>The name says it all. The more cars you crash, the more coin you'll earn! You can see why it's so popular, right?<BR><BR>Show 'em what you're made of, [*player*]!"
+  },
+  {
+   "hash": 3392627447,
+   "tag": "ucdt",
+   "text": "Bordon Cloo's kitchen smells like chocolate today. I may live here now."
+  },
+  {
+   "hash": 3445507707,
+   "tag": "ucdt",
+   "text": "Clouds are bouncier in the morning. That's science, or at least I wrote it down."
+  },
+  {
+   "hash": 3459006919,
+   "tag": "ucdt",
+   "text": "I sing to the lamps at dusk. They light up either way, but I like to help."
+  },
+  {
+   "hash": 3463351300,
+   "tag": "ucdt",
+   "text": "I counted eleven pumpkins on this street. Then one of them blinked. Ten pumpkins."
   },
   {
    "hash": 3503417368,
@@ -234,6 +1039,11 @@
    "text": "Very wll then. I am not a man to back down when my skills are called into question!<BR>This race will be boost heavy. It will be your skill behine the wheel against mine! With less trick gadgets like mines and missiles to get in the way, we shall see what we are truly made of!<BR>Are you prepared to face me?"
   },
   {
+   "hash": 3516260082,
+   "tag": "ucdt",
+   "text": "I never drink... orange soda. It stains the cape."
+  },
+  {
    "hash": 3516459402,
    "tag": "ucdt",
    "text": "Switch to Blacksmith"
@@ -244,9 +1054,39 @@
    "text": "Equip the Student Chef Hat"
   },
   {
+   "hash": 3573579822,
+   "tag": "ucdt",
+   "text": "Party first, plan second, broom third!"
+  },
+  {
    "hash": 3644105185,
    "tag": "ucdt",
    "text": "I suppose now that my ride's back in action you want to see if you can outrace me and increase your ranking. I'm game, but don't think it will be as easy as that for you.<BR>Linx may have been using my parts when you raced him, but he doesn't have my instincts behind the wheel."
+  },
+  {
+   "hash": 3653011849,
+   "tag": "ucdt",
+   "text": "Postmen know every shortcut. Ask one. They'll tell you while running."
+  },
+  {
+   "hash": 3677775827,
+   "tag": "ucdt",
+   "text": "Some folks chase coins, I chase shade. This bench wins."
+  },
+  {
+   "hash": 3680152367,
+   "tag": "ucdt",
+   "text": "My ghost detector only beeps when it's hungry. Or when I am. We're not sure."
+  },
+  {
+   "hash": 3687731238,
+   "tag": "ucdt",
+   "text": "I meet my friends here every week. We argue about games and laugh the whole time."
+  },
+  {
+   "hash": 3734101526,
+   "tag": "ucdt",
+   "text": "I sold the shop, but my hammer still wakes me up at dawn."
   },
   {
    "hash": 3740175939,
@@ -254,9 +1094,84 @@
    "text": "With all the farmhands we have around here, keeping them fed is hard work!<BR>I still haven't even collected veggies for dinner tonight. Could you help me out?"
   },
   {
+   "hash": 3741778497,
+   "tag": "ucdt",
+   "text": "Can'ttalkgottagolovelytomeetyou!"
+  },
+  {
+   "hash": 3742500307,
+   "tag": "ucdt",
+   "text": "You can see the whole valley from here if you stand on your toes."
+  },
+  {
+   "hash": 3749474461,
+   "tag": "ucdt",
+   "text": "The Cardie Crew started with one wobbly table and a deck held together by string."
+  },
+  {
+   "hash": 3752731033,
+   "tag": "ucdt",
+   "text": "I came out for one quiet minute. That was Tuesday."
+  },
+  {
+   "hash": 3757859883,
+   "tag": "ucdt",
+   "text": "Can you do this? *wiggles both ears* I practiced all week!"
+  },
+  {
+   "hash": 3789838641,
+   "tag": "ucdt",
+   "text": "Preston's park tour is all right, but he never mentions where the best grass is for lying down."
+  },
+  {
    "hash": 3795155595,
    "tag": "ucdt",
    "text": "Switch to Archer"
+  },
+  {
+   "hash": 3843550046,
+   "tag": "ucdt",
+   "text": "Good soil, good sun, good coins. Weeds take pennies."
+  },
+  {
+   "hash": 3854122518,
+   "tag": "ucdt",
+   "text": "A good pendant should wink at you when the sun hits it. This one's still learning."
+  },
+  {
+   "hash": 3873661412,
+   "tag": "ucdt",
+   "text": "When I grow up I'm going to own ten dresses. One for every day, plus spares!"
+  },
+  {
+   "hash": 3902358162,
+   "tag": "ucdt",
+   "text": "Every hero needs a villain. You're welcome."
+  },
+  {
+   "hash": 3913427095,
+   "tag": "ucdt",
+   "text": "No, I'm not a dragon. Yes, I get asked that every day."
+  },
+  {
+   "hash": 3914916177,
+   "tag": "ucdt",
+   "text": "A pet that knows one trick is a friend. A pet that knows five is a show!"
+  },
+  {
+   "hash": 3923979408,
+   "tag": "ucdt",
+   "text": "Toads aren't slimy, they're just well moisturized."
+  },
+  {
+   "hash": 4006639578,
+   "tag": "ucdt",
+   "text": "Real gems are patient. They waited a thousand years, they can wait for your allowance."
+  },
+  {
+   "hash": 4007612059,
+   "tag": "ucdt",
+   "text": "Broke my first shield at nine. It was the family's best tray."
   },
   {
    "hash": 4037433872,
@@ -264,9 +1179,59 @@
    "text": "Choose Brawler in the Jobs menu."
   },
   {
+   "hash": 4080140651,
+   "tag": "ucdt",
+   "text": "Good eeevening! Do you like bats? I have... a few."
+  },
+  {
+   "hash": 4092695313,
+   "tag": "ucdt",
+   "text": "There's treasure closer than you think. There's also a hole where I thought it was."
+  },
+  {
+   "hash": 4117823450,
+   "tag": "ucdt",
+   "text": "Brush them, feed them, tell them they're clever. Works on people as well."
+  },
+  {
+   "hash": 4119348826,
+   "tag": "ucdt",
+   "text": "These trousers are so new they squeak. That's how you know they're good."
+  },
+  {
    "hash": 4128311434,
    "tag": "ucdt",
    "text": "Choose Archer in the Jobs menu."
+  },
+  {
+   "hash": 4145442081,
+   "tag": "ucdt",
+   "text": "Low bushes, tall crates, under bridges. That's all I'm saying about where eggs like to sit!"
+  },
+  {
+   "hash": 4181487900,
+   "tag": "ucdt",
+   "text": "One of three walks here. Where are two? Where is three?"
+  },
+  {
+   "hash": 4187517118,
+   "tag": "ucdt",
+   "text": "Never fear a losing hand. It's only a winning hand that hasn't met you yet."
+  },
+  {
+   "hash": 4188298454,
+   "tag": "ucdt",
+   "text": "Stand behind your shield, not beside your excuses."
+  },
+  {
+   "hash": 4193260844,
+   "tag": "ucdt",
+   "text": "I see everything. For instance, you've got jam on your chin."
+  },
+  {
+   "hash": 4232651924,
+   "tag": "ucdt",
+   "text": "Smell that? Somebody nearby just watered their roses. I can always tell."
   },
   {
    "hash": 4251071823,
