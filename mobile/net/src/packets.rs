@@ -35,6 +35,40 @@ pub enum Event {
     Disconnected(String),
 }
 
+impl Event {
+    /// About how much memory it holds beyond its own size.
+    pub(crate) fn bytes(&self) -> usize {
+        match self {
+            Self::Packet(message) => message.len(),
+            Self::Chat { name, text, .. } => name.len() + text.len(),
+            Self::System(text) => text.len(),
+            Self::Zone(zone) => zone.name.len() + zone.sky.len(),
+            Self::Own(actor) | Self::Added(actor) => {
+                let worn = |piece: &NpcAttachment| {
+                    size_of::<NpcAttachment>()
+                        + piece.model_name.len()
+                        + piece.texture_alias.len()
+                        + piece.tint_alias.len()
+                };
+                let words = [
+                    &actor.name,
+                    &actor.texture,
+                    &actor.tint,
+                    &actor.head,
+                    &actor.hair,
+                    &actor.skin_tone,
+                    &actor.face_paint,
+                    &actor.customization,
+                ];
+                size_of::<Actor>()
+                    + words.iter().map(|word| word.len()).sum::<usize>()
+                    + actor.attachments.iter().map(worn).sum::<usize>()
+            }
+            _ => 0,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Zone {
     pub name: String,

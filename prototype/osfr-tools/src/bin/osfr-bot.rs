@@ -174,43 +174,51 @@ pub fn move_request(guid: u64, position: [f32; 3], direction: [f32; 3]) -> Vec<u
     out
 }
 
-/// Split an application-level 0x0019 bundle, then strip the outer-5 tunnel.
-fn logical_messages(message: Vec<u8>, out: &mut Vec<Vec<u8>>) {
-    if message.len() < 2 || message[..2] != [0, 25] {
+/// (R) What one grouped message may hold. Our server groups nothing, so a real one stays far below;
+/// a hostile one could otherwise end the program with 300 KB of groups inside groups.
+const MAX_GROUP_DEPTH: usize = 4;
+const MAX_GROUP_MESSAGES: usize = 4096;
+/// (R) What the tap may hold between two [`Bot::take_messages`]: many times what entering the
+/// busiest place sends (`mobile/net/README.md` has the numbers).
+const MAX_TAP: (usize, usize) = (32_768, 32 * 1024 * 1024);
+
+/// Split an application-level 0x0019 bundle, then strip the outer-5 tunnel. Every message is a
+/// separate part of `message`, so together they are never longer than it.
+fn logical_messages(message: &[u8], out: &mut Vec<Vec<u8>>) -> Result<(), String> {
+    let most = out.len() + MAX_GROUP_MESSAGES;
+    split_group(message, MAX_GROUP_DEPTH, most, out)
+}
+
+fn split_group(
+    message: &[u8],
+    depth: usize,
+    most: usize,
+    out: &mut Vec<Vec<u8>>,
+) -> Result<(), String> {
+    let Some(mut rest) = message.strip_prefix(&[0, 25]) else {
+        if out.len() >= most {
+            return Err(format!("the server grouped more than {MAX_GROUP_MESSAGES} messages"));
+        }
         let tunnelled = message.len() >= 7
             && message[..3] == [5, 0, 1]
             && u32::from_le_bytes(message[3..7].try_into().unwrap()) as usize == message.len() - 7;
-        out.push(if tunnelled {
-            message[7..].to_vec()
-        } else {
-            message
-        });
-        return;
-    }
-    let mut at = 2;
-    let take = |at: &mut usize, n: usize| -> Option<&[u8]> {
-        let bytes = message.get(*at..*at + n)?;
-        *at += n;
-        Some(bytes)
+        out.push(if tunnelled { &message[7..] } else { message }.to_vec());
+        return Ok(());
     };
-    while at < message.len() {
-        let Some(&[first]) = take(&mut at, 1) else {
-            return;
-        };
-        let mut size = first as usize;
-        if size == 255 {
-            let Some(b) = take(&mut at, 2) else { return };
-            size = u16::from_be_bytes([b[0], b[1]]) as usize;
-            if size == 255 {
-                let Some(b) = take(&mut at, 4) else { return };
-                size = u32::from_be_bytes(b.try_into().unwrap()) as usize;
-            }
-        }
-        let Some(child) = take(&mut at, size) else {
-            return;
-        };
-        logical_messages(child.to_vec(), out);
+    if depth == 0 {
+        return Err(format!("the server nested groups more than {MAX_GROUP_DEPTH} deep"));
     }
+    while !rest.is_empty() {
+        let Some((size, prefix)) = osfr_tools::soe::variable_length(rest) else {
+            break;
+        };
+        let Some(child) = rest[prefix..].get(..size) else {
+            break;
+        };
+        split_group(child, depth - 1, most, out)?;
+        rest = &rest[prefix + size..];
+    }
+    Ok(())
 }
 
 fn family_of(inner: &[u8]) -> (u16, Option<u16>) {
@@ -242,7 +250,9 @@ pub struct Bot {
     pub received: Vec<(u16, Option<u16>, usize)>,
     /// Every message the server sends, for a client that shows the world ([`Bot::take_messages`]).
     /// Set it before `login`, which already receives the zone and the player.
+    /// More than `MAX_TAP` unread messages or bytes end the connection.
     pub tap: Option<Vec<Vec<u8>>>,
+    tapped_bytes: usize,
     /// Print nothing.
     pub silent: bool,
     /// Set by ClientBeginZoning (31); the gateway waits for ready/loaded again.
@@ -288,14 +298,21 @@ impl Bot {
             b"CGAPI_527\0"
         });
         let mut response = [0u8; 64];
-        let mut handshake = None;
+        let (mut handshake, mut fault) = (None, None);
         for _ in 0..10 {
             socket
                 .send_to(&request, config.gateway)
                 .map_err(|e| format!("send: {e}"))?;
             let deadline = Instant::now() + Duration::from_millis(500);
             while Instant::now() < deadline {
-                if let Ok((length, peer)) = socket.recv_from(&mut response) {
+                let datagram = socket.recv_from(&mut response).map_err(|error| {
+                    if !osfr_tools::net_policy::nothing_received(&error)
+                        || error.kind() == std::io::ErrorKind::ConnectionReset
+                    {
+                        fault = Some(error);
+                    }
+                });
+                if let Ok((length, peer)) = datagram {
                     // Native accept handler 010e3dd0 installs the seed only for
                     // the pending connection id. The core response is 17 bytes;
                     // the gateway also sends the optional four-byte version.
@@ -318,7 +335,10 @@ impl Bot {
             }
         }
         socket.set_nonblocking(true).map_err(|e| e.to_string())?;
-        handshake.ok_or("no SessionResponse from gateway (is it running? only one session without --account-store)")?;
+        handshake.ok_or_else(|| {
+            let fault = fault.map_or("nothing received".into(), |error| os_error(&error));
+            format!("no SessionResponse from gateway (is it running? only one session without --account-store): {fault}")
+        })?;
         let seed = u32::from_be_bytes(response[6..10].try_into().unwrap());
         let crc_length = response[10];
         let compression = response[11] != 0;
@@ -355,6 +375,7 @@ impl Bot {
             inbox: VecDeque::new(),
             received: Vec::new(),
             tap: None,
+            tapped_bytes: 0,
             silent,
             rezone: false,
             in_world: false,
@@ -523,7 +544,7 @@ impl Bot {
                                     messages.push(plain);
                                 }
                             } else {
-                                logical_messages(message, &mut messages);
+                                logical_messages(&message, &mut messages)?;
                             }
                         }
                         for inner in messages {
@@ -541,6 +562,10 @@ impl Bot {
                             }
                             self.rezone |= family == 31 && self.in_world;
                             if let Some(tap) = &mut self.tap {
+                                self.tapped_bytes += inner.len();
+                                if tap.len() >= MAX_TAP.0 || self.tapped_bytes > MAX_TAP.1 {
+                                    return Err("the server sent more than a client can take".into());
+                                }
                                 tap.push(inner.clone());
                             }
                             self.received.push((family, sub, inner.len()));
@@ -584,6 +609,7 @@ impl Bot {
     pub fn take_messages(&mut self) -> Vec<Vec<u8>> {
         self.inbox.clear();
         self.received.clear();
+        self.tapped_bytes = 0;
         self.tap.as_mut().map(std::mem::take).unwrap_or_default()
     }
 
@@ -668,11 +694,11 @@ impl Bot {
         let message = login_message(self.config.guid, &self.config.ticket, &self.config.version);
         self.send_message(&message, &format!("login guid={}", self.config.guid))?;
         self.wait_for(timeout, |_| true)
-            .map_err(|e| format!("login: no reply ({e}); check guid/ticket/version"))?;
+            .map_err(|e| format!("login: {e} (no reply: check guid/ticket/version)"))?;
         self.pump(Duration::from_millis(200))?;
         self.send_message(&wrap(&13u16.to_le_bytes()), "ready (13)")?;
         self.wait_for(timeout, |_| true)
-            .map_err(|e| format!("ready: no reply ({e})"))?;
+            .map_err(|e| format!("ready: {e}"))?;
         self.pump(Duration::from_millis(200))?;
         self.send_message(&wrap(&10u16.to_le_bytes()), "loaded (10)")?;
         self.pump(Duration::from_millis(300))?;
@@ -780,42 +806,49 @@ fn read_bounded(path: &Path, limit: u64) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
-fn auth_exchange(address: SocketAddr, body: &[u8]) -> Result<[u8; 69], String> {
+/// An error with its system code, which its text alone does not always have (a timeout has none).
+fn os_error(error: &std::io::Error) -> String {
+    let code = error.raw_os_error().map_or("no OS code".into(), |code| format!("OS code {code}"));
+    format!("{error} ({:?}, {code})", error.kind())
+}
+
+/// One question to the broker; `what` names it in errors, with the step and the system's code.
+fn auth_exchange(address: SocketAddr, what: &str, body: &[u8]) -> Result<[u8; 69], String> {
+    let began = Instant::now();
+    let failed = |step: &str, why: String| {
+        format!("broker {what}: {step} failed after {} ms: {why}", began.elapsed().as_millis())
+    };
     let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(2))
-        .map_err(|error| format!("broker connection failed: {error}"))?;
+        .map_err(|error| failed("connect", os_error(&error)))?;
     let deadline = Instant::now() + Duration::from_secs(3);
+    let left = |step: &str| {
+        deadline
+            .checked_duration_since(Instant::now())
+            .filter(|d| !d.is_zero())
+            .ok_or_else(|| failed(step, "deadline".into()))
+    };
     let mut frame = (body.len() as u32).to_le_bytes().to_vec();
     frame.extend_from_slice(body);
     let mut remaining = frame.as_slice();
     while !remaining.is_empty() {
-        let timeout = deadline
-            .checked_duration_since(Instant::now())
-            .filter(|d| !d.is_zero())
-            .ok_or("broker deadline")?;
-        stream
-            .set_write_timeout(Some(timeout))
-            .map_err(|_| "broker I/O failed")?;
-        let n = stream.write(remaining).map_err(|_| "broker I/O failed")?;
+        let n = stream
+            .set_write_timeout(Some(left("send")?))
+            .and_then(|()| stream.write(remaining))
+            .map_err(|error| failed("send", os_error(&error)))?;
         if n == 0 {
-            return Err("broker closed".into());
+            return Err(failed("send", "closed".into()));
         }
         remaining = &remaining[n..];
     }
     let mut reply = [0; 69];
     let mut at = 0;
     while at < reply.len() {
-        let timeout = deadline
-            .checked_duration_since(Instant::now())
-            .filter(|d| !d.is_zero())
-            .ok_or("broker deadline")?;
-        stream
-            .set_read_timeout(Some(timeout))
-            .map_err(|_| "broker I/O failed")?;
         let n = stream
-            .read(&mut reply[at..])
-            .map_err(|_| "broker I/O failed")?;
+            .set_read_timeout(Some(left("receive")?))
+            .and_then(|()| stream.read(&mut reply[at..]))
+            .map_err(|error| failed("receive", os_error(&error)))?;
         if n == 0 {
-            return Err("broker closed".into());
+            return Err(failed("receive", format!("closed after {at} bytes")));
         }
         at += n;
     }
@@ -844,11 +877,6 @@ fn login_string<'a>(input: &mut &'a [u8], limit: usize) -> Result<&'a str, Strin
     std::str::from_utf8(take(input, count)?).map_err(|_| "invalid native login string".into())
 }
 
-fn login_request(client: &mut Bot, body: &[u8]) -> Result<Vec<u8>, String> {
-    client.send_message(body, "native login request")?;
-    client.wait_for(Duration::from_secs(5), |_| true)
-}
-
 /// A realm's answer to the first AUTH2 message.
 pub struct Challenge {
     pub server_id: [u8; 32],
@@ -859,7 +887,7 @@ pub struct Challenge {
 pub fn auth_challenge(broker: SocketAddr, handle: &str) -> Result<Challenge, String> {
     let mut request = b"AUTH2\x01".to_vec();
     put_string(&mut request, handle);
-    let reply = auth_exchange(broker, &request)?;
+    let reply = auth_exchange(broker, "challenge", &request)?;
     if reply[0] != 1 {
         return Err("broker refused".into());
     }
@@ -890,7 +918,7 @@ pub fn auth_prove(
             )
             .to_bytes(),
     );
-    let reply = auth_exchange(broker, &proof)?;
+    let reply = auth_exchange(broker, "proof", &proof)?;
     if reply[0] != 1 {
         return Err("broker refused".into());
     }
@@ -926,13 +954,10 @@ pub struct Handoff {
 
 /// The native login session: list, create and select characters. Native layouts reuse login.rs
 /// and the W94 reference client. Dropping it disconnects.
-pub struct NativeLogin(Bot);
+pub struct NativeLogin(Box<Ask>);
 
-impl Drop for NativeLogin {
-    fn drop(&mut self) {
-        self.0.disconnect();
-    }
-}
+/// Send one login request and give its answer.
+type Ask = dyn FnMut(&[u8]) -> Result<Vec<u8>, String>;
 
 impl NativeLogin {
     pub fn open(
@@ -942,7 +967,13 @@ impl NativeLogin {
         connection_id: u32,
         silent: bool,
     ) -> Result<Self, String> {
-        let mut client = Self(Bot::open(
+        struct Line(Bot);
+        impl Drop for Line {
+            fn drop(&mut self) {
+                self.0.disconnect();
+            }
+        }
+        let mut line = Line(Bot::open(
             BotConfig {
                 gateway: login,
                 name: "login".into(),
@@ -956,23 +987,33 @@ impl NativeLogin {
             Some(transport_key),
             silent,
         )?);
-        let mut body = vec![1];
-        body.extend(32u32.to_le_bytes());
-        body.extend_from_slice(&token);
-        body.extend(0u32.to_le_bytes()); // Fingerprint: empty, no authority.
+        let opened = Self::over(&token, move |body| {
+            line.0.send_message(body, "native login request")?;
+            line.0.wait_for(Duration::from_secs(5), |_| true)
+        });
         token.fill(0);
-        let sent = client.0.send_message(&body, "native Session login");
+        opened
+    }
+
+    /// Log in with `session` over any way to ask the login service.
+    pub fn over(
+        session: &[u8],
+        mut ask: impl FnMut(&[u8]) -> Result<Vec<u8>, String> + 'static,
+    ) -> Result<Self, String> {
+        let mut body = vec![1];
+        body.extend((session.len() as u32).to_le_bytes());
+        body.extend_from_slice(session);
+        body.extend(0u32.to_le_bytes()); // Fingerprint: empty, no authority.
+        let accepted = ask(&body);
         body.fill(0);
-        sent?;
-        let accepted = client.0.wait_for(Duration::from_secs(5), |_| true)?;
-        if accepted.get(..6) != Some(&[2, 1, 1, 0, 0, 0]) {
+        if accepted?.get(..6) != Some(&[2, 1, 1, 0, 0, 0]) {
             return Err("native login refused".into());
         }
-        Ok(client)
+        Ok(Self(Box::new(ask)))
     }
 
     pub fn characters(&mut self) -> Result<Vec<ListedCharacter>, String> {
-        let list = login_request(&mut self.0, &[11])?;
+        let list = (self.0)(&[11])?;
         let mut input = list.as_slice();
         // 2 is the list of an account without characters.
         if take(&mut input, 1)? != [12] || !matches!(word(&mut input)?, 1 | 2) {
@@ -1007,7 +1048,7 @@ impl NativeLogin {
         body.extend(1i32.to_le_bytes());
         body.extend((data.len() as u32).to_le_bytes());
         body.extend(data);
-        let reply = login_request(&mut self.0, &body)?;
+        let reply = (self.0)(&body)?;
         let mut input = reply.as_slice();
         if take(&mut input, 1)? != [6] {
             return Err("invalid character creation reply".into());
@@ -1029,7 +1070,7 @@ impl NativeLogin {
         data.extend([0; 8]);
         body.extend((data.len() as u32).to_le_bytes());
         body.extend(data);
-        let reply = login_request(&mut self.0, &body)?;
+        let reply = (self.0)(&body)?;
         let mut input = reply.as_slice();
         if take(&mut input, 1)? != [8]
             || take(&mut input, 8)? != guid.to_le_bytes()
@@ -1290,6 +1331,49 @@ fn main() {
 mod handshake_tests {
     use super::*;
     use osfr_tools::session::SessionRequest;
+
+    /// A hostile realm's groups: 300 KB of them inside each other once overflowed the stack.
+    #[test]
+    fn groups_have_a_depth_and_a_count() {
+        let group = |children: &[Vec<u8>]| {
+            let mut out = vec![0, 25];
+            for child in children {
+                match child.len() {
+                    size @ 0..=254 => out.push(size as u8),
+                    size @ 255..=65_534 => {
+                        out.push(255);
+                        out.extend((size as u16).to_be_bytes());
+                    }
+                    size => {
+                        out.extend([255; 3]);
+                        out.extend((size as u32).to_be_bytes());
+                    }
+                }
+                out.extend(child);
+            }
+            out
+        };
+        let split = |message: &[u8]| {
+            let mut out = Vec::new();
+            logical_messages(message, &mut out).map(|()| out)
+        };
+        // As much as one message can carry, in as many parts as allowed, still opens.
+        let parts = vec![wrap(&[7; 240]); MAX_GROUP_MESSAGES];
+        assert_eq!(split(&group(&parts)).unwrap(), vec![vec![7; 240]; MAX_GROUP_MESSAGES]);
+        let more = vec![Vec::new(); MAX_GROUP_MESSAGES + 1];
+        assert!(split(&group(&more)).unwrap_err().contains("grouped more than"));
+        let mut nested = wrap(&[1, 2]);
+        for _ in 0..MAX_GROUP_DEPTH {
+            nested = group(&[nested]);
+        }
+        assert_eq!(split(&nested).unwrap(), [[1, 2]]);
+        assert!(split(&group(&[nested.clone()])).unwrap_err().contains("nested groups"));
+        for _ in 0..500 {
+            nested = group(&[nested]);
+        }
+        assert!(split(&nested).is_err());
+        assert_eq!(split(&[0, 25, 9, 1]).unwrap(), Vec::<Vec<u8>>::new(), "cut short");
+    }
 
     #[test]
     fn handshake_ignores_foreign_peer_and_connection_id() {

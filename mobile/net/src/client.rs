@@ -12,6 +12,7 @@ use std::{
     net::{IpAddr, SocketAddr},
     sync::{
         Arc, Mutex, PoisonError,
+        atomic::{AtomicUsize, Ordering},
         mpsc::{Receiver, RecvTimeoutError, Sender, SyncSender, TryRecvError, channel, sync_channel},
     },
     thread::JoinHandle,
@@ -24,6 +25,8 @@ const VERSION: &str = "1.910.1.530630";
 const WALK_EVERY: Duration = Duration::from_millis(100);
 /// (R) Unread events before the client gives up on an app that stopped reading them.
 const MAX_EVENTS: usize = 32_768;
+/// (R) And their bytes: a realm may send large messages, and a phone has little memory.
+const MAX_EVENT_BYTES: usize = 64 << 20;
 const TICK: Duration = Duration::from_millis(10);
 
 /// Where to play and as whom. `Solo::realm` makes one for the solo server.
@@ -54,24 +57,27 @@ impl Realm {
     }
 
     fn open(&self) -> Result<NativeLogin, String> {
-        reachable(self.login.ip())?;
-        reachable(self.broker.ip())?;
-        let challenge = bot::auth_challenge(self.broker, &self.handle)?;
+        let login = reachable(self.login)?;
+        let broker = reachable(self.broker)?;
+        let challenge = bot::auth_challenge(broker, &self.handle)?;
         if challenge.server_id != self.server_id {
             return Err("server identity mismatch".into());
         }
         let signing = SigningKey::from_bytes(&self.key);
-        let token = bot::auth_prove(self.broker, &challenge, &self.handle, &signing)?;
-        NativeLogin::open(self.login, &self.login_key, token, connection_id()?, true)
+        let token = bot::auth_prove(broker, &challenge, &self.handle, &signing)?;
+        NativeLogin::open(login, &self.login_key, token, connection_id()?, true)
+            .map_err(|error| format!("login server: {error}"))
     }
 }
 
-/// The launcher's rule for a realm address (`broker_ip_allowed`): one host, public or not.
-fn reachable(ip: IpAddr) -> Result<(), String> {
+/// The launcher's rule for a realm address (`broker_ip_allowed`): one host, public or not. An IPv4
+/// address written as IPv6 (`::ffff:127.0.0.1`) counts, and is used, as the IPv4 one.
+fn reachable(address: SocketAddr) -> Result<SocketAddr, String> {
+    let ip = address.ip().to_canonical();
     let refused = ip.is_unspecified()
         || ip.is_multicast()
         || matches!(ip, IpAddr::V4(v4) if v4.is_broadcast() || v4.is_link_local());
-    if refused { Err(format!("{ip} is not the address of a realm")) } else { Ok(()) }
+    if refused { Err(format!("{ip} is not the address of a realm")) } else { Ok(SocketAddr::new(ip, address.port())) }
 }
 
 fn connection_id() -> Result<u32, String> {
@@ -83,7 +89,7 @@ fn connection_id() -> Result<u32, String> {
 /// The identity a realm answers with. Ask once, when the player adds the realm, and keep it (trust
 /// on first use) unless a listing gave a pinned one.
 pub fn server_identity(broker: SocketAddr) -> Result<[u8; 32], String> {
-    reachable(broker.ip())?;
+    let broker = reachable(broker)?;
     // The launcher's handle for this question: any name gets the same answer.
     Ok(bot::auth_challenge(broker, "join-check")?.server_id)
 }
@@ -129,6 +135,8 @@ pub struct Client {
     guid: u64,
     commands: Sender<Command>,
     events: Receiver<Event>,
+    /// Bytes of the events nobody read yet.
+    unread: Arc<AtomicUsize>,
     ended: Arc<Mutex<Option<String>>>,
     thread: Option<JoinHandle<()>>,
 }
@@ -154,9 +162,8 @@ impl Client {
         let handoff = login.select(guid, server)?;
         drop(login);
         // A realm cannot send its players to their own device, nor a solo server away from it.
-        let gateway = handoff.gateway;
-        reachable(gateway.ip())?;
-        if gateway.ip().is_loopback() != realm.login.ip().is_loopback() {
+        let gateway = reachable(handoff.gateway)?;
+        if gateway.ip().is_loopback() != realm.login.ip().to_canonical().is_loopback() {
             return Err(format!("the realm sends its players to {}", gateway.ip()));
         }
         let mut bot = Bot::connect_silent(BotConfig {
@@ -168,27 +175,30 @@ impl Client {
             version: VERSION.into(),
             expect_timeout_ms: 30_000,
             quiet: true,
-        })?;
+        })
+        .map_err(|error| format!("world server: {error}"))?;
         bot.tap = Some(Vec::new());
         if let Err(error) = bot.login() {
             bot.disconnect();
-            return Err(error);
+            return Err(format!("world server: {error}"));
         }
         let (commands, inbox) = channel();
         let (outbox, events) = sync_channel(MAX_EVENTS);
         let ended = Arc::new(Mutex::new(None));
         let reason = ended.clone();
+        let unread = Arc::<AtomicUsize>::default();
+        let waiting = unread.clone();
         let thread = std::thread::Builder::new()
             .name("realm-client".into())
             .spawn(move || {
-                let end = play(&mut bot, guid, &inbox, &outbox).err();
+                let end = play(&mut bot, guid, &inbox, &outbox, &waiting).err();
                 bot.disconnect();
                 *reason.lock().unwrap_or_else(PoisonError::into_inner) =
                     Some(end.unwrap_or("left the world".into()));
                 drop(outbox); // Only now: a closed channel means the reason is there.
             })
             .map_err(|error| error.to_string())?;
-        Ok(Self { guid, commands, events, ended, thread: Some(thread) })
+        Ok(Self { guid, commands, events, unread, ended, thread: Some(thread) })
     }
 
     /// The player's own guid.
@@ -205,7 +215,10 @@ impl Client {
             self.events.recv_timeout(wait).map_err(|error| error == RecvTimeoutError::Disconnected)
         };
         match next {
-            Ok(event) => Some(event),
+            Ok(event) => {
+                self.unread.fetch_sub(event.bytes(), Ordering::Relaxed);
+                Some(event)
+            }
             Err(false) => None,
             Err(true) => {
                 let reason = self.ended.lock().unwrap_or_else(PoisonError::into_inner).take();
@@ -259,6 +272,7 @@ fn play(
     guid: u64,
     commands: &Receiver<Command>,
     events: &SyncSender<Event>,
+    unread: &AtomicUsize,
 ) -> Result<(), String> {
     let (mut place, mut sent) = (None, None::<Instant>);
     let (mut own, mut decoded) = (None, Vec::new());
@@ -267,6 +281,10 @@ fn play(
             decode(message, &mut own, &mut decoded);
         }
         for event in decoded.drain(..) {
+            let bytes = event.bytes();
+            if unread.fetch_add(bytes, Ordering::Relaxed) + bytes > MAX_EVENT_BYTES {
+                return Err("the app stopped reading events".into());
+            }
             events.try_send(event).map_err(|_| "the app stopped reading events")?;
         }
         loop {
@@ -297,4 +315,17 @@ fn walk(bot: &mut Bot, guid: u64, place: &mut Option<([f32; 3], f32)>) -> Result
     };
     let facing = [heading.sin(), 0.0, heading.cos()];
     bot.send_message(&bot::wrap(&bot::move_request(guid, position, facing)), "walk")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_ipv4_address_written_as_ipv6_is_the_same_host() {
+        let ask = |address: &str| reachable(address.parse().unwrap()).map(|to| to.to_string());
+        assert_eq!(ask("[::ffff:127.0.0.1]:9").unwrap(), "127.0.0.1:9");
+        assert_eq!(ask("[2001:db8::1]:9").unwrap(), "[2001:db8::1]:9");
+        assert!(ask("[::ffff:0.0.0.0]:9").is_err() && ask("[::ffff:169.254.1.1]:9").is_err());
+    }
 }
