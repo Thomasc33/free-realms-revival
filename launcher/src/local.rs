@@ -777,6 +777,11 @@ pub struct LocalRealm {
     pub identity: [u8; 32],
 }
 
+/// Too slow, or another server has the ports ([`PORTS_TAKEN`]): trying without some mods would not help.
+fn no_mods_fault(error: &io::Error) -> bool {
+    matches!(error.kind(), io::ErrorKind::TimedOut | io::ErrorKind::AddrInUse)
+}
+
 /// Start with all of `mods`, or else without those that keep the server from starting, which are
 /// given back with what it said. A server that does not start without any mods has another trouble,
 /// and so has one that takes too long: that wait happens once at most.
@@ -787,7 +792,7 @@ fn without_faulty<T>(
     let first = match start(mods) {
         Ok(started) => return Ok((started, Vec::new())),
         // Not again for each mod: that would take minutes.
-        Err(error) if mods.is_empty() || matches!(error.kind(), io::ErrorKind::TimedOut | io::ErrorKind::AddrInUse) => return Err(error),
+        Err(error) if mods.is_empty() || no_mods_fault(&error) => return Err(error),
         Err(error) => error,
     };
     let Ok(started) = start(&[]) else { return Err(first) };
@@ -800,7 +805,7 @@ fn without_faulty<T>(
         // With the last one this is all of them once more: the first time may have failed by chance.
         match start(&good) {
             Ok(started) => running = Some(started),
-            Err(error) if error.kind() == io::ErrorKind::TimedOut => return Err(error),
+            Err(error) if no_mods_fault(&error) => return Err(error),
             Err(error) => {
                 good.pop();
                 faulty.push((one.clone(), error.to_string()));
@@ -1089,7 +1094,7 @@ mod tests {
             assert_eq!((left, server.1.len()), (bad.to_vec(), mods.len() - bad.len()));
         }
         // By chance, once: nobody is to blame. Too slow later on: no more waiting.
-        for (then, tries_most) in [(None, 6), (Some(io::ErrorKind::TimedOut), 3)] {
+        for (then, tries_most) in [(None, 6), (Some(io::ErrorKind::TimedOut), 3), (Some(io::ErrorKind::AddrInUse), 3)] {
             let mut tries = 0;
             let started = without_faulty(&mods, |mods| {
                 tries += 1;
