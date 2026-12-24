@@ -16,11 +16,12 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 cd "$repo/prototype/osfr-tools"
+target="${CARGO_TARGET_DIR:-target}"
 export MACOSX_DEPLOYMENT_TARGET=11.0 OSFR_RELEASE_VERSION="$version"
 cargo "+${RUST_TOOLCHAIN:-1.99.0}" build --release --locked --target aarch64-apple-darwin --target x86_64-apple-darwin \
     --bin freerealms-server --bin osfr-gateway --bin osfr-login --bin osfr-account
 for name in freerealms-server osfr-gateway osfr-login osfr-account; do
-    lipo -create -output "$work/$name" "target/aarch64-apple-darwin/release/$name" "target/x86_64-apple-darwin/release/$name"
+    lipo -create -output "$work/$name" "$target/aarch64-apple-darwin/release/$name" "$target/x86_64-apple-darwin/release/$name"
     strip "$work/$name"
     codesign --force --sign - "$work/$name" # ad hoc: Apple Silicon starts nothing without a signature
     codesign --verify --strict "$work/$name"
