@@ -147,13 +147,12 @@ impl Own {
         [self.server.join("state/savesync.json"), self.local.account_store()].map(|path| fs::read(path).ok())
     }
 
-    /// A world that lies ready beside the one that did not move: the next start would delete it. It goes
-    /// to the earlier worlds instead. Only right after the failure, while it is known to be whole.
-    pub fn keep_waiting(&self) -> bool {
-        let (ready, kept) = (self.server.join("state.ready"), self.server.join("state-backups"));
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |time| time.as_secs());
-        let to = kept.join(format!("{now}-waiting"));
-        ready.exists() && !to.exists() && fs::create_dir_all(kept).and_then(|()| fs::rename(ready, to)).is_ok()
+    /// Of a move that failed: the other world still waits beside the one here, and `savesync` puts it with
+    /// the earlier worlds, if it is whole.
+    pub fn keeps_waiting_one(&self, world: &World) -> bool {
+        let kept = || fs::read_dir(self.server.join("state-backups")).map_or(0, |all| all.count());
+        let before = kept();
+        self.server.join("state.ready").exists() && world.backups().is_ok() && kept() > before
     }
 
     /// In the player's words, also when a cut-off move cannot be finished.

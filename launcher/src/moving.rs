@@ -5,8 +5,8 @@
 use super::{own_world::Own, *};
 use osfr_launcher::{age, bring::Making, local};
 use savesync::{
-    Access, Backup, Error, Sheet, World,
-    nearby::{Event, Offer},
+    Access, Backup, Error, Sheet, Times, World,
+    nearby::{Event, Incoming, Offer},
 };
 use std::cell::RefCell;
 use zeroize::Zeroizing;
@@ -69,6 +69,8 @@ struct Question {
     access: Vec<String>,
     /// This computer has a world.
     here: bool,
+    /// It cannot be read, and one start of the game may repair it: to keep it is the first button.
+    unreadable: bool,
     /// The player's own solo world, in which they are no admin yet: they may choose to be.
     admin: bool,
 }
@@ -309,7 +311,10 @@ impl Launcher {
             }
             Screen::Question(question, answer) => {
                 let no = (if question.here { KEEP } else { NO }, 130.0, true);
-                let buttons = if question.admin { vec![(USE_ADMIN, 190.0, true), (USE_AS_IS, 180.0, true), no] } else { vec![(USE, 150.0, true), no] };
+                let mut buttons = if question.admin { vec![(USE_ADMIN, 190.0, true), (USE_AS_IS, 180.0, true), no] } else { vec![(USE, 150.0, true), no] };
+                if question.unreadable {
+                    buttons.rotate_right(1);
+                }
                 let pressed = self.dialog(ctx, "rd-move-question", Vec2::new(640.0, 440.0), &question.title, &buttons, |ui| {
                     question.lines.iter().for_each(|line| white(ui, line));
                     for line in &question.access {
@@ -508,12 +513,12 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
             }
             let (answer, player) = mpsc::channel();
             let device = called(incoming.device);
-            let lines = question(&device, &incoming.characters, incoming.present.as_deref(), incoming.only_history);
+            let lines = question(&device, incoming, now());
             let here = incoming.present.is_some();
             let admin = offers_admin(&incoming.access, own.others());
             let access = access(&incoming.access, here, admin);
             let (title, doing) = (format!("Use the world from {device}?"), format!("Your {HERE} takes the world from {device}..."));
-            tell(Note::Ask(Question { title, doing, lines, access, here, admin }, answer));
+            tell(Note::Ask(Question { title, doing, lines, access, here, unreadable: incoming.unreadable.is_some(), admin }, answer));
             // The window drops its end when it closes, and that is a no.
             let said = player.recv().ok().filter(|_| !stop.load(Ordering::Relaxed)).unwrap_or(Answer::No);
             let yes = said != Answer::No;
@@ -542,6 +547,8 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
     let mut again = false;
     let mut lines = Vec::new();
     let there = format!("Your world is on {device}. You can close this window.");
+    // `savesync` first goes on with one that was cut off, or puts the world from the phone with the earlier ones.
+    let waited = wanted && !received && own.keeps_waiting_one(world);
     // A move that failed at its very end, or that the phone's next question finished, is one that worked.
     let received = received || wanted && !own.cut_off() && own.trace() != before;
     if received && history {
@@ -567,7 +574,7 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
             lines.push(THEN_ADMIN.into());
         }
         lines.extend(own.room_for_earlier().err());
-    } else if wanted && own.keep_waiting() {
+    } else if waited {
         own.choose_admin(false);
         lines.push(format!("The world from {device} could not be put in place. It is kept under {EARLIER}: you can go to it there."));
         lines.push(format!("Nothing else was changed on this {HERE}."));
@@ -633,17 +640,36 @@ fn sheets(all: &[Sheet]) -> String {
     text
 }
 
-fn question(device: &str, there: &[Sheet], here: Option<&[Sheet]>, only_history: bool) -> Vec<String> {
-    if only_history {
+fn question(device: &str, incoming: &Incoming, now: u64) -> Vec<String> {
+    if incoming.only_history {
         return vec![capital(format!("{device} goes on with the world of this {HERE}. Your progress stays as it is."))];
     }
-    compare(&sheets(there), here.map(sheets))
+    let here = match &incoming.unreadable {
+        Some(why) => Some(unreadable(why)),
+        None => incoming.present.as_deref().map(|here| here_now(&sheets(here))),
+    };
+    let mut lines = compare(&sheets(&incoming.characters), here);
+    // Nothing but the phone's word says when its world was saved.
+    let saved = |times: &Times| times.last_played.map_or_else(|| "unknown".into(), |then| ago(then, now));
+    if incoming.present.is_some() {
+        lines.insert(2, format!("Last saved: {}.", saved(&incoming.present_times)));
+    }
+    lines.insert(1, format!("Last saved, as {device} says: {}.", saved(&incoming.times)));
+    lines
+}
+
+fn here_now(world: &str) -> String {
+    format!("Here now: {world}.")
+}
+
+fn unreadable(why: &str) -> String {
+    format!("The world on this {HERE} cannot be read: {why}")
 }
 
 fn compare(there: &str, here: Option<String>) -> Vec<String> {
     let mut lines = vec![format!("There: {there}.")];
     match here {
-        Some(here) => lines.extend([format!("Here now: {here}."), "Your present world is kept under Earlier worlds.".into()]),
+        Some(here) => lines.extend([here, "Your present world is kept under Earlier worlds.".into()]),
         None => lines.push(format!("There is no world on this {HERE} yet.")),
     }
     lines
@@ -718,10 +744,10 @@ fn restore(own: &Own, world: &World, name: &str, stop: &AtomicBool, tell: &dyn F
     own.room_for_earlier()?;
     let failed = |error: savesync::Error| own.explain(&error);
     let changes = world.access_to(name).map_err(failed)?;
-    let present = match world.snapshot() {
-        Ok(mine) => mine.map(|mine| sheets(&world.characters(mine.header()))),
+    let (present, broken) = match world.snapshot() {
+        Ok(mine) => (mine.map(|mine| here_now(&sheets(&world.characters(mine.header())))), false),
         Err(error @ (Error::Running | Error::Io(_))) => return Err(failed(error)),
-        Err(_) => Some(UNREADABLE.into()),
+        Err(error) => (Some(unreadable(&error.to_string())), true),
     };
     let here = present.is_some();
     let admin = changes.as_ref().is_some_and(|all| offers_admin(all, own.others()));
@@ -732,7 +758,7 @@ fn restore(own: &Own, world: &World, name: &str, stop: &AtomicBool, tell: &dyn F
         let there = kept.and_then(|one| one.header).map_or_else(|| UNREADABLE.into(), |header| sheets(&world.characters(&header)));
         let (title, doing) = ("Go back to this world?".into(), format!("Your {HERE} goes back to that world..."));
         let (answer, player) = mpsc::channel();
-        tell(Note::Ask(Question { title, doing, lines: compare(&there, present), access, here, admin }, answer));
+        tell(Note::Ask(Question { title, doing, lines: compare(&there, present), access, here, unreadable: broken, admin }, answer));
         // As for the phone's world: a closed window is a no.
         wish = player.recv().ok().filter(|_| !stop.load(Ordering::Relaxed)).unwrap_or(Answer::No);
     }
@@ -774,8 +800,12 @@ fn go_back(own: &Own, world: &World, name: &str) -> savesync::Result<()> {
     if !own.cut_off() && own.trace() != before { Ok(()) } else { done }
 }
 
+fn now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
 fn list(own: &Own, world: &World, said: String, tell: &dyn Fn(Note)) -> Result<(), String> {
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let now = now();
     let kept = world.backups().map_err(|error| own.explain(&error))?;
     let kept = kept.into_iter().filter(|one| one.name != own_world::TRY).map(|one| Kept { lines: kept_lines(world, &one, now), name: one.name }).collect();
     tell(Note::Earlier(kept, said));
@@ -784,22 +814,22 @@ fn list(own: &Own, world: &World, said: String, tell: &dyn Fn(Note)) -> Result<(
 
 fn kept_lines(world: &World, one: &Backup, now: u64) -> [String; 2] {
     // The folder's name begins with the time when it was put there, by this computer's clock.
-    let when = one.name.split('-').next().and_then(|seconds| seconds.parse().ok()).map_or_else(|| "Kept earlier".into(), |then| kept_when(then, now));
+    let when = one.name.split('-').next().and_then(|seconds| seconds.parse().ok()).map_or_else(|| "Kept earlier".into(), |then| format!("Kept {}", ago(then, now)));
     match &one.header {
         Some(header) => [format!("{}.", sheets(&world.characters(header))), format!("{when}. From {}.", called(&header.device))],
         None => ["A world that cannot be read.".into(), format!("{when}. {:.1} MB.", one.size as f64 / 1e6)],
     }
 }
 
-fn kept_when(then: u64, now: u64) -> String {
-    let count = |n: u64, what: &str| format!("Kept {n} {what}{} ago", if n == 1 { "" } else { "s" });
+fn ago(then: u64, now: u64) -> String {
+    let count = |n: u64, what: &str| format!("{n} {what}{} ago", if n == 1 { "" } else { "s" });
     match now.saturating_sub(then) / 60 {
-        0 => "Kept just now".into(),
+        0 => "just now".into(),
         minutes @ 1..60 => count(minutes, "minute"),
         minutes @ 60..1440 => count(minutes / 60, "hour"),
         _ => {
             let (year, month, day) = age::day((then / 86_400) as i64);
-            format!("Kept on {day} {} {year}", age::MONTHS[month as usize - 1])
+            format!("on {day} {} {year}", age::MONTHS[month as usize - 1])
         }
     }
 }
@@ -821,7 +851,7 @@ impl Launcher {
                 }
             }
             1 => Screen::Question(
-                Question { title: "Use the world from a phone with a name of forty letters..?".into(), doing: String::new(), lines: vec![format!("There: {names}."); 3], access: vec![format!("New player who can join: {names} (admin)."); 3], here: true, admin: true },
+                Question { title: "Use the world from a phone with a name of forty letters..?".into(), doing: String::new(), lines: vec![format!("There: {names}."); 5], access: vec![format!("New player who can join: {names} (admin)."); 3], here: true, unreadable: true, admin: true },
                 mpsc::channel().0,
             ),
             _ => Screen::Earlier(vec![kept("1"), kept("2")], NOBODY_NEW.into(), Some("2".into())),
@@ -833,9 +863,30 @@ impl Launcher {
 mod tests {
     use super::*;
 
+    fn incoming(only_history: bool) -> Incoming<'static> {
+        Incoming {
+            device: "iPhone", characters: Vec::new(), present: None, unreadable: None, times: Times::default(),
+            present_times: Times::default(), access: Vec::new(), only_history,
+        }
+    }
+
+    #[test]
+    fn the_question_says_when_both_were_saved_and_why_one_cannot_be_read() {
+        let at = |time| Times { last_played: Some(time), saved_at: None };
+        let mut both = Incoming { present: Some(Vec::new()), times: at(9_400), present_times: at(2_800), ..incoming(false) };
+        let lines = question("Anna's phone", &both, 10_000);
+        assert_eq!(lines[1], "Last saved, as Anna's phone says: 10 minutes ago.");
+        assert_eq!(lines[2..4], ["Here now: Saves without a player.", "Last saved: 2 hours ago."]);
+        (both.times, both.present_times, both.unreadable) = (Times::default(), Times::default(), Some("The save is damaged.".into()));
+        let lines = question("Anna's phone", &both, 10_000);
+        assert_eq!(lines[1], "Last saved, as Anna's phone says: unknown.");
+        assert_eq!(lines[2..4], [format!("The world on this {HERE} cannot be read: The save is damaged."), "Last saved: unknown.".into()]);
+        assert_eq!(question("Anna's phone", &incoming(false), 10_000).len(), 3); // no world here, no time of one
+    }
+
     #[test]
     fn a_phone_without_a_name_reads_well() {
-        assert_eq!(question(&called("iPhone"), &[], None, true)[0].split(" with").next(), Some("Your iPhone goes on"));
+        assert_eq!(question(&called("iPhone"), &incoming(true), 0)[0].split(" with").next(), Some("Your iPhone goes on"));
         assert_eq!((called("Anna's phone"), capital(called("iPad"))), ("Anna's phone".into(), "Your iPad".into()));
     }
 
@@ -926,20 +977,28 @@ mod tests {
         [here, there].into_iter().for_each(|root| std::fs::remove_dir_all(root).unwrap());
     }
 
-    /// What belongs to this computer moves on from the old world last. In a folder that is locked it cannot.
-    #[cfg(unix)]
-    fn hold_last_step(root: &Path) {
-        use std::os::unix::fs::PermissionsExt;
-        let folder = root.join("server/state/savestates");
-        std::fs::create_dir_all(&folder).unwrap();
-        std::fs::write(folder.join("1.json"), "{}").unwrap();
-        std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o555)).unwrap();
+    /// Files under `0` that not even their owner may move or delete. However the test ends, they are free again.
+    #[cfg(target_os = "macos")]
+    struct Stuck(PathBuf);
+
+    #[cfg(target_os = "macos")]
+    impl Stuck {
+        /// Staff files of the world here. They move on from the old world last, and `savesync` then takes the move back.
+        fn last_step(root: &Path) -> Self {
+            let (server, file) = (root.join("server"), root.join("server/state/savestates/1.json"));
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(&file, "{}").unwrap();
+            let stuck = Self(server);
+            assert!(std::process::Command::new("chflags").arg("uchg").arg(file).status().unwrap().success());
+            stuck
+        }
     }
 
-    #[cfg(unix)]
-    fn free_last_step(root: &Path) {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(root.join("server/state.replaced/savestates"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    #[cfg(target_os = "macos")]
+    impl Drop for Stuck {
+        fn drop(&mut self) {
+            let _ = std::process::Command::new("chflags").args(["-R", "nouchg"]).arg(&self.0).status();
+        }
     }
 
     /// `state-backups` cannot be written to: found out before anything moves, and PLAY still works.
@@ -960,14 +1019,66 @@ mod tests {
         assert!(has("Kim") && !own.cut_off());
         own.prepare().unwrap();
 
-        // It fails later all the same: the old world is still on its way out.
+        // The very last step fails all the same: the old world is back.
         writable(true);
-        let said = bring(&own, &phone, || hold_last_step(&here));
-        assert!(has("Ari") && own.cut_off() && said[0] == UNFINISHED, "{said:?}");
-        assert!(own.prepare().is_err());
-        free_last_step(&here);
+        #[cfg(target_os = "macos")]
+        {
+            let stuck = RefCell::new(None);
+            let said = bring(&own, &phone, || drop(stuck.replace(Some(Stuck::last_step(&here)))));
+            assert!(stuck.take().is_some() && has("Kim") && !own.cut_off());
+            assert!(said.iter().any(|line| line.starts_with("Nothing was changed")), "{said:?}");
+            own.prepare().unwrap();
+            assert!(has("Kim") && fs::read_dir(&kept).unwrap().count() == 0);
+        }
+        assert!(bring(&own, &phone, || ())[0].contains("now has the progress") && has("Ari"));
+        [here, there].into_iter().for_each(|root| fs::remove_dir_all(root).unwrap());
+    }
+
+    /// The world here cannot be read. The player hears why, and it is kept all the same.
+    #[cfg(unix)]
+    #[test]
+    fn a_world_that_cannot_be_read_says_why_before_it_is_given_up() {
+        use own_world::tests::played;
+        use std::fs;
+        let ((here, own), (there, phone)) = (played("broken", "Kim"), played("broken-phone", "Ari"));
+        fs::write(own.local.account_store(), "{").unwrap();
+        for answer in [Answer::No, Answer::Yes] {
+            let said = bring_as(&own, &phone, |question| {
+                assert!(question.here && question.unreadable && question.lines[2].contains("cannot be read: "), "{:?}", question.lines);
+                assert!(!question.lines.iter().any(|line| line.contains("without a player")));
+                answer
+            });
+            let came = fs::read_to_string(own.local.account_store()).unwrap().contains("Ari");
+            assert_eq!((came, said[0].contains("now has the progress")), (answer == Answer::Yes, answer == Answer::Yes), "{said:?}");
+        }
+        assert_eq!(fs::read_dir(here.join("server/state-backups")).unwrap().count(), 1);
+        [here, there].into_iter().for_each(|root| fs::remove_dir_all(root).unwrap());
+    }
+
+    /// The old world does not move and the new one cannot be deleted whole: what is left of it is no earlier world.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_half_deleted_world_is_not_kept() {
+        use own_world::tests::played;
+        use std::fs;
+        let ((here, own), (there, phone)) = (played("half", "Kim"), played("half-phone", "Ari"));
+        fs::create_dir_all(there.join("server/state/characters")).unwrap();
+        fs::write(there.join("server/state/characters/1.json"), "{}").unwrap();
+        let server = here.join("server");
+        let (tool, real) = (server.join("bin/osfr-account"), server.join("bin/real"));
+        fs::rename(&tool, &real).unwrap();
+        // While the server looks at it, something takes hold of the old world and of one file of the new one.
+        let hold = format!("chflags uchg '{0}/state' '{0}/state.incoming/identity.accounts.json'", server.display());
+        fs::write(&tool, format!("#!/bin/sh\ncase \"$*\" in *incoming*) {hold};; esac\nexec '{}' \"$@\"\n", real.display())).unwrap();
+        osfr_launcher::platform::make_runnable(&tool).unwrap();
+        let stuck = Stuck(server.clone());
+        let said = bring(&own, &phone, || ());
+        drop(stuck);
+        fs::rename(&real, &tool).unwrap();
+        assert!(said.iter().any(|line| line.starts_with("Nothing was changed")) && !said[0].contains(EARLIER), "{said:?}");
         own.prepare().unwrap();
-        assert!(has("Ari") && !own.cut_off() && fs::read_dir(&kept).unwrap().count() == 1);
+        assert!(own.open().unwrap().backups().unwrap().is_empty());
+        assert!(fs::read_to_string(own.local.account_store()).unwrap().contains("Kim"));
         [here, there].into_iter().for_each(|root| fs::remove_dir_all(root).unwrap());
     }
 
@@ -1041,8 +1152,7 @@ mod tests {
         [here, there].into_iter().for_each(|root| std::fs::remove_dir_all(root).unwrap());
     }
 
-    /// The first step of the last three works, but not its flush: the world here has not moved, and the next
-    /// start would delete the one from the phone.
+    /// The first step of the last three works, but not its flush: the world here has not moved.
     #[cfg(unix)]
     #[test]
     fn a_world_that_waits_beside_the_old_one_is_kept_and_not_called_here() {
@@ -1050,6 +1160,8 @@ mod tests {
         use std::{fs, os::unix::fs::PermissionsExt};
         let ((here, own), (there, phone)) = (played("waits", "Kim"), played("waits-phone", "Ari"));
         let server = here.join("server");
+        fs::create_dir_all(server.join("state/characters")).unwrap();
+        fs::write(server.join("state/characters/1.json"), "{}").unwrap(); // it was played
         let readable = |yes| fs::set_permissions(&server, fs::Permissions::from_mode(if yes { 0o755 } else { 0o333 })).unwrap();
         let has = |name: &str| fs::read_to_string(own.local.account_store()).unwrap().contains(name);
         let said = bring(&own, &phone, || readable(false));
@@ -1063,24 +1175,26 @@ mod tests {
         [here, there].into_iter().for_each(|root| fs::remove_dir_all(root).unwrap());
     }
 
-    /// The last step fails, and the phone's next question lets `savesync` finish it.
-    #[cfg(unix)]
+    /// The move fails at its end, and the world is here all the same before the phone hangs up.
+    #[cfg(target_os = "macos")]
     #[test]
     fn a_move_that_was_finished_late_is_told_as_done() {
         use own_world::tests::played;
-        use std::fs;
         let ((here, own), (there, phone)) = (played("late", "Kim"), played("late-phone", "Ari"));
+        let stuck = RefCell::new(None);
         let ask = |_: &Question| {
-            hold_last_step(&here);
+            stuck.replace(Some(Stuck::last_step(&here)));
             Answer::Yes
         };
-        let said = bring_then(&own, &phone, ask, |theirs, there| {
-            free_last_step(&here);
-            savesync::plan(theirs, there).unwrap();
+        let (free, has) = (Stuck(here.join("server")), |name: &str| std::fs::read_to_string(own.local.account_store()).unwrap().contains(name));
+        let said = bring_then(&own, &phone, ask, |theirs, _| {
+            assert!(has("Kim"));
+            drop(free);
+            own.open().unwrap().import(&theirs.snapshot().unwrap().unwrap(), savesync::Replace::Chosen).unwrap();
         });
-        assert!(fs::read_to_string(own.local.account_store()).unwrap().contains("Ari") && !own.cut_off());
+        assert!(has("Ari") && !own.cut_off());
         assert!(said[0].contains("now has the progress") && said[1].contains("is kept"), "{said:?}");
-        [here, there].into_iter().for_each(|root| fs::remove_dir_all(root).unwrap());
+        [here, there].into_iter().for_each(|root| std::fs::remove_dir_all(root).unwrap());
     }
 
     #[cfg(unix)]
