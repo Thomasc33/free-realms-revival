@@ -96,6 +96,30 @@ pub fn window_room() -> Option<(f32, f32)> {
     None
 }
 
+/// What this account can still write on the disk of `folder`, in bytes, if the system says.
+#[cfg(unix)]
+pub fn free_space(folder: &Path) -> Option<u64> {
+    use std::os::unix::ffi::OsStrExt;
+    let path = std::ffi::CString::new(folder.as_os_str().as_bytes()).ok()?;
+    let mut disk = std::mem::MaybeUninit::<libc::statvfs>::zeroed();
+    // SAFETY: a path that ends in 0, and room for the answer, which is read only if it was given.
+    let disk = unsafe { (libc::statvfs(path.as_ptr(), disk.as_mut_ptr()) == 0).then(|| disk.assume_init())? };
+    #[allow(clippy::unnecessary_cast)] // the types differ between macOS and Linux
+    Some((disk.f_bavail as u64).saturating_mul(disk.f_frsize as u64))
+}
+
+#[cfg(windows)]
+pub fn free_space(folder: &Path) -> Option<u64> {
+    use std::os::windows::ffi::OsStrExt;
+    let path: Vec<u16> = folder.as_os_str().encode_wide().chain([0]).collect();
+    let mut free = 0;
+    // SAFETY: a path that ends in 0, and room for the one answer that is asked for.
+    let known = unsafe {
+        windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(path.as_ptr(), &mut free, std::ptr::null_mut(), std::ptr::null_mut())
+    };
+    (known != 0).then_some(free)
+}
+
 /// Everything the launcher and the programs it starts write is for this account only, as Windows'
 /// profile folders are. Call it first in `main`.
 pub fn keep_files_private() {

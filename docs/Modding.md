@@ -43,6 +43,10 @@ press Play.
 **To make your own**, copy the folder, give the copy a new name such as `my-first-mod`, and write the same name after
 `"id"` in its `mod.json`. Two mods with the same id cannot be on together.
 
+**Packs of this project** are on the same page, under **Made by this project**, once a release has some. Each says how large it is
+and whether it changes your own world too. Press **Get** to download one. It is then a mod like any other, switched on. When a new
+launcher brings a newer one, the button says **Update**, and the pack stays on or off as it was.
+
 **To add a mod somebody sent you** as a `.zip`, drop the file on the launcher window while the Mods page is open. To
 replace a mod you already have, delete its old folder first.
 
@@ -538,6 +542,7 @@ and the Mods page says why.
 | What you see | What to do |
 |---|---|
 | Nothing changed | Is the mod on? Did you press Play again? On the Mods page, look under **When you last pressed Play** |
+| *... changes the same things, so you see that one* | Two mods that are on change the same pictures or sounds, and only one can show. Turn off the one you do not want |
 | *There is no mod.json in this folder* | The folder may be inside another folder of the same name. Move it up. Or Windows named the file `mod.json.txt` |
 | *the game has nothing called ...* | The name is not exactly the game's. Copy it from **Copy pictures** |
 | *is damaged, or not what its name says* | Changing the end of a name does not change the kind of file. Save it again from your drawing program |

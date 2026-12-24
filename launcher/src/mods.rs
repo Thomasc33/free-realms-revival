@@ -21,12 +21,14 @@ use std::{
 #[path = "../../prototype/osfr-tools/src/mods/basics.rs"]
 pub mod basics;
 mod looks;
+mod ours;
 mod pictures;
 #[path = "../../prototype/osfr-tools/src/scene_files.rs"]
 mod scene_files;
 mod tables;
 mod turn;
 mod zip;
+pub use ours::{Ours, Trouble, ours};
 pub use pictures::{MOST as MOST_PICTURES, take_out};
 pub use tables::undress;
 pub use turn::Turn;
@@ -35,6 +37,7 @@ use zip::unzip;
 /// Ours alone, inside the client.
 const DRESSED: &str = "osfr-mods";
 const MANIFEST: &str = "mod.json";
+const TOO_NEW: &str = "This mod needs a newer launcher. Open the launcher again: it offers its own update when it starts.";
 const LIST: &str = "Assets_manifest.txt";
 const MAX_MANIFEST: u64 = 64 * 1024;
 const MAX_FILE: u64 = 64 * 1024 * 1024;
@@ -90,7 +93,7 @@ impl Manifest {
         let mut manifest: Self =
             serde_json::from_slice(bytes).map_err(|error| format!("{MANIFEST}: {error}"))?;
         if !(1..=2).contains(&manifest.format) {
-            return Err("This mod needs a newer launcher.".into());
+            return Err(TOO_NEW.into());
         }
         if !valid_id(&manifest.id) {
             return Err("The mod's \"id\" takes 2 to 40 small letters, digits and dashes.".into());
@@ -121,12 +124,14 @@ pub struct Found {
     pub things: usize,
     pub world: bool,
     pub problem: Option<String>,
+    /// Another mod that is on, changes the same files and wins, and whether that is all of this one.
+    pub beaten: Option<(String, bool)>,
 }
 
 /// Every mod in `mods`, by folder name. `.off` at the end of a folder's name turns it off, as on a
 /// server.
 pub fn list(mods: &Path) -> Vec<Found> {
-    let mut found: Vec<Found> = fs::read_dir(mods)
+    let mut found: Vec<(Found, BTreeSet<String>)> = fs::read_dir(mods)
         .into_iter()
         .flatten()
         .flatten()
@@ -144,7 +149,10 @@ pub fn list(mods: &Path) -> Vec<Found> {
             let things = read.as_ref().map_or_else(|_| Ok(basics::Things::default()), |manifest| manifest.things(&folder));
             let problem = read.as_ref().err().or(looks.as_ref().err()).or(things.as_ref().err()).cloned();
             let things = things.unwrap_or_default();
-            Found {
+            // As `one` finds them in the game: a .png stands for the .dds of its name.
+            let as_asked = |path: &PathBuf| Some(basics::as_dds(&path.file_name()?.to_str()?.to_ascii_lowercase()));
+            let names = looks.iter().flatten().filter_map(as_asked).collect();
+            let found = Found {
                 on: !name.ends_with(".off"),
                 title,
                 manifest: read.ok(),
@@ -153,12 +161,21 @@ pub fn list(mods: &Path) -> Vec<Found> {
                 things: things.models.len() + things.images.len() + things.looks.len(),
                 world: folder.join("server").is_dir(),
                 problem,
+                beaten: None,
                 folder,
-            }
+            };
+            (found, names)
         })
         .collect();
-    found.sort_by(|a, b| a.title.cmp(&b.title));
-    found
+    found.sort_by(|(a, _), (b, _)| a.title.cmp(&b.title));
+    // The order of `dress`: the last one wins.
+    let beaten = |(at, (one, names)): (usize, &(Found, BTreeSet<String>))| {
+        let part = |found: &Found| found.on && found.problem.is_none();
+        let (winner, theirs) = found[at + 1..].iter().rev().find(|(other, theirs)| part(one) && part(other) && !names.is_disjoint(theirs))?;
+        Some((winner.manifest.as_ref()?.name.clone(), names.is_subset(theirs)))
+    };
+    let beaten: Vec<_> = found.iter().enumerate().map(beaten).collect();
+    found.into_iter().zip(beaten).map(|((found, _), beaten)| Found { beaten, ..found }).collect()
 }
 
 pub fn turn(found: &Found, on: bool) -> Result<()> {
@@ -441,6 +458,7 @@ pub fn dress(client: &Path, turn: &Turn, folders: &[PathBuf], server: basics::Th
         let own = manifest.own_start();
         let mut pack = Whole::new(&manifest, &things);
         let mut all = !files.is_empty();
+        let mut both: BTreeMap<String, (String, usize)> = BTreeMap::new();
         for path in files {
             // `plus_area_x.dds` is of `plus-area` if that is here too, not of `plus`.
             let name = path.file_name().and_then(|name| name.to_str()).unwrap_or_default();
@@ -461,7 +479,7 @@ pub fn dress(client: &Path, turn: &Turn, folders: &[PathBuf], server: basics::Th
                     if let Some(other) = put.insert(lower, title.clone())
                         && other != title
                     {
-                        done.notes.push(format!("{title} and {other} both change {name}; {title} wins."));
+                        both.entry(other).or_insert((name, 0)).1 += 1;
                     }
                 }
                 Err(error) => {
@@ -469,6 +487,10 @@ pub fn dress(client: &Path, turn: &Turn, folders: &[PathBuf], server: basics::Th
                     done.notes.push(format!("{title}: {error}"));
                 }
             }
+        }
+        for (other, (name, count)) in both {
+            let more = if count > 1 { format!(" and {} more", count - 1) } else { String::new() };
+            done.notes.push(format!("{title} and {other} both change {name}{more}; {title} wins."));
         }
         if all {
             whole.push(pack);
@@ -796,7 +818,12 @@ fn is_table(name: &str, bytes: &[u8]) -> Result<bool> {
 /// Add a mod from a `.zip` the player chose, as `mods/<id>`. Its files may sit in one folder inside
 /// the zip, as when a folder is zipped.
 pub fn add_zip(zip: &Path, mods: &Path) -> Result<Manifest> {
-    let mut files = unzip(&bounded_read(zip, MAX_PACK)?)?;
+    add(&bounded_read(zip, MAX_PACK)?, mods, None)
+}
+
+/// The same, or in the place of `old`, which stays as it is if anything fails.
+fn add(zip: &[u8], mods: &Path, old: Option<&Found>) -> Result<Manifest> {
+    let mut files = unzip(zip)?;
     let at = files
         .iter()
         .filter_map(|(name, _)| name.strip_suffix(MANIFEST))
@@ -813,7 +840,7 @@ pub fn add_zip(zip: &Path, mods: &Path) -> Result<Manifest> {
     let manifest = files.iter().find(|(name, _)| name == MANIFEST).ok_or("There is no mod.json in this file.")?;
     let manifest = Manifest::parse(&manifest.1)?;
     let folder = mods.join(&manifest.id);
-    if folder.exists() || mods.join(format!("{}.off", manifest.id)).exists() {
+    if old.is_none() && (folder.exists() || mods.join(format!("{}.off", manifest.id)).exists()) {
         return Err(format!("You already have {}. Delete its folder first to put this one in.", manifest.name));
     }
     let half = mods.join(format!(".{}.new", manifest.id));
@@ -829,12 +856,28 @@ pub fn add_zip(zip: &Path, mods: &Path) -> Result<Manifest> {
             }
             keep(&half, name, bytes)?;
         }
-        fs::rename(&half, &folder).map_err(io_error)
+        match old {
+            None => fs::rename(&half, &folder).map_err(io_error),
+            Some(old) => replace(&half, &old.folder, &mods.join(format!(".{}.old", manifest.id))),
+        }
     })();
     if written.is_err() {
         let _ = fs::remove_dir_all(&half);
     }
     written.map(|()| manifest)
+}
+
+/// Under the name of the old one, so that the mod stays on or off.
+fn replace(new: &Path, old: &Path, aside: &Path) -> Result<()> {
+    let _ = fs::remove_dir_all(aside);
+    let failed = |error| format!("The old one could not be replaced, and is as it was. Is the game still running? ({error})");
+    fs::rename(old, aside).map_err(failed)?;
+    if let Err(error) = fs::rename(new, old) {
+        let _ = fs::rename(aside, old);
+        return Err(failed(error));
+    }
+    let _ = fs::remove_dir_all(aside);
+    Ok(())
 }
 
 #[cfg(test)]

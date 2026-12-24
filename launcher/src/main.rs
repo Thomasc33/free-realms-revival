@@ -11,6 +11,7 @@ mod download;
 mod modding;
 mod moving;
 mod own_world;
+mod packs;
 mod problem;
 mod redesign;
 mod runner;
@@ -660,6 +661,7 @@ pub(crate) struct Launcher {
     /// The folder holding `server/` (the launcher's own), and where its releases come from.
     launcher_dir: Option<PathBuf>,
     release: ReleaseSource,
+    packs: packs::Packs,
     server_job: Option<ServerJob>,
     launcher_update: Option<LauncherOffer>,
     launcher_update_rx: Option<mpsc::Receiver<Result<Option<(String, String)>, String>>>,
@@ -786,6 +788,7 @@ impl Launcher {
             stopping: None,
             launcher_dir: None,
             release: ReleaseSource::default(),
+            packs: Default::default(),
             server_job: None,
             launcher_update: None,
             launcher_update_rx: None,

@@ -152,7 +152,7 @@ impl Modding {
     }
 }
 
-fn size(bytes: u64) -> String {
+pub(crate) fn size(bytes: u64) -> String {
     if bytes < 1024 * 1024 { format!("{} KB", bytes.div_ceil(1024)) } else { format!("{} MB", bytes.div_ceil(1024 * 1024)) }
 }
 
@@ -205,6 +205,7 @@ impl Launcher {
     }
 
     pub(crate) fn poll_mods(&mut self, ctx: &egui::Context) {
+        self.poll_packs(ctx);
         if self.modding.busy() {
             ctx.request_repaint_after(Duration::from_millis(50));
         }
@@ -301,6 +302,10 @@ impl Launcher {
                 if let Some(problem) = &found.problem {
                     ui.label(RichText::new(problem).size(14.0).color(warn));
                 }
+                if let Some((winner, all)) = &found.beaten {
+                    let what = if *all { "the same things, so you see that one" } else { "some of the same things, and wins there" };
+                    ui.label(RichText::new(format!("{winner} changes {what}. Turn it off to see this one.")).size(14.0).color(warn));
+                }
             });
             ui.add_space(8.0);
         }
@@ -318,6 +323,9 @@ impl Launcher {
             }
             ui.add_space(8.0);
         }
+        let found = std::mem::take(&mut self.modding.found);
+        self.packs_rows(ui, &found);
+        self.modding.found = found;
         self.pictures_row(ui);
         let answers = self.modding.yes.len() + self.modding.no.len();
         if answers > 0 {

@@ -563,3 +563,76 @@ fn new_things_go_in_and_whoever_lacks_the_files_sees_the_games_own() {
     dress(&client, &[], Default::default()).unwrap();
     assert!(tables.iter().all(|(name, text)| read(name) == *text) && !client.join(DRESSED).exists());
 }
+
+/// A stand-in release: every file whole, or from where an earlier try stopped.
+fn release(files: Vec<(String, Vec<u8>)>) -> String {
+    use std::io::{BufRead, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}/v1", listener.local_addr().unwrap());
+    std::thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let mut lines = std::io::BufReader::new(&stream).lines();
+            let path = lines.next().unwrap().unwrap().split(' ').nth(1).unwrap().to_owned();
+            let head: Vec<String> = lines.map_while(|line| line.ok().filter(|line| !line.is_empty())).collect();
+            let from = head.iter().find_map(|line| line.to_ascii_lowercase().strip_prefix("range: bytes=")?.trim_end_matches('-').parse().ok()).unwrap_or(0);
+            let body = files.iter().find(|(name, _)| path == format!("/v1/{name}")).map_or(&[][..], |(_, body)| &body[from..]);
+            let status = if body.is_empty() { "404 Not Found" } else if from > 0 { "206 Partial Content" } else { "200 OK" };
+            let range = format!("Content-Range: bytes {from}-{}/{}\r\n", from + body.len().max(1) - 1, from + body.len());
+            let head = format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\n{range}Connection: close\r\n\r\n", body.len());
+            let _ = (&stream).write_all(head.as_bytes()).and_then(|()| (&stream).write_all(body));
+        }
+    });
+    base
+}
+
+#[test]
+fn our_own_pack_comes_from_the_release_and_a_wrong_one_leaves_nothing() {
+    use std::sync::atomic::Ordering;
+    let scratch = Scratch::new("ours");
+    let made = |version: &str, sound: &[u8]| {
+        let about = String::from_utf8(manifest("sky")).unwrap().replace("1.0", version);
+        zip(&[("mod.json", about.as_bytes()), ("client/bell.mp3", sound)])
+    };
+    let row = |version: &str, asset: &str, zip: &[u8]| {
+        let row = serde_json::json!([{"id": "sky", "name": "Sky", "version": version, "author": "us", "description": "x", "world": false,
+            "size": zip.len(), "sha256": patch::sha256(zip).unwrap(), "asset": asset}]);
+        ours::read(&serde_json::to_vec(&row).unwrap()).unwrap().remove(0)
+    };
+    let (old, new) = (made("1.0.0", b"ID3 old"), made("1.1.0", b"ID3 new"));
+    let mut bad = new.clone();
+    *bad.last_mut().unwrap() ^= 1;
+    let base = release(vec![("pack-sky-11111111.zip".into(), old.clone()), ("pack-sky-22222222.zip".into(), new.clone()), ("pack-sky-33333333.zip".into(), bad)]);
+    let get = |pack: &Ours, cancel: &AtomicBool, heard: &mut dyn FnMut(u64)| pack.get(&base, &scratch.0, cancel, heard);
+    let bell = |folder: &str| fs::read(scratch.mods().join(folder).join("client/bell.mp3")).ok();
+    let left = || fs::read_dir(&scratch.0).unwrap().flatten().any(|entry| entry.file_name() == "pack-downloads");
+    let hidden = || fs::read_dir(scratch.mods()).unwrap().flatten().count();
+    let go = AtomicBool::new(false);
+
+    let wrong = row("1.1.0", "pack-sky-33333333.zip", &new);
+    assert_eq!(get(&wrong, &go, &mut |_| ()), Err(Trouble::NotOurs));
+    assert!(hidden() == 0 && !left(), "nothing stays behind");
+
+    // Stopped, and then on from there: the part is kept.
+    let first = row("1.0.0", "pack-sky-11111111.zip", &old);
+    let stop = AtomicBool::new(false);
+    fs::create_dir_all(scratch.0.join("pack-downloads")).unwrap();
+    fs::write(scratch.0.join("pack-downloads/pack-sky-11111111.zip.osfr-part"), &old[..20]).unwrap();
+    assert_eq!(get(&first, &stop, &mut |_| stop.store(true, Ordering::Relaxed)), Err(Trouble::Stopped));
+    assert!(left() && hidden() == 0);
+    get(&first, &go, &mut |_| ()).unwrap();
+    assert!(bell("sky").unwrap() == b"ID3 old" && !left() && list(&scratch.mods())[0].on);
+
+    // A newer one keeps the switch as it is. A failed one leaves the old pack.
+    turn(&list(&scratch.mods())[0], false).unwrap();
+    let newer = row("1.1.0", "pack-sky-22222222.zip", &new);
+    let found = list(&scratch.mods());
+    assert!(newer.updates(newer.installed(&found).unwrap()) && !first.updates(&found[0]));
+    assert_eq!(get(&wrong, &go, &mut |_| ()), Err(Trouble::NotOurs));
+    assert_eq!(bell("sky.off").unwrap(), b"ID3 old");
+    get(&newer, &go, &mut |_| ()).unwrap();
+    assert!(bell("sky.off").unwrap() == b"ID3 new" && bell("sky").is_none() && hidden() == 1 && !left());
+    assert!(!first.updates(&list(&scratch.mods())[0]), "never back");
+    let about = scratch.mods().join("sky.off").join(MANIFEST);
+    fs::write(&about, fs::read_to_string(&about).unwrap().replace("\"format\":1", "\"format\":3")).unwrap();
+    assert!(!newer.updates(&list(&scratch.mods())[0]), "nor over one for a newer launcher");
+}
