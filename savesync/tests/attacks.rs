@@ -18,7 +18,7 @@ use std::{
     net::{IpAddr, Ipv4Addr},
     path::{Path, PathBuf},
     process::{Command, Stdio},
-    sync::atomic::{AtomicBool, Ordering::SeqCst},
+    sync::{Arc, Mutex, atomic::{AtomicBool, Ordering::SeqCst}},
     thread,
     time::{Duration, Instant},
 };
@@ -480,6 +480,107 @@ fn a_world_in_read_only_folders_is_replaced_and_kept() {
     }
 }
 
+/// The path of a folder names the person who uses the device: only its own player reads it.
+#[cfg(unix)]
+#[test]
+fn no_device_hears_where_the_other_keeps_its_files() {
+    use std::os::unix::fs::PermissionsExt;
+    let scratch = Scratch::new();
+    let (pc, phone) = pc_and_phone(&scratch);
+    let (here, there) = (scratch.join("pc"), scratch.join("phone"));
+    phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+    play(&there, 1);
+    let next = snapshot(&phone);
+    for root in [&here, &there] {
+        fs::create_dir_all(root.join("state/admin-audit")).unwrap();
+    }
+    let lock = |root: &Path, mode| fs::set_permissions(root.join("state/admin-audit"), fs::Permissions::from_mode(mode)).unwrap();
+    // The app's own words may hold any path, whole or cut off.
+    let words = Arc::new(Mutex::new(String::new()));
+    let said = words.clone();
+    let pc = World::open(&here, device("PC", 1), Some(Box::new(move |_| Some(said.lock().unwrap().clone()).filter(|why| !why.is_empty()).map_or(Ok(()), Err)))).unwrap();
+
+    let (offer, stop, mut events) = (offer(), AtomicBool::new(false), Vec::new());
+    let code = offer.code().to_owned();
+    let mut heard = Vec::new();
+    thread::scope(|threads| {
+        let serving = threads.spawn(|| offer.serve(&pc, &stop, &mut |event| events.push(event), &mut |_| true));
+        let mut wire = join(&code, "Phone").unwrap();
+        lock(&here, 0);
+        let own = pc.snapshot().map(drop).unwrap_err().to_string();
+        heard.push((wire.heads().map(drop), "state/admin-audit: Permission denied"));
+        lock(&here, 0o755);
+        assert!(own.contains(here.to_str().unwrap()), "{own}");
+        fs::write(here.join("state/new.bin"), "{}").unwrap();
+        heard.push((wire.heads().map(drop), "(new.bin)"));
+        fs::remove_file(here.join("state/new.bin")).unwrap();
+        for (why, expected) in [
+            (format!("{}/state.incoming/a.json is bad", here.display()), "state.incoming/a.json is bad"),
+            ("no content in /Users/anna/games".into(), "cannot be used"),
+            (r"no content in C:\Users\anna".into(), "cannot be used"),
+            ("level 3/20 is bad".into(), "level 3/20 is bad"),
+        ] {
+            *words.lock().unwrap() = why;
+            heard.push((wire.store(&next), expected));
+        }
+        words.lock().unwrap().clear();
+        fs::write(here.join("state-backups"), "").unwrap();
+        heard.push((wire.store(&next), "state-backups"));
+        // The other way: what fails on the phone stays there.
+        lock(&there, 0);
+        let own = plan(&phone, &mut wire).map(drop).unwrap_err().to_string();
+        lock(&there, 0o755);
+        assert!(own.contains(there.to_str().unwrap()), "{own}");
+        drop(wire);
+        serving.join().unwrap().unwrap();
+    });
+    for (answer, expected) in heard {
+        let why = answer.expect_err(expected).to_string();
+        assert!(why.contains(expected), "{why}");
+        assert!(!why.contains("savesync-") && !why.contains("anna"), "{why}");
+    }
+    assert!(matches!(&events[..], [Event::Connected { device }] if device == "Phone"), "{events:?}");
+}
+
+/// Files in a folder that may not be written to cannot be deleted, and half a world must not be left.
+#[cfg(unix)]
+#[test]
+fn an_earlier_world_with_read_only_folders_can_be_deleted() {
+    use std::os::unix::fs::PermissionsExt;
+    let scratch = Scratch::new();
+    let (pc, phone) = pc_and_phone(&scratch);
+    phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+    play(&scratch.join("pc"), 1);
+    let kept = phone.import(&snapshot(&pc), Replace::IfNewer).unwrap().backup.unwrap();
+    // Not followed: what a link leads to is not part of the world.
+    let outside = scratch.join("outside");
+    fs::create_dir(&outside).unwrap();
+    std::os::unix::fs::symlink(&outside, kept.join("characters/link")).unwrap();
+    let locked = [outside.clone(), kept.join("characters"), kept.clone()];
+    locked.iter().for_each(|folder| fs::set_permissions(folder, fs::Permissions::from_mode(0o555)).unwrap());
+    let done = phone.forget(kept.file_name().unwrap().to_str().unwrap());
+    // For the clean-up, if this fails.
+    locked[1..].iter().rev().for_each(|folder| drop(fs::set_permissions(folder, fs::Permissions::from_mode(0o755))));
+    done.unwrap();
+    assert!(!kept.exists());
+    assert_eq!(fs::metadata(&outside).unwrap().permissions().mode() & 0o777, 0o555);
+}
+
+/// A refused world of which one file could not be deleted: as a world it would be an empty one.
+#[test]
+fn what_is_left_of_a_deleted_world_is_no_earlier_world() {
+    let scratch = Scratch::new();
+    let (pc, phone) = pc_and_phone(&scratch);
+    let root = scratch.join("phone");
+    phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+    let left = root.join("state-backups/9-left");
+    fs::create_dir_all(&left).unwrap();
+    fs::copy(root.join("state/savesync.json"), left.join("savesync.json")).unwrap();
+    assert!(phone.backups().unwrap().is_empty());
+    assert!(matches!(phone.restore("9-left"), Err(Error::NoWorld)));
+    assert!(left.join("savesync.json").exists() && save_path(&root).exists());
+}
+
 /// Something that no look beforehand finds: here a file that may not be moved at all.
 #[cfg(target_os = "macos")]
 #[test]
@@ -846,16 +947,45 @@ fn whoever_would_start_anew_is_named_and_the_player_decides() {
     assert_eq!(question(&pc, &chosen.encode().unwrap()).unwrap().without, ["Bo Reed"]);
     // Bo's save is lost: said on the phone, and before going back to that world later.
     phone.import(&snapshot(&pc), Replace::Chosen).unwrap();
-    snapshot(&pc);
+    let with_bo = snapshot(&pc);
     fs::remove_file(&save).unwrap();
     play(&pc_root, 9);
     let played = coins(&pc_root);
     assert_eq!(phone.without(&snapshot(&pc)).unwrap(), ["Bo Reed"]);
+    // Also when the phone has lost its history and its world counts as another one. Nobody else is named.
+    let other = quick(&scratch.join("other"));
+    other.import(&with_bo, Replace::IfNewer).unwrap();
+    fs::remove_file(scratch.join("other/state/savesync.json")).unwrap();
+    let theirs = snapshot(&pc);
+    let here = snapshot(&other).header().clone();
+    assert_ne!(here.world, theirs.header().world);
+    assert_eq!(other.without(&theirs).unwrap(), ["Bo Reed"]);
+    // Chosen on the device that sends it.
+    let chosen_there = forge(&theirs, |header| header.ancestors = vec![here.revision]);
+    assert_eq!(question(&other, &chosen_there).unwrap().without, ["Bo Reed"]);
+    let file = scratch.join("other/state/identity.accounts.json");
+    fs::write(&file, fs::read_to_string(&file).unwrap().replace("Reed", "Rush")).unwrap();
+    assert!(other.without(&theirs).unwrap().is_empty());
     pc.import(&chosen, Replace::Chosen).unwrap();
     let kept = pc.backups().unwrap().remove(0);
     assert_eq!(kept.without, ["Bo Reed"]);
     pc.restore(&kept.name).unwrap();
     assert_eq!(coins(&pc_root), played);
+
+    // With no world to compare with, and with one that cannot be read.
+    let bare = scratch.join("bare");
+    let new = quick(&bare);
+    for broken in [false, true] {
+        if broken {
+            fs::write(bare.join("state/identity.accounts.json"), "{").unwrap();
+        } else {
+            fs::create_dir_all(bare.join("state")).unwrap();
+        }
+        let asked = question(&new, &theirs.encode().unwrap()).unwrap();
+        assert_eq!((asked.without, asked.before.is_some()), (vec!["Bo Reed".to_owned()], broken));
+        assert_eq!(new.without(&theirs).unwrap(), ["Bo Reed"]);
+        assert!(new.without(&with_bo).unwrap().is_empty());
+    }
 }
 
 /// Half deleted, a world still lists its characters. Who never entered the world has no save either.

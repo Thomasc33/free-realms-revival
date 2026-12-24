@@ -190,7 +190,7 @@ impl Offer {
                     }
                 }
                 Err(error) => {
-                    wire.send(FAILED, error.to_string().as_bytes())?;
+                    wire.send(FAILED, world.for_others(&error).as_bytes())?;
                     if matches!(error, Error::Declined) {
                         return Err(error);
                     }
@@ -287,7 +287,7 @@ fn answer(world: &World, what: u8, body: &[u8]) -> Result<Vec<u8>> {
         HEADS => {
             let heads: Vec<Header> = match world.snapshot() {
                 // Words instead of a list.
-                Err(error) if error.unreadable() => return serde_json::to_vec(&error.to_string()).map_err(|_| Error::Damaged("the header")),
+                Err(error) if error.unreadable() => return serde_json::to_vec(&world.for_others(&error)).map_err(|_| Error::Damaged("the header")),
                 mine => mine?.map(|mine| mine.header).into_iter().collect(),
             };
             serde_json::to_vec(&heads).map_err(|_| Error::Damaged("the header"))

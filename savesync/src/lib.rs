@@ -11,6 +11,7 @@ mod accounts;
 mod error;
 pub mod folder;
 pub mod nearby;
+mod sealed;
 mod snapshot;
 mod stats;
 mod sync;
@@ -18,6 +19,7 @@ mod world;
 
 pub use accounts::Access;
 pub use error::{Error, Result};
+pub use sealed::Sealed;
 pub use snapshot::{Character, Header, Id, Snapshot, Version};
 pub use stats::Sheet;
 pub use sync::{Choice, Done, Plan, Transport, carry_out, plan};

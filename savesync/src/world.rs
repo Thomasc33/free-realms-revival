@@ -145,7 +145,7 @@ pub struct Times {
 }
 
 impl Times {
-    fn of(header: &Header) -> Self {
+    pub fn of(header: &Header) -> Self {
         // (R) A day for clocks that differ.
         let latest = now().saturating_add(24 * 60 * 60);
         let known = |time: u64| Some(time).filter(|time| (1..=latest).contains(time));
@@ -188,6 +188,11 @@ impl World {
 
     pub fn device(&self) -> &Device {
         &self.device
+    }
+
+    /// What another device may hear of an error here.
+    pub(crate) fn for_others(&self, error: &Error) -> String {
+        error.for_others(&self.root)
     }
 
     fn state(&self) -> PathBuf {
@@ -372,6 +377,37 @@ impl World {
         self.revise(0)
     }
 
+    /// The same without writing anything: what [`Self::snapshot`] would make a revision of stays as it
+    /// is, so that looking often does not use up the history.
+    pub fn look(&self) -> Result<Option<Snapshot>> {
+        let _guard = self.guard()?;
+        Ok(self.describe(&self.state(), 0)?.map(|(world, ..)| world))
+    }
+
+    /// The same, except that a world without a history begins one, which is written: its next states are
+    /// then known to be later ones.
+    pub fn known(&self) -> Result<Option<Snapshot>> {
+        let _guard = self.guard()?;
+        match lineage(&self.state())? {
+            Some(_) => Ok(self.describe(&self.state(), 0)?.map(|(world, ..)| world)),
+            None => self.revise(0),
+        }
+    }
+
+    /// Whether the world here knows its earlier revisions. Without that, only the dates of its files say
+    /// when it was played, and a restored backup may have changed those.
+    pub fn has_history(&self) -> Result<bool> {
+        let _guard = self.guard()?;
+        Ok(lineage(&self.state())?.is_some())
+    }
+
+    /// The files here may not be the ones that their history was written for, as after a restored
+    /// backup. Without it no other world counts as older, and the player is asked.
+    pub fn forget_history(&self) -> Result<()> {
+        let _guard = self.guard()?;
+        Ok(remove(&self.state().join(LINEAGE))?)
+    }
+
     /// The player's account in the world that is here, for the launcher's `enrolled` marker; `None`
     /// without one. Ask after every [`Self::open`]: it may just have finished an import whose own
     /// answer was lost with the app.
@@ -526,7 +562,6 @@ impl World {
             Err(error) if error.unreadable() => (None, Some(error.to_string())),
             mine => (mine?, None),
         };
-        let mut without = Vec::new();
         if let Some(mine) = &mine {
             if mine.header.revision == theirs.header.revision {
                 return Ok(None);
@@ -534,8 +569,8 @@ impl World {
             if !theirs.header.replaces(&mine.header) {
                 return Err(Error::NeedsChoice);
             }
-            without = lacks(theirs, mine)?;
         }
+        let without = mine.as_ref().map_or_else(|| unsaved(theirs), |mine| lacks(theirs, mine))?;
         let before = mine.as_ref().map(Snapshot::accounts).transpose()?;
         Ok(Some(Change {
             present: mine.as_ref().map(|mine| self.characters(&mine.header)).or(unreadable.as_ref().map(|_| Vec::new())),
@@ -549,13 +584,45 @@ impl World {
         }))
     }
 
-    /// Characters who have a save here but none in `theirs`, another revision of this world: they would start
-    /// anew. Empty when all is well. Name them before taking it: the save may be lost there, or they
-    /// never entered the world on that device.
+    /// Characters who have a save here but none in `theirs`: they would start anew. Empty when
+    /// all is well. If the two are not revisions of one world, a character is the same one by number and
+    /// name. Name them before taking it: the save may be lost there, or they never entered the world on that
+    /// device. With no readable world here nothing tells who had one, so everyone without a save is named.
     pub fn without(&self, theirs: &Snapshot) -> Result<Vec<String>> {
         let _guard = self.guard()?;
-        // A broken world here can still be replaced.
-        self.revise(0).ok().flatten().map_or(Ok(Vec::new()), |mine| lacks(theirs, &mine))
+        match self.revise(0) {
+            Ok(Some(mine)) => lacks(theirs, &mine),
+            // A broken world here can still be replaced.
+            _ => unsaved(theirs),
+        }
+    }
+
+    /// The same for the world of the phone's backup, when the one here has lost its history and nothing
+    /// says any more that both are one world: a character is the same one by number and name. Writes nothing.
+    pub fn without_by_name(&self, sealed: &Snapshot) -> Result<Vec<String>> {
+        let _guard = self.guard()?;
+        self.lacks_by_name(sealed)
+    }
+
+    fn lacks_by_name(&self, theirs: &Snapshot) -> Result<Vec<String>> {
+        match self.describe(&self.state(), 0) {
+            Ok(Some((mine, ..))) => theirs.without_by_name(&mine),
+            _ => unsaved(theirs),
+        }
+    }
+
+    /// The same for an earlier world, before [`World::restore`]: those of [`Backup::without`], and whoever has a
+    /// save in the world that is here now. One that came from elsewhere does not know what it once had.
+    pub fn without_in(&self, backup: &str) -> Result<Vec<String>> {
+        let _guard = self.guard()?;
+        let (kept, mut without) = match self.describe(&self.backup(backup)?, 0) {
+            Ok(Some((kept, _, without))) => (kept, without),
+            Err(Error::SaveMissing(name)) => return Ok(vec![name]),
+            _ => return Ok(Vec::new()),
+        };
+        let more = self.lacks_by_name(&kept)?;
+        without.extend(more.into_iter().filter(|name| !without.contains(name)).collect::<Vec<_>>());
+        Ok(without)
     }
 
     /// Everyone who could do more or less in `theirs` than in the world that is here, also when the
@@ -581,7 +648,7 @@ impl World {
     }
 
     /// A newer server may keep things an older one would refuse or drop.
-    pub(crate) fn accepts(&self, theirs: &Header) -> Result<()> {
+    pub fn accepts(&self, theirs: &Header) -> Result<()> {
         if theirs.server > self.device.server {
             return Err(Error::NewerServer { theirs: theirs.server, mine: self.device.server });
         }
@@ -596,8 +663,24 @@ impl World {
         if theirs.is_empty() {
             return Ok(mine);
         }
+        self.keep_held(theirs)?;
+        let others: Vec<&Header> = theirs.iter().map(|other| &other.header).collect();
+        mine.header = settle(&mine.header, &others)?;
+        self.set_tip(&mine.header)?;
+        Ok(mine)
+    }
+
+    /// Put this with the earlier worlds, also if only a newer app can play it. Not if one there has the
+    /// same saves.
+    pub fn keep(&self, other: &Snapshot) -> Result<()> {
+        let _guard = self.guard()?;
+        let there = self.list_backups()?.into_iter().filter_map(|kept| kept.header).any(|kept| kept.same_saves(&other.header));
+        if there { Ok(()) } else { self.keep_held(std::slice::from_ref(other)) }
+    }
+
+    fn keep_held(&self, others: &[Snapshot]) -> Result<()> {
         let kept: Vec<Id> = self.list_backups()?.into_iter().filter_map(|kept| kept.header).map(|kept| kept.revision).collect();
-        for other in theirs.iter().filter(|other| !kept.contains(&other.header.revision)) {
+        for other in others.iter().filter(|other| !kept.contains(&other.header.revision)) {
             let name = format!("{}-{}", now(), other.header.revision);
             self.room()?;
             let staging = self.root.join("state.incoming");
@@ -607,14 +690,11 @@ impl World {
             fs::create_dir_all(self.backups_dir())?;
             rename(&staging, &self.backups_dir().join(name))?;
         }
-        let others: Vec<&Header> = theirs.iter().map(|other| &other.header).collect();
-        mine.header = settle(&mine.header, &others)?;
-        self.set_tip(&mine.header)?;
-        Ok(mine)
+        Ok(())
     }
 
     /// Every earlier world, the newest first, also those that cannot be read. Each can be restored,
-    /// and only [`Self::forget`] deletes one.
+    /// and only [`Self::forget`] deletes one. What is left of a world with nobody in it stays unlisted.
     pub fn backups(&self) -> Result<Vec<Backup>> {
         let _guard = self.guard()?;
         self.list_backups()
@@ -630,7 +710,7 @@ impl World {
         for entry in entries {
             let entry = entry?;
             let Ok(name) = entry.file_name().into_string() else { continue };
-            if !entry.file_type()?.is_dir() || name == PROBE {
+            if !entry.file_type()?.is_dir() || name == PROBE || remainder(&entry.path()) {
                 continue;
             }
             // As it is now. One that a cut off save keeps from being read still says what it was.
@@ -649,7 +729,10 @@ impl World {
     /// Delete one earlier world, because the player asked for it. Nothing else ever does.
     pub fn forget(&self, name: &str) -> Result<()> {
         let _guard = self.guard()?;
-        Ok(remove(&self.backup(name)?)?)
+        let kept = self.backup(name)?;
+        #[cfg(unix)]
+        writable(&kept);
+        Ok(remove(&kept).map_err(|error| named(&kept, error))?)
     }
 
     /// The folder of one backup: only a name that is really in there.
@@ -667,6 +750,9 @@ impl World {
 
     fn restore_held(&self, name: &str) -> Result<Imported> {
         let from = self.backup(name)?;
+        if remainder(&from) {
+            return Err(Error::NoWorld);
+        }
         // As it is now: it may have been played after its last revision, or never have had one.
         let kept = match self.describe(&from, 0) {
             Ok(Some((kept, ..))) => kept,
@@ -904,15 +990,23 @@ fn settle(chosen: &Header, others: &[&Header]) -> Result<Header> {
 /// See [`World::without`]. The receiver cannot tell a lost save from a choice made on the other device, so
 /// the player is asked. Refused is only a later revision that would leave nobody's progress.
 fn lacks(theirs: &Snapshot, mine: &Snapshot) -> Result<Vec<String>> {
-    if theirs.header.world != mine.header.world {
-        return Ok(Vec::new());
-    }
     let accounts = theirs.accounts()?;
-    let without = accounts.without(&theirs.header.files, &saved(&mine.header.files));
+    // Of two world numbers, one may have lost its history. A number alone may be anybody's then.
+    let without = match theirs.header.world == mine.header.world {
+        true => accounts.without(&theirs.header.files, &saved(&mine.header.files)),
+        false => theirs.without_by_name(mine)?,
+    };
     if theirs.header.replaces(&mine.header) {
         accounts.check_left(&theirs.header.files, &without)?;
     }
     Ok(without)
+}
+
+/// The same with no world to compare with.
+fn unsaved(theirs: &Snapshot) -> Result<Vec<String>> {
+    let accounts = theirs.accounts()?;
+    let all = accounts.listed().map(|(guid, _)| guid).collect();
+    Ok(accounts.without(&theirs.header.files, &all))
 }
 
 fn entries(files: &Files) -> Vec<Entry> {
@@ -926,6 +1020,19 @@ fn entries(files: &Files) -> Vec<Entry> {
 
 fn named(path: &Path, error: io::Error) -> io::Error {
     io::Error::new(error.kind(), format!("{}: {error}", path.display()))
+}
+
+/// No file can be deleted from a folder that is not. What fails here, the deletion reports. Links are
+/// not followed.
+#[cfg(unix)]
+fn writable(folder: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    let _ = fs::set_permissions(folder, fs::Permissions::from_mode(0o700));
+    for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+        if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            writable(&entry.path());
+        }
+    }
 }
 
 fn free(lock: &File) -> Result<()> {
@@ -944,6 +1051,13 @@ fn needless(path: &str, what: Kind) -> bool {
 /// Never take a world for none: it would be replaced without a question.
 fn saves(files: &[(String, Kind)]) -> bool {
     files.iter().any(|(path, what)| *what == Kind::Progress && path.starts_with("characters/"))
+}
+
+/// Neither accounts nor a save, nor anything that the player or the server may still make use of: what
+/// was left when most of a refused world could be deleted. As a world it would be an empty one.
+fn remainder(state: &Path) -> bool {
+    let nobody = |(path, what): &(String, Kind)| needless(path, *what) || *what == Kind::Progress && !path.starts_with("characters/");
+    !state.join(accounts::FILE).exists() && walk(state).is_ok_and(|files| files.iter().all(nobody))
 }
 
 /// Every file under `state/`, links refused.
@@ -1049,7 +1163,7 @@ fn write_world<'a>(to: &Path, files: impl Iterator<Item = (&'a String, &'a Vec<u
     Ok(())
 }
 
-fn write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
+pub(crate) fn write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)?;
     }
@@ -1091,12 +1205,12 @@ fn write_lineage(state: &Path, lineage: &Lineage) -> Result<()> {
     Ok(written.map_err(|error| named(state, error))?)
 }
 
-fn remove(path: &Path) -> io::Result<()> {
+pub(crate) fn remove(path: &Path) -> io::Result<()> {
     let gone = patiently(|| if path.is_dir() { fs::remove_dir_all(path) } else { fs::remove_file(path) });
     gone.or_else(|error| if error.kind() == io::ErrorKind::NotFound { Ok(()) } else { Err(error) })
 }
 
-fn rename(from: &Path, to: &Path) -> io::Result<()> {
+pub(crate) fn rename(from: &Path, to: &Path) -> io::Result<()> {
     move_now(from, to)?;
     settled(to)
 }

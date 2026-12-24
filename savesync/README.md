@@ -10,6 +10,7 @@ This crate is the core. It has no user interface. The launcher (`launcher/src/mo
 | Part | State |
 |---|---|
 | Snapshot, revisions, import with backup, crash recovery (`snapshot`, `world`) | built, tested |
+| One sealed file for the phone's own backup (`sealed`) | built, tested; not with a real backup yet |
 | Nearby transfer with a QR code (`nearby`) | built, tested between two processes on one PC |
 | The player's own cloud folder (`folder`) | built, tested with an ordinary folder. Not in the first release (owner, 2026-12-23): nearby transfer ships first |
 | Sync through the optional sign-in service | specified below, not built |
@@ -64,9 +65,9 @@ Moving a *hosted* server is another job, with `freerealms-server backup` and `re
 4. **The QR code holds the whole public key**, not a fingerprint. It fits, and there is nothing to compare by eye.
 5. **The phone asks and decides, the PC answers.** One session covers both directions, and only one screen shows a choice.
 6. **The service (c) needs no new protocol.** It can be one more folder of sealed files.
-7. **No screen shows when or how long the other device was played.** The server records neither, so the snapshot's
-   `last_played` and `played_seconds` are only what the other device says, and nothing can check them. Characters and levels
-   come from the save files.
+7. **When a world was last played is a hint, how long is not shown.** The server records neither, so the snapshot's
+   `last_played` and `played_seconds` are only what the other device says, and nothing can check them. Nothing
+   is decided by them. Characters and levels come from the save files.
 
 ## How it decides
 
@@ -106,7 +107,8 @@ one at the end, so no backup holds another copy of them.
 **Earlier worlds are never deleted by themselves.** When `state-backups/` holds 256 MB (R), hundreds of ordinary worlds,
 the next import is refused with `BackupsFull` and changes nothing. The player then deletes some: `World::forget`, called
 only when they press the button. `World::backups()` lists every folder in there with its size, and each can be restored
-or deleted. `header: None` marks one that cannot be read, or that nobody had played. `restore` puts such a one back file by
+or deleted. Only what is left of a refused world without accounts, saves or a file the server may need is kept unlisted.
+`header: None` marks one that cannot be read, or that nobody had played. `restore` puts such a one back file by
 file, since the server may be able to repair it. Such a world comes back without its revision, since after a repair it may
 look like one that the other device has gone on from; so the next sync asks the player. For a readable one `restore` asks the
 app's `Check` first, as an import does.
@@ -121,7 +123,9 @@ character is named: `Incoming::without` on the PC, `World::without` for a world 
 `restore`. All three are empty when all is well, and an app that does not look at them still works. Not refused, because the
 receiver cannot tell a lost save from the player's own choice of a world in which that character never entered. Only a world in
 which nobody has a save any more, though one had, is refused, with `SaveMissing`. A character who never entered has none in any
-revision and passes. The app's own `Check` sees one folder only, so it cannot tell.
+revision and passes. Between worlds that are not revisions of one another, as after one lost its history, a character counts as
+the same one by number and name. With no readable world here nothing tells who had a save, so everyone listed without one is
+named. The app's own `Check` sees one folder only, so it cannot tell.
 
 **The server must be stopped.** Players, accounts and gifts are separate files, and only then do they belong together.
 One file, `state.lock` beside `state/`, stands for the whole world and never moves. The gateway holds it while it runs
@@ -198,6 +202,8 @@ FRW1/192.168.1.20:51234-100.101.1.2:51235/<public key, 64 hex digits>/<secret, 6
   The time played is not handed over.
 - The question also comes when the files are the same and only the history is new (`only_history`), as after a choice made
   on the phone. History decides later which world replaces which.
+- An error goes to the other device as a plain reason, at most with a path inside the world folder. Where that folder is, often
+  with the player's name in it, only the message on the own device says.
 - Both sides use only home network, VPN and loopback addresses. A code that points to the internet is refused.
 - It is text without a web scheme on purpose: scan it inside the app, so that no other app can register for it.
 - Whoever photographs the code within those minutes, is on the same network and is faster than the player can copy the
@@ -418,7 +424,8 @@ world, for the device that decides; the PC gets the same in `Incoming`. Ask the 
 1. The same calls around its built-in server. `server` must be the release tag the app was built from: bake it in at build
    time, because the crate version of `osfr-tools` is always 0.1.0. `check` can call the loaders directly.
 2. Keep the phone's private login key and the sync code in Keychain or Keystore. Exclude the world folder from system
-   backups, or a restored phone starts from an old revision. That is detected and asked about, but surprising.
+   backups, which copy it file by file, and give them the one file of `Sealed` instead. A phone that comes from a backup
+   needs a new login key and `World::forget_history` for a live world that came along.
 3. iOS: camera text (`NSCameraUsageDescription`) and local network text (`NSLocalNetworkUsageDescription`). Hold the screen
    awake during a transfer. For the folder: the system folder picker with a saved bookmark, and `NSFileCoordinator` inside an
    implementation of `folder::Files`.

@@ -120,6 +120,11 @@ impl Header {
         self.revision != other.revision && self.ancestors.contains(&other.revision)
     }
 
+    /// Whether the saves of both are the same, whatever their history.
+    pub fn same_saves(&self, other: &Header) -> bool {
+        self.files == other.files
+    }
+
     pub(crate) fn seal(mut self) -> Result<Self> {
         self.ancestors.truncate(MAX_ANCESTORS);
         self.revision = self.fingerprint()?;
@@ -175,6 +180,16 @@ pub struct Snapshot {
 impl Snapshot {
     pub fn header(&self) -> &Header {
         &self.header
+    }
+
+    /// Characters who have a save in `other` but none here, although they are listed: they would start anew.
+    /// For two that need not say that they are one world: a character is the same one by number and name.
+    pub fn without_by_name(&self, other: &Snapshot) -> Result<Vec<String>> {
+        let (here, there) = (self.accounts()?, other.accounts()?);
+        let listed: BTreeSet<(u64, String)> = here.listed().collect();
+        let saved = accounts::saved(&other.header.files);
+        let had = there.listed().filter(|one| saved.contains(&one.0) && listed.contains(one)).map(|(guid, _)| guid).collect();
+        Ok(here.without(&self.header.files, &had))
     }
 
     pub fn encode(&self) -> Result<Vec<u8>> {

@@ -52,6 +52,10 @@ impl Accounts {
         Ok(Self { document, owner })
     }
 
+    pub fn document(&self) -> &Value {
+        &self.document
+    }
+
     /// (guid, displayed name) of the player's own characters.
     pub fn characters(&self) -> Vec<(u64, String)> {
         self.characters_of(&self.owner.to_string())
@@ -75,7 +79,7 @@ impl Accounts {
     }
 
     /// Everybody's characters.
-    fn listed(&self) -> impl Iterator<Item = (u64, String)> {
+    pub fn listed(&self) -> impl Iterator<Item = (u64, String)> {
         self.document["store"]["accounts"].as_object().into_iter().flatten().flat_map(|(id, _)| self.characters_of(id))
     }
 

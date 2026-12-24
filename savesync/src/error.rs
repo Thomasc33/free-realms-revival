@@ -1,6 +1,6 @@
 //! What can go wrong, worded for the player.
 use crate::Version;
-use std::{fmt, io};
+use std::{fmt, io, path::Path};
 
 pub type Result<T> = std::result::Result<T, Error>;
 
@@ -87,6 +87,23 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {}
 
 impl Error {
+    /// For the other device: without the folder this one keeps its worlds in, which often has the
+    /// player's name in it. A path inside `root` stays.
+    pub(crate) fn for_others(&self, root: &Path) -> String {
+        let plain = match self {
+            Self::Io(error) => format!("A file or connection failed: {}", error.kind()),
+            Self::Refused(_) => "That copy of the world cannot be used. Nothing was changed.".into(),
+            // Fixed words, names and paths inside `state/`.
+            other => return other.to_string(),
+        };
+        let root = root.to_string_lossy();
+        let slash = ['/', '\\'];
+        let words = slash.iter().fold(self.to_string(), |words, end| words.replace(&format!("{root}{end}"), ""));
+        // Another folder, or this one written differently or cut off. Both messages begin with a letter.
+        let elsewhere = words.chars().zip(words.chars().skip(1)).any(|(before, c)| slash.contains(&c) && !before.is_alphanumeric());
+        if elsewhere { plain } else { words }
+    }
+
     /// The world itself is the trouble, so its player may give it up for another. Not a running game, a
     /// hosted server or a failing disk: those pass, and the world is as good as before. Nor a world of
     /// a newer app: it could not come back from the backups before the update that also repairs this.
