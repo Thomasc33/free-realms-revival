@@ -1,5 +1,6 @@
 #![allow(dead_code)] // The executable is imported to exercise its private UI logic.
 
+#[allow(unused_attributes)] // `windows_subsystem` belongs to the program, not to this test
 #[path = "../src/main.rs"]
 mod app;
 
