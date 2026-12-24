@@ -7,8 +7,10 @@ Do you only want to play with friends for an evening? Use **Host** in the launch
 
 This is an unofficial fan project, not affiliated with Daybreak Game Company or Sony.
 
-> **New and only partly tested.** The setup ran on a real Ubuntu 24.04 system in a virtual machine at home, not yet at
-> any provider named here. It needs a server release newer than 0.5.1.
+> **New and only partly tested.** The first installation ran on a real Ubuntu 24.04 system in a virtual machine at home, not
+> yet at any provider named here. Updating, going back after a bad update and the nightly backup were only tried in a
+> simulation, not on a real rented server. Nobody has played on one from outside yet.
+> It needs a server release newer than 0.5.1.
 
 ## 1. Choose a provider
 
@@ -90,7 +92,8 @@ When it says **Your server runs**, invite yourself and your friends, each with t
 freerealms-server invite pip
 ```
 
-Send each friend what it prints. They paste it in the launcher under **Join**.
+Send each friend what it prints. They paste it in the launcher under **Join**. Do more than three friends share one internet
+connection? Only three new accounts can be made from the same address at once, then one more every 20 minutes.
 
 **No box for cloud-init?** Then install it by hand in the window on your server, in place of the two commands above:
 
@@ -126,8 +129,20 @@ sudo tar -czf my-backup.tar.gz -C /var/lib/free-realms-server/backups .
 sudo chown "$USER" my-backup.tar.gz
 ```
 
-and on your PC `scp ubuntu@203.0.113.7:my-backup.tar.gz .` Keep it private: it holds your server's secret keys. To bring a copy
-back, stop the server and use `freerealms-server restore FOLDER`.
+and on your PC `scp ubuntu@203.0.113.7:my-backup.tar.gz .` Keep it private: it holds your server's secret keys.
+
+**To bring a copy back**, look up its name and use it in place of the one below:
+
+```sh
+sudo ls /var/lib/free-realms-server/backups
+sudo systemctl stop free-realms-server
+freerealms-server restore backups/freerealms-backup-2026-12-23-043000
+sudo systemctl start free-realms-server
+```
+
+Is it on your PC, and the server is a new one? Set the new server up first, copy the file there with `scp`, and unpack it with
+`sudo tar -xzf my-backup.tar.gz -C /var/lib/free-realms-server/backups`. The copy also brings back the old address, so finish with
+`sudo free-realms-install --address NEW-ADDRESS` and send new invites.
 
 **The address changed?** Send new invites after `sudo free-realms-install --address NEW-ADDRESS`.
 
@@ -148,15 +163,21 @@ firewall.
 
 ## How much it needs
 
-Measured on 23 December 2026 with server 0.5.0 and the real world content:
+Measured on 23 December 2026 with this version and the real world content, **on a Mac with an M4 Pro, not on a rented computer**. The
+players were ten test programs that walked and chatted for ten minutes. They did not fight or play minigames, and real players may need more.
 
-| | |
-|---|---|
-| Memory | about 750 MB with nobody playing. That is why 1 GB is too small and 2 GB is right |
-| Disk | about 0.7 GB for the server and its world, plus Ubuntu |
-| Processor | with nobody playing, less than 1% of one core of a desktop PC |
+| | Nobody playing | Ten players |
+|---|---|---|
+| Memory | about 800 MB, and 940 MB for a moment at the start | about 850 MB |
+| Processor | at most a few percent of one core | about 20% of one core |
+| Traffic to the players | almost none | about 20 to 40 MB per player for each hour |
 
-This was on Windows. It was not measured with players yet.
+- **Memory:** 1 GB is too small. 2 GB is right, also for ten players: the system needs its part too.
+- **Processor:** the core of a cheap rented computer is several times slower than the one we measured on. Such computers also share their
+  processor, and slow down when they are busy for hours. We expect them to be fine for a few friends (this is a guess, not a measurement). If the game
+  stutters with ten players, change to a type with 2 full processors. Your players and settings stay.
+- **Traffic:** ten players for three hours every day come to about 20 to 40 GB per month. That fits in what most providers include.
+- **Disk:** about 0.7 GB for the server and its world, plus Ubuntu and the backups.
 
 ## Stop paying
 

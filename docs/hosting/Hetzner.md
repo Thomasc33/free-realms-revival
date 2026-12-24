@@ -2,6 +2,9 @@
 
 Read [Rent a server for your realm](README.md) first and do its steps 1 to 3.
 
+> **Not tested at this provider yet.** The steps and names come from its documentation, looked up on 23 December 2026.
+> If something looks different there, please [tell us](https://github.com/Thomasc33/free-realms-revival/issues).
+
 **Choose:** CX23 (2 processors, 4 GB). **Price:** €5.99 per month with its internet address, without tax. If CX23 is sold out,
 as it was when we looked, try another place, or look at the "Regular Performance" types: they cost much more, so
 [DigitalOcean](DigitalOcean.md) may be cheaper then. Do not choose CAX: those are ARM.

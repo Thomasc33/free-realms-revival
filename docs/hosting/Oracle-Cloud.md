@@ -2,6 +2,9 @@
 
 Read [Rent a server for your realm](README.md) first and do its steps 1 to 3.
 
+> **Not tested at this provider yet.** The steps and names come from its documentation, looked up on 23 December 2026.
+> If something looks different there, please [tell us](https://github.com/Thomasc33/free-realms-revival/issues).
+
 > **The free computers do not fit yet.** The free AMD one has 1 GB of memory, which is too small. The free ARM one (A1) is
 > big enough, but there is no ARM version of our server so far. The installer says so and stops. Oracle may also take back free
 > computers that have little to do.

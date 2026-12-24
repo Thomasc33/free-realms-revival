@@ -2,6 +2,10 @@
 
 Read [Rent a server for your realm](README.md) first and do its steps 1 to 3.
 
+> **Not tested at this provider yet.** The steps and names come from its documentation, looked up on 23 December 2026. The
+> Terraform files passed `terraform validate`, but nobody has run `terraform apply` with them.
+> If something looks different there, please [tell us](https://github.com/Thomasc33/free-realms-revival/issues).
+
 | | Way 1: Lightsail | Way 2: EC2 with Terraform |
 |---|---|---|
 | For | everyone | people who like to work with files and commands |

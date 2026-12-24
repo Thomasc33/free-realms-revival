@@ -3,6 +3,8 @@
 For people who already use Docker, on an x86-64 Linux computer with 2 GB of memory. If Docker is new to you, the
 [normal way](README.md) is easier.
 
+> **Not tested yet.** Nobody has built this image or started it. Only its start script was tried, outside a container.
+
 This always makes a **public** server, for invited players only. For friends on a VPN, use the normal way.
 
 1. Get a copy of this repository on the server, and make the file with your game's data as in
