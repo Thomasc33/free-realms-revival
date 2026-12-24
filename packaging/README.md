@@ -52,6 +52,8 @@ AGPL-3.0-or-later. `rust-std.txt` (Rust's own library) and `parts-*.txt` were pu
 the releases are built with; the check fails when a workflow or `pins.sh` names another one. Only Inno Setup's version is not fixed: it is
 what GitHub's Windows machine has, and the job "Package for Windows" prints it. Compare it with `parts-installer.txt`.
 The sign-in service (`identity/`) uses no library; the same check fails when it does.
+Fonts, pictures, sounds and other files inside a program are listed in `packaging/licenses/embedded.toml`, with the licence text of those
+that are somebody else's. The same check fails for a new file that is not in that list, and for a font without its text.
 A release also has `THIRD-PARTY-LICENSES.txt` as a file of its own, for the programs that are downloaded without a package.
 
 ## Cut a release

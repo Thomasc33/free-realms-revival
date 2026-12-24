@@ -7,6 +7,7 @@ are committed; the packages hold a copy. Run it after every change to a Cargo.lo
 fails when a file is missing or old. Both fail when a library has no licence, has one that is not accepted in
 packaging/licenses/about.toml, or comes without the text. Needs cargo and cargo-about (CARGO_ABOUT names its
 program; pins.sh has the version). Our own crates (AGPL-3.0-or-later, in this repository) are left out.
+Fonts, pictures, sounds and other files that are built in must stand in packaging/licenses/embedded.toml.
 """
 import json
 import os
@@ -14,6 +15,8 @@ import re
 import subprocess
 import sys
 import tempfile
+import tomllib
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -48,6 +51,17 @@ VERSIONS = [
     ("parts-installer", "WiX {} ", r"WIX_VERSION: (\S+)", ".github/workflows/package-windows.yml"),
     ("parts-appimage", "runtime {},", r"type2-runtime/releases/download/(\d+)/", "packaging/common/pins.sh"),
 ]
+# Where a program's own files and those of its packages are. The files of its Rust source that say what else it holds are there too.
+FOLDERS = {
+    "launcher": ("launcher", "savesync", "tools/client-fixes", "packaging/icon", "packaging/windows/art"),
+    "server": ("prototype/osfr-tools",),
+    "phone": ("mobile",),
+}
+CODE = {".rs", ".toml", ".lock", ".md", ".py", ".ps1", ".sh", ""}  # never built in as they are, unless the source names them
+FONTS = {".ttf", ".otf", ".ttc", ".woff", ".woff2"}
+MEDIA = FONTS | set(".png .jpg .jpeg .gif .webp .bmp .ico .icns .svg .tga .dds .avif .mp3 .ogg .wav "
+            ".flac .m4a .opus .mid .mp4 .mjpg .webm .mov .swf .gfx .glb .gltf .obj .fbx".split())
+INCLUDED = re.compile(r'include_(?:bytes|str)!\(\s*"([^"]+)"')
 LINE = "-" * 78
 
 
@@ -95,6 +109,33 @@ def ours(crate):
     return crate["source"] is None and crate["license"] == "AGPL-3.0-or-later"
 
 
+def embedded(name):
+    """The texts for what is in the program besides libraries. Fails for a file that nobody has looked at."""
+    groups = tomllib.loads(read(HERE / "embedded.toml"))[name]
+    tracked = subprocess.run(["git", "ls-files", "-z", "--", *FOLDERS[name]], cwd=ROOT, check=True, capture_output=True)
+    found = set()
+    for file in filter(None, tracked.stdout.decode().split("\0")):
+        path = Path(file)
+        if "tests" in path.parts:
+            continue
+        if path.suffix.lower() not in CODE:
+            found.add(file)
+        elif path.suffix == ".rs":
+            for other in INCLUDED.findall(read(ROOT / file)):
+                target = Path(os.path.normpath((ROOT / file).parent / other))
+                if target.suffix != ".rs" and "tests" not in target.parts:
+                    found.add(target.relative_to(ROOT).as_posix())
+    names = {pattern for group in groups for pattern in group["files"]}
+    unknown = sorted(file for file in found if file not in names and (
+        Path(file).suffix.lower() in MEDIA or not any(fnmatchcase(file, pattern) for pattern in names)))
+    if unknown:
+        fail(f"the {name} may hold these, and packaging/licenses/embedded.toml does not say whose they are: {', '.join(unknown)}")
+    for group in groups:
+        if "text" not in group and any(Path(file).suffix.lower() in FONTS for file in group["files"]):
+            fail(f"packaging/licenses/embedded.toml names a font without its licence text: {group['what']}")
+    return [f"{LINE}\n{group['what']}\n{LINE}\n\n{read(ROOT / group['text']).strip()}\n" for group in groups if "text" in group]
+
+
 def render(name):
     path, targets = PROGRAMS[name]
     found = libraries(ROOT / path, targets)
@@ -123,7 +164,7 @@ def render(name):
            "Written by packaging/licenses.py. Do not edit.\n", "\n".join(listed) + "\n"]
     for text, users in sorted(texts.values(), key=lambda entry: (sorted(entry[1]), entry[0])):
         out.append(f"{LINE}\n{', '.join(sorted(users))}\n{LINE}\n\n{text}\n")
-    return "\n".join(out + [f"{LINE}\n{read(HERE / f'{part}.txt')}" for part in ("rust-std", *PARTS.get(name, ()))])
+    return "\n".join(out + embedded(name) + [f"{LINE}\n{read(HERE / f'{part}.txt')}" for part in ("rust-std", *PARTS.get(name, ()))])
 
 
 def check_other_sources():

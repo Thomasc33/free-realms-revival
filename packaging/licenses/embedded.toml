@@ -1,0 +1,64 @@
+# What the programs and their packages hold besides Rust libraries and parts-*.txt: fonts, pictures, sounds, pages, data.
+# packaging/licenses.py fails for a file that is in no group here. Fonts, pictures, sounds and models stand by
+# their full names: a new one needs a decision about its licence. "*" is for other files only.
+#   what    what it is and whose
+#   text    the licence of somebody else's work: it is printed in that program's THIRD-PARTY-LICENSES file
+#   files   from the top of the repository
+
+[[launcher]]
+what = "Lilita One, the font of the titles and buttons (SIL Open Font License 1.1). https://github.com/google/fonts/tree/main/ofl/lilitaone"
+text = "launcher/assets/fonts/LilitaOne-OFL.txt"
+files = ["launcher/assets/fonts/LilitaOne-Regular.ttf"]
+
+[[launcher]]
+what = "GitHub's mark, from Primer Octicons 19.15.1 (MIT). https://github.com/primer/octicons"
+text = "packaging/licenses/upstream/octicons.txt"
+files = ["launcher/assets/ui/github_mark.png"]
+
+[[launcher]]
+what = "Recorded in the running game: not under this project's licence (NOTICE)"
+files = ["launcher/assets/ui/flight.mjpg"]
+
+[[launcher]]
+what = "This project's own pictures (launcher/DEPENDENCIES.md, launcher/assets/ui/README.md, packaging/icon/make_icon.py)"
+files = [
+    "launcher/assets/ui/backdrop.png", "launcher/assets/ui/banner.png", "launcher/assets/ui/bubble.png",
+    "launcher/assets/ui/button_disabled.png", "launcher/assets/ui/button_hover.png",
+    "launcher/assets/ui/button_normal.png", "launcher/assets/ui/button_pressed.png",
+    "launcher/assets/ui/close_x.png", "launcher/assets/ui/hero_cast.png", "launcher/assets/ui/hero_frame.png",
+    "launcher/assets/ui/icon_leaf_blue.png", "launcher/assets/ui/icon_leaf_green.png",
+    "launcher/assets/ui/icon_sprig_blue.png", "launcher/assets/ui/list_row.png", "launcher/assets/ui/logo.png",
+    "launcher/assets/ui/mode_card.png", "launcher/assets/ui/mode_card_on.png", "launcher/assets/ui/panel.png",
+    "launcher/assets/ui/pip_disabled.png", "launcher/assets/ui/pip_error.png", "launcher/assets/ui/pip_online.png",
+    "launcher/assets/ui/pip_pending.png", "launcher/assets/ui/plank.png", "launcher/assets/ui/play_disabled.png",
+    "launcher/assets/ui/play_hover.png", "launcher/assets/ui/play_normal.png", "launcher/assets/ui/play_pressed.png",
+    "launcher/assets/ui/round_button.png", "launcher/assets/ui/tab_selected.png",
+    "launcher/assets/ui/tab_unselected.png", "launcher/assets/ui/teal_button.png",
+    "launcher/assets/ui/text_field.png", "launcher/assets/ui/thumb_ring.png", "launcher/assets/ui/top_bar.png",
+    "launcher/assets/ui/trail_runners.png", "launcher/assets/ui/vine_1.png", "launcher/assets/ui/vine_2.png",
+    "launcher/assets/ui/vine_3.png", "launcher/assets/ui/vine_4.png", "launcher/assets/ui/welcome.png",
+    "launcher/assets/ui/woodland.svg",
+    "packaging/icon/icon-256.png", "packaging/icon/icon-512.png", "packaging/icon/icon.ico", "packaging/icon/icon.svg",
+    "packaging/windows/art/msi-banner.jpg", "packaging/windows/art/msi-dialog.jpg",
+    "packaging/windows/art/setup-corner.png", "packaging/windows/art/setup-side.png",
+]
+
+[[launcher]]
+what = "Lists, settings and small changes to the player's own game files, by this project"
+files = ["launcher/assets/*", "launcher/release-key.pub", "launcher/LICENSE", "tools/client-fixes/*", "relay/*.json", "address.json"]
+
+[[launcher]]
+what = "Not in the program: the realm directory's own service, and a changed library whose licence is among the libraries"
+files = ["launcher/directory/*", "launcher/vendor/*"]
+
+[[server]]
+what = "Game text and data, and tables of community projects (NOTICE)"
+files = ["prototype/osfr-tools/data/*", "identity/*"]
+
+[[server]]
+what = "This project's own pages"
+files = ["prototype/osfr-tools/admin-web/*", "prototype/osfr-tools/studio/*"]
+
+[[phone]]
+what = "This project's own project files, shaders and lists"
+files = ["mobile/*", "launcher/release-key.pub"]
