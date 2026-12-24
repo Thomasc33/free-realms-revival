@@ -7,8 +7,8 @@
 
 One computer is enough, whatever it runs: `cargo check` needs no other linker, C compiler or system library.
 The native parts of `ring` and `libudev-sys` are skipped for that reason, so this finds code that does not
-compile, not a program that does not link or run. A warning in our own code counts as a fault: a function
-nobody uses on one system is often one that is missing on another. Standard library only.
+compile, not a program that does not link or run. A warning that only some systems give counts as a fault: a
+function nobody uses on one system is often one that is missing on another. Standard library only.
 """
 
 import argparse
@@ -48,22 +48,23 @@ def native_links(program):
 
 
 def check(program, target, runner):
-    """The faults of one program on one system: (level, text) pairs."""
+    """What the compiler says about one program on one system: (errors, warnings), each a set of texts."""
     # As released: some code exists only without debug assertions, and the daily tests cover the other half.
-    command = [*runner, "cargo", f"+{RUST}", "check", "--release", "--locked", "--all-targets", "--message-format=json",
-               "--target", target, "--manifest-path", str(ROOT / program / "Cargo.toml")]
+    command = [*runner, "cargo", f"+{RUST}", "check", "--release", "--locked", "--all-targets",
+               "--message-format=json", "--target", target, "--manifest-path", str(ROOT / program / "Cargo.toml")]
     for links in native_links(program):
         command += ["--config", f"target.{target}.{links}.rustc-link-search=[]"]
     done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8")
-    faults = {}
+    found = {"error": set(), "warning": set()}
     for line in done.stdout.splitlines():
         message = json.loads(line).get("message") if line.startswith("{") else None
-        # The closing "N warnings emitted" has no place in the code.
-        if isinstance(message, dict) and message["level"] in ("error", "warning") and message["spans"]:
-            faults[message["rendered"]] = message["level"]
-    if done.returncode and "error" not in faults.values():
-        faults[done.stderr[-3000:]] = "error"
-    return faults
+        # The closing "N warnings emitted" has no place in the code. Apple calls all of OpenGL deprecated.
+        if (isinstance(message, dict) and message["level"] in found and message["spans"]
+                and (message["code"] or {}).get("code") != "deprecated"):
+            found[message["level"]].add(message["rendered"])
+    if done.returncode and not found["error"]:
+        found["error"].add(done.stderr[-3000:])
+    return found["error"], found["warning"]
 
 
 def main():
@@ -85,14 +86,20 @@ def main():
 
     bad = 0
     for program in args.program or PROGRAMS:
+        warnings = {}
         for target in targets:
-            faults = check(program, target, shlex.split(args.runner))
-            levels = list(faults.values())
-            bad += bool(faults)
-            result = f"{levels.count('error')} errors, {levels.count('warning')} warnings" if faults else "compiles"
+            errors, warnings[target] = check(program, target, shlex.split(args.runner))
+            bad += bool(errors)
+            result = f"{len(errors)} errors" if errors else "compiles"
             print(f"{program:22}{SYSTEMS[target]:32}{result}", flush=True)
-            for text in faults:
+            for text in errors:
                 print(text, file=sys.stderr, flush=True)
+        everywhere = set.intersection(*warnings.values())
+        for text in sorted(set.union(*warnings.values()) - everywhere):
+            bad += 1
+            print(f"{program}: only on {', '.join(SYSTEMS[t] for t in targets if text in warnings[t])}\n{text}")
+        if everywhere:
+            print(f"{program}: {len(everywhere)} warnings are the same on all of these")
     # The code that goes into the player's 32-bit FreeRealms.exe. It includes no header, so any clang can read it.
     if clang := shutil.which(os.environ.get("CLANG", "clang")):
         source = ROOT / "tools/client-fixes/interface_scale.c"
@@ -101,7 +108,7 @@ def main():
         print(f"{'tools/client-fixes':22}{'the game program, 32-bit':32}{'compiles' if fine else 'errors'}")
     else:
         print("tools/client-fixes: not checked, there is no clang here")
-    sys.exit(f"{bad} of these do not compile without errors and warnings" if bad else 0)
+    sys.exit(f"{bad} faults" if bad else 0)
 
 
 if __name__ == "__main__":
