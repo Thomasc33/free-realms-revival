@@ -534,6 +534,16 @@ pub fn boombox_props(content_dir: &Path) -> io::Result<Vec<BoomboxProp>> {
         .collect())
 }
 
+type Grounding = (Arc<BTreeMap<u32, Vec<VisibleNpc>>>, Arc<Life>);
+/// What [`NpcVisibility::set_floor`] last grounded, on which terrain, and the result.
+static LAST_FLOOR: Mutex<Option<(Grounding, Arc<crate::terrain::Terrain>, Grounding)>> =
+    Mutex::new(None);
+
+/// Let go of the last terrain, for a program that outlives its server.
+pub fn forget_floor() {
+    *LAST_FLOOR.lock().unwrap_or_else(PoisonError::into_inner) = None;
+}
+
 impl NpcVisibility {
     pub(crate) fn merchant_visit(&mut self, id: u64) {
         self.merchant = Some(id);
@@ -1178,12 +1188,9 @@ impl NpcVisibility {
         };
         self.revision = self.revision.wrapping_add(1);
         // Every login grounds the same shared rows on the same terrain: keep the last answer.
-        type Grounding = (Arc<BTreeMap<u32, Vec<VisibleNpc>>>, Arc<Life>);
-        static LAST: Mutex<Option<(Grounding, Arc<crate::terrain::Terrain>, Grounding)>> =
-            Mutex::new(None);
         let authored = (Arc::clone(&self.by_zone), Arc::clone(&self.life));
         if let Some((rows, floor, grounded)) =
-            &*LAST.lock().unwrap_or_else(PoisonError::into_inner)
+            &*LAST_FLOOR.lock().unwrap_or_else(PoisonError::into_inner)
             && Arc::ptr_eq(&rows.0, &authored.0)
             && Arc::ptr_eq(&rows.1, &authored.1)
             && Arc::ptr_eq(floor, &terrain)
@@ -1199,7 +1206,8 @@ impl NpcVisibility {
             }
         }
         let grounded = (Arc::clone(&self.by_zone), life);
-        *LAST.lock().unwrap_or_else(PoisonError::into_inner) = Some((authored, terrain, grounded));
+        *LAST_FLOOR.lock().unwrap_or_else(PoisonError::into_inner) =
+            Some((authored, terrain, grounded));
     }
 
     /// Catalogue-only tools see all placements. A bound viewer sees the matching stage,

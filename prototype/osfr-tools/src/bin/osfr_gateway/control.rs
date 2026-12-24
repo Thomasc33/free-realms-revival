@@ -71,6 +71,14 @@ impl Control {
     }
 }
 
+/// The program goes on without this server, and may start another: a phone has no room for two
+/// terrains.
+impl Drop for Control {
+    fn drop(&mut self) {
+        osfr_tools::world::forget_floor();
+    }
+}
+
 impl Server {
     /// What `shutdown` writes, with everyone still playing. Only poses wait to be written
     /// (`POSITION_SAVE_MS`); every other change was saved when it happened.
