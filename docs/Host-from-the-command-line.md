@@ -225,6 +225,7 @@ freerealms-server restore FOLDER
 `restore` deletes nothing: the world that was here moves into `backups`, and it says where. If it is cut off, for
 example by a power cut, `run` or `setup` finishes it or puts the earlier world back. If two worlds are then in the
 folder, it changes nothing and prints the steps to keep either. `doctor` only looks: it never moves a world.
+Do not go back to an older version while a restore is unfinished: its `restore` deletes the earlier world in `state.previous`.
 
 ## Bring your launcher world along (Windows)
 

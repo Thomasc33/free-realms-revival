@@ -365,6 +365,7 @@ fn only_backup(host: &Host) -> PathBuf {
 fn a_world_with_missing_files_is_moved_to_the_backups_and_not_deleted() {
     let (host, bare) = (Host::new("lost"), Host::new("lost-new"));
     host.setup();
+    let own = ["keys/server.id", "server.conf"];
     host.ok(&["backup"]);
     let backup = only_backup(&host);
     let restore = ["restore", backup.to_str().unwrap(), "--yes"];
@@ -382,6 +383,13 @@ fn a_world_with_missing_files_is_moved_to_the_backups_and_not_deleted() {
         assert_eq!(fs::read(kept.join("state/characters/1.json")).unwrap(), b"mine");
         assert!(bare.data.join("state/identity.accounts.json").exists() && !bare.data.join("state/characters/1.json").exists());
     }
+    // With no world at all, its keys and settings are still the only ones.
+    let gone = Host::new("lost-state");
+    gone.setup();
+    let mine = own.map(|name| fs::read(gone.data.join(name)).unwrap());
+    fs::remove_dir_all(gone.data.join("state")).unwrap();
+    gone.ok(&restore);
+    assert_eq!(own.map(|name| fs::read(only_backup(&gone).join(name)).unwrap()), mine);
 }
 
 /// A folder with a cut-off transfer became a hosted server: nothing chooses a world, or makes one,
@@ -506,8 +514,16 @@ fn a_played_world_is_never_exchanged_for_an_earlier_one() {
     for command in [&["doctor"][..], &["run"], &["setup", "--yes"], &["backup"], &["invite"]] {
         let text = host.refused(command);
         assert!(text.contains("To play state (") && text.contains("To play state.previous ("), "{text}");
+        assert!(text.contains("Stop the server and the game first") && text.contains("state.new is a copy"), "{text}");
         assert!(folders() == [true; 3] && fs::read(at("state/identity.accounts.json")).unwrap() == mine);
     }
+    // A server that plays would go on in the world that the steps put in place.
+    let playing = osfr_tools::save_lease::take(&at("state/character.json"), true).unwrap();
+    for command in [&["doctor"][..], &["invite"], &["setup", "--yes"]] {
+        let text = host.refused(command);
+        assert!(text.contains("Stop the server and the game first") && !text.contains("mv "), "{text}");
+    }
+    playing.iter().for_each(|file| file.unlock().unwrap());
     fs::rename(at("state.previous"), at("earlier-world")).unwrap();
     host.ok(&["doctor"]);
 

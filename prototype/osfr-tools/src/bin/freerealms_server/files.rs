@@ -260,7 +260,9 @@ impl World {
             fs::remove_dir_all(&previous).map_err(|error| failed(&previous, error))?;
         }
         if named.is_some() {
-            if kept.exists() {
+            // Also if no world was here: there is no other copy of them.
+            if kept.exists() || KEYS.map(|name| self.key(name)).into_iter().chain([self.config()]).any(|path| path.is_file()) {
+                private_dir(&self.backups())?;
                 self.copy_settings(&kept)?;
             }
             fs::remove_file(&note).map_err(|error| failed(&note, error))?;
@@ -315,7 +317,11 @@ impl World {
     fn two_worlds(&self) -> String {
         choices(
             &self.data,
-            &format!("Two worlds are in {}, and this program does not choose one by itself.", self.data.display()),
+            &format!(
+                "Two worlds are in {}, and this program does not choose one by itself. (state.new is a copy that a restore or \
+                 import left. Leave it there until you have chosen.)",
+                self.data.display()
+            ),
             &[
                 ("state", "the world in use now", "newer-world"),
                 (&format!("state.{PREVIOUS}"), "a world that a restore or import put aside", "earlier-world"),
@@ -331,7 +337,7 @@ impl World {
         if !previous.exists() && !self.half_restored() {
             return Ok(());
         }
-        let _saves = match save_lease::hold_to_repair(&state) {
+        let saves = match save_lease::hold_to_repair(&state) {
             Ok(held) => held,
             // A server plays on the world that is here. An earlier one beside it can wait.
             Err(error) if error.kind() == io::ErrorKind::WouldBlock && state.exists() => {
@@ -346,18 +352,24 @@ impl World {
             return Ok(());
         }
         let played = holds_files(&state).map_err(failed)?;
-        if self.half_restored() || (played && !self.fresh().exists()) {
+        let half = self.half_restored();
+        if half || (played && !self.fresh().exists()) {
             let kept = self.complete().map_err(|error| {
                 format!("A restore or import into {} is unfinished: its world is there, but not all of its keys and settings. {error}. \
                          Repair that, then run this command again.", self.data.display())
             })?;
-            println!("A restore or import was cut off after its world had moved in. It is finished now.");
+            if half {
+                println!("A restore or import was cut off after its world had moved in. It is finished now.");
+            }
             if let Some(kept) = kept {
-                println!("The world that was here before it is kept in {}", kept.display());
+                let what = if half { "What was here before it".to_owned() } else { format!("The earlier world in state.{PREVIOUS}") };
+                println!("{what} is kept in {}", kept.display());
             }
             return Ok(());
         }
         if played {
+            // `choices` looks whether anybody else holds them.
+            drop(saves);
             return Err(self.two_worlds());
         }
         if state.exists() {
@@ -594,13 +606,18 @@ pub fn waiting(data: &Path) -> Option<String> {
 }
 
 /// The worlds in `data`, each with its folder, what it is and its name when put aside, and the steps to
-/// play any one of them.
+/// play any one of them. No steps while the saves are in use: a server would go on in the world that they
+/// put in place. The caller must not hold the saves.
 fn choices(data: &Path, why: &str, worlds: &[(&str, &str, &str)]) -> String {
     let there = |name: &str| data.join(name).exists();
     let mut text = format!("{why} Nothing was changed. These are there:");
     for (name, what, _) in worlds {
         text += &format!("\n  - {name}: {what}");
     }
+    if save_lease::hold_to_repair(&data.join("state")).is_err_and(|error| error.kind() == io::ErrorKind::WouldBlock) {
+        return text + "\nThe world is in use. Stop the server and the game first. Then run this command again for the steps to play either world.";
+    }
+    text += "\nStop the server and the game first.";
     let mv = |from: &str, to: &str| format!("\n  - mv \"{}\" \"{}\"", data.join(from).display(), data.join(to).display());
     for (keep, what, _) in worlds {
         text += &format!("\nTo play {keep} ({what}), type this:");
