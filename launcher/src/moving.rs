@@ -362,19 +362,20 @@ fn work(root: &Path, task: Task, stop: &AtomicBool, tell: &dyn Fn(Note)) -> Resu
     if own.version.is_none_or(|version| version < FIRST_SERVER) {
         return Err("Your game server is too old for this. Open the launcher while you are online: it updates the server by itself. Then try again.".into());
     }
-    let world = own.open().map_err(|error| error.to_string())?;
+    let world = own.open().map_err(|error| own.explain(&error))?;
     let closed_before = own.local.whitelist().is_file();
     match task {
         Task::Phone => {
             drop(turn); // until the player says yes
             serve(&own, &world, stop, tell)
         }
-        Task::Earlier => list(&world, String::new(), tell),
+        Task::Earlier => list(&own, &world, String::new(), tell),
         Task::Delete(name) => {
             let said = world.forget(&name).map_or_else(|error| error.to_string(), |()| "That world is deleted.".into());
-            list(&world, said, tell)
+            list(&own, &world, said, tell)
         }
         Task::Restore(name) => {
+            own.room_for_earlier()?;
             let said = match world.restore(&name) {
                 Ok(_) => {
                     changed(&own, &world, tell)?;
@@ -384,12 +385,16 @@ fn work(root: &Path, task: Task, stop: &AtomicBool, tell: &dyn Fn(Note)) -> Resu
                     }
                     said
                 }
+                Err(_) if own.cut_off() => UNFINISHED.into(),
                 Err(error) => error.to_string(),
             };
-            list(&world, said, tell)
+            list(&own, &world, said, tell)
         }
     }
 }
+
+/// Never "nothing was changed" then.
+const UNFINISHED: &str = "The other world is here, but the last step did not work. Nothing is lost: the next PLAY finishes it.";
 
 const NOBODY_NEW: &str = "Others play in this world too. If you host it, nobody new can join until you add their names on the Host page.";
 
@@ -437,6 +442,10 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
             Event::Received => seen.borrow_mut().received = true,
         },
         &mut |incoming| {
+            if let Err(why) = own.room_for_earlier() {
+                seen.borrow_mut().why = Some(why);
+                return false;
+            }
             let (answer, player) = mpsc::channel();
             let lines = question(incoming.device, &incoming.characters, incoming.present.as_deref(), incoming.only_history);
             let here = incoming.present.is_some();
@@ -472,6 +481,10 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
         if !closed_before && own.local.whitelist().is_file() {
             lines.push(NOBODY_NEW.into());
         }
+    } else if wanted && own.cut_off() {
+        tell(Note::Changed);
+        lines.push(UNFINISHED.into());
+        lines.extend(own.room_for_earlier().err());
     } else {
         match done {
             Ok(()) if sent => lines.push(format!("Your world is on {device}. You can close this window.")),
@@ -567,9 +580,9 @@ fn access(all: &[Access], here: bool) -> Vec<String> {
     lines
 }
 
-fn list(world: &World, said: String, tell: &dyn Fn(Note)) -> Result<(), String> {
+fn list(own: &Own, world: &World, said: String, tell: &dyn Fn(Note)) -> Result<(), String> {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
-    let kept = world.backups().map_err(|error| error.to_string())?;
+    let kept = world.backups().map_err(|error| own.explain(&error))?;
     let kept = kept.into_iter().map(|one| Kept { lines: kept_lines(world, &one, now), name: one.name }).collect();
     tell(Note::Earlier(kept, said));
     Ok(())
@@ -694,6 +707,37 @@ mod tests {
         assert!(bring(&own, &phone, || ())[0].starts_with("Your "));
         assert!(own.local.account_store().is_file());
         [here, there].into_iter().for_each(|root| std::fs::remove_dir_all(root).unwrap());
+    }
+
+    /// `state-backups` cannot be written to: found out before anything moves, and PLAY still works.
+    #[cfg(unix)]
+    #[test]
+    fn a_world_that_could_not_be_kept_is_not_replaced() {
+        use own_world::tests::played;
+        use std::{fs, os::unix::fs::PermissionsExt};
+        let ((here, own), (there, phone)) = (played("full", "Kim"), played("full-phone", "Ari"));
+        let kept = here.join("server/state-backups");
+        fs::create_dir_all(&kept).unwrap();
+        let writable = |yes| fs::set_permissions(&kept, fs::Permissions::from_mode(if yes { 0o755 } else { 0o555 })).unwrap();
+        let has = |name: &str| fs::read_to_string(own.local.account_store()).unwrap().contains(name);
+
+        writable(false);
+        let said = bring(&own, &phone, || panic!("asked"));
+        assert!(said[0].contains("state-backups") && said[1].starts_with("Nothing was changed"), "{said:?}");
+        assert!(has("Kim") && !own.cut_off());
+        own.prepare().unwrap();
+
+        // It fails later all the same: the old world is still on its way out.
+        let said = {
+            writable(true);
+            bring(&own, &phone, || writable(false))
+        };
+        assert!(has("Ari") && own.cut_off() && said[0] == UNFINISHED, "{said:?}");
+        assert!(own.prepare().unwrap_err().contains("state-backups"));
+        writable(true);
+        own.prepare().unwrap();
+        assert!(has("Ari") && !own.cut_off() && fs::read_dir(&kept).unwrap().count() == 1);
+        [here, there].into_iter().for_each(|root| fs::remove_dir_all(root).unwrap());
     }
 
     /// The window is closed, or the launcher ends, while the phone waits for an answer.

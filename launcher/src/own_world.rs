@@ -87,6 +87,28 @@ impl Own {
         Ok(world)
     }
 
+    /// `savesync` puts the new world in first and the present one away last, so that must be possible.
+    pub fn room_for_earlier(&self) -> Result<(), String> {
+        let folder = self.server.join("state-backups");
+        let probe = folder.join(".try");
+        let _ = fs::remove_dir(&probe);
+        let done = fs::create_dir_all(&probe).and_then(|()| fs::remove_dir(&probe));
+        done.map_err(|error| {
+            format!("Earlier worlds are kept in this folder, but the launcher cannot write there: {} ({error}). Allow it, then try again.", folder.display())
+        })
+    }
+
+    /// A move stopped after its first step: the next start has something to finish.
+    pub fn cut_off(&self) -> bool {
+        ["state.ready", "state.replaced"].iter().any(|name| self.server.join(name).exists())
+    }
+
+    /// In the player's words, also when a cut-off move cannot be finished.
+    pub fn explain(&self, error: &Error) -> String {
+        let folder = matches!(error, Error::Io(_)) && self.cut_off();
+        folder.then(|| self.room_for_earlier().err()).flatten().unwrap_or_else(|| error.to_string())
+    }
+
     /// Note whose account is in the world. Without this the next start enrolls the player again, which
     /// `osfr-account` refuses. `replaced`: another world has just come in, with its own roles.
     pub fn mark(&self, world: &World, replaced: bool) -> savesync::Result<()> {
@@ -114,7 +136,7 @@ impl Own {
             // No world is ever moved into a hosted server.
             Ok(_) | Err(Error::HostedServer) => self.enroll(),
             Err(Error::Running) => Err(local::PLAYED_ELSEWHERE.into()),
-            Err(error) => Err(error.to_string()),
+            Err(error) => Err(self.explain(&error)),
         }
     }
 
