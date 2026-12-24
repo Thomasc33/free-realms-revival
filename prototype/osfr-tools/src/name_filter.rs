@@ -94,10 +94,7 @@ impl Letters {
         for word in parts.iter().flat_map(|part| part.split([' ', '-', '\'', '.', '_'])) {
             edges.push(letters.len());
             for letter in word.chars().flat_map(char::to_lowercase) {
-                match letter {
-                    '1' | '!' | '|' => letters.push(one),
-                    _ => letters.extend(plain(letter).chars()),
-                }
+                push_plain(letter, one, &mut letters);
             }
         }
         edges.push(letters.len());
@@ -123,10 +120,11 @@ impl Letters {
     }
 }
 
-/// The plain letters of one lowercase character: without its accent, or what a digit is used for.
-/// Covers the letters a name may have (`account::new_name_part`) that look like a plain one.
-fn plain(letter: char) -> &'static str {
-    const LOOKS: [(&str, &str); 28] = [
+/// Adds the plain letters of one lowercase character: without its accent, or what a digit is used for
+/// (`one` for a 1). Covers the letters a name may have (`account::new_name_part`) that look like a
+/// plain one. Any other letter stays itself: a host's word loses no letter that is not known here.
+fn push_plain(letter: char, one: char, letters: &mut Vec<char>) {
+    const LOOKS: [(&str, &str); 29] = [
         ("a", "a4@àáâãäåāăąǎǟǡǻȁȃȧ"),
         ("b", "b8ƀƃɓ"),
         ("c", "cçćĉċčƈȼ"),
@@ -135,7 +133,7 @@ fn plain(letter: char) -> &'static str {
         ("f", "fƒ"),
         ("g", "g9ĝğġģǥǧǵ"),
         ("h", "hĥħȟ"),
-        ("i", "iìíîïĩīĭįıǐȉȋ\u{0307}"),
+        ("i", "iìíîïĩīĭįıǐȉȋ"),
         ("j", "jĵǰɉ"),
         ("k", "kķĸƙǩ"),
         ("l", "lĺļľŀłƚȴ"),
@@ -154,13 +152,20 @@ fn plain(letter: char) -> &'static str {
         ("y", "yýÿŷƴȳɏ"),
         ("z", "zźżžƶȥɀ"),
         ("ae", "æǣǽ"),
+        ("oe", "œ"),
         ("ss", "ß"),
     ];
-    // "İ" becomes an i and a dot of its own, which is no second i.
-    if letter == '\u{0307}' {
-        return "";
+    match letter {
+        'a'..='z' => letters.push(letter),
+        '1' | '!' | '|' => letters.push(one),
+        // "İ" becomes an i and a dot of its own, which is no second i.
+        '\u{0307}' => {}
+        _ => match LOOKS.iter().find(|(_, all)| all.contains(letter)) {
+            Some((plain, _)) => letters.extend(plain.chars()),
+            None if letter.is_alphabetic() => letters.push(letter),
+            None => {}
+        },
     }
-    LOOKS.iter().find(|(_, all)| all.contains(letter)).map_or("", |(plain, _)| plain)
 }
 
 #[cfg(test)]
@@ -173,9 +178,13 @@ mod tests {
         let shipped = include_str!("../data/name_filter.txt").lines();
         let words: Vec<&str> = shipped.filter(|l| !l.is_empty() && !l.starts_with(['#', '!'])).collect();
         assert!(words.len() > 150);
+        let mut ordinary = 0;
         for line in words {
             let word = line.trim_start_matches('*');
-            let doubled: String = word.chars().flat_map(|c| [c, c]).collect();
+            // Unless a doubled letter makes an ordinary word of it, which the list then allows.
+            let twice: String = word.chars().flat_map(|c| [c, c]).collect();
+            let doubled = if SHIPPED.refuses(&twice, "") { twice } else { word.to_owned() };
+            ordinary += usize::from(doubled == word);
             let spaced: String = word.chars().flat_map(|c| [c, '-']).collect();
             let digit = |c| ["a4", "b8", "e3", "i1", "l1", "o0", "s5", "t7"].iter().find(|pair| pair.starts_with(c)).map_or(c, |pair| char::from(pair.as_bytes()[1]));
             let digits: String = word.chars().map(digit).collect();
@@ -198,6 +207,7 @@ mod tests {
                 assert!(SHIPPED.refuses(&format!("Xy{word}xy"), "Tester"), "line {line} inside a word");
             }
         }
+        assert!(ordinary <= 4, "{ordinary}");
     }
 
     #[test]
@@ -209,7 +219,7 @@ mod tests {
             ("Hoshi", "Tanaka"), ("Kenji", "Fukuda"), ("Dominique", "Putnam"), ("Grape", "Drapes"),
             ("Heroine", "Thorny"), ("Ann", "Slutsky"), ("Ben", "Atwater"), ("Sage", "Lake"),
             ("As", "Is"), ("Arsenio", "Cumming"), ("Rosé", "Müller"), ("Nigel", "Niger"), ("Jo", "O'Shea"),
-            ("Bunny", "Rabbitcharm"),
+            ("Bunny", "Rabbitcharm"), ("Rapper", "Whittler"),
         ] {
             assert!(!SHIPPED.refuses(first, last), "{first} {last}");
         }
@@ -222,8 +232,9 @@ mod tests {
         let store = folder.join("accounts.json");
         let refuses = |first| NameFilter::of_realm(&store).refuses(first, "Tester");
         assert!(!refuses("Turnip") && refuses("Damn"));
-        fs::write(folder.join(HOST_FILE), "\u{feff}# ours\r\n*turnip\r\n!damn\r\n!turnipseed\r\n*\r\n").unwrap();
+        fs::write(folder.join(HOST_FILE), "\u{feff}# ours\r\n*turnip\r\n!damn\r\n!turnipseed\r\n*\r\n*þorn\r\n").unwrap();
         assert!(refuses("Bigtúrn1p") && !refuses("Damn") && !refuses("Turnipseed"));
+        assert!(refuses("Þorny") && !refuses("Acorn"), "a letter that is not known here still counts");
         fs::remove_dir_all(folder).unwrap();
     }
 }

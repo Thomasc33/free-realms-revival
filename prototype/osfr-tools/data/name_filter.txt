@@ -40,6 +40,7 @@ btch
 *fatass
 ass
 asses
+!assess
 arse
 azz
 *bastard
@@ -134,6 +135,9 @@ damn
 *goddamn
 rape
 raped
+!rapper
+!rapped
+!rapping
 raper
 raping
 rapist
@@ -145,6 +149,7 @@ paedo
 *pedophil
 *paedophil
 *nigger
+!snigger
 *nigga
 *niqqa
 nig
@@ -156,6 +161,7 @@ homo
 tranny
 trannies
 *retard
+!retardant
 kike
 kikes
 spic
@@ -173,6 +179,7 @@ pakis
 nazi
 nazis
 *hitler
+!whittler
 *swastika
 kkk
 kys
