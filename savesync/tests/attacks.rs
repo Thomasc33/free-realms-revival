@@ -9,7 +9,7 @@ use osfr_tools::{
     login_auth::login_handle_hash,
 };
 use savesync::{
-    Error, Replace, Snapshot, Transport, World,
+    Change, Error, Replace, Snapshot, Transport, World,
     nearby::{Event, Offer, join},
 };
 use std::{
@@ -94,24 +94,36 @@ fn the_pc_takes_one_world_and_only_after_its_player_saw_who_comes_with_it() {
         });
         assert_eq!(matches!(done, Err(Error::Declined)), !says);
         assert_eq!(events.iter().filter(|event| **event == Event::Received).count(), taken);
-        assert_eq!((asked.len(), asked[0].role.as_str(), asked[0].new), (1, "admin", true));
+        assert_eq!((asked.len(), asked[0].role.as_str(), asked[0].what), (1, "admin", Change::New));
         assert_eq!(coins(&scratch.join("pc")) > before, says);
         assert_eq!(pc.backups().unwrap().len(), taken);
     }
-    // A changed key of someone the PC knows is shown too.
+    // So are a changed key of someone the PC knows, and an account that is gone, as a ban on it is.
+    let path = root.join("state/identity.accounts.json");
     let mut store = accounts(&root);
     store.add_public_key(2, &key(98)).unwrap();
-    store.save(&root.join("state/identity.accounts.json")).unwrap();
-    let offer = offer();
-    let code = offer.code().to_owned();
-    thread::scope(|threads| {
-        threads.spawn(|| join(&code, "Phone").unwrap().store(&snapshot(&phone)).unwrap_err());
-        let accept = &mut |incoming: &savesync::nearby::Incoming| {
-            assert!(incoming.access.len() == 1 && !incoming.access[0].new);
-            false
-        };
-        assert!(matches!(offer.serve(&pc, &AtomicBool::new(false), &mut |_| (), accept), Err(Error::Declined)));
-    });
+    store.save(&path).unwrap();
+    let mut without: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    for part in ["accounts", "roles", "public_keys"] {
+        without["store"][part].as_object_mut().unwrap().remove("2");
+    }
+    for (change, document) in [(Change::Changed, None), (Change::Gone, Some(without))] {
+        if let Some(document) = document {
+            fs::write(&path, document.to_string()).unwrap();
+        }
+        let offer = offer();
+        let code = offer.code().to_owned();
+        let mut asked = Vec::new();
+        thread::scope(|threads| {
+            threads.spawn(|| join(&code, "Phone").unwrap().store(&snapshot(&phone)).unwrap_err());
+            let accept = &mut |incoming: &savesync::nearby::Incoming| {
+                asked.extend(incoming.access.iter().map(|access| access.what));
+                false
+            };
+            assert!(matches!(offer.serve(&pc, &AtomicBool::new(false), &mut |_| (), accept), Err(Error::Declined)));
+        });
+        assert_eq!(asked, [change]);
+    }
 }
 
 #[test]
@@ -273,6 +285,8 @@ fn an_import_the_power_cut_damaged_gives_way_to_the_old_world() {
 fn a_hosted_world_lets_nobody_new_in_on_the_next_device() {
     let scratch = Scratch::new();
     let (pc, phone) = pc_and_phone(&scratch);
+    // The PC began to host after the phone had the world.
+    assert!(!phone.import(&snapshot(&pc), Replace::IfNewer).unwrap().closed);
     plant(&scratch.join("pc"), AccountRole::Player);
     let list = scratch.join("phone/state/whitelist.txt");
     assert!(phone.import(&snapshot(&pc), Replace::IfNewer).unwrap().closed);
@@ -281,6 +295,13 @@ fn a_hosted_world_lets_nobody_new_in_on_the_next_device() {
     fs::remove_file(&list).unwrap();
     play(&scratch.join("pc"), 1);
     assert!(!phone.import(&snapshot(&pc), Replace::IfNewer).unwrap().closed && !list.exists());
+    // Going back to it from a world of one's own closes it again.
+    let own = scratch.join("own");
+    new_world(&own, key(2));
+    fs::remove_file(own.join("state/whitelist.txt")).unwrap();
+    let hosted = phone.import(&snapshot(&open(&own, "Phone", 2)), Replace::Chosen).unwrap().backup.unwrap();
+    assert!(!list.exists());
+    assert!(phone.restore(hosted.file_name().unwrap().to_str().unwrap()).unwrap().closed && list.exists());
 }
 
 #[test]

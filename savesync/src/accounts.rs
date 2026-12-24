@@ -12,7 +12,7 @@ const LOCAL_HANDLE: &str = "local";
 /// `osfr_tools::account_store::MAX_PUBLIC_KEYS`.
 const MAX_KEYS: usize = 4;
 
-/// Someone besides the player whom a world from elsewhere lets in, or lets do more, than the
+/// Someone besides the player who may do more, or less, in a world from elsewhere than in the
 /// world that is here.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Access {
@@ -20,8 +20,17 @@ pub struct Access {
     pub characters: Vec<String>,
     /// `player`, `builder`, `moderator`, `tester` or `admin`.
     pub role: String,
-    /// They have no account here yet. Otherwise their login keys, role or ban differ.
-    pub new: bool,
+    pub what: Change,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Change {
+    /// They have no account here yet.
+    New,
+    /// Their login keys, their role, or a mute or ban.
+    Changed,
+    /// Their account here is not in that world, and a ban on it neither.
+    Gone,
 }
 
 pub struct Accounts {
@@ -80,18 +89,26 @@ impl Accounts {
     }
 
     pub fn access_since(&self, before: Option<&Self>) -> Vec<Access> {
+        let change = |accounts: &Self, id: &str, what| Access {
+            characters: accounts.characters_of(id).into_iter().map(|(_, name)| shown(&name, 80)).collect(),
+            role: shown(accounts.document["store"]["roles"][id].as_str().unwrap_or("player"), 20),
+            what,
+        };
+        let same = |other: &Self, id: &str, account: &Value| {
+            other.document["store"]["accounts"][id]["login_name_hash"] == account["login_name_hash"]
+        };
         let mut changes = Vec::new();
         for (id, account) in self.others() {
             let of = |accounts: &Self, what: &str| accounts.document["store"][what][id].clone();
-            let known = before.filter(|before| of(before, "accounts")["login_name_hash"] == account["login_name_hash"]);
+            let known = before.filter(|before| same(before, id, account));
             if known.is_some_and(|known| ["public_keys", "roles", "sanctions"].iter().all(|what| of(known, what) == of(self, what))) {
                 continue;
             }
-            changes.push(Access {
-                characters: self.characters_of(id).into_iter().map(|(_, name)| shown(&name, 80)).collect(),
-                role: shown(of(self, "roles").as_str().unwrap_or("player"), 20),
-                new: known.is_none(),
-            });
+            changes.push(change(self, id, if known.is_some() { Change::Changed } else { Change::New }));
+        }
+        for before in before {
+            let gone = before.others().filter(|(id, account)| !same(self, id, account));
+            changes.extend(gone.map(|(id, _)| change(before, id, Change::Gone)));
         }
         changes
     }

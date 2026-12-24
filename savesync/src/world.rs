@@ -424,7 +424,8 @@ impl World {
         let mine = self.current(&stopped).ok().flatten();
         let others: Vec<&Header> = mine.iter().map(|mine| &mine.header).collect();
         let tip = settle(&kept.header, &others)?;
-        self.install(&kept, tip, false, stopped)
+        let first = mine.as_ref().is_none_or(|mine| mine.header.world != kept.header.world);
+        self.install(&kept, tip, first, stopped)
     }
 
     /// A world whose last game was cut off while saving goes back file by file, since only the
@@ -434,7 +435,7 @@ impl World {
         if let Some(known) = &known {
             self.accepts(&known.tip)?;
         }
-        let account = Accounts::read(&fs::read(from.join(accounts::FILE))?)?.owner;
+        let accounts = Accounts::read(&fs::read(from.join(accounts::FILE))?)?;
         let staging = self.root.join("state.incoming");
         for (path, what) in walk(from)? {
             match what {
@@ -443,56 +444,60 @@ impl World {
                 Kind::Unknown => return Err(Error::UnknownFile(shown(&path, 80))),
             }
         }
-        self.keep_local_files(&staging)?;
+        let closed = self.keep_local_files(&staging, &accounts, true)?;
         if let Some(known) = known {
             write_lineage(&staging, &known)?;
         }
-        Ok(Imported { account, backup: self.swap(stopped)?, closed: false })
+        Ok(Imported { account: accounts.owner, backup: self.swap(stopped)?, closed })
     }
 
     /// Whitelist, staff logs and the like stay with the device, whichever world is on it.
-    fn keep_local_files(&self, staging: &Path) -> Result<()> {
+    ///
+    /// The other device's list of who may join stayed there, and hosting without one lets anyone
+    /// in. So where others play in a world for the first time on this device, and it has no list,
+    /// it gets an empty one: nobody new. True if so. `first`: the world here was another, or none.
+    fn keep_local_files(&self, staging: &Path, accounts: &Accounts, first: bool) -> Result<bool> {
         let state = self.state();
         for (path, what) in walk(&state)? {
             if what == Kind::Local {
                 write_new(&staging.join(&path), &fs::read(state.join(&path))?)?;
             }
         }
-        Ok(())
+        let listed = LISTS.iter().any(|name| state.join(name).exists());
+        let closed = !listed && accounts.has_others() && (first || !self.accounts_here().is_some_and(|here| here.has_others()));
+        if closed {
+            write_new(&staging.join(LISTS[0]), b"# Names that may make an account here, one on each line.\n")?;
+        }
+        Ok(closed)
+    }
+
+    fn accounts_here(&self) -> Option<Accounts> {
+        Accounts::read(&fs::read(self.state().join(accounts::FILE)).ok()?).ok()
     }
 
     /// `first`: this device had no world, or an unrelated one.
     fn install(&self, world: &Snapshot, tip: Header, first: bool, stopped: Stopped) -> Result<Imported> {
-        let state = self.state();
         let staging = self.root.join("state.incoming");
         let mut files: Files = tip.files.iter().map(|file| file.path.clone()).zip(world.files.iter().cloned()).collect();
         let accounts = Accounts::read(files.get(accounts::FILE).ok_or(Error::Damaged("it has no accounts"))?)?;
         let account = accounts.owner;
-        // The list of who may join stayed on the other device, and hosting without one lets
-        // anyone in. A world that others play in starts with an empty list here: nobody new.
-        let listed = LISTS.iter().any(|name| state.join(name).exists());
-        let closed = first && !listed && accounts.has_others();
         // Who may log in belongs to the device: keep the keys the player had here.
-        let before = fs::read(state.join(accounts::FILE)).ok().and_then(|bytes| Accounts::read(&bytes).ok());
-        let keys = device_keys(before.map(|known| known.owner_keys()).unwrap_or_default(), &self.device.login_key);
-        files.insert(accounts::FILE.into(), accounts.with_owner_keys(keys)?);
+        let keys = self.accounts_here().map(|here| here.owner_keys()).unwrap_or_default();
+        let ours = accounts.with_owner_keys(device_keys(keys, &self.device.login_key))?;
+        let accounts = Accounts::read(&ours)?;
+        files.insert(accounts::FILE.into(), ours);
 
         let staged = (|| {
             write_world(&staging, files.iter())?;
-            self.keep_local_files(&staging)?;
-            if closed {
-                write_new(&staging.join(LISTS[0]), b"# Names that may make an account here, one on each line.\n")?;
-            }
+            let closed = self.keep_local_files(&staging, &accounts, first)?;
             write_lineage(&staging, &Lineage { format: FORMAT, tip, since: 0 })?;
             match &self.check {
-                Some(check) => check(&staging).map_err(|why| Error::Refused(shown(&why, 200))),
-                None => Ok(()),
+                Some(check) => check(&staging).map_err(|why| Error::Refused(shown(&why, 200)))?,
+                None => {}
             }
+            Ok(closed)
         })();
-        if let Err(error) = staged {
-            let _ = remove(&staging);
-            return Err(error);
-        }
+        let closed = staged.inspect_err(|_: &Error| drop(remove(&staging)))?;
         Ok(Imported { account, backup: self.swap(stopped)?, closed })
     }
 
