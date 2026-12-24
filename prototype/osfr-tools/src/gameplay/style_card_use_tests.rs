@@ -391,10 +391,14 @@ fn look_survives_job_switch_and_relog() {
         "the saved look needs no identity"
     );
     relogged.set_style_tables(Some(fixture::tables()));
+    // The Miner was chosen without its outfit, so this login dresses it: once, not at each login.
+    relogged.apply_identity(&identity).unwrap();
+    let dressed = relogged.inventory.state().clone();
     assert!(
         !relogged.apply_identity(&identity).unwrap(),
         "the identity still matches its fingerprint"
     );
+    assert_eq!(relogged.inventory.state(), &dressed);
     assert_eq!(relogged.look().unwrap(), look);
     assert_eq!(relogged.identity_fingerprint, fingerprint);
     assert_eq!(relogged.look().unwrap().model_customization, "");
