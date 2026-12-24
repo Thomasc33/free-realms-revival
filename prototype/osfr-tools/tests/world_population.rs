@@ -582,6 +582,10 @@ fn t550_rows_do_not_duplicate_a_drawn_actor_within_one_metre() {
 /// position, with the content model, name and transform.
 fn assert_rows_are_drawn_from_their_own_position(imported: &[&Value]) {
     let visibility = NpcVisibility::load(&content_dir()).unwrap();
+    let lines = json::read(&content_dir().join("townsfolk_lines.json"));
+    let talkers: HashSet<u64> = (lines["people"].as_array().unwrap().iter())
+        .filter_map(|person| person["spawn_guid"].as_u64())
+        .collect();
     assert!(!imported.is_empty());
     for row in imported {
         let guid = row["spawn_guid"].as_u64().unwrap();
@@ -608,7 +612,9 @@ fn assert_rows_are_drawn_from_their_own_position(imported: &[&Value]) {
         );
         let scale = row["scale"].as_f64().unwrap_or(1.0) as f32;
         assert!((npc.scale - scale).abs() <= f32::EPSILON, "{guid}: scale");
-        assert_eq!(visibility.content_key(guid), row["content_key"].as_u64(), "{guid}: content key");
+        // A bystander with idle lines answers under its own guid.
+        let key = row["content_key"].as_u64().or_else(|| talkers.contains(&guid).then_some(guid));
+        assert_eq!(visibility.content_key(guid), key, "{guid}: content key");
     }
 }
 
