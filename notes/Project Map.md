@@ -1,6 +1,6 @@
 # Project Map
 
-Generated from the code at `6c4386c5` by `scripts/project_map.py`; rerun it after a merge instead of editing by hand.
+Generated from the code at `d2815232` by `scripts/project_map.py`; rerun it after a merge instead of editing by hand.
 System status (what works in the client) is not here: it lives in the per-game checklist sheets and native runs.
 
 Columns: module, lines, used by the gateway/gameplay hub/a binary, test files naming it, purpose (its first doc line).
@@ -47,7 +47,7 @@ Columns: module, lines, used by the gateway/gameplay hub/a binary, test files na
 | `enemies.rs` | 854 |  | 109 | Instance-scoped enemies. |
 | `event_calendar.rs` | 791 |  | 15 | The event calendar: which events exist, what each brings, and when each runs. |
 | `fishing.rs` | 920 |  | 23 | Free Realms fishing (`BaseFishingPacket`, opcode 138): wire codec and session tracker. |
-| `fishing_service.rs` | 2174 | yes | 8 | Server-authoritative fishing service for native minigame type 21. |
+| `fishing_service.rs` | 2180 | yes | 8 | Server-authoritative fishing service for native minigame type 21. |
 | `forging.rs` | 1780 | yes | 27 | Forging139 drives the original match-three movie with a server-owned board. |
 | `fotomat.rs` | 247 | yes | 2 | Fotomat portraits: the client's 156/2 `PacketPortraitDataRequest` and the 156/3 `PacketPlayerImageData` reply, plus the quiet 115 portrait CRC. |
 | `game_clock.rs` | 209 | yes | 2 | T469: the game clock in the opcode 52 time-sync reply, so the client's sky runs. |
@@ -167,7 +167,7 @@ Columns: module, lines, used by the gateway/gameplay hub/a binary, test files na
 | `soccer_pickups.rs` | 189 |  | 1 | L942: soccer power-ups as the live server ran them (capture `packets_soccer_minigame.pcapng`; client HUD switch at 0xb81414 and `Resources/CodeStringMappings.tx |
 | `soccer_service.rs` | 2284 |  | 3 | Bounded native soccer lifecycle/wire service for the MMO005 restoration. |
 | `social_chat.rs` | 1359 | yes | 11 | Chat packet handling and server-side chat policy. |
-| `social_lists.rs` | 1877 | yes | 16 | Per-character friends and ignore lists, presence fanout, and volatile groups. |
+| `social_lists.rs` | 1875 | yes | 16 | Per-character friends and ignore lists, presence fanout, and volatile groups. |
 | `soe.rs` | 591 | yes | 15 | Bounded legacy SOE framing and ordered receive state for reliable channel 0. |
 | `soe_send.rs` | 359 | yes | 7 | Bounded channel-zero SOE reliable sending, without sockets or clock access. |
 | `splash_screens.rs` | 193 | yes | 1 | Loading (splash) screens: which screens exist, which each destination shows, and the two ways the 2014 client takes them (P-games-window). |
@@ -404,7 +404,7 @@ Columns: module, lines, used by the gateway/gameplay hub/a binary, test files na
 | `encounter/pickups.rs` | 580 |  | 33 | Personal ground pickups. |
 | `encounter/power_up_use.rs` | 153 |  | 0 | T222: the held combat power-up on its own action-bar key. |
 | `encounter/restore.rs` | 278 |  | 42 | L085 (Sanctuary port P4a): a potion's heal over time. |
-| `encounter/revive.rs` | 178 |  | 13 | Knockout and revive: the respawn window, the client's resume request and the reconstructed revive rules (moved out of `encounter.rs` by T402). |
+| `encounter/revive.rs` | 180 |  | 13 | Knockout and revive: the respawn window, the client's resume request and the reconstructed revive rules (moved out of `encounter.rs` by T402). |
 | `encounter/scale/catalogue.rs` | 166 |  | 198 | The enemy catalogue: the kinds of `enemies.json` as the live engine reads them (combat design section 7). |
 | `encounter/scale.rs` | 197 |  | 72 | Combat numbers by rank and tier: the one place kits, the brain and the director ask for health and damage (combat design section 5), and the enemy catalogue (se |
 | `encounter/shared.rs` | 842 |  | 252 | Shared field state: one overworld enemy simulation per instance, shared by every participant, and its engine entry points. |
