@@ -113,13 +113,19 @@ fn clean(text: &str) -> String {
     text.replace(char::is_control, " ").trim().to_owned()
 }
 
-/// A changed client could fill the file with a few long lines.
+/// A changed client could fill the file with a few long lines. The player was sent the whole line, so padding must
+/// not hide the rest of it from the host: spaces and invisible characters shrink first, and both ends are kept.
 fn short(text: &str) -> String {
-    let text = clean(text);
-    match text.char_indices().nth(MAX_LINE) {
-        Some((at, _)) => text[..at].to_owned() + CUT,
-        None => text,
+    let whole = clean(text);
+    if whole.chars().count() <= MAX_LINE {
+        return whole;
     }
+    let shrunk: Vec<char> = plain(&whole).chars().collect();
+    if shrunk.len() <= MAX_LINE {
+        return shrunk.into_iter().collect();
+    }
+    let half = MAX_LINE / 2;
+    shrunk[..half].iter().copied().chain(CUT.chars()).chain(shrunk[shrunk.len() - half..].iter().copied()).collect()
 }
 
 pub fn yes() -> Vec<u8> {
@@ -501,14 +507,17 @@ mod tests {
         assert_eq!(send(&mut book, 1, "the only one", START), Outcome::Taken);
         // Four bytes for each character is the longest that a line can get.
         for line in 0..2 * LIMITS.lines as u64 {
-            book.heard(100..150, &someone(2), line % 2 == 0, "tell", &"\u{1F600}".repeat(MAX_LINE + 1), START);
+            book.heard(100..150, &someone(2), line % 2 == 0, "tell", &format!("{}the end", "\u{1F600}".repeat(MAX_LINE)), START);
         }
         for account in 100..150 {
             assert_eq!(send(&mut book, account, "x", START), Outcome::Taken);
         }
         let found = read(&file).unwrap();
         assert_eq!(found.reports.len(), 51);
-        assert_eq!(found.reports[0].lines[0].text, "\u{1F600}".repeat(MAX_LINE) + CUT);
+        let (first, last) = found.reports[0].lines[0].text.split_once(CUT).unwrap();
+        assert_eq!([first, last].map(|half| half.chars().count()), [MAX_LINE / 2; 2]);
+        assert!(last.ends_with("the end"));
+        assert_eq!(short(&format!("hi{}\u{200B}I know where you live", " ".repeat(MAX_LINE))), "hi I know where you live");
         let longest = fs::read(&file).unwrap().split(|byte| *byte == b'\n').map(<[u8]>::len).max().unwrap();
         assert!(longest <= LIMITS.longest(), "{longest}");
         fs::remove_dir_all(&dir).unwrap();

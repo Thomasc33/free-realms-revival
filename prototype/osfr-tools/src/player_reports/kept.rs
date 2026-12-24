@@ -90,9 +90,9 @@ pub struct Report {
     pub lines: Vec<Line>,
 }
 
-/// (R) The longest line that is remembered, in characters, and what stands behind one that was cut.
+/// (R) The longest line that is remembered, in characters, and what stands for the middle of a longer one.
 pub const MAX_LINE: usize = 500;
-pub const CUT: &str = " [...]";
+pub const CUT: &str = " [...] ";
 
 impl Limits {
     /// The bytes of the longest report, nearly: four for each character, and what is around a line.

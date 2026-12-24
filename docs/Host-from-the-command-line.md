@@ -227,9 +227,9 @@ freerealms-server reports --all
 
 It shows who reported whom, when and why, and the last lines that person wrote to the reporter lately: up to 30 private
 ones and 30 others, as they were written, without stars. The lines come from the server, not from the reporter, so
-nobody can make them up. What a player wrote always stands behind a `>`, and a line of more than 500 characters ends in
-`[...]`. "The server remembers no lines" does not mean that nothing was written: it forgets them an hour after the last
-one, and when it restarts.
+nobody can make them up. What a player wrote always stands behind a `>`, and `[...]` in it means that the middle of a
+line of more than 500 characters is left out. "The server remembers no lines" does not mean that nothing was written: it
+forgets them an hour after the last one, and when it restarts.
 
 To keep somebody out, use the account number from the report. It stays right when the character was deleted or renamed; a
 name may belong to somebody else by now.
