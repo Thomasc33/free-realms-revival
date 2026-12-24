@@ -594,8 +594,13 @@ fn migrate_legacy_account_store(
         .get("schema_version")
         .and_then(serde_json::Value::as_u64)
         .or_else(|| document.get("version").and_then(serde_json::Value::as_u64));
-    if !matches!(version, Some(1 | 2 | 5 | 6)) {
-        return Err(invalid("unsupported legacy character save version"));
+    // `game_store` reads 3 and 4 as well, but no such save, and no program that wrote one, is left to
+    // prove that the player keeps everything.
+    if !matches!(version, Some(1 | 2 | 5..=7)) {
+        let version = version.map_or("unknown".into(), |version| version.to_string());
+        return Err(invalid(format!(
+            "a save of version {version} from before the accounts cannot be taken over; nothing in it was changed"
+        )));
     }
     let state: CharacterState = serde_json::from_value(
         document
