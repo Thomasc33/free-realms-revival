@@ -363,6 +363,10 @@ fn import(world: &World, source: &str) -> Result<(), String> {
     let fresh = world.data.join("state.new");
     let _ = fs::remove_dir_all(&fresh);
     copy_tree(&from.join("state"), &fresh)?;
+    // As in `restore`: this world's own mark stays, though it has no accounts yet.
+    if server_rules::cheats_used(&world.state()) {
+        server_rules::remember_cheats(&fresh).map_err(|error| format!("Cannot keep the cheats mark: {error}"))?;
+    }
     let _ = fs::remove_file(fresh.join("identity.accounts.json.lock"));
     swap_in(&fresh, &world.state(), false)?;
     super::system::private_dir(&world.state())?;
@@ -449,6 +453,19 @@ mod tests {
         for bad in [["--cheats", "yes"], ["--starting-coins", "-5"], ["--starting-station-cash", "1000001"], ["--coin-rate", "50"]] {
             assert!(answers("\n\n\n", &bad).is_err(), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn an_import_keeps_this_worlds_cheats_mark() {
+        let dir = std::env::temp_dir().join(format!("freerealms-import-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let (world, from) = (World { data: dir.join("new") }, dir.join("old"));
+        fs::create_dir_all(from.join("state")).unwrap();
+        fs::write(from.join("state/identity.accounts.json"), "{}").unwrap();
+        server_rules::remember_cheats(&world.state()).unwrap();
+        import(&world, from.to_str().unwrap()).unwrap();
+        assert!(world.accounts().exists() && server_rules::cheats_used(&world.state()));
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
