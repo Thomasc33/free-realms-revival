@@ -42,6 +42,7 @@ SERVER_ZIP = "free-realms-server-windows-x86_64.zip"
 # The same server for other computers: {zip: ending of its program names}. No launcher installs these, so no
 # manifest names their programs. The build attestation and SHA256SUMS.txt cover them.
 OTHER_SERVER_ZIPS = {"free-realms-server-windows-arm64.zip": ".exe", "free-realms-server-macos-universal.zip": ""}
+OTHER_KINDS = {"free-realms-server-windows-arm64.zip": {"arm64"}, "free-realms-server-macos-universal.zip": {"arm64", "x86_64"}}
 MAC_GUIDE = "READ-ME-FIRST.txt"
 PACKAGES = tuple(name for name in REQUIRED if name not in (LAUNCHER, *PROGRAMS, SERVER_ZIP))
 BUILT = (*REQUIRED, *OPTIONAL)
@@ -190,6 +191,29 @@ def program(path):
     return data
 
 
+def kinds(data):
+    """For which processors a Windows or a universal Mac program is, from its own headers."""
+    names = {0x8664: "x86_64", 0xAA64: "arm64", 0x01000007: "x86_64", 0x0100000C: "arm64"}
+    if data[:2] == b"MZ":
+        at = int.from_bytes(data[60:64], "little")
+        return {names.get(int.from_bytes(data[at + 4:at + 6], "little"))} if data[at:at + 4] == b"PE\0\0" else set()
+    if data[:4] != bytes.fromhex("cafebabe"):
+        return set()
+    found = set()
+    for at in range(8, 8 + 20 * min(int.from_bytes(data[4:8], "big"), 8), 20):
+        kind, start = (int.from_bytes(data[i:i + 4], "big") for i in (at, at + 8))
+        right = data[start:start + 8] == bytes.fromhex("cffaedfe") + kind.to_bytes(4, "little")
+        found.add(names.get(kind) if right else None)
+    return found
+
+
+def check_kind(data, zip_name, program_name):
+    """A program in the zip for another computer must be one for that computer."""
+    if kinds(data) != OTHER_KINDS[zip_name]:
+        raise Refused(f"{program_name} is not a program for {' and '.join(sorted(OTHER_KINDS[zip_name]))}, "
+                      f"which {zip_name} needs.")
+
+
 def write_manifests(tag, upstream, commit, launcher, server, out):
     """Write both manifests and the changed files they name to `out`; return the names written."""
     version(tag)
@@ -232,9 +256,9 @@ def write_manifests(tag, upstream, commit, launcher, server, out):
     return sorted(written)
 
 
-def check_server_zip(path, programs, entries):
+def check_server_zip(path, programs, entries, number):
     """The server zip holds only what this release signs: the very programs that launchers get, from
-    one build, and the content of the manifest. So no game file, key or stray file can be in it.
+    one build, and the content of the manifest, all of version `number`. So no game file, key or stray file can be in it.
     In a zip for another computer the programs are its own; the rest must still be the manifest's."""
     name = Path(path).name
     top = "free-realms-server/"
@@ -249,6 +273,11 @@ def check_server_zip(path, programs, entries):
         ours |= {program: sha256(Path(programs, program).read_bytes()) for program in PROGRAMS}
     with zipfile.ZipFile(path) as archive:
         found = {file.removeprefix(top): sha256(archive.read(file)) for file in archive.namelist() if file.startswith(top)}
+        said = archive.read(top + "VERSION").decode(errors="replace").strip() if "VERSION" in found else number
+        if name in OTHER_SERVER_ZIPS:
+            for file in (program.removesuffix(".exe") + OTHER_SERVER_ZIPS[name] for program in ZIP_PROGRAMS):
+                if file in found:
+                    check_kind(archive.read(top + file), name, file)
         odd = [file for file in archive.namelist() if not file.startswith(top)]
     odd += [file for file, digest in found.items() if file not in free and ours.get(file) != digest]
     if odd:
@@ -256,6 +285,8 @@ def check_server_zip(path, programs, entries):
     lacks = sorted(file for file in ours.keys() | free if file not in found)
     if lacks:
         raise Refused(f"{name} lacks {', '.join(lacks[:10])}")
+    if said != number:
+        raise Refused(f"{name} says it is version {said[:20]!r}, not {number}.")
 
 
 # --- publish ------------------------------------------------------------------------------------
@@ -342,7 +373,7 @@ def publish(args):
         entries = json.loads((out / SERVER_MANIFEST).read_bytes())["files"]
         for name in present:
             if name == SERVER_ZIP or name in OTHER_SERVER_ZIPS:
-                check_server_zip(out / name, out, entries)
+                check_server_zip(out / name, out, entries, args.tag[1:])
         made += [sign_file(key, out / name).name for name in (LAUNCHER_MANIFEST, SERVER_MANIFEST)]
         listed = sorted(present + made)
         sums = "".join(f"{sha256((out / name).read_bytes())}  {name}\n" for name in listed)

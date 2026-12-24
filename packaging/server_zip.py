@@ -19,13 +19,15 @@ GUIDE = "docs/Host-from-the-command-line.md"
 MAC_GUIDE = "packaging/macos/server/" + release.MAC_GUIDE
 
 
-def mac_program(path):
-    try:
-        data = Path(path).read_bytes()
-    except FileNotFoundError:
-        raise release.Refused(f"No built program at {path}.") from None
-    if not data.startswith(bytes.fromhex("cafebabe00000002")):
-        raise release.Refused(f"{path} is not a Mac program for both Intel and Apple Silicon.")
+def program_for(zip_name, path):
+    if "macos" not in zip_name:
+        data = release.program(path)
+    elif path.is_file():
+        data = path.read_bytes()
+    else:
+        raise release.Refused(f"No built program at {path}.")
+    if zip_name in release.OTHER_KINDS:
+        release.check_kind(data, zip_name, path.name)
     return data
 
 
@@ -35,7 +37,7 @@ def pack(version, programs, out, commit="HEAD"):
         raise release.Refused(f"{Path(out).name} is not the name of a server download.")
     mac = "macos" in Path(out).name
     names = [name.removesuffix(".exe") if mac else name for name in release.ZIP_PROGRAMS]
-    files = {name: (mac_program if mac else release.program)(Path(programs, name)) for name in names}
+    files = {name: program_for(Path(out).name, Path(programs, name)) for name in names}
     # The programs look for admin-web/ and content/ beside themselves.
     files |= {path.removeprefix("bin/"): data for path, data in release.repository_files(commit).items()}
     files[Path(GUIDE).name] = release.run("git", "show", f"{commit}:{GUIDE}", binary=True)

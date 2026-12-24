@@ -189,10 +189,46 @@ start ''
 check 'characters that are there are never overwritten' grep -q changed "$(user_in "$arm")/AppData/Local/FreeRealmsExpanded/server/state/characters"
 check '  and nothing is asked' not said dialog
 
+mac 'A copy that is cut off or fails' 1 27.0
+mkdir -p "$base/prefix/drive_c"
+: >"$base/prefix/system.reg"
+: >"$base/welcomed"
+player_data "$base"
+stub mv <<'S'
+/bin/mv "$@" || exit
+case "$2" in */Roaming/FreeRealmsExpanded) kill -9 $PPID ;; esac
+S
+start 'Download Mach9/Copy' 2>/dev/null
+stub mv <<'S'
+case "$2" in */Local/FreeRealmsExpanded) exit 1 ;; esac
+/bin/mv "$@"
+S
+local_data="$(user_in "$arm")/AppData/Local/FreeRealmsExpanded" roaming_data="$(user_in "$arm")/AppData/Roaming/FreeRealmsExpanded"
+echo 'newer key' >"$roaming_data/key"
+start 'Copy/Quit'
+check 'a copy that was cut off is offered again' said '|Start without them|Copy|'
+check '  what was there stays when it fails again' grep -q newer "$roaming_data/key"
+rm -r "$roaming_data"
+start 'Copy/Quit'
+check 'after a failure nothing is kept, as the message says' test ! -e "$local_data" -a ! -e "$roaming_data"
+check '  and it says so' said 'nothing was kept of it'
+rm "$work/bin/mv"
+start 'Copy'
+check '  the next copy is complete' test -e "$local_data/server/state/characters" -a -e "$roaming_data/key"
+
 mac 'Apple Silicon, macOS 26' 1 26.4
 start 'Set up/Download Wine'
 check 'no choice: Wine 11.0 in the normal folder, closed' is_closed "$base"
 check '  Mach9 is not mentioned' not said Mach9
+rmdir "$(user_in "$base")/Documents"
+start ''
+check 'a folder that a cut-off start left missing is put back' test -d "$(user_in "$base")/Documents"
+player_data "$base"
+mkdir "$HOME/big disk"
+mv "$(user_in "$base")/AppData" "$HOME/big disk/"
+ln -s "$HOME/big disk/AppData" "$(user_in "$base")/AppData"
+start ''
+check 'an AppData that the player moved with a link stays' test -e "$(user_in "$base")/AppData/Local/FreeRealmsExpanded/server/state/characters"
 : >"$FAKE/no-rosetta"
 start ''
 check 'without Rosetta 2 it says how to get it' said 'softwareupdate --install-rosetta'

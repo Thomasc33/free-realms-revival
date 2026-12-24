@@ -9,6 +9,7 @@ import io
 import json
 import os
 import shutil
+import struct
 import subprocess
 import tempfile
 import unittest
@@ -80,6 +81,16 @@ class FakeGitHub:
         return real_run(*command, binary=binary, stdin=stdin)
 
 
+def windows_program(machine, text):
+    return b"MZ".ljust(60, b"\0") + struct.pack("<I", 64) + b"PE\0\0" + struct.pack("<H", machine) + text
+
+
+def mac_program(text, kinds=(0x01000007, 0x0100000C)):
+    table = b"".join(struct.pack(">5I", kind, 0, 64 + 8 * i, 8, 0) for i, kind in enumerate(kinds))
+    halves = b"".join(bytes.fromhex("cffaedfe") + struct.pack("<I", kind) for kind in kinds)
+    return (bytes.fromhex("cafebabe") + struct.pack(">I", len(kinds)) + table).ljust(64, b"\0") + halves + text
+
+
 class SignRelease(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -92,8 +103,8 @@ class SignRelease(unittest.TestCase):
             server_zip.pack(TAG[1:], temp, Path(temp, tool.SERVER_ZIP))
             cls.built[tool.SERVER_ZIP] = Path(temp, tool.SERVER_ZIP).read_bytes()
             for name in tool.ZIP_PROGRAMS:  # other computers have programs of their own
-                Path(temp, name).write_bytes(b"MZ arm64 " + name.encode())
-                Path(temp, name.removesuffix(".exe")).write_bytes(bytes.fromhex("cafebabe00000002") + name.encode())
+                Path(temp, name).write_bytes(windows_program(0xAA64, name.encode()))
+                Path(temp, name.removesuffix(".exe")).write_bytes(mac_program(name.encode()))
             for name in tool.OTHER_SERVER_ZIPS:
                 server_zip.pack(TAG[1:], temp, Path(temp, name))
                 cls.built[name] = Path(temp, name).read_bytes()
@@ -290,7 +301,7 @@ class SignRelease(unittest.TestCase):
                 for name, data in files.items():
                     new.writestr(server_zip.TOP + name, data)
             entries = [tool.entry_for(p, d, "x") for p, d in self.repository.items()]
-            tool.check_server_zip(self.temp / "changed.zip", self.temp, entries)
+            tool.check_server_zip(self.temp / "changed.zip", self.temp, entries, TAG[1:])
         check(lambda files: None)
         for name in ("osfr-gateway.exe", "content/housing_settings.json", "keys/server.id", "client/Resources/Models.txt"):
             with self.assertRaisesRegex(tool.Refused, "does not sign: " + name):
@@ -302,21 +313,24 @@ class SignRelease(unittest.TestCase):
     def test_the_server_zips_for_other_computers_hold_only_their_programs_and_signed_content(self):
         entries = [tool.entry_for(p, d, "x") for p, d in self.repository.items()]
         for name, ending in tool.OTHER_SERVER_ZIPS.items():
-            tool.check_server_zip(self.temp / name, self.temp, entries)
+            tool.check_server_zip(self.temp / name, self.temp, entries, TAG[1:])
+            with self.assertRaisesRegex(tool.Refused, "says it is version"):
+                tool.check_server_zip(self.temp / name, self.temp, entries, "99.0.0")
             program = "osfr-gateway" + ending
             with zipfile.ZipFile(self.temp / name) as archive:
                 if not ending:
                     self.assertEqual(archive.getinfo(server_zip.TOP + program).external_attr >> 16, 0o100755)
             for file, says in (("keys/server.id", "does not sign: keys/server.id"),
-                               ("osfr-gateway" + ("" if ending else ".exe"), "does not sign: osfr-gateway")):
+                               ("osfr-gateway" + ("" if ending else ".exe"), "does not sign: osfr-gateway"),
+                               (program, f"{program} is not a program for arm64")):
                 shutil.copy(self.temp / name, self.temp / "good.zip")
                 with zipfile.ZipFile(self.temp / name, "a") as archive:
-                    archive.writestr(server_zip.TOP + file, b"other")
+                    archive.writestr(server_zip.TOP + file, windows_program(0x8664, b"other"))
                 with self.assertRaisesRegex(tool.Refused, says):
-                    tool.check_server_zip(self.temp / name, self.temp, entries)
+                    tool.check_server_zip(self.temp / name, self.temp, entries, TAG[1:])
                 shutil.copy(self.temp / "good.zip", self.temp / name)
-        with self.assertRaisesRegex(tool.Refused, "both Intel and Apple Silicon"):
-            (self.temp / "freerealms-server").write_bytes(b"\xcf\xfa\xed\xfe one kind only")
+        with self.assertRaisesRegex(tool.Refused, "not a program for arm64 and x86_64"):
+            (self.temp / "freerealms-server").write_bytes(mac_program(b"one kind only", (0x0100000C,)))
             server_zip.pack(TAG[1:], self.temp, self.temp / "free-realms-server-macos-universal.zip")
 
     def test_the_launcher_accepts_these_signatures(self):

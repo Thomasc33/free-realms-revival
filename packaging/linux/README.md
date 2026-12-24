@@ -64,7 +64,9 @@ delete it. Your game and characters stay. To delete those too, delete the folder
 
 **Your own files:** a new Windows folder has no `Z:` drive and no links to your Documents, Desktop, Downloads and so on, so the game and
 launcher do not show them. **But Wine is not a sandbox:** a harmful program in it can still reach your files, like any program you start.
-A USB stick may still get a drive letter. A folder made by an older version keeps its links, because you may have files behind them.
+A USB stick may still get a drive letter. A folder made by an older version keeps its drive and links, because you may have files
+behind them. **With such a folder, the game and launcher can still reach your files directly.** This program leaves it alone. A later version
+may offer to close it, but will never do that by itself.
 
 The launcher's own protective sandbox for the game does not work in Wine. Your own realm starts without it.
 For somebody else's realm the launcher asks you first: only go on if you trust that host.

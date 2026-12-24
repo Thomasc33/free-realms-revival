@@ -4,21 +4,34 @@ Unofficial fan project, not connected with or endorsed by the game's former publ
 For people who host a realm on a Mac. Players do not need this. One download for Apple Silicon and
 Intel Macs, macOS 11 or later. The programs are Mac programs: no Wine, no Rosetta 2.
 
-NOT TESTED WITH REAL PLAYERS. Only automatic tests on GitHub's Macs start it.
+NOT TESTED WITH REAL PLAYERS. The server was started on one Mac with Apple Silicon and passed its own
+check there. Nobody has joined it, and nobody has tried the steps below with a downloaded file yet.
 
 INSTALL
-Apple has not checked these programs, because the project has no Apple developer account. macOS
-blocks them when a browser downloaded them. Download the zip in Terminal instead:
+Apple has not checked these programs, because the project has no Apple developer account. macOS will
+stop them the first time. Open them only if you got them from
+https://github.com/Thomasc33/free-realms-revival/releases and the checksum matches. In Terminal:
 
-    curl -fLO https://github.com/Thomasc33/free-realms-revival/releases/latest/download/free-realms-server-macos-universal.zip
-    shasum -a 256 free-realms-server-macos-universal.zip
+    shasum -a 256 ~/Downloads/free-realms-server-macos-universal.zip
 
-The letters and digits must be those in SHA256SUMS.txt on the releases page. Only then:
+must print the same letters and digits as the line for that file in SHA256SUMS.txt on that page. If it
+does and you trust the project:
 
-    unzip free-realms-server-macos-universal.zip
-    cd free-realms-server
-    ./freerealms-server setup --game "/path/to/your/game/folder"
-    ./freerealms-server run
+ 1. Double-click the zip in the Finder. In Terminal, go to the new folder and start the setup:
+
+        cd ~/Downloads/free-realms-server
+        ./freerealms-server setup --game "/path/to/your/game/folder"
+
+ 2. macOS says that it could not verify the program. Click Done. Not "Move to Trash".
+ 3. Open System Settings, then Privacy & Security. Scroll down to Security.
+ 4. Next to the message about "freerealms-server", click Open Anyway, and confirm with your password.
+ 5. Type the setup command again. When it is done, start the server:
+
+        ./freerealms-server run
+
+macOS may stop osfr-login, osfr-gateway and osfr-account in the same way, because each is a program of
+its own. Do steps 2 to 4 for each, then start the server again. Do not turn Gatekeeper off. If your
+browser unpacked the zip by itself, download it again in a way that keeps the zip, to check it.
 
 The game folder is the one with FreeRealms.exe, copied from a PC where the launcher installed it.
 The Mac app keeps it in Library/Application Support/Free Realms Revival/prefix/drive_c, or with Mach9

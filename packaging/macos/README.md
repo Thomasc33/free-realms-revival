@@ -41,7 +41,7 @@ Wine from this table:
 |---|---|---|
 | Homebrew `wine-stable`, `wine@staging`, `wine@devel` | **Disabled since 2026-09-01**: they do not pass Gatekeeper. Copies installed before still work | used if found |
 | [Gcenx/macOS_Wine_builds](https://github.com/Gcenx/macOS_Wine_builds) | Maintained; these are the builds Homebrew installed. Run 32-bit programs. Intel programs, so Apple Silicon needs Rosetta 2 | the app offers the stable 11.0 build, pinned by SHA-256 |
-| MacPorts | Wine at `/opt/local/bin/wine` | used if found |
+| MacPorts | Wine at `/opt/local/bin/wine` | used if found; on Apple Silicon only if it is an Intel program itself, not a script |
 | [CrossOver](https://www.codeweavers.com/crossover) | Maintained, paid, with a trial; signed by its maker. The best supported way | by hand, see below |
 | Whisky | Unmaintained since April 2025, removed from Homebrew | do not use |
 | [Sikarugir](https://github.com/Sikarugir-App/Sikarugir) | Maintained successor of Wineskin, macOS 14.6 or later. Makes its own app around a Windows program | by hand |
@@ -62,7 +62,8 @@ one Mac. The app downloads it (115 MB, pinned by SHA-256) only after you agree.
 - **A folder of its own:** `~/Library/Application Support/Free Realms Revival arm64`. Neither Wine ever opens the other's Windows folder, and
   your older folder is not changed, moved or deleted.
 - **Your characters:** if the other folder has some, the app offers to copy them, with your settings, login keys and the downloaded game.
-  From then on the two folders are separate. It offers this only until you have started the game in the new folder. The copy shares its
+  From then on the two folders are separate. It offers this only until you have started the game in the new folder, and it refuses
+  if the game's data has a link that leads out of it, because both folders would then share those files. The copy shares its
   disk space with the original where the disk can do that (APFS).
 - **Changing your mind:** quit the game, and run this in Terminal. The app remembers the answer (`which-wine`) once the setup has worked.
 
@@ -102,8 +103,9 @@ never replaced by an older one.
 
 **Your own files:** a new Windows folder has no `Z:` drive and no links to your Documents, Desktop, Downloads and so on, so the game and
 launcher do not show them. **But Wine is not a sandbox:** a harmful program in it can still reach your files, like any program you start.
-A USB stick or disk image may still get a drive letter. A folder made by an older version of this app keeps its links, because you may have
-files behind them.
+A USB stick or disk image may still get a drive letter. A folder made by an older version of this app keeps its drive and links, because you may have
+files behind them. **With such a folder, the game and launcher can still reach your files directly.** The app leaves it alone. A later
+version may offer to close it, but will never do that by itself.
 
 The launcher's own protective sandbox for the game does not work in Wine. Your own realm starts without it.
 For somebody else's realm the launcher asks you first: only go on if you trust that host.

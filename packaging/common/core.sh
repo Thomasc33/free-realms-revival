@@ -158,22 +158,46 @@ runs_32bit() {
     [ "$(run_wine 'C:\windows\syswow64\cmd.exe' /c 'echo frr-32bit-ok' 2>>"$LOG" | tr -d '\r\n')" = 'frr-32bit-ok' ]
 }
 
+# The folders that Wine makes as links to the player's own, for each Windows user.
+WINE_LINKS=(Desktop Documents Downloads Music Pictures Videos AppData/Roaming/Microsoft/Windows/Templates)
+
+wine_link() { # LINK: Wine made it, not the player
+    local target
+    target="$(readlink "$1")" || return 1
+    case "$target" in /*) ;; *) return 1 ;; esac
+    [ -s "$CLOSED" ] || return 0 # the player has not used this prefix yet
+    case "$target" in
+        "$HOME" | "$HOME"/Desktop | "$HOME"/Documents | "$HOME"/Downloads | "$HOME"/Music | "$HOME"/Pictures) return 0 ;;
+        "$HOME"/Movies | "$HOME"/Videos | "$HOME"/Templates) return 0 ;;
+    esac
+    return 1
+}
+
 # Wine shows Windows programs the whole disk as Z: and the player's own Documents, Desktop and so on
 # as folders of the Windows user. Take both away. Only in a prefix that make_prefix marked when it was
 # new: in an older one the player may have files behind those links. This hides the player's files; it
-# is no sandbox. Wine makes these links only in a new prefix or for a missing folder, so they stay away.
+# is no sandbox. Wine makes Z: only in a new prefix, and those links only for a missing folder. So every
+# start puts missing ones back before Wine runs, also after a stop between "rm" and "mkdir" below.
 close_prefix() {
-    local link users="$PREFIX/drive_c/users"
+    local link user name
     [ -f "$CLOSED" ] || return 0
     for link in "$PREFIX/dosdevices/"?:; do
         [ "$(readlink "$link")" = / ] || continue
         rm "$link" 2>>"$LOG" || return 1
     done
-    # Only where Wine puts them: a player may have moved the game's own folder elsewhere with a link.
-    for link in "$users"/*/* "$users"/*/AppData/Roaming/Microsoft/Windows/*; do
-        case "$(readlink "$link")" in /*) ;; *) continue ;; esac
-        rm "$link" 2>>"$LOG" || return 1
-        mkdir "$link" 2>>"$LOG" || return 1
+    for user in "$PREFIX/drive_c/users"/*; do
+        if [ ! -d "$user" ] || [ "${user##*/}" = Public ]; then continue; fi
+        for name in "${WINE_LINKS[@]}"; do
+            link="$user/$name"
+            # The player moved AppData to a disk that is not there now: leave it alone.
+            case "$name" in AppData/*) if [ -L "$user/AppData" ] && [ ! -d "$user/AppData" ]; then continue; fi ;; esac
+            if wine_link "$link"; then
+                rm "$link" 2>>"$LOG" || return 1
+            fi
+            if [ ! -e "$link" ] && [ ! -L "$link" ]; then
+                mkdir -p "$link" 2>>"$LOG" || return 1
+            fi
+        done
     done
 }
 
@@ -237,7 +261,11 @@ find_wine() { # sets WINE; a Wine from the system comes first, our private copy 
 # A Wine that works and, if the prefix is one of the closed ones, a prefix that is closed.
 ready_wine() {
     find_working_wine || return 1
-    close_prefix && return 0
+    if close_prefix; then
+        # From now on, other links in there are the player's.
+        if [ -f "$CLOSED" ] && [ ! -s "$CLOSED" ]; then echo closed >"$CLOSED"; fi
+        return 0
+    fi
     ui_error "Your own folders could not be taken out of the Windows folder. Details: $LOG"
     return 1
 }

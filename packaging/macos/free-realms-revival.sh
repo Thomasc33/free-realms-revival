@@ -130,11 +130,15 @@ mach9_runs_here() {
 }
 
 # Called by core.sh. An ARM Wine must not open the normal Windows folder, and only Mach9 opens its own.
+# A script could start any Wine, so on Apple Silicon only an Intel program itself will do.
 wine_fits() {
+    local kind
     if [ "$which" = mach9 ]; then
         [ "$1" = "$PRIVATE_WINE_BIN" ]
     else
-        ! arm_mac || ! file -b -L "$1" | grep -q arm64
+        arm_mac || return 0
+        kind="$(file -b -L "$1")"
+        [[ "$kind" == *x86_64* && "$kind" != *arm64* ]]
     fi
 }
 
@@ -234,10 +238,12 @@ softwareupdate --install-rosetta'"$(! mach9_runs_here || printf '\n\nOr choose M
 }
 
 # --- characters --------------------------------------------------------------------------------
+there() { [ -e "$1" ] || [ -L "$1" ]; } # also a link to a disk that is not connected
+
 game_user() { # PREFIX: prints the folder of the Windows user who has the game's data
     local user
     for user in "$1/drive_c/users/$(id -un)" "$1/drive_c/users/"*; do
-        if [ -d "$user/AppData/Local/FreeRealmsExpanded" ] || [ -d "$user/AppData/Roaming/FreeRealmsExpanded" ]; then
+        if there "$user/AppData/Local/FreeRealmsExpanded"; then
             printf '%s\n' "$user"
             return 0
         fi
@@ -247,6 +253,27 @@ game_user() { # PREFIX: prints the folder of the Windows user who has the game's
 
 game_running() { pgrep -U "$(id -u)" -f '(osfr-(launcher|gateway|login|account)|FreeRealms)\.exe' >/dev/null; }
 
+# outside_link FOLDER: prints the first link in it that a copy of FOLDER would share with FOLDER, or that
+# cannot be followed. FOLDER itself may be a link: what it leads to is copied.
+outside_link() {
+    local root link target place
+    root="$(cd -P "$1" 2>/dev/null && pwd)" || return 1
+    while IFS= read -r -d '' link; do
+        target="$(readlink "$link")"
+        case "$target" in
+            /*) place='' ;;
+            *)
+                place="$(cd -P "$(dirname "$link")/$target" 2>/dev/null && pwd)" ||
+                    place="$(cd -P "$(dirname "$link")/$(dirname "$target")" 2>/dev/null && pwd)"
+                ;;
+        esac
+        case "$place/" in "$root"/*) continue ;; esac
+        printf '%s\n' "$link"
+        return 0
+    done < <(find "$root" -type l -print0)
+    return 1
+}
+
 # shellcheck disable=SC2317,SC2329 # called through copy_game
 copy_folder() { # FROM TO; -c shares the disk space with the original, where the disk can do that
     rm -rf "${2:?}"
@@ -255,35 +282,44 @@ copy_folder() { # FROM TO; -c shares the disk space with the original, where the
     cp -RHp "$1" "$2" 2>>"$LOG"
 }
 
-# copy_game FROM TO, both the folder of a Windows user. Local holds the realm with the characters and the
-# downloaded game, Roaming the settings and login keys. They get their names only when both are complete.
+# copy_game FROM TO, both the folder of a Windows user. Roaming holds the settings and login keys; Local
+# the realm with the characters and the downloaded game. Local gets its name last, so where it is there,
+# the copy is complete. A Roaming that is there already stays: it is the player's, or from a copy that was
+# cut off. Fails with 1: nothing was kept; 2: the same, because the game was started; 3: Roaming was kept.
 # shellcheck disable=SC2317,SC2329 # called through ui_busy
 copy_game() {
-    local part to ok=1
-    for part in Local Roaming; do
+    local part to status=0 placed='' roaming="$2/AppData/Roaming/FreeRealmsExpanded"
+    rm -rf "$roaming.copying" "$2/AppData/Local/FreeRealmsExpanded.copying" # from a copy that was cut off
+    for part in Roaming Local; do
         to="$2/AppData/$part/FreeRealmsExpanded"
         [ -d "$1/AppData/$part/FreeRealmsExpanded" ] || continue
-        mkdir -p "$2/AppData/$part"
-        copy_folder "$1/AppData/$part/FreeRealmsExpanded" "$to.copying" || ok=''
+        ! there "$to" || continue
+        { mkdir -p "$2/AppData/$part" 2>>"$LOG" && copy_folder "$1/AppData/$part/FreeRealmsExpanded" "$to.copying"; } || status=1
     done
     if game_running; then # it may have been writing while we copied
         log 'the game was started during the copy'
-        ok=''
+        status=2
     fi
-    for part in Local Roaming; do
+    for part in Roaming Local; do
         to="$2/AppData/$part/FreeRealmsExpanded"
-        [ -d "$to.copying" ] || continue
-        [ -n "$ok" ] && mv "$to.copying" "$to" 2>>"$LOG" && continue
-        ok=''
-        rm -rf "${to:?}.copying"
+        [ "$status" -eq 0 ] && [ -d "$to.copying" ] || continue
+        if ! there "$to" && mv "$to.copying" "$to" 2>>"$LOG"; then
+            placed="$placed $part"
+        else
+            status=1
+        fi
     done
-    [ -n "$ok" ]
+    if [ "$status" -ne 0 ] && [ -n "$placed" ]; then # Roaming, and it is our own copy: take it back
+        mv "$roaming" "$roaming.copying" 2>>"$LOG" || status=3
+    fi
+    rm -rf "$roaming.copying" "$2/AppData/Local/FreeRealmsExpanded.copying"
+    return "$status"
 }
 
 # Offer to copy the game's data from the other Wine's folder, as long as this one has none.
 # Fails when the player wants to stop here.
 bring_characters() {
-    local other="$mach9_data/prefix" from to
+    local other="$mach9_data/prefix" from to link part what why
     [ "$which" = rosetta ] || other="$base/prefix"
     from="$(game_user "$other")" || return 0
     ! game_user "$PREFIX" >/dev/null || return 0
@@ -292,20 +328,42 @@ bring_characters() {
         log "no Windows user folder at $to"
         return 0
     fi
-    ui_ask 'Copy your characters, settings and the downloaded game from your other Free Realms folder to this one?
+    if [ ! -d "$from/AppData/Local/FreeRealmsExpanded" ]; then
+        ui_ask "Your characters cannot be copied now: the game's data in your other Free Realms folder is a link to a place that is not there. Is a disk not connected?
+
+$from/AppData/Local/FreeRealmsExpanded" 'Start without them' 'Quit'
+        return
+    fi
+    for part in Local Roaming; do
+        link="$(outside_link "$from/AppData/$part/FreeRealmsExpanded")" || continue
+        ui_ask "Your characters cannot be copied. The game's data in your other Free Realms folder has a link that leads out of it. With a copy of that link, both folders would use and change the same files. Nothing was copied or changed.
+
+The link: $link" 'Start without them' 'Quit'
+        return
+    done
+    what='Copy your characters, settings, login keys and the downloaded game from your other Free Realms folder to this one?'
+    if there "$to/AppData/Roaming/FreeRealmsExpanded"; then
+        what='Copy your characters and the downloaded game from your other Free Realms folder to this one? This folder already has settings and login keys, and those stay.'
+    fi
+    ui_ask "$what
 
 The other folder stays as it is. After that the two are separate: what you do in one does not show in the other.
 
-This is asked only until you have started the game in this folder.' 'Copy' 'Start without them' || return 0
+This is asked only until you have started the game in this folder." 'Copy' 'Start without them' || return 0
     while game_running; do
         ui_ask 'Free Realms is running. Close the game and its launcher first, then try again.' 'Try again' 'Quit' || return 1
     done
-    if ui_busy 'Copying your characters and the game…' copy_game "$from" "$to"; then
-        log "copied the game's data from $from"
-        return 0
-    fi
-    ui_ask "The copy did not work, and nothing was kept of it. Your other folder is unchanged. Is the disk full? Details: $LOG" \
-        'Start without them' 'Quit'
+    ui_busy 'Copying your characters and the game…' copy_game "$from" "$to"
+    case $? in
+        0)
+            log "copied the game's data from $from"
+            return 0
+            ;;
+        2) why='The copy was stopped because the game was started meanwhile. Nothing was kept of it.' ;;
+        3) why='The copy did not work. Your settings and login keys were copied, your characters and the game were not.' ;;
+        *) why='The copy did not work, and nothing was kept of it. Is the disk full?' ;;
+    esac
+    ui_ask "$why Your other folder is unchanged. To try again, quit and open this app again. Details: $LOG" 'Start without them' 'Quit'
 }
 
 # --- start -------------------------------------------------------------------------------------
@@ -350,6 +408,7 @@ if [ "${1:-}" = --setup-only ]; then
 fi
 
 rm -f "$base/lock"
+trap - EXIT # the lock may belong to another window by the time the launcher ends
 start_launcher "$@"
 status=$?
 if [ "$status" -ne 0 ]; then
