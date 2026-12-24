@@ -339,6 +339,13 @@ fn a_chaser_backs_clear_after_a_ram_before_accelerating_again() {
 
 #[test]
 fn a_chaser_opens_a_runway_even_when_its_reverse_lane_is_obstructed() {
+    // Head-on, rounding alone decides to which side it backs out. Either must do.
+    for hair in [0.0, 1e-5, -1e-5] {
+        run_up_with_an_obstructed_reverse_lane(hair);
+    }
+}
+
+fn run_up_with_an_obstructed_reverse_lane(hair: f32) {
     let blocker = ParticipantKey(HUMAN.0 + 1);
     let npc = NpcDriving { human_chasers: 1, bump_interval_ms: 600, ..driving() };
     let rules = DerbyRules { max_drivers: 3, ..DerbyRules::default() };
@@ -378,7 +385,7 @@ fn a_chaser_opens_a_runway_even_when_its_reverse_lane_is_obstructed() {
                     hit_site = Some(next);
                     // Close the lane this car just drove in on. A timed reverse pulse
                     // into the blocker and an immediate return to the victim is not a run-up.
-                    obstruction = [next[0], next[1], next[2] - radius];
+                    obstruction = [next[0] + hair, next[1], next[2] - radius];
                 }
                 _ => {}
             }
