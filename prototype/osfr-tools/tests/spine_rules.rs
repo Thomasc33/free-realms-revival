@@ -198,7 +198,11 @@ fn only_shipped_folder_names_the_build_folder() {
         .filter(|(path, lines)| {
             !path.ends_with("src/content.rs")
                 && !path.components().any(|part| part.as_os_str() == "restoration")
-                && lines.iter().any(|line| line.contains("CARGO_MANIFEST_DIR"))
+                // Tests stand at the end of a file, some of them without a module around them.
+                && lines
+                    .iter()
+                    .take_while(|line| line.trim() != "#[test]")
+                    .any(|line| line.contains("CARGO_MANIFEST_DIR"))
         })
         .map(|(path, _)| path)
         .collect();
