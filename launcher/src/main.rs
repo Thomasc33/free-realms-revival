@@ -759,7 +759,7 @@ impl Launcher {
             unknown_told: false,
             room: None,
             original_files: false,
-            interface_size: InterfaceSize::AUTOMATIC,
+            interface_size: InterfaceSize::DEFAULT,
             settings_page,
             host_page: false,
             realm_popup: false,

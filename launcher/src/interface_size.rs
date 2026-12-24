@@ -31,6 +31,9 @@ pub struct InterfaceSize(u16);
 impl InterfaceSize {
     pub const AUTOMATIC: Self = Self(0);
     pub const ORIGINAL: Self = Self(100);
+    /// For everybody who has not chosen. To leave Windows as it was until somebody has tried it there:
+    /// `if cfg!(windows) { Self::ORIGINAL } else { Self::AUTOMATIC }`.
+    pub const DEFAULT: Self = Self::AUTOMATIC;
     pub const STEPS: [(Self, &str); 6] = [
         (Self::AUTOMATIC, "Automatic"),
         (Self::ORIGINAL, "Original"),
@@ -40,10 +43,10 @@ impl InterfaceSize {
         (Self(300), "300%"),
     ];
 
-    /// Saved launcher settings hold the percentage; anything that is not a step is automatic.
+    /// Saved launcher settings hold the percentage; anything that is not a step is the default.
     pub fn from_saved(percent: Option<u64>) -> Self {
         let step = Self::STEPS.iter().find(|(size, _)| Some(u64::from(size.0)) == percent);
-        step.map_or(Self::AUTOMATIC, |(size, _)| *size)
+        step.map_or(Self::DEFAULT, |(size, _)| *size)
     }
 
     pub fn percent(self) -> u16 {
@@ -112,7 +115,7 @@ mod tests {
             assert_eq!(size.label(), label);
         }
         for odd in [None, Some(1), Some(65_636)] {
-            assert_eq!(InterfaceSize::from_saved(odd), InterfaceSize::AUTOMATIC);
+            assert_eq!(InterfaceSize::from_saved(odd), InterfaceSize::DEFAULT);
         }
         let folder = std::env::temp_dir().join(format!("interface-size-{}", std::process::id()));
         fs::create_dir_all(&folder).unwrap();
