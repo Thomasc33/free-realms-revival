@@ -850,8 +850,9 @@ fn a_split_combat_bundle_obeys_the_bundle_reply_budget() {
 /// before its commit keeps its staged replies charged to the message's bundle budget until the
 /// dispatch ends; `dispatch_message` then releases the message budget (final assertion).
 /// `BundleBudget` owns the rule: the ceiling bounds bytes staged for one message, not bytes the
-/// sender queues. `realm race` is a real zone transfer; deleting the save directory makes its
-/// precommit save fail, which is the `Err(_) if transfer` refusal path. The control bundle's last
+/// sender queues. `realm race` is a real zone transfer; a world that holds its limit of scenes
+/// cannot register the race, which is the `Err(_) if transfer` refusal path (a failed save is not:
+/// it ends the session). The control bundle's last
 /// read fits by 528 bytes; in the real bundle the same read is over by 371 because the refused
 /// transfer's 899 staged bytes stayed charged. A refund (F264's `release`) would make the last
 /// read fit, so this test would fail. The control also establishes the live `World` membership;
@@ -967,13 +968,13 @@ fn a_refused_precommit_transfer_keeps_its_staged_bytes_until_dispatch_end() {
         "the control bundle must establish live membership before the refusal"
     );
     let public_instance = server.membership.public_instance(0);
-    // The transfer cannot commit: its precommit save has nowhere to write. Its staged bytes stay
-    // charged to the message, so the identical last read is now over the budget. F344: this
-    // refusal is the save's own failure, so asserting that the save path stays absent says nothing
-    // about whether the refusal attempted a save (3cec461 review finding 1). The exact budget
-    // error below still catches a save on the refusal branch that propagates its failure; the
-    // persisted state is observed through the snapshot, zone and membership assertions.
-    fs::remove_dir_all(scratch.path()).unwrap();
+    // The transfer cannot commit: the world has no room for another scene. Its staged bytes stay
+    // charged to the message, so the identical last read is now over the budget.
+    let mut scene = session.gateway.runtime_zone().unwrap();
+    scene.id = 900_000;
+    while server.membership.register_runtime_zone(scene.clone()).is_ok() {
+        scene.id += 1;
+    }
     let error = dispatch(&mut session, &mut server, &bundle(true))
         .expect_err("the refused transfer's staged replies must stay charged");
     assert!(
@@ -1852,6 +1853,11 @@ mod l011_vendor_save_failure;
 #[cfg(test)]
 #[path = "quest_reward_save_failure.rs"]
 mod quest_reward_save_failure;
+
+/// One player's failed save in the shared-field tick ends that player's session alone.
+#[cfg(test)]
+#[path = "shared_field_save_failure.rs"]
+mod shared_field_save_failure;
 
 /// F276: a refused field replay through the real session writes no character save.
 #[cfg(test)]

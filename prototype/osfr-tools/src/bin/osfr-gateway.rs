@@ -7,7 +7,7 @@ use osfr_tools::bundle_budget::BundleBudget;
 use osfr_tools::character_store::CharacterState;
 use osfr_tools::fotomat;
 use osfr_tools::game_rules::{GameRuleSet, MembershipState};
-use osfr_tools::game_store::{load_or_create, save};
+use osfr_tools::game_store::load_or_create;
 use osfr_tools::gameplay::Gameplay;
 use osfr_tools::gateway::{Gateway, GatewayOutcome};
 use osfr_tools::mods::named;
@@ -49,6 +49,9 @@ mod admin_move;
 mod ambient;
 #[path = "osfr_gateway/delivery.rs"]
 mod delivery;
+#[path = "osfr_gateway/save_failure.rs"]
+mod save_failure;
+use save_failure::save;
 #[path = "osfr_gateway/direct_packets.rs"]
 mod direct_packets;
 #[path = "osfr_gateway/encounter_invites.rs"]
@@ -485,6 +488,8 @@ struct Session {
     bundle_budget: BundleBudget,
     /// L042: a moderator's kick or ban; `Server::step` ends the session through `end_session`.
     kicked: bool,
+    /// A save of this character failed outside its own turn (`fail_save`); ended like `kicked`.
+    save_error: Option<io::Error>,
     /// L1177 (security): the CRC-32 this session's client announced in its 115 just before a
     /// portrait upload (`00b4fd60`). `portrait_http` takes an upload only when it matches.
     portrait_crc: Option<u32>,
@@ -1160,6 +1165,7 @@ impl Session {
             trace,
             bundle_budget: BundleBudget::outside(),
             kicked: false,
+            save_error: None,
             portrait_crc: None,
         })
     }
@@ -1618,7 +1624,7 @@ impl Session {
         sessions: &mut SessionMap,
         transport: Option<(u16, Option<u16>, &'static str, bool)>,
     ) -> Result<(), Box<dyn std::error::Error>> {
-        if self.kicked {
+        if self.kicked || self.save_error.is_some() {
             return Ok(()); // L042: dropped unread until `step` ends the session.
         }
         // One reply budget for the whole client message: `commit_outcome` charges the replies it
@@ -1904,6 +1910,7 @@ impl Session {
         self.bundle_budget.stage(&outcome.replies)?;
         let current = staged_gateway.state().clone();
         let transfer = outcome.began_zoning || previous.zone_id != current.zone_id;
+        let mut writing = false;
         let prepared = (|| -> Result<_, Box<dyn std::error::Error>> {
             let pending = staged_gateway.take_pending_transfer();
             let old_instance = membership
@@ -2128,6 +2135,7 @@ impl Session {
                     .position_saved_ms
                     .is_some_and(|saved| now_ms < saved.saturating_add(POSITION_SAVE_MS));
             let gift = staged_gateway.gameplay_mut().and_then(|game| game.take_gift_settlement());
+            writing = true;
             if outcome.state_changed && !deferred && gift.is_none() {
                 // S17: the snapshot carries the pet roster, so an adoption's spent item and its
                 // new pet land in this ONE atomic write or not at all.
@@ -2148,9 +2156,12 @@ impl Session {
         })();
         let (staged_world, deliveries, change, deferred) = match prepared {
             Ok(staged) => staged,
-            // (R) A precommit transfer refusal keeps the live session/location/members.
+            // (R) A precommit transfer refusal keeps the live session/location/members, except
+            // when a save failed: that ends the session like any other failed save. The next
+            // position save would end it seconds later, and a tick would retry the move forever.
             // Postcommit queue errors below still disconnect; they cannot roll back saves.
-            Err(_) if transfer => return Ok(false),
+            Err(_) if transfer && !writing => return Ok(false),
+            Err(error) if writing => return Err(save_failure::mark(error)),
             Err(error) => return Err(error),
         };
         if let Some(change) = change {
@@ -2241,7 +2252,7 @@ impl Session {
             event(json!({"event":"world_ready","state":self.gateway.state()}));
         }
         if let Some(heal) = outcome.group_heal {
-            world.heal_group(self.character_guid, self.gateway.state().zone_id, heal, membership, sessions)?;
+            world.heal_group(self.character_guid, self.gateway.state().zone_id, heal, membership, sessions);
         }
         Ok(true)
     }
@@ -2476,11 +2487,12 @@ impl Session {
 /// (R) Longest a pose-only change waits before it is written (crash loss bound).
 const POSITION_SAVE_MS: u64 = 5_000;
 
-/// Use the current document, not the disconnecting session's old gameplay.
+/// Use the current document, not the disconnecting session's old gameplay. A pose from another zone
+/// is dropped: a zone change was saved, then a later write failed, and the file is the newer truth.
 fn retry_placement(path: &Path, pose: &CharacterState) -> io::Result<()> {
     let mut current = osfr_tools::game_store::read_snapshot(path)?;
     if current.character.guid != pose.guid || current.character.zone_id != pose.zone_id {
-        return Err(invalid_io("pending placement does not match the saved character or zone"));
+        return Ok(());
     }
     current.character = pose.clone();
     save(path, &current)
@@ -3114,9 +3126,16 @@ impl Server {
                 replies.extend(escort.replies);
             }
         }
-        // NPC/resource changes and packets publish only after affected saves.
+        // NPC/resource changes and packets publish only after affected saves. A player whose save
+        // fails keeps the state on disk, gets nothing of this tick and leaves; the field goes on.
         for key in &changed {
-            save(&self.sessions[key].state_path, &staged[key].snapshot())?;
+            let Some(session) = self.sessions.get_mut(key) else { continue };
+            if let Err(error) = save(&session.state_path, &staged[key].snapshot()) {
+                session.fail_save(error);
+                staged.remove(key);
+                private.remove(key);
+                heals.retain(|(caster, ..)| *caster != session.character_guid);
+            }
         }
         for (key, gateway) in staged {
             self.sessions.get_mut(&key).unwrap().gateway = gateway;
@@ -3153,9 +3172,7 @@ impl Server {
         }
         // Relay only after the tick commits, so staged gateways cannot overwrite a heal.
         for (caster, zone, heal) in heals {
-            if let Err(error) = self.world.heal_group(caster, zone, heal, &mut self.membership, &mut self.sessions) {
-                event(json!({"event":"group_heal_refused","caster":caster,"reason":error.to_string()}));
-            }
+            self.world.heal_group(caster, zone, heal, &mut self.membership, &mut self.sessions);
         }
         Ok(())
     }
@@ -3544,9 +3561,7 @@ impl Server {
                                         self.sessions.insert(key, current);
                                     }
                                     Ok(true) => self.end_session(key, current, "client_disconnect"),
-                                    Err(error) => {
-                                        self.end_session(key, current, &error.to_string())
-                                    }
+                                    Err(error) => self.end_failed(key, current, &*error),
                                 }
                             }
                         }
@@ -3610,6 +3625,9 @@ impl Server {
                 continue;
             };
             let result = contain(|| {
+                if let Some(error) = current.save_error.take() {
+                    return Err(error.into());
+                }
                 if tick_due {
                     current.tick(
                         &self.options,
@@ -3622,7 +3640,7 @@ impl Server {
                 current.flush(&self.socket, peer_ms)
             });
             if let Err(error) = result {
-                self.end_session(key, current, &error.to_string());
+                self.end_failed(key, current, &*error);
             } else if current.receiver.expire_reassembly(Instant::now()) {
                 // A fragmented message left incomplete past its fixed deadline
                 // (KeepAlive cannot extend it; Security Model L7).
@@ -4337,6 +4355,7 @@ impl Server {
                 let snapshot = session.gateway.snapshot();
                 if let Err(error) = save(&session.state_path, &snapshot) {
                     failed_pose = Some(snapshot.character);
+                    session.save_error.get_or_insert(error.kind().into());
                     return Err(error.into());
                 }
                 Ok(())
@@ -4385,6 +4404,9 @@ impl Server {
             {
                 fault("delivery");
             }
+        }
+        if let Some(error) = &session.save_error {
+            event(save_failure::lost_changes(&session, error.kind()));
         }
         event(json!({"event":"session_ended","reason":reason}));
         if let Some(trace) = &session.trace

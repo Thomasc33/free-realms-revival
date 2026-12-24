@@ -1231,8 +1231,7 @@ fn group_heal(server: &mut Server, picker: SessionKey, kill: (u64, u64)) {
             osfr_tools::encounter::GroupHeal::percent(50, kill),
             &mut server.membership,
             &mut server.sessions,
-        )
-        .unwrap();
+        );
 }
 
 /// Family 101 through the session: one player opens a game from the list, another takes the
