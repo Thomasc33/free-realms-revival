@@ -5,7 +5,7 @@
 //! (R) The original's answers for these people are not recovered. A row says where its texts come
 //! from: `client` (the client's own text, tied to the person), `likely` (the client's own, the tie
 //! is a guess) or `new` (written for this project, sent as `locale-additions.json` rows).
-use serde::Deserialize;
+use serde::{Deserialize, de::IgnoredAny};
 use std::{
     collections::BTreeMap,
     fs, io,
@@ -21,6 +21,9 @@ const MAX_LINES: usize = 8;
 struct File {
     schema_version: u32,
     people: Vec<Person>,
+    /// Our own texts and the client's, by text id. A line must be one of them.
+    texts: BTreeMap<u32, IgnoredAny>,
+    recovered: BTreeMap<u32, IgnoredAny>,
 }
 
 /// One person: an NPC of `npcs/`, or a placed body of `npc_spawns_extra.json` that has no NPC
@@ -33,6 +36,9 @@ pub struct Person {
     pub spawn_guid: Option<u64>,
     pub name: String,
     pub string_ids: Vec<u32>,
+    /// This person comes with content that may not be here yet; until then nobody can click them.
+    #[serde(default)]
+    pub awaited: bool,
 }
 
 impl Person {
@@ -67,6 +73,10 @@ pub fn load(content_dir: &Path) -> io::Result<BTreeMap<u64, Person>> {
         let key = (person.key())
             .filter(|_| !lines.is_empty() && lines.len() <= MAX_LINES && !lines.contains(&0))
             .ok_or_else(|| invalid(format!("{}: one id and 1 to {MAX_LINES} texts", person.name)))?;
+        let known = |id: &u32| file.texts.contains_key(id) || file.recovered.contains_key(id);
+        if let Some(id) = lines.iter().find(|id| !known(id)) {
+            return Err(invalid(format!("{}: text {id} is in neither list", person.name)));
+        }
         if let Some(person) = people.insert(key, person) {
             return Err(invalid(format!("{}: a second row for {key}", person.name)));
         }

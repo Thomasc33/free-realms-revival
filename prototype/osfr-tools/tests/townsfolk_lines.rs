@@ -3,7 +3,11 @@
 //! Loads the shipped content through the real loaders. Wording (length, repeats, worn-out
 //! openings) is checked by `scripts/townsfolk_lines.py`.
 use osfr_tools::{
-    npc_interaction::NpcInteraction, townsfolk_lines, world::NpcVisibility, world_text::client_rows,
+    npc_interaction::NpcInteraction,
+    npc_presentation::{TALK, encode_cursors},
+    townsfolk_lines,
+    world::NpcVisibility,
+    world_text::client_rows,
 };
 use serde_json::Value;
 use std::{
@@ -66,12 +70,29 @@ fn everybody_who_can_be_clicked_has_a_line() {
         }
     }
     assert!(silent.is_empty(), "nothing to say: {silent:?}");
-    let unseen: Vec<_> = lines.keys().filter(|key| !clickable.contains(key)).collect();
+    let unseen: Vec<_> = (lines.iter())
+        .filter(|(key, person)| !person.awaited && !clickable.contains(key))
+        .collect();
     assert!(unseen.is_empty(), "lines for nobody: {unseen:?}");
     // A greeting is said first, so a line behind one would never be heard.
     let hidden: Vec<_> =
         lines.keys().filter(|key| regional.get(key).is_some_and(greets)).collect();
     assert!(hidden.is_empty(), "lines behind a greeting: {hidden:?}");
+}
+
+/// May, June and Edward share a name with a `npc_presentation.json` row that has no cursor.
+#[test]
+fn a_bystander_with_a_line_shows_the_talk_cursor() {
+    let mut world = NpcVisibility::load(&content()).unwrap();
+    let mut packets = Vec::new();
+    for guid in [100_000_033_401, 100_000_033_412, 100_000_033_673] {
+        let (zone, at) = (world.drawn_spawns())
+            .find_map(|(zone, spawn)| (spawn.actor_id == guid).then_some((zone, spawn.position)))
+            .unwrap();
+        // A neighbour may already have been drawn from the last stop.
+        packets.extend(world.update(zone, [at[0], at[1], at[2]]).unwrap());
+        assert!(packets.contains(&encode_cursors(&[(guid, TALK)])), "{guid}");
+    }
 }
 
 #[test]
@@ -85,6 +106,22 @@ fn a_person_says_the_next_line_on_the_next_visit() {
     assert_eq!(said, [person.string_ids[0], person.string_ids[1], person.string_ids[0]]);
     assert_eq!(npcs.next_idle_line(*other), Some(lines[other].string_ids[0]));
     assert_eq!(npcs.next_idle_line(1), None);
+}
+
+#[test]
+fn a_line_that_is_in_neither_list_is_refused() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("townsfolk-unknown-line");
+    fs::create_dir_all(&dir).unwrap();
+    let file = |id: u32| {
+        format!(
+            r#"{{"schema_version": 1, "recovered": {{"5": {{}}}}, "texts": {{"6300000": "Hi"}},
+                "people": [{{"npc_id": 7, "name": "A", "string_ids": [5, {id}]}}]}}"#
+        )
+    };
+    fs::write(dir.join("townsfolk_lines.json"), file(6_300_000)).unwrap();
+    assert_eq!(townsfolk_lines::load(&dir).unwrap()[&7].string_ids, [5, 6_300_000]);
+    fs::write(dir.join("townsfolk_lines.json"), file(6_300_001)).unwrap();
+    assert!(townsfolk_lines::load(&dir).unwrap_err().to_string().contains("6300001"));
 }
 
 /// The phone app has no launcher: the server puts the added rows beside the client's own.

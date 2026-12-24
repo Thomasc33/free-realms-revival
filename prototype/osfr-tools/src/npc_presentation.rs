@@ -27,6 +27,8 @@ pub const CONTENT_FILE: &str = "npc_presentation.json";
 const MAX_CURSOR_ID: u8 = 127;
 /// `Resources/Cursors.txt` row 5, `cursor_talk`.
 const TALK_CURSOR: u8 = 5;
+/// The hover cursor of a person who can be talked to.
+pub const TALK: Cursor = Cursor { id: TALK_CURSOR, flag: false };
 /// (R) AddNpc dispositions in use are 0 (hostile), 1 (friendly) and 2 (companion); a typo guard.
 const MAX_DISPOSITION: i32 = 2;
 /// (R) A typo guard on a dressing harvest's regrow time.
@@ -140,7 +142,7 @@ impl Presentation {
     /// own talkable rows carry cursor 5; a row it has keeps its own value, none included.
     pub fn talk_cursor_if_uncovered(&self, name_string_id: i32) -> Option<Cursor> {
         let covered = u32::try_from(name_string_id).is_ok_and(|id| self.by_name.contains_key(&id));
-        (!covered).then_some(Cursor { id: TALK_CURSOR, flag: false })
+        (!covered).then_some(TALK)
     }
 
     /// The click answer of the row for this name id, if it has one (rc-0136 F4).

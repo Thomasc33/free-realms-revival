@@ -711,7 +711,7 @@
   {
    "hash": 365849917,
    "tag": "ucdt",
-   "text": "Zzz... just five more mugs... zzz..."
+   "text": "Zzz... just five more minutes... zzz..."
   },
   {
    "hash": 367078624,
@@ -1156,7 +1156,7 @@
   {
    "hash": 562722790,
    "tag": "ucdt",
-   "text": "Read it backwards if you like. Everybody does sooner or later."
+   "text": "My hat is one size too big. That's where I keep the spare spells."
   },
   {
    "hash": 563515325,
@@ -1567,6 +1567,11 @@
    "hash": 724701909,
    "tag": "ucdt",
    "text": "A staff is a wand for people who also want something to lean on."
+  },
+  {
+   "hash": 726036598,
+   "tag": "ucdt",
+   "text": "Shh. The stones are counting again. They always skip me."
   },
   {
    "hash": 728525405,
@@ -2806,7 +2811,7 @@
   {
    "hash": 1319601030,
    "tag": "ucdt",
-   "text": "Bands late, drums lost, singer asleep in barrel. Is show business!"
+   "text": "Bands late, drums lost, singer stuck in barrel. Is show business!"
   },
   {
    "hash": 1320146274,
@@ -2881,7 +2886,7 @@
   {
    "hash": 1349457939,
    "tag": "ucdt",
-   "text": "People say they can never find me. I'm right here! Striped socks and all."
+   "text": "Watch the ball, not my feet. Actually, watch both. Good luck!"
   },
   {
    "hash": 1352337846,
@@ -5326,7 +5331,7 @@
   {
    "hash": 2437472498,
    "tag": "ucdt",
-   "text": "Sore heads, sore tummies, sore dancing feet. Working next to a brewery keeps me busy."
+   "text": "Sore tummies, sore dancing feet. All that sasparilla keeps me busy."
   },
   {
    "hash": 2439741292,
@@ -5431,7 +5436,7 @@
   {
    "hash": 2477460373,
    "tag": "ucdt",
-   "text": "I clicked my heels three times and got a blister. Is there a yellow road around here?"
+   "text": "Big wind blew my hat off. I chased it all the way here. Nice place!"
   },
   {
    "hash": 2479467491,
@@ -8011,7 +8016,7 @@
   {
    "hash": 3706423200,
    "tag": "ucdt",
-   "text": "Somebody sprayed me with perfume and now I'm in love with a lamppost."
+   "text": "Somebody spilled a potion near me and now I think that lamppost is my best friend."
   },
   {
    "hash": 3707818492,
@@ -8166,7 +8171,7 @@
   {
    "hash": 3759308767,
    "tag": "ucdt",
-   "text": "You shall not... oh, you're on our side. Go ahead."
+   "text": "Nobody gets past me! Oh, you're on our side. Go ahead."
   },
   {
    "hash": 3759787920,
@@ -8631,7 +8636,7 @@
   {
    "hash": 3948874480,
    "tag": "ucdt",
-   "text": "I'm fine, really. It's a very handsome lamppost, though."
+   "text": "I'm fine, really. It's a very good listener, though."
   },
   {
    "hash": 3949456059,
@@ -8959,6 +8964,11 @@
    "text": "You're skinny! Sit. Eat. Gertrug has soup, and Gertrug has a big spoon."
   },
   {
+   "hash": 4060721204,
+   "tag": "ucdt",
+   "text": "Stand tall, soldier! Chin up, chest out. Good. Now do it again tomorrow."
+  },
+  {
    "hash": 4061101524,
    "tag": "ucdt",
    "text": "Moxy's brave about everything but bubbles. Everyone's got something."
@@ -9046,7 +9056,7 @@
   {
    "hash": 4082415838,
    "tag": "ucdt",
-   "text": "Chuggoom came for one mug. That was three mugs ago. Good party!"
+   "text": "Chuggoom came for one cake. That was three cakes ago. Good party!"
   },
   {
    "hash": 4083126924,
@@ -9152,6 +9162,11 @@
    "hash": 4128311434,
    "tag": "ucdt",
    "text": "Choose Archer in the Jobs menu."
+  },
+  {
+   "hash": 4132708485,
+   "tag": "ucdt",
+   "text": "Eyes open, voices low. We all go home together."
   },
   {
    "hash": 4134977077,

@@ -860,11 +860,10 @@ impl NpcVisibility {
                 cursor =
                     cursor.or_else(|| presentation.talk_cursor_if_uncovered(spawn.name_string_id));
             }
-            // A bystander with lines of its own answers under its own guid.
+            // A bystander with lines of its own answers under its own guid, whatever its row says.
             if bystanders.contains(&npc.spawn_guid) && npc.content_key.is_none() {
                 result.content_keys.insert(npc.spawn_guid, npc.spawn_guid);
-                cursor =
-                    cursor.or_else(|| presentation.talk_cursor_if_uncovered(spawn.name_string_id));
+                cursor = cursor.or(Some(npc_presentation::TALK));
             }
             result.push(
                 OPEN_WORLD_ZONE,
