@@ -1,5 +1,6 @@
 //! Local client preparation and per-server key-pair authentication.
 
+pub mod account_link;
 pub mod assets;
 pub mod card_art;
 pub mod auth;
