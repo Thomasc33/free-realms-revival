@@ -239,6 +239,9 @@ pub struct Person {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Report {
     pub time: u64,
+    /// The account behind `from`, which may have several characters.
+    #[serde(default)]
+    pub account: u64,
     pub from: Person,
     pub about: Person,
     pub kind: Kind,
@@ -311,7 +314,7 @@ impl Book {
             return Outcome::TooMany;
         }
         times.push(now);
-        let report = Report { time: now, from, about: Person { character: about, name }, kind, words, lines };
+        let report = Report { time: now, account, from, about: Person { character: about, name }, kind, words, lines };
         match self.store(Some(&report), now) {
             Ok(()) => Outcome::Taken,
             Err(error) => {
@@ -337,17 +340,22 @@ impl Book {
             Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
             old => old?,
         };
-        let mut rows: VecDeque<Vec<u8>> = rows(&old).filter(|(_, report)| self.limits.keeps(report, now)).map(|(row, _)| row.to_vec()).collect();
+        let kept = rows(&old).filter(|(_, report)| self.limits.keeps(report, now));
+        let mut rows: Vec<(u64, Vec<u8>)> = kept.map(|(row, report)| (report.account, row.to_vec())).collect();
         if let Some(new) = new {
-            rows.push_back(serde_json::to_vec(new)?);
+            rows.push((new.account, serde_json::to_vec(new)?));
         }
-        let mut long: usize = rows.iter().map(|row| row.len() + 1).sum();
-        while long > self.limits.most_bytes
-            && let Some(row) = rows.pop_front()
-        {
-            long -= row.len() + 1;
+        // Too much: the oldest one of the account that fills the most, so nobody can push out what others reported.
+        while rows.iter().map(|(_, row)| row.len() + 1).sum::<usize>() > self.limits.most_bytes {
+            let mut fills = HashMap::<u64, usize>::new();
+            for (account, row) in &rows {
+                *fills.entry(*account).or_default() += row.len();
+            }
+            let most = fills.into_iter().max_by_key(|(account, long)| (*long, *account)).map(|(account, _)| account);
+            let Some(at) = rows.iter().position(|(account, _)| Some(*account) == most) else { break };
+            rows.remove(at);
         }
-        let whole = rows.into_iter().flat_map(|row| row.into_iter().chain([b'\n'])).collect::<Vec<u8>>();
+        let whole = rows.into_iter().flat_map(|(_, row)| row.into_iter().chain([b'\n'])).collect::<Vec<u8>>();
         if whole != old {
             replace_bytes(&self.file, &whole)?;
             #[cfg(unix)]
@@ -408,10 +416,20 @@ mod tests {
         let left = kept();
         assert!(left.len() > 2 && left.len() < 10 && left[0] == "11", "{left:?}");
         assert!(fs::metadata(&file).unwrap().len() <= 1000);
+        // Somebody who sends the longest ones pushes out only their own.
+        let other = |book: &mut Book, hour| book.take(9, person(9), 2, Some("P2".into()), Kind::RudeWords, "z".repeat(150), start + hour * HOUR);
+        assert_eq!(send(&mut book, "small", start + 12 * HOUR), Outcome::Taken);
+        let before = kept().iter().filter(|words| !words.starts_with('z')).count();
+        for hour in 12..20 {
+            assert_eq!(other(&mut book, hour), Outcome::Taken);
+        }
+        let mine = kept().iter().filter(|words| !words.starts_with('z')).count();
+        assert!(mine >= 2 && mine <= before && kept().contains(&"small".to_owned()), "{:?}", kept());
+        assert!(fs::metadata(&file).unwrap().len() <= 1000);
         // The oldest that is left came at least nine hours after the start.
         book.tick(start + 90 * day + 9 * HOUR);
         assert!(!kept().is_empty());
-        book.tick(start + 90 * day + 11 * HOUR);
+        book.tick(start + 91 * day);
         assert_eq!(fs::read(&file).unwrap(), b"");
         #[cfg(unix)]
         for (path, mode) in [(&dir, 0o700), (&file, 0o600)] {

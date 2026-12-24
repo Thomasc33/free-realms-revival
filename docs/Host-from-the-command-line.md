@@ -232,7 +232,7 @@ server was restarted since.
 
 - Look now and then: the server does not tell you about a new report.
 - Each account can send five reports an hour.
-- A report is deleted after 90 days while the server runs, or earlier when there are very many. To delete them all, delete the file
+- A report is deleted after 90 days while the server runs, or earlier when there are very many: then the oldest of whoever sent the most. To delete them all, delete the file
   `reports/player-reports.jsonl` in your server folder.
 - **Keep them to yourself.** They hold private messages, perhaps of children. They are in no backup, no log and not in
   the public list.
