@@ -27,8 +27,9 @@ we cannot promise a date. Only the newest release gets fixes.
 ## What the launcher tells anybody by itself
 
 - It asks GitHub for updates and news at each start. GitHub sees your internet address, like every website does.
-- On a day you play it downloads one tiny file from GitHub, so that we can count players: no name, no ID. You are told once before, and
-  **Count me as a player** in Settings turns it off ([docs/Player-Count.md](docs/Player-Count.md)).
+- Only if you said yes to being counted: on a day you play it asks GitHub for one tiny file. The file's name tells which system you use and
+  whether this is your first day ever, this week or this month. No name, no ID. **Count me as a player** in Settings changes your answer
+  ([docs/Player-Count.md](docs/Player-Count.md)).
 
 ## The short version
 
