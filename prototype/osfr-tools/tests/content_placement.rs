@@ -16,7 +16,16 @@ fn shipped_placements_are_consistent_and_the_tournament_uses_the_scene_board() {
         .into_iter()
         .map(|file| (file, json::read(&root.join(file))))
         .collect();
-    let errors = placement::errors(|name| files.get(name));
+    let mut errors = placement::errors(|name| files.get(name));
+    // Quest props that share a site on purpose: all but the first pair show one after the other;
+    // Tommy's research and the artifact belong to two quests, and each goes once it is taken.
+    let shared = [(100654, 100459), (100422, 100419), (100423, 100420), (100424, 100421), (100850, 100849)];
+    errors.retain(|e| {
+        !shared.iter().any(|(later, first)| {
+            e.message.starts_with(&format!("spawn {later} ("))
+                && e.message.contains(&format!("coincides with spawn {first} ("))
+        })
+    });
     assert!(errors.is_empty(), "{errors:#?}");
     let quest = &files[placement::QUEST];
     let mut boards = quest["spawns"]
