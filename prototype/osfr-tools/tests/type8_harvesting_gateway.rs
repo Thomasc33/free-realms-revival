@@ -1086,14 +1086,20 @@ fn harvesting_content_loads_fail_closed_and_binds_region_111() {
         "the reconstructed quotas stay unchanged"
     );
 
-    // The real bundle definitions are absent from the frozen catalogue, so a
-    // gateway load of this exact content is refused before any offer (see
-    // tests/harvesting_reward_catalogue.rs). Restore the manifest-present
-    // stand-ins for the remaining gateway assertions.
+    // Two of the bundles are missing from the captured campaign and defined in the published one
+    // (T853). Without them a gateway load of this exact content is refused before any offer (see
+    // tests/harvesting_reward_catalogue.rs). Restore the manifest-present stand-ins for the
+    // remaining gateway assertions.
+    let path = fixture.directory.join("inventory.json");
+    let campaign = fs::read(&path).unwrap();
+    let mut lacking: Value = serde_json::from_slice(&campaign).unwrap();
+    lacking["definitions"].as_array_mut().unwrap().retain(|row| row["id"] != 2885 && row["id"] != 2890);
+    fs::write(&path, serde_json::to_vec(&lacking).unwrap()).unwrap();
     assert!(
         Gameplay::load(&fixture.directory, None).is_err(),
         "missing reward definitions must refuse the gateway load"
     );
+    fs::write(&path, campaign).unwrap();
     fixture.write_harvesting(&fixture.bound_content(winning_spec()));
 
     // The valid, present file above stays fail-closed (every check before it). An ABSENT file
