@@ -78,7 +78,14 @@ impl Launcher {
                         self.problem.page = true;
                     }
                     // The intro line is what the guide explains; real news (errors, progress) still shows.
-                    if self.message != INTRO {
+                    let loads = self.server_job.as_ref().is_some_and(|job| job.shown == self.message);
+                    if loads {
+                        // It changes all the time: one line in the room that is left, so that nothing moves.
+                        let room = Vec2::new(ui.available_size_before_wrap().x, 44.0);
+                        ui.allocate_ui_with_layout(room, egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            ui.add(egui::Label::new(RichText::new(&self.message).color(Color32::WHITE)).truncate());
+                        });
+                    } else if self.message != INTRO {
                         ui.label(RichText::new(&self.message).color(Color32::WHITE));
                     }
                     if self.directx_missing {
@@ -2436,6 +2443,31 @@ pub(super) mod update_popup_tests {
             assert!(caption(&frame(&ctx, &mut app, vec![]), "RESUME DOWNLOAD").is_some());
         }
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    /// The smallest window, with the longest numbers: the page stays where it was.
+    #[test]
+    fn the_server_download_moves_nothing() {
+        let ctx = egui::Context::default();
+        let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+        let mut app = Launcher::new(&cc, None, false, Rc::new(Cell::new(false)), false, Some(1.0)).unwrap();
+        app.message = INTRO.into();
+        app.launcher_update = None;
+        frame(&ctx, &mut app, vec![]);
+        let place = |app: &mut Launcher| caption(&frame(&ctx, app, vec![]), "Get started").unwrap();
+        let before = place(&mut app);
+        let progress = Progress { phase: "Downloading", files_total: 23_456, files_done: 12_345, bytes_done: 999 << 20, bytes_total: 1_999 << 20, ..Default::default() };
+        for had_server in [false, true] {
+            let text = server_message(had_server, &progress, None).unwrap();
+            app.message.clone_from(&text);
+            let (_, waiting) = mpsc::channel();
+            app.server_job = Some(ServerJob { cancel: Arc::default(), result: waiting, progress: Arc::default(), had_server, shown: text.clone(), before: String::new() });
+            assert_eq!(place(&mut app), before);
+            let drawn = frame(&ctx, &mut app, vec![]);
+            assert!(caption(&drawn, &text).is_some());
+            let cut = |shape: &egui::epaint::ClippedShape| matches!(&shape.shape, egui::Shape::Text(drawn) if drawn.galley.elided && drawn.galley.text() == text);
+            assert!(!drawn.shapes.iter().any(cut), "{text}");
+        }
     }
 
     #[test]

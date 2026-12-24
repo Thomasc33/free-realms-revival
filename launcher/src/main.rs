@@ -160,29 +160,18 @@ fn server_message(
         ),
         Some(Err(error)) => format!("Could not download the local server ({}).", reason(error)),
         None => {
-            // An installed server says an update exists; a first install just says it downloads.
-            let head = if had_server {
-                "A server update is available. "
-            } else {
-                ""
-            };
+            // Short: it has one line beside the buttons, also in the smallest window.
             match progress.phase {
                 "Update available" if had_server => "A server update is available.".into(),
                 "Update available" => "Downloading the local server...".into(),
-                "Installing" => format!("{head}Installing the local server files..."),
+                "Installing" => "Installing the server files...".into(),
                 "Verifying" | "Downloading" if progress.files_total > 0 => format!(
-                    "{head}{}: {}/{} files, {} of {}",
-                    if had_server {
-                        "Downloading"
-                    } else {
-                        "Downloading the local server"
-                    },
-                    progress.files_done,
-                    progress.files_total,
-                    megabytes(progress.bytes_done),
+                    "{}: {}% of {}",
+                    if had_server { "Server update" } else { "Local server" },
+                    progress.bytes_done * 100 / progress.bytes_total.max(1),
                     megabytes(progress.bytes_total)
                 ),
-                "Verifying" => format!("{head}Checking the local server files..."),
+                "Verifying" => "Checking the server files...".into(),
                 _ => "Checking for a server update...".into(),
             }
         }
@@ -2905,13 +2894,9 @@ mod tests {
         (progress.bytes_done, progress.bytes_total) = (1 << 20, 4 << 20);
         assert_eq!(
             say(true, &progress, None).unwrap(),
-            "A server update is available. Downloading: 1/4 files, 1.0 MB of 4.0 MB"
+            "Server update: 25% of 4.0 MB"
         );
-        assert!(
-            say(false, &progress, None)
-                .unwrap()
-                .starts_with("Downloading the local server:")
-        );
+        assert_eq!(say(false, &progress, None).unwrap(), "Local server: 25% of 4.0 MB");
         assert_eq!(say(true, &progress, Some(Ok(outcome(false)))), None);
         assert!(
             say(true, &progress, Some(Ok(outcome(true))))
