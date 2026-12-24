@@ -376,7 +376,7 @@ fn assert_first_potion_effects(messages: &[Vec<u8>], drinker: u64, cast: i32) {
         .iter()
         .filter_map(|m| m.get(7..))
         .filter(|p| p.starts_with(&[35, 0, 16, 0]))
-        .map(|p| (guid(p, 4), word(p, 20), word(p, 28)))
+        .map(|p| (guid(p, 4), word(p, 20), word(p, 24)))
         .collect();
     assert_eq!(plays.len(), 2, "one cast and one trophy: {plays:?}");
     assert!(plays.contains(&(drinker, cast, 0)), "immediate potion cast {cast}: {plays:?}");

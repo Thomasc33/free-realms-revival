@@ -643,7 +643,7 @@ mod tests {
         let burst = &packets[1];
         assert_eq!(&burst[4..12], &player.guid.to_le_bytes());
         assert_eq!(&burst[20..24], &15895_i32.to_le_bytes());
-        assert_eq!(&burst[28..32], &1000_u32.to_le_bytes());
+        assert_eq!(&burst[24..32], &1000_u64.to_le_bytes(), "a second later, for its own time");
         assert_eq!(&burst[32..44], &[0; 12], "bind the trophy to the player's head, not the floor");
         assert_eq!(nearby, packets[1..]);
         for fact in [FightFact::Won { fight: 12350 }, clear] {
