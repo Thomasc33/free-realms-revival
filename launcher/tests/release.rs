@@ -1076,3 +1076,29 @@ fn installed_server_programs_can_be_started_and_data_cannot() {
     let mode = |path: &str| fs::metadata(folder.server().join(path)).unwrap().permissions().mode() & 0o111;
     assert_eq!((mode("bin/osfr-gateway"), mode("content/a.json")), (0o100, 0));
 }
+
+#[test]
+fn a_server_for_another_kind_of_computer_is_replaced_at_the_same_version() {
+    let (folder, site) = (Folder::new(), Site::new());
+    let gateway = format!("bin/{}", platform::program("osfr-gateway"));
+    site.publish("v1", &[(gateway.as_str(), b"gateway v1")], None);
+    site.sync(&folder.server()).unwrap();
+    let marker = folder.server().join(".osfr-release.json");
+    let settings = osfr_launcher::local::LocalSettings::packaged(folder.server().parent().unwrap());
+    let program = settings.program("osfr-gateway");
+    assert!(!settings.missing().contains(&program));
+
+    // The folder is moved here from another kind of computer.
+    let mut manifest: serde_json::Value = serde_json::from_slice(&fs::read(&marker).unwrap()).unwrap();
+    manifest["platform"] = OTHER.into();
+    fs::write(&marker, manifest.to_string()).unwrap();
+    assert!(settings.missing().contains(&program), "PLAY must not start it");
+    assert!(site.sync(&folder.server()).unwrap().installed);
+    assert!(!settings.missing().contains(&program));
+    assert!(!site.sync(&folder.server()).unwrap().installed, "once");
+
+    // The signed release of another kind has the same version, and is not this one.
+    let source = ReleaseSource { platform: OTHER, ..site.source() };
+    let error = release::sync(&folder.server(), &source, false, &AtomicBool::new(false), |_| {}).unwrap_err();
+    assert!(error.contains(OTHER), "{error}");
+}

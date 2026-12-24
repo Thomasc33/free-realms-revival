@@ -68,6 +68,9 @@ A USB stick may still get a drive letter. A folder made by an older version keep
 behind them. **With such a folder, the game and launcher can still reach your files directly.** This program leaves it alone. A later version
 may offer to close it, but will never do that by itself.
 
+**One Wine for one folder:** the file `made-by-wine` in the Windows folder names the Wine that made it. No other one opens it, because that
+could damage it. If that Wine is gone, the program says which one it was.
+
 The launcher's own protective sandbox for the game does not work in Wine. Your own realm starts without it.
 For somebody else's realm the launcher asks you first: only go on if you trust that host.
 

@@ -4,6 +4,7 @@
 #
 # The caller sets: DATA (our writable folder), PACKAGE (folder with osfr-launcher.exe and VERSION),
 # WINE_CANDIDATES, PRIVATE_WINE_BIN, WINE_WHAT, and the functions ui_busy, ui_error and offer_wine.
+# The native launcher (launcher/src/wine.rs) keeps the same files by the same rules: change both together.
 # It may set wine_fits, which says whether a Wine that was found may open our prefix.
 
 use_data() { # FOLDER: keep everything there from now on
@@ -14,6 +15,7 @@ use_data() { # FOLDER: keep everything there from now on
     LAUNCHER="$LAUNCHER_DIR/osfr-launcher.exe"
     STAMP="$LAUNCHER_DIR/installed-by-package"
     CLOSED="$PREFIX/closed-by-package"
+    MAKER="$PREFIX/made-by-wine"
     LOG="$DATA/setup.log"
 }
 use_data "$DATA"
@@ -201,13 +203,39 @@ close_prefix() {
     done
 }
 
+wine_name_of() { # WINE: how the file made-by-wine names it
+    if [ "$1" = "$PRIVATE_WINE_BIN" ]; then echo private; else printf '%s\n' "$1"; fi
+}
+
+# prefix_maker: prints the Wine that made our prefix. No other one may open it. A prefix from before there
+# was that file belongs to the Wine that last worked with it.
+prefix_maker() {
+    local last
+    if [ -s "$MAKER" ]; then
+        cat "$MAKER"
+        return
+    fi
+    [ -f "$PREFIX/system.reg" ] && [ -s "$DATA/wine-ok" ] || return 1
+    last="$(cat "$DATA/wine-ok")"
+    [ "${last% wine-*}" != "$last" ] || return 1
+    wine_name_of "${last% wine-*}"
+}
+
+made_our_prefix() { # WINE: it did, or nobody has
+    local maker
+    maker="$(prefix_maker)" || return 0
+    [ "$maker" = "$(wine_name_of "$1")" ] || [ "$maker" -ef "$1" ]
+}
+
 # make_prefix: fails, and leaves no half-made prefix, if this Wine cannot run 32-bit programs.
 make_prefix() {
     local fresh=1
     [ -f "$PREFIX/system.reg" ] && fresh=0
     mkdir -p "$PREFIX"
     # Marked before Wine fills it, so that a setup that is cut off is closed the next time.
-    [ -e "$PREFIX/drive_c" ] || : >"$CLOSED"
+    if [ ! -e "$PREFIX/drive_c" ] && [ ! -L "$PREFIX/drive_c" ]; then
+        : >"$CLOSED" && wine_name_of "$WINE" >"$MAKER" || return 1
+    fi
     log "prefix with $WINE ($("$WINE" --version 2>/dev/null))"
     if [ "$fresh" -eq 1 ]; then
         # Without mscoree and mshtml Wine skips its offers to fetch .NET and a web engine.
@@ -218,7 +246,8 @@ make_prefix() {
         return 0
     fi
     log 'this Wine did not run a 32-bit program'
-    if [ "$fresh" -eq 1 ] && [ ! -e "$LAUNCHER_DIR" ]; then
+    # Only a folder that was marked as it was new, and that nobody has used.
+    if [ "$fresh" -eq 1 ] && [ -f "$CLOSED" ] && [ ! -s "$CLOSED" ] && [ ! -e "$LAUNCHER_DIR" ]; then
         WINEPREFIX="$PREFIX" "$(dirname "$WINE")/wineserver" -k >/dev/null 2>&1 || true
         rm -rf "${DATA:?}/prefix"
     fi
@@ -247,6 +276,10 @@ find_wine() { # sets WINE; a Wine from the system comes first, our private copy 
             log "$candidate is not the kind of Wine for this prefix"
             continue
         fi
+        if ! made_our_prefix "$candidate"; then
+            log "$candidate did not make this prefix"
+            continue
+        fi
         major="$(wine_major "$candidate")" || continue
         if [ "$major" -lt 8 ]; then
             log "$candidate is Wine $major: too old"
@@ -264,10 +297,25 @@ ready_wine() {
     if close_prefix; then
         # From now on, other links in there are the player's.
         if [ -f "$CLOSED" ] && [ ! -s "$CLOSED" ]; then echo closed >"$CLOSED"; fi
+        [ -s "$MAKER" ] || wine_name_of "$WINE" >"$MAKER"
         return 0
     fi
     ui_error "Your own folders could not be taken out of the Windows folder. Details: $LOG"
     return 1
+}
+
+# offer_wine, unless our prefix belongs to a Wine that a download cannot bring back.
+offer_other_wine() { # REASON
+    local maker
+    if maker="$(prefix_maker)" && [ "$maker" != private ]; then
+        ui_error "Your Free Realms folder was made with another Wine, and that one was not found or does not work now: $maker
+
+A different Wine could damage the folder, and your characters are in it. So nothing was changed. Please install that Wine again.
+
+The folder: $PREFIX"
+        return 1
+    fi
+    offer_wine "$1"
 }
 
 # Find a Wine that runs 32-bit programs and make the prefix with it, asking the player as needed.
@@ -275,7 +323,7 @@ find_working_wine() {
     local tries now
     for tries in 1 2 3; do
         if ! find_wine; then
-            offer_wine "No usable Wine was found. $WINE_WHAT" || return 1
+            offer_other_wine "No usable Wine was found. $WINE_WHAT" || return 1
             continue
         fi
         now="$WINE $("$WINE" --version 2>/dev/null)"
@@ -290,7 +338,7 @@ find_working_wine() {
         [ "$WINE" != "$PRIVATE_WINE_BIN" ] || break
         printf '%s\n' "$WINE" >"$DATA/wine-refused"
         find_wine && continue # there is another one
-        offer_wine "The Wine on this computer ($WINE) cannot run 32-bit programs, and the game is a 32-bit program." || return 1
+        offer_other_wine "The Wine on this computer ($WINE) cannot run 32-bit programs, and the game is a 32-bit program." || return 1
     done
     ui_error "Wine did not start. Details: $LOG"
     return 1

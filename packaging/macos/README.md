@@ -107,6 +107,12 @@ A USB stick or disk image may still get a drive letter. A folder made by an olde
 files behind them. **With such a folder, the game and launcher can still reach your files directly.** The app leaves it alone. A later
 version may offer to close it, but will never do that by itself.
 
+**One Wine for one folder:** the file `made-by-wine` in the Windows folder names the Wine that made it. The app opens it with no other one,
+because that could damage it. If that Wine is gone, the app says which one it was.
+
+**The native launcher** (`launcher/README.md`) uses the same Wine and the same Windows folder, but keeps its characters outside. The first
+time, it offers to copy the ones from this app.
+
 The launcher's own protective sandbox for the game does not work in Wine. Your own realm starts without it.
 For somebody else's realm the launcher asks you first: only go on if you trust that host.
 

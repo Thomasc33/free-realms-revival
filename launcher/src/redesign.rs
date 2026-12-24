@@ -128,6 +128,8 @@ impl Launcher {
             self.unprotected_window(ctx);
         } else if self.runner.asking() {
             self.wine_window(ctx);
+        } else if self.runner.offering() {
+            self.characters_window(ctx);
         } else if modal {
             self.update_window(ctx);
         } else {
@@ -292,7 +294,7 @@ impl Launcher {
     /// v0.3.2: the choices players expect back next time, in `FreeRealmsExpanded/launcher.json` under
     /// `platform::config_home`.
     /// v0.3.4: through auth, so the folder is made private (and repaired) before launcher.json.
-    fn prefs_path() -> Option<std::path::PathBuf> {
+    pub(super) fn prefs_path() -> Option<std::path::PathBuf> {
         auth::ensure_app_directory()
             .ok()
             .map(|app| app.join("launcher.json"))
@@ -337,7 +339,7 @@ impl Launcher {
         self.restore_servers(auth::profiles());
     }
 
-    fn apply_prefs(&mut self, prefs: &serde_json::Value) {
+    pub(super) fn apply_prefs(&mut self, prefs: &serde_json::Value) {
         self.fit_window = true;
         self.download_pending = prefs["download_pending"].as_bool().unwrap_or(false);
         if let (Some(width), Some(height)) = (

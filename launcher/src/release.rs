@@ -71,7 +71,7 @@ fn signed_manifest(
     if manifest.tag.as_deref() != Some(tag) {
         return Err(format!("The {kind} manifest is for a different release."));
     }
-    if manifest.platform.as_deref().unwrap_or(WINDOWS_X64) != source.platform {
+    if !is_for(&manifest, source.platform) {
         return Err(format!("The {kind} manifest is for a different kind of computer. {NOT_FOR_THIS_COMPUTER}"));
     }
     Ok((manifest, raw, signature))
@@ -264,6 +264,16 @@ fn installed(server: &Path) -> Option<Manifest> {
     parse(&bounded_read(&marker, MANIFEST_LIMIT).ok()?, &LIMITS).ok()
 }
 
+/// Whether a manifest is for `platform`: only the one for Windows x64 leaves its name out.
+fn is_for(manifest: &Manifest, platform: &str) -> bool {
+    manifest.platform.as_deref().unwrap_or(WINDOWS_X64) == platform
+}
+
+/// Whether the release in `server` says that its programs are for another kind of computer.
+pub(crate) fn for_another_computer(server: &Path) -> bool {
+    installed(server).is_some_and(|manifest| !is_for(&manifest, platform::NAME))
+}
+
 /// The tag of the installed release if it is from our own line: the marker still carries a
 /// signature by `key`. An install made by the upstream launcher has none, or a stale one.
 fn installed_ours(server: &Path, key: &[u8; 32]) -> Option<String> {
@@ -436,16 +446,18 @@ pub fn sync(
     };
     let latest = attempt(cancel, 1, || latest_tag(&api, cancel))?;
     let previous = installed(server);
+    // The same release for another kind of computer (a folder that was moved) is installed anew.
+    let fits = previous.as_ref().is_some_and(|manifest| is_for(manifest, source.platform));
     let Some(tag) = latest else {
         // Nothing to update to is not an error for an installed server.
         return match previous.and_then(|m| m.tag) {
-            Some(tag) if !force => Ok(current(tag)),
+            Some(tag) if !force && fits => Ok(current(tag)),
             _ => Err("This project has not published a server release yet.".into()),
         };
     };
     if let Some(ours) = installed_ours(server, &source.key) {
         if ours == tag {
-            if !force {
+            if !force && fits {
                 return Ok(current(tag));
             }
         } else if Version::parse(ours.trim_start_matches('v')).is_ok() && !newer(&tag, &ours) {

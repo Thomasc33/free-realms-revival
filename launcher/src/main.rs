@@ -673,6 +673,8 @@ pub(crate) struct Launcher {
     /// T771: the servers "Play locally" started; dropping it stops them when the client closes.
     local: Option<LocalRealm>,
     pending_local: Option<mpsc::Receiver<Result<(Game, Option<Responder>, LocalRealm), String>>>,
+    /// The last realm's servers, while they save and end.
+    stopping: Option<std::thread::JoinHandle<()>>,
     /// The folder holding `server/` (the launcher's own), and where its releases come from.
     launcher_dir: Option<PathBuf>,
     release: ReleaseSource,
@@ -795,6 +797,7 @@ impl Launcher {
             child: None,
             local: None,
             pending_local: None,
+            stopping: None,
             launcher_dir: None,
             release: ReleaseSource::default(),
             server_job: None,
@@ -1103,10 +1106,13 @@ impl Launcher {
         };
         let original_files = self.original_files;
         let looks = self.mods_start(Vec::new());
+        let stopping = self.stopping.take();
         let (sender, receiver) = mpsc::channel();
         self.pending_local = Some(receiver);
         self.message = starting("Starting the local realm...");
         std::thread::spawn(move || {
+            // The last servers still hold the ports and the characters.
+            stopping.map(std::thread::JoinHandle::join);
             let _ = sender.send(ready_to_run().and_then(|()| {
                 start_local(
                     &local,
@@ -1119,6 +1125,16 @@ impl Launcher {
                 )
             }));
         });
+    }
+
+    /// Stop the local realm away from the window: its servers save first (`LocalRealm`'s `drop`).
+    fn stop_local(&mut self, ctx: &egui::Context) {
+        let Some(realm) = self.local.take() else { return };
+        let ctx = ctx.clone();
+        self.stopping = Some(std::thread::spawn(move || {
+            drop(realm);
+            ctx.request_repaint();
+        }));
     }
 
     /// The window size the game gets. In Wine it must fit the screen (`LaunchSettings::within`);
@@ -1177,6 +1193,7 @@ impl Launcher {
             && self.pending_local.is_none()
             && self.child.is_none()
             && self.local.is_none()
+            && self.stopping.is_none()
             && !self.play_after_server
             && self.server_job.is_none()
             && self.client_job.is_none()
@@ -2193,11 +2210,16 @@ impl eframe::App for Launcher {
                 ctx.set_zoom_factor(zoom);
             }
         }
+        let native = ctx.input(|i| i.viewport().native_pixels_per_point.unwrap_or(1.0));
         let screen = ctx.input(|i| {
-            let native = i.viewport().native_pixels_per_point.unwrap_or(1.0);
             Some(i.viewport().monitor_size? * i.pixels_per_point() / native)
         });
-        self.room = platform::window_room().or(screen.map(|size| LaunchSettings::room(size.x, size.y)));
+        self.room = platform::window_room().or(screen.map(|size| {
+            let room = LaunchSettings::room(size.x, size.y);
+            // Wine's windows on Linux count the screen's real pixels, also on a scaled desktop.
+            let scale = if cfg!(target_os = "linux") { native } else { 1.0 };
+            (room.0 * scale, room.1 * scale)
+        }));
         if self.fit_window
             && let Some(room) = self.room
         {
@@ -2259,6 +2281,7 @@ impl eframe::App for Launcher {
         self.poll_server();
         self.poll_client();
         self.poll_wine();
+        self.poll_characters();
         self.poll_mods(ctx);
         self.poll_report(ctx);
         if let Some(receiver) = &self.pending_local {
@@ -2314,6 +2337,9 @@ impl eframe::App for Launcher {
                 Err(mpsc::TryRecvError::Empty) => (),
             }
         }
+        if self.stopping.as_ref().is_some_and(std::thread::JoinHandle::is_finished) {
+            self.stopping = None;
+        }
         if let Some((child, _)) = self.child.as_mut() {
             match child.try_wait() {
                 Ok(Some(ending)) => {
@@ -2321,7 +2347,7 @@ impl eframe::App for Launcher {
                     self.stop_announcer();
                     self.child = None;
                     self.staff = admin::Panel::default();
-                    self.local = None;
+                    self.stop_local(ctx);
                     self.message = match ending {
                         Ending::Closed => "The client has closed.",
                         Ending::NeverStarted => {
@@ -2606,6 +2632,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 launcher.profiles = saved_profiles();
             }
             launcher.start_release_checks(&cc.egui_ctx);
+            launcher.find_characters();
             launcher.load_prefs();
             launcher.welcome_open = welcome_preview;
             launcher.patch_preview = patch_preview;

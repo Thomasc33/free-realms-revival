@@ -182,7 +182,7 @@ check 'the characters are copied' cmp "$(user_in "$base")/AppData/Local/FreeReal
 check '  with the login key' grep -q key "$(user_in "$arm")/AppData/Roaming/FreeRealmsExpanded/key"
 check '  no half copy is left' test -z "$(find "$arm" -name '*.copying')"
 check '  Wine 11.0 did not run' not said "wine $base/"
-after="$(cd "$base/prefix" && find . -not -path './drive_c/FreeRealmsRevival*' | sort)"
+after="$(cd "$base/prefix" && find . -not -path './drive_c/FreeRealmsRevival*' -not -name made-by-wine | sort)"
 check '  the older folder is unchanged' test "$before" = "$after"
 echo changed >"$(user_in "$arm")/AppData/Local/FreeRealmsExpanded/server/state/characters"
 start ''
@@ -238,5 +238,24 @@ mac 'Intel, macOS 27' 0 27.0
 start 'Set up/Download Wine'
 check 'no choice on Intel' not said Mach9
 check '  the launcher starts' said 'run C:\FreeRealmsRevival\osfr-launcher.exe'
+
+mac 'Two Wines' 0 27.0
+mkdir -p "$work/first" "$work/second"
+cp "$work/build/intel.tar.xz/Contents/Resources/wine/bin/wine" "$work/first/wine"
+cp "$work/first/wine" "$work/second/wine"
+export FRR_WINE="$work/first/wine"
+start 'Set up'
+check 'a Wine of the player makes the folder' test "$(cat "$base/prefix/made-by-wine")" = "$FRR_WINE"
+export FRR_WINE="$work/second/wine"
+start ''
+check '  another one does not open it, and no download is offered' not said "wine $work/second/wine"
+check '  and the player is told which one made it' said "was not found or does not work now: $work/first/wine"
+rm "$base/prefix/made-by-wine"
+start ''
+check '  also in a folder from before that was written down' not said "wine $work/second/wine"
+export FRR_WINE="$work/first/wine"
+start ''
+check '  the first one still does' said 'run C:\FreeRealmsRevival\osfr-launcher.exe'
+unset FRR_WINE
 
 [ "$failures" -eq 0 ] || { echo "$failures failed"; exit 1; }

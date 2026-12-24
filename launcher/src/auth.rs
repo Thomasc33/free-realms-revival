@@ -595,6 +595,36 @@ fn private_permissions(path: &Path, directory: bool) -> Result<(), AuthError> {
     if !own || found.mode() & 0o777 != if directory { 0o700 } else { 0o600 } {
         return Err(AuthError::KeyStorage);
     }
+    clear_access_list(path)
+}
+
+/// A Mac folder can hand an access list to what is made in it, and such a list opens a file to others
+/// whatever its mode says. `path` is no link: every caller has checked that.
+#[cfg(target_os = "macos")]
+fn clear_access_list(path: &Path) -> Result<(), AuthError> {
+    use std::{ffi::{CString, c_char, c_int, c_void}, os::unix::ffi::OsStrExt};
+    unsafe extern "C" {
+        fn acl_init(count: c_int) -> *mut c_void;
+        fn acl_set_file(path: *const c_char, kind: c_int, list: *mut c_void) -> c_int;
+        fn acl_free(list: *mut c_void) -> c_int;
+    }
+    const ACL_TYPE_EXTENDED: c_int = 0x100;
+    let path = CString::new(path.as_os_str().as_bytes()).map_err(|_| AuthError::KeyStorage)?;
+    // SAFETY: a new empty list, freed once, and a path that ends in NUL (sys/acl.h).
+    let set = unsafe {
+        let list = acl_init(1);
+        if list.is_null() {
+            return Err(AuthError::KeyStorage);
+        }
+        let set = acl_set_file(path.as_ptr(), ACL_TYPE_EXTENDED, list);
+        acl_free(list);
+        set
+    };
+    if set == 0 { Ok(()) } else { Err(AuthError::KeyStorage) }
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn clear_access_list(_: &Path) -> Result<(), AuthError> {
     Ok(())
 }
 
@@ -607,12 +637,14 @@ fn create_directory(path: &Path) -> io::Result<()> {
 #[cfg(unix)]
 fn create_file(path: &Path) -> Result<File, AuthError> {
     use std::os::unix::fs::OpenOptionsExt;
-    fs::OpenOptions::new()
+    let file = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .mode(0o600)
         .open(path)
-        .map_err(|_| AuthError::KeyStorage)
+        .map_err(|_| AuthError::KeyStorage)?;
+    clear_access_list(path)?; // before anything secret is in it
+    Ok(file)
 }
 
 #[cfg(windows)]

@@ -3,6 +3,7 @@
 pub mod assets;
 pub mod card_art;
 pub mod auth;
+pub mod bring;
 pub mod character_select;
 pub mod client_fixes;
 pub mod client_text;

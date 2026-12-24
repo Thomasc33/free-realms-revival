@@ -248,19 +248,27 @@ Windows on ARM. Only the game itself is a Windows program and runs in Wine on ma
 
 What differs by system is in `src/platform.rs` and those files.
 
-- **Wine:** the launcher looks for the one chosen in Settings, else `FRR_WINE`, an installed Wine 8 or newer,
-  CrossOver, and then its own copy. When none works it offers the download that `packaging/common/pins.sh` pins (a test
+- **Wine:** the launcher looks for the one chosen in Settings, else `FRR_WINE`, an installed Wine 8 or newer, its own
+  copy, and then CrossOver. When none works it offers the download that `packaging/common/pins.sh` pins (a test
   compares the two). It makes the Windows folder in `prefix/` and first proves that 32-bit programs run in it. What
   the game says in Wine goes to `game.log` beside it. The client reaches local servers on 127.0.0.1.
-- **What the game sees:** the client's folder is drive `Y:`. A Windows folder the launcher makes itself has no `Z:` drive
-  for the whole disk and no links to the player's Desktop, Documents and so on.
+- **One Wine for one Windows folder:** `prefix/made-by-wine` names the Wine that made it, and no other one opens it. The
+  packages keep the same files by the same rules (`packaging/common/core.sh`), so both can use one folder in turn.
+- **What the game sees:** the client's folder, as drive `Y:` if no other drive holds it. A Windows folder that is new has no
+  `Z:` drive for the whole disk and no links to the player's Desktop, Documents and so on. It is marked before Wine fills
+  it (`prefix/closed-by-package`) and closed again at every start. An older folder without the mark, and a CrossOver
+  bottle, stay as they are.
+- **Characters from the packages:** those apps keep the player's data inside the Windows folder, this launcher in the
+  folders above. While it has no characters of its own it offers to copy them, with the login keys and the game
+  (`src/bring.rs`). The two are separate after that, and the window says so.
 - **Window size:** the game must fit between the Mac's menu bar and Dock, or macOS shrinks its window and the picture is
   squeezed. The launcher makes the size fit at every start and says so in Settings.
 - **No sandbox:** Wine does not protect the player's files. For another person's realm the launcher shows the same
   warning and asks for the same consent as in Windows when the sandbox fails. It never starts the game unprotected by itself.
-- **Apple Silicon:** the usual Wine needs Rosetta 2, and the launcher says so. A Wine made for Apple Silicon can be chosen in
-  Settings; it gets a Windows folder of its own (`prefix-arm64`). `FRR_ARM64_WINE=1` offers the experimental Mach9 build
-  of the packages, in the packages' own folder for it. It is never the default.
+- **Apple Silicon:** with macOS 27 or later the launcher asks which Wine to use, as the package does. Mach9 0.8.1, a young
+  third-party project that needs no Rosetta 2, comes first; Wine 11.0 with Rosetta 2 is the other choice. Who has a
+  folder already keeps its Wine. The answer is kept in `which-wine` once it has worked, and Settings asks again. On
+  earlier versions only Wine 11.0 is offered. Scripts and other ARM Wines are refused, for they could damage the folder.
 - **Linux on ARM:** there is no Wine to download. Install one that runs Intel programs (Hangover, or Wine through
   FEX or box64) and choose it in Settings.
 
@@ -284,22 +292,26 @@ To test the macOS and Linux download code on Windows, build with `RUSTFLAGS="--c
 
 ### What was tried (2026-12-23)
 
-On one Mac: M4 Pro, macOS 27.3, a 1920 x 1080 display. The game ran on the experimental Mach9 0.8.1, with a home folder
+On one Mac: M4 Pro, macOS 27.3, a 1920 x 1080 display. The game ran on Mach9 0.8.1, with a home folder
 of its own and a macOS sandbox profile around everything.
 
 | Check | Result |
 |---|---|
 | macOS on Apple Silicon: `cargo build --locked` | Builds, links and runs |
-| macOS on Apple Silicon: `--lib`, `--bins` and `tests/{auth,patch,release,ui}.rs` | Passed: 291. The tests that need a player's client, a network or Windows are skipped or not built |
+| macOS on Apple Silicon: `--lib`, `--bins` and `tests/{auth,patch,release,ui}.rs` | Passed: 298 (`broker_endpoints.rs` too). The tests that need a player's client, a network or Windows are skipped or not built |
 | Launcher pages at 640 x 480 to 1280 x 800 (captures) | Looked at; the Wine texts were shortened to fit |
 | PLAY with no Wine, then "Download Wine" (Mach9, 115 MB) | Offered, downloaded, checked and unpacked by the launcher |
+| "Use Mach9" in the question about the two ways, with no Windows folder | Asked before anything ran. The new folder is marked and closed, `Templates` too; the answer was remembered |
+| Leaving in the middle of a walk | The servers saved and ended in 0.13 s. The last steps, not on disk at that moment, were there at the next start |
+| Characters from the packages | Offered, copied with the game in about a second, same character at the same place. The package's folder was a stand-in, filled with this launcher's own realm: not one that the Windows launcher made |
+| Key files in a folder with an inherited access list | The list is taken off new and existing files |
 | Local realm with ARM servers, started by PLAY | Starts; stops when the game closes. After `kill -9` of the launcher both servers saved and were gone within a second; the game window stays open until the player closes it |
 | The game on Mach9 | New character, walked in the world, left by Exit Game, came back to the same character. Three short runs, the longest about two minutes. No fights, minigames, full screen or long sessions; the sound was not listened to |
 | Window size | 1600 x 992 opened as 1600 x 959, squeezed. With the limit the picture and the window are both 1600 x 959 |
 | Server update check on macOS | The release has no Mac server; the launcher says so and keeps the installed one |
 | Intel Mac, Linux x64 | `cargo check` passes; for Linux with stand-ins for the C headers and libudev. Not linked, not run |
 | Linux on ARM | `cargo check --tests` passed on 2026-12-23, before the changes made on the Mac. Not linked, not run |
-| Windows x64: the whole test suite | Passed on a Windows PC before the changes made on the Mac. **Not repeated since**: with them only `cargo check --tests` ran, from the Mac, and passed |
+| Windows x64: the whole test suite | Passed on a Windows PC before the changes made on the Mac. **Not repeated since**: with those only `cargo check --tests` ran, from the Mac, and passed |
 | `aarch64-pc-windows-gnullvm` | Built and linked with its icon, before those changes. Not run |
 | The pinned Wine downloads | All three match their SHA-256 |
 | The usual Wine 11.0 with Rosetta 2, CrossOver, a Mac without Rosetta 2, joining another person's realm from a Mac, the client download on a Mac | Not tried |

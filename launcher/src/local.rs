@@ -22,6 +22,8 @@ pub const LOGIN_PORT: u16 = 20042;
 pub const LOCAL_HANDLE: &str = "local";
 /// How long a server may take to open its port before PLAY gives up and shows its log.
 const START_TIMEOUT: Duration = Duration::from_secs(45);
+/// (R) How long a server may take to save and end by itself before it is ended.
+const STOP_TIMEOUT: Duration = Duration::from_secs(10);
 /// SHA-256 of the client's 16-byte login protocol key. Every Free Realms client holds the key in
 /// FreeRealms.exe as a NUL-terminated base64 string; the launcher copies it from the player's own
 /// client on first local play, so no release ever ships it.
@@ -279,7 +281,9 @@ impl LocalSettings {
     /// key is not one: [`LocalRealm::start`] takes it from the client.
     pub fn missing(&self) -> Vec<PathBuf> {
         let files = ["osfr-gateway", "osfr-login", "osfr-account"].map(|name| self.program(name));
-        let mut missing: Vec<PathBuf> = files.into_iter().filter(|path| !path.is_file()).collect();
+        // A server folder from another kind of computer has programs, but none for this one.
+        let foreign = self.bin_dir.parent().is_some_and(crate::release::for_another_computer);
+        let mut missing: Vec<PathBuf> = files.into_iter().filter(|path| foreign || !path.is_file()).collect();
         if !self.content.is_dir() {
             missing.push(self.content.clone());
         }
@@ -878,6 +882,16 @@ fn udp_taken(address: SocketAddr) -> bool {
 impl Drop for LocalRealm {
     fn drop(&mut self) {
         // Only the handles this launcher started; never a process found by name.
+        // A server with a pipe stops by itself when that closes, and saves first: the gateway may
+        // still hold some seconds of a player's way.
+        let asked = self.children.iter_mut().filter_map(|child| child.stdin.take()).count() > 0;
+        let started = Instant::now();
+        while asked
+            && started.elapsed() < STOP_TIMEOUT
+            && self.children.iter_mut().any(|child| matches!(child.try_wait(), Ok(None)))
+        {
+            std::thread::sleep(Duration::from_millis(20));
+        }
         for child in self.children.iter_mut().rev() {
             let _ = child.kill();
             let _ = child.wait();
@@ -920,6 +934,33 @@ mod tests {
         assert_eq!(adopt_install(&old, &home), home);
         assert_eq!(adopt_install(&home, &home), home);
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_stopped_server_saves_first_and_one_that_hangs_is_ended() {
+        let dir = std::env::temp_dir().join(format!("osfr-stop-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let exe = dir.join("server");
+        let stop = |ending: &str| {
+            fs::write(&exe, format!("#!/bin/sh\ncat >/dev/null\n{ending}\n")).unwrap();
+            crate::platform::make_runnable(&exe).unwrap();
+            let any = SocketAddr::from(([127, 0, 0, 1], 9));
+            let mut realm = LocalRealm {
+                children: Vec::new(), gateway: any, login: any, broker: any, admin_addr: None,
+                log_dir: dir.clone(), identity: [0; 32],
+            };
+            let _ = fs::remove_file(dir.join("gateway.log"));
+            realm.spawn(&exe, &[], "gateway").unwrap();
+            let started = Instant::now();
+            drop(realm);
+            started.elapsed()
+        };
+        let quick = stop(&format!("sleep 1; echo saved >'{}/saved'", dir.display()));
+        assert!(dir.join("saved").is_file() && quick < STOP_TIMEOUT);
+        assert!(stop("exec sleep 60") < STOP_TIMEOUT + Duration::from_secs(5));
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
