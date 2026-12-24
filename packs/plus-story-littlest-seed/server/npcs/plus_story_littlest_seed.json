@@ -28,7 +28,8 @@
     4110002,
     4110003,
     4110004,
-    4110101
+    4110101,
+    4110007
    ],
    "quests_given": [],
    "quests_accepted": [],
@@ -135,6 +136,116 @@
    "greeting_string_id": 7320031,
    "quest_ids_given": [
     4110005
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ]
+  },
+  {
+   "npc_id": 9790100006,
+   "name": "Nana Gasket",
+   "name_string_id": 7321050,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 573,
+   "position": [
+    -2254.0,
+    -17.0,
+    583.0
+   ],
+   "heading": 0.6,
+   "scale": 1.0,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "greeting_string_id": 7321051,
+   "quest_ids_given": [
+    4110008,
+    4110010
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ]
+  },
+  {
+   "npc_id": 9790100007,
+   "name": "Bogwin",
+   "name_string_id": 7321060,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 221,
+   "position": [
+    54.5,
+    24.8,
+    -418.0
+   ],
+   "heading": 0.8,
+   "scale": 1.0,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "greeting_string_id": 7321061,
+   "quest_ids_given": [
+    4110009
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ]
+  },
+  {
+   "npc_id": 9790100008,
+   "name": "Tuppence Thimblewick",
+   "name_string_id": 7321070,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 366,
+   "position": [
+    -396.8,
+    -18.6,
+    -1211.0
+   ],
+   "heading": 3.0,
+   "scale": 1.0,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "greeting_string_id": 7321071,
+   "quest_ids_given": [
+    4110011,
+    4110012
    ],
    "quests_given": [],
    "quests_accepted": [],

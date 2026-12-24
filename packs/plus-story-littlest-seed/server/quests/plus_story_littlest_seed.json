@@ -1030,6 +1030,579 @@
    "intro_text_string_id": 7310202,
    "end_text_string_id": 7310203,
    "enabled": true
+  },
+  {
+   "id": 4110007,
+   "title_string_id": 7300700,
+   "giver_npc_id": 9790100001,
+   "prerequisite_quest_ids": [
+    4110006
+   ],
+   "objectives": [
+    {
+     "kind": "talk_to_npc",
+     "id": 1,
+     "text_string_id": 7300714,
+     "npc_id": 9790100006,
+     "lines": [
+      {
+       "text_id": 7300710,
+       "response_text_id": 7300711
+      },
+      {
+       "text_id": 7300712,
+       "response_text_id": 7300713
+      }
+     ],
+     "complete_after_dialogue": true,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+      }
+     ]
+    },
+    {
+     "kind": "finish_minigame",
+     "id": 2,
+     "text_string_id": 7300715,
+     "minigame_id": 631,
+     "count": 1,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. Starts from the Games window or at the speedway. Any place counts, no Kart Driver job is asked."
+      }
+     ]
+    },
+    {
+     "kind": "talk_to_npc",
+     "id": 3,
+     "text_string_id": 7300718,
+     "npc_id": 9790100006,
+     "lines": [
+      {
+       "text_id": 7300716,
+       "response_text_id": 7300717
+      }
+     ],
+     "complete_after_dialogue": true,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+      }
+     ]
+    }
+   ],
+   "rewards": [
+    {
+     "coins": 30,
+     "items": [],
+     "job_xp": {},
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. Coins follow the small sums of the original quests."
+      }
+     ]
+    }
+   ],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ],
+   "description_string_id": 7300701,
+   "intro_text_string_id": 7300702,
+   "end_text_string_id": 7300703,
+   "enabled": true
+  },
+  {
+   "id": 4110008,
+   "title_string_id": 7300800,
+   "giver_npc_id": 9790100006,
+   "prerequisite_quest_ids": [
+    4110007
+   ],
+   "objectives": [
+    {
+     "kind": "collect_node",
+     "id": 1,
+     "text_string_id": 7300810,
+     "node_type": "plus-story-lost-verse",
+     "quantity": 5,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. Pickups made for this quest."
+      }
+     ]
+    },
+    {
+     "kind": "talk_to_npc",
+     "id": 2,
+     "text_string_id": 7300828,
+     "npc_id": 9790100007,
+     "lines": [
+      {
+       "text_id": 7300811,
+       "choices": [
+        {
+         "response_text_id": 7300812,
+         "then": [
+          {
+           "text_id": 7300813,
+           "response_text_id": 7300814
+          }
+         ]
+        },
+        {
+         "response_text_id": 7300815,
+         "then": [
+          {
+           "text_id": 7300816,
+           "response_text_id": 7300817
+          }
+         ]
+        },
+        {
+         "response_text_id": 7300818,
+         "then": [
+          {
+           "text_id": 7300819,
+           "response_text_id": 7300820
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text_id": 7300821,
+       "choices": [
+        {
+         "response_text_id": 7300822,
+         "then": [
+          {
+           "text_id": 7300823,
+           "response_text_id": 7300824
+          }
+         ]
+        },
+        {
+         "response_text_id": 7300825,
+         "then": [
+          {
+           "text_id": 7300826,
+           "response_text_id": 7300827
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "complete_after_dialogue": true,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+      }
+     ]
+    }
+   ],
+   "rewards": [
+    {
+     "coins": 20,
+     "items": [],
+     "job_xp": {},
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. Coins follow the small sums of the original quests."
+      }
+     ]
+    }
+   ],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ],
+   "description_string_id": 7300801,
+   "intro_text_string_id": 7300802,
+   "end_text_string_id": 7300803,
+   "enabled": true
+  },
+  {
+   "id": 4110009,
+   "title_string_id": 7300900,
+   "giver_npc_id": 9790100007,
+   "prerequisite_quest_ids": [
+    4110008
+   ],
+   "objectives": [
+    {
+     "kind": "finish_minigame",
+     "id": 1,
+     "text_string_id": 7300910,
+     "minigame_id": 201,
+     "count": 1,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. Starts from the Games window or at the music stand in Wugachug. No job is asked."
+      }
+     ]
+    },
+    {
+     "kind": "talk_to_npc",
+     "id": 2,
+     "text_string_id": 7300915,
+     "npc_id": 9790100007,
+     "lines": [
+      {
+       "text_id": 7300911,
+       "response_text_id": 7300912
+      },
+      {
+       "text_id": 7300913,
+       "response_text_id": 7300914
+      }
+     ],
+     "complete_after_dialogue": true,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+      }
+     ]
+    }
+   ],
+   "rewards": [
+    {
+     "coins": 25,
+     "items": [],
+     "job_xp": {},
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. Coins follow the small sums of the original quests."
+      }
+     ]
+    }
+   ],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ],
+   "description_string_id": 7300901,
+   "intro_text_string_id": 7300902,
+   "end_text_string_id": 7300903,
+   "enabled": true
+  },
+  {
+   "id": 4110010,
+   "title_string_id": 7301000,
+   "giver_npc_id": 9790100006,
+   "prerequisite_quest_ids": [
+    4110007
+   ],
+   "objectives": [
+    {
+     "kind": "perform_pet_trick",
+     "id": 1,
+     "text_string_id": 7301010,
+     "trick_id": 17,
+     "count": 1,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. SKIP: nothing in the story waits for this quest. Pet tricks are not proven yet: the original quests with this goal are switched off."
+      }
+     ]
+    },
+    {
+     "kind": "talk_to_npc",
+     "id": 2,
+     "text_string_id": 7301013,
+     "npc_id": 9790100006,
+     "lines": [
+      {
+       "text_id": 7301011,
+       "response_text_id": 7301012
+      }
+     ],
+     "complete_after_dialogue": true,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+      }
+     ]
+    }
+   ],
+   "rewards": [
+    {
+     "coins": 25,
+     "items": [
+      {
+       "definition_id": 76620,
+       "count": 2,
+       "source": [
+        {
+         "kind": "reconstructed",
+         "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+        }
+       ]
+      }
+     ],
+     "job_xp": {},
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. Coins follow the small sums of the original quests."
+      }
+     ]
+    }
+   ],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ],
+   "description_string_id": 7301001,
+   "intro_text_string_id": 7301002,
+   "end_text_string_id": 7301003,
+   "enabled": true
+  },
+  {
+   "id": 4110011,
+   "title_string_id": 7301100,
+   "giver_npc_id": 9790100008,
+   "prerequisite_quest_ids": [
+    4110009
+   ],
+   "objectives": [
+    {
+     "kind": "visit_position",
+     "id": 1,
+     "text_string_id": 7301110,
+     "zone_id": 0,
+     "position": [
+      -450.0,
+      -3.0,
+      -1199.0
+     ],
+     "radius": 12,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. A travel point of the original game."
+      }
+     ]
+    },
+    {
+     "kind": "visit_position",
+     "id": 2,
+     "text_string_id": 7301111,
+     "zone_id": 0,
+     "position": [
+      -590.0,
+      1.0,
+      -1151.0
+     ],
+     "radius": 12,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. A travel point of the original game."
+      }
+     ]
+    },
+    {
+     "kind": "visit_position",
+     "id": 3,
+     "text_string_id": 7301112,
+     "zone_id": 0,
+     "position": [
+      -592.0,
+      2.0,
+      -1133.0
+     ],
+     "radius": 8,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. A travel point of the original game."
+      }
+     ]
+    },
+    {
+     "kind": "defeat",
+     "id": 4,
+     "text_string_id": 7301113,
+     "kinds": [
+      930019
+     ],
+     "count": 6,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. The camp west of Seaside, level 5. A level 1 Brawler needs about three blows for each."
+      }
+     ]
+    },
+    {
+     "kind": "talk_to_npc",
+     "id": 5,
+     "text_string_id": 7301118,
+     "npc_id": 9790100008,
+     "lines": [
+      {
+       "text_id": 7301114,
+       "response_text_id": 7301115
+      },
+      {
+       "text_id": 7301116,
+       "response_text_id": 7301117
+      }
+     ],
+     "complete_after_dialogue": true,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+      }
+     ]
+    }
+   ],
+   "rewards": [
+    {
+     "coins": 30,
+     "items": [
+      {
+       "definition_id": 3021,
+       "count": 2,
+       "source": [
+        {
+         "kind": "reconstructed",
+         "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+        }
+       ]
+      }
+     ],
+     "job_xp": {},
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. Coins follow the small sums of the original quests."
+      }
+     ]
+    }
+   ],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ],
+   "description_string_id": 7301101,
+   "intro_text_string_id": 7301102,
+   "end_text_string_id": 7301103,
+   "enabled": true
+  },
+  {
+   "id": 4110012,
+   "title_string_id": 7301200,
+   "giver_npc_id": 9790100008,
+   "prerequisite_quest_ids": [
+    4110011
+   ],
+   "objectives": [
+    {
+     "kind": "collect_node",
+     "id": 1,
+     "text_string_id": 7301210,
+     "node_type": "plus-story-polite-letter",
+     "quantity": 4,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. Pickups made for this quest."
+      }
+     ]
+    },
+    {
+     "kind": "talk_to_npc",
+     "id": 2,
+     "text_string_id": 7301219,
+     "npc_id": 9790100008,
+     "lines": [
+      {
+       "text_id": 7301211,
+       "response_text_id": 7301212
+      },
+      {
+       "text_id": 7301213,
+       "response_text_id": 7301214
+      },
+      {
+       "text_id": 7301215,
+       "response_text_id": 7301216
+      },
+      {
+       "text_id": 7301217,
+       "response_text_id": 7301218
+      }
+     ],
+     "complete_after_dialogue": true,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+      }
+     ]
+    }
+   ],
+   "rewards": [
+    {
+     "coins": 35,
+     "items": [
+      {
+       "definition_id": 3992,
+       "count": 2,
+       "source": [
+        {
+         "kind": "reconstructed",
+         "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+        }
+       ]
+      }
+     ],
+     "job_xp": {},
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. Coins follow the small sums of the original quests."
+      }
+     ]
+    }
+   ],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ],
+   "description_string_id": 7301201,
+   "intro_text_string_id": 7301202,
+   "end_text_string_id": 7301203,
+   "enabled": true
   }
  ]
 }
