@@ -262,10 +262,11 @@ impl World {
             }
             rename(&state, &incoming)?;
         }
+        // Before the old world is back: beside that one, a copy that waits is kept.
+        remove(&ready)?;
         if replaced.exists() {
             rename(&replaced, &state)?;
         }
-        remove(&ready)?;
         Ok(remove(&incoming)?)
     }
 
@@ -285,7 +286,9 @@ impl World {
                 rename(&state, &replaced)?;
             }
             if state.exists() {
-                remove(&ready)?;
+                // Cut off before the old world moved aside. It may have been played since, so it stays, and
+                // the other one can be had from the earlier worlds.
+                self.to_backups(&ready)?;
             } else {
                 rename(&ready, &state)?;
             }

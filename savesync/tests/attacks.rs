@@ -500,6 +500,23 @@ fn a_world_that_cannot_be_put_away_after_all_comes_back() {
     assert_eq!(coins(&root), before + 1);
 }
 
+/// The app died just before the old world moved aside.
+#[test]
+fn a_world_that_still_waits_is_never_deleted() {
+    let scratch = Scratch::new();
+    let (pc, phone) = pc_and_phone(&scratch);
+    let root = scratch.join("phone");
+    phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+    let old = coins(&root);
+    play(&scratch.join("pc"), 11);
+    let done = phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+    fs::rename(root.join("state"), root.join("state.ready")).unwrap();
+    fs::rename(done.backup.unwrap(), root.join("state")).unwrap();
+    let kept = quick(&root).backups().unwrap();
+    assert_eq!((coins(&root), kept.len()), (old, 1));
+    assert_eq!(coins_in(&root.join("state-backups").join(&kept[0].name)), old + 11);
+}
+
 /// Killed, it could not tidy up itself.
 #[test]
 fn a_killed_first_import_leaves_no_empty_world() {
