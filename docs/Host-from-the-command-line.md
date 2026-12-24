@@ -152,11 +152,12 @@ freerealms-server setup --yes --cheats on --starting-coins 500 --starting-statio
 | `cheats` | `--cheats on` or `off` | `off` (the start): only admins can cheat. `on`: see below. |
 | `starting_coins` | `--starting-coins N` | Coins of a new character, 0 to 1000000. Empty, or `game`: the usual game (none). |
 | `starting_station_cash` | `--starting-station-cash N` | The same for Station Cash. Empty, or `game`: the usual small welcome. |
-| `coin_rate`, `xp_rate` | `--coin-rate N`, `--xp-rate N` | Coins and XP earned, in percent: 100 is the usual game, 200 is double, 1000 is the most. |
+| `coin_rate`, `xp_rate` | `--coin-rate N`, `--xp-rate N` | Coins and XP earned by playing, in percent: 100 is the usual game, 200 is double, 1000 is the most. Trades, sales, refunds and codes stay as they are. |
 
-A character gets its start once, when it first enters the world. Changing the numbers later changes nothing for
-characters that already played. A player who deletes a character and makes a new one gets a new start, so large
-numbers can be collected that way.
+A character gets its start once, when it first enters the world. That includes a character made before you set the
+numbers that never entered. A character that already played never gets it, also when its old save holds only pets or
+houses, and changing the numbers later changes nothing for it. A player who deletes a
+character and makes a new one gets a new start, so large numbers can be collected that way.
 
 **With cheats on,** every player can type these in the chat, for their own character only:
 
@@ -170,8 +171,8 @@ They cannot do anything to another player, find or follow one, or use an admin's
 still trade or give away what they made this way, as with anything they own.
 
 **Cheats leave a mark that stays.** From the first start with cheats on, `status` and your entry in the public list
-say "cheats have been used" about this world, also after you turn them off and after you restore an older backup.
-A character that used a cheat is marked too, admins included: see the last column of `players --all`. The marks are
+say "cheats have been used" about this world, also after you turn them off, restore an older backup or
+import a world. A character that used a cheat is marked too, admins included: see the last column of `players --all`. The marks are
 plain files on your computer. They help an honest host tell players the truth; they are not proof, because anyone
 can change their own server and its files.
 
