@@ -25,6 +25,7 @@ import zipfile
 import zlib
 from pathlib import Path
 
+import packs
 from release_files import REQUIRED
 
 from cryptography.exceptions import InvalidSignature
@@ -299,6 +300,20 @@ def write_manifests(tag, upstream, commit, launcher, server, out):
     return sorted(written)
 
 
+def write_packs(commit, out):
+    """Write the zips of our own packs to `out`, made again from `commit`; return their names. The launcher takes only
+    the ones whose SHA-256 is in the list that was built into it from the same commit."""
+    try:
+        made = packs.make(commit, run)
+    except packs.Wrong as error:
+        raise Refused(str(error)) from None
+    if json.loads(run("git", "show", f"{commit}:{packs.LIST}")) != [row for row, _ in made]:
+        raise Refused(f"The launcher's list of packs is not of the packs in {commit}. Run packaging/packs.py and release again.")
+    for row, data in made:
+        (Path(out) / row["asset"]).write_bytes(data)
+    return [row["asset"] for row, _ in made]
+
+
 def check_server_zip(path, programs, entries, number):
     """The server zip holds only what this release signs: the very programs that launchers get, from
     one build, and the content of the manifest, all of version `number`. So no game file, key or stray file can be in it.
@@ -565,6 +580,7 @@ def publish(args):
         for platform, name in NATIVE_SERVERS.items():
             if platform.startswith("linux"):
                 check_linux_archive(out / name, platform, commit, args.tag[1:])
+        made += write_packs(commit, out)
         native = write_native_manifests(args.tag, out, entries)
         made += native
         made += [sign_file(key, out / name).name for name in (LAUNCHER_MANIFEST, SERVER_MANIFEST, *native)

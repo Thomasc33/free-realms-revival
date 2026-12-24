@@ -2,3 +2,7 @@
 /scripts/lua_bridge.lua text eol=lf
 # The loaders check SHA-256 bindings between these files: check out the committed bytes everywhere.
 /prototype/osfr-tools/data/** -text
+
+# Their SHA-256 is in the launcher (packaging/packs.py): the same bytes on every computer.
+/packs/** -text
+/launcher/assets/packs.json text eol=lf

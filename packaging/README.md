@@ -57,6 +57,19 @@ The AppImages begin with a small program that is linked with libfuse. Its licenc
 every release has `AppImage-runtime-source.tar.gz`. Never leave it out while there are AppImages.
 A release also has `THIRD-PARTY-LICENSES.txt` as a file of its own, for the programs that are downloaded without a package.
 
+## Our own packs
+
+The launcher offers the packs that `packs/finished.txt` names, and downloads one only when the player asks for it. After a change to
+one of them, give it a new `version` in its `mod.json`, then:
+
+```
+git add packs
+python3 packaging/packs.py     # writes launcher/assets/packs.json, the list with every SHA-256 that the launcher holds
+```
+
+and commit both. `--out FOLDER` also writes the zips. "Packaging checks" fails when the list is old. `sign_release.py` makes the zips again
+from the release's commit and puts them on the release, so there is nothing to upload by hand.
+
 ## Cut a release
 
 1. Set the new version in `launcher/Cargo.toml` and in `launcher/Cargo.lock` (the `osfr-launcher` entry), commit,

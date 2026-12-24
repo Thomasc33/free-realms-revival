@@ -8,6 +8,7 @@ on:
   pull_request:
     paths:
       - 'packaging/**'
+      - 'packs/**'
       - 'launcher/**'
       - 'savesync/**'
       - '**/Cargo.lock'
@@ -43,6 +44,7 @@ jobs:
       - run: |
           rustup toolchain install 1.99.0 --profile minimal --no-self-update
           RUSTUP_TOOLCHAIN=1.99.0 bash packaging/tests/licenses.sh
+      - run: python3 packaging/packs.py --check # the launcher's list is of the packs in this commit
 
   launchers:
     needs: version

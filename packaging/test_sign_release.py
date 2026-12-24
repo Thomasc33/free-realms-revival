@@ -21,6 +21,7 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
+import packs
 import release_files
 import server_zip
 import sign_release as tool
@@ -135,8 +136,8 @@ class FakeGitHub:
             return f'[package]\nname = "osfr-launcher"\nversion = "{self.version}"'
         if text.endswith("launcher/release-key.pub"):
             return tool.PUBLIC_KEY.read_text()
-        if text.startswith(("git ls-tree", "git show -s")):
-            command = [("HEAD" if word == "a" * 40 else word) for word in command]
+        if text.startswith(("git ls-tree", "git show -s")) or text.endswith(packs.LIST):
+            command = [word.replace("a" * 40, "HEAD") for word in command]
         assert command[0] == "git" and command[1] in ("ls-tree", "cat-file", "show"), text
         return real_run(*command, binary=binary, stdin=stdin)
 
@@ -471,6 +472,28 @@ class SignRelease(unittest.TestCase):
             self.assertTrue(hub.draft)
 
     @unittest.skipIf(sys.version_info < (3, 11), "licenses.py needs tomllib")
+    def test_a_pack_is_released_only_as_the_launcher_knows_it(self):
+        """The zips are made twice, for the launcher's list and here. A pack holds what its folder says, and nothing else."""
+        mod = json.dumps({"format": 2, "id": "plus-hat", "name": "Hat", "version": "1.0.0", "author": "Us", "description": "A hat."})
+        files = {"mod.json": mod.encode(), "client/hat.png": b"picture", "source/hat.svg": b"drawing"}
+        row, data = packs.pack("plus-hat", files)
+        self.assertEqual(packs.pack("plus-hat", dict(reversed(files.items()))), (row, data))
+        self.assertEqual(zipfile.ZipFile(io.BytesIO(data)).namelist(), ["client/hat.png", "mod.json"])
+        self.assertFalse(row["world"])
+        self.assertTrue(packs.pack("plus-hat", {**files, "server/items.json": b"{}"})[0]["world"])
+        for wrong in ({"notes.exe": b""}, {"client/HAT.png": b""}, {"client/../hat.png": b""}, {"mod.json": mod.replace("plus-hat", "x-hat").encode()}):
+            with self.assertRaises(packs.Wrong):
+                packs.pack("plus-hat", {**files, **wrong})
+
+        hub = FakeGitHub(self.built)
+        with mock.patch.object(packs, "make", lambda commit, run: [(row, data)]):
+            self.refused("list of packs", self.publish, hub)
+            real = hub.run
+            hub.run = lambda *command, **more: json.dumps([row]) if str(command[-1]).endswith(packs.LIST) else real(*command, **more)
+            self.publish(hub)
+        self.assertEqual(hub.assets[row["asset"]], data)
+        self.assertIn(f"{row['sha256']}  {row['asset']}", hub.assets[tool.SUMS].decode())
+
     def test_the_licence_check_sees_files_of_others_by_content_and_place(self):
         import licenses
         (self.temp / "app/tests").mkdir(parents=True)

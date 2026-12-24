@@ -1,0 +1,2 @@
+# The packs that players can get on the launcher's Mods page: one id in a line, the name of its folder here.
+# Only after its review and a look in the real game. Then: git add packs, python3 packaging/packs.py, commit.
