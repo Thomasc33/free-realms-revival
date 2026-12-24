@@ -424,18 +424,26 @@ fn opening_wolf_messages_match_encounter_engine_byte_for_byte() {
         1000,
         1000,
     )];
-    let enemy_messages = enemies.tick(key, &mut players, 100).unwrap().messages;
+    let mut enemy_messages = enemies.tick(key, &mut players, 100).unwrap().messages;
 
     let mut encounter = EncounterEngine::load(&scratch, None).unwrap();
     encounter
         .load_behaviours(&scratch.join("behaviours.json"))
         .unwrap();
     encounter.set_world_stage(STAGE);
-    let encounter_messages = encounter
+    let mut encounter_messages = encounter
         .tick(players[0].position, 43, 100)
         .unwrap()
         .replies;
     fs::remove_dir_all(&scratch).unwrap();
+    // Since then the server also turns the attacker to its target (125), names the hit's effect
+    // in 32/7, and lets the pack move before the blow lands.
+    encounter_messages.retain(|m| !(m[..2] == [125, 0] && m[2..10] == WOLF.to_le_bytes()));
+    let hit = encounter_messages.iter_mut().find(|m| m[..4] == [32, 0, 7, 0]).unwrap();
+    assert_eq!(hit[36..40], 5409i32.to_le_bytes());
+    hit[36..40].fill(0);
+    enemy_messages.sort();
+    encounter_messages.sort();
     assert_eq!(enemy_messages, encounter_messages);
 }
 
