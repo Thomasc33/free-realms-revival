@@ -467,6 +467,12 @@ impl Rig {
         profile_xp(&self.game, FISHERMAN_PROFILE)
     }
 
+    /// What a catch pays: the job's rate, or the spot's own 10 in a campaign without rates (L927).
+    fn catch_xp(&self) -> u32 {
+        let curves = osfr_tools::profiles::load_curves(self.fixture.path()).unwrap();
+        curves.get(&FISHERMAN_PROFILE).and_then(|curve| curve.activity_xp()).unwrap_or(10)
+    }
+
     fn save(&self) -> Vec<u8> {
         saved(&self.game)
     }
@@ -958,7 +964,7 @@ fn learning_then_catching_and_turning_in_pays_once() {
         }
         assert!(catches < 100, "no Flutterfish from the starter hole");
     }
-    assert_eq!(rig.fisherman_xp(), xp + 25 + 10 * catches);
+    assert_eq!(rig.fisherman_xp(), xp + 25 + rig.catch_xp() * catches);
     assert_eq!(rig.coins(), coins + 10, "the catch pays no coins");
     let progress = rig.progress(TESTING_THE_WATERS).unwrap();
     assert_eq!(progress.counts, [1, 0], "catch step complete, return open");
@@ -979,7 +985,7 @@ fn learning_then_catching_and_turning_in_pays_once() {
     // Wiki reward: 3070004 pays 3 coins and 10 stars (3070003 still 10 coins, 25 stars).
     rig.turn_in(TESTING_THE_WATERS, 3, 10);
     assert_eq!(rig.coins(), coins + 13);
-    assert_eq!(rig.fisherman_xp(), xp + 35 + 10 * catches);
+    assert_eq!(rig.fisherman_xp(), xp + 35 + rig.catch_xp() * catches);
     assert_eq!(rig.status(TESTING_THE_WATERS), QuestStatus::Completed);
     assert_eq!(rig.game.state().npc_quests.unwrap().pending_turnin, None);
 
@@ -995,7 +1001,7 @@ fn learning_then_catching_and_turning_in_pays_once() {
         "a completed chapter is not re-offered: {rows:?}"
     );
     assert_eq!(rig.coins(), coins + 13);
-    assert_eq!(rig.fisherman_xp(), xp + 35 + 10 * catches);
+    assert_eq!(rig.fisherman_xp(), xp + 35 + rig.catch_xp() * catches);
     assert_eq!(rig.fishing_items(), catches);
 }
 
@@ -1169,7 +1175,7 @@ fn a_forged_or_missing_completion_changes_nothing() {
     assert!(find(&caught.replies, &[138, 0, 14, 0]).is_some());
     check_catch(&rig);
     assert_eq!(rig.coins(), coins, "the catch pays no coins");
-    assert_eq!(rig.fisherman_xp(), xp + 10);
+    assert_eq!(rig.fisherman_xp(), xp + rig.catch_xp());
     leave_round(&mut rig, instance);
 }
 
@@ -1345,5 +1351,5 @@ fn two_independent_sessions_fish_the_same_spot() {
     assert_eq!(first.coins(), first_coins + 10);
     assert_eq!(second.coins(), second_coins + 10);
     assert_eq!(first.fisherman_xp(), first_xp + 25);
-    assert_eq!(second.fisherman_xp(), second_xp + 35);
+    assert_eq!(second.fisherman_xp(), second_xp + 25 + second.catch_xp());
 }
