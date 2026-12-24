@@ -154,6 +154,7 @@ impl Launcher {
                 if answer.allowed {
                     self.go_on(ctx, next);
                 } else {
+                    self.choose_count(false); // here and in every other window
                     self.age.step = Some(Step::SoloOnly);
                 }
             }

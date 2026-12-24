@@ -85,6 +85,10 @@ impl Answer {
         serde_json::json!({ "allowed": self.allowed, "day": format!("{year:04}-{month:02}-{day:02}") })
     }
 
+    /// Of the answers of two launcher windows: "solo only" for as long as it stands, else the later one.
+    pub fn of_two(one: Option<Self>, other: Option<Self>, today: Day) -> Option<Self> {
+        [one, other].into_iter().flatten().max_by_key(|answer| (!answer.allowed && answer.stands(today), answer.day))
+    }
     /// Anything unreadable counts as never asked.
     pub fn read(saved: &Value) -> Option<Self> {
         let mut parts = saved["day"].as_str()?.splitn(3, '-');

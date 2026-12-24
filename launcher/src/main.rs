@@ -1998,8 +1998,15 @@ impl Launcher {
             }
         }
         ui.add_space(gap);
+        // One line for a player who is not counted, in sight without scrolling; a switch and its text for the others.
+        let young = self.age.solo_only();
+        if young {
+            self.count_settings(&ui.ctx().clone(), ui, gap);
+        }
         self.wine_settings(ui, gap);
-        self.count_settings(&ui.ctx().clone(), ui, gap);
+        if !young {
+            self.count_settings(&ui.ctx().clone(), ui, gap);
+        }
         ui.horizontal(|ui| {
             let back = theme::button(
                 ui,
@@ -2239,6 +2246,7 @@ impl eframe::App for Launcher {
             }
         }
         self.save_prefs();
+        self.retry_count(ctx);
         if let Some(rx) = &self.announce_rx {
             match rx.try_recv() {
                 Ok(text) => self.message = text,
@@ -2422,6 +2430,7 @@ impl eframe::App for Launcher {
 
 impl Drop for Launcher {
     fn drop(&mut self) {
+        self.counting.save_off();
         self.moving.end();
         // On Windows the servers end with this process, so they get their time to save here.
         if let Some(stopping) = self.stopping.take() {

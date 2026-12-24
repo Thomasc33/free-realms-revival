@@ -13,7 +13,7 @@ fn folder(name: &str) -> PathBuf {
 }
 
 fn play(file: &Path, day: i64) -> Option<String> {
-    played(file, at(day), System::Mac, |_| Ok::<_, String>(())).unwrap()
+    played(file, at(day), System::Mac, |_| Sent::Counted).unwrap()
 }
 
 /// 2026-12-28 is a Monday, 2027-01-01 a Friday in the same week, 2027-02-01 a Monday.
@@ -50,14 +50,18 @@ fn a_day_is_counted_once_and_a_failure_is_tried_again() {
     assert_eq!(play(&file, MONDAY - 1), None);
     // Monday offline: nothing is counted, the file is as before, and Tuesday still brings the week.
     let before = fs::read(&file).unwrap();
-    assert_eq!(played(&file, at(MONDAY), System::Mac, |_| Err("offline")), Err("offline".into()));
+    assert_eq!(played(&file, at(MONDAY), System::Mac, |_| Sent::Not("offline".into())), Err("offline".into()));
     assert_eq!(fs::read(&file).unwrap(), before);
     assert_eq!(play(&file, MONDAY + 1).as_deref(), Some("week-mac.txt"));
     // After a first start offline the next one is still the first.
     fs::remove_file(&file).unwrap();
     choose(&file, true).unwrap();
-    assert!(played(&file, at(MONDAY), System::Mac, |_| Err("offline")).is_err());
+    assert!(played(&file, at(MONDAY), System::Mac, |_| Sent::Not("offline".into())).is_err());
     assert_eq!(play(&file, MONDAY).as_deref(), Some("first-mac.txt"));
+    // GitHub was reached but its answer got lost: it may have counted, so the day stays noted.
+    assert!(played(&file, at(MONDAY + 1), System::Mac, |_| Sent::Unknown("timeout".into())).is_err());
+    assert_eq!(play(&file, MONDAY + 1), None);
+    assert_eq!(play(&file, MONDAY + 2).as_deref(), Some("day-mac.txt"));
     fs::remove_dir_all(folder).unwrap();
 }
 
@@ -69,7 +73,7 @@ fn off_wins_also_over_a_request_on_its_way() {
     // Another window says "off" while the request fails: the day that is taken back must not undo it.
     let off = |_: &str| {
         choose(&file, false).unwrap();
-        Err("offline")
+        Sent::Not("offline".into())
     };
     assert!(played(&file, at(MONDAY), System::Mac, off).is_err());
     assert_eq!((choice(&file), play(&file, MONDAY + 1)), (Some(false), None));
@@ -94,7 +98,7 @@ fn a_damaged_file_or_a_wrong_clock_never_counts_twice_and_heals() {
     }
     // Before 2026-12-24, for example a dead battery on the clock: nothing at all.
     assert_eq!(play(&file, 0), None);
-    assert_eq!(played(&file, UNIX_EPOCH - Duration::from_secs(9), System::Mac, |_| Err("sent")), Ok(None));
+    assert_eq!(played(&file, UNIX_EPOCH - Duration::from_secs(9), System::Mac, |_| panic!("sent")), Ok(None));
     // Around midnight a clock goes back a little: the day stays counted.
     assert_eq!(play(&file, MONDAY), None);
     assert_eq!(play(&file, MONDAY + 1), None);
@@ -108,7 +112,7 @@ fn a_damaged_file_or_a_wrong_clock_never_counts_twice_and_heals() {
 #[test]
 fn what_cannot_be_written_down_is_not_sent() {
     let folder = folder("readonly");
-    let never = |_: &str| -> Result<(), String> { panic!("sent") };
+    let never = |_: &str| -> Sent { panic!("sent") };
     assert!(choose(&folder.join("gone").join("player-count.txt"), true).is_err());
     // A folder in the file's place.
     let file = folder.join("player-count.txt");

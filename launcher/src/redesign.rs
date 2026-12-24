@@ -420,9 +420,28 @@ impl Launcher {
         self.age.answer = self.age.answer.or_else(|| osfr_launcher::age::Answer::read(&prefs[osfr_launcher::age::FIELD]));
         self.counting.load(&prefs[counting::FIELD]);
         if self.age.solo_only() {
-            self.own_world();
+            self.solo_world();
         }
         self.prefs_saved = self.prefs_json();
+    }
+
+    /// Another launcher window may have asked for the age since: take its answer from `path`, launcher.json.
+    pub(super) fn sync_age(&mut self, path: &Path) {
+        use osfr_launcher::age::{self, Answer};
+        let saved = std::fs::read(path).ok().and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok());
+        let saved = saved.and_then(|prefs| Answer::read(&prefs[age::FIELD]));
+        let answer = Answer::of_two(self.age.answer, saved, age::today());
+        if answer != self.age.answer {
+            self.age.answer = answer;
+            if self.age.solo_only() {
+                self.solo_world();
+            }
+        }
+    }
+
+    fn solo_world(&mut self) {
+        self.own_world();
+        self.uncount_the_young();
     }
 
     /// Write the remembered choices when they change (a small file, replaced in one rename).
@@ -430,16 +449,19 @@ impl Launcher {
         if self.screenshot.is_some() {
             return;
         }
-        let json = self.prefs_json();
-        if json == self.prefs_saved {
+        if self.prefs_json() == self.prefs_saved {
             return;
         }
         if let Some(path) = Self::prefs_path() {
-            let temporary = path.with_extension("json.tmp");
-            let _ = std::fs::write(&temporary, &json)
-                .and_then(|()| std::fs::rename(&temporary, &path));
+            self.save_prefs_to(&path);
         }
-        self.prefs_saved = json;
+        self.prefs_saved = self.prefs_json();
+    }
+
+    pub(super) fn save_prefs_to(&mut self, path: &Path) {
+        self.sync_age(path);
+        let temporary = path.with_extension("json.tmp");
+        let _ = std::fs::write(&temporary, self.prefs_json()).and_then(|()| std::fs::rename(&temporary, path));
     }
 
     fn news_cards(&mut self, ui: &mut egui::Ui) {
@@ -2300,7 +2322,7 @@ pub(super) mod update_popup_tests {
         frame_at(ctx, app, events, Vec2::new(800.0, 600.0))
     }
 
-    fn frame_at(ctx: &egui::Context, app: &mut Launcher, events: Vec<egui::Event>, size: Vec2) -> egui::FullOutput {
+    pub(crate) fn frame_at(ctx: &egui::Context, app: &mut Launcher, events: Vec<egui::Event>, size: Vec2) -> egui::FullOutput {
         ctx.run(egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
             focused: true,

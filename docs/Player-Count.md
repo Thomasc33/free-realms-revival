@@ -14,13 +14,14 @@ and no list of players: GitHub counts how often each file of a release is downlo
 - On a day you play, when the game has started, the launcher asks GitHub for **one** tiny text file of
   [the release `player-count`](https://github.com/Thomasc33/free-realms-revival/releases/tag/player-count). Playing again that day asks for nothing.
 - The file's name says which system you use and what the day is for this installation: `first-windows.txt` (the first
-  day ever), `month-…` or `week-…` (the first day in this month or week), `month-week-…` (both), or `day-…`.
+  day that is counted), `month-…` or `week-…` (the first day in this month or week), `month-week-…` (both), or `day-…`.
 - **We see** how often each file was asked for, and so does everybody: the totals are public. **GitHub sees** your internet address, as it already
   does when the launcher looks for updates. What GitHub does with it is in
   [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 - **On your computer** the launcher keeps your answer or the last counted day in `player-count.txt` beside its settings, and how often it asked in
   `launcher.json`. (`player-count.lock` is empty: it keeps two launcher windows from writing at once.)
-- If GitHub cannot be reached, nothing happens: the game starts as always, and the next start tries again.
+- If GitHub cannot be reached or refuses, nothing happens: the game starts as always, and the next start tries again. If it was reached but its answer got
+  lost, it may have counted, so that day is not tried again: rather one too few than one twice.
   Days played without internet are not kept and not counted.
 
 **To change your answer:** Settings, **Count me as a player**. When it is off, nothing is asked for and the last counted day is deleted, in every
@@ -127,11 +128,13 @@ No rule we found mentions using the counter this way, for or against.
 1. Add `playcount = { path = "../playcount" }`, the crate the launcher uses. It has no dependencies, no network and no window.
 2. When the world is on screen, not at app start, call `playcount::played(file, SystemTime::now(), System::Ios or Android, send)` on a background thread.
 3. `send` asks for `https://github.com/Thomasc33/free-realms-revival/releases/download/player-count/<name>` with the app's own HTTPS code and **does not follow
-   the redirect**. Status 301, 302, 303, 307 or 308 is `Ok`, everything else is an error.
+   the redirect**. Status 301, 302, 303, 307 or 308 is `Sent::Counted`, any other status is `Sent::Not`, and so is no connection.
+   A connection without an answer is `Sent::Unknown`.
 4. `file` is `player-count.txt` in the app's private folder. Keep it out of backups, or a restored phone counts as an old installation.
 5. Ask with the launcher's words and its two equal buttons (`launcher/src/counting.rs`), nothing preselected, only after the age question and only a player who may
    play with others; at most three times. `playcount::choose(file, yes)` keeps the answer, `playcount::choice(file)` reads it, `None` is "not chosen".
-6. Put the switch and the line for parents in Settings. It uses the same two functions. Under 16: no switch, no question, and do not call `played`.
+6. Put the switch and the line for parents in Settings. It uses the same two functions. Under 16: no switch, no question, do not call `played`, and call
+   `choose(file, false)` as soon as the age says so.
 7. Debug builds, tests, simulators and review builds must not count.
 8. **App Store, privacy label:** the cautious answer is "Data Not Linked to You": Usage Data, Product Interaction, for Analytics; no tracking, so no tracking question.
    Asking first does not change this answer. Name GitHub in the privacy policy.

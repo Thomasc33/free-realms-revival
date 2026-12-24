@@ -11,6 +11,7 @@ mean is in docs/Player-Count.md. Standard library only.
 import argparse
 import csv
 import datetime
+import http.client
 import json
 import math
 import os
@@ -70,7 +71,7 @@ def releases(repository=REPO, api=API, token=None, wait=5):
                 with urllib.request.urlopen(urllib.request.Request(address, headers=headers), timeout=30) as answer:
                     items = json.load(answer)
                 break
-            except (OSError, ValueError) as error:
+            except (OSError, ValueError, http.client.HTTPException) as error:
                 if not left:
                     raise Failed(f"GitHub did not answer: {error}") from None
                 time.sleep(wait)
@@ -324,7 +325,7 @@ Last updated **{at.day} {at:%B %Y, %H:%M} UTC**. Counting began on {began.day} {
 - A player is one installation. The same person on two computers is two; a family on one computer is one.
 - Only people who said yes when the launcher asked, and were online, are in here. The launcher asks only players who gave an age
   of 16 or more. The real number is higher.
-- "New" means new to the count. Everybody who already played before is new once, and so is everybody who moves to another kind of launcher
+- "New" means new to the count: the first day we counted that installation. Everybody who already played before is new once, and so is everybody who moves to another kind of launcher
   or installs again.
 - Two players in one home who start at the same moment on the same system can count as one.
 - Anybody can download the counted files on purpose and push the numbers up. Nothing here proves that a number is right.
@@ -335,7 +336,7 @@ Last updated **{at.day} {at:%B %Y, %H:%M} UTC**. Counting began on {began.day} {
 - If readings were missed, the days between two readings show an average, not what was seen, and their weeks and months go to the last of those days.
 - "Checks and robots" is a guess: what the least downloaded installer of a version has, at most {OWN_CHECKS} for each file.
 
-What is sent, and how to turn it off: [Player count]({guide}). The numbers behind this page: [`{HISTORY}`]({HISTORY}), [`{STATE}`]({STATE}).
+GitHub sees the internet address of everybody who is counted; we do not. What is sent, and how to turn it off: [Player count]({guide}). The numbers behind this page: [`{HISTORY}`]({HISTORY}), [`{STATE}`]({STATE}).
 """
 
 

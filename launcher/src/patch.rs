@@ -376,11 +376,16 @@ pub(crate) fn fetch_bytes(url: &Url, limit: u64, cancel: &AtomicBool) -> Result<
     read_manifest(&mut response, limit, cancel)
 }
 
-/// One GET that wants no file: `Ok` when the answer is a redirect, wherever it leads. It is not followed.
-pub(crate) fn redirects(url: &Url) -> Result<()> {
-    let status = native::get(url, 0)?.status;
-    let redirect = matches!(status, 301 | 302 | 303 | 307 | 308);
-    redirect.then_some(()).ok_or_else(|| format!("The server answered HTTP {status}."))
+/// One GET that wants only the status of the first answer. A redirect is not followed.
+pub(crate) fn status(url: &Url) -> Result<u32> {
+    native::get(url, 0).map(|response| response.status)
+}
+
+/// Whether the server takes a connection at all; nothing is sent over it.
+pub(crate) fn reachable(url: &Url) -> bool {
+    use std::net::{TcpStream, ToSocketAddrs};
+    let addresses = (url.host.as_str(), url.port).to_socket_addrs();
+    addresses.is_ok_and(|mut all| all.any(|address| TcpStream::connect_timeout(&address, Duration::from_secs(3)).is_ok()))
 }
 
 /// GET one community asset: `None` when the host does not have it (404), else the body (200 only,

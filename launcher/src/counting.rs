@@ -14,21 +14,25 @@ const ASK: u64 = 3;
 const TITLE: &str = "May we count you?";
 const YES: &str = "Count me";
 const NO: &str = "Don't count me";
+const ADDRESS: &str = "GitHub sees your internet address, as it already does when the launcher looks for updates. This computer remembers your \
+    answer and the last day that was counted.";
 const QUESTION: [&str; 5] = [
     "We would like to know how many people play Free Realms Revival. You decide. The game is the same if you say no.",
     "If you say yes: on a day you play, the launcher asks GitHub for one tiny file. The file's name tells which system you \
-     use, like Windows or Mac. It also tells if this is your first day ever on this computer, your first day this week or \
-     this month, or just another day.",
+     use, like Windows or Mac. It also tells if this is the first day we count you, your first day this week or this month, or just \
+     another day.",
     "We see how often each file was asked for, and so can everybody. There is no name and no ID.",
-    "GitHub sees your internet address, as it already does when the launcher looks for updates. This computer remembers your \
-     answer and the last day that was counted.",
+    ADDRESS,
     "You can change your answer in Settings at any time.",
 ];
 const SWITCH: &str = "Count me as a player";
-const SHORT: &str = "On a day you play, the launcher asks GitHub for one tiny file. Its name tells your system and if it is your \
-    first day ever, this week or this month. Everybody can see the totals. No name, no ID.";
+const SHORT: &str = "On a day you play, the launcher asks GitHub for one tiny file. Its name tells your system and if it is \
+    the first day we count you, or your first this week or this month. Everybody can see the totals. No name, no ID.";
 const PARENTS: &str = "For parents: only players who gave an age of 16 or more are asked or counted.";
 const YOUNG: &str = "Player count: you are not counted.";
+const UNSAVED: &str = "Your \"no\" could not be saved yet. It holds until you close the launcher, and the launcher keeps trying to save it. If this \
+    stays here, check that your disk is not full.";
+const HOW: &str = "How we count";
 const GUIDE: &str = "https://github.com/Thomasc33/free-realms-revival/blob/main/docs/Player-Count.md";
 
 pub(crate) struct Counting {
@@ -37,6 +41,8 @@ pub(crate) struct Counting {
     pub asked: u64,
     /// At this start.
     stage: Stage,
+    /// A "no" that is not on the disk yet, and when that was last tried.
+    unsaved: Option<Instant>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,7 +56,7 @@ impl Default for Counting {
     fn default() -> Self {
         // The release workflow runs this program's tests with a release's settings.
         let available = player_count::BASE.is_some() && !cfg!(test);
-        Self { file: available.then(player_count::file).flatten(), asked: 0, stage: Stage::NotAsked }
+        Self { file: available.then(player_count::file).flatten(), asked: 0, stage: Stage::NotAsked, unsaved: None }
     }
 }
 
@@ -61,27 +67,77 @@ impl Counting {
 
     /// Read from the file each time, for another launcher window may have changed it.
     fn choice(&self) -> Option<bool> {
-        player_count::choice(self.file.as_ref()?)
+        player_count::choice(self.file.as_ref()?).filter(|on| !(*on && self.unsaved.is_some()))
+    }
+
+    /// Once more, for a "no" that could not be saved.
+    pub fn save_off(&mut self) {
+        if let (Some(_), Some(file)) = (self.unsaved, &self.file) {
+            self.unsaved = player_count::choose(file, false).is_err().then(Instant::now);
+        }
     }
 }
 
 impl Launcher {
     /// The game has started.
-    pub(crate) fn count_start(&self) {
-        if let Some(file) = self.counting.file.clone().filter(|_| self.age.allowed()) {
+    pub(crate) fn count_start(&mut self) {
+        if let Some(file) = self.counted_in() {
             player_count::played(file);
+        }
+    }
+
+    /// The file of the choice, if this player may be counted now.
+    fn counted_in(&mut self) -> Option<PathBuf> {
+        self.fresh_age();
+        self.counting.file.clone().filter(|_| self.age.allowed() && self.counting.choice() == Some(true))
+    }
+
+    /// The age as the last window to ask for it saved it: launcher.json is beside the choice.
+    fn fresh_age(&mut self) {
+        if let Some(file) = &self.counting.file {
+            self.sync_age(&file.with_file_name("launcher.json"));
         }
     }
 
     pub(crate) fn choose_count(&mut self, on: bool) {
         self.counting.stage = Stage::Done;
-        if let Some(Err(error)) = self.counting.file.as_ref().map(|file| player_count::choose(file, on)) {
-            log::warn!("player count: the choice was not saved: {error}");
-            self.message = "Your answer about the player count could not be saved. Please try again in Settings.".into();
-            if !on {
-                self.counting.file = None; // "no" holds for this window all the same
+        if on {
+            self.fresh_age();
+        }
+        let Some(file) = self.counting.file.as_ref().filter(|_| !on || self.age.allowed()) else { return };
+        match player_count::choose(file, on) {
+            Ok(()) => self.counting.unsaved = None,
+            Err(error) => {
+                log::warn!("player count: the choice was not saved: {error}");
+                if on {
+                    self.message = "Your answer could not be saved, so you are not counted. You can try again in Settings.".into();
+                } else {
+                    self.counting.unsaved = Some(Instant::now());
+                    self.message = UNSAVED.into();
+                }
             }
         }
+    }
+
+    /// A yes from before the age was known, or from another window, does not outlive an age under 16.
+    pub(crate) fn uncount_the_young(&mut self) {
+        if self.counting.choice() == Some(true) {
+            self.choose_count(false);
+        }
+    }
+
+    /// Every second while a "no" is not saved.
+    pub(crate) fn retry_count(&mut self, ctx: &egui::Context) {
+        const PAUSE: Duration = Duration::from_secs(1);
+        let Some(tried) = self.counting.unsaved else { return };
+        if tried.elapsed() >= PAUSE {
+            self.counting.save_off();
+            if self.counting.unsaved.is_none() {
+                self.message = "Your \"no\" to the player count is saved now.".into();
+                return;
+            }
+        }
+        ctx.request_repaint_after(PAUSE);
     }
 
     /// The question, when the game is ready to play and nothing else is on screen or going on.
@@ -97,6 +153,10 @@ impl Launcher {
             return;
         }
         if self.counting.stage == Stage::NotAsked {
+            self.fresh_age();
+            if !self.age.allowed() {
+                return;
+            }
             if self.counting.asked >= ASK || self.counting.choice().is_some() {
                 self.counting.stage = Stage::Done;
                 return;
@@ -110,7 +170,7 @@ impl Launcher {
                 ui.label(RichText::new(text).color(Color32::WHITE));
                 ui.add_space(6.0);
             }
-            ui.hyperlink_to("How we count", GUIDE);
+            ui.hyperlink_to(HOW, GUIDE);
         });
         match pressed {
             Some(answer) => self.choose_count(answer == YES),
@@ -124,16 +184,19 @@ impl Launcher {
             return;
         }
         if self.age.solo_only() {
-            ui.small(YOUNG);
-            ui.small(PARENTS);
+            ui.small(format!("{YOUNG} {PARENTS}"));
             ui.add_space(gap);
             return;
         }
         let mut on = self.age.allowed() && self.counting.choice() == Some(true);
         let switch = ui.checkbox(&mut on, SWITCH);
         theme::focus_outline(ui, &switch);
-        ui.small(SHORT);
-        let last = ui.small(PARENTS);
+        if self.counting.unsaved.is_some() {
+            ui.label(RichText::new(UNSAVED).color(Color32::from_rgb(255, 236, 160)));
+        }
+        ui.small(format!("{SHORT} {ADDRESS}"));
+        ui.small(PARENTS);
+        let last = ui.hyperlink_to(HOW, GUIDE);
         if switch.gained_focus() {
             ui.scroll_to_rect(switch.rect.union(last.rect), None); // below the fold for a keyboard player
         }
@@ -231,7 +294,7 @@ mod tests {
         // The switch in Settings asks for the age too, and goes on after it.
         let mut app = window(&ctx, &folder, None);
         assert!(!app.age.allows(Next::Count) && app.age.step.is_some());
-        app.age.step = None;
+        (app.age.step, app.age.answer) = (None, ALLOWED);
         app.go_on(&ctx, Next::Count);
         assert_eq!(app.counting.choice(), Some(true));
         std::fs::remove_dir_all(folder).unwrap();
@@ -247,6 +310,62 @@ mod tests {
         other.realm_name = "New name".into(); // any other setting that is saved
         other.apply_prefs(&serde_json::from_str(&other.prefs_json()).unwrap());
         assert_eq!((one.counting.choice(), other.counting.choice()), (Some(false), Some(false)));
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn an_age_under_16_ends_a_yes_in_every_window() {
+        let folder = folder("young");
+        let (file, prefs) = (folder.join("player-count.txt"), folder.join("launcher.json"));
+        let ctx = egui::Context::default();
+        let (mut one, mut other) = (window(&ctx, &folder, ALLOWED), window(&ctx, &folder, None));
+        one.choose_count(true);
+        assert!(one.counted_in().is_some());
+        other.age.step = Some(age_gate::Step::Check(Next::Join, age::today().0 - 10));
+        frame(&ctx, &mut other, vec![]);
+        press(&ctx, &mut other, "Yes");
+        assert_eq!((player_count::choice(&file), one.counted_in()), (Some(false), None));
+        // Also when only launcher.json knows: before a start, and when the first window saves something else.
+        other.save_prefs_to(&prefs);
+        for save in [false, true] {
+            let mut one = window(&ctx, &folder, ALLOWED);
+            player_count::choose(&file, true).unwrap();
+            if save {
+                one.realm_name = "New name".into();
+                one.save_prefs_to(&prefs);
+            }
+            assert_eq!((one.counted_in(), player_count::choice(&file)), (None, Some(false)));
+        }
+        let saved: Value = serde_json::from_slice(&std::fs::read(&prefs).unwrap()).unwrap();
+        assert_eq!((&saved["realm_name"], &saved[age::FIELD]["allowed"]), (&"New name".into(), &false.into()));
+        // And at a start of the launcher.
+        player_count::choose(&file, true).unwrap();
+        window(&ctx, &folder, None).apply_prefs(&saved);
+        assert_eq!(player_count::choice(&file), Some(false));
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_no_that_cannot_be_saved_holds_is_shown_and_is_tried_again() {
+        let folder = folder("unsaved");
+        let file = folder.join("player-count.txt");
+        let ctx = egui::Context::default();
+        let mut app = window(&ctx, &folder, ALLOWED);
+        app.choose_count(true);
+        let in_the_way = folder.join("player-count.new"); // where the file is written first
+        std::fs::create_dir(&in_the_way).unwrap();
+        app.choose_count(false);
+        assert_eq!((player_count::choice(&file), app.counted_in()), (Some(true), None));
+        app.settings_page = true;
+        let tall = |app: &mut Launcher| redesign::update_popup_tests::frame_at(&ctx, app, vec![], Vec2::new(1000.0, 1400.0));
+        tall(&mut app);
+        let shown = tall(&mut app);
+        assert!([SWITCH, UNSAVED, HOW].iter().all(|text| caption(&shown, text).is_some()));
+        std::fs::remove_dir(&in_the_way).unwrap();
+        app.counting.unsaved = Instant::now().checked_sub(Duration::from_secs(2));
+        app.retry_count(&ctx);
+        assert_eq!((player_count::choice(&file), app.counting.unsaved), (Some(false), None));
+        assert!(caption(&tall(&mut app), UNSAVED).is_none());
         std::fs::remove_dir_all(folder).unwrap();
     }
 

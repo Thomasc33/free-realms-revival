@@ -2,7 +2,7 @@
 //!
 //! GitHub counts the downloads of every release file. The release `player-count` holds one tiny file per
 //! kind and system, and a start of the game downloads at most one of them a day. The kind says what the
-//! day is for this installation: the first ever, the first in its month, in its week, in both, or just a
+//! day is for this installation: the first that is counted, the first in its month, in its week, in both, or just a
 //! new day. `scripts/player_count.py` adds them up; `docs/Player-Count.md` explains it to players.
 //!
 //! All that is kept is one word or number in a file of its own: the player's choice, and with a yes the last
@@ -207,19 +207,28 @@ pub fn choose(file: &Path, on: bool) -> io::Result<()> {
     write(file, kept)
 }
 
+/// What became of a request.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Sent {
+    /// GitHub answered with a redirect, and counted. Do not follow it: what comes after it does not matter.
+    Counted,
+    /// Surely not counted: GitHub was not reached, or answered with something else.
+    Not(String),
+    /// GitHub was reached, but no answer came back. It may have counted.
+    Unknown(String),
+}
+
 /// The game has started: count it, if the player said yes and this is the installation's first start today.
-/// `send` asks GitHub for the file with that name and says whether that counted: GitHub counts when it answers
-/// with a redirect, so `send` must not follow it, and must not call what comes after it a failure.
-/// `Ok` has the name of a file that was sent.
+/// `send` asks GitHub for the file with that name. `Ok` has the name of a file that was counted.
 ///
-/// The day is written down before the request, and taken back if the request fails: a folder that cannot
-/// be written to, or a launcher that ends half way, then never counts anybody twice. After a failure the
-/// next start tries again; the week and the month are still to be counted then, also on a later day.
-pub fn played<E: fmt::Display>(
+/// The day is written down before the request, and taken back only if GitHub surely did not count: a folder
+/// that cannot be written to, a launcher that ends half way, or a lost answer then never counts anybody twice.
+/// A day that was taken back is tried again at the next start, and so are its week and month.
+pub fn played(
     file: &Path,
     now: SystemTime,
     system: System,
-    send: impl FnOnce(&str) -> Result<(), E>,
+    send: impl FnOnce(&str) -> Sent,
 ) -> Result<Option<String>, String> {
     let Some(today) = Day::of(now) else { return Ok(None) };
     let text = |error: io::Error| format!("the last counted day: {error}");
@@ -236,13 +245,17 @@ pub fn played<E: fmt::Display>(
         (kept, kind)
     };
     let asset = asset(kind, system);
-    let Err(error) = send(&asset) else { return Ok(Some(asset)) };
+    let error = match send(&asset) {
+        Sent::Counted => return Ok(Some(asset)),
+        Sent::Unknown(error) => return Err(format!("no answer, so this day is not tried again: {error}")),
+        Sent::Not(error) => error,
+    };
     let _turn = turn(file);
     // The player may have said "off" in the meantime.
     if read(file).map_err(text)? == counted {
         write(file, before).map_err(text)?;
     }
-    Err(error.to_string())
+    Err(error)
 }
 
 #[cfg(test)]
