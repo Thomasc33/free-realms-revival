@@ -217,31 +217,40 @@ impl Launcher {
         buttons: &[(&'static str, f32, bool)],
         content: impl FnOnce(&mut egui::Ui),
     ) -> Option<&'static str> {
+        self.dialog_frame(ctx, id, size, title, |ui| {
+            let room = (ui.available_height() - 60.0).max(60.0);
+            egui::ScrollArea::vertical().max_height(room).show(ui, content);
+            self.dialog_buttons(ui, buttons)
+        })
+    }
+
+    pub(crate) fn dialog_frame<R>(&self, ctx: &egui::Context, id: &str, size: Vec2, title: &str, content: impl FnOnce(&mut egui::Ui) -> R) -> R {
         let size = (ctx.content_rect().size() - Vec2::splat(48.0)).min(size);
+        let modal = egui::Modal::new(egui::Id::new(id)).backdrop_color(Color32::from_black_alpha(170)).frame(egui::Frame::NONE);
+        let shown = modal.show(ctx, |ui| {
+            let (panel, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+            ui.painter().add(theme::panel_shape(&self.art, panel));
+            let inner = egui::UiBuilder::new().max_rect(panel.shrink(PANEL_PAD));
+            ui.scope_builder(inner, |ui| {
+                panel_title(ui, title);
+                ui.add_space(6.0);
+                content(ui)
+            })
+        });
+        shown.inner.inner
+    }
+
+    pub(crate) fn dialog_buttons(&self, ui: &mut egui::Ui, buttons: &[(&'static str, f32, bool)]) -> Option<&'static str> {
         let mut pressed = None;
-        egui::Modal::new(egui::Id::new(id))
-            .backdrop_color(Color32::from_black_alpha(170))
-            .frame(egui::Frame::NONE)
-            .show(ctx, |ui| {
-                let (panel, _) = ui.allocate_exact_size(size, egui::Sense::hover());
-                ui.painter().add(theme::panel_shape(&self.art, panel));
-                let inner = egui::UiBuilder::new().max_rect(panel.shrink(PANEL_PAD));
-                ui.scope_builder(inner, |ui| {
-                    panel_title(ui, title);
-                    ui.add_space(6.0);
-                    let room = (ui.available_height() - 60.0).max(60.0);
-                    egui::ScrollArea::vertical().max_height(room).show(ui, content);
-                    ui.add_space(6.0);
-                    ui.horizontal(|ui| {
-                        for (label, width, ready) in buttons {
-                            let skin = theme::ButtonSkin::Standard;
-                            if theme::button(ui, &self.art, label, Vec2::new(*width, 44.0), *ready, skin).clicked() {
-                                pressed = Some(*label);
-                            }
-                        }
-                    });
-                });
-            });
+        ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            for (label, width, ready) in buttons {
+                let skin = theme::ButtonSkin::Standard;
+                if theme::button(ui, &self.art, label, Vec2::new(*width, 44.0), *ready, skin).clicked() {
+                    pressed = Some(*label);
+                }
+            }
+        });
         pressed
     }
 

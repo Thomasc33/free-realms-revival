@@ -73,6 +73,8 @@ struct Question {
     unreadable: bool,
     /// The player's own solo world, in which they are no admin yet: they may choose to be.
     admin: bool,
+    /// All of `access` was in view: only then can the player say yes.
+    read: bool,
 }
 
 /// An earlier world, as the list shows it.
@@ -309,18 +311,13 @@ impl Launcher {
                 }
                 (Screen::Code { picture, code, until, note }, pressed.filter(|pressed| *pressed != COPY))
             }
-            Screen::Question(question, answer) => {
+            Screen::Question(mut question, answer) => {
                 let no = (if question.here { KEEP } else { NO }, 130.0, true);
-                let mut buttons = if question.admin { vec![(USE_ADMIN, 190.0, true), (USE_AS_IS, 180.0, true), no] } else { vec![(USE, 150.0, true), no] };
+                let mut buttons = if question.admin { vec![(USE_ADMIN, 190.0, false), (USE_AS_IS, 180.0, false), no] } else { vec![(USE, 150.0, false), no] };
                 if question.unreadable {
                     buttons.rotate_right(1);
                 }
-                let pressed = self.dialog(ctx, "rd-move-question", Vec2::new(640.0, 440.0), &question.title, &buttons, |ui| {
-                    question.lines.iter().for_each(|line| white(ui, line));
-                    for line in &question.access {
-                        ui.label(RichText::new(line).color(Color32::from_rgb(255, 236, 160)));
-                    }
-                });
+                let pressed = self.question_window(ctx, &mut question, &mut buttons);
                 if let Some(pressed) = pressed {
                     let said = match pressed {
                         USE_ADMIN => Answer::Admin,
@@ -390,6 +387,44 @@ impl Launcher {
         if let Some(task) = next {
             self.start_moving(ctx, task);
         }
+    }
+}
+
+impl Launcher {
+    /// As large as its text, if the launcher's window is. The warnings come first, and those that do not fit
+    /// must be scrolled through before a yes.
+    fn question_window(&self, ctx: &egui::Context, question: &mut Question, buttons: &mut [(&'static str, f32, bool)]) -> Option<&'static str> {
+        const ID: &str = "rd-move-question";
+        let room = ctx.content_rect().size() - Vec2::splat(48.0);
+        let wanted: f32 = ctx.data(|data| data.get_temp(ID.into())).unwrap_or(440.0);
+        let size = Vec2::new((room.x * 0.75).clamp(640.0, 1200.0), wanted).min(room);
+        let (pressed, needed) = self.dialog_frame(ctx, ID, size, &question.title, |ui| {
+            let start = ui.available_height();
+            let part = |ui: &mut egui::Ui, name: &str, height: f32, lines: &[String], color: Color32| {
+                let area = egui::ScrollArea::vertical().id_salt(name).max_height(height.max(44.0));
+                area.show(ui, |ui| lines.iter().for_each(|line| {
+                    ui.label(RichText::new(line).color(color));
+                    ui.add_space(3.0);
+                }))
+            };
+            // Some lines of the two worlds and the buttons stay in view too.
+            let warnings = part(ui, "warnings", start - 180.0, &question.access, Color32::from_rgb(255, 236, 160));
+            question.read |= warnings.state.offset.y + warnings.inner_rect.height() >= warnings.content_size.y - 1.0;
+            if !question.access.is_empty() {
+                ui.small(RichText::new(if question.read { "" } else { "Scroll down to read all of this first." }).color(Color32::WHITE));
+                ui.separator();
+            }
+            let worlds = part(ui, "worlds", ui.available_height() - 60.0, &question.lines, Color32::WHITE);
+            buttons.iter_mut().for_each(|(_, _, ready)| *ready |= question.read);
+            let pressed = self.dialog_buttons(ui, buttons);
+            let hidden = |part: &egui::scroll_area::ScrollAreaOutput<()>| part.content_size.y - part.inner_rect.height();
+            (pressed, size.y - ui.available_height() + hidden(&warnings) + hidden(&worlds))
+        });
+        if (needed - wanted).abs() > 1.0 {
+            ctx.data_mut(|data| data.insert_temp(ID.into(), needed));
+            ctx.request_repaint();
+        }
+        pressed
     }
 }
 
@@ -518,7 +553,7 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
             let admin = offers_admin(&incoming.access, own.others());
             let access = [start_anew(&incoming.without), access(&incoming.access, here, admin)].concat();
             let (title, doing) = (format!("Use the world from {device}?"), format!("Your {HERE} takes the world from {device}..."));
-            tell(Note::Ask(Question { title, doing, lines, access, here, unreadable: incoming.unreadable.is_some(), admin }, answer));
+            tell(Note::Ask(Question { title, doing, lines, access, here, unreadable: incoming.unreadable.is_some(), admin, read: false }, answer));
             // The window drops its end when it closes, and that is a no.
             let said = player.recv().ok().filter(|_| !stop.load(Ordering::Relaxed)).unwrap_or(Answer::No);
             let yes = said != Answer::No;
@@ -629,11 +664,17 @@ fn capital(text: String) -> String {
     if text.starts_with("your ") { format!("Y{}", &text[1..]) } else { text }
 }
 
+/// Whoever made that world chose the names in it, so none may push a line out of the window.
+fn cut(name: &str) -> String {
+    const MOST: usize = 32;
+    if name.chars().count() > MOST { format!("{}...", name.chars().take(MOST).collect::<String>().trim_end()) } else { name.into() }
+}
+
 fn sheets(all: &[Sheet]) -> String {
     if all.is_empty() {
         return "Saves without a player".into();
     }
-    let mut text = all.iter().take(SHOWN).map(|one| format!("{}, level {} {}", one.name, one.level, one.job)).collect::<Vec<_>>().join("; ");
+    let mut text = all.iter().take(SHOWN).map(|one| format!("{}, level {} {}", cut(&one.name), one.level, one.job)).collect::<Vec<_>>().join("; ");
     if all.len() > SHOWN {
         text += &format!("; and {} more", all.len() - SHOWN);
     }
@@ -688,14 +729,19 @@ fn offers_admin(all: &[Access], others: usize) -> bool {
 }
 
 fn start_anew(without: &[String]) -> Vec<String> {
-    without.iter().map(|who| format!("{who} has no save in it and would start anew.")).collect()
+    without.iter().map(|who| format!("{} has no save in it and would start anew.", cut(who))).collect()
 }
 
 /// What changes for whom, and what to do about it.
 fn access(all: &[Access], here: bool, admin: bool) -> Vec<String> {
     let mut lines = Vec::new();
     for one in all {
-        let who = if one.characters.is_empty() { "a player without a character".to_owned() } else { one.characters.join(", ") };
+        let mut who = one.characters.iter().take(3).map(|name| cut(name)).collect::<Vec<_>>().join(", ");
+        match one.characters.len() {
+            0 => who = "a player without a character".into(),
+            count @ 4.. => who += &format!(" and {} more", count - 3),
+            _ => {}
+        }
         let (before, after) = (one.before.as_deref(), one.after.as_deref());
         match (before, after) {
             (Some(before), Some(after)) if one.you => {
@@ -763,7 +809,7 @@ fn restore(own: &Own, world: &World, name: &str, stop: &AtomicBool, tell: &dyn F
         let there = kept.and_then(|one| one.header).map_or_else(|| UNREADABLE.into(), |header| sheets(&world.characters(&header)));
         let (title, doing) = ("Go back to this world?".into(), format!("Your {HERE} goes back to that world..."));
         let (answer, player) = mpsc::channel();
-        tell(Note::Ask(Question { title, doing, lines: compare(&there, present), access, here, unreadable: broken, admin }, answer));
+        tell(Note::Ask(Question { title, doing, lines: compare(&there, present), access, here, unreadable: broken, admin, read: false }, answer));
         // As for the phone's world: a closed window is a no.
         wish = player.recv().ok().filter(|_| !stop.load(Ordering::Relaxed)).unwrap_or(Answer::No);
     }
@@ -856,7 +902,7 @@ impl Launcher {
                 }
             }
             1 => Screen::Question(
-                Question { title: "Use the world from a phone with a name of forty letters..?".into(), doing: String::new(), lines: vec![format!("There: {names}."); 5], access: vec![format!("New player who can join: {names} (admin)."); 3], here: true, unreadable: true, admin: true },
+                Question { title: "Use the world from a phone with a name of forty letters..?".into(), doing: String::new(), lines: vec![format!("There: {names}."); 5], access: vec![format!("New player who can join: {names} (admin)."); 3], here: true, unreadable: true, admin: true, read: false },
                 mpsc::channel().0,
             ),
             _ => Screen::Earlier(vec![kept("1"), kept("2")], NOBODY_NEW.into(), Some("2".into())),
@@ -923,6 +969,48 @@ mod tests {
             "If you do not know them, keep yours.",
         ]);
         assert_eq!(access(&all[1..2], false, false)[1], "If you do not know them, press Not now.");
+    }
+
+    /// Six characters on each side, a lost save and three strangers, in the smallest window up to 4K. If there
+    /// are more warnings than fit, a yes waits until the last one was seen.
+    #[test]
+    fn no_yes_before_the_warnings_were_in_view() {
+        use redesign::update_popup_tests::{caption, frame_at};
+        let stranger = |n: usize| Access { you: false, characters: vec![format!("Stranger{n} {}", "Moonwhisper".repeat(7))], before: None, after: Some("admin".into()), keys: true, sanctions: false };
+        for (many, size) in [(3, [800.0, 600.0]), (3, [1407.0, 791.0]), (3, [1264.0, 790.0]), (3, [2560.0, 1440.0]), (60, [1264.0, 790.0])] {
+            let ctx = egui::Context::default();
+            let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+            let mut app = Launcher::new(&cc, None, false, Default::default(), false, Some(1.0)).unwrap();
+            let six = |who: &str| (1..=6).map(|n| format!("{who}{n} Moonwhisper, level 12 Demolition Derby Driver")).collect::<Vec<_>>().join("; ");
+            let access = [start_anew(&["Theodora6 Moonwhisper".into()]), access(&(1..=many).map(stranger).collect::<Vec<_>>(), true, false)].concat();
+            let question = Question { title: "Use the world from Anna's phone?".into(), lines: compare(&six("Penelope"), Some(here_now(&six("Theodora")))), access: access.clone(), here: true, ..Question::default() };
+            let (answer, player) = mpsc::channel();
+            app.moving.screen = Some(Screen::Question(question, answer));
+            let mut show = |events| frame_at(&ctx, &mut app, events, size.into());
+            (0..4).for_each(|_| drop(show(vec![])));
+            let click = |show: &mut dyn FnMut(Vec<egui::Event>) -> egui::FullOutput| {
+                let pos = caption(&show(vec![]), USE).unwrap().center();
+                for pressed in [true, false] {
+                    show(vec![egui::Event::PointerMoved(pos), egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE }]);
+                }
+            };
+            let view = show(vec![]);
+            let seen = access.iter().filter(|line| caption(&view, line).is_some()).count();
+            if many > 3 {
+                assert!(seen > 3 && seen < access.len());
+                click(&mut show);
+                assert!(player.try_recv().is_err(), "a yes before the last warning");
+                let pos = caption(&view, &access[1]).unwrap().center();
+                for _ in 0..40 {
+                    show(vec![egui::Event::PointerMoved(pos), egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: Vec2::new(0.0, -400.0), modifiers: egui::Modifiers::NONE }]);
+                }
+                assert!(caption(&show(vec![]), access.last().unwrap()).is_some());
+            } else {
+                assert_eq!(seen, access.len(), "{size:?}");
+            }
+            click(&mut show);
+            assert_eq!(player.try_recv(), Ok(Answer::Yes), "{many} {size:?}");
+        }
     }
 
     /// What the window is told while a phone brings its world and the player says yes.
