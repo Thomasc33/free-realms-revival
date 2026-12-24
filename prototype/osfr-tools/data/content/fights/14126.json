@@ -103,10 +103,10 @@
     "rim_5": {"definition": "edge", "at": [147.4, 71.8, 305.66]},
     "rim_6": {"definition": "edge", "at": [161.4, 71.5, 305.66]},
     "rim_7": {"definition": "edge", "at": [171.31, 71.6, 315.57]},
-    "spikes_1": {"definition": "spikes", "at": [148, 71.8, 316.2], "heading": -0.785, "tags": ["tainted"]},
-    "spikes_2": {"definition": "spikes", "at": [160.8, 71.8, 316.2], "heading": -0.785, "tags": ["tainted"]},
-    "spikes_3": {"definition": "spikes", "at": [148, 71.8, 329], "heading": -0.785, "tags": ["tainted"]},
-    "spikes_4": {"definition": "spikes", "at": [160.8, 71.8, 329], "heading": -0.785, "tags": ["tainted"]}
+    "spikes_1": {"definition": "spikes", "at": [148, 71.8, 316.2], "heading": -0.785, "tags": ["tainted"], "guarded_by": "gladiators"},
+    "spikes_2": {"definition": "spikes", "at": [160.8, 71.8, 316.2], "heading": -0.785, "tags": ["tainted"], "guarded_by": "gladiators"},
+    "spikes_3": {"definition": "spikes", "at": [148, 71.8, 329], "heading": -0.785, "tags": ["tainted"], "guarded_by": "gladiators"},
+    "spikes_4": {"definition": "spikes", "at": [160.8, 71.8, 329], "heading": -0.785, "tags": ["tainted"], "guarded_by": "gladiators"}
   },
   "waves": [
     {"id": "opener", "spawn": [{"actor": "bronze", "at": [166.5, 71.5, 310.4]}]},

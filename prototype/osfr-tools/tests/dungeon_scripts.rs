@@ -4031,6 +4031,40 @@ fn rumbledome_loss_and_retry_reset_the_champion_and_trap_clocks() {
     assert_eq!(engine.standing_enemies()[0].0, actor(&fight, "bronze").0);
 }
 
+#[test]
+fn the_rumbledome_traps_answer_only_after_the_last_gladiator() {
+    let mut engine = shipped_engine();
+    engine.set_player_guid(77);
+    engine.set_player_job(BRAWLER, 5);
+    engine.begin(14126, at([0.; 3]), BRAWLER).unwrap();
+    engine.on_zone_ready(BRAWLER, 1000).unwrap();
+    engine.toggle_god();
+    let fight = engine.fight_run().unwrap().definition().clone();
+    let purge = |engine: &EncounterEngine| engine.fight_run().unwrap().goal("purge").unwrap().1;
+    let touch = |engine: &mut EncounterEngine, now: &mut u64| for n in 1..=4 {
+        let (trap, spot) = actor(&fight, &format!("spikes_{n}"));
+        *now += 500;
+        engine.handle(&click(trap), 77, spot, BRAWLER, *now).unwrap();
+        engine.tick(spot, BRAWLER, *now).unwrap();
+    };
+    let mut now = 2000;
+    let mut beaten = 0;
+    while beaten < 7 {
+        // Before the first one, between the rounds and while one stands.
+        touch(&mut engine, &mut now);
+        assert_eq!(purge(&engine), 0, "a trap counted after {beaten} gladiators");
+        if let Some(&(guid, ..)) = engine.standing_enemies().first() {
+            finishing_blow(&mut engine, guid, BRAWLER, &mut now);
+            beaten += 1;
+        }
+        assert!(now < 900_000, "only {beaten} gladiators came");
+    }
+    assert!(!engine.fight_run().unwrap().exit_is_open());
+    touch(&mut engine, &mut now);
+    assert_eq!(purge(&engine), 4);
+    assert!(engine.fight_run().unwrap().exit_is_open());
+}
+
 // An AddNpc with a visible name is not enough: the client needs a bar and
 // current HP for that same actor *after* it exists, before its first hit.
 fn combat_plate(packets: &[Vec<u8>], guid: u64) -> osfr_tools::startup_world::NpcSpawn {
