@@ -24,7 +24,7 @@ The solo world is `server/` in the launcher's folder (`%LOCALAPPDATA%\FreeRealms
 | `state/**/*.json` and `*.json.last-good`: accounts, characters, chat, friends, gifts, mail, guilds, codes | about 0.1 MB for one new character | yes, all of it |
 | `state/whitelist.txt`, `whitelist-off.txt` | tiny | **no, stays**: without its list a hosted world is open to anyone, see [Who may join](#who-may-join) |
 | `state/admin-audit/`, `admin-backups/`, `savestates/`, `*.corrupt-*` | varies | no, stays: records and copies of this device |
-| locks and `.tmp` files | 0 | no |
+| locks and `.tmp` files, `state.lock` beside `state/` | 0 | no |
 | `content/`, `terrain/`, `bin/` | 80 MB, 541 MB | no: every install has them |
 | `keys/` | 16 bytes in solo play | **no**, see below |
 
@@ -85,19 +85,46 @@ all to `state.incoming/` and flush it; let the app's `Check` load it with the se
 `state.ready/`; move the old `state/` aside; move the new one in; file the old one under `state-backups/`. Until the old
 world moves, any failure leaves everything as it was. After a crash in between, `World::open` finishes the import; if the
 power went before all of it was on the disk, its checksums show that and the old world comes back. **The apps must call
-`World::open` before they start the local server**, or the server could make a new, empty world in the gap.
+`World::open` before they start the local server**, or the server could make a new, empty world in the gap. (If that
+happens, the next `World::open` puts the empty one in the backups and finishes the import.)
+
+This device's staff logs, savestates and damaged copies are not copied into the new world. They move on from the replaced
+one at the end, so no backup holds another copy of them.
 
 **Earlier worlds are never deleted by themselves.** When `state-backups/` holds 256 MB (R), hundreds of ordinary worlds,
 the next import is refused with `BackupsFull` and changes nothing. The player then deletes some: `World::forget`, called
-only when they press the button. `World::backups()` lists every world in there, `header: None` marks one that cannot be
-read. `restore` also takes back one that was played after its last revision, or whose last game was cut off.
+only when they press the button. `World::backups()` lists every folder in there with its size, and each can be restored
+or deleted. `header: None` marks one that cannot be read, or that nobody had played. `restore` puts such a one back file by
+file, since the server may be able to repair it. For a readable one it asks the app's `Check` first, as an import does.
+
+**Saves are never taken for "no world".** If the accounts file is missing, everything here stops with an error. If the
+launcher has made a new one, the saves are still there but belong to nobody: that counts as a world of its own, related to
+no other, so the player chooses.
 
 **The server must be stopped.** Players, accounts and gifts are separate files, and only then do they belong together.
-The crate takes the gateway's own two locks, makes them if they are missing, and holds them from its first look at the
-world until the new one is in place, so a server that starts meanwhile refuses with "save lease". Windows does not move a
-folder with open files in it, so there the locks go just before the move, which then fails if a server has started (not
-tried on Windows yet). `osfr-account` and `osfr-login` do not take these locks: do not run them during an import. If a trade or gift claim was cut off, it asks for one start of the game, which
-repairs it.
+One file, `state.lock` beside `state/`, stands for the whole world and never moves. The gateway holds it while it runs
+(`osfr_tools::save_lease`), and this crate holds it for the whole of every operation. A server that starts meanwhile
+refuses with "save lease", also during a first import, when there is no `state/` yet. So every call answers `Running` while
+the game runs, the list of earlier worlds included.
+
+The order of the locks is the same on both sides:
+
+| | Lock | This crate |
+|---|---|---|
+| 0 | `savesync.lock` | its own: one operation at a time |
+| 1 | `state.lock` | held for the whole operation |
+| 2 | `state/characters/.osfr-gateway.lock` | held for the whole operation, in the new world too; on Windows looked at and let go |
+| 3 | `state/character.json.gateway.lock` | the same |
+| 4 | `state/identity.accounts.json.lock` | **never taken**, and it does not travel. It is a file whose existence is the lock, and one left by a crash would refuse every login |
+
+Windows moves no folder in which a file is open, so 2 and 3 alone could not protect a move there. Elsewhere they keep out a
+server that does not know `state.lock`, but for one moment: between the two moves there is no `state/`. If such a server
+starts right then, it has an empty world, the import answers `Running`, and the next operation after it has stopped finishes
+the import. Nothing is lost, but the player sees an empty world until then. **So the apps must offer a transfer only with
+servers that take `state.lock`,** the phone's own included: `Solo::start` must get its locks from `save_lease::take`.
+
+`osfr-account` and `osfr-login` take only lock 4: do not run them during an import. If a trade or gift claim was cut off,
+the crate asks for one start of the game, which repairs it.
 
 **Different server versions.** A snapshot carries the server release that last wrote it. An older device refuses it and
 says "Update this device first", because the save loaders reject fields they do not know. A newer device accepts it. Once
@@ -110,7 +137,8 @@ anything is replaced.
 header promised. Only plain names ending in `.json` or `.json.last-good`, at most four levels deep, without Windows device
 names and without two names that differ only in case, in lower-case folders without a dot. The crate's own and the
 server's special names are recognized in any case. Accounts over 1 MB, the server's own limit, are refused before they are
-parsed: 8 MB of them took 818 MB of memory. Links are refused on export.
+parsed: 8 MB of them took 818 MB of memory. Links are refused on export. The characters in a header must be what the save
+files say, or the world is refused.
 
 **No cheated characters on servers.** A snapshot is a whole world. The crate has no function that takes a character out, it
 refuses a folder with a `server.conf` (a `freerealms-server` world), and no server accepts a snapshot over the network.
@@ -127,20 +155,27 @@ FRW1/192.168.1.20:51234-100.101.1.2:51235/<public key, 64 hex digits>/<secret, 6
 
 - The key pair and the 256-bit secret are made for this one code. The phone knows it reached that PC, and the PC knows
   the phone saw the code. A wrong secret or key ends the connection without a word.
+- The phone tries for about 20 seconds (R), at every address in the code, because one attempt can be crowded out. It stops
+  at once when every address says that nobody listens: the code was used or has run out.
 - The first phone that proves the secret uses the code up: the PC stops listening. It also ends after the time the app
   sets (use 3 minutes). If the connection breaks, show a new code.
 - Closing the window ends the session within a second, also after a phone has connected; an import that has begun is
-  finished first. No session lasts longer than
-  15 minutes (R).
-- One code brings the PC at most one world, and only after the PC's player said yes to it. The question names the device
-  and the characters, and everyone whose account, login keys, role or ban would differ (`Incoming::access`).
+  finished first. No session lasts longer than 15 minutes (R).
+- One code brings the PC at most one world, and only after the PC's player said yes to it. All that the question shows is
+  worked out on the PC from the files it would use: the characters with job and level, those of the present world beside
+  them, and everyone whose account, login keys, role, mute or ban would differ, the player's own account included. Only the
+  device's name is the sender's word. **The time played and last played are not shown there**: no save file holds them, so
+  they could be made up.
+- The question also comes when the files are the same and only the history is new (`only_history`), as after a choice made
+  on the phone. History decides later which world replaces which.
 - Both sides use only home network, VPN and loopback addresses. A code that points to the internet is refused.
 - It is text without a web scheme on purpose: scan it inside the app, so that no other app can register for it.
 - Whoever photographs the code within those minutes, is on the same network and is faster than the player can copy the
   world, and can offer a changed one as newer progress. The PC's player sees the device's name and is asked, and the
   earlier world is in the backups. An unrelated world is refused, because that needs a choice the PC side never makes.
 - Connections are greeted side by side, at most 32, and one more ends the oldest. So connections that say nothing do not
-  keep the right phone out.
+  keep the right phone out, and a flood only delays it.
+- Sockets never block. Windows leaves a socket whose read or write ran into a time limit in no known state.
 - `snow` has had no formal audit that we know of. The Noise protocol is published and widely used, and the primitives are
   the RustCrypto and dalek crates.
 
@@ -208,24 +243,30 @@ in this crate notices without a full `Check`. No progress is lost in any case, b
 check is unsafe: the numbers in a save mean something only beside the content that gave them. Rewriting the hash in this
 crate would hide the question from the one program that can answer it.
 
-**Proposal: the server adopts a save when the hash differs.** It keeps what is the player's, drops what was only running,
-and then applies all its present checks. One function for each of the three, called only on a difference:
+**Proposal, the smallest that helps: when a hash differs, the server ends what was running, checks the rest as today, and
+writes the new hash.** Only on a difference, once for each character, before login:
 
-1. **Opening.** Start from the new content's empty state. Keep each step whose id still exists. One that was completed stays
-   completed *and rewarded*, with its counts set to what the new content asks, so nothing is paid twice. One that was only
-   begun keeps its counts if it still has as many goals and none is above its new limit; otherwise it starts again. New steps
-   before a completed one count as completed and rewarded, because the order must hold. Keep the places that still exist.
-2. **Encounter.** Keep `rewarded` for dungeons that still exist, and `next_instance_id`. World enemies, stage and health
-   start fresh. A running fight ends, and the player returns to `return_location`; `dropped_return` already does this for
-   overworld battles.
-3. **Kart.** Keep `loadouts`, `last_paid_unix` and `next_instance`. A running race ends without pay, and the player gets the
-   place and job from before it; `abandon_kart_for_reconnect` already does this.
-4. **Keep the old save.** Before the first write, copy the character's file to `characters/savestates/`, which this crate
-   leaves on the device. (Another place would be an `UnknownFile` and stop every sync.) Log one line with both hashes.
-5. **A rule for content:** an id of a step, dungeon or place is never used again for another one. The release check compares
-   the three files with the last release and fails if an id now stands for something else.
+1. **Keep the old save.** Copy the character's file to `characters/savestates/`, which this crate leaves on the device.
+   (Another place would be an `UnknownFile` and stop every sync.) Log one line with both hashes.
+2. **End a running fight.** The player goes to its `return_location` at full health, as `dropped_return` already does for
+   overworld battles. World enemies start fresh.
+3. **End a running race**, without pay, and give back the place and job from before it. This must come before the kart
+   loader's own checks: they compare a running race with the installed content and refuse it, so
+   `abandon_kart_for_reconnect`, which runs after them, is too late.
+4. **Run all of today's checks on the rest** against the installed content: steps and their counts, places, dungeons, cars.
+5. **Write the new hash** only if they pass. Otherwise refuse, as today, and leave the file as it was.
 
-If a kept part still fails the checks, refuse as today. Never guess.
+**Added or removed steps are refused** until someone handles them, and so is a removed place or dungeon. The obvious
+shortcuts lose or invent progress:
+
+- An added step before a finished one must not simply count as done. Jobs unlock when a step is *accepted*
+  (`unlock_profiles` in `opening.rs`), so its job would never come.
+- A removed id must not be dropped from the save. When it returns, as with a mod turned off and on, it would pay again.
+  Whoever adds this must keep such ids with their state in a list of their own, which the checks skip and which comes back
+  with the id. The present loader drops unknown ids from `rewarded`, so that must come after this step.
+
+This covers the ordinary cases, a changed text, icon, number or position. An id of a step, dungeon or place must never be
+used again for another one: the release check compares the three files with the last release.
 
 **And in this crate**, before the import: compare the three hashes in `characters/*.json` with the files in this device's
 `content/`.
@@ -234,16 +275,24 @@ If a kept part still fails the checks, refuse as today. Never guess.
 |---|---|---|
 | newer than here | any | "Update this device first", as today |
 | same | same | go on |
-| same | differ | refuse: "The two devices do not have the same mods." Adopting would drop the mod's own steps for good |
-| older than here | differ | go on if this server can adopt (from the release that has it), else refuse |
+| same | differ | refuse: "The two devices do not have the same mods." |
+| older than here | differ | go on if this server can do the above (from the release that has it), else refuse |
 
 **Order.** First the server part, in a release that changes none of the three files. Then the check here. Until both are out,
 do not change those files; if one must change, use the present way, a reviewed pair of hashes. Let the phone release reach the
 stores before the PC release that changes them.
 
-**Tests:** for each part one save from the present content opened with content that has a step, dungeon and track more, less
-and changed; nothing is paid twice; cars stay; a fight and a race in progress end at their return place; a wrong save is
-still refused.
+**Tests it needs:**
+
+- a changed icon in each of the three files: the character logs in with the same jobs, levels, coins, cars and loadouts;
+- a mod off and on again: refused or kept, and in no case does a step, place or dungeon pay twice;
+- a save in the middle of a fight, and one in the middle of a race: the player stands at the return place with the job from
+  before, healthy, unpaid, and can start both again;
+- an added and a removed step, place and dungeon: refused, and the file is unchanged to the byte;
+- a corrupt save (counts above the limit, a paid step that is not done, two cars with one id) with an old hash: still
+  refused, never repaired by the new hash;
+- a kill between the copy, the check and the write: the old or the new save, whole;
+- a second login does nothing more.
 
 ## The two alternatives
 
@@ -295,19 +344,21 @@ let seen = plan(&world, &mut pc)?;
 let done = carry_out(&world, &mut pc, &seen, choice)?;
 ```
 
+`World::characters(&header)` gives name, job and level for a screen, from this device's content.
+
 ### Launcher
 
 1. `start_local` (`main.rs`): call `World::open` **first**, before `fresh_store` is read. `name` is the computer name,
    `server` is `local::server_release(root)` parsed as `Version`, `login_key` is the public key of the `local-realm` profile.
    That profile is made in the same function on the first start: move that part into its own function, so that a PC that has
    never played can receive a world too.
-2. After an import write `Imported::account` to the marker `realm/enrolled` and create `realm/admin`. Without them the next
+2. After an import write `Imported::account` (if it is there) to the marker `realm/enrolled` and create `realm/admin`. Without them the next
    start enrols `local` again, and `osfr-account create` refuses the duplicate. If `Imported::closed`, say on the Host
    page that nobody new can join until the player adds names.
 3. `check`: run `osfr-account list --store <staged>/identity.accounts.json`. It loads the accounts only. Checking
    characters needs a new `osfr-account check --state DIR --content DIR` that does what `tests/common/mod.rs` `check()` does.
 4. Where the client's exit is noticed (`self.local = None`), add the session's seconds. Take the time when `self.local` is
-   set. Drop the realm before calling, since its servers hold the locks.
+   set. Drop the realm before calling, since its gateway holds the lock.
 5. `accept` blocks the worker thread until the player answers: set `stop` when the window closes, and answer `false` then.
    Disable the window while `self.local` or `pending_local` is set, and PLAY while a transfer runs.
 6. Draw the code with a QR crate as black on white with a four-module margin. Never write the code to the log or a problem
@@ -348,13 +399,18 @@ Then, in place of the code: *Connected to Anna's phone.* → *Your world is on A
 Before the PC takes the phone's world (`accept`):
 
 > **Use the world from Anna's phone?**
-> Ari Vale, level 9 Brawler. Last played today at 21:05.
+> There: Ari Vale, level 9 Brawler.
+> Here now: Ari Vale, level 7 Brawler.
 > Your present world is kept under Earlier worlds.
 > [Use it] [Keep mine]
 
-For each entry of `Incoming::access` add a line, and do not preselect a button: *New player who can join: Kim Reed (admin).* /
-*Login, role or ban changed: Kim Reed.* / *No longer in this world: Kim Reed.* An account without a character is *a player
-without a character*. End with: *If you do not know them, keep yours.*
+For each entry of `Incoming::access` add a line, and do not preselect a button. `before` is `None`: *New player who can
+join: Kim Reed (admin).* `after` is `None`: *No longer in this world: Kim Reed.* Otherwise what differs: *Kim Reed: admin, was
+player.* / *Kim Reed can log in with another key.* / *A mute or ban of Kim Reed changes.* With `you`: *You would be player, not
+admin.* An account without a character is *a player without a character*. End with: *If you do not know them, keep yours.*
+
+If `only_history` is set, say instead: *Anna's phone goes on with the world of this PC. Your progress stays as it is.* No
+characters at all, on any screen: *Saves without a player.*
 
 **PC, while the game runs:** the button is grey, with *Close the game first. Your world is saved when it closes.*
 
@@ -402,12 +458,38 @@ Afterwards one line: *Synced today at 18:20.* / *Waiting for your cloud: one sav
 
 **Settings, on both: Earlier worlds:** a list from `World::backups()` with date, device, character and level, and
 [Go back to this] and [Delete], which asks once more. *Your present world is kept here too.* One without a `header` is *A
-world that cannot be read* and has only [Delete].
+world that cannot be read* with its date and size, and has the same two buttons. The list needs the game closed.
 
 Errors: show the text of `savesync::Error`. It is written for players.
 
 ## Tests
 
 `cargo test` in this folder. The synthetic world is made, played and read with `osfr-tools` itself. The phone in
-`tests/nearby.rs` is a second process. `tests/attacks.rs` holds what a review broke: hostile peers, a server that starts in the
-middle of an import, real kills at each step, power loss. `a_real_world_goes_there_and_back` takes a **copy** of a real `server/` folder.
+`tests/nearby.rs` is a second process. `tests/attacks.rs` holds what reviews broke: hostile peers, a server that starts in the
+middle of an import, real kills at each step, power loss.
+
+Some tests ask for more and run only by name:
+
+| Test | Needs |
+|---|---|
+| `a_real_world_goes_there_and_back` | `SAVESYNC_COPY`, a **copy** of a real `server/` folder, and `SAVESYNC_CONTENT`, its `content` |
+| `a_real_gateway_and_an_import` | `GATEWAY`, a built `osfr-gateway`; `GAME`, a `server/` folder with content and terrain; `AT`, a free loopback address |
+| `the_largest_world_and_a_player_who_thinks` | nothing; `SAVESYNC_WAIT=290` makes the player think that many seconds |
+
+**Not tried on Windows yet.** The same tests cover what Windows does differently: moving folders, locks and sockets. In
+PowerShell, from the repository, with `cargo` standing for the project's toolchain and an installed game:
+
+```powershell
+cargo build --locked --manifest-path prototype/osfr-tools/Cargo.toml --bin osfr-gateway
+cargo test --locked --manifest-path prototype/osfr-tools/Cargo.toml --lib save_lease
+cd savesync
+cargo test --locked
+$env:GATEWAY = (Resolve-Path ..\prototype\osfr-tools\target\debug\osfr-gateway.exe).Path
+$env:GAME = "$env:LOCALAPPDATA\FreeRealmsExpanded\server"
+$env:AT = "127.0.0.1:24400"
+cargo test --locked --test attacks -- --ignored --nocapture a_real_gateway_and_an_import
+$env:SAVESYNC_WAIT = "290"
+cargo test --locked --test nearby -- --ignored --nocapture the_largest_world_and_a_player_who_thinks
+```
+
+They only read the game's folder. If the build goes elsewhere (`CARGO_TARGET_DIR`), change `GATEWAY`.
