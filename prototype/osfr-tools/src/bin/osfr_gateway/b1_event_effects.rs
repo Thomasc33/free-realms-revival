@@ -770,6 +770,8 @@ fn c3_a_failed_save_of_the_healed_member_ends_that_member_not_the_healer() {
     press_at(&mut table, 0, 1, 2_000);
     assert_eq!(table_health(&table, 1), low, "an unsaved heal is not installed");
     assert!(with_head_inner(&table.drain(1, 2_000), [38, 0, 1, 0]).is_empty());
+    // The step's clock must not be behind the packets above, or the healer ends for that.
+    table.server.start = std::time::Instant::now() - std::time::Duration::from_millis(2_000);
     test_support::step(&mut table.server).unwrap();
     assert!(table.server.sessions.contains_key(&healer), "the healer plays on");
     assert!(!table.server.sessions.contains_key(&member), "the member leaves");
