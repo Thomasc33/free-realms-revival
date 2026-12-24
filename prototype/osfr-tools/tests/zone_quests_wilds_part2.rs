@@ -38,6 +38,7 @@ const FIZZLESTICKS: u64 = 9_000_000_324;
 const NATALI: u64 = 9_500_000_360;
 const CHEF_20: u32 = 3_050_031;
 const WIZARD_5: u32 = 3_160_010;
+const WIZARD_6: u32 = 3_160_012;
 /// Each quest's prerequisite: the last enabled quest before it in its line.
 const CHEF_5: u32 = 3_050_020;
 /// The wizard first-chapter quests Fizzlesticks offers before Reach Level 5, so a Talk at him
@@ -188,6 +189,9 @@ fn fizzlesticks_wizard_level_five_runs_in_the_clients_order() {
     MAP.turn_in(&mut game, CHARACTER, &quest, WIZARD, &mut now);
     assert_eq!(quest_status(&game, WIZARD_5), QuestStatus::Completed);
     assert_eq!(coins(&game), before + quest.coins);
+    // His next Wizard quest follows; the finished one never comes back.
+    let next = ZoneQuest::from_record(shipped_quest(WIZARD_6), FIZZLESTICKS, FIZZLESTICKS, WIZARD);
+    MAP.accept(&mut game, CHARACTER, &next, &mut now);
     assert_no_offer(&mut game, &fizzlesticks, FIZZLESTICKS, &mut now, "after");
 }
 
