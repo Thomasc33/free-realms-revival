@@ -89,6 +89,8 @@ pub const MINING_DESCRIPTION_ID: i32 = 7911;
 /// Client icon index carried in the recovered info packet and ore goals.
 pub const MINING_ICON_ID: i32 = 909;
 pub const SIDE: usize = 14;
+/// Bound for `Type8Run::order` in a saved run.
+const MAX_TILE_ORDER: u32 = 1 << 30;
 pub const TILE_EMPTY: u16 = 0;
 pub const TILE_DROPZONE: u16 = 100;
 pub const TILE_WILDCARD: u16 = 200;
@@ -227,6 +229,12 @@ pub struct Type8Run {
     pub phase: Type8Phase,
     pub board: Vec<u16>,
     pub idle: Vec<bool>,
+    /// When each cell's tile was made, as a rising number. Both `ServerGrid` and
+    /// `core/Grid` keep their tiles in one list, append new ones and draw power-up
+    /// targets by list index, so a tile keeps its place in it when it falls.
+    /// Empty in runs saved before this field: those count as board order.
+    #[serde(default)]
+    pub order: Vec<u32>,
     pub tile_queue: Vec<u16>,
     pub random_queue: Vec<u16>,
     pub rng: u32,
@@ -844,6 +852,8 @@ impl Type8Engine {
                 || a.instance_id >= s.next_instance_id
                 || a.board.len() > MAX_BOARD_CELLS
                 || a.idle.len() != a.board.len()
+                || (!a.order.is_empty() && a.order.len() != a.board.len())
+                || a.order.iter().any(|n| *n > MAX_TILE_ORDER)
                 || a.tile_queue.len() > QUEUE_TARGET * 2
                 || a.random_queue.len() > QUEUE_TARGET * 2
                 || a.rng == 0
@@ -882,6 +892,7 @@ impl Type8Engine {
             phase: Type8Phase::Offered,
             board: Vec::new(),
             idle: Vec::new(),
+            order: Vec::new(),
             tile_queue: Vec::new(),
             random_queue: Vec::new(),
             rng: rng.max(1),
@@ -1851,6 +1862,8 @@ fn initialize_board(
     }
     run.board = vec![TILE_EMPTY; spec.width * spec.height];
     run.idle = vec![true; spec.width * spec.height];
+    // `buildMap` appends row by row, which is the board order.
+    run.order = (0..run.board.len() as u32).collect();
     run.tile_queue.clear();
     for y in 0..spec.height {
         for x in 0..spec.width {
@@ -2020,6 +2033,35 @@ fn random_tile(
     category_tile(run, spec, 400)
 }
 
+/// A run saved without `order` starts from board order (R).
+fn ensure_order(run: &mut Type8Run) {
+    if run.order.len() != run.board.len() {
+        run.order = (0..run.board.len() as u32).collect();
+    }
+}
+
+/// The tile in this cell is new: it goes to the end of the original's list.
+fn append_tile(run: &mut Type8Run, cell: usize) {
+    if run.order.iter().any(|n| *n >= MAX_TILE_ORDER) {
+        // Only the sequence matters, so a very long run is counted again from 0.
+        let mut cells: Vec<usize> = (0..run.order.len()).collect();
+        cells.sort_by_key(|&i| run.order[i]);
+        for (n, i) in cells.into_iter().enumerate() {
+            run.order[i] = n as u32;
+        }
+    }
+    let last = run.order.iter().max().copied().unwrap_or(0);
+    run.order[cell] = last + 1;
+}
+
+/// `ServerGrid.doWildTiles`: the tile leaves the list and a wildcard, not idle
+/// yet, is appended in its cell.
+fn make_wildcard(run: &mut Type8Run, cell: usize) {
+    run.board[cell] = TILE_WILDCARD;
+    run.idle[cell] = false;
+    append_tile(run, cell);
+}
+
 fn gravity(
     run: &mut Type8Run,
     spec: &Type8BoardSpec,
@@ -2027,6 +2069,7 @@ fn gravity(
     game_id: i32,
     spawns: Spawns<'_>,
 ) -> io::Result<()> {
+    ensure_order(run);
     // AS2 scans columns right-to-left and holes bottom-to-top; the earliest
     // queued replacement ends lowest among the new top rows of that column.
     // Each column runs from its own first tile, which is where `Grid.checkFalls`
@@ -2047,6 +2090,7 @@ fn gravity(
                 run.board[target * spec.width + x] = value;
                 run.board[i] = TILE_EMPTY;
                 run.idle[target * spec.width + x] = false;
+                run.order.swap(target * spec.width + x, i);
             }
         }
         while target > top {
@@ -2058,6 +2102,7 @@ fn gravity(
             run.tile_queue.remove(0);
             run.board[target * spec.width + x] = value;
             run.idle[target * spec.width + x] = false;
+            append_tile(run, target * spec.width + x);
             if run.tile_queue.len() < QUEUE_MIN {
                 let mut add = Vec::new();
                 for _ in 0..QUEUE_BATCH {
@@ -2308,6 +2353,7 @@ fn apply_powerup_action(
     };
     let points = powerup_points(list)?;
     let power = definition.power as usize;
+    ensure_order(run);
     if points.len() > power {
         return Err(invalid("mining action exceeds its power"));
     }
@@ -2346,8 +2392,7 @@ fn wild_tiles(
     let mut tiles = init_random_tiles(run, spec, is_selectable);
     // The pressed tile turns into a wildcard first (`doWildTiles`, 1035-1046)
     // and is popped out of the array, so it is never redrawn.
-    run.board[board_index(spec, points[0])] = TILE_WILDCARD;
-    run.idle[board_index(spec, points[0])] = false;
+    make_wildcard(run, board_index(spec, points[0]));
     tiles.retain(|tile| *tile != points[0]);
     // The original loops the full `_nPower`, stopping early only when the array is
     // exhausted (1011-1031). The client list must name every implied tile, and a
@@ -2363,8 +2408,7 @@ fn wild_tiles(
         if picked != (x, y) || !run.idle[board_index(spec, (x, y))] {
             return Err(invalid("mining action tile mismatch"));
         }
-        run.board[board_index(spec, (x, y))] = TILE_WILDCARD;
-        run.idle[board_index(spec, (x, y))] = false;
+        make_wildcard(run, board_index(spec, (x, y)));
     }
     Ok(())
 }
@@ -2382,6 +2426,9 @@ fn destruction(
     let mut tiles = init_random_tiles(run, spec, |value| {
         is_selectable(value) || value == TILE_BLOCKER
     });
+    // `StartDestruction` fills the pool with the selectables
+    // (`InitRandomTileArray`), then appends the blockers (`RandomTileAddTiles`).
+    tiles.sort_by_key(|&at| run.board[board_index(spec, at)] == TILE_BLOCKER);
     // `StartDestruction` 1102-1165 draws the pressed tile first and then loops
     // `_nPower` over the remaining idle selectables/blockers, stopping early only
     // when the pool is exhausted; the implied count must therefore be supplied.
@@ -2425,8 +2472,7 @@ fn shuffle_tiles(
     // one, so the rotation never includes it and a powerup can never be recycled.
     // `InitRandomTileArray(IDLE)` also excludes the freshly appeared wildcard.
     candidates.retain(|tile| *tile != points[0]);
-    run.board[board_index(spec, points[0])] = TILE_WILDCARD;
-    run.idle[board_index(spec, points[0])] = false;
+    make_wildcard(run, board_index(spec, points[0]));
     if power == 0 {
         return Err(invalid("mining action exceeds its power"));
     }
@@ -2454,12 +2500,20 @@ fn shuffle_tiles(
         .iter()
         .map(|&position| run.board[board_index(spec, position)])
         .collect();
+    // The tiles themselves move, so each takes its place in the list along.
+    let drawn_order: Vec<u32> = placements
+        .iter()
+        .map(|&position| run.order[board_index(spec, position)])
+        .collect();
     let destinations = shuffle_placements(&drawn_values, &placements);
     for index in 0..n {
         // The mover of index `i` is the tile drawn at `(i + n - 1) % n`, which
         // the recovered list parks for slot `i`.
         let mover = drawn_values[(index + n - 1) % n];
         run.board[board_index(spec, destinations[index])] = mover;
+        // `setState(sSTATE_APPEAR)`: not a target again before the client says it rests.
+        run.idle[board_index(spec, destinations[index])] = false;
+        run.order[board_index(spec, destinations[index])] = drawn_order[(index + n - 1) % n];
     }
     Ok(())
 }
@@ -2739,8 +2793,10 @@ fn action_draw(run: &mut Type8Run, out: &mut Type8Outcome, game_id: i32) -> io::
     Ok(value as u32)
 }
 
-/// Recovered `InitRandomTileArray` (`ServerGrid` 685-712): row-major board order
-/// over the playable rectangle, holding every idle eligible tile.
+/// Recovered `InitRandomTileArray` (`ServerGrid` 685-712): every idle eligible
+/// tile, in the order the tiles were made. That is board order only until the
+/// first tile falls. The client draws the same way, so any other order refuses
+/// its next power-up.
 fn init_random_tiles(
     run: &Type8Run,
     spec: &Type8BoardSpec,
@@ -2755,6 +2811,7 @@ fn init_random_tiles(
             }
         }
     }
+    tiles.sort_by_key(|&at| run.order.get(board_index(spec, at)).copied());
     tiles
 }
 
@@ -2998,6 +3055,7 @@ mod shape_tests {
             phase: Type8Phase::Playing,
             board: spec.shape.iter().map(fill).collect(),
             idle: vec![true; spec.shape.len()],
+            order: Vec::new(),
             tile_queue: (0..200).map(|i| 401 + i % 4).collect(),
             random_queue: Vec::new(),
             rng: 1,

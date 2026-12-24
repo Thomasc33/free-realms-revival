@@ -121,6 +121,7 @@ fn state_with(
             phase,
             board,
             idle,
+            order: Vec::new(),
             tile_queue: vec![TILE_SELECTABLE_START; 64],
             random_queue: Vec::new(),
             rng: 1,

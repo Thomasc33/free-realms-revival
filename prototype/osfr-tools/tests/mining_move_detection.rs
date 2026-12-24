@@ -130,6 +130,7 @@ fn synthetic_state(board: Vec<u16>, idle: Vec<bool>, reshuffles: u32) -> Type8St
             phase: Type8Phase::Playing,
             board,
             idle,
+            order: Vec::new(),
             tile_queue: vec![401; 64],
             random_queue: Vec::new(),
             rng: 1,

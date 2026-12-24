@@ -566,6 +566,9 @@ fn runtime_shuffle_places_drawn_tiles_at_the_recovered_positions() {
     assert_eq!(board_count(&engine, SELECTABLE), 4);
     assert_eq!(board_count(&engine, TILE_WILDCARD), 1);
     assert_eq!(board_count(&engine, TILE_POWERUP_SHUFFLE), 0);
+    // The original's moved tiles are "appearing": no target until the client says they rest.
+    let run = engine.state().active.as_ref().unwrap();
+    assert!((3..=6).all(|x| !run.idle[10 * SIDE + x]) && run.idle[10 * SIDE + 8]);
 }
 
 #[test]
@@ -899,4 +902,45 @@ fn a_lone_clickable_powerup_keeps_the_board_alive() {
     cells.push((3, 3, TILE_EMPTY));
     engine.seed_board(&cells).unwrap();
     assert!(!engine.has_future_move());
+}
+
+#[test]
+fn powerup_targets_follow_the_order_the_tiles_were_made_in() {
+    // The original (`ServerGrid.InitRandomTileArray`, and the same function in
+    // `core/Grid`) draws from its list of tiles: a tile that falls keeps its
+    // place, a new one goes to the end. Drawing in board order refused the
+    // client's power-ups after the first fall, and the board then died.
+    let bottom = TOP + PLAYABLE - 1;
+    let play = |list: &str| {
+        let fixture = Fixture::new(0, Some(vec![definition(TILE_POWERUP_WILDTILE, 3)]));
+        let mut engine = fixture.load(None);
+        enter_playing(&mut engine);
+        let mut cells = vec![(LEFT + 2, TOP + 2, TILE_POWERUP_WILDTILE)];
+        cells.extend((0..3).map(|n| (LEFT, bottom - n, SELECTABLE)));
+        engine.seed_board(&cells).unwrap();
+        let chain = format!(
+            "OnChainMsg\t{LEFT},{bottom},{LEFT},{},{LEFT},{},",
+            bottom - 1,
+            bottom - 2
+        );
+        engine.handle(&client_payload(FIRST_INSTANCE, &chain)).unwrap();
+        let fallen: String = (TOP..=bottom).map(|y| format!("{LEFT},{y},")).collect();
+        engine
+            .handle(&client_payload(FIRST_INSTANCE, &format!("OnIdleMsg\t{fallen}")))
+            .unwrap();
+        // The oldest tile first, then the newest: the pool holds every cell but
+        // the pressed one, and the first pick has left it.
+        let newest = (PLAYABLE * PLAYABLE - 3) as u16;
+        let mut draws = vec![0_u16; 70];
+        draws[1] = newest;
+        engine.seed_random_queue(&draws).unwrap();
+        let action = format!("OnActionMsg\t951\t{},{},{list}", LEFT + 2, TOP + 2);
+        engine.handle(&client_payload(FIRST_INSTANCE, &action)).map(|_| engine)
+    };
+    // The first tile ever made fell three rows; the last one made is on top.
+    let engine = play(&format!("{LEFT},{},{LEFT},{TOP},", TOP + 3)).unwrap();
+    assert_eq!(board_at(&engine, LEFT, TOP + 3), TILE_WILDCARD);
+    assert_eq!(board_at(&engine, LEFT, TOP), TILE_WILDCARD);
+    // Board order names the new tile on top first.
+    assert!(play(&format!("{LEFT},{TOP},{LEFT},{},", TOP + 3)).is_err());
 }
