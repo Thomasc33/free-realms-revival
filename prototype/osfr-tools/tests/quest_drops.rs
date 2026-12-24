@@ -299,7 +299,7 @@ fn cellar_fixture() -> Fixture {
     npc_quest_chain::copy_tree(&dir.join("fights"), &fixture.path().join("fights"));
     for file in [
         "opening-abilities.json", "job_abilities.json", "enemies.json", "instance_pacing.json",
-        "behaviours.json", "attacks.json", "entrances.json",
+        "behaviours.json", "attacks.json", "entrances.json", "status_effects.json",
     ] {
         fixture.copy_content(file);
     }
