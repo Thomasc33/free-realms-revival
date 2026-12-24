@@ -125,6 +125,40 @@ fn a_rider_far_uphill_does_not_stop_an_escort_that_never_waits() {
 }
 
 #[test]
+fn an_escort_crosses_a_bridge_the_ground_data_does_not_know() {
+    use osfr_tools::terrain::{HeightGrid, Terrain};
+    let mut fight = trail();
+    fight["objectives"][0].as_object_mut().unwrap().remove("pressure");
+    fight["points"]["road_1"] = json!([[0,0,2],[0,0,40]]);
+    fight["points"]["road_2"] = json!([[0,0,42]]);
+    let mut engine = enter_trail(fight);
+    let lead = guid(&engine, "captain_1");
+    // Banks a little above the road, and a gorge whose side falls 1 m per metre between them.
+    let mut grid = HeightGrid::new([-4., -8.], [4., 48.], 1.).unwrap();
+    for (from, to) in [([-8., 0.5], [10., 0.5]), ([10., 0.5], [22., -12.]), ([22., -12.], [34., 0.5]), ([34., 0.5], [48., 0.5])] {
+        let corner = |x: f32, [z, y]: [f32; 2]| [x, y, z];
+        grid.add_triangle([corner(-4., from), corner(4., from), corner(4., to)]);
+        grid.add_triangle([corner(-4., from), corner(4., to), corner(-4., to)]);
+    }
+    let dir = std::env::temp_dir().join(format!("osfr-escort-bridge-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let zone = engine.fight_run().unwrap().definition().place.zone;
+    std::fs::write(dir.join(format!("zone_{zone}.hgt")), grid.to_bytes()).unwrap();
+    engine.set_terrain(Some(std::sync::Arc::new(Terrain::load(&dir).unwrap())));
+    std::fs::remove_dir_all(&dir).unwrap();
+    let (mut at, mut low, mut high) = ([0.; 3], 0f32, 0f32);
+    for t in (1250..=12_000).step_by(250) {
+        if let Some(next) = moved(&engine.tick([0., 0., at[2]], BRAWLER, t).unwrap().replies, lead) {
+            at = next;
+            (low, high) = (low.min(at[1]), high.max(at[1]));
+        }
+    }
+    assert!(at[2] >= 40., "stopped on the bridge: {at:?}");
+    assert!(low >= -3., "walked down the gorge to {low}");
+    assert!((high - 0.5).abs() < 0.11, "no longer stands on the real ground: {high}");
+}
+
+#[test]
 fn the_time_limit_stops_counting_once_the_way_out_is_open() {
     let mut fight = trail();
     fight["rules"] = json!({"time_limit_s": 60});

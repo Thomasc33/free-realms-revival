@@ -20,6 +20,9 @@ const REACH_RADIUS: f32 = 5.0;
 const FOLLOW_M: f32 = 8.0;
 /// (R) "Fall in! Single File!" (Trail of Betrayal): leave about a body length between starts.
 const ESCORT_SPACING_M: f32 = 2.0;
+/// (R) Ground farther than this from the authored road is a gorge or a roof, not the road.
+/// The baked grids of the open-air escorts stay within 2.7 m, the rescue's bridge excepted.
+const ROAD_SNAP_M: f32 = 3.0;
 /// (R) A freed captive's run for the way out: how far, and how long until it is gone.
 const FLEE_M: f32 = 6.0;
 const FLEE_MS: u64 = 3_000;
@@ -1257,7 +1260,16 @@ impl EncounterEngine {
                     if goal.stops.contains_key(&leg) || guarded(leg, run) { break; }
                 }
                 let heading = arena_ai::facing(from, at).unwrap_or_default();
-                self.ground().snap(&mut at);
+                // The road's own height leads. Snapping the last step again and again would
+                // walk the party down the hillside under a bridge the ground data lacks.
+                let before = leg.checked_sub(1).and_then(|n| def.escort_roads(g).flatten().nth(n))
+                    .copied().unwrap_or(def.roster[i].spot);
+                let road_y = road.peek().map_or(before[1], |to| {
+                    let part = horizontal_distance(before, at) / horizontal_distance(before, **to).max(0.01);
+                    before[1] + (to[1] - before[1]) * part.min(1.0)
+                });
+                let floor = self.ground().snapped([at[0], road_y, at[2]])[1];
+                at[1] = if (floor - road_y).abs() <= ROAD_SNAP_M { floor } else { road_y };
                 run.bind.spots.insert(i, (at, leg));
                 out.replies.push(movement(guid, at, heading));
                 if leg != previous_leg && let Some(stop) = goal.stops.get(&leg) {
