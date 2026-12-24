@@ -492,16 +492,19 @@ impl Client {
             let text = |s: &str| smelting_movie::payload_packet(instance, s).unwrap();
             self.send(type8_frame(5, instance)).unwrap();
             self.send(text("FRServer_ReadyForGameData")).unwrap();
+            if graded {
+                // A score reported before the mold is no result.
+                self.send(text("FRServer_ScoreSet\t999999")).unwrap();
+                assert_eq!(counts(&self.game, quest.id)[index], 0);
+            }
             for stage in 101..=104 {
                 for kind in 0..4 {
                     self.send(text(&format!("FRServer_StatUpdate\t{stage}\t{kind}\t1)"))).unwrap();
                 }
             }
+            // The movie reports its bars before the win.
+            self.send(text("FRServer_StatUpdate\t-1\t8\t5)")).unwrap();
             let score = if graded { 19_998 + round } else { 900 };
-            if graded {
-                self.send(text("FRServer_ScoreSet\t999999")).unwrap();
-                assert_eq!(counts(&self.game, quest.id)[index], 0);
-            }
             self.send(text(&format!("FRServer_GameWon\t{score}\t10"))).unwrap();
             self.send(vec![26, 0, 42, 0]).unwrap();
             assert_eq!(bag(self, ore), stock[0] - 5);

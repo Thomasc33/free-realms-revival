@@ -90,6 +90,7 @@ const NAMEPLATE: i32 = 11970;
 const ICON: i32 = 662;
 const ARENA_ZONE: u32 = 9600;
 const ARENA_ARRIVAL: [f32; 3] = [136.0, -0.5, 155.0];
+const ADVENTURER: i32 = 1;
 const BRAWLER: i32 = 43;
 const BATTLE_JOB_XP: u32 = 50;
 /// The existing Bixie field actors whose GUIDs and homes the loader also
@@ -1310,10 +1311,11 @@ fn a_failing_start_does_not_stop_the_other_session() {
     assert!(send(&mut healthy, &switch_job(BRAWLER), 300).state_changed);
 
     // Session one has no room for the prize.
+    assert!(send(&mut failing, &switch_job(ADVENTURER), 300).state_changed);
     let screen = open_battle(&mut failing, MARKER_GUID, row, 400);
     let failed_before = (failing.snapshot(), saved_bytes(&failing));
     let job = active_profile(&failing);
-    assert_ne!(job, BRAWLER, "a start would switch the job");
+    assert_eq!(job, ADVENTURER, "a start would switch the job");
     let refused = send(&mut failing, &go(&screen), 500);
     assert_eq!(active_profile(&failing), job, "a refused start switches no job");
     assert!(!refused.began_zoning && !refused.state_changed);

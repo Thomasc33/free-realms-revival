@@ -1590,6 +1590,7 @@ fn every_entrance_routes_go_at_its_level_and_returns_to_its_own_marker() {
     let engine = engine();
     let fights = director::load_dir(&content_dir()).unwrap();
     let mut now = 1_000;
+    let mut counted_as_done = Vec::new();
     for row in &table().entrances {
         let event_clock = row.live_event.as_deref().map(|event| match event {
             "birthday_bash" => BIRTHDAY_MS,
@@ -1635,7 +1636,11 @@ fn every_entrance_routes_go_at_its_level_and_returns_to_its_own_marker() {
             let counts = record.objectives.iter()
                 .map(|goal| u32::from(goal["id"].as_u64().unwrap() < u64::from(objective)))
                 .collect();
-            // Some starters are people who stand only once the story before this quest is done.
+            // Some starters are people who stand only between two quests of a story: count what comes
+            // before this quest as done, and nothing that an entrance further up counted.
+            let quests = &mut saved.npc_quests.as_mut().unwrap().quests;
+            quests.retain(|id, _| !counted_as_done.contains(id));
+            counted_as_done.clear();
             let mut earlier = record.prerequisite_quest_ids.clone();
             while let Some(id) = earlier.pop() {
                 let record = quest_records::shipped_quest(id);
@@ -1643,7 +1648,8 @@ fn every_entrance_routes_go_at_its_level_and_returns_to_its_own_marker() {
                     status: osfr_tools::quest_engine::QuestStatus::Completed,
                     counts: vec![1; record.objectives.len()],
                 };
-                if saved.npc_quests.as_mut().unwrap().quests.insert(id, done).is_none() {
+                if quests.insert(id, done).is_none() {
+                    counted_as_done.push(id);
                     earlier.extend(&record.prerequisite_quest_ids);
                 }
             }
