@@ -407,6 +407,18 @@ fn a_world_that_cannot_be_kept_is_not_replaced() {
     assert_eq!(phone.backups().unwrap().len(), 1);
 }
 
+/// The apps take a `state/` for a world, and so would offer nothing else any more.
+#[test]
+fn a_refused_first_import_leaves_no_empty_world() {
+    let scratch = Scratch::new();
+    let (pc, _) = pc_and_phone(&scratch);
+    let root = scratch.join("phone");
+    let refuse: savesync::Check = Box::new(|_| Err("no".into()));
+    let phone = World::open(&root, device("Phone", 2), Some(refuse)).unwrap();
+    assert!(matches!(phone.import(&snapshot(&pc), Replace::IfNewer), Err(Error::Refused(_))));
+    assert!(!root.join("state").exists());
+}
+
 /// The app died after the second move of a first import, so nobody heard `Imported::account`.
 #[test]
 fn the_account_of_a_recovered_first_import_can_still_be_asked_for() {

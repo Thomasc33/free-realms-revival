@@ -32,6 +32,8 @@ use std::{
     time::{Duration, Instant, UNIX_EPOCH},
 };
 
+/// The gateway's locks inside a world, in its order.
+const INSIDE: [&str; 2] = ["characters/.osfr-gateway.lock", "character.json.gateway.lock"];
 /// See [`World::can_keep`].
 const PROBE: &str = ".try";
 const MAX_LINEAGE: u64 = 2 * MAX_HEADER as u64;
@@ -188,6 +190,22 @@ impl World {
         Ok([self.inside(&self.state())?, world, turn])
     }
 
+    /// An operation that puts a world here. If it fails, the folder that [`Self::guard_for`] made for
+    /// the locks goes again: the apps would take it for a world.
+    fn bring_in(&self, work: impl FnOnce() -> Result<Imported>) -> Result<Imported> {
+        let _guard = self.guard_for(true)?;
+        work().inspect_err(|_| {
+            let state = self.state();
+            let waits = [READY, REPLACED].iter().any(|name| beside(&state, name).exists());
+            let empty = walk(&state).is_ok_and(|files| files.iter().all(|(path, _)| INSIDE.contains(&path.as_str())));
+            if !waits && empty {
+                // While they are held, and never more than these.
+                INSIDE.iter().for_each(|name| drop(fs::remove_file(state.join(name))));
+                let _ = fs::remove_dir(state.join("characters")).and_then(|()| fs::remove_dir(&state));
+            }
+        })
+    }
+
     fn recover(&self) -> Result<()> {
         let [incoming, ready, replaced] = ["incoming", READY, REPLACED].map(|name| self.root.join(format!("state.{name}")));
         let state = self.state();
@@ -241,7 +259,7 @@ impl World {
     /// moves no folder with an open file in it: there they are looked at and let go.
     fn inside(&self, state: &Path) -> Result<Held> {
         let mut held = Held::default();
-        for name in ["characters/.osfr-gateway.lock", "character.json.gateway.lock"] {
+        for name in INSIDE {
             // Made if missing, so that a first start is kept out too. Reading is enough to lock one.
             match open_lock(&state.join(name)) {
                 Ok(Some(file)) => {
@@ -358,7 +376,10 @@ impl World {
 
     /// Put `theirs` in place of this world, which moves to the backups.
     pub fn import(&self, theirs: &Snapshot, how: Replace) -> Result<Imported> {
-        let _guard = self.guard_for(true)?;
+        self.bring_in(|| self.import_held(theirs, how))
+    }
+
+    fn import_held(&self, theirs: &Snapshot, how: Replace) -> Result<Imported> {
         self.accepts(&theirs.header)?;
         let mine = match self.revise(0) {
             Ok(mine) => mine,
@@ -490,7 +511,10 @@ impl World {
     /// Go back to an earlier world, also one that this crate cannot read: the server may be able to
     /// repair it, and the player gets back what they had. The present one moves to the backups in turn.
     pub fn restore(&self, name: &str) -> Result<Imported> {
-        let _guard = self.guard_for(true)?;
+        self.bring_in(|| self.restore_held(name))
+    }
+
+    fn restore_held(&self, name: &str) -> Result<Imported> {
         let from = self.backup(name)?;
         // As it is now: it may have been played after its last revision, or never have had one.
         let Ok(Some((kept, _))) = self.describe(&from, 0) else { return self.restore_as_it_is(&from) };
@@ -644,8 +668,14 @@ impl World {
     fn can_keep(&self) -> Result<()> {
         let (backups, probe) = (self.backups_dir(), self.backups_dir().join(PROBE));
         let trial = self.root.join("state.incoming").join(PROBE);
-        let tried = fs::create_dir_all(&backups).and_then(|()| remove(&probe)).and_then(|()| fs::create_dir_all(&trial)).and_then(|()| rename(&trial, &probe));
-        Ok(tried.and_then(|()| fs::remove_dir(&probe)).map_err(|error| named(&backups, error))?)
+        let tried = (|| {
+            fs::create_dir_all(&backups)?;
+            remove(&probe)?;
+            fs::create_dir_all(&trial)?;
+            rename(&trial, &probe)?;
+            fs::remove_dir(&probe)
+        })();
+        Ok(tried.map_err(|error| named(&backups, error))?)
     }
 
     fn to_backups(&self, from: &Path) -> Result<PathBuf> {
