@@ -782,7 +782,7 @@ fn read_bounded(path: &Path, limit: u64) -> Result<Vec<u8>, String> {
 
 fn auth_exchange(address: SocketAddr, body: &[u8]) -> Result<[u8; 69], String> {
     let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(2))
-        .map_err(|_| "broker connection failed")?;
+        .map_err(|error| format!("broker connection failed: {error}"))?;
     let deadline = Instant::now() + Duration::from_secs(3);
     let mut frame = (body.len() as u32).to_le_bytes().to_vec();
     frame.extend_from_slice(body);
