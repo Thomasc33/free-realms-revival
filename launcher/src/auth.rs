@@ -3,6 +3,7 @@
 //! Brokers are IP literals: loopback, LAN, VPN or, since L075, a public (port-forwarded or hosted) realm.
 
 use crate::SessionToken;
+use crate::account_link::{self, Session, Wanted};
 use ed25519_dalek::{Signer, SigningKey};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -32,6 +33,8 @@ pub enum AuthError {
     InvalidProfile,
     KeyStorage,
     RandomUnavailable,
+    SharedIdNeeded,
+    SharedIdEnded,
 }
 
 impl fmt::Display for AuthError {
@@ -47,6 +50,8 @@ impl fmt::Display for AuthError {
             Self::InvalidProfile => "Invalid server profile. Check the trusted profile settings.",
             Self::KeyStorage => "Cannot access the private profile files. Check their permissions.",
             Self::RandomUnavailable => "The operating system could not generate a secure key.",
+            Self::SharedIdNeeded => "This server only takes players with a shared ID, or already knows yours under another name. See Advanced settings.",
+            Self::SharedIdEnded => "This server only takes players with a shared ID, and your sign-in for it has ended. Under Advanced settings press Sign out, sign in again, then join again.",
         })
     }
 }
@@ -142,18 +147,15 @@ fn valid_id(id: &str) -> Result<(), AuthError> {
 }
 
 /// The location is derived only from the OS profile, never the executable/game.
-/// This performs no writes and rejects relative/missing APPDATA (no cwd fallback).
+/// This performs no writes and rejects a relative/missing profile folder (no cwd fallback).
 pub fn profile_directory(id: &str) -> Result<PathBuf, AuthError> {
     valid_id(id)?;
     Ok(app_root()?.join("profiles").join(id))
 }
 
 fn app_root() -> Result<PathBuf, AuthError> {
-    let appdata = PathBuf::from(std::env::var_os("APPDATA").ok_or(AuthError::KeyStorage)?);
-    if !appdata.is_absolute() {
-        return Err(AuthError::KeyStorage);
-    }
-    Ok(appdata.join("FreeRealmsExpanded"))
+    let home = crate::platform::config_home().ok_or(AuthError::KeyStorage)?;
+    Ok(home.join("FreeRealmsExpanded"))
 }
 
 /// The launcher's own folder (launcher.json and the profiles), created private and checked.
@@ -161,6 +163,9 @@ fn app_root() -> Result<PathBuf, AuthError> {
 /// before any profile existed; a folder holding only that file is remade private.
 pub fn ensure_app_directory() -> Result<PathBuf, AuthError> {
     let app = app_root()?;
+    // A new account may have no ~/.config yet; Windows always makes APPDATA.
+    #[cfg(unix)]
+    fs::create_dir_all(app.parent().ok_or(AuthError::KeyStorage)?).map_err(|_| AuthError::KeyStorage)?;
     // Reject junctions/symlinks in every existing ancestor before creating files.
     for ancestor in app.ancestors() {
         match fs::symlink_metadata(ancestor) {
@@ -233,7 +238,7 @@ fn remake_prefs_only_folder(app: &Path) -> Result<(), AuthError> {
     Ok(())
 }
 
-fn regular_private(path: &Path) -> Result<(), AuthError> {
+pub(crate) fn regular_private(path: &Path) -> Result<(), AuthError> {
     if !crate::no_link(path)
         .map_err(|_| AuthError::KeyStorage)?
         .is_file()
@@ -262,7 +267,7 @@ fn directory(id: &str) -> Result<PathBuf, AuthError> {
     Ok(directory)
 }
 
-fn write_private(path: &Path, bytes: &[u8]) -> Result<(), AuthError> {
+pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> Result<(), AuthError> {
     // Exclusive creation never rotates/overwrites an enrolled key. The parent
     // already has an owner-only inheritable ACL before an empty file is created.
     let mut file = create_file(path)?;
@@ -315,7 +320,7 @@ pub fn print_public_key(id: &str) -> Result<String, AuthError> {
         .to_bytes()))
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     const DIGITS: &[u8; 16] = b"0123456789abcdef";
     bytes
         .iter()
@@ -437,7 +442,20 @@ pub fn login(profile: &Profile) -> Result<SessionToken, AuthError> {
     if load_profile(&profile.id)? != *profile {
         return Err(AuthError::InvalidProfile);
     }
-    login_at(profile, address)
+    login_with(profile, address, account_link::ISSUER_URL)
+}
+
+/// `login_at`, with the player's shared ID when they have one and the server looks at it. Without an `issuer` it is
+/// exactly `login_at`. A shared ID that cannot be had right now never stops a login: only the server decides that.
+pub(crate) fn login_with(profile: &Profile, address: SocketAddr, issuer: &str) -> Result<SessionToken, AuthError> {
+    let wanted = if issuer.is_empty() { Wanted::No } else { account_link::wanted(address) };
+    let session = if wanted == Wanted::No { None } else { account_link::saved(issuer) };
+    match login_at(profile, address, session.as_ref().map(|session| (issuer, session))) {
+        Err(AuthError::Refused) if wanted == Wanted::Needed => Err(AuthError::SharedIdNeeded),
+        // A server that only welcomes a shared ID refused for a reason of its own.
+        Err(AuthError::SharedIdEnded) if wanted != Wanted::Needed => Err(AuthError::Refused),
+        result => result,
+    }
 }
 
 /// L070 hosting: this PC's own realm, at the address the launcher started it on (loopback, or
@@ -449,7 +467,7 @@ pub fn login_local(profile_id: &str, broker: SocketAddr) -> Result<SessionToken,
     if !broker_ip_allowed(broker.ip()) {
         return Err(AuthError::InvalidProfile);
     }
-    login_at(&profile, broker)
+    login_at(&profile, broker, None)
 }
 
 /// L070 join by address: the identity a realm's broker answers with, shown (as its fingerprint)
@@ -510,7 +528,11 @@ pub fn fetch_look_packs(broker: &str) -> Result<Vec<u8>, AuthError> {
     }
 }
 
-fn login_at(profile: &Profile, address: SocketAddr) -> Result<SessionToken, AuthError> {
+fn login_at(
+    profile: &Profile,
+    address: SocketAddr,
+    shared_id: Option<(&str, &Session)>,
+) -> Result<SessionToken, AuthError> {
     let mut request = b"AUTH2\x01".to_vec();
     request.extend((profile.account_handle.len() as u32).to_le_bytes());
     request.extend(profile.account_handle.as_bytes());
@@ -523,11 +545,21 @@ fn login_at(profile: &Profile, address: SocketAddr) -> Result<SessionToken, Auth
     }
     // The key is not even loaded until the peer passes the pin check.
     let (public, signature) = sign_login(profile, &profile.server_identity, &challenge[33..65])?;
-    let mut proof = b"AUTH2\x02".to_vec();
+    let statement = shared_id.map(|(issuer, session)| {
+        account_link::statement(issuer, session, &profile.server_identity, &public, &challenge[33..65])
+    });
+    // Not an error yet: the server may let the player in without a statement.
+    let ended = matches!(&statement, Some(Err(reason)) if reason == account_link::SESSION_ENDED);
+    let statement = statement.and_then(|statement| statement.ok());
+    let mut proof = if statement.is_some() { b"AUTH2\x05" } else { b"AUTH2\x02" }.to_vec();
     proof.extend(&challenge[33..65]);
     proof.extend(public);
     proof.extend(signature);
-    let reply = exchange(address, &proof)?;
+    proof.extend(statement.iter().flatten());
+    let reply = exchange(address, &proof).map_err(|error| match error {
+        AuthError::Refused if ended => AuthError::SharedIdEnded,
+        error => error,
+    })?;
     if !reply[1..33]
         .iter()
         .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(b))
@@ -588,15 +620,43 @@ impl Drop for SessionToken {
 
 #[cfg(unix)]
 fn private_permissions(path: &Path, directory: bool) -> Result<(), AuthError> {
-    use std::os::unix::fs::PermissionsExt;
-    let mode = fs::metadata(path)
-        .map_err(|_| AuthError::KeyStorage)?
-        .permissions()
-        .mode()
-        & 0o777;
-    if mode != if directory { 0o700 } else { 0o600 } {
+    use std::os::unix::fs::MetadataExt;
+    let found = fs::symlink_metadata(path).map_err(|_| AuthError::KeyStorage)?;
+    // SAFETY: geteuid only reads this process's user id.
+    let own = found.uid() == unsafe { libc::geteuid() };
+    if !own || found.mode() & 0o777 != if directory { 0o700 } else { 0o600 } {
         return Err(AuthError::KeyStorage);
     }
+    clear_access_list(path)
+}
+
+/// A Mac folder can hand an access list to what is made in it, and such a list opens a file to others
+/// whatever its mode says. `path` is no link: every caller has checked that.
+#[cfg(target_os = "macos")]
+fn clear_access_list(path: &Path) -> Result<(), AuthError> {
+    use std::{ffi::{CString, c_char, c_int, c_void}, os::unix::ffi::OsStrExt};
+    unsafe extern "C" {
+        fn acl_init(count: c_int) -> *mut c_void;
+        fn acl_set_file(path: *const c_char, kind: c_int, list: *mut c_void) -> c_int;
+        fn acl_free(list: *mut c_void) -> c_int;
+    }
+    const ACL_TYPE_EXTENDED: c_int = 0x100;
+    let path = CString::new(path.as_os_str().as_bytes()).map_err(|_| AuthError::KeyStorage)?;
+    // SAFETY: a new empty list, freed once, and a path that ends in NUL (sys/acl.h).
+    let set = unsafe {
+        let list = acl_init(1);
+        if list.is_null() {
+            return Err(AuthError::KeyStorage);
+        }
+        let set = acl_set_file(path.as_ptr(), ACL_TYPE_EXTENDED, list);
+        acl_free(list);
+        set
+    };
+    if set == 0 { Ok(()) } else { Err(AuthError::KeyStorage) }
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn clear_access_list(_: &Path) -> Result<(), AuthError> {
     Ok(())
 }
 
@@ -609,12 +669,14 @@ fn create_directory(path: &Path) -> io::Result<()> {
 #[cfg(unix)]
 fn create_file(path: &Path) -> Result<File, AuthError> {
     use std::os::unix::fs::OpenOptionsExt;
-    fs::OpenOptions::new()
+    let file = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .mode(0o600)
         .open(path)
-        .map_err(|_| AuthError::KeyStorage)
+        .map_err(|_| AuthError::KeyStorage)?;
+    clear_access_list(path)?; // before anything secret is in it
+    Ok(file)
 }
 
 #[cfg(windows)]

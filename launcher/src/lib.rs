@@ -1,8 +1,11 @@
 //! Local client preparation and per-server key-pair authentication.
 
+pub mod account_link;
+pub mod age;
 pub mod assets;
 pub mod card_art;
 pub mod auth;
+pub mod bring;
 pub mod character_select;
 pub mod client_fixes;
 pub mod client_text;
@@ -14,10 +17,14 @@ pub mod local;
 pub mod mods;
 pub mod patch;
 mod pattern;
+pub mod platform;
 pub mod release;
 pub mod reports;
+pub mod rules;
 pub mod scrub;
+pub mod wine;
 mod game;
+#[cfg(windows)]
 mod sandbox;
 mod welcome;
 
@@ -78,6 +85,9 @@ pub const DIRECTX_RUNTIME_URL: &str = "https://www.microsoft.com/en-us/download/
 /// Windows install lacks (the owner's second PC, 2026-10-29). It loads from the client folder or the
 /// 32-bit system folder (SysWOW64 on 64-bit Windows).
 pub fn directx_missing(client: &Path) -> bool {
+    if platform::USES_WINE {
+        return false; // Wine has its own
+    }
     let windows =
         std::env::var_os("WINDIR").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
     let wow64 = windows.join("SysWOW64");
@@ -117,7 +127,7 @@ const CONFIG_LIMIT: u64 = 1024 * 1024;
 const LOCALE_LIMIT: u64 = 64 * 1024 * 1024;
 
 /// (R) Launcher preferences. The default is a size that shows the whole shop; a first start fits it
-/// to the screen ([`LaunchSettings::for_screen`]).
+/// to the screen ([`LaunchSettings::within`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LaunchSettings {
     pub width: u32,
@@ -140,12 +150,21 @@ impl LaunchSettings {
         height: 768,
     };
 
-    /// The largest window up to 1600 x 1000 that leaves room for its frame and the taskbar.
-    /// `width` and `height` are the screen's in scaled pixels, as Windows gives the game.
-    pub fn for_screen(width: f32, height: f32) -> Self {
+    /// (R) The largest window a first start asks for.
+    pub const LARGEST: Self = Self { width: 1600, height: 1000 };
+
+    /// The room for a window's inside on a screen of this size, in scaled pixels as Windows gives the
+    /// game: without its frame and the taskbar.
+    pub fn room(width: f32, height: f32) -> (f32, f32) {
+        (width - 16.0, height - 88.0)
+    }
+
+    /// This size, or what of it fits the room there is for a window's inside. The Mac shrinks a
+    /// taller window, and the game then squeezes its picture into it (`platform::window_room`).
+    pub fn within(self, width: f32, height: f32) -> Self {
         Self {
-            width: (width - 16.0).clamp(640.0, 1600.0) as u32,
-            height: (height - 88.0).clamp(480.0, 1000.0) as u32,
+            width: self.width.min(width.max(640.0) as u32),
+            height: self.height.min(height.max(480.0) as u32),
         }
     }
 

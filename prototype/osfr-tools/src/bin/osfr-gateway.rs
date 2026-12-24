@@ -6,7 +6,7 @@ use osfr_tools::account_store::AccountStore;
 use osfr_tools::bundle_budget::BundleBudget;
 use osfr_tools::character_store::CharacterState;
 use osfr_tools::fotomat;
-use osfr_tools::game_rules::{GameRuleSet, MembershipState, RulePolicy};
+use osfr_tools::game_rules::{GameRuleSet, MembershipState};
 use osfr_tools::game_store::{load_or_create, save};
 use osfr_tools::gameplay::Gameplay;
 use osfr_tools::gateway::{Gateway, GatewayOutcome};
@@ -402,6 +402,8 @@ pub struct Options {
     pub group_invite_ttl_ms: u64,
     /// (R) Pending guild invitations expire after this bounded monotonic duration.
     pub guild_invite_ttl_ms: u64,
+    /// The host's rules: cheats, a new character's start, rates.
+    pub rules: osfr_tools::server_rules::ServerRules,
 }
 
 #[path = "osfr_gateway/launch.rs"]
@@ -952,6 +954,11 @@ fn load_gateway_from(
     if snapshot.character.guid != initial.guid {
         return Err("character save belongs to another character".into());
     }
+    // Never played: an old save can hold only pets or houses. The store's template is nobody's.
+    let fresh = snapshot.gameplay.is_none()
+        && snapshot.pets.is_none()
+        && osfr_tools::game_store::load_housing_state::<serde_json::Value>(state_path)?.is_none()
+        && !(options.account_store.is_some() && state_path == options.state);
     let pets = snapshot.pets.take(); // S17: before the partial moves below.
     let gateway = if let Some(content) = &options.content {
         if content.join("opening.json").is_file()
@@ -970,6 +977,10 @@ fn load_gateway_from(
     };
     let mut gateway = gateway;
     gateway.adopt_pets(pets)?;
+    if fresh && gateway.start_with(&options.rules)? {
+        // Coins and progress land in one atomic save, so no crash or relog gives them twice.
+        save(state_path, &gateway.snapshot())?;
+    }
     gateway.take_shared_fields();
     gateway.set_dev_tools(options.dev_tools);
     // Decision 1: account-store roles are server-owned, so builder/admin
@@ -1058,7 +1069,7 @@ impl Session {
         if selected_character {
             // Solo loopback skips account binding. Apply the same local rules the client
             // sees to the shop as well, rather than charging the unbound regular price.
-            let rules = GameRuleSet::default();
+            let rules = GameRuleSet::new(MembershipState::default(), options.rules.policy());
             is_member = rules.membership.is_member;
             gateway.set_game_rules(rules);
             if let Some(path) = &options.identity {
@@ -1254,7 +1265,7 @@ impl Session {
         self.gateway.set_trace_enabled(self.trace.is_some());
         self.gateway.set_game_rules(GameRuleSet::new(
             MembershipState::new(account.flags.membership, None),
-            RulePolicy::default(),
+            options.rules.policy(),
         ));
         if self.gateway.set_identity(identity.clone())? {
             save(&path, &self.gateway.snapshot())?;
@@ -3281,6 +3292,10 @@ impl Server {
         let leases = leases
             .map_or_else(|| osfr_tools::save_lease::take(&options.state, options.account_store.is_some()), Ok)
             .map_err(|error| format!("gateway save lease: {error}"))?;
+        // Only now: in an unfinished transfer (`Unfinished`) nothing may be made in `state/`.
+        if options.rules.cheats {
+            osfr_tools::server_rules::remember_cheats(options.state.parent().unwrap_or(Path::new("")))?;
+        }
         if let Some(account_store) = &options.account_store {
             // On first use the login server creates the store by migrating the
             // legacy save; sessions load it after login, so it may not exist yet.

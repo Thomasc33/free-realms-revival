@@ -104,6 +104,8 @@ pub struct Header {
     pub server: Version,
     /// Unix seconds.
     pub saved_at: u64,
+    /// This and `played_seconds` are only what the other device says. No save file holds them, so
+    /// nothing can check them: a screen must not show them as fact.
     pub last_played: u64,
     /// Counted by the apps since they began to; the server keeps no play time.
     pub played_seconds: u64,

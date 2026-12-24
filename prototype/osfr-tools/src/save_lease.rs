@@ -59,13 +59,8 @@ pub fn take(state: &Path, realm: bool) -> io::Result<Vec<File>> {
         if let Some(parent) = lock.parent() {
             fs::create_dir_all(parent)?;
         }
-        match open(&lock) {
-            Ok(file) => held.push(claim(file, realm)?),
-            // A host may let the server write only inside its folders. Nothing else can replace
-            // the folder there either.
-            Err(error)
-                if matches!(error.kind(), io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem) => {}
-            Err(error) => return Err(error),
+        if let Some(file) = open_beside(&lock)? {
+            held.push(claim(file, realm)?);
         }
     }
     if folder.is_some_and(Unfinished::waits_beside) {
@@ -81,8 +76,46 @@ pub fn take(state: &Path, realm: bool) -> io::Result<Vec<File>> {
     Ok(held)
 }
 
+/// For a program that copies or replaces the whole folder of saves, `folder`: the same locks in the
+/// same order, all of them alone. Nothing is made inside, and the folder may be read-only or missing.
+pub fn hold(folder: &Path) -> io::Result<Vec<File>> {
+    let mut held = Vec::new();
+    if let Some(file) = beside(folder).map(|lock| open_beside(&lock)).transpose()?.flatten() {
+        held.push(claim(file, true)?);
+    }
+    for inside in ["characters/.osfr-gateway.lock", "character.json.gateway.lock"] {
+        match File::open(folder.join(inside)) {
+            Ok(file) => {
+                let file = claim(file, true)?;
+                // Windows moves no folder with an open file in it, and copies no locked file.
+                if !cfg!(windows) {
+                    held.push(file);
+                }
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(held)
+}
+
 fn open(path: &Path) -> io::Result<File> {
     File::options().read(true).write(true).create(true).truncate(false).open(path)
+}
+
+/// The lock may belong to another user, such as root after a command with sudo: reading is enough
+/// to lock it. `None` only if it is missing and cannot be made: a host may let the server write only
+/// inside its folders, and then nothing else can replace the folder there either.
+fn open_beside(lock: &Path) -> io::Result<Option<File>> {
+    let refused = match open(lock) {
+        Err(error) if matches!(error.kind(), io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem) => error,
+        opened => return opened.map(Some),
+    };
+    match File::open(lock) {
+        Ok(file) => Ok(Some(file)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(_) => Err(io::Error::new(refused.kind(), format!("{} belongs to another user: {refused}", lock.display()))),
+    }
 }
 
 fn claim(file: File, alone: bool) -> io::Result<File> {
@@ -114,6 +147,34 @@ mod tests {
         fs::rename(root.join("state"), root.join("state.replaced")).unwrap();
         assert!(Unfinished::is(&take(&state, true).unwrap_err()));
         assert!(!root.join("state").exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_lock_of_another_user_still_counts() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = std::env::temp_dir().join(format!("osfr-lease-other-{}", std::process::id()));
+        let state = root.join("state/character.json");
+        let lock = root.join("state.lock");
+        let allow = |path: &Path, mode| fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+        drop(take(&state, true).unwrap());
+        allow(&lock, 0o444);
+        if open(&lock).is_ok() {
+            return fs::remove_dir_all(root).unwrap(); // root may open everything
+        }
+        let other = File::open(&lock).unwrap();
+        other.lock().unwrap();
+        assert!(take(&state, true).is_err());
+        drop(other);
+        assert_eq!(take(&state, true).unwrap().len(), 3);
+        allow(&lock, 0o000);
+        assert!(take(&state, true).unwrap_err().to_string().contains("another user"));
+        // Missing, and it cannot be made: go on with the two inside.
+        fs::remove_file(&lock).unwrap();
+        allow(&root, 0o555);
+        assert_eq!(take(&state, true).unwrap().len(), 2);
+        allow(&root, 0o755);
         fs::remove_dir_all(root).unwrap();
     }
 }

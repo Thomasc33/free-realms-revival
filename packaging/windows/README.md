@@ -53,6 +53,24 @@ FreeRealmsRevival-Setup-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART        
 msiexec /i FreeRealmsRevival-x64.msi /qn                                            # add ADDLOCAL=Launcher for no desktop shortcut
 ```
 
+## Windows on ARM
+
+Take the same x64 files. **Not tested on an ARM PC.** Windows 11 on ARM
+[runs x64 and x86 programs](https://learn.microsoft.com/en-us/windows/arm/overview) in its own emulation, and the game is x86
+in any case. Windows 10 on ARM runs no x64 programs: the setup program refuses to install there.
+
+An ARM launcher builds (`packaging-checks.yml` keeps it as `launcher-windows-arm64`) but is not released, because the
+launcher cannot yet look after an ARM copy of itself:
+
+- its update always installs the x64 `osfr-launcher.exe`, so an ARM copy would turn into an x64 one at the first update;
+- the realm it installs has x64 server programs, which then run in emulation;
+- its exe has no icon: `launcher/build.rs` makes one only for x64.
+
+The game's sandbox asks Windows for protections (`MITIGATIONS` in `launcher/src/sandbox.rs`) that nobody has tried with an
+emulated x86 game. The checks run the sandbox tests on GitHub's ARM machines, but there the stand-in game is an ARM program.
+
+`free-realms-server-windows-arm64.zip` is the server for people who host on ARM. It needs no launcher.
+
 ## Building
 
 `.github/workflows/package-windows.yml` builds, installs, checks and uninstalls both files on a GitHub runner. By hand:

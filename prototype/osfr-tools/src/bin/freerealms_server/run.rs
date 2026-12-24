@@ -401,6 +401,7 @@ fn gateway_arguments(world: &World, config: &Config, mods: &[PathBuf]) -> Vec<St
     for folder in mods {
         arguments.extend(["--mod".into(), path(folder.clone())]);
     }
+    arguments.extend(config.rules.arguments());
     if world.terrain().is_dir() {
         arguments.extend(["--terrain".into(), path(world.terrain())]);
     }
@@ -575,6 +576,16 @@ mod tests {
                 assert_eq!(arguments.iter().any(|a| a == "0.0.0.0:20041"), flag == Some("--allow-public") && arguments[0].contains("20041"));
             }
         }
+    }
+
+    #[test]
+    fn only_changed_rules_reach_the_game_server() {
+        let world = World { data: std::env::temp_dir().join("freerealms-rules-none") };
+        let usual = gateway_arguments(&world, &Config::default(), &[]);
+        assert!(!usual.iter().any(|a| osfr_tools::server_rules::FLAGS.contains(&a.as_str())));
+        let config = Config::parse("cheats = on\nstarting_coins = 500\nxp_rate = 200").unwrap();
+        let text = gateway_arguments(&world, &config, &[]).join(" ");
+        assert!(text.contains("--cheats on --starting-coins 500 --xp-rate 200"), "{text}");
     }
 
     #[test]

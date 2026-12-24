@@ -37,6 +37,10 @@ impl Gameplay {
         out: &mut Outcome,
     ) -> io::Result<bool> {
         let tool = self.may_run(command);
+        if tool && !self.staff_may_run(command) && let Some(why) = self.own_cheat_block(command, character) {
+            out.replies.push(chat::system(&why));
+            return Ok(true);
+        }
         if tool && self.developer_npx_off(command, out) {
             return Ok(true);
         }
@@ -44,6 +48,7 @@ impl Gameplay {
             return Ok(true);
         }
         if tool && self.developer_teleport(command, character, out)? {
+            self.mark_cheat(command, out);
             return Ok(true);
         }
         if tool && command == "here" {
@@ -64,6 +69,10 @@ impl Gameplay {
             crate::world_notice::stage(raw, out);
             return Ok(true);
         }
-        Ok(tool && self.developer_cheat(command, raw, character, now_ms, out)?)
+        let done = tool && self.developer_cheat(command, raw, character, now_ms, out)?;
+        if done {
+            self.mark_cheat(command, out);
+        }
+        Ok(done)
     }
 }

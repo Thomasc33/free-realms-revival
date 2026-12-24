@@ -34,10 +34,9 @@ fn main() {
     let icon = "../packaging/icon/icon.ico";
     println!("cargo:rerun-if-changed={icon}");
     println!("cargo:rerun-if-changed=build_icon.rs");
-    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
-        && env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("x86_64")
-    {
-        match fs::read(icon).ok().as_deref().and_then(build_icon::object) {
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        let arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
+        match fs::read(icon).ok().and_then(|ico| build_icon::object(&ico, &arch)) {
             Some(object) => {
                 let path = out.join("icon.o");
                 fs::write(&path, object).unwrap();

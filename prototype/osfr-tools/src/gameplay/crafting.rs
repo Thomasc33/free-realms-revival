@@ -863,7 +863,7 @@ impl Gameplay {
             let mut grants = transaction.grants.clone();
             // A wheel item the inventory cannot hold is dropped rather than failing the craft.
             grants.extend((payout.items.iter().copied()).filter(|(id, _)| self.inventory.has_definition(*id)));
-            self.grant_reward(payout.coins, &grants, out)?;
+            self.grant_earned(payout.coins, &grants, out)?;
             let products = transaction.grants.iter().map(|(_, n)| *n).sum();
             let opening_recipe = job.opening_recipe_id();
             // Only the opening's own recipe counts for its objective.
@@ -1016,7 +1016,7 @@ impl Gameplay {
                 .collect();
             self.grant_reward(0, &grants, out)?;
             if let Some(paid) = &payout {
-                self.grant_reward(paid.coins, &paid.items, out)?;
+                self.grant_earned(paid.coins, &paid.items, out)?;
             }
             // Crazy Craving requires Queensfields first. Open its shopping list
             // before crediting the produce from this very win.
@@ -1063,7 +1063,7 @@ impl Gameplay {
                 Gather::Mining | Gather::Harvesting => stars(0),
             };
             if let Some(paid) = &payout {
-                self.grant_reward(paid.coins, &paid.items, out)?;
+                self.grant_earned(paid.coins, &paid.items, out)?;
             }
             if xp > 0 {
                 self.award_job_xp(xp, out)?;

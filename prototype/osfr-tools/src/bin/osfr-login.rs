@@ -6,6 +6,7 @@ use osfr_tools::{
     account::{AccountFlags, SlotPolicy},
     account_store::{AccountStore, AccountStoreLock, STAFF_LOCK_WAIT},
     identity::Resources,
+    linked_identity::{LinkedIdentities, Login, Policy, Recorded, STATEMENT_BYTES},
     login::{self, LoginConfig, LoginService, Rc4},
     login_auth::{Enrollment, LoginAuth, LoginFailures, failure_key, login_handle_hash},
     net_policy::{Admission, Bucket, IpLimiter},
@@ -65,6 +66,10 @@ struct Options {
     /// L078: the role open enrollment gives a new account (player, tester or builder).
     new_account_role: AccountRole,
     tables: Resources,
+    /// The optional shared ID (`linked_identity`): `--shared-id ignore` (the default), `accept` or `require`, and the
+    /// issuer's public keys.
+    shared_id: Policy,
+    shared_id_keys: Option<PathBuf>,
     /// Stop when standard input ends (`osfr_tools::supervised`).
     stop_with_stdin: bool,
 }
@@ -84,6 +89,7 @@ impl Options {
         ) = (None, None, None, None, None, None, None);
         let mut listing_key_file = None;
         let mut mod_list = None;
+        let (mut shared_id, mut shared_id_keys) = (Policy::Ignore, None);
         let mut new_account_role = AccountRole::Player;
         let (mut session, mut ticket, mut seconds, mut trace_file) = (
             "local-session".to_owned(),
@@ -135,6 +141,10 @@ impl Options {
                         _ => return Err("--new-account-role takes player, tester or builder".into()),
                     }
                 }
+                "--shared-id" => {
+                    shared_id = Policy::parse(&value).ok_or("--shared-id takes ignore, accept or require")?
+                }
+                "--shared-id-keys" => shared_id_keys = Some(PathBuf::from(value)),
                 "--session" => session = value,
                 "--ticket" => ticket = value,
                 "--max-characters" => max_characters = value.parse()?,
@@ -182,6 +192,9 @@ impl Options {
         open_enrollment |= enroll_handles.is_some();
         if open_enrollment && !authenticated {
             return Err("enrollment needs --account-store".into());
+        }
+        if shared_id != Policy::Ignore && !authenticated {
+            return Err("a shared ID needs --account-store".into());
         }
         if !authenticated && (!bind.ip().is_loopback() || server_id_file.is_some()) {
             return Err(
@@ -231,6 +244,8 @@ impl Options {
             listing_key_file,
             mod_list,
             new_account_role,
+            shared_id,
+            shared_id_keys,
             stop_with_stdin,
             server_id,
             open_enrollment,
@@ -261,9 +276,13 @@ impl Options {
     }
 }
 
+/// Type 2: nonce, public key and signature. Type 5 is type 2 with the issuer's statement behind it.
+const PROOF_BYTES: usize = 134;
+const MAX_BODY: usize = PROOF_BYTES + STATEMENT_BYTES;
+
 // (R) Launcher-only AUTH2 broker. Fixed 69-byte replies never echo credentials; only the list of
 // look packs (type 4), the same for everyone, is longer.
-// One request/connection, at most 192 body bytes and 16 sockets, 3 s total.
+// One request/connection, at most MAX_BODY bytes and 16 sockets, 3 s total.
 struct BrokerPeer {
     stream: TcpStream,
     ip: IpAddr,
@@ -292,6 +311,7 @@ struct Broker {
     listing: Option<SigningKey>,
     /// `--mod-list`: the look packs this server uses, as checked JSON (`mods::pack_list`).
     mods: Vec<u8>,
+    shared_ids: LinkedIdentities,
 }
 
 impl Broker {
@@ -341,6 +361,11 @@ impl Broker {
                 Some(path) => osfr_tools::mods::pack_list(&fs::read(path)?)?,
                 None => Vec::new(),
             },
+            shared_ids: LinkedIdentities::open(
+                options.shared_id,
+                options.shared_id_keys.as_deref(),
+                options.account_store.with_extension("shared-ids.json"),
+            )?,
         })
     }
 
@@ -383,8 +408,9 @@ impl Broker {
                     reply[33..65].copy_from_slice(&nonce);
                     reply[65..69].copy_from_slice(&60u32.to_le_bytes());
                 }
-                2 => {
-                    if body.len() != 134 {
+                kind @ (2 | 5) => {
+                    let statement = body.get(PROOF_BYTES..).filter(|_| kind == 5);
+                    if body.len() != PROOF_BYTES + statement.map_or(0, |_| STATEMENT_BYTES) {
                         return None;
                     }
                     let nonce = &body[6..38];
@@ -394,9 +420,21 @@ impl Broker {
                         self.auth.discard_challenge(nonce);
                         return None;
                     }
-                    let (key, signature) = (&body[38..70], &body[70..134]);
+                    let (key, signature) = (&body[38..70], &body[70..PROOF_BYTES]);
+                    let account = store.account_id_by_login_hash(&hash);
+                    let admin = account.and_then(|id| store.account_role(id)) == Some(AccountRole::Admin);
+                    let login = Login { server_id: &self.server_id, public_key: key, nonce };
+                    let time = unix_now();
+                    let shared_id = match self.shared_ids.check(statement, &login, account, admin, time) {
+                        Ok(shared_id) => shared_id,
+                        Err(reason) => {
+                            self.auth.discard_challenge(nonce);
+                            eprintln!("{}", json!({"event":"shared_id_refused","reason":format!("{reason:?}")}));
+                            return None;
+                        }
+                    };
                     let verified = match &self.enrollment {
-                        Some(enrollment) if store.account_id_by_login_hash(&hash).is_none() => {
+                        Some(enrollment) if account.is_none() => {
                             if !self.claims.allow(peer, now) {
                                 self.auth.discard_challenge(nonce);
                                 return None;
@@ -416,13 +454,29 @@ impl Broker {
                                     json!({"event":"account_enrolled","account_id":id,"peer":peer.to_string()})
                                 );
                             }
-                            result.map(|(token, _)| token)
+                            result.map(|(token, claimed)| (token, claimed.or(account)))
                         }
-                        _ => self.auth.verify(&store, nonce, key, signature, now),
+                        _ => self.auth.verify(&store, nonce, key, signature, now).map(|token| (token, account)),
                     };
                     match verified {
-                        Ok(token) => {
+                        Ok((token, account)) => {
                             self.limits.succeeded(&tries);
+                            if let (Some(shared_id), Some(account)) = (shared_id, account) {
+                                match self.shared_ids.record(&shared_id, account, time) {
+                                    Ok(Recorded::New) => eprintln!("{}", json!({"event":"shared_id_linked","account_id":account})),
+                                    Ok(Recorded::Known) => {}
+                                    Ok(Recorded::KnownUnsaved(kind)) => {
+                                        eprintln!("{}", json!({"event":"shared_id_save_failed","new":false,"error":kind.to_string()}));
+                                    }
+                                    // Without the link, "one account for each" would not hold for this player.
+                                    Err(error) => {
+                                        eprintln!("{}", json!({"event":"shared_id_save_failed","new":true,"error":error.kind().to_string()}));
+                                        if self.shared_ids.policy() == Policy::Require {
+                                            return None;
+                                        }
+                                    }
+                                }
+                            }
                             reply[1..33].copy_from_slice(token.as_bytes());
                         }
                         Err(_) => {
@@ -437,6 +491,8 @@ impl Broker {
                     let key = self.listing.as_ref()?;
                     reply[1..65].copy_from_slice(&listing_proof(key, &self.server_id, nonce));
                 }
+                // A launcher asks whether a shared ID is wanted: 1 it may show one, 2 it must.
+                6 if body[6..] == [0; 4] => reply[1] = self.shared_ids.policy().wire()?,
                 _ => return None,
             }
             Some(())
@@ -491,7 +547,7 @@ impl Broker {
                 continue;
             }
             if peer.reply.is_none() {
-                let mut buffer = [0; 196];
+                let mut buffer = [0; MAX_BODY + 4];
                 let remaining = buffer.len() - peer.input.len();
                 match peer.stream.read(&mut buffer[..remaining]) {
                     Ok(0) => continue,
@@ -501,7 +557,7 @@ impl Broker {
                 }
                 if let Some(length) = osfr_tools::le::u32(&peer.input, 0) {
                     let length = length as usize;
-                    if !(10..=192).contains(&length) || peer.input.len() > length + 4 {
+                    if !(10..=MAX_BODY).contains(&length) || peer.input.len() > length + 4 {
                         peer.reply = Some(vec![0; 69]);
                     } else if peer.input.len() == length + 4 {
                         peer.reply = Some(self.reply(path, &peer.input[4..], peer.ip, now));
@@ -1170,6 +1226,10 @@ fn gateway_for(gateway: &str, advertise: Option<&str>, peer: IpAddr) -> String {
     }
 }
 
+fn unix_now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |time| time.as_secs())
+}
+
 /// L077: the server browser directory's proof that this machine runs the realm it lists. The domain tag
 /// keeps the signature out of every other use of the key.
 fn listing_proof(key: &SigningKey, server_id: &[u8; 32], nonce: &[u8]) -> [u8; 64] {
@@ -1214,6 +1274,7 @@ mod tests {
             claims: IpLimiter::new(1.0, 1.0, 1),
             listing: None,
             mods: Vec::new(),
+            shared_ids: LinkedIdentities::default(),
         };
         for round in 0..20_000 {
             let mut bytes = match round % 4 {
@@ -1237,7 +1298,7 @@ mod tests {
             let _ = login::ciphertext_messages(&bytes);
             if round % 20 == 0 {
                 let mut body = b"AUTH2".to_vec();
-                body.push((next() % 4) as u8);
+                body.push((next() % 8) as u8);
                 body.extend(&bytes);
                 let (peer, now) = (IpAddr::from([127, 0, 0, 1]), Instant::now());
                 assert_eq!(broker.answer(&empty, &body, peer, now)[0], 0);

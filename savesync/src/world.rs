@@ -232,6 +232,22 @@ impl World {
         self.revise(0)
     }
 
+    /// The player's account in the world that is here, for the launcher's `enrolled` marker; `None`
+    /// without one. Ask after every [`Self::open`]: it may just have finished an import whose own
+    /// answer was lost with the app.
+    pub fn account(&self) -> Result<Option<u64>> {
+        let _guard = self.guard()?;
+        let bytes = match fs::read(self.state().join(accounts::FILE)) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            bytes => bytes?,
+        };
+        match Accounts::read(&bytes) {
+            Ok(accounts) => Ok(Some(accounts.owner)),
+            Err(Error::NoLocalPlayer) => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
     /// The characters of a header, with the job names and levels of this device's content.
     pub fn characters(&self, header: &Header) -> Vec<Sheet> {
         let curves = Curves::load(&self.root.join("content"));
@@ -456,10 +472,10 @@ impl World {
     }
 
     /// File by file, since only the server can read or repair it. The app's own check is left out:
-    /// it may refuse what the server repairs at its next start.
+    /// it may refuse what the server repairs at its next start. The world comes back without its
+    /// revision, because its files need not be those of it: the next sync then asks the player.
     fn restore_as_it_is(&self, from: &Path) -> Result<Imported> {
-        let known = lineage(from)?;
-        if let Some(known) = &known {
+        if let Some(known) = lineage(from)? {
             self.accepts(&known.tip)?;
         }
         let staging = self.root.join("state.incoming");
@@ -477,9 +493,6 @@ impl World {
             if let Some(accounts) = accounts {
                 remove(&staging.join(accounts::FILE))?;
                 write_new(&staging.join(accounts::FILE), &self.with_our_keys(accounts)?)?;
-            }
-            if let Some(known) = known {
-                write_lineage(&staging, &known)?;
             }
             Ok(closed)
         })();

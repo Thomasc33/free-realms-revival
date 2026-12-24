@@ -62,8 +62,9 @@ Moving a *hosted* server is another job, with `freerealms-server backup` and `re
 4. **The QR code holds the whole public key**, not a fingerprint. It fits, and there is nothing to compare by eye.
 5. **The phone asks and decides, the PC answers.** One session covers both directions, and only one screen shows a choice.
 6. **The service (c) needs no new protocol.** It can be one more folder of sealed files.
-7. **Time played did not exist.** The server does not record it. The apps report it with `World::add_play_time`, so it
-   counts from the first version that does.
+7. **No screen shows when or how long the other device was played.** The server records neither, so the snapshot's
+   `last_played` and `played_seconds` are only what the other device says, and nothing can check them. Characters and levels
+   come from the save files.
 
 ## How it decides
 
@@ -95,7 +96,9 @@ one at the end, so no backup holds another copy of them.
 the next import is refused with `BackupsFull` and changes nothing. The player then deletes some: `World::forget`, called
 only when they press the button. `World::backups()` lists every folder in there with its size, and each can be restored
 or deleted. `header: None` marks one that cannot be read, or that nobody had played. `restore` puts such a one back file by
-file, since the server may be able to repair it. For a readable one it asks the app's `Check` first, as an import does.
+file, since the server may be able to repair it. Such a world comes back without its revision, since after a repair it may
+look like one that the other device has gone on from; so the next sync asks the player. For a readable one `restore` asks the
+app's `Check` first, as an import does.
 
 **Saves are never taken for "no world".** If the accounts file is missing, everything here stops with an error. If the
 launcher has made a new one, the saves are still there but belong to nobody: that counts as a world of its own, related to
@@ -105,7 +108,9 @@ no other, so the player chooses.
 One file, `state.lock` beside `state/`, stands for the whole world and never moves. The gateway holds it while it runs
 (`osfr_tools::save_lease`), and this crate holds it for the whole of every operation. A server that starts meanwhile
 refuses with "save lease", also during a first import, when there is no `state/` yet. So every call answers `Running` while
-the game runs, the list of earlier worlds included.
+the game runs, the list of earlier worlds included. If `state.lock` belongs to another user, as after a command with `sudo`,
+the server opens it only for reading and locks that. It goes on without this lock only where the file is missing and cannot
+be made.
 
 The order of the locks is the same on both sides:
 
@@ -123,8 +128,9 @@ starts right then, it has an empty world, the import answers `Running`, and the 
 the import. Nothing is lost, but the player sees an empty world until then. **So the apps must offer a transfer only with
 servers that take `state.lock`,** the phone's own included: `Solo::start` must get its locks from `save_lease::take`.
 
-`osfr-account` and `osfr-login` take only lock 4: do not run them during an import. If a trade or gift claim was cut off,
-the crate asks for one start of the game, which repairs it.
+`freerealms-server` holds 1, 2 and 3 as well while it imports (in both worlds), backs up or restores (`save_lease::hold`),
+so it never copies half of a transfer. `osfr-account` and `osfr-login` take only lock 4: do not run them during an import.
+If a trade or gift claim was cut off, the crate asks for one start of the game, which repairs it.
 
 **Different server versions.** A snapshot carries the server release that last wrote it. An older device refuses it and
 says "Update this device first", because the save loaders reject fields they do not know. A newer device accepts it. Once
@@ -244,7 +250,9 @@ check is unsafe: the numbers in a save mean something only beside the content th
 crate would hide the question from the one program that can answer it.
 
 **Proposal, the smallest that helps: when a hash differs, the server ends what was running, checks the rest as today, and
-writes the new hash.** Only on a difference, once for each character, before login:
+writes the new hash. It does so for all characters at its start, before anyone can log in.** Not at each login: a character
+that nobody has played since a content change would keep the old hash, and then the comparison between two devices below would
+blame mods and stop the transfer. Only where a hash differs, once for each character:
 
 1. **Keep the old save.** Copy the character's file to `characters/savestates/`, which this crate leaves on the device.
    (Another place would be an `UnknownFile` and stop every sync.) Log one line with both hashes.
@@ -254,7 +262,8 @@ writes the new hash.** Only on a difference, once for each character, before log
    loader's own checks: they compare a running race with the installed content and refuse it, so
    `abandon_kart_for_reconnect`, which runs after them, is too late.
 4. **Run all of today's checks on the rest** against the installed content: steps and their counts, places, dungeons, cars.
-5. **Write the new hash** only if they pass. Otherwise refuse, as today, and leave the file as it was.
+5. **Write the new hash** only if they pass. Otherwise leave the file as it was, start for the others, and refuse only this
+   character, as today.
 
 **Added or removed steps are refused** until someone handles them, and so is a removed place or dungeon. The obvious
 shortcuts lose or invent progress:
@@ -265,8 +274,14 @@ shortcuts lose or invent progress:
   Whoever adds this must keep such ids with their state in a list of their own, which the checks skip and which comes back
   with the id. The present loader drops unknown ids from `rewarded`, so that must come after this step.
 
-This covers the ordinary cases, a changed text, icon, number or position. An id of a step, dungeon or place must never be
-used again for another one: the release check compares the three files with the last release.
+This covers the ordinary cases, a changed text, icon or place on the map. Four changes pass today's checks wrongly or fail them
+needlessly, so **the release check, which compares the three files with the last release, must forbid them**:
+
+- an id of a step, dungeon or place used again for another one;
+- **the goals of a step in another order.** A save holds only their counts, by position (`OpeningEngine::restore`), so two
+  goals with the same count would swap their credit unseen;
+- **a higher count for a goal.** Whoever has finished that step has the old count, and the save is refused as inconsistent;
+- a lower count, or a goal more or less: the same.
 
 **And in this crate**, before the import: compare the three hashes in `characters/*.json` with the files in this device's
 `content/`.
@@ -275,7 +290,7 @@ used again for another one: the release check compares the three files with the 
 |---|---|---|
 | newer than here | any | "Update this device first", as today |
 | same | same | go on |
-| same | differ | refuse: "The two devices do not have the same mods." |
+| same | differ | refuse: "The two devices do not have the same mods." True only because the server converts every character at its start; one that it had to refuse is named instead |
 | older than here | differ | go on if this server can do the above (from the release that has it), else refuse |
 
 **Order.** First the server part, in a release that changes none of the three files. Then the check here. Until both are out,
@@ -285,6 +300,9 @@ stores before the PC release that changes them.
 **Tests it needs:**
 
 - a changed icon in each of the three files: the character logs in with the same jobs, levels, coins, cars and loadouts;
+- two characters and one changed icon: after one start both have the new hash, though only one of them logged in, and the
+  transfer to a device of the same release goes on;
+- the release check: swapped goals, a raised and a lowered count, and an id used again each fail it;
 - a mod off and on again: refused or kept, and in no case does a step, place or dungeon pay twice;
 - a save in the middle of a fight, and one in the middle of a race: the player stands at the return place with the job from
   before, healthy, unpaid, and can start both again;
@@ -292,7 +310,7 @@ stores before the PC release that changes them.
 - a corrupt save (counts above the limit, a paid step that is not done, two cars with one id) with an old hash: still
   refused, never repaired by the new hash;
 - a kill between the copy, the check and the write: the old or the new save, whole;
-- a second login does nothing more.
+- a second start does nothing more.
 
 ## The two alternatives
 
@@ -331,7 +349,7 @@ the answer.
 
 ```rust
 let world = World::open(&server_folder, Device { name, server, login_key }, Some(check))?; // before every start
-world.add_play_time(seconds)?;                                                             // after every end
+let account = world.account()?;                                                            // for the launcher's markers
 
 // The PC's window with the code
 let offer = Offer::open(&host_addresses(), Duration::from_secs(180))?;
@@ -348,17 +366,18 @@ let done = carry_out(&world, &mut pc, &seen, choice)?;
 
 ### Launcher
 
-1. `start_local` (`main.rs`): call `World::open` **first**, before `fresh_store` is read. `name` is the computer name,
+1. `start_local` (`main.rs`): call `World::open` **first**, before `own_login` reads `fresh_store`. `name` is the computer name,
    `server` is `local::server_release(root)` parsed as `Version`, `login_key` is the public key of the `local-realm` profile.
-   That profile is made in the same function on the first start: move that part into its own function, so that a PC that has
-   never played can receive a world too.
-2. After an import write `Imported::account` (if it is there) to the marker `realm/enrolled` and create `realm/admin`. Without them the next
-   start enrols `local` again, and `osfr-account create` refuses the duplicate. If `Imported::closed`, say on the Host
+   `own_login` makes that profile, but also the accounts: split the two, so that a PC that has never played can receive a
+   world too.
+2. After **every** `World::open` and every import or restore, ask `world.account()?`. If it is `Some`, write the number to the
+   marker `realm/enrolled` and create `realm/admin`. `open` counts too: it may just have finished a first import that a crash
+   cut off, and then nobody saw `Imported::account`. Without the markers the next start enrols `local` again, and
+   `osfr-account create` refuses the duplicate. If `Imported::closed`, say on the Host
    page that nobody new can join until the player adds names.
 3. `check`: run `osfr-account list --store <staged>/identity.accounts.json`. It loads the accounts only. Checking
    characters needs a new `osfr-account check --state DIR --content DIR` that does what `tests/common/mod.rs` `check()` does.
-4. Where the client's exit is noticed (`self.local = None`), add the session's seconds. Take the time when `self.local` is
-   set. Drop the realm before calling, since its gateway holds the lock.
+4. Drop the realm before any call: its gateway holds the lock. `World::add_play_time` is optional, since no screen shows it.
 5. `accept` blocks the worker thread until the player answers: set `stop` when the window closes, and answer `false` then.
    Disable the window while `self.local` or `pending_local` is set, and PLAY while a transfer runs.
 6. Draw the code with a QR crate as black on white with a four-module margin. Never write the code to the log or a problem
@@ -423,7 +442,7 @@ characters at all, on any screen: *Saves without a player.*
 **Phone, before receiving:**
 
 > **Continue this world?**
-> Ari Vale, level 7 Brawler. Last played today at 18:20 on ANNAS-PC.
+> Ari Vale, level 7 Brawler. From ANNAS-PC.
 > [Continue] [Cancel]
 
 If the phone has an older copy, add: *The copy on this phone is older. It is kept under Earlier worlds.* If the phone is
@@ -438,13 +457,11 @@ are up to date.*
 > | On this phone | On ANNAS-PC |
 > |---|---|
 > | Ari Vale, level 7 Brawler | Ari Vale, level 9 Brawler |
-> | Last played yesterday, 21:05 | Last played today, 18:20 |
-> | Played 12 h 40 min | Played 14 h 5 min |
 >
 > [Continue the phone's] [Continue the PC's] [Not now]
 
-No side is preselected or called "recommended". List all characters if there are several, up to six. If `played_seconds` is 0,
-leave that row out.
+No side is preselected or called "recommended". List all characters if there are several, up to six. Do not add "last
+played" or "played": the snapshot has both, but only as the other device's word.
 
 **Settings, on both: Sync through my cloud folder** (off)
 
@@ -490,6 +507,24 @@ $env:AT = "127.0.0.1:24400"
 cargo test --locked --test attacks -- --ignored --nocapture a_real_gateway_and_an_import
 $env:SAVESYNC_WAIT = "290"
 cargo test --locked --test nearby -- --ignored --nocapture the_largest_world_and_a_player_who_thinks
+
+# Your own world, there and back. Close the game first. The test works only on a copy, without the big folders.
+$copy = Join-Path $env:TEMP "savesync-copy"
+New-Item -ItemType Directory $copy | Out-Null
+Copy-Item -Recurse "$env:GAME\state" "$copy\state"
+$env:SAVESYNC_COPY = $copy
+$env:SAVESYNC_CONTENT = "$env:GAME\content"
+cargo test --locked --test world -- --ignored --nocapture a_real_world_goes_there_and_back
 ```
 
-They only read the game's folder. If the build goes elsewhere (`CARGO_TARGET_DIR`), change `GATEWAY`.
+By hand, with the launcher and a phone, once the screens exist:
+
+1. Put both on the same Wi-Fi, and set that network to "private" in Windows. Show the code. Windows should ask about the
+   network now, not at the launcher's start. Allow private networks only, and scan: the world arrives.
+2. In the Windows firewall settings remove the launcher's rules, show a new code and choose *Cancel* when Windows asks. The
+   phone must give up with a clear message, and no world may change.
+3. Allow it again, but set the network to "public". The phone should fail the same way.
+4. Put the phone on mobile data or a guest Wi-Fi: the same.
+
+The tests only read the game's folder. If the build goes elsewhere (`CARGO_TARGET_DIR`), change `GATEWAY`. The copy
+holds your players: delete it afterwards.

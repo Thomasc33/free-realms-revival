@@ -200,8 +200,19 @@ jobs:
     with:
       version: ${{ needs.check.outputs.version }}
 
+  package-server: # optional files: the draft is made without those whose job failed
+    needs: [check, build]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/package-server.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+
   attest-packages:
-    needs: [package-windows, package-linux, package-macos]
+    needs: [package-windows, package-linux, package-macos, package-server]
+    if: >-
+      ${{ !cancelled() && needs.package-windows.result == 'success' && needs.package-linux.result == 'success'
+      && needs.package-macos.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -210,7 +221,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: package-{windows,linux,macos}
+          pattern: package-{windows,linux,macos,server-linux-aarch64,server-macos,server-windows-arm64}
           path: packages
           merge-multiple: true
       - if: ${{ !github.event.repository.private }}
@@ -223,9 +234,12 @@ jobs:
             packages/**/*.deb
             packages/**/*.tar.gz
             packages/**/*.dmg
+            packages/**/*.zip
 
   draft:
     needs: [check, attest-programs, attest-packages]
+    # Spelled out, because the default also asks for success of package-server, further up.
+    if: ${{ !cancelled() && needs.attest-programs.result == 'success' && needs.attest-packages.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -235,39 +249,20 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: artifacts
       - name: Make the draft release
         run: |
-          shopt -s globstar nullglob
-          # Exactly the files docs/Distribution.md lists, each from the artifact that owns it.
-          mkdir assets
-          for wanted in \
-            launcher-windows/osfr-launcher.exe \
-            server-windows/{osfr-gateway.exe,osfr-login.exe,osfr-account.exe,free-realms-server-windows-x86_64.zip} \
-            package-windows/{FreeRealmsRevival-Setup-x64.exe,FreeRealmsRevival-x64.msi} \
-            package-linux/{FreeRealmsRevival-x86_64.AppImage,free-realms-revival_amd64.deb,free-realms-server-linux-x86_64.tar.gz} \
-            package-macos/FreeRealmsRevival.dmg
-          do
-            found=(artifacts/"${wanted%%/*}"/**/"${wanted##*/}")
-            if [ "${#found[@]}" -ne 1 ]; then
-              echo "::error::artifact ${wanted%%/*} holds ${#found[@]} files named ${wanted##*/}, not one"
-              exit 1
-            fi
-            cp "${found[0]}" assets/
-          done
-          (cd assets && sha256sum -- *)
+          # Stops without a required file; names the missing optional ones in the notes and the summary.
+          python3 packaging/release_files.py artifacts assets notes.md
           if gh release view "$TAG" > /dev/null 2>&1; then
             echo "::error::$TAG exists. If it is an old draft, remove it (gh release delete $TAG) and run this again."
             exit 1
           fi
-          cat > notes.md <<'NOTES'
-          Free Realms Revival is an unofficial fan project. It is not made or endorsed by Daybreak Game Company.
-
-          ## New
-          - Write what changed here before publishing. The first line shows on the launcher's Play page.
-          NOTES
           gh release create "$TAG" assets/* --draft --target "$GITHUB_SHA" \
             --title "Free Realms Revival $TAG" --notes-file notes.md
           echo "Draft $TAG is ready. Sign and publish it with packaging/sign_release.py (packaging/README.md)." >> "$GITHUB_STEP_SUMMARY"

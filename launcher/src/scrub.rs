@@ -56,11 +56,15 @@ pub struct Known {
 }
 
 impl Known {
-    /// The Windows account and this computer.
+    /// The player's account and this computer.
     pub fn from_this_pc() -> Self {
         let mut known = Self::default();
         for key in ["USERNAME", "USERDOMAIN", "COMPUTERNAME", "USERDNSDOMAIN", "LOGNAME", "USER"] {
             known.name(&std::env::var(key).unwrap_or_default());
+        }
+        #[cfg(unix)]
+        if let Some((_, computer)) = crate::platform::uname() {
+            known.name(&computer);
         }
         for key in ["USERPROFILE", "HOME"] {
             let home = std::env::var(key).unwrap_or_default();
