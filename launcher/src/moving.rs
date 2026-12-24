@@ -443,6 +443,8 @@ const UNFINISHED: &str = "The other world is here, but the last step did not wor
 
 const NOBODY_NEW: &str = "Others play in this world too. If you host it, nobody new can join until you add their names on the Host page.";
 
+const THEN_ADMIN: &str = "You are admin in it then.";
+
 /// Another world is here: the next start must know its account, and the window who may join.
 fn changed(own: &Own, world: &World, tell: &dyn Fn(Note)) {
     // The world is here all the same, and the next start notes it again.
@@ -527,6 +529,9 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
                     }
                 }
             }
+            if yes {
+                own.choose_admin(seen.admin);
+            }
             seen.history = incoming.only_history;
             (seen.wanted, seen.kept) = (yes, yes && incoming.present.is_some() && !incoming.only_history);
             yes
@@ -558,11 +563,16 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
     } else if wanted && own.unfinished() {
         tell(Note::Changed);
         lines.push(UNFINISHED.into());
+        if admin {
+            lines.push(THEN_ADMIN.into());
+        }
         lines.extend(own.room_for_earlier().err());
     } else if wanted && own.keep_waiting() {
+        own.choose_admin(false);
         lines.push(format!("The world from {device} could not be put in place. It is kept under {EARLIER}: you can go to it there."));
         lines.push(format!("Nothing else was changed on this {HERE}."));
     } else {
+        own.choose_admin(false);
         match done {
             // First: a phone that keeps its own world has fetched this one too, as a copy.
             Ok(()) if wanted => lines.extend([format!("The world from {device} could not be used. Your phone says why."), unchanged]),
@@ -734,11 +744,13 @@ fn restore(own: &Own, world: &World, name: &str, stop: &AtomicBool, tell: &dyn F
         return Ok(format!("Your world has changed in the meantime. Nothing was changed on this {HERE}. Try again."));
     }
     let closed_before = own.local.whitelist().is_file();
+    let admin = admin && wish == Answer::Admin;
+    own.choose_admin(admin);
     Ok(match go_back(own, world, name) {
         Ok(()) => {
             changed(own, world, tell);
             let mut said = "You are back in that world. PLAY starts it. The one you had is kept here.".to_owned();
-            if admin && wish == Answer::Admin {
+            if admin {
                 said = format!("{said} {}", be_admin(own, world));
             }
             if !closed_before && own.local.whitelist().is_file() {
@@ -746,8 +758,11 @@ fn restore(own: &Own, world: &World, name: &str, stop: &AtomicBool, tell: &dyn F
             }
             said
         }
-        Err(_) if own.unfinished() => UNFINISHED.into(),
-        Err(error) => error.to_string(),
+        Err(_) if own.unfinished() => if admin { format!("{UNFINISHED} {THEN_ADMIN}") } else { UNFINISHED.into() },
+        Err(error) => {
+            own.choose_admin(false);
+            error.to_string()
+        }
     })
 }
 
@@ -1088,6 +1103,51 @@ mod tests {
         go_back(&own, &world, &name).unwrap();
         assert!(fs::read_to_string(&store).unwrap().contains("Kim"));
         [here, there].into_iter().for_each(|root| fs::remove_dir_all(root).unwrap());
+    }
+
+    /// The launcher ends right after the world came in. What the player chose is done at the next start, and
+    /// only that, and only in that world.
+    #[cfg(unix)]
+    #[test]
+    fn a_choice_to_be_admin_outlives_the_launcher() {
+        use own_world::tests::{asked, launcher, played};
+        for (answer, times) in [(Answer::Yes, 0), (Answer::Admin, 1)] {
+            let ((here, own), (there, phone)) = (launcher("choice"), played("choice-phone", "Ari"));
+            let (world, theirs) = (own.open().unwrap(), phone.open().unwrap());
+            let offer = Offer::open(&[std::net::Ipv4Addr::LOCALHOST.into()], LIFE).unwrap();
+            let code = offer.code().to_owned();
+            let ended = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| std::thread::scope(|scope| {
+                scope.spawn(|| {
+                    let mut there = savesync::nearby::join(&code, "Phone").unwrap();
+                    let seen = savesync::plan(&theirs, &mut there).unwrap();
+                    let _ = savesync::carry_out(&theirs, &mut there, &seen, None);
+                });
+                receive(&own, &world, offer, &AtomicBool::new(false), &|note| match note {
+                    Note::Ask(_, player) => player.send(answer).unwrap(),
+                    Note::Changed => panic!("the launcher ends here"),
+                    _ => {}
+                })
+            })));
+            assert!(ended.is_err() && own.local.account_store().is_file());
+            drop(world);
+            own.prepare().unwrap();
+            own.prepare().unwrap();
+            assert_eq!(asked(&here).matches("set-role").count(), times, "{answer:?}");
+            [here, there].into_iter().for_each(|root| std::fs::remove_dir_all(root).unwrap());
+        }
+        // Refused: nobody is made anything in the world that stays.
+        let ((here, own), (there, phone)) = (launcher("choice-no"), played("choice-no-phone", "Ari"));
+        let tool = here.join("server/bin/osfr-account");
+        let works = std::fs::read(&tool).unwrap();
+        let said = bring_as(&own, &phone, |_| {
+            std::fs::write(&tool, "#!/bin/sh\nexit 1\n").unwrap();
+            Answer::Admin
+        });
+        assert!(said[1].starts_with("Nothing was changed"), "{said:?}");
+        std::fs::write(&tool, works).unwrap();
+        own.prepare().unwrap();
+        assert_eq!(asked(&here).matches("set-role").count(), 1); // of the new world, as always
+        [here, there].into_iter().for_each(|root| std::fs::remove_dir_all(root).unwrap());
     }
 
     /// The first try is refused, and the phone sends its world again before it hangs up.

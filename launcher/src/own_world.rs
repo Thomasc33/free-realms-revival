@@ -23,6 +23,9 @@ pub(crate) fn start(root: &Path, new: bool) -> Result<(), String> {
 /// In `state-backups`, to try whether it can be written to. It was a folder once, and one that is left is no world.
 pub(crate) const TRY: &str = ".try";
 
+/// In `realm`, see [`Own::choose_admin`].
+const CHOICE: &str = "admin-chosen";
+
 fn drop_empty(file: &Path) {
     if fs::symlink_metadata(file).is_ok_and(|found| found.is_file() && found.len() == 0) {
         let _ = fs::remove_file(file);
@@ -109,6 +112,7 @@ impl Own {
         if let Err(error) = self.mark(&world, false) {
             log::warn!("the account of the own world: {error}");
         }
+        self.finish_choice(&world);
         Ok(world)
     }
 
@@ -189,13 +193,42 @@ impl Own {
         self.accounts()["store"]["accounts"].as_object().map_or(0, |all| all.len().saturating_sub(1))
     }
 
-    /// The player chose it for the world that has just come in. If it is cut off, `enroll` does it at the next start.
+    /// Before another world comes in: whether the player chose to be admin in it. Kept until that is done, so
+    /// that a launcher that ends does not forget it, and with the world that is here now, which it is not for.
+    pub fn choose_admin(&self, chosen: bool) {
+        let choice = self.realm.join(CHOICE);
+        let done = if chosen { fs::write(&choice, self.seal()) } else { fs::remove_file(&choice) };
+        if let Err(error) = done
+            && error.kind() != std::io::ErrorKind::NotFound
+        {
+            log::warn!("the choice to be admin: {error}");
+        }
+    }
+
+    fn seal(&self) -> String {
+        let one = |part: &Option<Vec<u8>>| part.as_ref().map_or_else(|| Ok("none ".into()), |bytes| osfr_launcher::patch::sha256(bytes).map(|hash| hash + " "));
+        self.trace().iter().map(one).collect::<Result<_, _>>().unwrap_or_default() // of no use then: nobody is made admin
+    }
+
+    /// The player chose it for the world that has come in. If it fails, the next start tries again.
     pub fn be_admin(&self, world: &World) -> Result<(), String> {
         let id = world.account().map_err(|error| error.to_string())?.ok_or("no account")?;
-        let marker = self.realm.join("admin");
-        let _ = fs::remove_file(&marker);
         local::make_admin(&self.local, id).map_err(|error| error.to_string())?;
-        fs::write(marker, b"").map_err(|error| error.to_string())
+        self.choose_admin(false);
+        Ok(())
+    }
+
+    /// The choice is still there: the launcher ended, or the move was finished only now. In the world that was
+    /// here before it does not count.
+    fn finish_choice(&self, world: &World) {
+        let Ok(before) = fs::read_to_string(self.realm.join(CHOICE)) else { return };
+        // One that was cut off while it was written came before any move.
+        if before.split_whitespace().count() != 2 || !before.ends_with(' ') || before == self.seal() {
+            return self.choose_admin(false);
+        }
+        if let Err(error) = self.be_admin(world) {
+            log::warn!("the role that the player chose: {error}");
+        }
     }
 
     /// Whether that account holds this computer's key. Every world that comes in gets it (`savesync`).
