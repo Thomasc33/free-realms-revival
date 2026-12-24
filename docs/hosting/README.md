@@ -150,7 +150,13 @@ firewall.
 
 Measured on 23 December 2026 with server 0.5.0 and the real world content:
 
-MEASURED
+| | |
+|---|---|
+| Memory | about 750 MB with nobody playing. That is why 1 GB is too small and 2 GB is right |
+| Disk | about 0.7 GB for the server and its world, plus Ubuntu |
+| Processor | with nobody playing, less than 1% of one core of a desktop PC |
+
+This was on Windows. It was not measured with players yet.
 
 ## Stop paying
 

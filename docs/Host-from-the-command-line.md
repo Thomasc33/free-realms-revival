@@ -4,6 +4,8 @@
 computer that stays on, such as a spare PC or a rented server. To play with friends for an evening, use **Host** in
 the launcher: that is easier.
 
+**Never rented a server before?** [Rent a server for your realm](hosting/README.md) goes through it step by step.
+
 This is an unofficial fan project, not affiliated with Daybreak Game Company or Sony.
 
 > This is new. It was tested on Windows, on one computer, without friends on other computers. On Linux automatic tests
@@ -15,8 +17,8 @@ This is an unofficial fan project, not affiliated with Daybreak Game Company or 
 - **The server download** for your system, from our
   [download page](https://thomasc33.github.io/free-realms-revival/download.html). Unpack all of it and keep its files
   together: the programs only work with others from the same version.
-- **Your own copy of the game**, installed by the launcher. The server copies a few things out of it: the
-  `Resources` folder, the English text and a login key. We may not give you these. Your game is never changed.
+- **Your own copy of the game**, installed by the launcher. The server copies a few things out of it: some
+  tables from the `Resources` folder, the English text and a login key. We may not give you these. Your game is never changed.
 - **The world content.** The Windows download has it. On Linux, `prepare.py` in the server download fetches it (about
   650 MB).
 
