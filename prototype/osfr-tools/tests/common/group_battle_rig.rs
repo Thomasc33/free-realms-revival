@@ -32,7 +32,11 @@ pub const HANDOFF_KEY: &[u8] = b"synthetic-handoff-key";
 // host can take twice as long as an idle one, so leave headroom.
 pub const PATIENCE: Duration = Duration::from_secs(60);
 pub const BRAWLER: i32 = 43;
+/// The second combat job of every player, left at level 1.
+pub const ARCHER: i32 = 35;
 pub const BATTLE: u32 = 96;
+/// A battle with a level floor (`required_combat_level`).
+const FLOOR_BATTLE: u32 = 12340;
 /// The players a rig can seat, in seat order.
 pub const PLAYERS: [u64; 4] = [101, 202, 303, 404];
 pub const A: u64 = PLAYERS[0];
@@ -59,54 +63,54 @@ pub struct Rig {
     addr: std::net::SocketAddr,
     /// One bot per seat of `PLAYERS`, seated as each logs in.
     pub bots: Vec<bot::Bot>,
-    /// The job a fresh character holds (not a combat job): where B switches to go ineligible.
-    idle_job: i32,
+    /// The battle whose marker the players stand at.
+    battle: u32,
     /// Everything each bot received since the last `take`.
     pub inbox: Vec<Vec<Vec<u8>>>,
 }
 
 impl Rig {
-    /// Both players at the battle marker, in a party when `grouped`; B holds a combat job unless
-    /// `b_job` says otherwise.
-    pub fn new(grouped: bool, b_job: Option<i32>) -> Self {
-        let jobs = |seat| if seat == 1 { b_job } else { Some(BRAWLER) };
-        Self::build(2, grouped, jobs, 0)
+    /// Both players at the battle marker as Brawlers, in a party when `grouped`.
+    pub fn new(grouped: bool) -> Self {
+        Self::build(2, grouped, BATTLE, BRAWLER, 0)
+    }
+
+    /// A party of two Brawlers at the marker of a battle with a level floor, both exactly at that
+    /// level. `b_switches_to(ARCHER)` puts B below the floor, and back as Brawler B may enter.
+    pub fn at_level_floor() -> Self {
+        let battles = field_battle_fixture::battles();
+        let row = field_battle_fixture::battle(&battles, FLOOR_BATTLE);
+        let floor = field_battle_fixture::u32_field(row, "required_combat_level");
+        assert!(floor > 1, "a level 1 job is below the floor");
+        Self::build(2, true, FLOOR_BATTLE, BRAWLER, floor)
     }
 
     /// `count` players (2 or 4) at the battle marker in parties of two (A and B, C and D), all
     /// on `job` at `level` through the seed session's `realm level`.
     pub fn fighters(count: usize, job: i32, level: u32) -> Self {
-        Self::build(count, true, |_| Some(job), level)
+        Self::build(count, true, BATTLE, job, level)
     }
 
-    fn build(count: usize, grouped: bool, jobs: impl Fn(usize) -> Option<i32>, level: u32) -> Self {
+    fn build(count: usize, grouped: bool, battle: u32, job: i32, level: u32) -> Self {
         let seed = field_battle_fixture::Fixture::new();
         let root = seed.root.join("server");
         fs::create_dir_all(root.join("characters")).unwrap();
         let battles = field_battle_fixture::battles();
         let marker = field_battle_fixture::position(
-            &field_battle_fixture::battle(&battles, BATTLE)["spawner"]["position"],
+            &field_battle_fixture::battle(&battles, battle)["spawner"]["position"],
         );
-        let mut idle_job = 0;
-        for (seat, guid) in PLAYERS[..count].iter().copied().enumerate() {
+        for guid in PLAYERS[..count].iter().copied() {
             let (mut gateway, _) = seed.session(marker, guid);
-            idle_job = field_battle_fixture::active_profile(&gateway);
-            if let Some(job) = jobs(seat) {
-                field_battle_fixture::send(
-                    &mut gateway,
-                    &field_battle_fixture::switch_job(job),
-                    300,
-                );
-            }
+            field_battle_fixture::send(&mut gateway, &field_battle_fixture::switch_job(job), 300);
             if level > 1 {
                 let command = osfr_tools::chat::local_request(&format!("realm level {level}"));
                 field_battle_fixture::send(&mut gateway, &command, 350);
             }
-            osfr_tools::game_store::save(
-                &root.join(format!("characters/{guid}.json")),
-                &gateway.snapshot(),
-            )
-            .unwrap();
+            let mut saved = gateway.snapshot();
+            let profiles = saved.gameplay.as_mut().unwrap().profiles.as_mut().unwrap();
+            profiles.unlocked.insert(ARCHER);
+            let path = root.join(format!("characters/{guid}.json"));
+            osfr_tools::game_store::save(&path, &saved).unwrap();
         }
         let accounts = create_account_store(&root, count);
         let options = Options {
@@ -156,7 +160,7 @@ impl Rig {
             accounts,
             addr,
             bots: Vec::new(),
-            idle_job,
+            battle,
             inbox: vec![Vec::new(); count],
         };
         rig.log_in(count);
@@ -423,7 +427,7 @@ impl Rig {
         let seat = Self::seat(guid);
         let battles = field_battle_fixture::battles();
         let marker = field_battle_fixture::u64_field(
-            &field_battle_fixture::battle(&battles, BATTLE)["spawner"],
+            &field_battle_fixture::battle(&battles, self.battle)["spawner"],
             "guid",
         );
         let click = [vec![26, 0, 8, 0], marker.to_le_bytes().to_vec(), vec![0]].concat();
@@ -562,10 +566,10 @@ impl Rig {
         self.until("the party to end", |rig| rig.group(who).is_none());
     }
 
-    /// B switches to a non-combat job (38/21 comes back), after the invite is out.
-    pub fn b_goes_idle(&mut self) {
+    /// B switches to `job` (38/21 comes back).
+    pub fn b_switches_to(&mut self, job: i32) {
         self.take(1);
-        let job = field_battle_fixture::switch_job(self.idle_job);
+        let job = field_battle_fixture::switch_job(job);
         self.bot(B).send_message(&bot::wrap(&job), "26/13").unwrap();
         self.until("B's job change", |rig| {
             rig.inbox[1].iter().any(|m| is_sub(m, 38, 21))

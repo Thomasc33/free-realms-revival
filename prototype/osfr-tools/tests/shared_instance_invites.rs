@@ -24,7 +24,7 @@ mod gateway_runner;
 mod group_battle_rig;
 #[path = "common/group_invite_wire.rs"]
 mod group_invite_wire;
-use group_battle_rig::{A, B, BATTLE, BRAWLER, Rig, is_sub};
+use group_battle_rig::{A, ARCHER, B, BATTLE, BRAWLER, Rig, is_sub};
 use osfr_tools::encounter_invite::{self as invite, Reply};
 use osfr_tools::world::{InstanceKind, World, WorldPose};
 use std::{collections::BTreeSet, time::Duration};
@@ -51,7 +51,7 @@ fn reply(encounter: i32, run: i32, character: u64, accept: bool) -> Reply {
 
 #[test]
 fn a_grouped_start_invites_the_member_and_only_accept_enters_the_run() {
-    let mut rig = Rig::new(true, Some(BRAWLER));
+    let mut rig = Rig::new(true);
     let battles = field_battle_fixture::battles();
     let title =
         field_battle_fixture::i32_field(field_battle_fixture::battle(&battles, BATTLE), "title_id");
@@ -180,7 +180,7 @@ fn a_grouped_start_invites_the_member_and_only_accept_enters_the_run() {
 
 #[test]
 fn an_accept_rechecks_the_party_and_the_go_gates_after_the_invite() {
-    let mut rig = Rig::new(true, Some(BRAWLER));
+    let mut rig = Rig::at_level_floor();
     // Each round: A starts the battle and B holds one live invite; then B's standing changes
     // and B accepts. The invite is still outstanding, so only Accept's own rechecks refuse.
     let round = |rig: &mut Rig, what: &str, change: fn(&mut Rig)| {
@@ -204,14 +204,14 @@ fn an_accept_rechecks_the_party_and_the_go_gates_after_the_invite() {
     round(&mut rig, "A left the party", |rig| rig.leave_party(A));
     assert!(rig.group(A).is_none() && rig.group(B).is_none());
     rig.form_party();
-    // B drops the combat job after the invite: Accept's Go gates refuse it.
-    round(&mut rig, "B lost the combat job", Rig::b_goes_idle);
+    // B takes a job below the battle's level after the invite: Accept's Go gates refuse it.
+    round(&mut rig, "B's level is too low", |rig| rig.b_switches_to(ARCHER));
     assert!(rig.group(A).is_some() && rig.group(A) == rig.group(B));
 }
 
 #[test]
 fn ignore_revokes_a_live_encounter_prompt_and_blocks_new_ones_without_leaving_the_party() {
-    let mut rig = Rig::new(true, Some(BRAWLER));
+    let mut rig = Rig::new(true);
     let run = rig.starts_battle(A);
     rig.until("B's encounter invitation", |rig| {
         rig.inbox[1].iter().any(|m| is_sub(m, 41, 102))
@@ -247,25 +247,21 @@ fn ignore_revokes_a_live_encounter_prompt_and_blocks_new_ones_without_leaving_th
 
 #[test]
 fn a_refused_accept_leaves_the_invite_answerable() {
-    let mut rig = Rig::new(true, Some(BRAWLER));
+    let mut rig = Rig::at_level_floor();
     let run = rig.starts_battle(A);
     rig.pump(Duration::from_millis(600));
     assert_eq!(invites_in(&rig.take(1)).len(), 1);
-    // B drops the combat job, so Accept's Go gates refuse it: nothing moves and no message goes.
-    rig.b_goes_idle();
+    // B's Archer is below the battle's level, so Accept's Go gates refuse it: nothing moves and
+    // no message goes.
+    rig.b_switches_to(ARCHER);
     rig.pump(Duration::from_millis(600));
     let before = rig.place(B);
     rig.answers(B, reply(0, STALE_RUN, B, true));
-    rig.assert_inert("accept without a combat job", &before);
+    rig.assert_inert("accept below the level", &before);
     assert_eq!(rig.host(|s| s.test_joinable_run(B)), None);
     assert!(rig.has_invite(B), "a refused accept keeps the invite");
-    // B picks the combat job back up and answers the same invite: it was not burned.
-    rig.take(1);
-    let job = field_battle_fixture::switch_job(BRAWLER);
-    rig.bot(B).send_message(&bot::wrap(&job), "26/13").unwrap();
-    rig.until("B's job change back", |rig| {
-        rig.inbox[1].iter().any(|m| is_sub(m, 38, 21))
-    });
+    // B goes back to the job with the level and answers the same invite: it was not burned.
+    rig.b_switches_to(BRAWLER);
     rig.answers(B, reply(0, 0, B, true));
     rig.until("B in A's instance", |rig| {
         rig.host(move |s| s.test_location(B).is_some_and(|row| row.1 == run))
@@ -364,14 +360,15 @@ fn the_membership_install_that_places_the_invitee_in_the_run_removes_the_invite(
 #[test]
 fn an_ungrouped_or_ineligible_player_gets_no_invite() {
     // Ungrouped: the solo Go sends B nothing.
-    let mut rig = Rig::new(false, Some(BRAWLER));
+    let mut rig = Rig::new(false);
     rig.starts_battle(A);
     rig.pump(Duration::from_millis(800));
     assert!(invites_in(&rig.take(1)).is_empty());
     assert!(invites_in(&rig.take(0)).is_empty());
     drop(rig);
-    // Grouped but without a combat job: B could not press Go, so it gets no prompt (R).
-    let mut rig = Rig::new(true, None);
+    // Grouped but below the battle's level: B could not press Go, so it gets no prompt (R).
+    let mut rig = Rig::at_level_floor();
+    rig.b_switches_to(ARCHER);
     rig.starts_battle(A);
     rig.pump(Duration::from_millis(800));
     assert!(invites_in(&rig.take(1)).is_empty());
