@@ -60,7 +60,7 @@ NATIVE_SERVERS = {
     "macos-arm64": "free-realms-server-macos-universal.zip", "macos-x64": "free-realms-server-macos-universal.zip",
     "linux-x64": "free-realms-server-linux-x86_64.tar.gz", "linux-arm64": "free-realms-server-linux-aarch64.tar.gz",
 }
-# What --allow-missing may leave out: installers, but no launcher, no server and no licences.
+# What --allow-missing may leave out, by name and not all of them: installers, but no launcher, no server and no licences.
 PACKAGES = tuple(name for name in REQUIRED if name not in (
     LAUNCHER, LICENSES, *PROGRAMS, SERVER_ZIP, *NATIVE_LAUNCHERS.values(), *NATIVE_SERVERS.values()))
 LAUNCHER_MANIFEST, SERVER_MANIFEST, SUMS = "launcher-manifest.json", "server-manifest.json", "SHA256SUMS.txt"
@@ -490,8 +490,10 @@ def publish(args):
     upstream = upstream_manifest(args.upstream_tag)
     names = {asset["name"] for asset in info["assets"]}
     missing = [name for name in REQUIRED if name not in names]
-    if missing and not (args.allow_missing and set(missing) <= set(PACKAGES)):
-        raise Refused("The draft lacks " + ", ".join(missing) + ". (--allow-missing goes on without packages.)")
+    if not set(missing) <= set(args.allow_missing) & set(PACKAGES):
+        raise Refused("The draft lacks " + ", ".join(missing) + ". (--allow-missing FILE goes on without that installer.)")
+    if set(PACKAGES) <= set(missing):
+        raise Refused("The draft has no installer at all. A release needs at least one.")
     if missing:
         print("WARNING: this release goes out WITHOUT " + ", ".join(missing) + ". The notes should say so.")
 
@@ -576,7 +578,8 @@ def main(argv=None):
     three.add_argument("--tag", required=True)
     three.add_argument("--upstream-tag", required=True)
     three.add_argument("--yes", action="store_true", help="publish; without it the release stays a draft")
-    three.add_argument("--allow-missing", action="store_true", help="go on without some installers")
+    three.add_argument("--allow-missing", action="extend", nargs="+", default=[], metavar="FILE",
+                       help="go on without this installer, by its full name")
     three.add_argument("--allow-unattested", action="store_true", help="only while the repository is private")
     for command in (two, three):
         command.add_argument("--key", default=default_key(), help="signing key file (default %(default)s)")

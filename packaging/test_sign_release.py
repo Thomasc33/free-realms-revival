@@ -296,7 +296,7 @@ class SignRelease(unittest.TestCase):
     def test_no_release_without_a_launcher_and_a_server_for_every_kind_of_computer(self):
         for name in (*tool.NATIVE_LAUNCHERS.values(), *tool.NATIVE_SERVERS.values()):
             hub = FakeGitHub({n: b for n, b in self.built.items() if n != name})
-            self.refused(f"The draft lacks {name}", self.publish, hub, "--allow-missing")
+            self.refused(f"The draft lacks {name}", self.publish, hub, "--allow-missing", name)
         archive = tool.NATIVE_SERVERS["linux-x64"]
         files = {name: data for name, data in linux_files("linux-x64").items() if name != "bin/osfr-gateway"}
         hub = FakeGitHub({**self.built, archive: linux_archive(files)})
@@ -338,11 +338,17 @@ class SignRelease(unittest.TestCase):
         self.assertEqual(public.assets, self.built, "nothing was signed")
         self.publish(hub(unattested={"osfr-gateway.exe"}, private=True), "--allow-unattested")
         some = hub(assets={n: b for n, b in self.built.items() if n != "FreeRealmsRevival.dmg"})
-        self.publish(some, "--allow-missing")
+        self.refused("lacks FreeRealmsRevival.dmg", self.publish, some, "--allow-missing", "FreeRealmsRevival-x64.msi")
+        self.publish(some, "--allow-missing", "FreeRealmsRevival.dmg")
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.refused("2", self.publish, some, "--allow-missing", "--yes")  # it must name the files
+        self.assertTrue(some.draft)
+        bare = hub(assets={n: b for n, b in self.built.items() if n not in tool.PACKAGES})
+        self.refused("no installer at all", self.publish, bare, "--yes", "--allow-missing", *tool.PACKAGES)
         no_launcher = hub(assets={n: b for n, b in self.built.items() if n != tool.LAUNCHER})
-        self.refused("lacks osfr-launcher.exe", self.publish, no_launcher, "--allow-missing")
+        self.refused("lacks osfr-launcher.exe", self.publish, no_launcher, "--allow-missing", tool.LAUNCHER)
         no_licenses = hub(assets={n: b for n, b in self.built.items() if n != tool.LICENSES})
-        self.refused("lacks THIRD-PARTY-LICENSES.txt", self.publish, no_licenses, "--allow-missing")
+        self.refused("lacks THIRD-PARTY-LICENSES.txt", self.publish, no_licenses, "--allow-missing", tool.LICENSES)
 
     def test_the_draft_needs_every_file_and_names_the_missing_ones(self):
         artifacts, assets, notes = self.temp / "artifacts", self.temp / "assets", self.temp / "notes.md"

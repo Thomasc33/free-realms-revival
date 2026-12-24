@@ -91,7 +91,10 @@ A release also has `THIRD-PARTY-LICENSES.txt` as a file of its own, for the prog
 
 The repository must be public to publish: players download without an account, and GitHub keeps build attestations
 only for public repositories. To rehearse steps 2 to 4 while it is private, compare the SHA-256 values that the
-workflow logged with those the tool prints, and add `--allow-unattested`.
+workflow logged with those the tool prints, and add `--allow-unattested`. The tool refuses that option once the repository is public.
+
+If one installer could not be built, `--allow-missing FreeRealmsRevival.dmg` goes on without it. Name every missing one, and say so in the notes.
+The commit of a release must be on `main`.
 
 **If a release is bad**, publish a higher version. Launchers that have it refuse anything older, and a published
 release is never signed again.
