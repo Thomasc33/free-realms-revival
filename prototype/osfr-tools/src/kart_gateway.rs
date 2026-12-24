@@ -745,7 +745,14 @@ impl KartGateway {
                 return Err(invalid("invalid active kart entry snapshot"));
             }
         }
-        if orphaned {
+        // So is a race on a track that a mod changed when it was turned on or off in between.
+        let changed = match (&content.race, &state.race, &state.active) {
+            (Some(config), Some(saved), Some(active)) => {
+                !race_for(rows.as_deref(), &tracks, config, active.row).is_ok_and(|now| saved.began_with(&now))
+            }
+            _ => false,
+        };
+        if orphaned || changed {
             state.race = None;
         }
         let mut race = match (&content.race, &state.race) {

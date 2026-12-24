@@ -10,6 +10,7 @@ use osfr_tools::game_rules::{GameRuleSet, MembershipState};
 use osfr_tools::game_store::{load_or_create, save};
 use osfr_tools::gameplay::Gameplay;
 use osfr_tools::gateway::{Gateway, GatewayOutcome};
+use osfr_tools::mods::named;
 use osfr_tools::jump_relay::{RELAY_BURST, RELAY_RATE_PER_SECOND};
 use osfr_tools::login;
 use osfr_tools::mounts::{MountTail, RidePose, RideView};
@@ -1267,6 +1268,8 @@ impl Session {
             MembershipState::new(account.flags.membership, None),
             options.rules.policy(),
         ));
+        let store_path = options.account_store.as_deref();
+        self.gateway.set_packs(store_path.map(|store| named::read(store, record.owner_account_id)).unwrap_or_default());
         if self.gateway.set_identity(identity.clone())? {
             save(&path, &self.gateway.snapshot())?;
         }

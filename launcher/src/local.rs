@@ -451,6 +451,9 @@ pub fn gateway_args(settings: &LocalSettings, client: &Path, plan: &RunPlan) -> 
     args
 }
 
+/// The first server release that knows format 2 mods. (R) The next one after 0.5.
+pub const NEW_THINGS_SINCE: (u32, u32, u32) = (0, 6, 0);
+
 /// The login command line in key-pair mode: the launcher's own profile key is the credential.
 pub fn login_args(settings: &LocalSettings, client: &Path, plan: &RunPlan) -> Vec<String> {
     let path = |p: &Path| p.display().to_string();
@@ -478,6 +481,13 @@ pub fn login_args(settings: &LocalSettings, client: &Path, plan: &RunPlan) -> Ve
         "--seconds".into(),
         "0".into(),
     ];
+    // Friends who join get the names of the new things too. An older login server stops at --mod.
+    let root = settings.bin_dir.parent().and_then(Path::parent);
+    if root.is_some_and(|root| server_release_at_least(root, NEW_THINGS_SINCE)) {
+        for folder in &settings.mods {
+            args.extend(["--mod".into(), path(folder)]);
+        }
+    }
     if let Some(public) = settings.public {
         args.extend([
             "--allow-public".into(),
@@ -731,6 +741,13 @@ fn why_refused(log: &str) -> Option<&'static str> {
     }
 }
 
+/// The error that a server ends with, on its last line behind its own name.
+fn last_words(log: &[u8]) -> String {
+    let log = String::from_utf8_lossy(log);
+    let last = log.lines().rev().find_map(|line| line.strip_prefix("osfr-")?.split_once(": "));
+    last.map_or_else(String::new, |(_, error)| format!(": {}", error.chars().take(300).collect::<String>()))
+}
+
 /// The running local realm. Dropping it stops both servers.
 pub struct LocalRealm {
     children: Vec<Child>,
@@ -745,7 +762,54 @@ pub struct LocalRealm {
     pub identity: [u8; 32],
 }
 
+/// Start with all of `mods`, or else without those that keep the server from starting, which are
+/// given back with what it said. A server that does not start without any mods has another trouble.
+fn without_faulty<T>(
+    mods: &[PathBuf],
+    mut start: impl FnMut(&[PathBuf]) -> io::Result<T>,
+) -> io::Result<(T, Vec<(PathBuf, String)>)> {
+    let first = match start(mods) {
+        Ok(started) => return Ok((started, Vec::new())),
+        // Not again for each mod: that would take minutes.
+        Err(error) if mods.is_empty() || error.kind() == io::ErrorKind::TimedOut => return Err(error),
+        Err(error) => error,
+    };
+    let Ok(started) = start(&[]) else { return Err(first) };
+    let mut running = Some(started);
+    let (mut good, mut faulty) = (Vec::new(), Vec::new());
+    for one in mods {
+        // The one before stops first: both want the same world.
+        drop(running.take());
+        good.push(one.clone());
+        let tried = if good.len() == mods.len() { Err(io::Error::other(first.to_string())) } else { start(&good) };
+        match tried {
+            Ok(started) => running = Some(started),
+            Err(error) => {
+                good.pop();
+                faulty.push((one.clone(), error.to_string()));
+            }
+        }
+    }
+    let running = match running {
+        Some(running) => running,
+        None => start(&good)?,
+    };
+    Ok((running, faulty))
+}
+
 impl LocalRealm {
+    /// Like [`start`](Self::start), but a mod with a mistake does not keep the player out of their
+    /// own world: it is left out, as if it were off, and named.
+    pub fn start_with_mods(
+        settings: &LocalSettings,
+        client: &Path,
+        realm_dir: &Path,
+    ) -> io::Result<(Self, Vec<(PathBuf, String)>)> {
+        without_faulty(&settings.mods, |mods| {
+            Self::start(&LocalSettings { mods: mods.to_vec(), ..settings.clone() }, client, realm_dir)
+        })
+    }
+
     /// Start the gateway, then login, in `realm_dir` (the profile's local-realm folder), and wait
     /// until both listen. A failure stops whatever started and names the log to read.
     pub fn start(settings: &LocalSettings, client: &Path, realm_dir: &Path) -> io::Result<Self> {
@@ -881,8 +945,8 @@ impl LocalRealm {
             if let Some(child) = self.children.last_mut() {
                 if let Ok(Some(status)) = child.try_wait() {
                     let log = self.log_dir.join(format!("{name}.log"));
-                    let what = format!("The local {name} stopped ({status}); see {}", log.display());
                     let said = fs::read(&log).unwrap_or_default();
+                    let what = format!("The local {name} stopped ({status}){}; see {}", last_words(&said), log.display());
                     return Err(io::Error::other(match why_refused(&String::from_utf8_lossy(&said)) {
                         Some(why) => {
                             log::warn!("{what}");
@@ -980,6 +1044,38 @@ mod tests {
         assert_eq!(adopt_install(&old, &home), home);
         assert_eq!(adopt_install(&home, &home), home);
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_world_starts_without_the_mods_that_have_a_mistake() {
+        let mods: Vec<PathBuf> = ["a", "b", "c", "d"].map(PathBuf::from).into();
+        let running = std::cell::Cell::new(0);
+        struct Server<'a>(&'a std::cell::Cell<i32>, Vec<PathBuf>);
+        impl Drop for Server<'_> {
+            fn drop(&mut self) {
+                self.0.set(self.0.get() - 1);
+            }
+        }
+        for bad in [&[][..], &["b"], &["d"], &["a", "d"], &["a", "b", "c", "d"]] {
+            let (server, faulty) = without_faulty(&mods, |mods| {
+                assert_eq!(running.get(), 0, "one at a time");
+                if let Some(one) = mods.iter().find(|one| bad.iter().any(|bad| one.as_os_str() == *bad)) {
+                    return Err(io::Error::other(format!("{} has a mistake", one.display())));
+                }
+                running.set(1);
+                Ok(Server(&running, mods.to_vec()))
+            })
+            .unwrap();
+            let left: Vec<&str> = faulty.iter().map(|(folder, _)| folder.to_str().unwrap()).collect();
+            assert_eq!((left, server.1.len()), (bad.to_vec(), mods.len() - bad.len()));
+        }
+        // Not the fault of a mod: the first error, and no more than two tries.
+        let mut tries = 0;
+        let failed = without_faulty::<()>(&mods, |mods| {
+            tries += 1;
+            Err(io::Error::other(format!("disk, {} mods", mods.len())))
+        });
+        assert_eq!((failed.unwrap_err().to_string().as_str(), tries), ("disk, 4 mods", 2));
     }
 
     #[cfg(unix)]

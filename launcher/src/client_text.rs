@@ -10,11 +10,17 @@
 use serde::Deserialize;
 use std::{
     collections::BTreeMap,
-    fs, io,
+    fs,
+    io::{self, Write},
     path::{Path, PathBuf},
+    sync::atomic::{AtomicU32, Ordering},
 };
 
 const BOM: &[u8] = b"\xef\xbb\xbf";
+const DAT: &str = "locale/en_us_data.dat";
+const DIR: &str = "locale/en_us_data.dir";
+/// How the name of a file ends that is written but not in its place yet.
+pub(crate) const STAGED: &str = ".text-tmp";
 const LOCALE_LIMIT: u64 = 64 << 20;
 const MAX_ROWS: usize = 10_000;
 
@@ -62,17 +68,18 @@ pub fn ensure_rows(client: &Path, additions: &Path) -> io::Result<usize> {
 /// Add the `rows` that `client`'s en_US locale lacks; rows already there are never changed.
 /// Returns how many were added. The GM tools' wheel labels use it too.
 pub(crate) fn add_rows(client: &Path, rows: &[Row]) -> io::Result<usize> {
-    let (dat_path, dir_path) = paths(client);
-    let (dat, dir) = (read_bounded(&dat_path)?, read_bounded(&dir_path)?);
-    let (merged, added) = merge(&dat, &dir, rows)?;
-    if added == 0 {
-        return Ok(0);
+    let (files, added) = with_rows(client, rows)?;
+    if added > 0 {
+        swap(&files.map(|(name, bytes)| (client.join(name), bytes)))?;
     }
-    let (new_dat, new_dir) = merged;
-    // .dat first: an interrupted write leaves the old .dir naming offsets that still parse.
-    replace(&dat_path, &new_dat)?;
-    replace(&dir_path, &new_dir)?;
     Ok(added)
+}
+
+/// What [`add_rows`] writes, by its name in the client, and how many rows are new. The `.dat` first.
+pub(crate) fn with_rows(client: &Path, rows: &[Row]) -> io::Result<([(&'static str, Vec<u8>); 2], usize)> {
+    let (dat, dir) = paths(client);
+    let ((dat, dir), added) = merge(&read_bounded(&dat)?, &read_bounded(&dir)?, rows)?;
+    Ok(([(DAT, dat), (DIR, dir)], added))
 }
 
 /// Where a row's text is in the `.dat`, with the tab before it.
@@ -114,13 +121,11 @@ pub(crate) fn set_row(client: &Path, hash: u32, text: &[u8]) -> io::Result<()> {
     {
         old.copy_from_slice(md5.as_bytes());
     }
-    replace(&dat_path, &dat)?;
-    replace(&dir_path, &dir)
+    swap(&[(dat_path, dat), (dir_path, dir)])
 }
 
 fn paths(client: &Path) -> (PathBuf, PathBuf) {
-    let locale = client.join("locale");
-    (locale.join("en_us_data.dat"), locale.join("en_us_data.dir"))
+    (client.join(DAT), client.join(DIR))
 }
 
 /// The new `.dat` and `.dir`, and how many rows were added.
@@ -216,10 +221,56 @@ fn read_bounded(path: &Path) -> io::Result<Vec<u8>> {
     fs::read(path)
 }
 
-fn replace(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let staged = path.with_extension("text-tmp");
-    fs::write(&staged, bytes)?;
-    fs::rename(&staged, path)
+/// Write all of `files`, or put back what was there: the `.dat` and the `.dir` fit only together.
+/// The new files and a copy of each old one are on the disk before the first change, so a full disk
+/// is noticed in time, and the way back needs no room.
+pub(crate) fn swap(files: &[(PathBuf, impl AsRef<[u8]>)]) -> io::Result<()> {
+    let mut ready = Vec::new();
+    for (path, bytes) in files {
+        let old = if path.exists() { Some(Staged::write(path, &read_bounded(path)?)?) } else { None };
+        ready.push((path, Staged::write(path, bytes.as_ref())?, old));
+    }
+    for (at, (path, new, _)) in ready.iter().enumerate() {
+        let Err(error) = new.place(path) else { continue };
+        for (path, _, old) in &ready[..at] {
+            if let Err(stuck) = old.as_ref().map_or_else(|| fs::remove_file(path), |old| old.place(path)) {
+                return Err(io::Error::other(format!("{error}, and {} could not be put back: {stuck}", path.display())));
+            }
+        }
+        return Err(error);
+    }
+    Ok(())
+}
+
+/// On the disk before it takes the place of the old file, so a power cut leaves one of the two.
+pub(crate) fn replace(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    Staged::write(path, bytes)?.place(path)
+}
+
+/// A file on the disk beside its place, under a name of its own. Gone when it is not needed.
+struct Staged(PathBuf);
+
+impl Staged {
+    fn write(path: &Path, bytes: &[u8]) -> io::Result<Self> {
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let mut name = path.file_name().unwrap_or_default().to_owned();
+        name.push(format!(".{}-{}{STAGED}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+        let staged = Self(path.with_file_name(name));
+        let mut file = fs::File::create(&staged.0)?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        Ok(staged)
+    }
+
+    fn place(&self, path: &Path) -> io::Result<()> {
+        fs::rename(&self.0, path)
+    }
+}
+
+impl Drop for Staged {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.0);
+    }
 }
 
 #[cfg(test)]

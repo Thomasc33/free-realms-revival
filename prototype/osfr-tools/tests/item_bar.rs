@@ -730,6 +730,24 @@ fn the_bar_persists_and_runtime_state_does_not() {
 }
 
 #[test]
+fn a_potion_of_a_mod_that_is_off_keeps_its_slot_and_cannot_be_used() {
+    let fixture = Fixture::new();
+    let mut state = fixture.inventory().state().clone();
+    state.items.push(item(20, 3_500_104, 1, 0));
+    let mut inventory = Inventory::load(&fixture.path, Some(state.clone())).unwrap();
+    let mut saved = serde_json::to_value(ItemBar::default()).unwrap();
+    saved["bar"]["bindings"] = json!([{"slot": 0, "item_instance_id": 20, "definition_id": 3_500_104}]);
+    let saved = serde_json::from_value(saved).unwrap();
+    let mut bar = ItemBar::load(&fixture.path, Default::default(), Some(saved)).unwrap();
+    bar.refresh(&inventory, 0).unwrap();
+    let reply = run(&mut bar, &mut inventory, &assign(1, 10), &ALIVE, 0).unwrap();
+    assert!(slot_updates(&reply)[0].is_empty);
+    assert!(is_ability_failure(&run(&mut bar, &mut inventory, &cast(0), &ALIVE, 0).unwrap()));
+    assert_eq!(bound(&bar), [(0, 20), (1, 10)]);
+    assert_eq!(inventory.state(), &state);
+}
+
+#[test]
 fn a_stale_weapon_binding_cannot_fire_a_replacement_burst_before_refresh() {
     let fixture = Fixture::new();
     fixture.write_consumables(&json!({

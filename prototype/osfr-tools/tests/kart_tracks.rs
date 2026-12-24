@@ -384,7 +384,10 @@ fn a_live_race_still_requires_its_entry_and_its_own_pickups() {
 
     let mut altered = kart.state().clone();
     altered.race.as_mut().unwrap().pickups.clear();
-    assert!(KartGateway::load(&content(), Some(altered)).is_err());
+    // A mod may have changed the track since. That race never goes on, and the player gets in.
+    let mut loaded = KartGateway::load(&content(), Some(altered)).unwrap().unwrap();
+    assert!(loaded.active() && loaded.state().race.is_none());
+    assert_eq!(loaded.exit(), Some(character()));
 }
 
 /// A gate bound to a row with no package refuses instead of starting another speedway's race.

@@ -289,6 +289,55 @@ fn startup_withholds_three_owned_items_missing_from_catalogue_and_keeps_saved_st
 }
 
 #[test]
+fn clothes_of_a_mod_that_is_off_wait_in_the_save_and_something_else_is_shown() {
+    let fixture = Fixture::new();
+    let mut state = fixture.inventory().state().clone();
+    state.items.push(item(9, 3_500_001));
+    state.equipment[0].item_id = 9;
+    let inventory = Inventory::load(&fixture.path, Some(state.clone())).unwrap();
+    assert_eq!(inventory.state(), &state, "the save still has it, and wears it");
+    assert_eq!(signed(&inventory.profile_equipment(1), 8), 7, "the other shirt is shown");
+    assert!(inventory.profile_attachments(1).is_ok());
+    // Whoever owns no other shirt is lent one of the game's, which the save knows nothing of.
+    let mut bare = state.clone();
+    bare.items.remove(0);
+    bare.items.remove(0);
+    let inventory = Inventory::load(&fixture.path, Some(bare.clone())).unwrap();
+    assert_eq!(inventory.state(), &bare);
+    assert_eq!(signed(&inventory.profile_equipment(1), 8), i32::MAX);
+    assert_eq!(signed(&inventory.profile_attachments(1).unwrap(), 0), 1);
+    // Any other unknown item is still a mistake in the save.
+    state.items[2].definition_id = 3_400_000;
+    assert!(Inventory::load(&fixture.path, Some(state)).is_err());
+}
+
+#[test]
+fn worn_clothes_that_a_newer_version_of_their_mod_made_for_another_job_wait_in_the_save() {
+    let mut fixture = Fixture::new();
+    let mut shirt = fixture.content["definitions"][0].clone();
+    shirt["id"] = serde_json::json!(3_500_001);
+    let bytes = [3_500_001i32.to_le_bytes(), 8i32.to_le_bytes()].concat();
+    shirt["serialized_hex"] = serde_json::json!(bytes.iter().map(|b| format!("{b:02x}")).collect::<String>());
+    shirt["sha256"] = serde_json::json!(digest(&bytes));
+    let mut state = fixture.inventory().state().clone();
+    state.items.push(item(9, 3_500_001));
+    state.equipment[0].item_id = 9;
+    let slot = shirt["slot"].clone();
+    for (field, value, shown) in [("slot", slot, 9), ("slot", serde_json::json!(99), 7), ("class_id", serde_json::json!(999), 7)] {
+        let mut version = shirt.clone();
+        version[field] = value;
+        let rows = fixture.content["definitions"].as_array_mut().unwrap();
+        rows.retain(|row| row["id"] != 3_500_001);
+        rows.push(version);
+        fixture.write();
+        let inventory = Inventory::load(&fixture.path, Some(state.clone())).unwrap();
+        assert_eq!(inventory.state(), &state);
+        assert_eq!(signed(&inventory.profile_equipment(1), 8), shown, "{field}");
+        assert!(inventory.profile_attachments(1).is_ok());
+    }
+}
+
+#[test]
 fn presentation_uses_serialized_byte_lengths_and_refuses_truncated_fields() {
     let mut f = Fixture::new();
     let mut bytes = Vec::new();

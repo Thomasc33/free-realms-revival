@@ -147,6 +147,7 @@ fn completed(character_id: u64, entries: &[(u32, Vec<u32>)]) -> QuestState {
         rescues: Vec::new(),
         provisioned: Default::default(),
         treats: None,
+        aside: Default::default(),
     }
 }
 

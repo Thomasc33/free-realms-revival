@@ -1,0 +1,19 @@
+[package]
+name = "fr-models"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+description = "Makes the 2014 client's model files from glTF, and checks model files from strangers"
+publish = false
+
+# Standalone, so that the launcher can use the library without the server's dependencies.
+[workspace]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# The tests go over every byte; overflow checks stay on.
+[profile.dev]
+opt-level = 1
+debug = 0

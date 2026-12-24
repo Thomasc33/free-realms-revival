@@ -287,6 +287,29 @@ fn character_select_names(client: &Path) {
     }
 }
 
+/// Everything a start changes in the client, while no other launcher does. The game's own files as
+/// they were before the last start's mods, first of all: what comes after may add to the same files.
+/// Trouble with a single step never stops play.
+fn prepare_client(
+    client: &Path,
+    content: Option<&Path>,
+    original_files: bool,
+    looks: &modding::Start,
+) -> Result<(), String> {
+    let turn = osfr_launcher::mods::Turn::take(client)?;
+    if let Err(error) = osfr_launcher::mods::undress(client, &turn) {
+        log::warn!("mods of the last game: {error}");
+    }
+    character_select_names(client);
+    if let Some(content) = content {
+        client_text(client, content);
+    }
+    osfr_launcher::client_fixes::apply(client, original_files);
+    extra_files(client);
+    looks.dress(client, &turn);
+    Ok(())
+}
+
 /// L073: text the local server release shows that the stock locale lacks goes into the player's
 /// own locale. ponytail: a Settings locale overlay folder replaces these rows for that launch.
 fn client_text(client: &Path, content: &Path) {
@@ -306,19 +329,15 @@ fn start_local(
     settings: LaunchSettings,
     original_files: bool,
     protection: Protection,
-    looks: modding::Start,
+    mut looks: modding::Start,
 ) -> Result<(Game, Option<Responder>, LocalRealm), String> {
     let realm_dir = auth::ensure_profile_directory(LOCAL_PROFILE)
         .map_err(auth_error_message)?
         .join("realm");
     // The stock creator tables fail osfr-login's pin; the overlay goes into the client copy first.
     osfr_launcher::local::ensure_creator_overlay(client).map_err(|e| e.to_string())?;
-    character_select_names(client);
-    client_text(client, &local.content);
-    osfr_launcher::client_fixes::apply(client, original_files);
-    extra_files(std::path::Path::new(&client));
-    looks.dress(client);
-    let realm = LocalRealm::start(local, client, &realm_dir).map_err(|e| {
+    prepare_client(client, Some(&local.content), original_files, &looks)?;
+    let (realm, faulty) = LocalRealm::start_with_mods(local, client, &realm_dir).map_err(|e| {
         let hint = if local.mods.is_empty() {
             ""
         } else {
@@ -326,6 +345,9 @@ fn start_local(
         };
         format!("{e}{hint}")
     })?;
+    if !faulty.is_empty() {
+        looks.leave_out(client, &faulty);
+    }
     let mut login = Box::new(RealmLogin {
         profile_id: LOCAL_PROFILE.into(),
         broker: Some(realm.broker),
@@ -903,7 +925,7 @@ impl Launcher {
                     .into();
             return;
         }
-        let mut packs = Vec::new();
+        let mut offer = osfr_launcher::mods::Offer::default();
         if !profile_id.is_empty() {
             let profile = match auth::load_profile(&profile_id) {
                 Ok(profile) => profile,
@@ -929,9 +951,9 @@ impl Launcher {
                 self.message = "Asking the server which mods it uses...".into();
                 return;
             };
-            packs = agreed;
+            offer = agreed;
         }
-        let looks = self.mods_start(packs);
+        let looks = self.mods_start(offer);
         let settings = self.fitted(self.settings);
         let on_this_pc = address
             .parse::<std::net::SocketAddr>()
@@ -951,17 +973,12 @@ impl Launcher {
         self.message = starting("Preparing client files and backups...");
         // One bounded preparation job; keep the window responsive during locale I/O.
         std::thread::spawn(move || {
-            if let Err(error) = ready_to_run() {
+            let prepared = ready_to_run()
+                .and_then(|()| prepare_client(&client, content.as_deref(), original_files, &looks));
+            if let Err(error) = prepared {
                 let _ = sender.send(Err(error));
                 return;
             }
-            character_select_names(&client);
-            if let Some(content) = &content {
-                client_text(&client, content);
-            }
-            osfr_launcher::client_fixes::apply(&client, original_files);
-            extra_files(std::path::Path::new(&client));
-            looks.dress(&client);
             let mut login: Box<dyn LoginProvider + Send> = Box::new(RealmLogin {
                 profile_id,
                 broker: None,
@@ -1081,7 +1098,7 @@ impl Launcher {
             Protection::Off
         };
         let original_files = self.original_files;
-        let looks = self.mods_start(Vec::new());
+        let looks = self.mods_start(Default::default());
         let stopping = self.stopping.take();
         let new_world = self.runner.new_world.clone();
         let (sender, receiver) = mpsc::channel();

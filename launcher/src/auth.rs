@@ -495,7 +495,15 @@ pub fn fetch_identity(broker: &str) -> Result<[u8; 32], AuthError> {
 /// The look packs a server offers, as the JSON its operator wrote; empty from one without any or
 /// from an older one, which answers with its usual refusal.
 pub fn fetch_look_packs(broker: &str) -> Result<Vec<u8>, AuthError> {
-    const MOST: usize = 16 * 1024;
+    fetch(broker, 4, 16 * 1024)
+}
+
+/// The new things of a server's mods, still packed (`mods::basics::receive`); empty as above.
+pub fn fetch_things(broker: &str) -> Result<Vec<u8>, AuthError> {
+    fetch(broker, 9, crate::mods::basics::MAX_SENT)
+}
+
+fn fetch(broker: &str, kind: u8, most: usize) -> Result<Vec<u8>, AuthError> {
     let address: SocketAddr = broker.trim().parse().map_err(|_| AuthError::InvalidProfile)?;
     if !broker_ip_allowed(address.ip()) {
         return Err(AuthError::InvalidProfile);
@@ -504,7 +512,8 @@ pub fn fetch_look_packs(broker: &str) -> Result<Vec<u8>, AuthError> {
         .map_err(|_| AuthError::ServerUnreachable)?;
     let start = Instant::now();
     stream.set_write_timeout(Some(remaining(start)?)).map_err(network_error)?;
-    stream.write_all(b"\x0a\0\0\0AUTH2\x04\0\0\0\0").map_err(network_error)?;
+    let ask = [&b"\x0a\0\0\0AUTH2"[..], &[kind], &[0; 4]].concat();
+    stream.write_all(&ask).map_err(network_error)?;
     let mut read = |bytes: &mut [u8]| {
         let mut done = 0;
         while done < bytes.len() {
@@ -523,7 +532,7 @@ pub fn fetch_look_packs(broker: &str) -> Result<Vec<u8>, AuthError> {
     let size = u32::from_le_bytes([head[1], head[2], head[3], head[4]]) as usize;
     match head[0] {
         0 => Ok(Vec::new()),
-        1 if size <= MOST => {
+        1 if size <= most => {
             let mut packs = vec![0; size];
             read(&mut packs)?;
             Ok(packs)
@@ -572,6 +581,11 @@ fn login_at(
         return Err(AuthError::InvalidReply);
     }
     let token = std::str::from_utf8(&reply[1..33]).map_err(|_| AuthError::InvalidReply)?;
+    let packs = crate::mods::in_client();
+    if !packs.is_empty() {
+        // A server that is older, or has none of them, refuses: then it knows of no packs.
+        let _ = exchange(address, &[b"AUTH2\x0a", token.as_bytes(), &packs].concat());
+    }
     SessionToken::new(token.to_owned()).map_err(|_| AuthError::InvalidReply)
 }
 
