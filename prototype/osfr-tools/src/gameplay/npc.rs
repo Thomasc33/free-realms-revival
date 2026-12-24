@@ -179,6 +179,13 @@ impl Gameplay {
             sold.extend(upgrades.into_iter().flatten().map(|record| record.0));
             lists.static_items.retain(|row| sold.contains(&row.id));
             lists.dynamic_items.retain(|row| sold.contains(&row.id));
+            // The third word is the palette the window offers. Where the captured one is not what the
+            // purchase takes, its colours would be refused.
+            for row in lists.static_items.iter_mut().chain(&mut lists.dynamic_items) {
+                if row.unknown_words[2] != 0 {
+                    row.unknown_words[2] = shop.palette(row.id);
+                }
+            }
             lists.dynamic_items.extend(lists.static_items.extract_if(.., |row| {
                 shop.seasonal(row.id) || crate::coin_shop::quest_stock(row.id)
             }));

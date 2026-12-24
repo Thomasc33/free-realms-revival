@@ -584,6 +584,39 @@ fn the_login_lists_hold_exactly_what_can_be_bought() {
     assert!(!gone.is_empty());
 }
 
+/// One colour that only its palette has (client `TintGroupMappings.txt`); the shop knows no fourth.
+#[test]
+fn no_listed_row_offers_a_colour_that_the_purchase_refuses() {
+    let mut lists = osfr_tools::startup_snapshot::StartupSnapshot::load(
+        &stores().with_file_name("startup").join("snapshot.json"),
+    ).unwrap().catalogues.coin_store;
+    let mut game = Gameplay::load(&release(), None).unwrap();
+    game.adopt_coin_store_lists(&mut lists);
+    let mut shop = shop_from(&stores(), 0, 500);
+    shop.follow_events(|_| Some(1));
+    shop.sync_pet_room(100);
+    let mut offered = BTreeMap::new();
+    for row in lists.static_items.iter().chain(&lists.dynamic_items) {
+        let palette = row.unknown_words[2];
+        let tint: i32 = match palette {
+            0 => continue,
+            1 => 228,
+            2 => 227,
+            3 => 96,
+            other => panic!("item {} offers the unknown palette {other}", row.id),
+        };
+        let mut order = coin_buy(row.id, 1);
+        order[20..24].copy_from_slice(&tint.to_le_bytes());
+        let result = shop.handle(&order).unwrap().result_code;
+        assert_eq!(result, coin_shop::RESULT_INSUFFICIENT_COINS, "item {} in colour {tint}", row.id);
+        *offered.entry(palette).or_insert(0) += 1;
+    }
+    println!("rows that offer colours, by palette: {offered:?}");
+    // Bermuda Shorts: the captured palette, no longer refused.
+    let shorts = lists.static_items.iter().find(|row| row.id == 76_474).unwrap();
+    assert_eq!(shorts.unknown_words[2], 1);
+}
+
 #[test]
 fn captured_static_and_dynamic_stock_leave_and_return_with_the_event() {
     let mut lists = osfr_tools::startup_snapshot::StartupSnapshot::load(
@@ -595,9 +628,12 @@ fn captured_static_and_dynamic_stock_leave_and_return_with_the_event() {
         guid: 7, zone_id: 0, position: [0.0; 3], rotation: [1.0, 0.0, 0.0],
     };
     let live = Scratch::new("captured-shelf");
-    let expected = [FENCE, raven].map(|id| {
+    let mut expected = [FENCE, raven].map(|id| {
         lists.static_items.iter().chain(&lists.dynamic_items).find(|r| r.id == id).unwrap().clone()
     });
+    // The captured fence offers palette 1, but the item has no colours and the purchase refuses them.
+    assert_eq!(expected[0].unknown_words[2], 1);
+    expected[0].unknown_words[2] = 0;
     game.adopt_coin_store_lists(&mut lists);
     assert!(!lists.static_items.iter().any(|r| [FENCE, raven].contains(&r.id)));
     for (time, open) in [(JULY, false), (OCTOBER, true), (JULY, false), (OCTOBER, true)] {

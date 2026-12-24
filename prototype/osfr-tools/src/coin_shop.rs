@@ -1185,6 +1185,11 @@ impl CoinShop {
         sold.map(|item| item.item_id).collect()
     }
 
+    /// The palette whose colours the purchase takes for this item, 0 for none.
+    pub(crate) fn palette(&self, item_id: i32) -> u32 {
+        self.catalogue.item(item_id).and_then(|item| item.tint_group_id).unwrap_or(0)
+    }
+
     /// Every coin buy (165/4, the 66/43 vendor buy, `buy`), under the row's stock limit (B2). A
     /// spent stock or share is the invalid-quantity failure, with a chat line first that says so
     /// (the 66/43 path swaps the last reply for its own result).
