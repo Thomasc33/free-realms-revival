@@ -7,13 +7,19 @@ use osfr_tools::{
     game_store::{self, Snapshot as Save},
     gameplay::Gameplay,
     login_auth::login_handle_hash,
+    save_lease,
 };
-use savesync::{Check, Device, Version, World};
+use savesync::{Check, Device, Header, Id, Snapshot, Version, World};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use std::{
     fs,
+    io,
     path::{Path, PathBuf},
+    process::{Child, Command, Stdio},
     sync::atomic::{AtomicUsize, Ordering},
+    thread,
+    time::Duration,
 };
 
 #[path = "../../../prototype/osfr-tools/tests/common/adventurer.rs"]
@@ -60,16 +66,21 @@ pub fn save_path(root: &Path) -> PathBuf {
     root.join("state/characters/1.json")
 }
 
-/// What the launcher makes at the first start, and one character who entered the world.
-pub fn new_world(root: &Path, key: [u8; 32]) {
-    let (state, identity) = (root.join("state"), adventurer::identity(&content()));
+/// An accounts file with the player and no character, as the launcher makes it when there is none.
+pub fn enrol(root: &Path, key: [u8; 32]) {
     let mut store = AccountStore::new();
     let handle = login_handle_hash("local").unwrap();
     let id = store.create_account(handle, AccountFlags::NEW_ACCOUNT, SlotPolicy { max_characters: 6 }).unwrap();
     store.add_public_key(id, &key).unwrap();
     store.set_account_role_offline(id, AccountRole::Admin).unwrap();
+    store.save(&root.join("state/identity.accounts.json")).unwrap();
+}
+
+/// What the launcher makes at the first start, and one character who entered the world.
+pub fn new_world(root: &Path, key: [u8; 32]) {
+    let (state, identity) = (root.join("state"), adventurer::identity(&content()));
     let path = state.join("identity.accounts.json");
-    store.save(&path).unwrap();
+    enrol(root, key);
     // The server adds characters only through a login, so this one is written in.
     let mut document: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     let all = &mut document["store"];
@@ -143,4 +154,91 @@ pub fn open(root: &Path, name: &str, seed: u8) -> World {
 pub fn pc_and_phone(scratch: &Scratch) -> (World, World) {
     new_world(&scratch.join("pc"), key(1));
     (open(&scratch.join("pc"), "PC", 1), open(&scratch.join("phone"), "Phone", 2))
+}
+
+/// What osfr-gateway does first, with its own code: from here no other program may touch the world.
+pub fn start_server(root: &Path) -> io::Result<Server> {
+    save_lease::take(&root.join("state/character.json"), true).map(Server)
+}
+
+/// The locks of a server, let go as at the end of a process: the programs that other tests start
+/// have copies of the files for a moment.
+pub struct Server(pub Vec<fs::File>);
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        self.0.iter().for_each(|file| file.unlock().unwrap());
+    }
+}
+
+/// The same files under another header, sealed as this crate would: what a hostile sender can make.
+pub fn forge(world: &Snapshot, change: impl Fn(&mut Header)) -> Vec<u8> {
+    let bytes = world.encode().unwrap();
+    let length = u32::from_be_bytes(bytes[12..16].try_into().unwrap()) as usize;
+    let mut header = world.header().clone();
+    change(&mut header);
+    header.revision = Id::default();
+    let digest = Sha256::digest(serde_json::to_vec(&header).unwrap());
+    header.revision.0.copy_from_slice(&digest[..16]);
+    let header = serde_json::to_vec(&header).unwrap();
+    let mut out = bytes[..12].to_vec();
+    out.extend((header.len() as u32).to_be_bytes());
+    out.extend(header);
+    out.extend(&bytes[16 + length..bytes.len() - 32]);
+    let digest = Sha256::digest(&out);
+    out.extend(digest);
+    out
+}
+
+/// The real osfr-gateway on a world, for the tests that ask for it: `GATEWAY` is the program,
+/// `GAME` a `server/` folder with content and terrain, `AT` an address such as 127.0.0.1:24400.
+pub struct Gateway(Child, PathBuf);
+
+impl Gateway {
+    /// Returns once it listens or has ended.
+    pub fn start(root: &Path) -> Self {
+        let given = |name: &str| std::env::var(name).unwrap_or_else(|_| panic!("set {name}"));
+        let (state, log) = (root.join("state"), root.join("gateway.log"));
+        fs::write(root.join("handoff.key"), [7; 32]).unwrap();
+        let out = fs::File::create(&log).unwrap();
+        let child = Command::new(given("GATEWAY"))
+            .args([&given("AT"), "--seconds", "0", "--content"])
+            .arg(Path::new(&given("GAME")).join("content"))
+            .arg("--state")
+            .arg(state.join("character.json"))
+            .arg("--identity")
+            .arg(state.join("identity.json"))
+            .arg("--account-store")
+            .arg(state.join("identity.accounts.json"))
+            .arg("--handoff-key-file")
+            .arg(root.join("handoff.key"))
+            .stdin(Stdio::null())
+            .stdout(out.try_clone().unwrap())
+            .stderr(out)
+            .spawn()
+            .unwrap();
+        let mut gateway = Self(child, log);
+        for _ in 0..1200 {
+            if gateway.said().contains("\"listening\"") || !gateway.runs() {
+                break;
+            }
+            thread::sleep(Duration::from_millis(50));
+        }
+        gateway
+    }
+
+    pub fn runs(&mut self) -> bool {
+        self.0.try_wait().unwrap().is_none()
+    }
+
+    pub fn said(&self) -> String {
+        String::from_utf8_lossy(&fs::read(&self.1).unwrap()).into_owned()
+    }
+}
+
+impl Drop for Gateway {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
 }

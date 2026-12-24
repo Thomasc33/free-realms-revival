@@ -44,13 +44,17 @@ pub struct Local(pub PathBuf);
 
 impl Files for Local {
     fn list(&mut self) -> io::Result<Vec<String>> {
-        let names = fs::read_dir(&self.0)?.flatten().filter(|entry| entry.file_type().is_ok_and(|kind| !kind.is_dir()));
+        let names = fs::read_dir(&self.0)?.flatten().filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_file()));
         Ok(names.filter_map(|entry| entry.file_name().into_string().ok()).collect())
     }
 
     fn read(&mut self, name: &str, most: usize) -> io::Result<Vec<u8>> {
-        let mut bytes = Vec::new();
-        File::open(self.0.join(name))?.take(most as u64 + 1).read_to_end(&mut bytes)?;
+        let (path, mut bytes) = (self.0.join(name), Vec::new());
+        // Opening a pipe would wait for ever.
+        if !fs::symlink_metadata(&path)?.is_file() {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        File::open(path)?.take(most as u64 + 1).read_to_end(&mut bytes)?;
         if bytes.len() > most { Err(io::ErrorKind::FileTooLarge.into()) } else { Ok(bytes) }
     }
 

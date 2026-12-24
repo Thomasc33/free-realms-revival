@@ -4,7 +4,7 @@
 //! "FRWORLD\0"  u32 format  u32 header length  header (JSON)  zlib of all files  SHA-256 of the rest
 //! ```
 //! Integers are big-endian. The SHA-256 finds damage; secrecy and origin are the transport's work.
-use crate::{Error, Result, hex, sha256, shown, unhex};
+use crate::{Error, Result, accounts::{self, Accounts}, hex, sha256, shown, stats, unhex};
 use miniz_oxide::{deflate::compress_to_vec_zlib, inflate::decompress_to_vec_zlib_with_limit};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::IgnoredAny};
 use std::{collections::BTreeSet, fmt, str::FromStr};
@@ -69,13 +69,16 @@ impl FromStr for Version {
     }
 }
 
-/// What the choice screen shows for one character.
+/// What the files say about one of the player's characters. [`crate::World::characters`] makes it
+/// readable.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Character {
     pub name: String,
-    pub job: String,
-    pub level: u32,
+    /// The active job, by the server's number for it.
+    pub profile: i64,
+    /// In that job.
+    pub xp: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -104,6 +107,7 @@ pub struct Header {
     pub last_played: u64,
     /// Counted by the apps since they began to; the server keeps no play time.
     pub played_seconds: u64,
+    /// Always as the files say: [`Snapshot::decode`] refuses a header that disagrees.
     pub characters: Vec<Character>,
     pub(crate) files: Vec<Entry>,
 }
@@ -137,7 +141,7 @@ impl Header {
         if self.ancestors.len() > MAX_ANCESTORS
             || self.characters.len() > MAX_FILES
             || !plain(&self.device, 40)
-            || !self.characters.iter().all(|c| plain(&c.name, 80) && plain(&c.job, 40))
+            || !self.characters.iter().all(|c| plain(&c.name, 80))
         {
             return Err(Error::Damaged("the header"));
         }
@@ -220,7 +224,24 @@ impl Snapshot {
         if !left.is_empty() {
             return Err(Error::Damaged("its contents"));
         }
-        Ok(Self { header, files })
+        let world = Self { header, files };
+        let accounts = world.accounts()?;
+        // The number first: `check` has limited that of the header.
+        if accounts.characters().len() != world.header.characters.len()
+            || stats::characters(&accounts, |path| world.file(path)) != world.header.characters
+        {
+            return Err(Error::Damaged("its header does not match its files"));
+        }
+        Ok(world)
+    }
+
+    fn file(&self, path: &str) -> Option<&[u8]> {
+        let at = self.header.files.iter().position(|file| file.path == path)?;
+        self.files.get(at).map(Vec::as_slice)
+    }
+
+    pub(crate) fn accounts(&self) -> Result<Accounts> {
+        Accounts::read(self.file(accounts::FILE).ok_or(Error::Damaged("it has no accounts"))?)
     }
 }
 
@@ -313,7 +334,10 @@ mod tests {
         }
     }
 
+    /// With the smallest accounts file that is one.
     fn world(files: &[(&str, &[u8])]) -> Snapshot {
+        let player = serde_json::json!({"store": {"accounts": {"1": {"login_name_hash": sha256(b"local")}}}}).to_string();
+        let files: Vec<(&str, &[u8])> = [(accounts::FILE, player.as_bytes())].into_iter().chain(files.iter().copied()).collect();
         let entry = |(path, bytes): &(&str, &[u8])| Entry {
             path: (*path).into(),
             size: bytes.len() as u32,
@@ -348,16 +372,21 @@ mod tests {
         assert!(refused(&world(&[("a.json", b"{}"), ("A.json", b"{}")])), "one file on most devices");
         assert!(refused(&world(&[("a.json", b"not json")])));
         assert!(refused(&world(&[("a.json", "[".repeat(100_000).as_bytes())])), "deep nesting");
-        assert!(refused(&world(&[])));
+        let mut none = world(&[]);
+        assert!(!refused(&none), "a player without a character");
+        none.header.files.clear();
+        none.files.clear();
+        none.header = none.header.seal().unwrap();
+        assert!(refused(&none));
         let names: Vec<String> = (0..=MAX_FILES).map(|n| format!("{n}.json")).collect();
         let many: Vec<(&str, &[u8])> = names.iter().map(|name| (name.as_str(), &b"1"[..])).collect();
         assert!(refused(&world(&many)));
 
         // 64 MB of zeros behind a header that promises two bytes, and one that admits it.
         let mut bomb = world(&[("a.json", b"{}")]);
-        bomb.files[0] = vec![b' '; 2 * MAX_BYTES];
+        bomb.files[1] = vec![b' '; 2 * MAX_BYTES];
         assert!(bomb.encode().unwrap().len() < 100_000 && refused(&bomb));
-        assert!(refused(&world(&[("a.json", &bomb.files[0])])));
+        assert!(refused(&world(&[("a.json", &bomb.files[1])])));
 
         // A changed history or name is another revision.
         let mut forged = world(&[("a.json", b"{}")]);

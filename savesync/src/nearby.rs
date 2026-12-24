@@ -8,7 +8,7 @@
 //! A session ends when the PC says so or its time is up, and brings the PC at most one world, which
 //! its player accepts first.
 use crate::{
-    Access, Error, Header, Id, Replace, Result, Snapshot, Transport, World, hex, random, shown,
+    Access, Error, Header, Id, Replace, Result, Sheet, Snapshot, Transport, World, hex, random, shown,
     snapshot::{MAX_BYTES, MAX_HEADER}, unhex,
 };
 use snow::{Builder, HandshakeState, TransportState};
@@ -38,10 +38,10 @@ const MESSAGE: Duration = Duration::from_secs(60);
 const THINKING: Duration = Duration::from_secs(5 * 60);
 /// (R) The whole session on the PC's side, both players' thinking included.
 const SESSION: Duration = Duration::from_secs(15 * 60);
-/// How soon a waiting read or write notices that the window was closed.
-const GLANCE: Duration = Duration::from_millis(200);
-/// (R) Connections greeted at once. One more, and the oldest goes: a phone with the code needs
-/// milliseconds, so only those that say nothing get old.
+/// (R) How long the phone tries to get through.
+const KNOCKING: Duration = Duration::from_secs(20);
+/// (R) The longest sleep of a waiting read or write, which then looks at the time and the window.
+const NAP: Duration = Duration::from_millis(20);
 const GREETED: usize = 32;
 /// Noise allows 65535 bytes in a frame, 16 of them its seal.
 const CHUNK: usize = 65_000;
@@ -90,15 +90,22 @@ pub enum Event {
     Received,
 }
 
-/// A world the phone wants to put in place of the PC's.
+/// A world the phone wants to put in place of the PC's. All but the name is worked out here, from
+/// the files that would be used.
 #[derive(Debug)]
 pub struct Incoming<'a> {
     /// The phone's own word for itself.
     pub device: &'a str,
-    pub world: &'a Header,
-    /// Who else could come in, or do more, once this PC hosts that world. Show it: whoever saw the
-    /// code may have added themselves.
+    /// The player's characters in that world.
+    pub characters: Vec<Sheet>,
+    /// Their characters in the world that is here now, if there is one.
+    pub present: Option<Vec<Sheet>>,
+    /// Everyone who could do more or less in that world, the player included. Show it: whoever saw
+    /// the code may have added themselves.
     pub access: Vec<Access>,
+    /// The files are the ones that are here; only the history differs, as after a choice made on
+    /// the phone.
+    pub only_history: bool,
 }
 
 impl Offer {
@@ -195,9 +202,11 @@ impl Offer {
                 }
                 // A failed one's socket closes with its handle.
                 greeting.retain(|(thread, ..): &(thread::ScopedJoinHandle<()>, _, _)| !thread.is_finished());
+                let mut quiet = true;
                 for listener in &self.listeners {
                     // One connection that broke off early must not end the offer.
                     let Ok((stream, from)) = listener.accept() else { continue };
+                    quiet = false;
                     let Ok(handle) = stream.try_clone() else { continue };
                     let (tell, offer) = (tell.clone(), &self);
                     let greet = move || drop(tell.send(offer.greet(stream, stop)));
@@ -210,7 +219,8 @@ impl Offer {
                 match answers.try_recv() {
                     Ok(Ok(wire)) => break Ok(wire),
                     Ok(Err(_)) => on(Event::Refused),
-                    Err(_) => thread::sleep(Duration::from_millis(20)),
+                    Err(_) if quiet => thread::sleep(Duration::from_millis(20)),
+                    Err(_) => {}
                 }
             };
             let phone = done.as_ref().ok().and_then(|wire: &Wire| wire.stream.peer_addr().ok());
@@ -226,7 +236,6 @@ impl Offer {
             .and_then(|b| b.psk(0, &self.secret))
             .and_then(Builder::build_responder)
             .map_err(noise_failed)?;
-        stream.set_nonblocking(false)?;
         let mut wire = Wire::shake(stream, noise, false, stop)?;
         let (what, name) = wire.receive(HANDSHAKE)?;
         if what != HELLO {
@@ -243,11 +252,11 @@ fn hang_up(stream: &TcpStream) {
 
 fn take(world: &World, wire: &Wire, body: &[u8], accept: &mut dyn FnMut(&Incoming) -> bool) -> Result<()> {
     let theirs = Snapshot::decode(body)?;
-    // Without a change to any file there is nothing to ask: the phone chose this PC's world.
-    if let Some(access) = world.incoming(&theirs)?
-        && !accept(&Incoming { device: &wire.device, world: theirs.header(), access })
-    {
-        return Err(Error::Declined);
+    if let Some(change) = world.incoming(&theirs)? {
+        let (characters, present, access) = (change.characters, change.present, change.access);
+        if !accept(&Incoming { device: &wire.device, characters, present, access, only_history: change.only_history }) {
+            return Err(Error::Declined);
+        }
     }
     wire.left(Instant::now() + MESSAGE)?;
     // Never `Chosen`: a choice made on the phone arrives as a revision that names this PC's among
@@ -276,6 +285,9 @@ fn answer(world: &World, what: u8, body: &[u8]) -> Result<Vec<u8>> {
 pub struct Joined(Wire<'static>);
 
 /// Connect to the device that shows `code`. `device` is this device's name, for its screen.
+///
+/// One failure says little: others on the network can crowd a connection out, and one address may
+/// lead nowhere. So this goes on for about 20 seconds, or until every address says that nobody listens.
 pub fn join(code: &str, device: &str) -> Result<Joined> {
     let code = Zeroizing::new(code.trim().to_ascii_uppercase());
     let parts: Vec<&str> = code.split('/').collect();
@@ -289,15 +301,24 @@ pub fn join(code: &str, device: &str) -> Result<Joined> {
     if !places.iter().all(|at| is_nearby(at.ip())) {
         return Err(Error::BadCode);
     }
-    let mut last = Error::BadCode;
-    for place in places {
-        match TcpStream::connect_timeout(&place, CONNECT) {
-            Ok(stream) => return greet_offer(stream, &key, &secret, device).map(Joined),
-            Err(error) if error.kind() == io::ErrorKind::ConnectionRefused => last = Error::OfferClosed,
-            Err(error) => last = error.into(),
+    let until = Instant::now() + KNOCKING;
+    loop {
+        let (mut last, mut closed) = (Error::OfferClosed, true);
+        for place in &places {
+            match TcpStream::connect_timeout(place, CONNECT) {
+                Ok(stream) => match greet_offer(stream, &key, &secret, device) {
+                    Ok(wire) => return Ok(Joined(wire)),
+                    Err(error) => (last, closed) = (error, false),
+                },
+                Err(error) if error.kind() == io::ErrorKind::ConnectionRefused => {}
+                Err(error) => (last, closed) = (error.into(), false),
+            }
         }
+        if closed || Instant::now() >= until {
+            return Err(last);
+        }
+        thread::sleep(Duration::from_millis(100));
     }
-    Err(last)
 }
 
 fn greet_offer(stream: TcpStream, key: &[u8; 32], secret: &[u8; 32], device: &str) -> Result<Wire<'static>> {
@@ -311,7 +332,8 @@ fn greet_offer(stream: TcpStream, key: &[u8; 32], secret: &[u8; 32], device: &st
     // The PC hangs up without a word on a wrong secret.
     let mut wire = Wire::shake(stream, noise, true, &NEVER).map_err(|_| Error::OfferClosed)?;
     wire.send(HELLO, shown(device, 40).as_bytes())?;
-    let (what, name) = wire.receive(MESSAGE)?;
+    // The PC may be crowded, but it has nothing to think about.
+    let (what, name) = wire.receive(KNOCKING)?;
     if what != HELLO {
         return Err(Error::Damaged("an unknown answer"));
     }
@@ -385,6 +407,8 @@ impl<'a> Wire<'a> {
     fn shake(stream: TcpStream, mut noise: HandshakeState, first: bool, stop: &'a AtomicBool) -> Result<Self> {
         let by = Instant::now() + HANDSHAKE;
         stream.set_nodelay(true)?;
+        // Not a time limit on the socket: Windows leaves one that ran into its limit in no known state.
+        stream.set_nonblocking(true)?;
         let mut buffer = vec![0; usize::from(u16::MAX)];
         for writing in [first, !first] {
             if writing {
@@ -453,9 +477,21 @@ fn left(by: Instant, stop: &AtomicBool) -> Result<Duration> {
     by.checked_duration_since(Instant::now()).filter(|left| !left.is_zero()).ok_or(Error::TimedOut)
 }
 
-/// A read or write that ran into [`GLANCE`]: look at the time and the window, then go on.
-fn again(error: &io::Error) -> bool {
-    matches!(error.kind(), io::ErrorKind::Interrupted | io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut)
+/// Try `act` until it moves some bytes, `left` says that the time is up, or the connection fails.
+fn patiently(left: impl Fn() -> Result<Duration>, mut act: impl FnMut() -> io::Result<usize>) -> Result<usize> {
+    let mut nap = Duration::from_millis(1);
+    loop {
+        let left = left()?;
+        match act() {
+            Ok(count) => return Ok(count),
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                thread::sleep(nap.min(left));
+                nap = (nap * 2).min(NAP);
+            }
+            Err(error) => return Err(error.into()),
+        }
+    }
 }
 
 fn write_frame(stream: &mut &TcpStream, bytes: &[u8], left: impl Fn() -> Result<Duration>) -> Result<()> {
@@ -464,12 +500,9 @@ fn write_frame(stream: &mut &TcpStream, bytes: &[u8], left: impl Fn() -> Result<
     frame.extend(bytes);
     let mut rest = frame.as_slice();
     while !rest.is_empty() {
-        stream.set_write_timeout(Some(left()?.min(GLANCE)))?;
-        match stream.write(rest) {
-            Ok(0) => return Err(Error::Io(io::ErrorKind::WriteZero.into())),
-            Ok(count) => rest = &rest[count..],
-            Err(error) if again(&error) => {}
-            Err(error) => return Err(error.into()),
+        match patiently(&left, || stream.write(rest))? {
+            0 => return Err(Error::Io(io::ErrorKind::WriteZero.into())),
+            count => rest = &rest[count..],
         }
     }
     Ok(())
@@ -486,12 +519,9 @@ fn read_frame(stream: &mut &TcpStream, left: impl Fn() -> Result<Duration>) -> R
 /// `read_exact` with one deadline for all of it, so that a byte now and then does not hold the line.
 fn read_all(stream: &mut &TcpStream, mut into: &mut [u8], left: impl Fn() -> Result<Duration>) -> Result<()> {
     while !into.is_empty() {
-        stream.set_read_timeout(Some(left()?.min(GLANCE)))?;
-        match stream.read(into) {
-            Ok(0) => return Err(Error::Io(io::ErrorKind::UnexpectedEof.into())),
-            Ok(count) => into = &mut into[count..],
-            Err(error) if again(&error) => {}
-            Err(error) => return Err(error.into()),
+        match patiently(&left, || stream.read(into))? {
+            0 => return Err(Error::Io(io::ErrorKind::UnexpectedEof.into())),
+            count => into = &mut into[count..],
         }
     }
     Ok(())

@@ -9,13 +9,13 @@ use osfr_tools::{
     login_auth::login_handle_hash,
 };
 use savesync::{
-    Change, Error, Replace, Snapshot, Transport, World,
-    nearby::{Event, Offer, join},
+    Access, Check, Error, Replace, Snapshot, Transport, World,
+    nearby::{Event, Incoming, Offer, join},
 };
 use std::{
     fs::{self, File},
     net::{IpAddr, Ipv4Addr},
-    path::Path,
+    path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::atomic::{AtomicBool, Ordering::SeqCst},
     thread,
@@ -84,7 +84,7 @@ fn the_pc_takes_one_world_and_only_after_its_player_saw_who_comes_with_it() {
                     pc.store(&snapshot(&phone)).is_ok()
                 }).count()
             });
-            let accept = &mut |incoming: &savesync::nearby::Incoming| {
+            let accept = &mut |incoming: &Incoming| {
                 asked.extend(incoming.access.clone());
                 says
             };
@@ -94,36 +94,97 @@ fn the_pc_takes_one_world_and_only_after_its_player_saw_who_comes_with_it() {
         });
         assert_eq!(matches!(done, Err(Error::Declined)), !says);
         assert_eq!(events.iter().filter(|event| **event == Event::Received).count(), taken);
-        assert_eq!((asked.len(), asked[0].role.as_str(), asked[0].what), (1, "admin", Change::New));
+        let planted = Access { you: false, characters: vec![], before: None, after: Some("admin".into()), keys: true, sanctions: false };
+        assert_eq!(asked, [planted]);
         assert_eq!(coins(&scratch.join("pc")) > before, says);
         assert_eq!(pc.backups().unwrap().len(), taken);
     }
-    // So are a changed key of someone the PC knows, and an account that is gone, as a ban on it is.
+    // So are a changed key of someone the PC knows, an account that is gone, and the player's own
+    // role and sanctions.
     let path = root.join("state/identity.accounts.json");
     let mut store = accounts(&root);
     store.add_public_key(2, &key(98)).unwrap();
     store.save(&path).unwrap();
-    let mut without: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    let document: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    let mut without = document.clone();
     for part in ["accounts", "roles", "public_keys"] {
         without["store"][part].as_object_mut().unwrap().remove("2");
     }
-    for (change, document) in [(Change::Changed, None), (Change::Gone, Some(without))] {
-        if let Some(document) = document {
-            fs::write(&path, document.to_string()).unwrap();
-        }
-        let offer = offer();
-        let code = offer.code().to_owned();
-        let mut asked = Vec::new();
-        thread::scope(|threads| {
-            threads.spawn(|| join(&code, "Phone").unwrap().store(&snapshot(&phone)).unwrap_err());
-            let accept = &mut |incoming: &savesync::nearby::Incoming| {
-                asked.extend(incoming.access.iter().map(|access| access.what));
-                false
-            };
-            assert!(matches!(offer.serve(&pc, &AtomicBool::new(false), &mut |_| (), accept), Err(Error::Declined)));
-        });
-        assert_eq!(asked, [change]);
+    let mut demoted = without.clone();
+    demoted["store"]["roles"]["1"] = "player".into();
+    demoted["store"]["sanctions"] = serde_json::json!({"1": {"banned_until": 9_999_999_999u64}});
+    let friend = |after: Option<&str>| Access {
+        you: false,
+        characters: vec![],
+        before: Some("admin".into()),
+        after: after.map(str::to_owned),
+        keys: true,
+        sanctions: false,
+    };
+    let you = Access { you: true, after: Some("player".into()), keys: false, sanctions: true, ..friend(None) };
+    for (document, changes) in [(document, vec![friend(Some("admin"))]), (without, vec![friend(None)]), (demoted, vec![you, friend(None)])] {
+        fs::write(&path, document.to_string()).unwrap();
+        assert_eq!(question(&pc, &snapshot(&phone).encode().unwrap()).unwrap().access, changes);
     }
+}
+
+/// What the PC's player was asked before saying no.
+#[derive(Default)]
+struct Asked {
+    access: Vec<Access>,
+    levels: Vec<u32>,
+    before: Option<Vec<u32>>,
+    only_history: bool,
+}
+
+fn question(pc: &World, sent: &[u8]) -> Result<Asked, Error> {
+    let sent = Snapshot::decode(sent)?;
+    let offer = offer();
+    let code = offer.code().to_owned();
+    let mut asked = Asked::default();
+    thread::scope(|threads| {
+        threads.spawn(|| join(&code, "Phone").unwrap().store(&sent).unwrap_err());
+        let accept = &mut |incoming: &Incoming| {
+            let levels = |all: &Vec<savesync::Sheet>| all.iter().map(|one| one.level).collect();
+            asked = Asked {
+                access: incoming.access.clone(),
+                levels: levels(&incoming.characters),
+                before: incoming.present.as_ref().map(levels),
+                only_history: incoming.only_history,
+            };
+            false
+        };
+        assert!(matches!(offer.serve(pc, &AtomicBool::new(false), &mut |_| (), accept), Err(Error::Declined)));
+    });
+    Ok(asked)
+}
+
+/// Whoever saw the code can write any header, and seal it correctly.
+#[test]
+fn the_question_says_what_the_files_say_and_history_never_changes_in_silence() {
+    let scratch = Scratch::new();
+    let (pc, phone) = pc_and_phone(&scratch);
+    let (pc_root, root) = (scratch.join("pc"), scratch.join("phone"));
+    let set = |root: &Path, xp| {
+        let mut save = game_store::read_snapshot(&save_path(root)).unwrap();
+        save.gameplay.as_mut().unwrap().profiles.as_mut().unwrap().experience.insert(1, xp);
+        game_store::save(&save_path(root), &save).unwrap();
+    };
+    set(&pc_root, 450);
+    phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+    set(&root, 0);
+    let wiped = snapshot(&phone);
+    let asked = question(&pc, &wiped.encode().unwrap()).unwrap();
+    assert_eq!((asked.levels, asked.before, asked.only_history), (vec![1], Some(vec![5]), false));
+    for lie in [|header: &mut savesync::Header| header.characters[0].xp = 450, |header: &mut savesync::Header| header.characters.clear()] {
+        assert!(matches!(question(&pc, &forge(&wiped, lie)), Err(Error::Damaged(_))));
+    }
+    // The PC's own files under a history of the sender's making.
+    let mine = snapshot(&pc);
+    let rewritten = forge(&mine, |header| header.ancestors.insert(0, mine.header().revision));
+    let asked = question(&pc, &rewritten).unwrap();
+    assert!(asked.only_history && asked.access.is_empty());
+    assert_eq!(snapshot(&pc).header().revision, mine.header().revision);
 }
 
 #[test]
@@ -156,48 +217,176 @@ fn full_backups_refuse_the_next_world_and_only_the_player_deletes() {
     assert_eq!(coins(&root), old + 5);
 }
 
-/// What osfr-gateway does at its start: take both locks (`save_leases`), load, keep in memory.
-/// Its next save would put what it holds over whatever is on the disk.
+/// The start of the phone's server (`Solo::start`) as far as it knows only the locks inside, and
+/// removes an account lock that stays the same for half a second as a leftover.
+fn start_older_server(root: &Path) -> Option<Server> {
+    let state = root.join("state");
+    fs::create_dir_all(state.join("characters")).ok()?;
+    let mut held = Server(Vec::new());
+    for name in ["characters/.osfr-gateway.lock", "character.json.gateway.lock"] {
+        let file = File::options().read(true).write(true).create(true).truncate(false).open(state.join(name)).ok()?;
+        file.try_lock().ok()?;
+        held.0.push(file);
+    }
+    let accounts = state.join("identity.accounts.json.lock");
+    if accounts.exists() {
+        thread::sleep(Duration::from_millis(500));
+        fs::remove_file(accounts).ok()?;
+    }
+    Some(held)
+}
+
+/// A server holds its world in memory, and its next save would put that over whatever is on the
+/// disk. So none may start while an import runs, however long that takes, also where no world is yet.
 #[test]
-fn a_server_that_starts_during_an_import_never_holds_the_old_world_over_the_new() {
+fn no_server_starts_during_a_long_import_not_even_the_first() {
+    let scratch = Scratch::new();
+    let (pc, _) = pc_and_phone(&scratch);
+    let root = scratch.join("phone");
+    let tries = root.clone();
+    let check: Check = Box::new(move |_| {
+        for _ in 0..12 {
+            // On Windows an older one is only seen before the moves, and then the import stops.
+            if start_server(&tries).is_ok() || (cfg!(not(windows)) && start_older_server(&tries).is_some()) {
+                return Err("a server started".into());
+            }
+            thread::sleep(Duration::from_millis(100));
+        }
+        Ok(())
+    });
+    let phone = World::open(&root, device("Phone", 2), Some(check)).unwrap();
+    for backups in 0..2 {
+        phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+        assert_eq!(phone.backups().unwrap().len(), backups, "what was no world is no backup");
+        play(&scratch.join("pc"), 100);
+    }
+}
+
+/// The same at any other moment. One that takes `state.lock` waits for the whole import. An older
+/// one can still get in between the two moves; then it has made an empty world, the import says so,
+/// and goes on once that server has stopped.
+#[test]
+fn a_server_that_starts_during_the_moves_never_holds_the_old_world_over_the_new() {
     let scratch = Scratch::new();
     let (pc, _) = pc_and_phone(&scratch);
     let root = scratch.join("phone");
     let phone = quick(&root);
     phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
-    let start = || {
-        let lock = |name: &str| {
-            let path = root.join(name);
-            fs::create_dir_all(path.parent()?).ok()?;
-            let file = File::options().read(true).write(true).create(true).truncate(false).open(path).ok()?;
-            file.try_lock().ok().map(|()| file)
-        };
-        Some((lock("state/characters/.osfr-gateway.lock")?, lock("state/character.json.gateway.lock")?))
-    };
-    for _ in 0..15 {
+    for round in 0..30 {
         play(&scratch.join("pc"), 100);
         let new = coins(&scratch.join("pc"));
         let sent = snapshot(&pc);
+        // Windows moves no folder in which an older one holds a file: nothing to show there.
+        let older = cfg!(not(windows)) && round % 2 == 1;
         thread::scope(|threads| {
             let server = threads.spawn(|| {
                 let until = Instant::now() + Duration::from_secs(5);
                 while !root.join("state.ready").exists() && Instant::now() < until {}
                 let locks = loop {
-                    if let Some(locks) = start() {
+                    let locks = if older { start_older_server(&root) } else { start_server(&root).ok() };
+                    if let Some(locks) = locks {
                         break locks;
                     }
                 };
-                (game_store::read_snapshot(&save_path(&root)).ok(), locks)
+                (save_path(&root).exists().then(|| coins(&root)), locks)
             });
             let imported = phone.import(&sent, Replace::IfNewer);
             let (held, _locks) = server.join().unwrap();
-            let held = held.map(|save| save.gameplay.unwrap().inventory.coins);
-            // It either came after the new world, or made an empty one between the two moves.
-            assert!(if imported.is_ok() { held == Some(new) } else { held.is_none() }, "{imported:?} {held:?} {new}");
+            assert!(if imported.is_ok() { held == Some(new) } else { older && held.is_none() }, "{imported:?} {held:?} {new}");
         });
         quick(&root);
         assert_eq!(coins(&root), new);
     }
+}
+
+/// A program that starts has copies of all open files for a moment, the locks among them. An app
+/// that starts its server or the game must not hear that the world is being played.
+#[test]
+fn starting_other_programs_does_not_look_like_a_running_server() {
+    let scratch = Scratch::new();
+    let (pc, _) = pc_and_phone(&scratch);
+    let done = AtomicBool::new(false);
+    thread::scope(|threads| {
+        for _ in 0..4 {
+            threads.spawn(|| {
+                while !done.load(SeqCst) {
+                    Command::new(std::env::current_exe().unwrap()).arg("--list").stdout(Stdio::null()).status().unwrap();
+                }
+            });
+        }
+        let results: Vec<_> = (0..500).map(|_| pc.snapshot().err()).collect();
+        done.store(true, SeqCst);
+        let failed = results.iter().flatten().count();
+        assert_eq!(failed, 0, "of {}: {:?}", results.len(), results.iter().flatten().next());
+    });
+}
+
+/// The app died between the two moves, and a server then ran without `World::open` before it. On
+/// Windows this also shows that nothing in a folder is open while it moves.
+#[test]
+fn a_world_a_server_made_in_the_gap_is_put_aside_once_it_has_stopped() {
+    let scratch = Scratch::new();
+    let (pc, phone) = pc_and_phone(&scratch);
+    let root = scratch.join("phone");
+    phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+    let old = coins(&root);
+    play(&scratch.join("pc"), 11);
+    let done = phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+    fs::rename(root.join("state"), root.join("state.ready")).unwrap();
+    fs::rename(done.backup.unwrap(), root.join("state.replaced")).unwrap();
+    let server = start_server(&root).unwrap();
+    enrol(&root, key(2));
+    assert!(matches!(World::open(&root, device("Phone", 2), None), Err(Error::Running)));
+    assert!(root.join("state.ready").exists() && root.join("state.replaced").exists());
+    drop(server);
+    let phone = quick(&root);
+    assert_eq!(coins(&root), old + 11);
+    // Both of the others are kept, and named: the one without a character too.
+    let kept: Vec<bool> = phone.backups().unwrap().iter().map(|kept| kept.header.is_some()).collect();
+    assert_eq!((kept.len(), kept.iter().filter(|known| **known).count()), (2, 1));
+}
+
+/// `GATEWAY`, `GAME` and `AT` as in `common::Gateway`. The same as above with the real program:
+/// started before an import, during it, between the moves after a crash, and afterwards.
+#[test]
+#[ignore = "needs a built osfr-gateway and the game's content"]
+fn a_real_gateway_and_an_import() {
+    let scratch = Scratch::new();
+    let (pc, _) = pc_and_phone(&scratch);
+    let root = scratch.join("phone");
+    fs::create_dir_all(&root).unwrap();
+    let during = root.clone();
+    let check: Check = Box::new(move |_| {
+        let mut gateway = Gateway::start(&during);
+        if gateway.runs() || !gateway.said().contains("save lease") { Err(gateway.said()) } else { Ok(()) }
+    });
+    let phone = World::open(&root, device("Phone", 2), Some(check)).unwrap();
+    phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+    println!("refused during a first import");
+    play(&scratch.join("pc"), 11);
+    let done = phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+    println!("refused during an import over a world");
+
+    let mut gateway = Gateway::start(&root);
+    assert!(gateway.runs(), "{}", gateway.said());
+    assert!(matches!(phone.import(&snapshot(&pc), Replace::Chosen), Err(Error::Running)));
+    drop(gateway);
+    println!("before an import: the import is refused");
+
+    let new = coins(&root);
+    fs::rename(root.join("state"), root.join("state.ready")).unwrap();
+    fs::rename(done.backup.unwrap(), root.join("state.replaced")).unwrap();
+    enrol(&root, key(2));
+    let mut gateway = Gateway::start(&root);
+    assert!(gateway.runs(), "{}", gateway.said());
+    assert!(matches!(World::open(&root, device("Phone", 2), None), Err(Error::Running)));
+    drop(gateway);
+    let phone = quick(&root);
+    assert_eq!((coins(&root), phone.backups().unwrap().len()), (new, 2));
+    println!("between the moves: finished once it had stopped");
+    let mut gateway = Gateway::start(&root);
+    assert!(gateway.runs(), "{}", gateway.said());
+    println!("afterwards: it runs on the new world");
 }
 
 #[test]
@@ -345,4 +534,80 @@ fn a_world_without_its_accounts_is_not_taken_for_none() {
     assert!(matches!(phone.snapshot(), Err(Error::Damaged(_))));
     assert!(matches!(phone.import(&snapshot(&pc), Replace::IfNewer), Err(Error::Damaged(_))));
     assert_eq!(coins(&scratch.join("phone")), played);
+}
+
+/// The accounts file was lost and the launcher enrolled its player again: the saves are still there.
+#[test]
+fn saves_whose_accounts_were_made_again_are_a_world_and_can_come_back() {
+    let scratch = Scratch::new();
+    let (pc, phone) = pc_and_phone(&scratch);
+    let root = scratch.join("phone");
+    phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+    play(&root, 7777);
+    let played = coins(&root);
+    enrol(&root, key(2));
+    let left = snapshot(&phone);
+    assert!(left.header().characters.is_empty());
+    // Neither side takes the other's place without a choice.
+    assert!(matches!(phone.import(&snapshot(&pc), Replace::IfNewer), Err(Error::NeedsChoice)));
+    assert!(matches!(pc.import(&left, Replace::IfNewer), Err(Error::NeedsChoice)));
+    phone.import(&snapshot(&pc), Replace::Chosen).unwrap();
+    phone.restore(&phone.backups().unwrap()[0].name).unwrap();
+    assert_eq!(coins(&root), played);
+
+    // Whatever else is in a backup, it is listed, it comes back, and it can go.
+    type Break = fn(&Path);
+    let breaks: [(&str, Break); 4] = [
+        ("no accounts", |state| fs::remove_file(state.join("identity.accounts.json")).unwrap()),
+        ("broken accounts", |state| fs::write(state.join("identity.accounts.json"), "{").unwrap()),
+        ("a file of a later server", |state| fs::write(state.join("new.bin"), "x").unwrap()),
+        ("nobody yet", |state| {
+            fs::remove_dir_all(state.join("characters")).unwrap();
+            let path = state.join("identity.accounts.json");
+            let mut all: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+            all["store"]["characters"] = serde_json::json!({});
+            all["store"]["accounts"]["1"]["character_guids"] = serde_json::json!([]);
+            fs::write(path, all.to_string()).unwrap();
+        }),
+    ];
+    for (name, break_it) in breaks {
+        let folder = root.join("state-backups").join(name);
+        phone.import(&snapshot(&pc), Replace::Chosen).unwrap();
+        fs::rename(root.join("state"), &folder).unwrap();
+        break_it(&folder);
+        let files = |folder: &Path| -> Vec<PathBuf> {
+            let mut all: Vec<_> = fs::read_dir(folder).unwrap().map(|entry| PathBuf::from(entry.unwrap().file_name())).collect();
+            all.retain(|name| name.extension().is_none_or(|end| end != "lock"));
+            all.sort();
+            all
+        };
+        let before = files(&folder);
+        assert!(phone.backups().unwrap().iter().any(|kept| kept.name == name && kept.size > 0), "{name}");
+        phone.restore(name).unwrap();
+        let after = files(&root.join("state"));
+        assert!(before.iter().all(|file| after.contains(file)), "{name}: {before:?} {after:?}");
+        phone.forget(name).unwrap();
+        assert!(!folder.exists());
+        fs::remove_dir_all(root.join("state")).unwrap();
+    }
+}
+
+#[test]
+fn what_belongs_to_the_device_moves_on_and_is_in_no_backup() {
+    let scratch = Scratch::new();
+    let (pc, phone) = pc_and_phone(&scratch);
+    let root = scratch.join("phone");
+    phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+    let own = ["characters/savestates/a.json", "admin-audit/1.json", "characters/1.json.corrupt-5"];
+    for name in own {
+        fs::create_dir_all(root.join("state").join(name).parent().unwrap()).unwrap();
+        fs::write(root.join("state").join(name), "{}").unwrap();
+    }
+    fs::write(root.join("state/whitelist.txt"), "friend\n").unwrap();
+    for _ in 0..3 {
+        play(&scratch.join("pc"), 1);
+        let backup = phone.import(&snapshot(&pc), Replace::IfNewer).unwrap().backup.unwrap();
+        assert!(own.iter().all(|name| root.join("state").join(name).exists() && !backup.join(name).exists()));
+        assert_eq!(fs::read(root.join("state/whitelist.txt")).unwrap(), b"friend\n");
+    }
 }

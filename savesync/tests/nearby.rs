@@ -134,9 +134,10 @@ fn a_wrong_secret_or_key_gets_nothing_and_the_right_phone_still_does() {
         parts.join("/")
     };
     let wrong = [change(2), change(3)];
+    // A phone tries for 20 seconds: both at once.
     let (thief, root) = (scratch.join("thief"), scratch.join("phone"));
     let phones = std::thread::spawn(move || {
-        let refused = wrong.map(|code| said(phone(&thief, &code, "")));
+        let refused = wrong.map(|code| phone(&thief, &code, "")).map(said);
         (refused, said(phone(&root, &code, "")))
     });
     let (done, events) = serve(offer, &pc);
@@ -144,7 +145,69 @@ fn a_wrong_secret_or_key_gets_nothing_and_the_right_phone_still_does() {
     let (refused, received) = phones.join().unwrap();
     assert_eq!(refused, ["OfferClosed", "OfferClosed"]);
     assert_eq!(received, "received");
-    assert_eq!(events.iter().filter(|event| **event == Event::Refused).count(), 2);
+    assert!(events.iter().filter(|event| **event == Event::Refused).count() >= 2);
+}
+
+#[test]
+fn a_phone_that_is_turned_away_tries_again() {
+    let scratch = Scratch::new();
+    let (pc, _) = pc_and_phone(&scratch);
+    let offer = offer(LONG);
+    // Hangs up on the first three, as the PC does when others crowd in, and then it is gone.
+    let crowded = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let first = crowded.local_addr().unwrap();
+    let turned_away = std::thread::spawn(move || (0..3).for_each(|_| drop(crowded.accept().unwrap())));
+    let place = offer.code().split('/').nth(1).unwrap().to_owned();
+    let code = offer.code().replace(&place, &first.to_string());
+    let late = std::thread::spawn(move || matches!(join(&code, "Phone"), Err(Error::OfferClosed)));
+    turned_away.join().unwrap();
+    assert!(late.join().unwrap(), "it ends as soon as nobody listens");
+    // One address that leads nowhere does not hide the other.
+    let code = offer.code().replace(&place, &format!("{first}-{place}"));
+    let phone = std::thread::spawn(move || join(&code, "Phone").map(drop));
+    serve(offer, &pc).0.unwrap();
+    phone.join().unwrap().unwrap();
+}
+
+/// `SAVESYNC_WAIT=290` seconds is a player who thinks for almost as long as they may.
+#[test]
+#[ignore = "slow; for sockets that wait and fill up"]
+fn the_largest_world_and_a_player_who_thinks() {
+    let scratch = Scratch::new();
+    let (pc, phone) = pc_and_phone(&scratch);
+    phone.import(&pc.snapshot().unwrap().unwrap(), savesync::Replace::IfNewer).unwrap();
+    // Digits of a simple generator: they do not get much smaller.
+    let mut seed = 1u64;
+    let mut digits = String::from("\"");
+    while digits.len() < 31 << 20 {
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+        digits.push_str(&format!("{seed:016x}"));
+    }
+    digits.push('"');
+    std::fs::write(scratch.join("phone/state/large.json"), digits).unwrap();
+    let wait = std::env::var("SAVESYNC_WAIT").map_or(0, |wait| wait.parse().unwrap());
+    let offer = offer(LONG);
+    let code = offer.code().to_owned();
+    std::thread::scope(|threads| {
+        threads.spawn(|| {
+            let mut there = join(&code, "Phone").unwrap();
+            let since = Instant::now();
+            let seen = plan(&phone, &mut there).unwrap();
+            assert!(matches!(carry_out(&phone, &mut there, &seen, None).unwrap(), Done::Sent));
+            println!("sent in {:?}, {wait} s of it the question", since.elapsed());
+            // And back, to a phone that has none.
+            let new = open(&scratch.join("new"), "New phone", 3);
+            let seen = plan(&new, &mut there).unwrap();
+            let since = Instant::now();
+            assert!(matches!(carry_out(&new, &mut there, &seen, None).unwrap(), Done::Received { .. }));
+            println!("received in {:?}", since.elapsed());
+        });
+        let accept = &mut |_: &savesync::nearby::Incoming| {
+            std::thread::sleep(Duration::from_secs(wait));
+            true
+        };
+        offer.serve(&pc, &AtomicBool::new(false), &mut |_| (), accept).unwrap();
+    });
 }
 
 #[test]

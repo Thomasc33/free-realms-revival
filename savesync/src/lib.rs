@@ -16,9 +16,10 @@ mod stats;
 mod sync;
 mod world;
 
-pub use accounts::{Access, Change};
+pub use accounts::Access;
 pub use error::{Error, Result};
 pub use snapshot::{Character, Header, Id, Snapshot, Version};
+pub use stats::Sheet;
 pub use sync::{Choice, Done, Plan, Transport, carry_out, plan};
 pub use world::{Backup, Check, Device, Imported, Replace, World};
 

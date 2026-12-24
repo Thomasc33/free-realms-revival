@@ -41,7 +41,7 @@ fn a_world_goes_to_the_phone_and_back() {
 
     let sent = Snapshot::decode(&snapshot(&pc).encode().unwrap()).unwrap();
     let done = phone.import(&sent, Replace::IfNewer).unwrap();
-    assert_eq!((done.account, done.backup), (1, None));
+    assert_eq!((done.account, done.backup), (Some(1), None));
     // The phone's server loads it and lets only the phone's key in; the PC's own files stayed there.
     let (from, to) = (accounts(&pc_root), accounts(&phone_root));
     assert_eq!(to.public_keys(1).unwrap(), [key(2)]);
@@ -124,11 +124,18 @@ fn a_running_an_unfinished_and_a_hosted_world_are_left_alone() {
     let (pc, _) = pc_and_phone(&scratch);
     let sent = snapshot(&pc);
     let state = scratch.join("pc/state");
-    let gateway = fs::File::options().write(true).open(state.join("character.json.gateway.lock")).unwrap();
-    gateway.try_lock().unwrap();
-    assert!(matches!(pc.snapshot(), Err(Error::Running)));
-    assert!(matches!(pc.import(&sent, Replace::Chosen), Err(Error::Running)));
-    drop(gateway);
+    // The server of this release, and one from before `state.lock`.
+    let old = || {
+        let lock = fs::File::options().write(true).open(state.join("character.json.gateway.lock")).unwrap();
+        lock.try_lock().unwrap();
+        Server(vec![lock])
+    };
+    let new = || start_server(&scratch.join("pc")).unwrap();
+    for server in [&old as &dyn Fn() -> _, &new] {
+        let _running = server();
+        assert!(matches!(pc.snapshot(), Err(Error::Running)));
+        assert!(matches!(pc.import(&sent, Replace::Chosen), Err(Error::Running)));
+    }
     fs::create_dir_all(state.join("gifts")).unwrap();
     for (name, says) in [
         ("characters/trade-1-1-2.trade-journal", "cut off"),
@@ -219,7 +226,7 @@ fn the_choice_screen_shows_the_servers_own_level() {
             profiles.experience.insert(job, xp);
             game_store::save(&save_path(&root), &save).unwrap();
             let taken = snapshot(&pc);
-            let shown = &taken.header().characters[0];
+            let shown = &pc.characters(taken.header())[0];
             assert_eq!((shown.name.as_str(), shown.level), ("Ari Vale", curves[&job].level(xp)), "{job} {xp}");
             assert_eq!(shown.job, if job == 1 { "Adventurer" } else { "Brawler" });
         }

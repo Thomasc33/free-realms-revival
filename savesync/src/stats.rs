@@ -1,5 +1,5 @@
-//! What the choice screen says about a character: its active job and that job's level.
-use crate::{Character, shown};
+//! What the screens say about a character: its active job and that job's level.
+use crate::{Character, accounts::Accounts, shown};
 use serde_json::Value;
 use std::path::Path;
 
@@ -34,14 +34,31 @@ impl Curves {
         level
     }
 
-    /// `save` is `characters/<guid>.json`; a missing one is a character that never entered the world.
-    pub fn character(&self, name: &str, save: Option<&[u8]>) -> Character {
-        // The server reads no larger save (`game_store::MAX_SNAPSHOT_BYTES`), and parsed it could fill the memory.
-        let save: Value = save.filter(|bytes| bytes.len() <= 1 << 20).and_then(|bytes| serde_json::from_slice(bytes).ok()).unwrap_or_default();
-        let profiles = &save["gameplay"]["profiles"];
-        let id = profiles["active"].as_i64().unwrap_or(1);
-        let xp = profiles["experience"][id.to_string()].as_u64().unwrap_or(0);
-        let job = self.job(id).and_then(|job| job["job"].as_str()).unwrap_or("Adventurer");
-        Character { name: shown(name, 80), job: shown(job, 40), level: self.level(id, xp) }
+    pub fn sheet(&self, character: &Character) -> Sheet {
+        let job = self.job(character.profile).and_then(|job| job["job"].as_str()).unwrap_or("Adventurer");
+        Sheet { name: character.name.clone(), job: shown(job, 40), level: self.level(character.profile, character.xp) }
     }
+}
+
+/// A character as a screen shows it, with the names and levels of this device's content.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Sheet {
+    pub name: String,
+    pub job: String,
+    pub level: u32,
+}
+
+/// The player's characters as the files say. `save` finds `characters/<guid>.json`; a missing one
+/// is a character that never entered the world.
+pub fn characters<'a>(accounts: &Accounts, save: impl Fn(&str) -> Option<&'a [u8]>) -> Vec<Character> {
+    let character = |(guid, name): (u64, String)| {
+        // The server reads no larger save (`game_store::MAX_SNAPSHOT_BYTES`), and parsed it could fill the memory.
+        let save = save(&format!("characters/{guid}.json")).filter(|bytes| bytes.len() <= 1 << 20);
+        let save: Value = save.and_then(|bytes| serde_json::from_slice(bytes).ok()).unwrap_or_default();
+        let profiles = &save["gameplay"]["profiles"];
+        let profile = profiles["active"].as_i64().unwrap_or(1);
+        let xp = profiles["experience"][profile.to_string()].as_u64().unwrap_or(0);
+        Character { name: shown(&name, 80), profile, xp }
+    };
+    accounts.characters().into_iter().map(character).collect()
 }

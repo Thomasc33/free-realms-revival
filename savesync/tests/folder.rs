@@ -94,6 +94,19 @@ fn copies_and_half_downloaded_files_do_no_harm() {
     assert!(matches!(plan(&pc, &mut there).unwrap(), Plan::Choose { .. }), "found as soon as it is whole");
 }
 
+/// Anyone who can write there can leave a pipe, and opening one waits for ever.
+#[cfg(unix)]
+#[test]
+fn only_ordinary_files_are_opened() {
+    let scratch = Scratch::new();
+    let (pc, _) = pc_and_phone(&scratch);
+    let mut there = cloud(&scratch);
+    let made = std::process::Command::new("mkfifo").arg(scratch.join("cloud/a.frworld")).status().unwrap();
+    assert!(made.success());
+    assert!(matches!(sync(&pc, &mut there), Done::Sent));
+    assert_eq!(plan(&pc, &mut there).unwrap(), Plan::UpToDate);
+}
+
 /// Both played since the last sync; the phone's copy is in the folder already.
 fn forked(scratch: &Scratch) -> (World, World, CloudFolder<Local>) {
     let (pc, phone) = pc_and_phone(scratch);
