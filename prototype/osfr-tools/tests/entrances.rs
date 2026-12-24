@@ -1648,7 +1648,8 @@ fn every_entrance_routes_go_at_its_level_and_returns_to_its_own_marker() {
                     status: osfr_tools::quest_engine::QuestStatus::Completed,
                     counts: vec![1; record.objectives.len()],
                 };
-                if quests.insert(id, done).is_none() {
+                // A quest that an entrance further up has abandoned is still a record of the story.
+                if quests.insert(id, done.clone()).as_ref() != Some(&done) {
                     counted_as_done.push(id);
                     earlier.extend(&record.prerequisite_quest_ids);
                 }
