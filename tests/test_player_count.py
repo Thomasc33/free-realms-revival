@@ -85,8 +85,26 @@ class PlayerCount(unittest.TestCase):
         self.assertEqual(self.run_at(at(9))[-1]["day"], 3)
         self.github.list.pop()
         self.assertEqual(self.run_at(at(10))[-1]["day"], 0)
+        # An old answer names the file from before the upload again, and then the new one.
+        self.github.list.append(Github().list[-1])
+        for day, number, downloads in ((11, 9021, 5), (12, 77, 9), (13, 9021, 5)):
+            self.github.file("day-mac.txt").update(id=number, download_count=downloads)
+            self.assertEqual(self.run_at(at(day))[-1]["day"], 0)
         # GitHub was late by a few hours: still the day before.
-        self.assertEqual(self.run_at(at(12, "03:20"))[-1]["last_day"], "2027-01-11")
+        self.assertEqual(self.run_at(at(15, "03:20"))[-1]["last_day"], "2027-01-14")
+
+    def test_bars_hold_everybody_when_two_runs_touch_one_day(self):
+        self.github.play(day_mac=4)
+        self.run_at(at(4, "13:00"))  # by hand; then the run of the evening is missed
+        self.github.play(day_mac=4)
+        rows = self.run_at(at(5))
+        self.assertEqual([(r["first_day"], r["last_day"]) for r in rows], [("2027-01-04", "2027-01-04"), ("2027-01-05", "2027-01-05")])
+        self.github.play(day_mac=3)
+        self.run_at(at(6, "11:00"))
+        self.github.play(day_mac=4)
+        rows = self.run_at(at(7))
+        self.assertEqual(sum(count.per_day(rows).values()), sum(r["day"] for r in rows))
+        self.assertEqual(sum(r["day"] for r in rows), 15)
 
     def test_a_bad_answer_changes_no_file(self):
         def files():

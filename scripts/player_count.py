@@ -102,28 +102,24 @@ def group(tag, name):
 
 
 def total(asset):
-    return asset["earlier"] + asset["count"]
+    return sum(asset["counts"].values())
 
 
 def merge(old, found):
-    """The counters now. A file that was uploaded again starts at 0, with a new id: what the old one had is
-    kept. A lower number for the same file is a late answer, and is not believed. Files that are gone stay."""
-    assets = {name: dict(asset) for name, asset in old.items()}
+    """The counters now. A file that was uploaded again starts at 0, with a new id: each id keeps its own number, so
+    an old answer that names the old one again adds nothing. A lower number for the same id is an old answer too, and
+    is not believed. Files that are gone stay."""
+    assets = {name: {**asset, "counts": dict(asset["counts"])} for name, asset in old.items()}
     try:
         for release in found:
             if release.get("draft"):
                 continue
             for item in release["assets"]:
-                name, number, count = f"{release['tag_name']}/{item['name']}", item["id"], item["download_count"]
+                name, number, count = f"{release['tag_name']}/{item['name']}", str(item["id"]), item["download_count"]
                 if type(count) is not int or count < 0:
                     raise ValueError(count)
-                last = assets.get(name)
-                if last is None:
-                    assets[name] = {"id": number, "count": count, "earlier": 0, "from": release.get("published_at") or ""}
-                elif last["id"] == number:
-                    last["count"] = max(last["count"], count)
-                else:
-                    last.update(id=number, earlier=total(last), count=count)
+                counts = assets.setdefault(name, {"counts": {}, "from": release.get("published_at") or ""})["counts"]
+                counts[number] = max(counts.get(number, 0), count)
     except (AttributeError, KeyError, TypeError, ValueError) as error:
         raise Failed(f"GitHub's list of releases has an unknown form: {error!r}") from None
     return assets
@@ -208,12 +204,12 @@ def date(text):
 
 
 def per_day(rows):
-    """{day: players}. Several days that were read together get an equal share each."""
-    days = {}
+    """{day: players}. Several days that were read together get an equal share each. Two runs can touch the same day."""
+    days = defaultdict(float)
     for row in rows:
         for back in range(row["days"]):
-            days[date(row["last_day"]) - back * DAY] = row["day"] / row["days"]
-    return days
+            days[date(row["last_day"]) - back * DAY] += row["day"] / row["days"]
+    return dict(days)
 
 
 def per_period(rows, column, start):
@@ -326,9 +322,17 @@ Last updated **{at.day} {at:%B %Y, %H:%M} UTC**. Counting began on {began.day} {
 ## How far to trust this
 
 - A player is one installation. The same person on two computers is two; a family on one computer is one.
-- Only people with a launcher that takes part, who left "Count me as a player" on and were online, are in here.
+- Only people who said yes when the launcher asked, and were online, are in here. The launcher asks only players who gave an age
+  of 16 or more. The real number is higher.
+- "New" means new to the count. Everybody who already played before is new once, and so is everybody who moves to another kind of launcher
+  or installs again.
+- Two players in one home who start at the same moment on the same system can count as one.
 - Anybody can download the counted files on purpose and push the numbers up. Nothing here proves that a number is right.
-- A day ends when the counters are read, shortly before or some time after midnight UTC. Players near that hour can land on the next or the previous day.
+- **Days, weeks and months end when the counters are read,** not at midnight. GitHub only tells the number of the moment. The reading is due at 23:47
+  UTC, and GitHub often starts it late. Until it has run, everybody counts for the day it was due, also people who started after midnight UTC, which is
+  evening in America. When that day was the last of a week or month, they count for that week or month too, and are missing from the
+  new one. The other way round, the last quarter of an hour before a reading can land on the next day, week or month. No total is lost.
+- If readings were missed, the days between two readings show an average, not what was seen, and their weeks and months go to the last of those days.
 - "Checks and robots" is a guess: what the least downloaded installer of a version has, at most {OWN_CHECKS} for each file.
 
 What is sent, and how to turn it off: [Player count]({guide}). The numbers behind this page: [`{HISTORY}`]({HISTORY}), [`{STATE}`]({STATE}).
