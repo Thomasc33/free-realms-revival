@@ -691,6 +691,10 @@ impl KartGateway {
         });
         if state.content_sha256 == BEFORE_CLAIM_ROOM && hash == WITH_CLAIM_ROOM {
             state.content_sha256.clone_from(&hash);
+            // A race saved under way holds the limit it began with. No other track's limit is 128.
+            if let Some(race) = state.race.as_mut().filter(|race| race.bounds.max_claims == 128) {
+                race.bounds.max_claims = 279;
+            }
         }
         if state.version != 1
             || state.content_sha256 != hash
