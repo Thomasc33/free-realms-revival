@@ -1,15 +1,17 @@
 # The Free Realms Revival server (unofficial fan project) in a container. docs/hosting/Docker.md is the guide.
 # It holds no game files and no world content: the first start downloads the world into the volume.
 # Build it from the repository's packaging/cloud folder, as compose.yaml does.
-FROM debian:12-slim AS release
+# Debian's image as of 24 December 2026, for PCs and ARM. The digest fixes its content; the upgrade below brings Debian's later security fixes.
+FROM debian:12-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS release
 RUN apt-get update -q && apt-get install -yq --no-install-recommends ca-certificates curl openssl python3
 COPY install.sh /install.sh
 # Empty: the newest release. install.sh takes only what the project's release key signed.
 ARG VERSION=
 RUN bash /install.sh --fetch-only /server ${VERSION:+--version "$VERSION"}
 
-FROM debian:12-slim
+FROM debian:12-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 RUN apt-get update -q \
+    && apt-get upgrade -yq \
     && apt-get install -yq --no-install-recommends ca-certificates openssl python3 \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --uid 10001 --home-dir /data --shell /usr/sbin/nologin free-realms \

@@ -15,6 +15,7 @@ on:
       - 'prototype/osfr-tools/src/bin/freerealms_server/**'
       - '.github/workflows/packag*.yml'
       - '.github/workflows/native-launchers.yml'
+      - '.github/workflows/release.yml'
 
 permissions:
   contents: read

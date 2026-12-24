@@ -15,7 +15,8 @@ This is an unofficial fan project, not affiliated with Daybreak Game Company or 
 ## 1. Choose a provider
 
 You need a computer with **2 GB of memory**, an **Intel or AMD processor (x86-64)**, 20 GB of disk and **Ubuntu 24.04**.
-There is no version for ARM processors yet.
+The releases after 0.5.1 also have a server for ARM processors (aarch64), and the installer takes it by itself. Nobody has tried
+it yet, so choose Intel or AMD.
 
 | Provider | Choose | About, per month | Good to know |
 |---|---|---|---|
@@ -23,7 +24,7 @@ There is no version for ARM processors yet.
 | [DigitalOcean](DigitalOcean.md) | Basic, 2 GB | $12 | simple, one fixed price |
 | [AWS](AWS.md) | Lightsail, 2 GB | $12 | fixed price; more steps |
 | [Google Cloud](Google-Cloud.md) | e2-small, 2 GB | $18 + traffic | many settings |
-| [Oracle Cloud](Oracle-Cloud.md) | E4 Flex, 1 OCPU, 2 GB | $21 | its free computers do not fit yet |
+| [Oracle Cloud](Oracle-Cloud.md) | E4 Flex, 1 OCPU, 2 GB | $21 | its free computers are too small, or ARM |
 | [Azure](Azure.md) | B1ms, 2 GB | $21 + traffic | many settings |
 
 Prices were looked up on 23 December 2026, without tax. Each page names its source. **They change: trust the price that

@@ -45,7 +45,8 @@ files = [
 
 [[launcher]]
 what = "Lists, settings and small changes to the player's own game files, by this project"
-files = ["launcher/assets/*", "launcher/release-key.pub", "launcher/LICENSE", "tools/client-fixes/*", "relay/*.json", "address.json"]
+files = ["launcher/assets/*", "launcher/release-key.pub", "launcher/LICENSE", "tools/client-fixes/*", "relay/*.json", "address.json",
+         "packaging/licenses/THIRD-PARTY-LICENSES-launcher.txt"]
 
 [[launcher]]
 what = "Not in the program: the realm directory's own service, and a changed library whose licence is among the libraries"

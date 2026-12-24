@@ -7,7 +7,7 @@ Read [Rent a server for your realm](README.md) first and do its steps 1 to 3.
 
 **Choose:** CX23 (2 processors, 4 GB). **Price:** €5.99 per month with its internet address, without tax. If CX23 is sold out,
 as it was when we looked, try another place, or look at the "Regular Performance" types: they cost much more, so
-[DigitalOcean](DigitalOcean.md) may be cheaper then. Do not choose CAX: those are ARM.
+[DigitalOcean](DigitalOcean.md) may be cheaper then. Do not choose CAX: those are ARM, which nobody has tried yet.
 ([Hetzner's prices](https://www.hetzner.com/cloud/cost-optimized), 23 December 2026)
 
 ## Make the computer

@@ -7,7 +7,8 @@ image="$1/FreeRealmsRevival.dmg"
 mkdir -p "$2"
 results="$(cd "$2" && pwd)"
 mount="$(mktemp -d)"
-apps="$(cd "$(mktemp -d)" && pwd -P)/My Applications"
+folder="$(cd "$(mktemp -d)" && pwd -P)"
+apps="$folder/My Applications"
 mkdir "$apps"
 HOME="$(cd "$HOME" && pwd -P)"
 data="$HOME/Library/Application Support/Free Realms Revival"
@@ -22,12 +23,16 @@ end_launcher() {
     echo "the launcher ($pid) did not close" >&2
     return 1
 }
+clean_up() { # the two temporary folders; never a disk image that is still mounted
+    rmdir "$mount" || true
+    chmod -R u+w "$folder" && rm -rf "$folder"
+}
 sealed() { codesign --verify --strict --deep --verbose=2 "$app"; }
 
 say 'the image mounts and holds what it should'
 hdiutil verify "$image"
 hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$image"
-trap 'end_launcher || true; cat "$data/start.log" 2>/dev/null || true; hdiutil detach "$mount" -force >/dev/null || true' EXIT
+trap 'end_launcher || true; cat "$data/start.log" 2>/dev/null || true; hdiutil detach "$mount" -force >/dev/null || true; clean_up' EXIT
 ls -l "$mount"
 [ "$(readlink "$mount/Applications")" = /Applications ]
 [ -f "$mount/Read me first.txt" ]
