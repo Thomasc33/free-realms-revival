@@ -359,7 +359,10 @@ fn work(root: &Path, task: Task, stop: &AtomicBool, tell: &dyn Fn(Note)) -> Resu
     // Another window may be making its first world, or putting one here.
     let turn = osfr_launcher::bring::starting(root, false)?;
     let own = Own::of(root)?;
-    if own.version.is_none_or(|version| version < FIRST_SERVER) {
+    if own.version.is_none() {
+        return Err("This game server does not say which release it is, so it cannot move a world. PLAY works as before.".into());
+    }
+    if own.version.is_some_and(|version| version < FIRST_SERVER) {
         return Err("Your game server is too old for this. Open the launcher while you are online: it updates the server by itself. Then try again.".into());
     }
     let world = own.open().map_err(|error| own.explain(&error))?;
@@ -392,6 +395,12 @@ fn work(root: &Path, task: Task, stop: &AtomicBool, tell: &dyn Fn(Note)) -> Resu
         }
     }
 }
+
+/// How a phone that is suddenly gone shows.
+const LOST: [std::io::ErrorKind; 4] = {
+    use std::io::ErrorKind::*;
+    [UnexpectedEof, ConnectionReset, ConnectionAborted, BrokenPipe]
+};
 
 /// Never "nothing was changed" then.
 const UNFINISHED: &str = "The other world is here, but the last step did not work. Nothing is lost: the next PLAY finishes it.";
@@ -496,7 +505,9 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
             Err(Error::OfferClosed) => (lines, again) = (vec!["This code has run out.".into()], true),
             Err(Error::Stopped) => lines.push(format!("Stopped. {unchanged}")),
             Err(error) => {
-                (lines, again) = (vec![error.to_string(), unchanged], true);
+                let gone = matches!(&error, Error::Io(why) if LOST.contains(&why.kind()));
+                let what = if gone { format!("The connection to {device} was lost.") } else { error.to_string() };
+                (lines, again) = (vec![what, unchanged], true);
                 if sent {
                     lines.push(format!("Look at {device}: it may have your world already."));
                 }
