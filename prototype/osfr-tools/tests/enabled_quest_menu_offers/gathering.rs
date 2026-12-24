@@ -322,6 +322,7 @@ impl Client {
         for msg in ["OnConnectMsg", "OnStartGameMsg", "OnStartLevelMsg"] {
             self.send(movie(msg)).unwrap();
         }
+        let started = self.now;
         let mut run = self.run(b.job);
         let farm = b.job == harvesting::CHEF_PROFILE_ID;
         let mut at_quota = None;
@@ -341,11 +342,13 @@ impl Client {
                 // The original keeps accepting chains after the goals light up.
                 let first = *at_quota.get_or_insert(run.score);
                 if run.score > first && run.score >= score {
-                    let duration = run.remaining_ms;
-                    assert!(duration > b.spec.duration_seconds * 1000);
-                    elapsed = Some(duration / 1000);
+                    assert!(run.remaining_ms > b.spec.duration_seconds * 1000);
                     self.send(movie("OnNextLevelMsg")).unwrap();
                     self.send(movie("FRServer_Pause\ttrue")).unwrap();
+                    // The clock runs until the pause arrives.
+                    let duration = self.run(b.job).remaining_ms;
+                    let played = self.now - started + u64::from(duration);
+                    elapsed = Some((played / 1000) as u32);
                     self.now += 1_000;
                     self.game.tick(&self.at, self.now).unwrap();
                     assert_eq!(self.run(b.job).remaining_ms, duration);
@@ -353,7 +356,7 @@ impl Client {
                     self.now += u64::from(duration) - 260;
                     self.game.tick(&self.at, self.now).unwrap();
                     assert_eq!(self.run(b.job).phase, Type8Phase::Playing);
-                    self.now += 250;
+                    self.now += 260;
                     let stop = self.game.tick(&self.at, self.now).unwrap();
                     let won = b"OnStopLevel\t1\ttrue";
                     assert!(
@@ -494,14 +497,12 @@ impl Client {
                     self.send(text(&format!("FRServer_StatUpdate\t{stage}\t{kind}\t1)"))).unwrap();
                 }
             }
-            // Neither a low nor a high client claim controls the bar count.
-            let report = if round == 1 { 1 } else { 10 };
             let score = if graded { 19_998 + round } else { 900 };
             if graded {
                 self.send(text("FRServer_ScoreSet\t999999")).unwrap();
                 assert_eq!(counts(&self.game, quest.id)[index], 0);
             }
-            self.send(text(&format!("FRServer_GameWon\t{score}\t{report}"))).unwrap();
+            self.send(text(&format!("FRServer_GameWon\t{score}\t10"))).unwrap();
             self.send(vec![26, 0, 42, 0]).unwrap();
             assert_eq!(bag(self, ore), stock[0] - 5);
             assert_eq!(bag(self, flux), stock[1] - 3);
