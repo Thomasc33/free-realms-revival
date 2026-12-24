@@ -15,7 +15,7 @@ pub use osfr_tools::{
     startup_world::NpcAttachment as Attachment,
 };
 pub use packets::{Actor, ActorKind, Choice, Dialogue, Event, Menu, QuestOffer, Zone, text};
-pub use solo::{Solo, SoloConfig};
+pub use solo::{Solo, SoloConfig, StartError, device_key};
 
 /// Give text ids their words, for actor names and speech: `client` is the folder with the player's
 /// own `locale/en_us_data.dat`. The solo server does this itself. Once per process; later calls

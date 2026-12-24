@@ -9,10 +9,11 @@ use osfr_tools::{
     identity::Resources,
     login::{DEFAULT_GATEWAY_TICKET, LoginConfig, LoginService},
     login_auth::login_handle_hash,
-    save_lease,
+    save_lease::{self, Unfinished},
 };
 use std::{
-    fs, io,
+    fmt, fs,
+    io::{self, Read, Seek, Write},
     path::{Path, PathBuf},
     sync::{
         Mutex, PoisonError,
@@ -43,11 +44,43 @@ pub struct SoloConfig {
     /// key was taken from it once, `FreeRealms.exe`. Read only.
     pub client: PathBuf,
     /// The save, laid out as a PC's `server/state`. Move or replace it only while stopped. The lock
-    /// that says so is a file beside it, `state.lock` if the folder is called `state`.
+    /// that says so is a file beside it, `state.lock`, so the folder must be called `state`.
     pub state: PathBuf,
     /// This device's keys and what staff commands place in the world, for this one `state`. Never
     /// leaves the device.
     pub device: PathBuf,
+}
+
+/// Why [`Solo::start`] failed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum StartError {
+    /// An import or restore of this world was cut off. Nothing was made or changed. Call
+    /// `savesync::World::open` on the folder that holds `state`, then start again.
+    Unfinished,
+    Failed(String),
+}
+
+impl fmt::Display for StartError {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            Self::Unfinished => Unfinished.fmt(f),
+            Self::Failed(why) => f.write_str(why),
+        }
+    }
+}
+
+impl std::error::Error for StartError {}
+
+impl From<String> for StartError {
+    fn from(why: String) -> Self {
+        Self::Failed(why)
+    }
+}
+
+impl From<StartError> for String {
+    fn from(error: StartError) -> Self {
+        error.to_string()
+    }
 }
 
 /// A running solo server. Dropping it stops it as [`Solo::stop`] does.
@@ -157,24 +190,28 @@ impl Door {
 impl Solo {
     /// Start the server and return once it takes players. Blocks for some seconds: call it off the
     /// interface's thread.
-    pub fn start(config: &SoloConfig) -> Result<Self, String> {
+    pub fn start(config: &SoloConfig) -> Result<Self, StartError> {
         let failed = |what: &Path, error: io::Error| format!("{}: {error}", what.display());
         let (save, identity) = (config.state.join("character.json"), config.state.join("identity.json"));
         // Not the folder itself: while a transfer replaces it there is none, and none may be made.
-        let (Some(root), Some(name)) = (config.state.parent(), config.state.file_name()) else {
-            return Err(format!("{} cannot be a save folder", config.state.display()));
+        let (Some(root), Some(name)) = (config.state.parent(), config.state.file_name().filter(|name| *name == "state"))
+        else {
+            // A transfer knows no other name, so it would use other locks.
+            return Err(format!("{}: the save folder must be called \"state\"", config.state.display()).into());
         };
         fs::create_dir_all(root).map_err(|error| failed(root, error))?;
         let only = Only::claim(&root.canonicalize().map_err(|error| failed(root, error))?.join(name))?;
 
         // Another process may be running this save, starting it or replacing it. The gateway takes
         // the same locks over, so there is no moment without them.
-        let leases = hold(&save)
-            .map_err(|error| format!("another program is using this save ({error})"))?;
+        let leases = hold(&save).map_err(|error| match Unfinished::is(&error) {
+            true => StartError::Unfinished,
+            false => StartError::Failed(format!("another program is using this save ({error})")),
+        })?;
         fs::create_dir_all(&config.device).map_err(|error| failed(&config.device, error))?;
         let device = |name: &str| config.device.join(name);
         let login_key = login_key(&device("client-login-key.bin"), &config.client)?;
-        let key = kept(&device("player.key"))?;
+        let key = player_key(&config.device)?;
         let (server_id, handoff) = (random()?, random()?);
         write_private(&device("handoff.key"), &handoff)?;
         let accounts = config.state.join("identity.accounts.json");
@@ -349,13 +386,33 @@ fn random() -> Result<[u8; 32], String> {
     Ok(bytes)
 }
 
-/// The secret in `path`, made on first use.
-fn kept(path: &Path) -> Result<[u8; 32], String> {
-    if let Some(key) = fs::read(path).ok().and_then(|bytes| bytes.try_into().ok()) {
+/// The public half of this device's own key, for `savesync::Device::login_key`. The key is made on
+/// first use; no server needs to run. `device` is [`SoloConfig::device`].
+pub fn device_key(device: &Path) -> Result<[u8; 32], String> {
+    Ok(SigningKey::from_bytes(&player_key(device)?).verifying_key().to_bytes())
+}
+
+/// The secret half. Whoever comes first makes it, under a lock on the file itself, so that everybody
+/// gets the same one, in other processes too.
+fn player_key(device: &Path) -> Result<[u8; 32], String> {
+    let path = device.join("player.key");
+    let failed = |error: io::Error| format!("{}: {error}", path.display());
+    fs::create_dir_all(device).map_err(failed)?;
+    let mut options = fs::File::options();
+    options.read(true).write(true).create(true).truncate(false);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut file = options.open(&path).map_err(failed)?;
+    file.lock().map_err(failed)?;
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes).map_err(failed)?;
+    if let Ok(key) = bytes.try_into() {
         return Ok(key);
     }
+    // New, or cut off while it was written, and then nobody has it.
     let key = random()?;
-    write_private(path, &key)?;
+    let written = file.set_len(0).and_then(|()| file.rewind()).and_then(|()| file.write_all(&key));
+    written.and_then(|()| file.sync_all()).map_err(failed)?;
     Ok(key)
 }
 
@@ -366,7 +423,7 @@ fn write_private(path: &Path, bytes: &[u8]) -> Result<(), String> {
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
     options
         .open(path)
-        .and_then(|mut file| io::Write::write_all(&mut file, bytes))
+        .and_then(|mut file| file.write_all(bytes))
         .map_err(|error| format!("{}: {error}", path.display()))
 }
 
@@ -463,6 +520,34 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
+    #[test]
+    fn everybody_gets_the_one_key_of_the_device() {
+        let dir = std::env::temp_dir().join(format!("freerealms-net-key-{}", std::process::id()));
+        for round in 0..50 {
+            let device = dir.join(round.to_string());
+            if round % 2 == 1 {
+                fs::create_dir_all(&device).unwrap();
+                fs::write(device.join("player.key"), [7; 20]).unwrap(); // Cut off.
+            }
+            let together = std::sync::Barrier::new(8);
+            let keys: Vec<_> = std::thread::scope(|scope| {
+                let one = |start: bool| {
+                    let (together, device) = (&together, &device);
+                    scope.spawn(move || {
+                        together.wait();
+                        // `Solo::start` takes the secret half.
+                        let secret = |key| SigningKey::from_bytes(&key).verifying_key().to_bytes();
+                        if start { player_key(device).map(secret) } else { device_key(device) }.unwrap()
+                    })
+                };
+                let all: Vec<_> = (0..8).map(|n| one(n % 2 == 0)).collect();
+                all.into_iter().map(|one| one.join().unwrap()).collect()
+            });
+            assert!(keys.iter().all(|key| *key == keys[0]) && device_key(&device).unwrap() == keys[0]);
+        }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
     /// A second process that starts once overwrote the first one's keys, and nobody could log in.
     #[test]
     fn a_start_beside_another_server_touches_nothing_of_it() {
@@ -474,11 +559,13 @@ mod tests {
             state: dir.join("state"),
             device: dir.join("device"),
         };
+        let misnamed = SoloConfig { state: dir.join("save"), ..config.clone() };
+        assert!(Solo::start(&misnamed).err().unwrap().to_string().contains("must be called"));
         // A first transfer has only the lock beside the folder, which is not there yet.
         fs::create_dir_all(&dir).unwrap();
         let transfer = fs::File::create(dir.join("state.lock")).unwrap();
         transfer.lock().unwrap();
-        let refused = Solo::start(&config).err().unwrap();
+        let refused = Solo::start(&config).err().unwrap().to_string();
         assert!(refused.contains("another program is using this save"), "{refused}");
         assert!(!config.state.exists() && !config.device.exists(), "nothing in its way");
         drop(transfer);
@@ -487,13 +574,13 @@ mod tests {
         fs::write(&lock, "pid=1").unwrap();
         fs::create_dir_all(&config.device).unwrap();
         fs::write(config.device.join("handoff.key"), "the first one's").unwrap();
-        let refused = Solo::start(&config).err().unwrap();
+        let refused = Solo::start(&config).err().unwrap().to_string();
         assert!(refused.contains("another program is using this save"), "{refused}");
         assert_eq!(fs::read(config.device.join("handoff.key")).unwrap(), b"the first one's");
         assert_eq!(fs::read_dir(&config.device).unwrap().count(), 1, "no new key either");
         assert!(lock.exists(), "a live lock stays");
         drop(running);
-        let refused = Solo::start(&config).err().unwrap();
+        let refused = Solo::start(&config).err().unwrap().to_string();
         assert!(refused.contains("FreeRealms.exe"), "now it gets further: {refused}");
         fs::remove_dir_all(&dir).unwrap();
     }

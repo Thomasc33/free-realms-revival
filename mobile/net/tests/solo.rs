@@ -204,7 +204,7 @@ fn a_player_walks_saves_and_comes_back() {
     solo.stop().unwrap();
     println!("stopped in {:?}", began.elapsed());
     drop(client);
-    let other = SoloConfig { state: root.join("other"), ..config.clone() };
+    let other = SoloConfig { state: root.join("other/state"), ..config.clone() };
     assert!(Solo::start(&other).is_err(), "one save folder per process");
 
     // The same process starts again and the player stands where they stopped.

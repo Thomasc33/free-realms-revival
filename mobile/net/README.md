@@ -177,10 +177,14 @@ returns:
 Whoever comes second, another server or a transfer, gets an error and changes nothing. Only under all
 three it takes `identity.accounts.json.lock`, to add this device's key. If that file is left over from a
 killed app, it is removed after staying unchanged for half a second. A login that creates a character
-takes it too. **Before every `Solo::start`, call `savesync::World::open`** on the folder that holds
-`state`: it finishes a transfer that was cut off. Without it the server would make a new, empty world in
-the gap; the real one stays beside it until the next `World::open`.
-Use one `device` folder for one `state`.
+takes it too. The folder must be called `state`, or a transfer would use other locks; `Solo::start`
+refuses another name. Use one `device` folder for one `state`.
+
+**A transfer that was cut off** waits as `state.ready` or `state.replaced` beside `state`. Every gateway
+refuses to start then and makes nothing, and `Solo::start` returns `StartError::Unfinished`: call
+`savesync::World::open` on the folder that holds `state`, then start again. `savesync` asks for this
+device's public key (`Device::login_key`): `device_key(&config.device)` gives it, and makes the key if
+there is none yet.
 
 A save from a PC works as it is. This device's key is added to its `local` account (four keys at
 most: the newest other device's gives way, never the PC's).
