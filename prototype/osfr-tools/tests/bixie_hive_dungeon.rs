@@ -1312,7 +1312,10 @@ fn a_failing_start_does_not_stop_the_other_session() {
     // Session one has no room for the prize.
     let screen = open_battle(&mut failing, MARKER_GUID, row, 400);
     let failed_before = (failing.snapshot(), saved_bytes(&failing));
+    let job = active_profile(&failing);
+    assert_ne!(job, BRAWLER, "a start would switch the job");
     let refused = send(&mut failing, &go(&screen), 500);
+    assert_eq!(active_profile(&failing), job, "a refused start switches no job");
     assert!(!refused.began_zoning && !refused.state_changed);
     assert!(chat_text(&refused).contains(REFUSAL_PRIZE), "{}", chat_text(&refused));
     assert_eq!(
