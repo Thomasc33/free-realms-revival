@@ -766,38 +766,49 @@ fn a_flood_of_login_requests_ends_only_that_session() {
     assert_eq!(flooder.login(&first), accepted(2));
     let mut player = NativeClient::connect(server.udp);
     assert_eq!(player.login(&second), accepted(3));
-    let alive = |client: &NativeClient| {
-        client.socket.set_read_timeout(Some(Duration::from_millis(300))).unwrap();
+    // No clock decides this, since a busy PC stalls the server for longer than any short wait. The server takes
+    // datagrams in the order they arrive: the player's first answer means the flood before the ping is behind it, the
+    // second that the ping was handled, so its reply is here already or never comes.
+    let alive = |client: &NativeClient, player: &mut NativeClient| {
+        assert_eq!(player.request(&[11])[0], 12);
         let mut buffer = [0; 2048];
+        client.socket.set_nonblocking(true).unwrap();
         while client.socket.recv(&mut buffer).is_ok() {}
+        client.socket.set_nonblocking(false).unwrap();
         client.socket.send(&[0, 6]).unwrap();
+        assert_eq!(player.request(&[11])[0], 12);
+        client.socket.set_read_timeout(Some(Duration::from_millis(300))).unwrap();
         let mut answers = std::iter::from_fn(|| client.socket.recv(&mut buffer).ok());
         answers.any(|n| n == 2) // the only two-byte datagram; resends may come first
     };
-    assert!(alive(&flooder));
+    assert!(alive(&flooder, &mut player));
     for _ in 0..200 {
         let mut body = vec![11];
         flooder.tx.apply(&mut body);
         let framed = login::frame_ciphertext(&body).unwrap();
         flooder.sender.queue_message(&framed).unwrap();
     }
-    for _ in 0..40 {
-        // Acknowledgements are left unread: the window's resends are part of the flood.
-        let now = flooder.start.elapsed().as_millis() as u64;
-        for wire in flooder.sender.poll(now).unwrap_or_default() {
-            flooder.socket.send(&wire).unwrap();
-        }
-        let mut buffer = [0; 2048];
-        flooder.socket.set_read_timeout(Some(Duration::from_millis(20))).unwrap();
-        while let Ok(n) = flooder.socket.recv(&mut buffer) {
-            for packet in decode_controls(&flooder.codec, &buffer[..n]).unwrap_or_default() {
-                if matches!(packet.opcode, CUMULATIVE_ACK | SELECTIVE_ACK) {
-                    let _ = flooder.sender.acknowledge(&packet);
+    let flooding = Instant::now();
+    while alive(&flooder, &mut player) {
+        assert!(flooding.elapsed() < PATIENCE, "the flooding session is still there");
+        // At least 400 ms, so the player's own two requests a round stay within the limit.
+        for _ in 0..20 {
+            // Acknowledgements are left unread: the window's resends are part of the flood.
+            let now = flooder.start.elapsed().as_millis() as u64;
+            for wire in flooder.sender.poll(now).unwrap_or_default() {
+                flooder.socket.send(&wire).unwrap();
+            }
+            let mut buffer = [0; 2048];
+            flooder.socket.set_read_timeout(Some(Duration::from_millis(20))).unwrap();
+            while let Ok(n) = flooder.socket.recv(&mut buffer) {
+                for packet in decode_controls(&flooder.codec, &buffer[..n]).unwrap_or_default() {
+                    if matches!(packet.opcode, CUMULATIVE_ACK | SELECTIVE_ACK) {
+                        let _ = flooder.sender.acknowledge(&packet);
+                    }
                 }
             }
         }
     }
-    assert!(!alive(&flooder), "the flooding session is gone");
     assert_eq!(player.request(&[11])[0], 12);
 }
 
