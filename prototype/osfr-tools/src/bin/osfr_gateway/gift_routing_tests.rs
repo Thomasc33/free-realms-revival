@@ -74,8 +74,7 @@ struct Rig {
     files: Files,
     server: Server,
     next: u32,
-    /// The client side of each session's reliable stream: a whole Claim window list is several
-    /// fragments (`f120::drain_replies` reads unfragmented messages only).
+    /// The client side of each session's reliable stream.
     receivers: BTreeMap<SessionKey, ReliableReceiver>,
 }
 
@@ -161,40 +160,16 @@ impl Rig {
         result.unwrap();
     }
 
-    /// Every message the session has queued, fragments reassembled, each batch acknowledged as
-    /// the client does so the sender window keeps draining.
+    /// Every message `key` was sent since the last call (`test_support::read_all`).
     fn drain(&mut self, key: SessionKey) -> Vec<Vec<u8>> {
-        let now = self.server.start.elapsed().as_millis() as u64;
         let session = self.server.sessions.get_mut(&key).unwrap();
-        let receiver = (self.receivers.entry(key))
-            .or_insert_with(|| ReliableReceiver::new(0, 512, 1 << 20, 2 << 20).unwrap());
-        let mut messages = Vec::new();
-        loop {
-            let wires = session.sender.poll(now).unwrap();
-            let mut last = None;
-            for wire in wires {
-                let packet = session.codec.decode(&wire).unwrap();
-                if !matches!(packet.opcode, RELIABLE_DATA | RELIABLE_FRAGMENT) || packet.payload.len() < 3 {
-                    continue;
-                }
-                last = Some(u16::from_be_bytes([packet.payload[0], packet.payload[1]]));
-                // A resend of a packet already taken is a duplicate, not a message.
-                if let Ok(received) = receiver.receive(&packet) {
-                    messages.extend(received.messages);
-                }
-            }
-            let Some(sequence) = last else {
-                return messages;
-            };
-            let ack = osfr_tools::soe::Packet { opcode: CUMULATIVE_ACK, payload: sequence.to_be_bytes().to_vec() };
-            session.sender.acknowledge(&ack).unwrap();
-        }
+        let receiver = self.receivers.entry(key).or_insert_with(test_support::receiver);
+        test_support::read_all(session, receiver, self.server.start)
     }
 
     /// One world tick (`mail_routing::tick` runs `gift_routing::tick`), then what `key` was sent.
     fn step(&mut self, key: SessionKey) -> Vec<Vec<u8>> {
         test_support::step(&mut self.server).unwrap();
-        std::thread::sleep(Duration::from_millis(300));
         let mut got = Vec::new();
         for other in self.server.sessions.keys().copied().collect::<Vec<_>>() {
             let replies = self.drain(other);

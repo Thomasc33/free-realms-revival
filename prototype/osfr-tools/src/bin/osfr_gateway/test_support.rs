@@ -272,6 +272,37 @@ pub fn step(server: &mut Server) -> Result<(), Box<dyn std::error::Error>> {
     server.step()
 }
 
+/// Everything a rig's session was sent, in order and with fragments put together, as a client reads
+/// it. What `step` put on the socket nobody reads comes back only as resends, a few packets at a
+/// time, so this waits for them and acknowledges no packet before the ones in front of it are here.
+pub fn read_all(session: &mut Session, receiver: &mut ReliableReceiver, start: Instant) -> Vec<Vec<u8>> {
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let mut messages = Vec::new();
+    while !session.sender.is_idle() {
+        assert!(Instant::now() < deadline, "the resends never came");
+        let wires = session.sender.poll(start.elapsed().as_millis() as u64).unwrap();
+        if wires.is_empty() {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        for wire in wires {
+            let packet = session.codec.decode(&wire).unwrap();
+            if matches!(packet.opcode, RELIABLE_DATA | RELIABLE_FRAGMENT) {
+                messages.extend(receiver.receive(&packet).unwrap().messages);
+            }
+        }
+        let last = receiver.next_sequence().wrapping_sub(1);
+        let ack = osfr_tools::soe::Packet { opcode: CUMULATIVE_ACK, payload: last.to_be_bytes().to_vec() };
+        // Refused when nothing new is in order yet.
+        let _ = session.sender.acknowledge(&ack);
+    }
+    messages
+}
+
+/// The client side of a rig session's reliable stream, from its first packet.
+pub fn receiver() -> ReliableReceiver {
+    ReliableReceiver::new(0, 512, MAX_MESSAGE, MAX_MESSAGE * 2).unwrap()
+}
+
 /// Step until a datagram the test just sent has had its effect. Loopback delivery is
 /// asynchronous, and with an overdue tick `Server::step` reads without waiting, so a single
 /// step can pass before the datagram is queued. The tick is held off meanwhile, so the effect
