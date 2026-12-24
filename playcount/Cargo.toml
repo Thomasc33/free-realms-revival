@@ -1,0 +1,10 @@
+[package]
+name = "playcount"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "When a player is counted, and with which file: no network, no window (docs/Player-Count.md)"
+license = "AGPL-3.0-or-later"
+
+# Standalone: the launcher and the phone app both use it, and neither shares a workspace.
+[workspace]
