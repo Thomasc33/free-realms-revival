@@ -237,8 +237,8 @@ name may belong to somebody else by now.
 freerealms-server ban --account 12
 ```
 
-`mute`, `kick`, `unban` and `unmute` take `--account` too. After you restored an old backup, account numbers in earlier
-reports can mean somebody else: look at the characters the report lists before you ban.
+`mute`, `kick`, `unban` and `unmute` take `--account` too. A number in a report is never given to somebody else, also when
+you restore an old backup. An account made after that backup is gone then, and so is a ban on it.
 
 - Look now and then: the server does not tell you about a new report.
 - Each account can send five reports an hour.

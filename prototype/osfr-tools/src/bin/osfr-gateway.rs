@@ -4432,6 +4432,7 @@ pub fn run(
     let trace_path = args().skip_while(|arg| arg != "--trace").nth(1).map(PathBuf::from);
     let tick_window = tick_stats::TickStats::window_from_args(args())?;
     let mut launch = launch::Launch::parse(args())?;
+    report_routing::keep_numbers(&launch);
     launch.apply_mods()?;
     let stop = launch.stop_with_stdin.then(osfr_tools::supervised::stop_with_stdin).transpose()?;
     let leases = control.as_mut().and_then(|control| control.leases.take());

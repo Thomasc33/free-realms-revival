@@ -17,6 +17,14 @@ pub(super) fn open(file: &Path) -> Reports {
     }
 }
 
+/// Before anybody can join.
+pub(super) fn keep_numbers(launch: &launch::Launch) {
+    let (Some(file), Some(accounts)) = (&launch.player_reports, &launch.options.account_store) else { return };
+    if let Err(error) = reports::keep_numbers(file, accounts) {
+        event(json!({"event":"player_reports_numbers_unchecked","reason":error.to_string()}));
+    }
+}
+
 fn with<T>(reports: &Reports, work: impl FnOnce(&mut Book, u64) -> T) -> Option<T> {
     let mut book = reports.as_ref()?.lock().unwrap_or_else(|error| error.into_inner());
     Some(work(&mut book, osfr_tools::moderation::unix_now()))

@@ -9,7 +9,7 @@
 //! menu and `/report NAME`): the name, an i32 count of at most ten, and per line an i32, the text and
 //! a u64. The client says "reported" by itself and has no packet for an answer, so it gets a chat line.
 //! 68/100 to 68/103 are ours (R), for programs that ask first; the original client never sees them.
-use crate::{character_store::replace_bytes, le, social_chat::{MAX_MESSAGE_BYTES, MAX_NAME_BYTES}};
+use crate::{account_store::{AccountStore, AccountStoreLock}, character_store::replace_bytes, le, social_chat::{MAX_MESSAGE_BYTES, MAX_NAME_BYTES}};
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -347,6 +347,18 @@ impl Book {
     }
 }
 
+/// A host may put an older world back. Then the numbers of accounts made since would go to new players, and a ban
+/// because of an earlier report would hit one of them. So no number in the file is ever given out again.
+pub fn keep_numbers(file: &Path, accounts: &Path) -> io::Result<()> {
+    let found = read(file)?;
+    // A slip of the host in the file must not use up all numbers.
+    let numbers = found.reports.iter().flat_map(|report| [report.account, report.about_account]).filter(|number| *number < u64::from(u32::MAX));
+    let Some(last) = numbers.max() else { return Ok(()) };
+    let _lock = AccountStoreLock::acquire(accounts)?;
+    let mut store = AccountStore::load(accounts)?;
+    if store.skip_account_ids(last) { store.save(accounts) } else { Ok(()) }
+}
+
 /// Copies that a crash or a power cut left in the middle of a write ([`replace_bytes`]).
 fn remove_leftovers(file: &Path) -> io::Result<()> {
     let (Some(dir), Some(name)) = (file.parent(), file.file_name().and_then(|name| name.to_str())) else { return Ok(()) };
@@ -437,6 +449,23 @@ mod tests {
         fs::write(&file, &full).unwrap();
         assert_eq!(send(&mut book, 3, &"y".repeat(400), START), Outcome::NotKept);
         assert_eq!(fs::read_to_string(&file).unwrap(), full);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_old_backup_gives_no_reported_number_to_a_new_player() {
+        let dir = folder("numbers");
+        let (file, accounts) = (dir.join("reports.jsonl"), dir.join("accounts.json"));
+        let mut book = Book::open(&file, limits(2000), START).unwrap();
+        assert_eq!(send(&mut book, 1, "account 10 about account 20", START), Outcome::Taken);
+        let row = fs::read_to_string(&file).unwrap();
+        fs::write(&file, format!("{row}{}", row.replace("\"about_account\":20", &format!("\"about_account\":{}", u64::MAX)))).unwrap();
+        // The world of before both joined.
+        AccountStore::new().save(&accounts).unwrap();
+        keep_numbers(&file, &accounts).unwrap();
+        let mut store = AccountStore::load(&accounts).unwrap();
+        let slots = crate::account::SlotPolicy { max_characters: 1 };
+        assert_eq!(store.create_account([7; 32], Default::default(), slots).unwrap(), 21);
         fs::remove_dir_all(&dir).unwrap();
     }
 
