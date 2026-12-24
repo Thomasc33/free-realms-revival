@@ -70,7 +70,8 @@ impl Making {
         fs::create_dir_all(root).map_err(disk)?;
         let lock = root.join("world.lock");
         platform::make_writable(&lock); // a copied folder may have it read-only
-        let file = File::options().create(true).append(true).open(lock).map_err(disk)?;
+        // Windows does not lock a file that is open for adding alone.
+        let file = File::options().create(true).read(true).append(true).open(lock).map_err(disk)?;
         match file.try_lock() {
             Ok(()) => Ok(Self(Some(file))),
             Err(fs::TryLockError::WouldBlock) => Err("Another launcher window is copying, starting or moving your world right now. Wait until it is done, then try again.".into()),
