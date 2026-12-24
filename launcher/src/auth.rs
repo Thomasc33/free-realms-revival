@@ -268,17 +268,25 @@ fn directory(id: &str) -> Result<PathBuf, AuthError> {
 }
 
 pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> Result<(), AuthError> {
-    // Exclusive creation never rotates/overwrites an enrolled key. The parent
-    // already has an owner-only inheritable ACL before an empty file is created.
-    let mut file = create_file(path)?;
-    let result = private_permissions(path, false).and_then(|()| {
+    // Written beside it and renamed, so that a launcher that ends here leaves the whole file or none.
+    // An enrolled key is never rotated/overwritten: a file that is there stays.
+    match fs::symlink_metadata(path) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => (),
+        _ => return Err(AuthError::KeyStorage),
+    }
+    let new = path.with_extension("new");
+    let _ = fs::remove_file(&new); // from one that was ended
+    // The parent already has an owner-only inheritable ACL before an empty file is created.
+    let mut file = create_file(&new)?;
+    let result = private_permissions(&new, false).and_then(|()| {
         file.write_all(bytes)
             .and_then(|()| file.sync_all())
             .map_err(|_| AuthError::KeyStorage)
     });
+    drop(file); // Windows renames no open file
+    let result = result.and_then(|()| fs::rename(&new, path).map_err(|_| AuthError::KeyStorage));
     if result.is_err() {
-        drop(file);
-        let _ = fs::remove_file(path);
+        let _ = fs::remove_file(&new);
     }
     result
 }

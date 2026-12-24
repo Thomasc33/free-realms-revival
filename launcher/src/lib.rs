@@ -104,7 +104,7 @@ pub fn directx_missing(client: &Path) -> bool {
 /// This Windows program is running in Wine (the Linux and macOS packages, `packaging/`). Wine's
 /// own ntdll exports this name; no Windows does.
 #[cfg(windows)]
-fn on_wine() -> bool {
+pub fn on_wine() -> bool {
     use std::ffi::c_void;
     #[link(name = "kernel32")]
     unsafe extern "system" {
@@ -119,7 +119,7 @@ fn on_wine() -> bool {
 }
 
 #[cfg(not(windows))]
-fn on_wine() -> bool {
+pub fn on_wine() -> bool {
     false
 }
 

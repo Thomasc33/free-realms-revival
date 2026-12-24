@@ -245,7 +245,7 @@ pub fn repair(
     // hold scripts too, so no useful file type is clearly passive. Game files come only from the
     // launcher's own fixed sources; a realm may install files only from this PC.
     if urls.iter().any(|url| !url.on_this_pc()) {
-        return Err("This realm wants to change your game's files. Only a realm on your own PC may do that. To play here, clear the patch address in Settings.".into());
+        return Err("This realm wants to change your game's files. Only a realm on your own computer may do that. To play here, clear the patch address in Settings.".into());
     }
     let root = root(client)?;
     let status = Progress {

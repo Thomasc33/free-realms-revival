@@ -346,7 +346,7 @@ impl Launcher {
             }
             Err(error) => {
                 self.message = error;
-                let root = self.launcher_dir.as_ref().filter(|root| root.join("server/state").exists());
+                let root = self.launcher_dir.as_ref().filter(|root| bring::has_world(root));
                 let Some(root) = root.cloned() else {
                     return; // the window stays open, so the player can try again
                 };

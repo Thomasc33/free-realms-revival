@@ -3,7 +3,8 @@
 A player plays solo on the PC, goes on with the same world on the phone, and comes back. No account, no server of
 ours, and no silent loss: when both devices were played, the player chooses, and the other world is kept.
 
-This crate is the core. It has no user interface. The phone app uses it (not published yet);
+This crate is the core. It has no user interface. The launcher (`launcher/src/moving.rs`) and the phone app
+(not published yet) use it;
 [Integration](#integration) says exactly what each must add.
 
 | Part | State |
@@ -12,8 +13,8 @@ This crate is the core. It has no user interface. The phone app uses it (not pub
 | Nearby transfer with a QR code (`nearby`) | built, tested between two processes on one PC |
 | The player's own cloud folder (`folder`) | built, tested with an ordinary folder. Not in the first release (owner, 2026-12-23): nearby transfer ships first |
 | Sync through the optional sign-in service | specified below, not built |
+| Launcher screens and QR drawing | built, without the cloud folder |
 | Phone screens on iOS, QR scanning | built, tested in the simulator; the camera not yet |
-| Launcher screens, QR drawing | specified below |
 | Saves whose game content differs ([design](#when-the-game-content-changes)) | designed, not built |
 
 ## What travels

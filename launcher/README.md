@@ -250,6 +250,21 @@ Publish `osfr-launcher.exe`, `launcher-manifest.json`, and `launcher-manifest.js
 in a draft GitHub launcher release with the exact printed tag. Add player-facing release notes,
 then publish it as the latest stable release. Never edit the manifest after signing.
 
+## The world on the phone
+
+On the Host page, with **Just me** chosen, **Continue on your phone** shows a code for the phone app, and **Earlier
+worlds** goes back to a world that was replaced. `src/moving.rs` has the windows, `src/own_world.rs` the order of a
+start, and `../savesync` everything else; `../savesync/README.md` says what travels. Rules to keep:
+
+- `World::open` comes before anything that may make an account, or an empty world takes the place of one that is on its
+  way in. `Own::prepare` is that order.
+- Whoever makes, starts or replaces the own world holds `world.lock` (`bring::starting`): one launcher window at a time.
+- After a world has come in, `realm/enrolled` and `realm/admin` are written from the account in it.
+- The code is a secret: it is drawn, and copied when the player presses the button, but never logged and never put into a text.
+- It needs a server that holds `state.lock` (`FIRST_SERVER`), the first after v0.5.1.
+
+Building the launcher needs the `savesync/` folder beside `launcher/`.
+
 ## macOS, Linux and Windows on ARM
 
 The launcher and the servers are native programs on macOS (Apple Silicon and Intel), Linux (x64 and ARM) and

@@ -8,6 +8,8 @@ mod controller;
 mod diagnostics;
 mod download;
 mod modding;
+mod moving;
+mod own_world;
 mod problem;
 mod redesign;
 mod runner;
@@ -26,7 +28,7 @@ use osfr_launcher::{
     assets::Responder,
     auth::{self, AuthError},
     full_assets,
-    local::{LOCAL_HANDLE, LocalRealm, LocalSettings},
+    local::{LocalRealm, LocalSettings},
     patch::{self, PatchReport, PatchSource, Progress},
     platform,
     release::{self, ReleaseSource},
@@ -303,55 +305,6 @@ fn client_text(client: &Path, content: &Path) {
         Ok(added) => log::info!("added {added} text rows to the client locale"),
         Err(error) => log::warn!("client text: {error}"),
     }
-}
-
-/// Make and enroll this PC's local profile once. A marker file records the enrollment, so a failed one is
-/// retried. This is also what makes `server/state`, and so the world.
-fn own_login(local: &LocalSettings) -> Result<(), String> {
-    let realm_dir = auth::ensure_profile_directory(LOCAL_PROFILE)
-        .map_err(auth_error_message)?
-        .join("realm");
-    // Enroll before the servers start: in account-store mode osfr-login refuses a missing store
-    // and never creates one from network input. The profile keeps only the fixed local broker.
-    let broker = format!("127.0.0.1:{}", osfr_launcher::local::BROKER_PORT);
-    // v0.3.2: the markers live with the profile, the store with this server install. A new install
-    // folder (or a removed server/state) has no store yet, so enroll and make admin again.
-    let fresh_store = !local.account_store().is_file();
-    let enrolled = realm_dir.join("enrolled");
-    if fresh_store || !enrolled.is_file() {
-        let public_key = match auth::load_profile(LOCAL_PROFILE) {
-            Ok(_) => auth::print_public_key(LOCAL_PROFILE).map_err(auth_error_message)?,
-            Err(_) => {
-                let identity = osfr_launcher::local::server_identity(&realm_dir.join("server.id"))
-                    .map_err(|e| e.to_string())?;
-                let hex: String = identity.iter().map(|b| format!("{b:02x}")).collect();
-                create_join_profile_with(
-                    &broker,
-                    &broker,
-                    &hex,
-                    LOCAL_HANDLE,
-                    LOCAL_PROFILE,
-                    auth::new_key,
-                    auth::save_profile,
-                )?
-                .public_key
-            }
-        };
-        let id = osfr_launcher::local::enroll(local, &public_key).map_err(|e| e.to_string())?;
-        std::fs::write(&enrolled, id.to_string()).map_err(|e| e.to_string())?;
-    }
-    // L070: this PC's own account is the realm's admin, once. ponytail: a marker from before
-    // L070 holds no id; the launcher's enrollment made the store, so its account is id 1.
-    let admin = realm_dir.join("admin");
-    if fresh_store || !admin.is_file() {
-        let id = std::fs::read_to_string(&enrolled)
-            .ok()
-            .and_then(|id| id.trim().parse().ok())
-            .unwrap_or(1);
-        osfr_launcher::local::make_admin(local, id).map_err(|e| e.to_string())?;
-        std::fs::write(&admin, b"").map_err(|e| e.to_string())?;
-    }
-    Ok(())
 }
 
 /// T771: start the local servers, then prepare and launch the client against the local login port.
@@ -681,6 +634,7 @@ pub(crate) struct Launcher {
     /// The realm whose sandbox could not be set up, and why: the player is asked what to do.
     unprotected: Option<(String, String)>,
     runner: runner::Runner,
+    moving: moving::Moving,
     /// The asset responder lives exactly as long as the client it serves.
     child: Option<(Game, Option<Responder>)>,
     /// T771: the servers "Play locally" started; dropping it stops them when the client closes.
@@ -844,6 +798,7 @@ impl Launcher {
             sandbox: true,
             unprotected: None,
             runner: runner::Runner::default(),
+            moving: moving::Moving::default(),
             client_job: None,
             download_pending: false,
             download_preview: false,
@@ -901,6 +856,7 @@ impl Launcher {
             || self.update_installing()
             || self.pending.is_some()
             || self.modding.busy()
+            || self.moving.busy()
             || self.child.is_some()
         {
             return;
@@ -1050,6 +1006,7 @@ impl Launcher {
             || self.pending.is_some()
             || self.pending_local.is_some()
             || self.child.is_some()
+            || self.moving.busy()
         {
             return;
         }
@@ -1138,11 +1095,8 @@ impl Launcher {
             // The last servers still hold the ports and the characters.
             stopping.map(std::thread::JoinHandle::join);
             let _ = sender.send(ready_to_run().and_then(|()| {
-                // No other launcher may put characters here while this one makes the world. Only
-                // systems with the packages' app have something to copy.
-                let making = platform::USES_WINE.then(|| osfr_launcher::bring::starting(&root, new_world.load(Ordering::Relaxed)));
-                let made = making.transpose().and_then(|_making| own_login(&local));
-                if root.join("server/state").exists() {
+                let made = own_world::start(&root, new_world.load(Ordering::Relaxed));
+                if osfr_launcher::bring::has_world(&root) {
                     new_world.store(false, Ordering::Relaxed); // made, or the player hears of the other one now
                 }
                 made?;
@@ -1194,7 +1148,7 @@ impl Launcher {
         let Some(root) = self.launcher_dir.clone() else {
             return;
         };
-        if self.screenshot.is_some() || self.update_installing() || self.server_job.is_some() {
+        if self.screenshot.is_some() || self.update_installing() || self.server_job.is_some() || self.moving.busy() {
             return;
         }
         let had_server = LocalSettings::packaged(&root).missing().is_empty();
@@ -1230,6 +1184,7 @@ impl Launcher {
             && self.server_job.is_none()
             && self.client_job.is_none()
             && !self.runner.busy()
+            && !self.moving.busy()
             && self.patch_job.is_none()
             && self.news_rx.is_none()
             && self.browser_rx.is_none()
@@ -1932,9 +1887,9 @@ impl Launcher {
             });
             ui.small("An open realm makes your account on your first PLAY. If your host lists players, send them this key.");
             if self.join_preview {
-                ui.small("Example only: a real profile is saved on this PC and appears in PLAY.");
+                ui.small("Example only: a real profile is saved on this computer and appears in PLAY.");
             } else {
-                ui.small("Your profile is saved on this PC and appears in the PLAY login list.");
+                ui.small("Your profile is saved on this computer and appears in the PLAY login list.");
             }
         }
         ui.small("Login goes to your host's broker at their realm address: on a LAN, a VPN or the internet.");
@@ -2160,7 +2115,7 @@ impl Launcher {
                 ui,
                 &self.art,
                 &mut self.servers[self.selected].patch.manifest_url,
-                "Patch manifest URL (this PC only)",
+                "Patch manifest URL (this computer only)",
                 Vec2::new(width, field_height),
                 2048,
             );
@@ -2321,19 +2276,21 @@ impl eframe::App for Launcher {
         self.poll_client();
         self.poll_wine();
         self.poll_characters();
+        self.poll_moving(ctx);
         self.poll_mods(ctx);
         self.poll_report(ctx);
         if let Some(receiver) = &self.pending_local {
             match receiver.try_recv() {
                 Ok(result) => {
                     self.pending_local = None;
+                    self.read_approved(); // the start may have finished a move
                     match result {
                         Ok((child, responder, realm)) => {
                             self.child = Some((child, responder));
                             self.local = Some(realm);
                             self.start_announcer();
                             self.message =
-                                "Playing on this PC. The local realm stops when the client closes."
+                                "Playing on this computer. The local realm stops when the client closes."
                                     .into();
                         }
                         Err(error) if self.runner.takes(&error) => self.message = "The game was not started.".into(),
@@ -2459,6 +2416,7 @@ impl eframe::App for Launcher {
 
 impl Drop for Launcher {
     fn drop(&mut self) {
+        self.moving.end();
         // On Windows the servers end with this process, so they get their time to save here.
         if let Some(stopping) = self.stopping.take() {
             let _ = stopping.join();

@@ -87,7 +87,7 @@ pub struct SignIn {
 impl SignIn {
     pub fn begin(base: &str) -> Result<Self> {
         Url::parse(&format!("{base}/start"))?;
-        let failed = |_: io::Error| "Could not listen for the browser on this PC.".to_owned();
+        let failed = |_: io::Error| "Could not listen for the browser on this computer.".to_owned();
         // Only this PC can reach it, at a port Windows picks.
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).map_err(failed)?;
         listener.set_nonblocking(true).map_err(failed)?;

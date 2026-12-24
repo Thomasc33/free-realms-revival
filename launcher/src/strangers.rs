@@ -26,7 +26,7 @@ const LISTING: &str = "\
 - What your listing says about cheats and rules is true.
 - The full text is behind the link below.
 ### Only playing with friends?
-Do not list your realm. Put your PCs on a VPN such as **Tailscale**, choose **Friends nearby**, and send your friends the join details. Then nobody else sees your address.
+Do not list your realm. Put your computers on a VPN such as **Tailscale**, choose **Friends nearby**, and send your friends the join details. Then nobody else sees your address.
 ";
 
 /// What the player pressed, to go on with once they have read the warning.

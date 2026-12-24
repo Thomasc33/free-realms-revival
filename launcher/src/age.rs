@@ -41,7 +41,7 @@ pub fn today() -> Day {
 }
 
 /// The date this many days after 1970-01-01, counting years from March.
-fn day(days: i64) -> Day {
+pub fn day(days: i64) -> Day {
     let days = days + 719_468;
     let (era, of_era) = (days.div_euclid(146_097), days.rem_euclid(146_097));
     let year = (of_era - of_era / 1_460 + of_era / 36_524 - of_era / 146_096) / 365;

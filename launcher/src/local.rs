@@ -609,6 +609,12 @@ pub fn make_admin(settings: &LocalSettings, account_id: u64) -> io::Result<()> {
     .map(drop)
 }
 
+/// Whether the server can read the accounts in `state`, a folder that is not in use yet.
+pub fn check_accounts(settings: &LocalSettings, state: &Path) -> io::Result<()> {
+    let store = state.join("identity.accounts.json").display().to_string();
+    account_tool(settings, &["list".into(), "--store".into(), store]).map(drop)
+}
+
 fn account_tool(settings: &LocalSettings, args: &[String]) -> io::Result<String> {
     let mut command = Command::new(settings.program("osfr-account"));
     command.args(args);
@@ -672,7 +678,13 @@ pub fn server_identity(path: &Path) -> io::Result<[u8; 32]> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
-    fs::write(path, id)?;
+    // Whole or not at all, also when the launcher ends here.
+    let new = path.with_extension("new");
+    let mut file = fs::File::create(&new)?;
+    io::Write::write_all(&mut file, &id)?;
+    file.sync_all()?;
+    drop(file);
+    fs::rename(new, path)?;
     Ok(id)
 }
 
@@ -700,6 +712,18 @@ fn admin_address(startup: &[u8]) -> Option<SocketAddr> {
         }
     }
     None
+}
+
+/// PLAY, while a game has the world: that of another launcher window, as a rule.
+pub const PLAYED_ELSEWHERE: &str = "Free Realms is already running from another launcher window. Close that game first.";
+
+/// The gateway's own reasons that a player can do something about, in the player's words.
+fn why_refused(log: &str) -> Option<&'static str> {
+    if log.contains("a world is still being moved in here") {
+        Some("A move of your world was cut off. Press PLAY again: the launcher finishes the move first, then starts the game.")
+    } else {
+        (log.contains("save lease") && log.contains("would block")).then_some(PLAYED_ELSEWHERE)
+    }
 }
 
 /// The running local realm. Dropping it stops both servers.
@@ -851,10 +875,16 @@ impl LocalRealm {
             }
             if let Some(child) = self.children.last_mut() {
                 if let Ok(Some(status)) = child.try_wait() {
-                    return Err(io::Error::other(format!(
-                        "The local {name} stopped ({status}); see {}",
-                        self.log_dir.join(format!("{name}.log")).display()
-                    )));
+                    let log = self.log_dir.join(format!("{name}.log"));
+                    let what = format!("The local {name} stopped ({status}); see {}", log.display());
+                    let said = fs::read(&log).unwrap_or_default();
+                    return Err(io::Error::other(match why_refused(&String::from_utf8_lossy(&said)) {
+                        Some(why) => {
+                            log::warn!("{what}");
+                            why.to_owned()
+                        }
+                        None => what,
+                    }));
                 }
             }
             std::thread::sleep(Duration::from_millis(200));
