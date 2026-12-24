@@ -117,7 +117,7 @@ impl GameFiles {
             let path = fresh.join(name);
             path.parent()
                 .map_or(Ok(()), fs::create_dir_all)
-                .and_then(|()| fs::write(&path, bytes))
+                .and_then(|()| osfr_tools::character_store::replace_bytes(&path, bytes))
                 .map_err(|error| format!("Cannot write {}: {error}", path.display()))?;
         }
         if let Err(error) = Resources::load(&fresh.join("Resources")) {
