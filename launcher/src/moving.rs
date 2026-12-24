@@ -809,7 +809,7 @@ fn restore(own: &Own, world: &World, name: &str, stop: &AtomicBool, tell: &dyn F
     let admin = changes.as_ref().is_some_and(|all| offers_admin(all, own.others()));
     let kept = world.backups().map_err(failed)?.into_iter().find(|one| one.name == name);
     let mut access = changes.as_ref().map_or_else(|| vec!["Who can join that world cannot be read.".into()], |all| access(all, here, admin));
-    access.splice(..0, start_anew(kept.as_ref().map_or(&[], |one| &one.without)));
+    access.splice(..0, start_anew(&world.without_in(name).map_err(failed)?));
     let mut wish = Answer::Yes;
     if !access.is_empty() {
         let there = kept.and_then(|one| one.header).map_or_else(|| UNREADABLE.into(), |header| sheets(&world.characters(&header)));
@@ -1490,16 +1490,25 @@ mod tests {
         }
         // The same for an earlier world.
         let name = world.backups().unwrap()[0].name.clone();
-        fs::remove_file(here.join("server/state-backups").join(&name).join("characters/2.json")).unwrap();
+        let earlier = here.join("server/state-backups").join(&name);
+        fs::remove_file(earlier.join("characters/2.json")).unwrap();
         let came = fs::read(save(&here, 1)).unwrap();
-        let asked = std::cell::Cell::new(false);
-        let said = restore(&own, &world, &name, &AtomicBool::new(false), &|note| {
-            if let Note::Ask(question, player) = note {
-                asked.set(question.access[0] == LOST);
-                player.send(Answer::No).unwrap();
+        for from_elsewhere in [false, true] {
+            if from_elsewhere {
+                // It does not know that Bo had a save. The world that is here now does.
+                fs::remove_file(earlier.join("savesync.json")).unwrap();
+                fs::write(save(&here, 2), "{}").unwrap();
+                assert!(world.backups().unwrap()[0].without.is_empty());
             }
-        });
-        assert!(asked.get() && said.unwrap().starts_with("Nothing was changed") && fs::read(save(&here, 1)).unwrap() == came);
+            let asked = std::cell::Cell::new(false);
+            let said = restore(&own, &world, &name, &AtomicBool::new(false), &|note| {
+                if let Note::Ask(question, player) = note {
+                    asked.set(question.access[0] == LOST);
+                    player.send(Answer::No).unwrap();
+                }
+            });
+            assert!(asked.get() && said.unwrap().starts_with("Nothing was changed") && fs::read(save(&here, 1)).unwrap() == came, "{from_elsewhere}");
+        }
         [here, there].into_iter().for_each(|root| fs::remove_dir_all(root).unwrap());
     }
 
