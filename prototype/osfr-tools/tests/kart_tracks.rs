@@ -384,7 +384,10 @@ fn a_live_race_still_requires_its_entry_and_its_own_pickups() {
 
     let mut altered = kart.state().clone();
     altered.race.as_mut().unwrap().pickups.clear();
-    assert!(KartGateway::load(&content(), Some(altered)).is_err());
+    // A mod may have changed the track since. That race never goes on, and the player gets in.
+    let mut loaded = KartGateway::load(&content(), Some(altered)).unwrap().unwrap();
+    assert!(loaded.active() && loaded.state().race.is_none());
+    assert_eq!(loaded.exit(), Some(character()));
 }
 
 /// A gate bound to a row with no package refuses instead of starting another speedway's race.
@@ -510,6 +513,37 @@ fn a_saved_race_on_a_missing_track_loads_without_it_and_returns_the_player() {
     assert_eq!(loaded.scene().unwrap().scene, "sh_kt_track");
     assert_eq!(loaded.exit(), Some(character()));
     assert!(!loaded.active());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A mod gives a track another sky or start and is turned on or off while a race is saved: that race
+/// is dropped like one on a missing track, and the player comes back to where they entered.
+#[test]
+fn a_saved_race_on_a_track_with_a_changed_scene_returns_the_player() {
+    let dir = fixture("scene", true);
+    for (format, change) in [(1, r#"{"sky":"night.xml"}"#), (2, r#"{"position":[560.0,10.5,608.0,1.0]}"#)] {
+        let (pack, modded) = (dir.join(format!("pack-{format}")), dir.with_extension(format!("modded-{format}")));
+        std::fs::create_dir_all(pack.join("server/kart_tracks")).unwrap();
+        let about = format!(r#"{{"format":{format},"id":"scene-{format}","name":"Scene","version":"1.0.0"}}"#);
+        std::fs::write(pack.join("mod.json"), about).unwrap();
+        std::fs::write(pack.join("server/kart_tracks/sh_kt_track.json"), format!(r#"{{"scene":{change}}}"#)).unwrap();
+        osfr_tools::mods::build(&dir, &[pack], &modded).unwrap();
+        for (before, after) in [(&dir, &modded), (&modded, &dir)] {
+            let mut kart = KartGateway::load(before, None).unwrap().unwrap();
+            kart.choose_row(&[], Some(37));
+            kart.begin(&character()).unwrap();
+            kart.handle(&register(), 1_500).unwrap();
+            let saved = kart.state().clone();
+            assert!(saved.race.is_some());
+            let mut same = KartGateway::load(before, Some(saved.clone())).unwrap().unwrap();
+            assert!(same.state().race.is_some(), "nothing changed, nothing dropped");
+            assert_eq!(same.exit(), Some(character()));
+            let mut loaded = KartGateway::load(after, Some(saved)).unwrap().unwrap();
+            assert!(loaded.active() && loaded.state().race.is_none());
+            assert_eq!(loaded.exit(), Some(character()));
+        }
+        std::fs::remove_dir_all(&modded).unwrap();
+    }
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

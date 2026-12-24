@@ -61,7 +61,7 @@ fn a_vendor_row_the_login_list_lacks_becomes_buyable_and_the_buy_pays_and_delive
 
     // The window before anything opened: the login dynamic list alone, no vendor row.
     let idle = send(&mut gateway, &[165, 0, 8, 0]);
-    let idle = dynamic_records(&idle[0]);
+    let idle = dynamic_records(idle.last().unwrap());
     assert!(idle.iter().all(|(id, _, _)| *id != PART), "nothing open, nothing added");
 
     send(&mut gateway, &interact(ANDREA));
@@ -79,7 +79,7 @@ fn a_vendor_row_the_login_list_lacks_becomes_buyable_and_the_buy_pays_and_delive
     // The window's own 165/8: the part becomes known (and buyable, first flag clear) but stays
     // off the gamedock coin store (third flag); the static row is not repeated.
     let update = send(&mut gateway, &[165, 0, 8, 0]);
-    let records = dynamic_records(&update[0]);
+    let records = dynamic_records(update.last().unwrap());
     let part = records.iter().find(|(id, _, _)| *id == PART).expect("the part is added");
     assert_eq!(part.2, [0, 0, 1], "buyable, unlisted in the gamedock store");
     assert!(records.iter().all(|(id, _, _)| *id != STATIC_ITEM), "a static row is never repeated");
@@ -240,7 +240,7 @@ fn with_the_bank_installed_the_windows_list_keeps_the_vendor_rows_and_the_bank_r
         fixture.content(),
         fixture.state(100, false),
     );
-    let idle = dynamic_records(&send(&mut gateway, &[165, 0, 8, 0])[0]);
+    let idle = dynamic_records(send(&mut gateway, &[165, 0, 8, 0]).last().unwrap());
     let bank: Vec<i32> = idle.iter().take_while(|row| row.1[1] == 62).map(|row| row.0).collect();
     assert!(!bank.is_empty(), "the bank's upgrade rows (category 62) lead the list");
 
@@ -251,8 +251,9 @@ fn with_the_bank_installed_the_windows_list_keeps_the_vendor_rows_and_the_bank_r
     send(&mut gateway, &[26, 0, 20, 0]);
     send(&mut gateway, &[26, 0, 20, 0]);
     let update = send(&mut gateway, &[165, 0, 8, 0]);
-    assert_eq!(update.len(), 1, "one 165/9: the client keeps only the last");
-    let records = dynamic_records(&update[0]);
+    let lists = update.iter().filter(|packet| packet.starts_with(&[165, 0, 9, 0]));
+    assert_eq!(lists.count(), 1, "one 165/9: the client keeps only the last");
+    let records = dynamic_records(update.last().unwrap());
     let ids: Vec<i32> = records.iter().map(|row| row.0).collect();
     assert!(bank.iter().all(|id| ids.contains(id)), "the bank rows stay");
     let part = records.iter().find(|(id, _, _)| *id == PART).expect("Andrea's row is in");

@@ -1,0 +1,30 @@
+{
+ "entrances": [
+  {
+   "id": "plus_foes_big_nap",
+   "kind": "starter",
+   "title": "The Big Nap",
+   "guid": 9790060010,
+   "encounter_id": 3515002,
+   "name": "Buttons",
+   "name_id": 7070062,
+   "model_id": 2033,
+   "scale": 1.0,
+   "at": [
+    -115.5,
+    -4.83,
+    284.5
+   ],
+   "heading": 1.2,
+   "roam": 0,
+   "fight": 3515001,
+   "scene": "sg_random_encounter_clearing",
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Big Nap: new content by this project, not part of the original game. The person who offers the battle, in a place chosen by us."
+    }
+   ]
+  }
+ ]
+}

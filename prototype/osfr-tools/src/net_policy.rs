@@ -116,6 +116,11 @@ impl Bucket {
         self.tokens -= cost;
         true
     }
+
+    /// Take back one token that `take` spent. `take` keeps it within the burst.
+    pub fn give_back(&mut self) {
+        self.tokens += 1.0;
+    }
 }
 
 /// One bucket per key, with a bounded key set so a spray of keys cannot grow
@@ -156,6 +161,13 @@ impl<K: Ord> KeyedBuckets<K> {
             .entry(key)
             .or_insert_with(|| Bucket::full(burst, now))
             .take(1.0, rate, burst, now)
+    }
+
+    /// Undo one `allow` of this key.
+    pub fn give_back(&mut self, key: &K) {
+        if let Some(bucket) = self.buckets.get_mut(key) {
+            bucket.give_back();
+        }
     }
 
     pub fn len(&self) -> usize {

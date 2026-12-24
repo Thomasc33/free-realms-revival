@@ -109,6 +109,8 @@ struct PendingToken {
     public_key: [u8; 32],
     issued: Instant,
     handle: String,
+    /// The packs its launcher named (`crate::mods::named`).
+    packs: std::collections::BTreeSet<String>,
 }
 
 /// In-memory one-use grants. Restart discards pending authentication, not accounts.
@@ -304,10 +306,27 @@ impl LoginAuth {
                 public_key: key_bytes,
                 issued: now,
                 handle: handle.clone(),
+                packs: Default::default(),
             });
             return Ok(token);
         }
         Err(AuthError::RandomUnavailable)
+    }
+
+    fn pending(&mut self, token: &[u8]) -> Option<&mut PendingToken> {
+        let digest: [u8; 32] = Sha256::digest(token).into();
+        self.tokens.iter_mut().filter(|pending| bool::from(pending.digest.ct_eq(&digest))).last()
+    }
+
+    /// The packs a launcher has put into the client that will use this token.
+    pub fn name_packs(&mut self, token: &[u8], packs: std::collections::BTreeSet<String>) -> Option<()> {
+        self.pending(token)?.packs = packs;
+        Some(())
+    }
+
+    /// Ask before `redeem_identity`, which spends the token.
+    pub fn packs(&mut self, token: &[u8]) -> std::collections::BTreeSet<String> {
+        self.pending(token).map(|pending| pending.packs.clone()).unwrap_or_default()
     }
 
     /// Atomically consume a Session token and return its server-owned account ID.

@@ -1,0 +1,220 @@
+{
+ "definitions": [
+  {
+   "id": "nap_goat",
+   "kind": "Uncounted Goat",
+   "actor_kind_id": 3515101,
+   "definition_id": 3515101,
+   "model_id": 136,
+   "name_string_id": 7070000,
+   "texture_alias": "",
+   "level": null,
+   "max_health": 180,
+   "damage": 15,
+   "move_speed": 3.0,
+   "aggro_radius": 12.0,
+   "leash_radius": 20.0,
+   "attack_range": 2.5,
+   "attack_cooldown_ms": 2300,
+   "respawn_ms": 45000,
+   "boss": false,
+   "reward": {
+    "coins": 0,
+    "xp": 0,
+    "items": [],
+    "source": "(R) Paid by the level bands of field_kill_rewards.json."
+   },
+   "source": "(R) The Big Nap, new content by this project: model 136 of the client under a name of ours. Health and damage come from the rank and the camp's level.",
+   "rank": "normal",
+   "speeds": {
+    "walk": 3.0,
+    "run": 6.0,
+    "home": 10.0
+   },
+   "tags": [
+    "big_nap",
+    "nap_goat"
+   ]
+  },
+  {
+   "id": "nap_snatcher",
+   "kind": "Pillow Snatcher",
+   "actor_kind_id": 3515102,
+   "definition_id": 3515102,
+   "model_id": 4,
+   "name_string_id": 7070001,
+   "texture_alias": "",
+   "level": null,
+   "max_health": 180,
+   "damage": 15,
+   "move_speed": 4.5,
+   "aggro_radius": 12.0,
+   "leash_radius": 20.0,
+   "attack_range": 2.5,
+   "attack_cooldown_ms": 2300,
+   "respawn_ms": 45000,
+   "boss": false,
+   "reward": {
+    "coins": 0,
+    "xp": 0,
+    "items": [],
+    "source": "(R) Paid by the level bands of field_kill_rewards.json."
+   },
+   "source": "(R) The Big Nap, new content by this project: model 4 of the client under a name of ours. Health and damage come from the rank and the camp's level.",
+   "rank": "normal",
+   "speeds": {
+    "walk": 4.5,
+    "run": 8.0,
+    "home": 10.0
+   },
+   "tags": [
+    "big_nap",
+    "nap_snatcher"
+   ]
+  },
+  {
+   "id": "nap_owl",
+   "kind": "Night Shift Owl",
+   "actor_kind_id": 3515103,
+   "definition_id": 3515103,
+   "model_id": 2052,
+   "name_string_id": 7070002,
+   "texture_alias": "",
+   "level": null,
+   "max_health": 180,
+   "damage": 15,
+   "move_speed": 4.5,
+   "aggro_radius": 12.0,
+   "leash_radius": 20.0,
+   "attack_range": 2.5,
+   "attack_cooldown_ms": 2300,
+   "respawn_ms": 45000,
+   "boss": false,
+   "reward": {
+    "coins": 0,
+    "xp": 0,
+    "items": [],
+    "source": "(R) Paid by the level bands of field_kill_rewards.json."
+   },
+   "source": "(R) The Big Nap, new content by this project: model 2052 of the client under a name of ours. Health and damage come from the rank and the camp's level.",
+   "rank": "normal",
+   "speeds": {
+    "walk": 4.5,
+    "run": 7.0,
+    "home": 10.0
+   },
+   "tags": [
+    "big_nap",
+    "nap_owl"
+   ]
+  },
+  {
+   "id": "nap_grump",
+   "kind": "Under-the-Bed Grump",
+   "actor_kind_id": 3515104,
+   "definition_id": 3515104,
+   "model_id": 4201,
+   "name_string_id": 7070003,
+   "texture_alias": "",
+   "level": null,
+   "max_health": 180,
+   "damage": 15,
+   "move_speed": 4.0,
+   "aggro_radius": 12.0,
+   "leash_radius": 20.0,
+   "attack_range": 2.5,
+   "attack_cooldown_ms": 2300,
+   "respawn_ms": 45000,
+   "boss": false,
+   "reward": {
+    "coins": 0,
+    "xp": 0,
+    "items": [],
+    "source": "(R) Paid by the level bands of field_kill_rewards.json."
+   },
+   "source": "(R) The Big Nap, new content by this project: model 4201 of the client under a name of ours. Health and damage come from the rank and the camp's level.",
+   "rank": "normal",
+   "speeds": {
+    "walk": 4.0,
+    "run": 7.0,
+    "home": 10.0
+   },
+   "tags": [
+    "big_nap",
+    "nap_grump"
+   ]
+  },
+  {
+   "id": "nap_snack",
+   "kind": "Midnight Snack",
+   "actor_kind_id": 3515105,
+   "definition_id": 3515105,
+   "model_id": 152,
+   "name_string_id": 7070004,
+   "texture_alias": "",
+   "level": null,
+   "max_health": 180,
+   "damage": 15,
+   "move_speed": 3.0,
+   "aggro_radius": 12.0,
+   "leash_radius": 20.0,
+   "attack_range": 2.5,
+   "attack_cooldown_ms": 2300,
+   "respawn_ms": 45000,
+   "boss": false,
+   "reward": {
+    "coins": 0,
+    "xp": 0,
+    "items": [],
+    "source": "(R) Paid by the level bands of field_kill_rewards.json."
+   },
+   "source": "(R) The Big Nap, new content by this project: model 152 of the client under a name of ours. Health and damage come from the rank and the camp's level.",
+   "rank": "tough",
+   "speeds": {
+    "walk": 3.0,
+    "run": 5.5,
+    "home": 10.0
+   },
+   "tags": [
+    "big_nap",
+    "nap_snack"
+   ]
+  },
+  {
+   "id": "nap_bear",
+   "kind": "Unslept Bear",
+   "actor_kind_id": 3515106,
+   "definition_id": 3515106,
+   "model_id": 91,
+   "name_string_id": 7070005,
+   "texture_alias": "",
+   "level": null,
+   "max_health": 180,
+   "damage": 15,
+   "move_speed": 3.0,
+   "aggro_radius": 12.0,
+   "leash_radius": 20.0,
+   "attack_range": 2.5,
+   "attack_cooldown_ms": 2300,
+   "respawn_ms": 45000,
+   "boss": false,
+   "reward": {
+    "coins": 0,
+    "xp": 0,
+    "items": [],
+    "source": "(R) Paid by the level bands of field_kill_rewards.json."
+   },
+   "source": "(R) The Big Nap, new content by this project: model 91 of the client under a name of ours. Health and damage come from the rank and the camp's level.",
+   "rank": "tough",
+   "speeds": {
+    "walk": 3.0,
+    "run": 6.5,
+    "home": 10.0
+   },
+   "tags": [
+    "big_nap",
+    "nap_bear"
+   ]
+  }
+ ]
+}

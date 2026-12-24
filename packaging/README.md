@@ -70,6 +70,18 @@ python3 packaging/packs.py     # writes launcher/assets/packs.json, the list wit
 and commit both. `--out FOLDER` also writes the zips. "Packaging checks" fails when the list is old. `sign_release.py` makes the zips again
 from the release's commit and puts them on the release, so there is nothing to upload by hand.
 
+**Painted pictures** are not in Git; only their SHA-256 values are, in `packs/SHA256SUMS`. For such a pack, paint first, on the computer that runs
+`packs.py` and on the one that signs the release (two to three minutes, up to 7 GB of memory):
+
+```
+uv run --no-project --python 3.14.2 --with-requirements packs/tools/requirements.txt python packs/tools/build.py
+```
+
+It writes `packs/build` and compares every file with the list. Both tools then take the pictures from there, and stop at one that is missing,
+different or left over. If another kind of computer paints other bytes, copy `packs/build` from the one that made the list.
+`packs.py --check` also works without the pictures and names the packs whose pictures it did not check. So "Packaging checks" cannot see a
+picture list that is newer than `packs.json`; `sign_release.py` does, and refuses.
+
 ## Cut a release
 
 1. Set the new version in `launcher/Cargo.toml` and in `launcher/Cargo.lock` (the `osfr-launcher` entry), commit,
@@ -92,6 +104,7 @@ from the release's commit and puts them on the release, so there is nothing to u
 
    ```
    git fetch origin
+   uv run --no-project --python 3.14.2 --with-requirements packs/tools/requirements.txt python packs/tools/build.py   # the packs' pictures
    uv run --locked packaging/sign_release.py publish --tag v0.4.0 --upstream-tag v0.1.52
    ```
 
@@ -146,6 +159,7 @@ to be shipped as ours.
 
 ```
 uv run --no-project --with-requirements packaging/requirements.txt python packaging/test_sign_release.py
+python3 packaging/test_packs.py
 ```
 
 They use throwaway keys and never touch GitHub or the real key. One of them runs the launcher's own verifier over

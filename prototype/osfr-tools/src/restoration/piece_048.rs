@@ -535,6 +535,11 @@ impl OwnedAction {
 pub trait ActionBarItems {
     /// Return the owned instance when it exists, or `None` when it is not owned.
     fn owned_action(&self, item_instance_id: i32) -> Option<OwnedAction>;
+
+    /// Whether the bound item is owned but of a mod that is off: its slot shows empty and is kept.
+    fn waits(&self, _binding: &ActionBarBinding) -> bool {
+        false
+    }
 }
 
 /// One persisted binding: which owned instance fills a slot.
@@ -627,6 +632,7 @@ impl ActionBarState {
                 .is_some_and(|action| {
                     action.is_available() && action.definition_id == binding.definition_id
                 })
+                || items.waits(binding)
         });
         before - self.bindings.len()
     }

@@ -292,7 +292,9 @@ pub(crate) fn kind(path: &str) -> Kind {
     let parts: Vec<&str> = plain.split('/').collect();
     let name = parts[parts.len() - 1];
     let folder = |name: &str| parts[..parts.len() - 1].contains(&name);
-    if name.ends_with(".lock") || name.ends_with(".tmp") || matches!(name, "thumbs.db" | "desktop.ini" | ".ds_store" | LINEAGE) {
+    // `PACKS`: which mods the game of this device has. Every login writes it anew.
+    if name.ends_with(".lock") || name.ends_with(".tmp") || plain == PACKS
+        || matches!(name, "thumbs.db" | "desktop.ini" | ".ds_store" | LINEAGE) {
         return Kind::Junk;
     }
     if folder("admin-audit") || folder("admin-backups") || folder("savestates")
@@ -322,6 +324,8 @@ pub(crate) fn kind(path: &str) -> Kind {
     if saved && ours && parts.len() <= 4 && parts.iter().all(safe) { Kind::Progress } else { Kind::Unknown }
 }
 
+/// What the server notes at a login beside the accounts (`osfr_tools::mods::named`).
+const PACKS: &str = "identity.accounts.packs.json";
 /// Beside the progress, so that both always move together.
 pub(crate) const LINEAGE: &str = "savesync.json";
 
@@ -337,7 +341,7 @@ mod tests {
         for path in ["whitelist.txt", "admin-audit/1.json", "characters/savestates/a.json", "characters/1.json.corrupt-5"] {
             assert_eq!(kind(path), Kind::Local, "{path}");
         }
-        for path in ["characters/.osfr-gateway.lock", "character.json.gateway.lock", "savesync.json", "Savesync.JSON", "a.json.1.2.tmp"] {
+        for path in ["characters/.osfr-gateway.lock", "character.json.gateway.lock", "savesync.json", "Savesync.JSON", "a.json.1.2.tmp", PACKS] {
             assert_eq!(kind(path), Kind::Junk, "{path}");
         }
         for path in [

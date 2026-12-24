@@ -225,6 +225,8 @@ mod tests {
                 rescues: Vec::new(),
                 provisioned: Default::default(),
                 treats: None,
+                aside: Default::default(),
+                aside_selected: None,
             }),
         )
         .expect("the delivery quest definition loads");

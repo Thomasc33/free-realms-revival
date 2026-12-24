@@ -713,20 +713,24 @@ impl KartGateway {
         {
             return Err(invalid("invalid vehicle loadout identity"));
         }
-        // A saved race on a track whose package is gone (content moved on) keeps its entry so
+        // A saved race on a track whose package is gone (content moved on), or has another sky or start
+        // since a mod was turned on or off, keeps its entry so
         // the login abandon returns the player (`Gameplay::abandon_kart_for_reconnect`), but its
         // race is dropped: nothing can judge or pay it.
         let orphaned = state.active.as_ref().is_some_and(|active| {
-            active.context.scene.scene != content.context.scene.scene
-                && track_for(rows.as_deref(), &tracks, active.row).is_none()
+            let mut now = track_for(rows.as_deref(), &tracks, active.row)
+                .map_or(&content.context.scene, |track| &track.scene)
+                .clone();
+            now.id = active.context.scene.id; // The race's own; checked below.
+            active.context.scene != now
         });
         if let Some(active) = &state.active {
             let mut expected = content.context.clone();
-            if let Some(track) = track_for(rows.as_deref(), &tracks, active.row) {
-                expected.scene = track.scene.clone();
-            } else if orphaned {
+            if orphaned {
                 zone_transition::encode(&active.context.scene)?;
                 expected.scene = active.context.scene.clone();
+            } else if let Some(track) = track_for(rows.as_deref(), &tracks, active.row) {
+                expected.scene = track.scene.clone();
             }
             expected.session = active.return_location.guid;
             expected.instance_id = active.context.instance_id;
@@ -745,7 +749,14 @@ impl KartGateway {
                 return Err(invalid("invalid active kart entry snapshot"));
             }
         }
-        if orphaned {
+        // So is a race on a track that a mod changed when it was turned on or off in between.
+        let changed = match (&content.race, &state.race, &state.active) {
+            (Some(config), Some(saved), Some(active)) => {
+                !race_for(rows.as_deref(), &tracks, config, active.row).is_ok_and(|now| saved.began_with(&now))
+            }
+            _ => false,
+        };
+        if orphaned || changed {
             state.race = None;
         }
         let mut race = match (&content.race, &state.race) {

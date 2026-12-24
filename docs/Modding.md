@@ -1,9 +1,10 @@
 # Make and use mods
 
-A mod is a small folder that changes the game. It can change two things:
+A mod is a small folder that changes the game. It can do three things:
 
-- **How the game looks and sounds**, for whoever has the mod: new pictures and sounds.
-- **How a world works**, for everyone on that server: prices, speeds, prizes, enemies.
+- **Change how the game looks and sounds**, for whoever has the mod: new pictures and sounds.
+- **Change how a world works**, for everyone on that server: prices, speeds, prizes, enemies.
+- **Add new things to a world**, for everyone on that server: items, people and quests, with names of their own.
 
 You need no programming. A mod holds pictures, sounds and text files, never programs. Your game's own files and the
 server's own files are never changed, so you can always go back.
@@ -13,12 +14,13 @@ This is an unofficial fan project, not affiliated with Daybreak Game Company or 
 > **Share only what you made yourself.** The game's pictures and sounds belong to their owners. You may look at them on
 > your own computer, but do not put them in a mod you share, not even with small changes. Draw your own.
 
-Mods need version 0.5.0 or newer of the launcher and the server.
+Mods need version 0.5.0 or newer of the launcher and the server. [New things](#new-things) need the version after 0.5.
 
 - [Quick start](#quick-start)
 - [What is in a mod](#what-is-in-a-mod)
 - [Pictures and sounds](#pictures-and-sounds)
 - [World changes](#world-changes)
+- [New things](#new-things)
 - [Mods on a community server](#mods-on-a-community-server)
 - [When something is wrong](#when-something-is-wrong)
 - [Limits](#limits)
@@ -32,14 +34,18 @@ Our example, **First Autumn**, puts fallen leaves on the grass and makes everybo
    the folder `examples/mods/first-autumn`.
 2. In the launcher, open the **Mods** page and press **Open mods folder**.
 3. Copy the whole `first-autumn` folder into it.
-4. Press **Refresh**. First Autumn is in the list, with a tick: it is on.
+4. Press **Refresh**. First Autumn is in the list, with a green **ON**. Press it to turn the mod off.
 5. Play in your own world and look at the grass around you.
 
-To turn a mod off, take its tick away on the Mods page. Close the game first. A change counts from the next time you
+To turn a mod off, press its green **ON** on the Mods page. Close the game first. A change counts from the next time you
 press Play.
 
 **To make your own**, copy the folder, give the copy a new name such as `my-first-mod`, and write the same name after
 `"id"` in its `mod.json`. Two mods with the same id cannot be on together.
+
+**Packs of this project** are on the same page, under **Made by this project**, once a release has some. Each says how large it is
+and whether it changes your own world too. Press **Get** to download one. It is then a mod like any other, switched on. When a new
+launcher brings a newer one, the button says **Update**, and the pack stays on or off as it was.
 
 **To add a mod somebody sent you** as a `.zip`, drop the file on the launcher window while the Mods page is open. To
 replace a mod you already have, delete its old folder first.
@@ -49,11 +55,14 @@ replace a mod you already have, delete its old folder first.
 ```text
 my-first-mod/
   mod.json       what the mod is called
-  client/        pictures and sounds
+  client/        pictures and sounds, and the files of new things
   server/        changes to the world
+  text/          names and words of new things
+  tables/        numbers for new models and small pictures
+  source/        what the files were made from: drawings, scripts. The launcher and the server pass over it
 ```
 
-`client` and `server` are both optional. Most mods have only one.
+Everything but `mod.json` is optional. Most mods have only one or two.
 
 `mod.json` is a text file. Notepad can open it.
 
@@ -70,7 +79,7 @@ my-first-mod/
 
 | Field | Needed | What to write |
 |---|---|---|
-| `format` | yes | Always `1`, without quotes |
+| `format` | yes | `1`, or `2` for a mod with [new things](#new-things). Without quotes |
 | `id` | yes | 2 to 40 small letters, digits and dashes. No dash at the start or end. Use the same name for the folder |
 | `name` | yes | What people see, up to 60 characters |
 | `version` | yes | Up to 20 characters, such as `1.0.0`. Change it each time you share a new one |
@@ -122,7 +131,7 @@ The Copy row finds only the `.dds` pictures inside your game folder's `Assets_` 
 Every name is in one list. To find a sound, or a picture that the Copy row does not have, open `Assets_manifest.txt` in your game folder
 and search for `.mp3`, `.ogg`, `.wav` or `.dds`. The name is the part before the first comma, without a `.z` at the end.
 
-Models, movies, menus and scripts cannot be changed. Neither can `.tga` pictures, nor a few files that this project
+The game's models, movies, menus and scripts cannot be changed. Neither can `.tga` pictures, nor a few files that this project
 changes itself. The Mods page tells you when a file was left out, and why.
 
 ## World changes
@@ -165,7 +174,9 @@ The game's own `mounts.json` says `8.0` there. Everything else in that file, suc
 4. **`"$delete": true` in a row takes the whole row out.** The row must be there.
 5. **Every other list is replaced whole.** Write all of it.
 6. **`{"$replace": [ ... ]}` in place of a list** replaces it whole, even when its rows have names.
-7. A list cannot become a number, a number cannot become a group, and so on.
+7. **`{"$append": [ ... ]}` in place of a plain list** adds to it what is not there yet. Two mods can both do this. It
+   needs a server newer than 0.5.
+8. A list cannot become a number, a number cannot become a group, and so on.
 
 **What is a row's name?** The first of these that every row in the list has, with a different value in each:
 
@@ -260,11 +271,204 @@ rows in `games` are named by `name`. Without `$replace`, the two prizes would be
 - Files in folders work the same way: `server/quests/chef.json` changes `quests/chef.json`.
 - A file with a name the world does not have is added as it is. It does something only if the server looks for it.
 - `server` takes `.json` files only, and nothing in the `startup` folder can be changed.
+- The saves of players depend on a few files, so no mod may change them: `kart_entry.json`, `encounters.json`,
+  `opening.json`, `cooking.json`, `inventory.json`, `item-table.json` and `item-table-supplement.json`. New items go in
+  [`items.json`](#items). In `pets.json` you can change the tricks, and in `profiles.json` the jobs, but not add one or
+  take one out.
 - JSON is strict: text needs `"quotes"`, and there is no comma after the last item.
 - The server checks the finished world as it always does. A value that is too big, or a misspelled field, can keep it
   from starting. Change one thing at a time.
 - Some numbers are also inside the game itself, so a menu may still show the old one.
 - Try a mod on a copy of your world first. Coins and items that players earn stay when you turn the mod off.
+
+## New things
+
+A mod with `"format": 2` can add things the game never had. This part is a **draft**
+until the first server and launcher that know it are out.
+
+Our example, **Storyteller's Cap** (`examples/mods/story-hat`), is a new hat in Crofti's shop in Sanctuary.
+
+### Numbers
+
+The game knows everything by a number, and each new thing needs one that nobody else uses.
+
+| For | Numbers |
+|---|---|
+| Text | 7000000 to 7899999 |
+| Items, models and small pictures | 3500000 to 3999999 |
+| Quests | 4100000 to 4199999 |
+| People and other things that stand in the world | 9790000000 to 9799999999 |
+
+Choose a stretch of your own, such as 3612300 to 3612399, and stay in it. When two mods use the same number for
+different things, the server does not start and says which mods they are. A few text numbers are already taken by the
+game, and a few pairs of new ones look the same to it: you are told to take another.
+
+**Once your mod is out, three things are fixed.** Players keep what they own by number.
+
+- Never use a number again for something else.
+- Never change the `class` or `slot` of an item. Who wears it finds it in the bag, and something else on.
+- Never change the `id` of the mod.
+
+### Text
+
+`text/en_us.json` holds every new name and sentence:
+
+```json
+{
+  "7000001": "Storyteller's Cap",
+  "7000002": "Everybody listens when you wear it. Mostly to ask about the cap."
+}
+```
+
+- A text has at most 1000 letters, on one line. `<br>` starts a new line. `<b>`, `<i>`, `<u>` and
+  `<font color="#FF8800">` work too, each closed again with `</b>` and so on. Other uses of `<` and `>` are refused.
+- A `%` cannot stand right before a letter, a digit or another `%`.
+- No web addresses.
+- `de_de.json`, `es_es.json` and `fr_fr.json` may be there too, but the launcher starts the game in English, so only
+  `en_us.json` is used for now.
+
+**Everyone in the world gets the text**, also players who chose to play without your pictures. Their launcher asks the
+server for it when they press Play. A player who does not use our launcher sees *STRING NOT FOUND* in its place.
+
+### Items
+
+`server/items.json` holds the new items. Start from an item of the game with `like`, and write only what is different:
+
+```json
+{
+  "items": [
+    { "id": 3500001, "like": 910230, "name": 7000001, "description": 7000002, "price": 40 }
+  ]
+}
+```
+
+| Field | What it is |
+|---|---|
+| `id` | The new item's own number |
+| `like` | An item to start from: everything you leave out is as it is there |
+| `name`, `description` | Numbers of texts |
+| `icon`, `icon_tint` | The picture in the bag, one of the game's or [your own](#small-pictures-for-items), and its colour |
+| `model`, `texture`, `tint` | What it looks like when worn: a model (`.adr`) the game has, its look (one of the game's or [your own](#new-looks-for-clothes)) and its colour group |
+| `slot`, `gender`, `type`, `class`, `category`, `job` | Where it is worn, by whom (0 is everyone), and what kind of thing it is |
+| `price`, `member_discount`, `stack` | Its value, the members' discount in percent, and how many fit in one place (-1: no limit) |
+| `level`, `power`, `rarity`, `ability`, `passive`, `trail`, `effect`, `param1`, `param2` | As in the game's own table |
+| `no_trade`, `no_sale`, `members_only`, `single_use`, `tintable`, `no_preview` | `true` or `false` |
+
+`class`, `job`, `type` and `category` take only a number that some item of the game has: the client knows no others. The
+server does not check `ability`, `passive`, `trail` and `effect`. Try those in the game.
+
+A colour goes with its picture: with an `icon` of its own the new item has no `icon_tint`, and with a `texture` of its
+own no `tint`, unless you give them.
+
+Then give players a way to get it. The example sells it: a price in `server/stores.json`, and a place in a shop with
+`$append` in `server/vendors.json`. It can also be the reward of a quest.
+
+### New files
+
+A new file goes in `client`, like a changed picture. Its name begins with your mod's `id`, with `_` for each `-`:
+`story-hat` has names such as `story_hat_icon_64.png`. The rest is small letters, digits and `_`, at most 64 letters in
+all. So a new file never meets the game's or another mod's. When a player has both `story` and `story-hat`, a file
+`story_hat_...` counts as one of `story-hat`: give your mod a name that no other mod's name begins with.
+
+A new `.png` or `.jpg` becomes a `.dds` of the same name. Models and places need the tools of this project, which write
+them the one way that the launcher lets in: `tools/fr-models` for `.adr`, `.dme`, `.dma`, `.dsk` and `.gr2`.
+
+**Players without your files see something of the game instead.** You choose what, with `like`.
+
+### Small pictures for items
+
+`tables/images.json` gives a new picture its number, which an item then has as its `icon`:
+
+```json
+{
+  "images": [
+    {
+      "id": 3500010,
+      "files": { "32": "story_hat_icon_32.png", "64": "story_hat_icon_64.png", "128": "story_hat_icon_128.png" },
+      "like": 2048
+    }
+  ]
+}
+```
+
+- The sizes are pixels a side. A size that you leave out gets the next larger one. `"file": "story_hat_icon.png"` in
+  place of `files` is one picture for all three.
+- `like` is the number of an icon of the game, such as the one of the item you started from.
+- Each picture belongs to one number. The game drops the second one that uses it.
+
+### New looks for clothes
+
+`client/clothing.json` paints clothes the game has in a new way:
+
+```json
+{
+  "looks": [
+    {
+      "models": ["freestyle_human_m_head_militarycap.adr", "freestyle_human_f_head_militarycap.adr"],
+      "texture_alias": "story-hat-blue",
+      "picture": "story_hat_blue.png",
+      "tint_mask": null,
+      "hides": ""
+    }
+  ]
+}
+```
+
+- `models` are the game's own clothes that can wear it. Most have four: boys and girls, humans and pixies.
+- `texture_alias` is a name you choose. Write it as the `texture` of your item.
+- `tint_mask` is a picture that says where dye shows. `null`: dye changes nothing.
+- `hides` is the skin under the clothes that is not drawn. Copy it from a look of the same clothes, or leave it empty.
+
+This file takes `looks` and nothing else: clothes with a model of their own are not possible yet.
+
+### New models
+
+`tables/models.json` gives a new model its number, for people, mounts and things in the world:
+
+```json
+{ "models": [ { "id": 3500020, "file": "story_hat_cat.adr", "like": 5, "scale": 1.0 } ] }
+```
+
+`like` is the number of a model of the game. Everything the game wants to know about a model is copied from it.
+
+### People and quests
+
+New people go in `server/npcs/your-mod.json` and new quests in `server/quests/your-mod.json`, written like the game's own
+files in those folders. A quest also needs a place in a job's list, in `server/jobs.json`:
+
+```json
+{ "records": [ { "id": "adventurer", "quest_ids": { "$append": [4100001] } } ] }
+```
+
+A person can come and go with a player's own story. Others see them, or not, by their own quests:
+
+| In the person's row | They are there |
+|---|---|
+| `"quest_gate": { "after_completed": 4100001 }` | once that quest is finished |
+| `"quest_gate": { "until_completed": 4100001 }` | until that quest is finished |
+| `"quest_gate": { "after_completed": 4100001, "until_completed": 4100002 }` | from the first to the second |
+| `"quest_gate": { "quest": 4100001, "objectives": [2, 3] }` | during these steps of a quest |
+
+Whoever is there for the last talk of a quest stays until the player has closed the reward screen and the quest is
+finished, so an `after_completed` person can take over without a gap.
+
+### When the mod is turned off
+
+Nothing is lost, and everybody can still play. Until the mod is on again:
+
+| What | What players see |
+|---|---|
+| Items in the bag or the bank | They are not shown, and wait |
+| Clothes somebody wears | Something else is worn. The clothes are on again with the mod |
+| A house of the mod | It cannot be entered, and waits as it was, with its paint |
+| Something half done: a dish on the stove, a race | It is over. The ingredients are still there |
+| Things placed in a house | They are not shown, and wait in their place. "Pick up all" leaves them there. They still count for the house's limit |
+| Things on the item bar, rides | They wait, with the ride's training |
+| Shops and people of the mod | They are gone |
+| Quests | Finished ones stay finished. Running ones wait, and go on where they were. If the reward was waiting, the end of the last step is done again |
+
+**Going back to a server older than the one with new things needs a copy of the world from before.** It does not start
+with a player who owns some.
 
 ## Mods on a community server
 
@@ -338,6 +542,7 @@ and the Mods page says why.
 | What you see | What to do |
 |---|---|
 | Nothing changed | Is the mod on? Did you press Play again? On the Mods page, look under **When you last pressed Play** |
+| *... changes the same things, so you see that one* | Two mods that are on change the same pictures or sounds, and only one can show. Turn off the one you do not want |
 | *There is no mod.json in this folder* | The folder may be inside another folder of the same name. Move it up. Or Windows named the file `mod.json.txt` |
 | *the game has nothing called ...* | The name is not exactly the game's. Copy it from **Copy pictures** |
 | *is damaged, or not what its name says* | Changing the end of a name does not change the kind of file. Save it again from your drawing program |
@@ -346,7 +551,9 @@ and the Mods page says why.
 | *You already have ...* | Delete the old folder in the mods folder, then drop the new `.zip` again |
 | *does not belong in a mod, so nothing was added* | A `.zip` for the launcher may hold only pictures and sounds in `client`, `.json` files in `server`, and `.json`, `.txt` and `.md` files beside `mod.json` |
 | World changes do nothing | Your server may be older than 0.5.0. Update it. On someone else's server they never count |
+| *was left out* | The mod has a mistake, and the rest of the line names it. Your world starts without it, and what it has of the mod waits, as if the mod were off |
 | Your own world does not start | Turn your world mods off, then on again one at a time |
+| *Another launcher window is getting the game ready* | Two launchers were started. Wait until the other one is done |
 | *A mod has a mistake, so the server did not start* | The next line names the mod, the file and the place. `freerealms-server mods` shows it too |
 | *trailing comma*, *expected ...* | A JSON mistake. The message gives the line |
 | *every row needs its "id"* | Add the row's name. See [The rules](#the-rules) |
@@ -355,6 +562,8 @@ and the Mods page says why.
 | *The game server did not start* | The merge was fine, but a value is not allowed. The lines above it, and the end of `logs/osfr-gateway.log`, say more |
 | Players are not asked about your pictures | Did you use `mods pack`, `mods link` and start again? Is the folder's name the same as the `id`? Is there a `?` in the address? |
 | Players see *could not be downloaded* | Open the address in a private browser window. If it changes on the way, the launcher cannot use it |
+| *the name of a new file begins with ...* | See [New files](#new-files) |
+| *needs ..., which is not there* | A model needs a picture or another part that is not in your mod |
 | Players see *is not the file the server promised* | The file on the website is not the one you packed. Upload it again |
 
 ## Limits
@@ -367,6 +576,10 @@ and the Mods page says why.
 | A `.zip` dropped on the launcher | 256 MB, 2,000 files, and 512 MB unpacked |
 | One file in `server` | 32 MB. Many world files have a smaller limit of their own |
 | `server`, all together | 2,000 files |
+| Quests, people and `jobs.json` | 4 MB in one mod, and 16 MB in all mods together |
+| New items | 2,000 in one mod |
+| New models, small pictures and looks | 2,000 of each in one mod, and 8,000 in all mods together |
+| New text | 1,000 letters each, 5,000 texts and 1 MB in one mod, and 512 KB packed for all mods together, with the numbers of new things |
 | Folders inside folders | 6 deep in `client` and `server`, 5 deep in a pack for players |
 | A pack for players | 1,999 files and 256 MB before zipping, and 30 seconds to download |
 | Packs one server offers | 32, and 16 KB for the whole list with its descriptions |
@@ -375,17 +588,22 @@ Names of files and folders in `client` may have the letters a to z, digits, spac
 
 ## Is it safe?
 
-Mods are data. Nothing in a mod is run as a program: no scripts, no programs, no movies, no models.
+Mods are data. Nothing in a mod is run as a program: no scripts, no programs, no movies.
+New text is checked letter by letter, and cannot hold links or pictures.
 
 **For players:**
 
 - A server's pack is downloaded only after you say yes, and only over `https`.
 - The server says beforehand what the file's fingerprint (SHA-256) is. If the download has another one, it is not used.
   A changed pack is a new question.
-- Every file is checked by what is inside it, not only by its name. If anything in a server's pack is not a picture or a
-  sound, the whole pack is refused.
-- The launcher puts pictures and sounds in a folder of their own, `osfr-mods`, in your game folder, and empties it
-  before each start. The game's own files stay as they are.
+- Every file is checked by what is inside it, not only by its name. If anything in a server's pack is something else than
+  it says, the whole pack is refused. A model or a place gets in only when our own tools could have written it.
+- The launcher puts the files in a folder of their own, `osfr-mods`, in your game folder, and empties it
+  before each start. The game's own files stay as they are, but for its lists of texts, models and small pictures
+  (`locale/en_us_data`, `Resources/Models.txt` and three in `Resources/Images`): a new thing needs a place there. The
+  launcher keeps the originals in `osfr-mods-originals` and puts them back, byte for byte, at the next start.
+- At the login your launcher tells the server which of its packs you have, so that it does not send you to a place your
+  game cannot show.
 - The website you download from sees your internet address.
 - **Nobody has looked at a server's pictures for you.** They may show things you do not like.
 - The game is from 2014, and a picture made to harm it could still find a flaw in it. The checks and the
@@ -407,6 +625,10 @@ Mods are data. Nothing in a mod is run as a program: no scripts, no programs, no
   `sha256`, `size` and `url`. `freerealms-server` writes it to `run/look-packs.json`.
 - The launcher asks for that list on the login port for keys (AUTH2 type 4). An older server refuses, and the launcher
   reads that as no mods.
+- `osfr-login` also takes `--mod FOLDER`, and sends the new things of those mods (text, and the rows of `tables` and
+  `clothing.json`) as deflated JSON (AUTH2 type 9). With type 10 a launcher names the packs it has put in. Both
+  sides check it with the same file, [`mods/basics.rs`](../prototype/osfr-tools/src/mods/basics.rs), which has the
+  number ranges and limits.
 - The same files always give the same `.zip`, so the same SHA-256.
 - Row names are compared as JSON values: `1` and `1.0` are two different rows. They are worked out from the list as it
   is after the mods before yours.

@@ -1,0 +1,856 @@
+{
+ "schema_version": 1,
+ "id": 3515001,
+ "kind": "battle",
+ "title_id": 7070049,
+ "description_id": 7070050,
+ "icon_id": 674,
+ "difficulty": 2,
+ "entry": {
+  "min_combat_level": 0,
+  "starter": {
+   "definition": "nap_buttons",
+   "at": [
+    -115.5,
+    -4.83,
+    284.5
+   ],
+   "roam": 0
+  }
+ },
+ "place": {
+  "zone": 9600,
+  "arena": "sg_random_encounter_clearing",
+  "sky": "sky_wilds24.xml",
+  "geometry_id": 214,
+  "arrive": [
+   134,
+   0.6,
+   134
+  ],
+  "exit_door": [
+   145,
+   -0.08,
+   175
+  ]
+ },
+ "rules": {
+  "knockouts": 10,
+  "group_max": 4,
+  "time_limit_s": 0,
+  "retry": true,
+  "score": {
+   "per_enemy": 300,
+   "per_knockout_left": 25000,
+   "knockout_penalty": 5000,
+   "quick_value": 100000,
+   "quick_loss_per_s": 500
+  }
+ },
+ "kinds": {
+  "nap_goat": {
+   "definition_id": 3515101,
+   "name": "Uncounted Goat",
+   "name_id": 7070000,
+   "model_id": 136,
+   "rank": "normal",
+   "behaviour": {
+    "preset": "nap_goat"
+   }
+  },
+  "nap_snatcher": {
+   "definition_id": 3515102,
+   "name": "Pillow Snatcher",
+   "name_id": 7070001,
+   "model_id": 4,
+   "rank": "normal",
+   "behaviour": {
+    "preset": "nap_snatcher"
+   }
+  },
+  "nap_grump": {
+   "definition_id": 3515104,
+   "name": "Under-the-Bed Grump",
+   "name_id": 7070003,
+   "model_id": 4201,
+   "rank": "normal",
+   "behaviour": {
+    "preset": "nap_grump"
+   }
+  },
+  "nap_owl": {
+   "definition_id": 3515103,
+   "name": "Night Shift Owl",
+   "name_id": 7070002,
+   "model_id": 2052,
+   "rank": "normal",
+   "behaviour": {
+    "preset": "nap_owl"
+   }
+  },
+  "nap_rumblesnore": {
+   "definition_id": 3515110,
+   "name": "Old Rumblesnore",
+   "name_id": 7070006,
+   "model_id": 51,
+   "rank": "dungeon_boss",
+   "boss": true,
+   "scale": 1.4,
+   "max_health": 10500,
+   "behaviour": {
+    "use": "melee",
+    "stance": {
+     "move": "chase",
+     "attack": "nap_swat"
+    },
+    "reach": 4,
+    "move_speed": 4.0,
+    "rules": [
+     {
+      "id": "hello",
+      "when": {
+       "spawned": {
+        "after_ms": 600
+       }
+      },
+      "once": true,
+      "do": [
+       {
+        "say": {
+         "text_id": 7070027,
+         "how": "bubble"
+        }
+       }
+      ]
+     },
+     {
+      "id": "first_nap",
+      "when": {
+       "every": {
+        "ms": 19000,
+        "first_ms": 8000
+       }
+      },
+      "if": [
+       {
+        "phase": 0
+       },
+       {
+        "health_above": 0
+       }
+      ],
+      "do": [
+       {
+        "phase": {
+         "n": 1
+        }
+       },
+       {
+        "signal": {
+         "name": "nap_time"
+        }
+       }
+      ]
+     },
+     {
+      "id": "tired_early",
+      "when": {
+       "health_below": {
+        "pct": 60
+       }
+      },
+      "once": true,
+      "if": [
+       {
+        "phase": 0
+       },
+       {
+        "health_above": 0
+       }
+      ],
+      "do": [
+       {
+        "phase": {
+         "n": 1
+        }
+       },
+       {
+        "signal": {
+         "name": "nap_time"
+        }
+       }
+      ]
+     },
+     {
+      "id": "next_nap",
+      "when": {
+       "every": {
+        "ms": 19000,
+        "first_ms": 8000
+       }
+      },
+      "if": [
+       {
+        "phase": 5
+       },
+       {
+        "health_above": 0
+       }
+      ],
+      "do": [
+       {
+        "phase": {
+         "n": 1
+        }
+       },
+       {
+        "signal": {
+         "name": "nap_time"
+        }
+       }
+      ]
+     },
+     {
+      "id": "yawn",
+      "when": {
+       "signal": {
+        "name": "nap_time"
+       }
+      },
+      "do": [
+       {
+        "stance": {
+         "move": "hold"
+        }
+       },
+       {
+        "say": {
+         "text_id": 7070028,
+         "how": "bubble"
+        }
+       },
+       {
+        "signal": {
+         "name": "nap_begins"
+        }
+       },
+       {
+        "phase": {
+         "n": 2,
+         "wait_ms": 2500
+        }
+       },
+       {
+        "signal": {
+         "name": "nap_deep"
+        }
+       },
+       {
+        "signal": {
+         "name": "nap_turn",
+         "wait_ms": 2500
+        }
+       },
+       {
+        "signal": {
+         "name": "nap_over",
+         "wait_ms": 2500
+        }
+       }
+      ]
+     },
+     {
+      "id": "still_asleep",
+      "when": {
+       "signal": {
+        "name": "nap_turn"
+       }
+      },
+      "if": [
+       {
+        "phase": 2
+       }
+      ],
+      "do": [
+       {
+        "signal": {
+         "name": "nap_mid"
+        }
+       }
+      ]
+     },
+     {
+      "id": "snore",
+      "when": {
+       "signal": {
+        "name": "nap_deep"
+       }
+      },
+      "do": [
+       {
+        "say": {
+         "text_id": 7070031,
+         "how": "bubble"
+        }
+       }
+      ]
+     },
+     {
+      "id": "poke",
+      "when": {
+       "hit": {
+        "count": 1
+       }
+      },
+      "if": [
+       {
+        "phase": 2
+       },
+       {
+        "health_above": 0
+       }
+      ],
+      "do": [
+       {
+        "phase": {
+         "n": 3
+        }
+       },
+       {
+        "signal": {
+         "name": "nap_poked"
+        }
+       },
+       {
+        "heal": {
+         "who": "self",
+         "pct": 8
+        }
+       },
+       {
+        "telegraph": {
+         "say": {
+          "text_id": 7070029,
+          "how": "red"
+         },
+         "ms": 1500,
+         "attack": "nap_tantrum"
+        }
+       },
+       {
+        "stance": {
+         "move": "chase",
+         "attack": "nap_swat",
+         "wait_ms": 3000
+        }
+       },
+       {
+        "signal": {
+         "name": "nap_up"
+        }
+       },
+       {
+        "phase": {
+         "n": 5
+        }
+       }
+      ]
+     },
+     {
+      "id": "rested",
+      "when": {
+       "signal": {
+        "name": "nap_over"
+       }
+      },
+      "if": [
+       {
+        "phase": 2
+       }
+      ],
+      "do": [
+       {
+        "phase": {
+         "n": 4
+        }
+       },
+       {
+        "say": {
+         "text_id": 7070030,
+         "how": "bubble"
+        }
+       },
+       {
+        "signal": {
+         "name": "nap_good"
+        }
+       },
+       {
+        "drop": {
+         "table": "big_nap_present"
+        }
+       },
+       {
+        "status": {
+         "id": "stun",
+         "to": "self",
+         "ms": 7000
+        }
+       },
+       {
+        "stance": {
+         "move": "chase",
+         "attack": "nap_swat",
+         "wait_ms": 7000
+        }
+       },
+       {
+        "signal": {
+         "name": "nap_up"
+        }
+       },
+       {
+        "phase": {
+         "n": 5
+        }
+       }
+      ]
+     },
+     {
+      "id": "half",
+      "when": {
+       "health_below": {
+        "pct": 50
+       }
+      },
+      "once": true,
+      "do": [
+       {
+        "say": {
+         "text_id": 7070033,
+         "how": "bubble"
+        }
+       }
+      ]
+     },
+     {
+      "id": "goodnight",
+      "when": {
+       "died": {}
+      },
+      "once": true,
+      "do": [
+       {
+        "say": {
+         "text_id": 7070032,
+         "how": "bubble"
+        }
+       },
+       {
+        "yield": {}
+       },
+       {
+        "signal": {
+         "name": "good_night"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "nap_buttons": {
+   "definition_id": 3515111,
+   "name": "Buttons",
+   "name_id": 7070062,
+   "model_id": 2033,
+   "rank": "normal"
+  }
+ },
+ "actors": {
+  "boss": {
+   "definition": "nap_rumblesnore",
+   "at": [
+    137,
+    0.15,
+    158
+   ],
+   "heading": 3.0,
+   "boss": true,
+   "dormant": true
+  }
+ },
+ "points": {
+  "w1": [
+   [
+    120,
+    0.3,
+    150
+   ],
+   [
+    137,
+    0.15,
+    160
+   ],
+   [
+    152,
+    0,
+    152
+   ]
+  ],
+  "w2": [
+   [
+    118,
+    0.3,
+    158
+   ],
+   [
+    150,
+    0,
+    162
+   ],
+   [
+    136,
+    0.1,
+    166
+   ]
+  ],
+  "w3": [
+   [
+    122,
+    0.3,
+    160
+   ],
+   [
+    148,
+    0,
+    164
+   ],
+   [
+    137,
+    0.1,
+    170
+   ]
+  ],
+  "cross": [
+   [
+    128,
+    0.2,
+    150
+   ],
+   [
+    147,
+    0,
+    152
+   ]
+  ]
+ },
+ "waves": [
+  {
+   "id": "w1",
+   "when": {
+    "fight_started": {
+     "after_ms": 1500
+    }
+   },
+   "spawn": [
+    {
+     "definition": "nap_goat",
+     "count": 3,
+     "at": "w1"
+    }
+   ]
+  },
+  {
+   "id": "w2",
+   "when": {
+    "wave_left": {
+     "wave": "w1",
+     "left": 0
+    }
+   },
+   "spawn": [
+    {
+     "definition": "nap_snatcher",
+     "count": 3,
+     "at": "w2"
+    }
+   ]
+  },
+  {
+   "id": "w3",
+   "when": {
+    "wave_left": {
+     "wave": "w2",
+     "left": 0
+    }
+   },
+   "spawn": [
+    {
+     "definition": "nap_grump",
+     "count": 2,
+     "at": "w3"
+    },
+    {
+     "definition": "nap_owl",
+     "count": 1,
+     "at": "w3"
+    }
+   ]
+  },
+  {
+   "id": "cross",
+   "when": {
+    "signal": {
+     "name": "nap_poked"
+    }
+   },
+   "spawn": [
+    {
+     "definition": "nap_goat",
+     "count": 2,
+     "at": "cross"
+    }
+   ]
+  }
+ ],
+ "objectives": [
+  {
+   "id": "waves",
+   "kind": "defeat",
+   "text_id": 7070051,
+   "target": {
+    "waves": [
+     "w1",
+     "w2",
+     "w3"
+    ]
+   },
+   "primary": true
+  },
+  {
+   "id": "boss",
+   "kind": "defeat",
+   "text_id": 7070052,
+   "target": {
+    "actor": "boss"
+   },
+   "primary": true
+  },
+  {
+   "id": "nap",
+   "kind": "collect",
+   "text_id": 7070053,
+   "target": {
+    "pickup": "nap"
+   },
+   "count": 1,
+   "bonus": true
+  }
+ ],
+ "script": [
+  {
+   "id": "wake_boss",
+   "when": {
+    "wave_left": {
+     "wave": "w3",
+     "left": 0
+    }
+   },
+   "once": true,
+   "do": [
+    {
+     "wake": {
+      "tag": "actor:boss"
+     }
+    }
+   ]
+  },
+  {
+   "id": "nap_begins",
+   "when": {
+    "signal": {
+     "name": "nap_begins"
+    }
+   },
+   "do": [
+    {
+     "on": "actor:boss",
+     "animation": {
+      "id": 3329
+     }
+    },
+    {
+     "say": {
+      "text_id": 7070034,
+      "how": "notice_yellow"
+     }
+    }
+   ]
+  },
+  {
+   "id": "nap_deep",
+   "when": {
+    "signal": {
+     "name": "nap_deep"
+    }
+   },
+   "do": [
+    {
+     "on": "actor:boss",
+     "animation": {
+      "id": 3329
+     }
+    },
+    {
+     "on": "actor:boss",
+     "effect": {
+      "id": 3,
+      "attach": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "nap_mid",
+   "when": {
+    "signal": {
+     "name": "nap_mid"
+    }
+   },
+   "do": [
+    {
+     "on": "actor:boss",
+     "animation": {
+      "id": 3329
+     }
+    }
+   ]
+  },
+  {
+   "id": "nap_up",
+   "when": {
+    "signal": {
+     "name": "nap_up"
+    }
+   },
+   "do": [
+    {
+     "on": "actor:boss",
+     "effect": {
+      "id": 16557,
+      "attach": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "good_night",
+   "when": {
+    "signal": {
+     "name": "good_night"
+    }
+   },
+   "do": [
+    {
+     "on": "actor:boss",
+     "animation": {
+      "id": 3329
+     }
+    },
+    {
+     "on": "actor:boss",
+     "effect": {
+      "id": 3,
+      "attach": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "nap_poked",
+   "when": {
+    "signal": {
+     "name": "nap_poked"
+    }
+   },
+   "do": [
+    {
+     "say": {
+      "text_id": 7070035,
+      "how": "notice_red"
+     }
+    },
+    {
+     "on": "actor:boss",
+     "effect": {
+      "id": 5370,
+      "attach": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "nap_good",
+   "when": {
+    "signal": {
+     "name": "nap_good"
+    }
+   },
+   "do": [
+    {
+     "credit": {
+      "id": "nap"
+     }
+    },
+    {
+     "on": "actor:boss",
+     "effect": {
+      "id": 2,
+      "attach": true
+     }
+    },
+    {
+     "say": {
+      "text_id": 7070036,
+      "how": "notice_green"
+     }
+    }
+   ]
+  }
+ ],
+ "rewards": {
+  "coins": 25,
+  "job_xp": 50,
+  "wheel": [
+   {
+    "item_id": 3515201,
+    "name_id": 7070054,
+    "icon_id": 5690
+   },
+   {
+    "item_id": 3515202,
+    "name_id": 7070056,
+    "icon_id": 6266
+   },
+   {
+    "item_id": 3515203,
+    "name_id": 7070058,
+    "icon_id": 6828
+   },
+   {
+    "item_id": 3515204,
+    "name_id": 7070060,
+    "icon_id": 4065
+   }
+  ],
+  "drops": [],
+  "wheel_coins": 60
+ },
+ "source": [
+  {
+   "kind": "reconstructed",
+   "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Waves, boss, texts and rewards are ours; coins and experience stay within the shipped battles' own range. The scene and its places are the clearing the shipped battles use."
+  }
+ ]
+}

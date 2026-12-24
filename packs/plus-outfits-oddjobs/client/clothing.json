@@ -1,0 +1,265 @@
+{
+ "looks": [
+  {
+   "models": [
+    "freestyle_human_m_head_militarycap.adr",
+    "freestyle_human_f_head_militarycap.adr",
+    "freestyle_fairy_m_head_militarycap.adr",
+    "freestyle_fairy_f_head_militarycap.adr"
+   ],
+   "texture_alias": "plus-outfits-oddjobs-clerk-cap",
+   "picture": "plus_outfits_oddjobs_clerk_cap.dds",
+   "tint_mask": null,
+   "hides": ""
+  },
+  {
+   "models": [
+    "courier_human_m_chest_shortslvsmallbag.adr",
+    "courier_human_f_chest_shortslvsmallbag.adr",
+    "courier_fairy_m_chest_shortslvsmallbag.adr",
+    "courier_fairy_f_chest_shortslvsmallbag.adr"
+   ],
+   "texture_alias": "plus-outfits-oddjobs-clerk-shirt",
+   "picture": "plus_outfits_oddjobs_clerk_shirt.dds",
+   "tint_mask": null,
+   "hides": "0309f8"
+  },
+  {
+   "models": [
+    "freestyle_human_m_legs_straightlegpants.adr",
+    "freestyle_human_f_legs_straightlegpants.adr",
+    "freestyle_fairy_m_legs_straightlegpants.adr",
+    "freestyle_fairy_f_legs_straightlegpants.adr"
+   ],
+   "texture_alias": "plus-outfits-oddjobs-clerk-trousers",
+   "picture": "plus_outfits_oddjobs_clerk_trousers.dds",
+   "tint_mask": null,
+   "hides": "3c0000"
+  },
+  {
+   "models": [
+    "misc_ar_ag_weapon_lantern.adr"
+   ],
+   "texture_alias": "plus-outfits-oddjobs-night-light",
+   "picture": "plus_outfits_oddjobs_night_light.dds",
+   "tint_mask": null,
+   "hides": ""
+  },
+  {
+   "models": [
+    "freestyle_human_m_head_skipperhat.adr",
+    "freestyle_human_f_head_skipperhat.adr",
+    "freestyle_fairy_m_head_skipperhat.adr",
+    "freestyle_fairy_f_head_skipperhat.adr"
+   ],
+   "texture_alias": "plus-outfits-oddjobs-porter-hat",
+   "picture": "plus_outfits_oddjobs_porter_hat.dds",
+   "tint_mask": null,
+   "hides": ""
+  },
+  {
+   "models": [
+    "freestyle_human_m_chest_longslvjacketwcape.adr",
+    "freestyle_human_f_chest_longslvjacketwcape.adr",
+    "freestyle_fairy_m_chest_longslvjacketwcape.adr",
+    "freestyle_fairy_f_chest_longslvjacketwcape.adr"
+   ],
+   "texture_alias": "plus-outfits-oddjobs-porter-jacket",
+   "picture": "plus_outfits_oddjobs_porter_jacket.dds",
+   "tint_mask": null,
+   "hides": "037ffc"
+  },
+  {
+   "models": [
+    "freestyle_human_m_legs_straightlegpants.adr",
+    "freestyle_human_f_legs_straightlegpants.adr",
+    "freestyle_fairy_m_legs_straightlegpants.adr",
+    "freestyle_fairy_f_legs_straightlegpants.adr"
+   ],
+   "texture_alias": "plus-outfits-oddjobs-porter-trousers",
+   "picture": "plus_outfits_oddjobs_porter_trousers.dds",
+   "tint_mask": null,
+   "hides": "3c0000"
+  },
+  {
+   "models": [
+    "freestyle_human_m_head_beanie_floppy.adr",
+    "freestyle_human_f_head_beanie_floppy.adr",
+    "freestyle_fairy_m_head_beanie_floppy.adr",
+    "freestyle_fairy_f_head_beanie_floppy.adr"
+   ],
+   "texture_alias": "plus-outfits-oddjobs-napper-cap",
+   "picture": "plus_outfits_oddjobs_napper_cap.dds",
+   "tint_mask": null,
+   "hides": ""
+  },
+  {
+   "models": [
+    "freestyle_human_m_chest_longsleevecuffed.adr",
+    "freestyle_human_f_chest_longsleevecuffed.adr",
+    "freestyle_fairy_m_chest_longsleevecuffed.adr",
+    "freestyle_fairy_f_chest_longsleevecuffed.adr"
+   ],
+   "texture_alias": "plus-outfits-oddjobs-napper-top",
+   "picture": "plus_outfits_oddjobs_napper_top.dds",
+   "tint_mask": null,
+   "hides": "033fdc"
+  },
+  {
+   "models": [
+    "freestyle_human_m_legs_baggypants.adr",
+    "freestyle_human_f_legs_baggypants.adr",
+    "freestyle_fairy_m_legs_baggypants.adr",
+    "freestyle_fairy_f_legs_baggypants.adr"
+   ],
+   "texture_alias": "plus-outfits-oddjobs-napper-bottoms",
+   "picture": "plus_outfits_oddjobs_napper_bottoms.dds",
+   "tint_mask": null,
+   "hides": "3c0000"
+  },
+  {
+   "models": [
+    "freestyle_human_m_head_glassesnerd.adr",
+    "freestyle_human_f_head_glassesnerd.adr",
+    "freestyle_fairy_m_head_glassesnerd.adr",
+    "freestyle_fairy_f_head_glassesnerd.adr"
+   ],
+   "texture_alias": "plus-outfits-oddjobs-marmalade-glasses",
+   "picture": "plus_outfits_oddjobs_marmalade_glasses.dds",
+   "tint_mask": null,
+   "hides": ""
+  },
+  {
+   "models": [
+    "freestyle_human_m_chest_labcoat.adr",
+    "freestyle_human_f_chest_labcoat.adr",
+    "freestyle_fairy_m_chest_labcoat.adr",
+    "freestyle_fairy_f_chest_labcoat.adr"
+   ],
+   "texture_alias": "plus-outfits-oddjobs-marmalade-coat",
+   "picture": "plus_outfits_oddjobs_marmalade_coat.dds",
+   "tint_mask": null,
+   "hides": "033ffc"
+  },
+  {
+   "models": [
+    "freestyle_human_m_legs_straightlegpants.adr",
+    "freestyle_human_f_legs_straightlegpants.adr",
+    "freestyle_fairy_m_legs_straightlegpants.adr",
+    "freestyle_fairy_f_legs_straightlegpants.adr"
+   ],
+   "texture_alias": "plus-outfits-oddjobs-marmalade-trousers",
+   "picture": "plus_outfits_oddjobs_marmalade_trousers.dds",
+   "tint_mask": null,
+   "hides": "3c0000"
+  },
+  {
+   "models": [
+    "freestyle_human_m_head_fisherman.adr",
+    "freestyle_human_f_head_fisherman.adr",
+    "freestyle_fairy_m_head_fisherman.adr",
+    "freestyle_fairy_f_head_fisherman.adr"
+   ],
+   "texture_alias": "plus-outfits-oddjobs-puddle-hat",
+   "picture": "plus_outfits_oddjobs_puddle_hat.dds",
+   "tint_mask": null,
+   "hides": ""
+  },
+  {
+   "models": [
+    "freestyle_human_m_chest_longjacket.adr",
+    "freestyle_human_f_chest_longjacket.adr",
+    "freestyle_fairy_m_chest_longjacket.adr",
+    "freestyle_fairy_f_chest_longjacket.adr"
+   ],
+   "texture_alias": "plus-outfits-oddjobs-puddle-coat",
+   "picture": "plus_outfits_oddjobs_puddle_coat.dds",
+   "tint_mask": null,
+   "hides": "037ffc"
+  },
+  {
+   "models": [
+    "freestyle_human_m_feet_longboots.adr",
+    "freestyle_human_f_feet_longboots.adr",
+    "freestyle_fairy_m_feet_longboots.adr",
+    "freestyle_fairy_f_feet_longboots.adr"
+   ],
+   "texture_alias": "plus-outfits-oddjobs-puddle-boots",
+   "picture": "plus_outfits_oddjobs_puddle_boots.dds",
+   "tint_mask": null,
+   "hides": "c00000"
+  },
+  {
+   "models": [
+    "freestyle_human_m_head_strawhat.adr",
+    "freestyle_human_f_head_strawhat.adr",
+    "freestyle_fairy_m_head_strawhat.adr",
+    "freestyle_fairy_f_head_strawhat.adr"
+   ],
+   "texture_alias": "plus-outfits-oddjobs-cloud-hat",
+   "picture": "plus_outfits_oddjobs_cloud_hat.dds",
+   "tint_mask": null,
+   "hides": ""
+  },
+  {
+   "models": [
+    "freestyle_human_m_chest_layeredshirt.adr",
+    "freestyle_human_f_chest_layeredshirt.adr",
+    "freestyle_fairy_m_chest_layeredshirt.adr",
+    "freestyle_fairy_f_chest_layeredshirt.adr"
+   ],
+   "texture_alias": "plus-outfits-oddjobs-cloud-shirt",
+   "picture": "plus_outfits_oddjobs_cloud_shirt.dds",
+   "tint_mask": null,
+   "hides": "037ffc"
+  },
+  {
+   "models": [
+    "freestyle_human_m_legs_baggypants.adr",
+    "freestyle_human_f_legs_baggypants.adr",
+    "freestyle_fairy_m_legs_baggypants.adr",
+    "freestyle_fairy_f_legs_baggypants.adr"
+   ],
+   "texture_alias": "plus-outfits-oddjobs-cloud-trousers",
+   "picture": "plus_outfits_oddjobs_cloud_trousers.dds",
+   "tint_mask": null,
+   "hides": "3c0000"
+  },
+  {
+   "models": [
+    "freestyle_human_m_head_bowlerhat.adr",
+    "freestyle_human_f_head_bowlerhat.adr",
+    "freestyle_fairy_m_head_bowlerhat.adr",
+    "freestyle_fairy_f_head_bowlerhat.adr"
+   ],
+   "texture_alias": "plus-outfits-oddjobs-sock-hat",
+   "picture": "plus_outfits_oddjobs_sock_hat.dds",
+   "tint_mask": null,
+   "hides": ""
+  },
+  {
+   "models": [
+    "freestyle_human_m_chest_longjacket.adr",
+    "freestyle_human_f_chest_longjacket.adr",
+    "freestyle_fairy_m_chest_longjacket.adr",
+    "freestyle_fairy_f_chest_longjacket.adr"
+   ],
+   "texture_alias": "plus-outfits-oddjobs-sock-coat",
+   "picture": "plus_outfits_oddjobs_sock_coat.dds",
+   "tint_mask": null,
+   "hides": "037ffc"
+  },
+  {
+   "models": [
+    "freestyle_human_m_feet_boots.adr",
+    "freestyle_human_f_feet_boots.adr",
+    "freestyle_fairy_m_feet_boots.adr",
+    "freestyle_fairy_f_feet_boots.adr"
+   ],
+   "texture_alias": "plus-outfits-oddjobs-sock-boots",
+   "picture": "plus_outfits_oddjobs_sock_boots.dds",
+   "tint_mask": null,
+   "hides": "c00000"
+  }
+ ]
+}

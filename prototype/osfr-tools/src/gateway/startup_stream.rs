@@ -101,7 +101,7 @@ impl Gateway {
         let mut collections = crate::progression_extras::CollectionLedger::default();
         if let Some(game) = gameplay {
             let current = game.state();
-            data.inventory = current.inventory;
+            data.inventory = game.shown_inventory();
             collections = current.progression_extras.unwrap_or_default().collections;
             self.apply_profile_state(&mut data, current.profiles.as_ref(), game)?;
             data.jobs.profiles.extend(game.staff_job_rows());

@@ -218,15 +218,13 @@ impl Cooking {
     }
 
     /// This content with one character's save, checked against it.
-    fn restore(mut self, state: CookingState) -> io::Result<Self> {
-        Self::validate_state(&state)?;
-        if state
-            .active_recipe_key
-            .as_ref()
-            .is_some_and(|key| !self.recipes.contains_key(key))
-        {
-            return Err(invalid("saved cooking recipe is unavailable"));
+    fn restore(mut self, mut state: CookingState) -> io::Result<Self> {
+        // The recipe of a mod that is off, also when it was finished long ago. A run of it takes
+        // its materials only at the end, so nothing is lost with it.
+        if (state.active_recipe_key.as_ref()).is_some_and(|key| !self.recipes.contains_key(key)) {
+            (state.active_recipe_key, state.active) = (None, None);
         }
+        Self::validate_state(&state)?;
         self.state = state;
         Ok(self)
     }
@@ -1233,6 +1231,21 @@ mod ordinary_quit {
                 .unwrap();
             assert_eq!(closed.replies, vec![header(19, FIRST_INSTANCE)]);
             assert!(terminal.state().active.is_none());
+        }
+    }
+
+    #[test]
+    fn a_recipe_of_a_mod_that_is_off_never_keeps_the_player_out() {
+        let fixture = Fixture::new();
+        let mut game = fixture.load(None);
+        game.begin(PROFILE).unwrap();
+        let mut state = game.state().clone();
+        state.active_recipe_key = Some("chef.of_a_mod".into());
+        for run in [state.active.clone(), None] {
+            state.active = run;
+            let back = fixture.load(Some(state.clone()));
+            assert!(!back.active() && back.state().next_instance_id == state.next_instance_id);
+            assert_eq!(back.recipe_key(), back.opening_recipe_key());
         }
     }
 

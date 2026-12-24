@@ -585,6 +585,42 @@ fn the_login_lists_hold_exactly_what_can_be_bought() {
 }
 
 /// One colour that only its palette has (client `TintGroupMappings.txt`); the shop knows no fourth.
+/// A row whose definition comes after the list stays blank ("NaN") until its category is opened
+/// again, so the first window of a session brings every one that the login lacks, and only once.
+#[test]
+fn the_first_window_brings_every_listed_definition_before_the_list() {
+    let mut lists = osfr_tools::startup_snapshot::StartupSnapshot::load(
+        &stores().with_file_name("startup").join("snapshot.json"),
+    ).unwrap().catalogues.coin_store;
+    let mut game = Gameplay::load(&release(), None).unwrap();
+    game.adopt_coin_store_lists(&mut lists);
+    let mut shop = shop_from(&stores(), 0, 0);
+    shop.follow_events(|_| None);
+    shop.set_store_lists(coin_shop::StoreLists {
+        static_ids: lists.static_items.iter().map(|row| row.id).collect(),
+        dynamic: lists.dynamic_items.iter().map(|row| (row.id, row.unknown_words, row.unknown_flags)).collect(),
+    });
+    let missing: Vec<i32> = lists.static_items.iter().map(|row| row.id)
+        .filter(|&id| !shop.inventory().definition_was_captured(id)).collect();
+    assert!(!missing.is_empty());
+    let brought = |replies: &[Vec<u8>], shop: &CoinShop| {
+        let (list, batches) = replies.split_last().unwrap();
+        assert!(list.starts_with(&[165, 0, 9, 0]));
+        let sent = |id: &&i32| {
+            // Id, name, description and icon: a corrected price may follow.
+            let row = &shop.inventory().definition_record(**id).unwrap()[..16];
+            batches.iter().any(|batch| batch.windows(row.len()).any(|bytes| bytes == row))
+        };
+        missing.iter().filter(sent).count()
+    };
+    let first = shop.handle(&[165, 0, 8, 0]).unwrap().replies;
+    println!("{} definitions, {} bytes in {} packets", missing.len(),
+        first.iter().map(Vec::len).sum::<usize>(), first.len());
+    assert_eq!(brought(&first, &shop), missing.len());
+    let second = shop.handle(&[165, 0, 8, 0]).unwrap().replies;
+    assert!(brought(&second, &shop) * 20 < missing.len(), "only the corrected prices come again");
+}
+
 #[test]
 fn no_listed_row_offers_a_colour_that_the_purchase_refuses() {
     let mut lists = osfr_tools::startup_snapshot::StartupSnapshot::load(

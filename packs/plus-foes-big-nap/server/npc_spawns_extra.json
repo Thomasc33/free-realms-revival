@@ -1,0 +1,741 @@
+{
+ "records": {
+  "$append": [
+   {
+    "spawn_guid": 9790061001,
+    "legacy_npc_id": null,
+    "model_id": 136,
+    "model_file_name": "nannygoat.adr",
+    "name": "Uncounted Goat",
+    "name_string_id": 7070000,
+    "position": [
+     3.0,
+     11.65,
+     278.0
+    ],
+    "heading": -0.0,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061002,
+    "legacy_npc_id": null,
+    "model_id": 136,
+    "model_file_name": "nannygoat.adr",
+    "name": "Uncounted Goat",
+    "name_string_id": 7070000,
+    "position": [
+     -4.5,
+     10.56,
+     282.33
+    ],
+    "heading": -2.094,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061003,
+    "legacy_npc_id": null,
+    "model_id": 136,
+    "model_file_name": "nannygoat.adr",
+    "name": "Uncounted Goat",
+    "name_string_id": 7070000,
+    "position": [
+     -4.5,
+     10.71,
+     273.67
+    ],
+    "heading": -4.189,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061004,
+    "legacy_npc_id": null,
+    "model_id": 136,
+    "model_file_name": "nannygoat.adr",
+    "name": "Uncounted Goat",
+    "name_string_id": 7070000,
+    "position": [
+     -23.0,
+     9.9,
+     284.0
+    ],
+    "heading": -0.0,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061005,
+    "legacy_npc_id": null,
+    "model_id": 136,
+    "model_file_name": "nannygoat.adr",
+    "name": "Uncounted Goat",
+    "name_string_id": 7070000,
+    "position": [
+     -30.5,
+     8.62,
+     288.33
+    ],
+    "heading": -2.094,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061006,
+    "legacy_npc_id": null,
+    "model_id": 136,
+    "model_file_name": "nannygoat.adr",
+    "name": "Uncounted Goat",
+    "name_string_id": 7070000,
+    "position": [
+     -30.5,
+     9.57,
+     279.67
+    ],
+    "heading": -4.189,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061007,
+    "legacy_npc_id": null,
+    "model_id": 4,
+    "model_file_name": "robgoblin_m_basic.adr",
+    "name": "Pillow Snatcher",
+    "name_string_id": 7070001,
+    "position": [
+     -201.0,
+     -18.5,
+     271.0
+    ],
+    "heading": -0.0,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061008,
+    "legacy_npc_id": null,
+    "model_id": 4,
+    "model_file_name": "robgoblin_m_basic.adr",
+    "name": "Pillow Snatcher",
+    "name_string_id": 7070001,
+    "position": [
+     -208.5,
+     -19.52,
+     275.33
+    ],
+    "heading": -2.094,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061009,
+    "legacy_npc_id": null,
+    "model_id": 4,
+    "model_file_name": "robgoblin_m_basic.adr",
+    "name": "Pillow Snatcher",
+    "name_string_id": 7070001,
+    "position": [
+     -208.5,
+     -18.56,
+     266.67
+    ],
+    "heading": -4.189,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061010,
+    "legacy_npc_id": null,
+    "model_id": 4,
+    "model_file_name": "robgoblin_m_basic.adr",
+    "name": "Pillow Snatcher",
+    "name_string_id": 7070001,
+    "position": [
+     -171.0,
+     -12.7,
+     295.0
+    ],
+    "heading": -0.0,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061011,
+    "legacy_npc_id": null,
+    "model_id": 4,
+    "model_file_name": "robgoblin_m_basic.adr",
+    "name": "Pillow Snatcher",
+    "name_string_id": 7070001,
+    "position": [
+     -178.5,
+     -12.64,
+     299.33
+    ],
+    "heading": -2.094,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061012,
+    "legacy_npc_id": null,
+    "model_id": 4,
+    "model_file_name": "robgoblin_m_basic.adr",
+    "name": "Pillow Snatcher",
+    "name_string_id": 7070001,
+    "position": [
+     -178.5,
+     -13.85,
+     290.67
+    ],
+    "heading": -4.189,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061013,
+    "legacy_npc_id": null,
+    "model_id": 2052,
+    "model_file_name": "owl_m.adr",
+    "name": "Night Shift Owl",
+    "name_string_id": 7070002,
+    "position": [
+     -137.0,
+     7.0,
+     907.0
+    ],
+    "heading": -0.0,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061014,
+    "legacy_npc_id": null,
+    "model_id": 2052,
+    "model_file_name": "owl_m.adr",
+    "name": "Night Shift Owl",
+    "name_string_id": 7070002,
+    "position": [
+     -144.5,
+     7.12,
+     911.33
+    ],
+    "heading": -2.094,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061015,
+    "legacy_npc_id": null,
+    "model_id": 2052,
+    "model_file_name": "owl_m.adr",
+    "name": "Night Shift Owl",
+    "name_string_id": 7070002,
+    "position": [
+     -144.5,
+     7.44,
+     902.67
+    ],
+    "heading": -4.189,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061016,
+    "legacy_npc_id": null,
+    "model_id": 2052,
+    "model_file_name": "owl_m.adr",
+    "name": "Night Shift Owl",
+    "name_string_id": 7070002,
+    "position": [
+     -167.0,
+     17.5,
+     895.0
+    ],
+    "heading": -0.0,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061017,
+    "legacy_npc_id": null,
+    "model_id": 2052,
+    "model_file_name": "owl_m.adr",
+    "name": "Night Shift Owl",
+    "name_string_id": 7070002,
+    "position": [
+     -174.5,
+     17.44,
+     899.33
+    ],
+    "heading": -2.094,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061018,
+    "legacy_npc_id": null,
+    "model_id": 2052,
+    "model_file_name": "owl_m.adr",
+    "name": "Night Shift Owl",
+    "name_string_id": 7070002,
+    "position": [
+     -174.5,
+     16.62,
+     890.67
+    ],
+    "heading": -4.189,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061019,
+    "legacy_npc_id": null,
+    "model_id": 4201,
+    "model_file_name": "gloamling_m_default.adr",
+    "name": "Under-the-Bed Grump",
+    "name_string_id": 7070003,
+    "position": [
+     104.0,
+     60.95,
+     1183.0
+    ],
+    "heading": -0.0,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061020,
+    "legacy_npc_id": null,
+    "model_id": 4201,
+    "model_file_name": "gloamling_m_default.adr",
+    "name": "Under-the-Bed Grump",
+    "name_string_id": 7070003,
+    "position": [
+     96.5,
+     60.57,
+     1187.33
+    ],
+    "heading": -2.094,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061021,
+    "legacy_npc_id": null,
+    "model_id": 4201,
+    "model_file_name": "gloamling_m_default.adr",
+    "name": "Under-the-Bed Grump",
+    "name_string_id": 7070003,
+    "position": [
+     96.5,
+     59.61,
+     1178.67
+    ],
+    "heading": -4.189,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061022,
+    "legacy_npc_id": null,
+    "model_id": 4201,
+    "model_file_name": "gloamling_m_default.adr",
+    "name": "Under-the-Bed Grump",
+    "name_string_id": 7070003,
+    "position": [
+     52.54,
+     61.49,
+     1236.54
+    ],
+    "heading": -0.785,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061023,
+    "legacy_npc_id": null,
+    "model_id": 4201,
+    "model_file_name": "gloamling_m_default.adr",
+    "name": "Under-the-Bed Grump",
+    "name_string_id": 7070003,
+    "position": [
+     46.5,
+     61.01,
+     1237.33
+    ],
+    "heading": -2.094,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061024,
+    "legacy_npc_id": null,
+    "model_id": 4201,
+    "model_file_name": "gloamling_m_default.adr",
+    "name": "Under-the-Bed Grump",
+    "name_string_id": 7070003,
+    "position": [
+     46.5,
+     61.0,
+     1228.67
+    ],
+    "heading": -4.189,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061025,
+    "legacy_npc_id": null,
+    "model_id": 152,
+    "model_file_name": "cakeling_m_basic.adr",
+    "name": "Midnight Snack",
+    "name_string_id": 7070004,
+    "position": [
+     406.0,
+     70.5,
+     707.0
+    ],
+    "heading": -0.0,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061026,
+    "legacy_npc_id": null,
+    "model_id": 152,
+    "model_file_name": "cakeling_m_basic.adr",
+    "name": "Midnight Snack",
+    "name_string_id": 7070004,
+    "position": [
+     396.0,
+     70.55,
+     707.0
+    ],
+    "heading": -3.142,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061027,
+    "legacy_npc_id": null,
+    "model_id": 152,
+    "model_file_name": "cakeling_m_basic.adr",
+    "name": "Midnight Snack",
+    "name_string_id": 7070004,
+    "position": [
+     359.0,
+     69.85,
+     706.0
+    ],
+    "heading": -0.0,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061028,
+    "legacy_npc_id": null,
+    "model_id": 152,
+    "model_file_name": "cakeling_m_basic.adr",
+    "name": "Midnight Snack",
+    "name_string_id": 7070004,
+    "position": [
+     351.5,
+     70.84,
+     710.33
+    ],
+    "heading": -2.094,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061029,
+    "legacy_npc_id": null,
+    "model_id": 152,
+    "model_file_name": "cakeling_m_basic.adr",
+    "name": "Midnight Snack",
+    "name_string_id": 7070004,
+    "position": [
+     351.5,
+     71.55,
+     701.67
+    ],
+    "heading": -4.189,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061030,
+    "legacy_npc_id": null,
+    "model_id": 91,
+    "model_file_name": "bear_normal.adr",
+    "name": "Unslept Bear",
+    "name_string_id": 7070005,
+    "position": [
+     351.0,
+     104.35,
+     86.0
+    ],
+    "heading": -0.0,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061031,
+    "legacy_npc_id": null,
+    "model_id": 91,
+    "model_file_name": "bear_normal.adr",
+    "name": "Unslept Bear",
+    "name_string_id": 7070005,
+    "position": [
+     341.0,
+     105.35,
+     86.0
+    ],
+    "heading": -3.142,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061032,
+    "legacy_npc_id": null,
+    "model_id": 91,
+    "model_file_name": "bear_normal.adr",
+    "name": "Unslept Bear",
+    "name_string_id": 7070005,
+    "position": [
+     357.0,
+     106.05,
+     44.0
+    ],
+    "heading": -0.0,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061033,
+    "legacy_npc_id": null,
+    "model_id": 91,
+    "model_file_name": "bear_normal.adr",
+    "name": "Unslept Bear",
+    "name_string_id": 7070005,
+    "position": [
+     347.17,
+     106.46,
+     42.71
+    ],
+    "heading": -3.403,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061034,
+    "legacy_npc_id": null,
+    "model_id": 91,
+    "model_file_name": "bear_normal.adr",
+    "name": "Unslept Bear",
+    "name_string_id": 7070005,
+    "position": [
+     327.0,
+     113.7,
+     116.0
+    ],
+    "heading": -0.0,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   },
+   {
+    "spawn_guid": 9790061035,
+    "legacy_npc_id": null,
+    "model_id": 91,
+    "model_file_name": "bear_normal.adr",
+    "name": "Unslept Bear",
+    "name_string_id": 7070005,
+    "position": [
+     317.0,
+     114.0,
+     116.0
+    ],
+    "heading": -3.142,
+    "capture_match": null,
+    "source": [
+     {
+      "kind": "reconstructed",
+      "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Place chosen by us on open ground."
+     }
+    ]
+   }
+  ]
+ }
+}

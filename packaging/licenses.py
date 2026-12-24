@@ -56,7 +56,7 @@ VERSIONS = [
 ]
 # Where a program's own files and those of its packages are. The files of its Rust source that say what else it holds are there too.
 FOLDERS = {
-    "launcher": ("launcher", "playcount", "savesync", "tools/client-fixes", "packaging/icon", "packaging/windows/art"),
+    "launcher": ("launcher", "playcount", "savesync", "tools/client-fixes", "tools/fr-models", "packaging/icon", "packaging/windows/art"),
     "server": ("prototype/osfr-tools", "packaging/linux/server", "packaging/macos/server"),
     "phone": ("mobile",),
 }

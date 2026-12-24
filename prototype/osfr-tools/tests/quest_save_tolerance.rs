@@ -73,6 +73,8 @@ fn state(id: u32, counts: Vec<u32>, status: QuestStatus) -> QuestState {
         rescues: Vec::new(),
         provisioned: Default::default(),
         treats: None,
+        aside: Default::default(),
+        aside_selected: None,
     }
 }
 
@@ -431,6 +433,28 @@ fn removed_quests_drop_active_state_and_keep_completion_history() {
         QuestEngine::new(1, vec![definition(1, 2)], eligibility(1), Some(history)).unwrap();
     assert_eq!(engine.progress(1).unwrap().status, QuestStatus::Completed);
     assert_eq!(engine.progress(1).unwrap().counts, [2, 2]);
+}
+
+#[test]
+fn a_quest_of_a_mod_that_was_off_comes_back_with_its_rescues_and_chosen() {
+    let (of_mod, other) = (4_100_001, 1);
+    let load = |quests: &[u32], saved: QuestState| {
+        // As the save file has it.
+        let saved = serde_json::from_slice(&serde_json::to_vec(&saved).unwrap()).unwrap();
+        let quests = quests.iter().map(|id| definition(*id, 2)).collect();
+        QuestEngine::new(1, quests, eligibility(1), Some(saved)).unwrap().state().clone()
+    };
+    let mut saved = state(of_mod, vec![1, 0], QuestStatus::Active);
+    saved.quests.insert(other, QuestProgress { status: QuestStatus::Active, counts: vec![0, 0] });
+    saved.rescues = vec![(of_mod, 77)];
+    saved.selected_quest_id = Some(of_mod);
+    let off = load(&[other], load(&[other], saved.clone()));
+    assert_eq!((off.selected_quest_id, off.quests.len()), (None, 1));
+    assert_eq!(load(&[of_mod, other], off.clone()), saved);
+    // What the player has chosen meanwhile stays chosen.
+    let mut chosen = off;
+    chosen.selected_quest_id = Some(other);
+    assert_eq!(load(&[of_mod, other], chosen).selected_quest_id, Some(other));
 }
 
 #[test]

@@ -451,6 +451,9 @@ pub fn gateway_args(settings: &LocalSettings, client: &Path, plan: &RunPlan) -> 
     args
 }
 
+/// The first server release that knows format 2 mods. (R) The next one after 0.5.
+pub const NEW_THINGS_SINCE: (u32, u32, u32) = (0, 6, 0);
+
 /// The login command line in key-pair mode: the launcher's own profile key is the credential.
 pub fn login_args(settings: &LocalSettings, client: &Path, plan: &RunPlan) -> Vec<String> {
     let path = |p: &Path| p.display().to_string();
@@ -478,6 +481,13 @@ pub fn login_args(settings: &LocalSettings, client: &Path, plan: &RunPlan) -> Ve
         "--seconds".into(),
         "0".into(),
     ];
+    // Friends who join get the names of the new things too. An older login server stops at --mod.
+    let root = settings.bin_dir.parent().and_then(Path::parent);
+    if root.is_some_and(|root| server_release_at_least(root, NEW_THINGS_SINCE)) {
+        for folder in &settings.mods {
+            args.extend(["--mod".into(), path(folder)]);
+        }
+    }
     if let Some(public) = settings.public {
         args.extend([
             "--allow-public".into(),
@@ -722,13 +732,35 @@ fn admin_address(startup: &[u8]) -> Option<SocketAddr> {
 /// PLAY, while a game has the world: that of another launcher window, as a rule.
 pub const PLAYED_ELSEWHERE: &str = "Free Realms is already running from another launcher window. Close that game first.";
 
+/// The player's own world, while something else has its ports. Whoever answers there is not a stranger's server that
+/// pretends to be it: it is on this computer.
+pub const PORTS_TAKEN: &str = "Another Free Realms server is already running on this computer. Close the other launcher or server first, then press PLAY again.";
+
+/// Before our login server starts: only it may answer on `broker`, or [`LocalRealm::start`] takes another for it.
+fn nobody_answers(broker: SocketAddr) -> io::Result<()> {
+    match TcpStream::connect_timeout(&broker, Duration::from_millis(200)) {
+        Ok(_) => Err(io::Error::new(io::ErrorKind::AddrInUse, PORTS_TAKEN)),
+        Err(_) => Ok(()),
+    }
+}
+
 /// The gateway's own reasons that a player can do something about, in the player's words.
 fn why_refused(log: &str) -> Option<&'static str> {
     if log.contains("a world is still being moved in here") {
         Some("A move of your world was cut off. Press PLAY again: the launcher finishes the move first, then starts the game.")
+    } else if ["(os error 48)", "(os error 98)", "(os error 10048)"].iter().any(|taken| log.contains(taken)) {
+        // "Address already in use" on macOS, Linux and Windows; its words are in the system's language.
+        Some(PORTS_TAKEN)
     } else {
         (log.contains("save lease") && log.contains("would block")).then_some(PLAYED_ELSEWHERE)
     }
+}
+
+/// The error that a server ends with, on its last line behind its own name.
+fn last_words(log: &[u8]) -> String {
+    let log = String::from_utf8_lossy(log);
+    let last = log.lines().rev().find_map(|line| line.strip_prefix("osfr-")?.split_once(": "));
+    last.map_or_else(String::new, |(_, error)| format!(": {}", error.chars().take(300).collect::<String>()))
 }
 
 /// The running local realm. Dropping it stops both servers.
@@ -745,7 +777,61 @@ pub struct LocalRealm {
     pub identity: [u8; 32],
 }
 
+/// Too slow, or another server has the ports ([`PORTS_TAKEN`]): trying without some mods would not help.
+fn no_mods_fault(error: &io::Error) -> bool {
+    matches!(error.kind(), io::ErrorKind::TimedOut | io::ErrorKind::AddrInUse)
+}
+
+/// Start with all of `mods`, or else without those that keep the server from starting, which are
+/// given back with what it said. A server that does not start without any mods has another trouble,
+/// and so has one that takes too long: that wait happens once at most.
+fn without_faulty<T>(
+    mods: &[PathBuf],
+    mut start: impl FnMut(&[PathBuf]) -> io::Result<T>,
+) -> io::Result<(T, Vec<(PathBuf, String)>)> {
+    let first = match start(mods) {
+        Ok(started) => return Ok((started, Vec::new())),
+        // Not again for each mod: that would take minutes.
+        Err(error) if mods.is_empty() || no_mods_fault(&error) => return Err(error),
+        Err(error) => error,
+    };
+    let Ok(started) = start(&[]) else { return Err(first) };
+    let mut running = Some(started);
+    let (mut good, mut faulty) = (Vec::new(), Vec::new());
+    for one in mods {
+        // The one before stops first: both want the same world.
+        drop(running.take());
+        good.push(one.clone());
+        // With the last one this is all of them once more: the first time may have failed by chance.
+        match start(&good) {
+            Ok(started) => running = Some(started),
+            Err(error) if no_mods_fault(&error) => return Err(error),
+            Err(error) => {
+                good.pop();
+                faulty.push((one.clone(), error.to_string()));
+            }
+        }
+    }
+    let running = match running {
+        Some(running) => running,
+        None => start(&good)?,
+    };
+    Ok((running, faulty))
+}
+
 impl LocalRealm {
+    /// Like [`start`](Self::start), but a mod with a mistake does not keep the player out of their
+    /// own world: it is left out, as if it were off, and named.
+    pub fn start_with_mods(
+        settings: &LocalSettings,
+        client: &Path,
+        realm_dir: &Path,
+    ) -> io::Result<(Self, Vec<(PathBuf, String)>)> {
+        without_faulty(&settings.mods, |mods| {
+            Self::start(&LocalSettings { mods: mods.to_vec(), ..settings.clone() }, client, realm_dir)
+        })
+    }
+
     /// Start the gateway, then login, in `realm_dir` (the profile's local-realm folder), and wait
     /// until both listen. A failure stops whatever started and names the log to read.
     pub fn start(settings: &LocalSettings, client: &Path, realm_dir: &Path) -> io::Result<Self> {
@@ -822,6 +908,8 @@ impl LocalRealm {
         } else {
             realm.wait(|| udp_taken(plan.gateway), "gateway")?;
         }
+        // Not earlier: for a second window with the same world the gateway has the better answer.
+        nobody_answers(realm.broker)?;
         let login = login_args(settings, client, &plan);
         realm.spawn(&settings.program("osfr-login"), &login, "login", saves)?;
         realm.wait(
@@ -881,15 +969,15 @@ impl LocalRealm {
             if let Some(child) = self.children.last_mut() {
                 if let Ok(Some(status)) = child.try_wait() {
                     let log = self.log_dir.join(format!("{name}.log"));
-                    let what = format!("The local {name} stopped ({status}); see {}", log.display());
                     let said = fs::read(&log).unwrap_or_default();
-                    return Err(io::Error::other(match why_refused(&String::from_utf8_lossy(&said)) {
+                    let what = format!("The local {name} stopped ({status}){}; see {}", last_words(&said), log.display());
+                    return Err(match why_refused(&String::from_utf8_lossy(&said)) {
                         Some(why) => {
                             log::warn!("{what}");
-                            why.to_owned()
+                            io::Error::new(if why == PORTS_TAKEN { io::ErrorKind::AddrInUse } else { io::ErrorKind::Other }, why)
                         }
-                        None => what,
-                    }));
+                        None => io::Error::other(what),
+                    });
                 }
             }
             std::thread::sleep(Duration::from_millis(200));
@@ -980,6 +1068,70 @@ mod tests {
         assert_eq!(adopt_install(&old, &home), home);
         assert_eq!(adopt_install(&home, &home), home);
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_world_starts_without_the_mods_that_have_a_mistake() {
+        let mods: Vec<PathBuf> = ["a", "b", "c", "d"].map(PathBuf::from).into();
+        let running = std::cell::Cell::new(0);
+        struct Server<'a>(&'a std::cell::Cell<i32>, Vec<PathBuf>);
+        impl Drop for Server<'_> {
+            fn drop(&mut self) {
+                self.0.set(self.0.get() - 1);
+            }
+        }
+        for bad in [&[][..], &["b"], &["d"], &["a", "d"], &["a", "b", "c", "d"]] {
+            let (server, faulty) = without_faulty(&mods, |mods| {
+                assert_eq!(running.get(), 0, "one at a time");
+                if let Some(one) = mods.iter().find(|one| bad.iter().any(|bad| one.as_os_str() == *bad)) {
+                    return Err(io::Error::other(format!("{} has a mistake", one.display())));
+                }
+                running.set(1);
+                Ok(Server(&running, mods.to_vec()))
+            })
+            .unwrap();
+            let left: Vec<&str> = faulty.iter().map(|(folder, _)| folder.to_str().unwrap()).collect();
+            assert_eq!((left, server.1.len()), (bad.to_vec(), mods.len() - bad.len()));
+        }
+        // By chance, once: nobody is to blame. Too slow later on: no more waiting.
+        for (then, tries_most) in [(None, 6), (Some(io::ErrorKind::TimedOut), 3), (Some(io::ErrorKind::AddrInUse), 3)] {
+            let mut tries = 0;
+            let started = without_faulty(&mods, |mods| {
+                tries += 1;
+                match (tries, then) {
+                    (1, _) => Err(io::Error::other("the port was still in use")),
+                    (3, Some(kind)) => Err(kind.into()),
+                    _ => Ok(mods.len()),
+                }
+            });
+            assert_eq!((started.ok(), tries), (then.is_none().then(|| (4, Vec::new())), tries_most));
+        }
+        // Not the fault of a mod: the first error, and no more than two tries.
+        let mut tries = 0;
+        let failed = without_faulty::<()>(&mods, |mods| {
+            tries += 1;
+            Err(io::Error::other(format!("disk, {} mods", mods.len())))
+        });
+        assert_eq!((failed.unwrap_err().to_string().as_str(), tries), ("disk, 4 mods", 2));
+    }
+
+    /// Another server on the port of the player's own world is on this computer, and no reason to warn of a stranger.
+    #[test]
+    fn a_taken_port_says_that_another_server_runs_here() {
+        let other = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let broker = other.local_addr().unwrap();
+        let refused = nobody_answers(broker).unwrap_err();
+        assert_eq!((refused.kind(), refused.to_string().as_str()), (io::ErrorKind::AddrInUse, PORTS_TAKEN));
+        drop(other);
+        nobody_answers(broker).unwrap();
+        // A server that found the port taken by itself, and no second try without the mods.
+        assert_eq!(why_refused("osfr-login: Address already in use (os error 48)\n"), Some(PORTS_TAKEN));
+        let mut tries = 0;
+        let failed = without_faulty::<()>(&["one".into()], |_| {
+            tries += 1;
+            Err(io::Error::new(io::ErrorKind::AddrInUse, PORTS_TAKEN))
+        });
+        assert_eq!((failed.unwrap_err().kind(), tries), (io::ErrorKind::AddrInUse, 1));
     }
 
     #[cfg(unix)]

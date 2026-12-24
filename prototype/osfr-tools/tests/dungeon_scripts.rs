@@ -4065,6 +4065,60 @@ fn the_rumbledome_traps_answer_only_after_the_last_gladiator() {
     assert!(engine.fight_run().unwrap().exit_is_open());
 }
 
+#[test]
+fn zandro_waits_until_the_last_camp_is_beaten() {
+    let mut engine = shipped_engine();
+    engine.set_player_guid(77);
+    engine.set_player_job(BRAWLER, 13);
+    engine.begin(14128, at([0.; 3]), BRAWLER).unwrap();
+    engine.on_zone_ready(BRAWLER, 1000).unwrap();
+    engine.toggle_god();
+    let fight = engine.fight_run().unwrap().definition().clone();
+    let (boss, spot) = actor(&fight, "boss");
+    let strayed = |engine: &EncounterEngine| {
+        let at = engine.standing_enemies().into_iter().find(|e| e.0 == boss).unwrap().1;
+        (at[0] - spot[0]).hypot(at[2] - spot[2])
+    };
+    let mut now = 2000;
+    // At the camp the player is well inside the distance from which he used to join in.
+    let camp = actor(&fight, "camp_4_2").1;
+    for _ in 0..20 {
+        now += 500;
+        engine.tick(camp, BRAWLER, now).unwrap();
+    }
+    assert!(strayed(&engine) < 1.0, "he joined the camp's fight");
+    for key in ["camp_4_1", "camp_4_2"] {
+        finishing_blow(&mut engine, actor(&fight, key).0, BRAWLER, &mut now);
+    }
+    for _ in 0..20 {
+        now += 500;
+        engine.tick(camp, BRAWLER, now).unwrap();
+    }
+    assert!(strayed(&engine) < 1.0, "he left before the riders reached him");
+    let road_end = [222.0, 98.35, 449.0];
+    for _ in 0..20 {
+        now += 500;
+        engine.tick(road_end, BRAWLER, now).unwrap();
+    }
+    assert!(strayed(&engine) > 2.0, "he never came");
+}
+
+#[test]
+fn the_power_cart_goes_round_the_barrier_and_ends_at_the_way_out() {
+    let path = content_dir().join("fights/14131.json");
+    let fight: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let spot = |v: &serde_json::Value| [0, 2].map(|i| v[i].as_f64().unwrap());
+    let road: Vec<[f64; 2]> = ["road_1", "road_2", "road_3"].iter()
+        .flat_map(|leg| fight["points"][leg].as_array().unwrap().iter().map(spot))
+        .collect();
+    // The client stops a player at x 594.7 from z 514 northward; nothing on the server knows it.
+    for leg in road.windows(2).filter(|leg| (leg[0][0] < 594.7) != (leg[1][0] < 594.7)) {
+        assert!(leg[0][1].max(leg[1][1]) <= 513.0, "the cart crosses the barrier: {leg:?}");
+    }
+    let (end, door) = (road[road.len() - 1], spot(&fight["place"]["exit_door"]));
+    assert!((end[0] - door[0]).hypot(end[1] - door[1]) < 15.0);
+}
+
 // An AddNpc with a visible name is not enough: the client needs a bar and
 // current HP for that same actor *after* it exists, before its first hit.
 fn combat_plate(packets: &[Vec<u8>], guid: u64) -> osfr_tools::startup_world::NpcSpawn {

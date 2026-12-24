@@ -119,6 +119,17 @@ impl Gameplay {
         self.breadcrumb_crosswalk = crosswalk;
     }
 
+    /// The packs this player's launcher named at the login (`mods::named`).
+    pub fn set_packs(&mut self, packs: BTreeSet<String>) {
+        self.packs = packs;
+    }
+
+    /// Whether this player's client has the files of a pack. Without them its places and scenes
+    /// cannot be shown, so nobody is sent there.
+    pub fn has_pack(&self, id: &str) -> bool {
+        self.packs.contains(id)
+    }
+
     /// Replace account rules after account configuration or membership changes.
     pub fn set_game_rules(&mut self, rules: GameRuleSet) {
         if let Some(shop) = &mut self.npc_coin_shop {

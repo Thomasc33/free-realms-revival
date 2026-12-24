@@ -1,0 +1,389 @@
+{
+ "schema_version": 1,
+ "records": [
+  {
+   "id": 4106001,
+   "title_string_id": 7090052,
+   "giver_npc_id": 9790070001,
+   "prerequisite_quest_ids": [],
+   "description_string_id": 7090053,
+   "intro_text_string_id": 7090054,
+   "end_text_string_id": 7090055,
+   "objectives": [
+    {
+     "kind": "talk_to_npc",
+     "id": 1,
+     "text_string_id": 7090056,
+     "npc_id": 9000000170,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) Open Door Days: made by this project, not part of the original game."
+      }
+     ],
+     "lines": [
+      {
+       "text_id": 7090057,
+       "response_text_id": 7090058
+      },
+      {
+       "text_id": 7090059,
+       "response_text_id": 7090060
+      }
+     ],
+     "complete_after_dialogue": true
+    },
+    {
+     "kind": "talk_to_npc",
+     "id": 2,
+     "text_string_id": 7090061,
+     "npc_id": 9000000028,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) Open Door Days: made by this project, not part of the original game."
+      }
+     ],
+     "lines": [
+      {
+       "text_id": 7090062,
+       "response_text_id": 7090063
+      },
+      {
+       "text_id": 7090064,
+       "response_text_id": 7090065
+      }
+     ],
+     "complete_after_dialogue": true
+    },
+    {
+     "kind": "talk_to_npc",
+     "id": 3,
+     "text_string_id": 7090066,
+     "npc_id": 9790070001,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) Open Door Days: made by this project, not part of the original game."
+      }
+     ]
+    }
+   ],
+   "rewards": [
+    {
+     "coins": 25,
+     "items": [
+      {
+       "definition_id": 3518008,
+       "count": 1,
+       "source": [
+        {
+         "kind": "reconstructed",
+         "evidence": "(R) Open Door Days: made by this project, not part of the original game."
+        }
+       ]
+      }
+     ],
+     "job_xp": {},
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) Open Door Days: made by this project, not part of the original game. Coins follow the small sums of the original quests."
+      }
+     ]
+    }
+   ],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) Open Door Days: made by this project, not part of the original game."
+    }
+   ],
+   "enabled": true
+  },
+  {
+   "id": 4106002,
+   "title_string_id": 7090067,
+   "giver_npc_id": 9790070001,
+   "prerequisite_quest_ids": [
+    4106001
+   ],
+   "description_string_id": 7090068,
+   "intro_text_string_id": 7090069,
+   "end_text_string_id": 7090070,
+   "objectives": [
+    {
+     "kind": "collect_node",
+     "id": 1,
+     "text_string_id": 7090071,
+     "node_type": "plus-home-big-hand",
+     "quantity": 1,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) Open Door Days: made by this project, not part of the original game. Made for this quest."
+      }
+     ]
+    },
+    {
+     "kind": "collect_node",
+     "id": 2,
+     "text_string_id": 7090072,
+     "node_type": "plus-home-little-door",
+     "quantity": 1,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) Open Door Days: made by this project, not part of the original game. Made for this quest."
+      }
+     ]
+    },
+    {
+     "kind": "collect_node",
+     "id": 3,
+     "text_string_id": 7090073,
+     "node_type": "plus-home-cuckoo",
+     "quantity": 1,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) Open Door Days: made by this project, not part of the original game. Made for this quest."
+      }
+     ]
+    },
+    {
+     "kind": "collect_node",
+     "id": 4,
+     "text_string_id": 7090074,
+     "node_type": "plus-home-key",
+     "quantity": 1,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) Open Door Days: made by this project, not part of the original game. Made for this quest."
+      }
+     ]
+    },
+    {
+     "kind": "collect_node",
+     "id": 5,
+     "text_string_id": 7090075,
+     "node_type": "plus-home-pendulum",
+     "quantity": 1,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) Open Door Days: made by this project, not part of the original game. Made for this quest."
+      }
+     ]
+    },
+    {
+     "kind": "collect_node",
+     "id": 6,
+     "text_string_id": 7090076,
+     "node_type": "plus-home-little-hand",
+     "quantity": 1,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) Open Door Days: made by this project, not part of the original game. Made for this quest."
+      }
+     ]
+    },
+    {
+     "kind": "collect_node",
+     "id": 7,
+     "text_string_id": 7090077,
+     "node_type": "plus-home-twelve",
+     "quantity": 1,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) Open Door Days: made by this project, not part of the original game. Made for this quest."
+      }
+     ]
+    },
+    {
+     "kind": "collect_node",
+     "id": 8,
+     "text_string_id": 7090078,
+     "node_type": "plus-home-chime",
+     "quantity": 1,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) Open Door Days: made by this project, not part of the original game. Made for this quest."
+      }
+     ]
+    },
+    {
+     "kind": "talk_to_npc",
+     "id": 9,
+     "text_string_id": 7090079,
+     "npc_id": 9790070001,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) Open Door Days: made by this project, not part of the original game."
+      }
+     ],
+     "lines": [
+      {
+       "text_id": 7090080,
+       "response_text_id": 7090081
+      },
+      {
+       "text_id": 7090082,
+       "response_text_id": 7090083
+      }
+     ],
+     "complete_after_dialogue": true
+    }
+   ],
+   "rewards": [
+    {
+     "coins": 60,
+     "items": [
+      {
+       "definition_id": 3518022,
+       "count": 1,
+       "source": [
+        {
+         "kind": "reconstructed",
+         "evidence": "(R) Open Door Days: made by this project, not part of the original game."
+        }
+       ]
+      }
+     ],
+     "job_xp": {},
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) Open Door Days: made by this project, not part of the original game. Coins follow the small sums of the original quests."
+      }
+     ]
+    }
+   ],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) Open Door Days: made by this project, not part of the original game."
+    }
+   ],
+   "enabled": true
+  },
+  {
+   "id": 4106003,
+   "title_string_id": 7090084,
+   "giver_npc_id": 9790070001,
+   "prerequisite_quest_ids": [
+    4106002
+   ],
+   "description_string_id": 7090085,
+   "intro_text_string_id": 7090086,
+   "end_text_string_id": 7090087,
+   "objectives": [
+    {
+     "kind": "emote_at",
+     "id": 1,
+     "text_string_id": 7090088,
+     "phrase_id": 145,
+     "zone_id": 0,
+     "position": [
+      -1406.0,
+      -27.8,
+      356.0
+     ],
+     "radius": 20,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) Open Door Days: made by this project, not part of the original game. Quick chat Cheer."
+      }
+     ]
+    },
+    {
+     "kind": "talk_to_npc",
+     "id": 2,
+     "text_string_id": 7090089,
+     "npc_id": 9500000540,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) Open Door Days: made by this project, not part of the original game."
+      }
+     ],
+     "lines": [
+      {
+       "text_id": 7090090,
+       "response_text_id": 7090091
+      },
+      {
+       "text_id": 7090092,
+       "response_text_id": 7090093
+      },
+      {
+       "text_id": 7090094,
+       "response_text_id": 7090095
+      }
+     ],
+     "complete_after_dialogue": true
+    },
+    {
+     "kind": "talk_to_npc",
+     "id": 3,
+     "text_string_id": 7090096,
+     "npc_id": 9790070001,
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) Open Door Days: made by this project, not part of the original game."
+      }
+     ],
+     "lines": [
+      {
+       "text_id": 7090097,
+       "response_text_id": 7090098
+      },
+      {
+       "text_id": 7090099,
+       "response_text_id": 7090100
+      }
+     ],
+     "complete_after_dialogue": true
+    }
+   ],
+   "rewards": [
+    {
+     "coins": 40,
+     "items": [
+      {
+       "definition_id": 3518007,
+       "count": 1,
+       "source": [
+        {
+         "kind": "reconstructed",
+         "evidence": "(R) Open Door Days: made by this project, not part of the original game."
+        }
+       ]
+      }
+     ],
+     "job_xp": {},
+     "source": [
+      {
+       "kind": "reconstructed",
+       "evidence": "(R) Open Door Days: made by this project, not part of the original game. Coins follow the small sums of the original quests."
+      }
+     ]
+    }
+   ],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) Open Door Days: made by this project, not part of the original game."
+    }
+   ],
+   "enabled": true
+  }
+ ]
+}

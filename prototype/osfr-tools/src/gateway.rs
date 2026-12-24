@@ -1314,6 +1314,12 @@ impl Gateway {
         self.trace_enabled = enabled;
     }
 
+    pub fn set_packs(&mut self, packs: std::collections::BTreeSet<String>) {
+        if let Some(gameplay) = self.gameplay.as_deref_mut() {
+            gameplay.set_packs(packs);
+        }
+    }
+
     pub fn set_game_rules(&mut self, rules: crate::game_rules::GameRuleSet) {
         if let Some(gameplay) = self.gameplay.as_deref_mut() {
             gameplay.set_game_rules(rules);

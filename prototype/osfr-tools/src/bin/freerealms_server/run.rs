@@ -231,7 +231,7 @@ impl Supervisor<'_> {
         server.ready = false;
         let arguments = match which {
             GAME => gateway_arguments(self.world, self.config, &self.mods.0),
-            _ => login_arguments(self.world, self.config, self.mods.1.clone()),
+            _ => login_arguments(self.world, self.config, &self.mods.0, self.mods.1.clone()),
         };
         let mut command = Command::new(doctor::program(self.config, server.name)?);
         command
@@ -409,7 +409,7 @@ fn gateway_arguments(world: &World, config: &Config, mods: &[PathBuf]) -> Vec<St
     arguments
 }
 
-fn login_arguments(world: &World, config: &Config, look_packs: Option<PathBuf>) -> Vec<String> {
+fn login_arguments(world: &World, config: &Config, mods: &[PathBuf], look_packs: Option<PathBuf>) -> Vec<String> {
     let path = |path: PathBuf| path.display().to_string();
     let game = match config.access {
         // Players outside get --advertise; this computer uses loopback.
@@ -444,6 +444,9 @@ fn login_arguments(world: &World, config: &Config, look_packs: Option<PathBuf>) 
         "0".into(),
         "--stop-with-stdin".into(),
     ];
+    for folder in mods {
+        arguments.extend(["--mod".into(), path(folder.clone())]);
+    }
     if let Some(list) = look_packs {
         arguments.extend(["--mod-list".into(), path(list)]);
     }
@@ -567,7 +570,7 @@ mod tests {
             ("access = public\naddress = 8.8.4.4", "0.0.0.0", Some("--allow-public")),
         ] {
             let config = Config::parse(text).unwrap();
-            for arguments in [gateway_arguments(&world, &config, &[]), login_arguments(&world, &config, None)] {
+            for arguments in [gateway_arguments(&world, &config, &[]), login_arguments(&world, &config, &[], None)] {
                 assert!(arguments.iter().any(|a| a.starts_with(listen)), "{arguments:?}");
                 let flags: Vec<_> = arguments.iter().filter(|a| a.starts_with("--allow")).map(String::as_str).collect();
                 assert_eq!(flags, flag.into_iter().collect::<Vec<_>>());

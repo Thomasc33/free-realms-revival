@@ -9,6 +9,7 @@ use osfr_tools::{
     linked_identity::{LinkedIdentities, Login, Policy, Recorded, STATEMENT_BYTES},
     login::{self, LoginConfig, LoginService, Rc4},
     login_auth::{Enrollment, LoginAuth, LoginFailures, failure_key, login_handle_hash},
+    mods::{basics, named},
     net_policy::{Admission, Bucket, IpLimiter},
     session::{clock_reflect, decode_controls},
     soe::{
@@ -63,6 +64,7 @@ struct Options {
     listing_key_file: Option<PathBuf>,
     /// The look packs players are offered (`mods::pack_list`).
     mod_list: Option<PathBuf>,
+    mods: Vec<PathBuf>,
     /// L078: the role open enrollment gives a new account (player, tester or builder).
     new_account_role: AccountRole,
     tables: Resources,
@@ -103,6 +105,7 @@ impl Options {
         let mut auth_bind: SocketAddr = "127.0.0.1:20043".parse()?;
         let mut server_id_file = None;
         let (mut open_enrollment, mut enroll_handles, mut max_accounts) = (false, None, 64);
+        let mut mods = Vec::new();
         while let Some(flag) = args.next() {
             if flag == "--allow-lan" {
                 allow_lan = true;
@@ -135,6 +138,7 @@ impl Options {
                 "--advertise" => advertise = Some(value),
                 "--listing-key-file" => listing_key_file = Some(PathBuf::from(value)),
                 "--mod-list" => mod_list = Some(PathBuf::from(value)),
+                "--mod" => mods.push(PathBuf::from(value)),
                 "--new-account-role" => {
                     new_account_role = match AccountRole::parse(&value) {
                         Some(role @ (AccountRole::Player | AccountRole::Tester | AccountRole::Builder)) => role,
@@ -243,6 +247,7 @@ impl Options {
             auth_bind,
             listing_key_file,
             mod_list,
+            mods,
             new_account_role,
             shared_id,
             shared_id_keys,
@@ -301,6 +306,10 @@ struct Broker {
     ips: IpLimiter,
     native_ips: IpLimiter,
     global: Bucket,
+    /// The same two for what a launcher asks about mods at each start (types 9 and 10), so that it
+    /// takes nothing from the player's logins.
+    mod_ips: IpLimiter,
+    mod_global: Bucket,
     allow_lan: bool,
     /// L075: a wildcard broker bind (`--allow-public`) admits every peer.
     bind: IpAddr,
@@ -311,6 +320,10 @@ struct Broker {
     listing: Option<SigningKey>,
     /// `--mod-list`: the look packs this server uses, as checked JSON (`mods::pack_list`).
     mods: Vec<u8>,
+    /// `--mod`, as for the gateway: the new things of those mods (`mods::sent_things`), and which of
+    /// them have files for the client (`mods::packs`).
+    things: Vec<u8>,
+    packs: Vec<(u32, String)>,
     shared_ids: LinkedIdentities,
 }
 
@@ -331,6 +344,8 @@ impl Broker {
             // including success and malformed frames. Shared NAT/tunnel budget.
             ips: IpLimiter::new(20.0 / 60.0, 20.0, 1024),
             native_ips: IpLimiter::new(20.0 / 60.0, 20.0, 1024),
+            mod_ips: IpLimiter::new(20.0 / 60.0, 20.0, 1024),
+            mod_global: Bucket::full(20.0, Instant::now()),
             global: Bucket::full(20.0, Instant::now()),
             allow_lan: options.allow_lan,
             bind: options.auth_bind.ip(),
@@ -361,6 +376,8 @@ impl Broker {
                 Some(path) => osfr_tools::mods::pack_list(&fs::read(path)?)?,
                 None => Vec::new(),
             },
+            things: osfr_tools::mods::sent_things(&options.mods)?,
+            packs: osfr_tools::mods::packs(&options.mods)?,
             shared_ids: LinkedIdentities::open(
                 options.shared_id,
                 options.shared_id_keys.as_deref(),
@@ -369,12 +386,17 @@ impl Broker {
         })
     }
 
-    /// Type 4 asks for the look packs: 1, a u32 length and the JSON list. A server without any, or
-    /// from before type 4, gives the usual refusal, which the launcher reads as none.
+    /// Type 4 asks for the look packs: 1, a u32 length and the JSON list. Type 9 asks for the new
+    /// things, in the same way. A server without any, or an older one, gives the usual refusal, which
+    /// the launcher reads as none.
     fn reply(&mut self, path: &std::path::Path, body: &[u8], peer: IpAddr, now: Instant) -> Vec<u8> {
-        if body == b"AUTH2\x04\0\0\0\0" && !self.mods.is_empty() {
-            let length = self.mods.len() as u32;
-            return [&[1][..], &length.to_le_bytes(), &self.mods].concat();
+        let asked = match body {
+            b"AUTH2\x04\0\0\0\0" => &self.mods,
+            b"AUTH2\x09\0\0\0\0" => &self.things,
+            _ => &Vec::new(),
+        };
+        if !asked.is_empty() {
+            return [&[1][..], &(asked.len() as u32).to_le_bytes(), asked].concat();
         }
         self.answer(path, body, peer, now).to_vec()
     }
@@ -491,6 +513,13 @@ impl Broker {
                     let key = self.listing.as_ref()?;
                     reply[1..65].copy_from_slice(&listing_proof(key, &self.server_id, nonce));
                 }
+                // A launcher names the packs it has put into the client that will use this token.
+                10 if (38..=38 + 4 * basics::MAX_NAMED).contains(&body.len()) && body.len() % 4 == 2 => {
+                    let named: Vec<u32> =
+                        body[38..].chunks_exact(4).map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
+                    let ids = self.packs.iter().filter(|(mark, _)| named.contains(mark)).map(|(_, id)| id.clone());
+                    self.auth.name_packs(&body[6..38], ids.collect())?;
+                }
                 // A launcher asks whether a shared ID is wanted: 1 it may show one, 2 it must.
                 6 if body[6..] == [0; 4] => reply[1] = self.shared_ids.policy().wire()?,
                 _ => return None,
@@ -506,6 +535,20 @@ impl Broker {
             );
         }
         reply
+    }
+
+    /// Every connection was counted as a login when it came in. One about mods is counted as such
+    /// instead, and refused when there were too many of those: then it stays a login, too.
+    fn admits_kind(&mut self, body: &[u8], peer: IpAddr, now: Instant) -> bool {
+        if !matches!(body, [b'A', b'U', b'T', b'H', b'2', 9 | 10, ..]) {
+            return true;
+        }
+        let admitted = self.mod_ips.allow(peer, now) && self.mod_global.take(1.0, 2.0, 20.0, now);
+        if admitted {
+            self.ips.give_back(&peer);
+            self.global.give_back();
+        }
+        admitted
     }
 
     fn poll(&mut self, path: &std::path::Path, now: Instant) {
@@ -560,7 +603,12 @@ impl Broker {
                     if !(10..=MAX_BODY).contains(&length) || peer.input.len() > length + 4 {
                         peer.reply = Some(vec![0; 69]);
                     } else if peer.input.len() == length + 4 {
-                        peer.reply = Some(self.reply(path, &peer.input[4..], peer.ip, now));
+                        let body = &peer.input[4..];
+                        peer.reply = Some(if self.admits_kind(body, peer.ip, now) {
+                            self.reply(path, body, peer.ip, now)
+                        } else {
+                            vec![0; 69]
+                        });
                     }
                 }
             }
@@ -983,7 +1031,12 @@ impl Session {
             let token = native_session(bytes)?;
             let redeemed = if broker.native_ips.allow(self.peer.ip(), Instant::now()) {
                 let store = AccountStore::load(&options.account_store)?;
-                broker.auth.redeem_identity(&store, token, Instant::now())
+                let packs = broker.auth.packs(token);
+                let redeemed = broker.auth.redeem_identity(&store, token, Instant::now());
+                if let Ok((account, _)) = &redeemed {
+                    named::write(&options.account_store, *account, &packs)?;
+                }
+                redeemed
             } else {
                 Err(osfr_tools::login_auth::AuthError::InvalidCredentials)
             };
@@ -1267,6 +1320,8 @@ mod tests {
             limits: LoginFailures::default(),
             ips: IpLimiter::new(1.0, 1.0, 1),
             native_ips: IpLimiter::new(1.0, 1.0, 1),
+            mod_ips: IpLimiter::new(1.0, 1.0, 1),
+            mod_global: Bucket::full(1.0, Instant::now()),
             global: Bucket::full(1.0, Instant::now()),
             allow_lan: false,
             bind: IpAddr::from([127, 0, 0, 1]),
@@ -1274,6 +1329,8 @@ mod tests {
             claims: IpLimiter::new(1.0, 1.0, 1),
             listing: None,
             mods: Vec::new(),
+            things: Vec::new(),
+            packs: Vec::new(),
             shared_ids: LinkedIdentities::default(),
         };
         for round in 0..20_000 {

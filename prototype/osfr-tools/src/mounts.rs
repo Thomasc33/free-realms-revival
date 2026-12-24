@@ -612,6 +612,12 @@ struct SentRoster {
     active_guid: Option<u64>,
 }
 
+/// Whether this owned item came with a mod. Its ride keeps its training while the mod is off.
+fn of_a_mod(inventory: &InventoryState, instance_id: i32) -> bool {
+    let new = |id| crate::mods::basics::NEW_IDS.contains(id);
+    inventory.items.iter().any(|item| item.id == instance_id && item.count > 0 && new(&item.definition_id))
+}
+
 impl MountService {
     pub fn new(catalog: MountCatalog) -> Self {
         Self {
@@ -653,15 +659,8 @@ impl MountService {
     /// T527: the saved form, keeping only instance ids this character still owns as ride rows.
     /// A traded or sold ride loses its training (R).
     pub fn saved_upgrades(&self, inventory: &InventoryState) -> BTreeSet<i32> {
-        self.upgraded
-            .iter()
-            .copied()
-            .filter(|instance_id| {
-                (self.catalog)
-                    .owned_instance(inventory, *instance_id)
-                    .is_some()
-            })
-            .collect()
+        let owned = |id: &i32| self.catalog.owned_instance(inventory, *id).is_some() || of_a_mod(inventory, *id);
+        self.upgraded.iter().copied().filter(owned).collect()
     }
 
     /// True while the rider sits on the ride. This is the `mounted` input of the emote rules
@@ -805,6 +804,7 @@ impl MountService {
         self.upgraded.retain(|id| {
             rows.binary_search_by_key(id, |(item, _)| item.id)
                 .is_ok_and(|index| rows[index].1.is_upgradable)
+                || of_a_mod(inventory, *id)
         });
         let active = self.state.active_ride();
         self.last_sent = Some(SentRoster {

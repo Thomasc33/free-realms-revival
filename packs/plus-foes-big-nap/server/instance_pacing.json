@@ -1,0 +1,14 @@
+{
+ "fights": {
+  "3515001": {
+   "wave_gap_ms": 15000,
+   "attack_ms": 2300,
+   "heals": {
+    "chance": 0.8,
+    "budget_pct": 400,
+    "cooldown_ms": 3000
+   },
+   "source": "(R) The Big Nap: the healing budget the shipped battles use."
+  }
+ }
+}

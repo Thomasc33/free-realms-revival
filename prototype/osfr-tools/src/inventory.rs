@@ -472,6 +472,11 @@ impl Content {
     }
 }
 
+/// An item that a mod brought (docs/Modding.md). Without the mod it waits in the save.
+fn of_a_mod(definition_id: i32) -> bool {
+    crate::mods::basics::NEW_IDS.contains(&definition_id)
+}
+
 fn empty_state() -> InventoryState {
     InventoryState {
         coins: 0,
@@ -1269,8 +1274,7 @@ impl Inventory {
             .iter()
             .filter(|e| e.profile_id == profile_id && e.item_id != 0)
         {
-            let item = self
-                .state
+            let item = visible
                 .items
                 .iter()
                 .find(|i| i.id == entry.item_id)
@@ -1417,6 +1421,7 @@ impl Inventory {
         }
         for item in &self.state.items {
             if !self.content.definitions.contains_key(&item.definition_id)
+                && !of_a_mod(item.definition_id)
                 && !self.content.default_state.items.iter().any(|initial| {
                     initial.id == item.id
                         && initial.definition_id == item.definition_id
@@ -1459,13 +1464,14 @@ impl Inventory {
                                 && initial.definition_id == item.definition_id
                                 && initial.tint == item.tint
                         });
-                    if is_default_undefined_item {
+                    if is_default_undefined_item || of_a_mod(item.definition_id) {
                         // (R) Keep the saved link; startup packet views clear it.
                         continue;
                     }
                     return Err(invalid("unknown saved equipment definition"));
                 };
-                if definition.slot != equipment.slot || !profile.allows(definition) {
+                // A newer version of its mod may have changed where it goes. It waits in the save too.
+                if !profile.fits(definition, equipment.slot) && !of_a_mod(item.definition_id) {
                     return Err(invalid("saved equipment does not match profile or slot"));
                 }
             }
@@ -1475,18 +1481,75 @@ impl Inventory {
 
     /// Startup packet view. Reconstructed policy (R): retain unavailable rows
     /// in persisted state while omitting their instances and equipment links.
-    fn client_visible_state(&self) -> InventoryState {
+    pub fn client_visible_state(&self) -> InventoryState {
         let mut visible = self.state.clone();
         visible
             .items
             .retain(|item| self.content.definitions.contains_key(&item.definition_id));
-        let visible_ids: BTreeSet<_> = visible.items.iter().map(|item| item.id).collect();
+        let owned: BTreeMap<_, _> = self.state.items.iter().map(|item| (item.id, item.definition_id)).collect();
         for equipment in &mut visible.equipment {
-            if equipment.item_id != 0 && !visible_ids.contains(&equipment.item_id) {
-                equipment.item_id = 0;
+            let worn = owned.get(&equipment.item_id).copied();
+            let mods = worn.is_some_and(of_a_mod);
+            let shown = worn.and_then(|id| self.content.definitions.get(&id)).is_some_and(|definition| {
+                let profile = self.content.profiles.get(&equipment.profile_id);
+                !mods || profile.is_some_and(|profile| profile.fits(definition, equipment.slot))
+            });
+            if equipment.item_id != 0 && !shown {
+                let needed = mods && REQUIRED_PROFILE_SLOTS.contains(&equipment.slot);
+                let instead = needed.then(|| {
+                    let (profile, slot) = (equipment.profile_id, equipment.slot);
+                    self.instead(profile, slot).or_else(|| self.lent(profile, slot, &mut visible.items))
+                });
+                equipment.item_id = instead.flatten().unwrap_or(0);
             }
         }
         visible
+    }
+
+    /// Clothes of a mod that is off, or whose newer version made them for another place, are not
+    /// shown, and the client shows no world to a player without a shirt or trousers. So this owned
+    /// piece is shown there, the plainest one. The save keeps what was worn, and the mod brings it
+    /// back.
+    fn instead(&self, profile_id: i32, slot: i32) -> Option<i32> {
+        let profile = self.content.profiles.get(&profile_id)?;
+        let fitting = self.state.items.iter().filter(|item| item.spendable() > 0).filter_map(|item| {
+            let definition = self.content.definitions.get(&item.definition_id)?;
+            let needs = &definition.requirement;
+            profile
+                .fits(definition, slot)
+                .then_some(((needs.gender != 0, needs.members_only, needs.min_rank), item.id))
+        });
+        fitting.min().map(|(_, id)| id)
+    }
+
+    /// For whoever owns nothing else to wear there: the plainest piece among the captured rows, in
+    /// this view only (R). It is not in the save, so every request about it is refused.
+    fn lent(&self, profile_id: i32, slot: i32, shown: &mut Vec<InventoryItem>) -> Option<i32> {
+        let profile = self.content.profiles.get(&profile_id)?;
+        let rows = self.content.captured_definition_ids.iter().filter_map(|id| self.content.definitions.get(id));
+        let plainest = rows.filter(|row| profile.fits(row, slot)).min_by_key(|row| {
+            let needs = &row.requirement;
+            (needs.gender != 0, needs.members_only, needs.min_rank, row.id)
+        })?;
+        let same = |item: &&InventoryItem| item.definition_id == plainest.id;
+        if let Some(item) = shown.iter().find(same) {
+            return Some(item.id);
+        }
+        // From the top of the numbers, which a bag never reaches.
+        let id = (0..=i32::MAX).rev().find(|id| shown.iter().all(|item| item.id != *id))?;
+        shown.push(InventoryItem {
+            definition_id: plainest.id,
+            tint: 0,
+            id,
+            count: 1,
+            consumed_count: 0,
+            stored_count: 0,
+            last_cast_time: i64::from(i32::MAX),
+            rental: None,
+            ability_count: 0,
+            activate_enabled: false,
+        });
+        Some(id)
     }
 
     /// Whether `grant_coins(amount)` would succeed on the live balance: the
@@ -1962,6 +2025,22 @@ impl Inventory {
             // this layer. They must not silently consume or delete an item.
             _ => Ok(InventoryOutcome::default()),
         }
+    }
+
+    /// For an equip request (42/3 or 42/8) that asks for an owned item in its own slot: that slot,
+    /// and every job that may wear the item there.
+    pub(crate) fn wearers(&self, request: &[u8]) -> Option<(i32, Vec<i32>)> {
+        let field = |at| read(request, at).ok();
+        let owned = |item: &&InventoryItem| match request.get(..4) {
+            Some([42, 0, 3, 0]) => field(4) == Some(item.id),
+            Some([42, 0, 8, 0]) => field(4) == Some(item.definition_id) && field(8) == Some(item.tint),
+            _ => false,
+        };
+        let item = self.state.items.iter().find(owned)?;
+        let definition = self.content.definitions.get(&item.definition_id)?;
+        let slot = field(request.len().checked_sub(4)?).filter(|slot| *slot == definition.slot)?;
+        let fitting = self.content.profiles.values().filter(|profile| profile.fits(definition, slot));
+        Some((slot, fitting.map(|profile| profile.id).collect()))
     }
 
     fn equip(

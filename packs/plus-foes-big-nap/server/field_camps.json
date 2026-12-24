@@ -1,0 +1,273 @@
+{
+ "camps": [
+  {
+   "id": "big-nap-goat-1",
+   "definition": "nap_goat",
+   "level": 2,
+   "respawn_seconds": 60,
+   "aggro_range": 8.0,
+   "leash_radius": 20.0,
+   "behaviour": "nap_goat",
+   "attacks_in_overworld": false,
+   "members": [
+    9790061001,
+    9790061002,
+    9790061003
+   ],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Level, place and respawn time chosen by us."
+    }
+   ]
+  },
+  {
+   "id": "big-nap-goat-2",
+   "definition": "nap_goat",
+   "level": 2,
+   "respawn_seconds": 60,
+   "aggro_range": 8.0,
+   "leash_radius": 20.0,
+   "behaviour": "nap_goat",
+   "attacks_in_overworld": false,
+   "members": [
+    9790061004,
+    9790061005,
+    9790061006
+   ],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Level, place and respawn time chosen by us."
+    }
+   ]
+  },
+  {
+   "id": "big-nap-snatcher-1",
+   "definition": "nap_snatcher",
+   "level": 3,
+   "respawn_seconds": 60,
+   "aggro_range": 8.0,
+   "leash_radius": 20.0,
+   "behaviour": "nap_snatcher",
+   "attacks_in_overworld": false,
+   "members": [
+    9790061007,
+    9790061008,
+    9790061009
+   ],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Level, place and respawn time chosen by us."
+    }
+   ]
+  },
+  {
+   "id": "big-nap-snatcher-2",
+   "definition": "nap_snatcher",
+   "level": 3,
+   "respawn_seconds": 60,
+   "aggro_range": 8.0,
+   "leash_radius": 20.0,
+   "behaviour": "nap_snatcher",
+   "attacks_in_overworld": false,
+   "members": [
+    9790061010,
+    9790061011,
+    9790061012
+   ],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Level, place and respawn time chosen by us."
+    }
+   ]
+  },
+  {
+   "id": "big-nap-owl-1",
+   "definition": "nap_owl",
+   "level": 7,
+   "respawn_seconds": 60,
+   "aggro_range": 8.0,
+   "leash_radius": 20.0,
+   "behaviour": "nap_owl",
+   "attacks_in_overworld": false,
+   "members": [
+    9790061013,
+    9790061014,
+    9790061015
+   ],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Level, place and respawn time chosen by us."
+    }
+   ]
+  },
+  {
+   "id": "big-nap-owl-2",
+   "definition": "nap_owl",
+   "level": 7,
+   "respawn_seconds": 60,
+   "aggro_range": 8.0,
+   "leash_radius": 20.0,
+   "behaviour": "nap_owl",
+   "attacks_in_overworld": false,
+   "members": [
+    9790061016,
+    9790061017,
+    9790061018
+   ],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Level, place and respawn time chosen by us."
+    }
+   ]
+  },
+  {
+   "id": "big-nap-grump-1",
+   "definition": "nap_grump",
+   "level": 8,
+   "respawn_seconds": 60,
+   "aggro_range": 8.0,
+   "leash_radius": 20.0,
+   "behaviour": "nap_grump",
+   "attacks_in_overworld": false,
+   "members": [
+    9790061019,
+    9790061020,
+    9790061021
+   ],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Level, place and respawn time chosen by us."
+    }
+   ]
+  },
+  {
+   "id": "big-nap-grump-2",
+   "definition": "nap_grump",
+   "level": 8,
+   "respawn_seconds": 60,
+   "aggro_range": 8.0,
+   "leash_radius": 20.0,
+   "behaviour": "nap_grump",
+   "attacks_in_overworld": false,
+   "members": [
+    9790061022,
+    9790061023,
+    9790061024
+   ],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Level, place and respawn time chosen by us."
+    }
+   ]
+  },
+  {
+   "id": "big-nap-snack-1",
+   "definition": "nap_snack",
+   "level": 12,
+   "respawn_seconds": 60,
+   "aggro_range": 8.0,
+   "leash_radius": 20.0,
+   "behaviour": "nap_snack",
+   "attacks_in_overworld": false,
+   "members": [
+    9790061025,
+    9790061026
+   ],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Level, place and respawn time chosen by us."
+    }
+   ]
+  },
+  {
+   "id": "big-nap-snack-2",
+   "definition": "nap_snack",
+   "level": 12,
+   "respawn_seconds": 60,
+   "aggro_range": 8.0,
+   "leash_radius": 20.0,
+   "behaviour": "nap_snack",
+   "attacks_in_overworld": false,
+   "members": [
+    9790061027,
+    9790061028,
+    9790061029
+   ],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Level, place and respawn time chosen by us."
+    }
+   ]
+  },
+  {
+   "id": "big-nap-bear-1",
+   "definition": "nap_bear",
+   "level": 13,
+   "respawn_seconds": 60,
+   "aggro_range": 8.0,
+   "leash_radius": 20.0,
+   "behaviour": "nap_bear",
+   "attacks_in_overworld": false,
+   "members": [
+    9790061030,
+    9790061031
+   ],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Level, place and respawn time chosen by us."
+    }
+   ]
+  },
+  {
+   "id": "big-nap-bear-2",
+   "definition": "nap_bear",
+   "level": 13,
+   "respawn_seconds": 60,
+   "aggro_range": 8.0,
+   "leash_radius": 20.0,
+   "behaviour": "nap_bear",
+   "attacks_in_overworld": false,
+   "members": [
+    9790061032,
+    9790061033
+   ],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Level, place and respawn time chosen by us."
+    }
+   ]
+  },
+  {
+   "id": "big-nap-bear-3",
+   "definition": "nap_bear",
+   "level": 13,
+   "respawn_seconds": 60,
+   "aggro_range": 8.0,
+   "leash_radius": 20.0,
+   "behaviour": "nap_bear",
+   "attacks_in_overworld": false,
+   "members": [
+    9790061034,
+    9790061035
+   ],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Big Nap: new content by this project, not part of the original game. Level, place and respawn time chosen by us."
+    }
+   ]
+  }
+ ]
+}

@@ -1,6 +1,6 @@
 //! The Mods page, and the question before a server's look pack is used (docs/Modding.md).
 use super::*;
-use osfr_launcher::mods::{self, Found, Pack};
+use osfr_launcher::mods::{self, Found, Offer, Pack};
 use redesign::{PANEL_PAD, notes_text, panel_title, themed_scroll};
 use std::collections::BTreeSet;
 
@@ -9,7 +9,7 @@ const GUIDE: &str = "https://github.com/Thomasc33/free-realms-revival/blob/main/
 const WORLD_MODS_SINCE: (u32, u32, u32) = (0, 5, 0);
 const KEPT_ANSWERS: usize = 500;
 
-type Offer = Result<Vec<Pack>, String>;
+type Answer = Result<Offer, String>;
 
 #[derive(Default)]
 pub(crate) struct Modding {
@@ -21,37 +21,39 @@ pub(crate) struct Modding {
     pub yes: BTreeSet<String>,
     pub no: BTreeSet<String>,
     /// The broker being asked, and its answer when it comes.
-    asking: Option<(String, mpsc::Receiver<Offer>)>,
+    asking: Option<(String, mpsc::Receiver<Answer>)>,
     /// On screen: the server's packs, waiting for yes or no.
-    pub offer: Option<(String, Vec<Pack>)>,
+    pub offer: Option<(String, Offer)>,
     /// Words of a picture's name, and the search for it.
     search: String,
     taking: Option<mpsc::Receiver<Result<usize, String>>>,
     /// Settled: PLAY goes on with these.
-    ready: Option<(String, Vec<Pack>)>,
+    ready: Option<(String, Offer)>,
 }
 
 /// What one start needs, moved to its thread.
 pub(crate) struct Start {
     folders: Vec<PathBuf>,
-    packs: Vec<Pack>,
+    offer: Offer,
     store: PathBuf,
+    /// Mods that take no part this time, and why.
+    left_out: Vec<String>,
     notes: Arc<Mutex<Vec<String>>>,
 }
 
 impl Start {
     /// Put the looks into the client. The player's own mods go over a server's. Trouble with a mod
     /// never stops the game: it is left out and named on the Mods page.
-    pub fn dress(self, client: &Path) {
-        let (mut folders, mut notes) = (Vec::new(), Vec::new());
-        for pack in &self.packs {
+    pub fn dress(&self, client: &Path, turn: &mods::Turn) {
+        let (mut folders, mut notes) = (Vec::new(), self.left_out.clone());
+        for pack in &self.offer.packs {
             match pack.fetch(&self.store, &AtomicBool::new(false)) {
                 Ok(folder) => folders.push(folder),
                 Err(error) => notes.push(error),
             }
         }
-        folders.extend(self.folders);
-        match mods::dress(client, &folders) {
+        folders.extend(self.folders.iter().cloned());
+        match mods::dress(client, turn, &folders, self.offer.things.clone()) {
             Ok(done) => notes.extend(done.notes),
             Err(error) => notes.push(error),
         }
@@ -62,6 +64,19 @@ impl Start {
             *shown = notes;
         }
     }
+
+    /// The own server could not start with these: their looks go out of the client again.
+    pub fn leave_out(&mut self, client: &Path, faulty: &[(PathBuf, String)]) {
+        self.folders.retain(|folder| faulty.iter().all(|(other, _)| other != folder));
+        self.left_out.extend(faulty.iter().map(|(folder, error)| {
+            let name = folder.file_name().unwrap_or_default().to_string_lossy();
+            format!("{name} was left out, because your world does not start with it. What your world has of it waits. {error}")
+        }));
+        match mods::Turn::take(client) {
+            Ok(turn) => self.dress(client, &turn),
+            Err(error) => log::warn!("mods: {error}"),
+        }
+    }
 }
 
 impl Modding {
@@ -69,10 +84,10 @@ impl Modding {
         self.found = root.map_or_else(Vec::new, |root| mods::list(&root.join("mods")));
     }
 
-    /// The packs agreed for `broker`, once. `None`: it is being asked, and PLAY goes on by itself.
-    pub fn agreed(&mut self, broker: &str, ask: impl FnOnce(String, mpsc::Sender<Offer>)) -> Option<Vec<Pack>> {
-        if let Some((_, packs)) = self.ready.take().filter(|(for_broker, _)| for_broker == broker) {
-            return Some(packs);
+    /// What is agreed for `broker`, once. `None`: it is being asked, and PLAY goes on by itself.
+    pub fn agreed(&mut self, broker: &str, ask: impl FnOnce(String, mpsc::Sender<Answer>)) -> Option<Offer> {
+        if let Some((_, offer)) = self.ready.take().filter(|(for_broker, _)| for_broker == broker) {
+            return Some(offer);
         }
         if self.asking.is_none() {
             let (sender, receiver) = mpsc::channel();
@@ -91,36 +106,36 @@ impl Modding {
         let Some((broker, receiver)) = &self.asking else {
             return false;
         };
-        let packs = match receiver.try_recv() {
+        let offer = match receiver.try_recv() {
             Err(mpsc::TryRecvError::Empty) => return false,
             // A server that says nothing about mods is a server without mods.
             answer => answer.ok().and_then(Result::ok).unwrap_or_default(),
         };
         let broker = broker.clone();
         self.asking = None;
-        self.settle(broker, packs)
+        self.settle(broker, offer)
     }
 
-    fn settle(&mut self, broker: String, packs: Vec<Pack>) -> bool {
-        if packs.iter().any(|pack| !self.yes.contains(&pack.sha256) && !self.no.contains(&pack.sha256)) {
-            self.offer = Some((broker, packs));
+    fn settle(&mut self, broker: String, mut offer: Offer) -> bool {
+        if offer.packs.iter().any(|pack| !self.yes.contains(&pack.sha256) && !self.no.contains(&pack.sha256)) {
+            self.offer = Some((broker, offer));
             return false;
         }
-        let packs = packs.into_iter().filter(|pack| self.yes.contains(&pack.sha256)).collect();
-        self.ready = Some((broker, packs));
+        offer.packs.retain(|pack| self.yes.contains(&pack.sha256));
+        self.ready = Some((broker, offer));
         true
     }
 
     fn answer(&mut self, yes: bool) -> bool {
-        let Some((broker, packs)) = self.offer.take() else {
+        let Some((broker, offer)) = self.offer.take() else {
             return false;
         };
-        for pack in &packs {
+        for pack in &offer.packs {
             let (to, from) = if yes { (&mut self.yes, &mut self.no) } else { (&mut self.no, &mut self.yes) };
             from.remove(&pack.sha256);
             to.insert(pack.sha256.clone());
         }
-        self.settle(broker, packs)
+        self.settle(broker, offer)
     }
 
     pub fn saved(&self) -> serde_json::Value {
@@ -137,7 +152,7 @@ impl Modding {
     }
 }
 
-fn size(bytes: u64) -> String {
+pub(crate) fn size(bytes: u64) -> String {
     if bytes < 1024 * 1024 { format!("{} KB", bytes.div_ceil(1024)) } else { format!("{} MB", bytes.div_ceil(1024 * 1024)) }
 }
 
@@ -150,13 +165,32 @@ fn host(url: &str) -> &str {
     url.split('/').nth(2).unwrap_or(url)
 }
 
+/// A mod's switch and its name. On and off differ in word, colour and the name's brightness.
+fn on_off(ui: &mut egui::Ui, name: &str, on: bool) -> bool {
+    let (word, fill, edge, text) = if on {
+        ("ON", Color32::from_rgb(38, 140, 62), Color32::WHITE, Color32::WHITE)
+    } else {
+        ("OFF", Color32::from_rgb(38, 34, 66), Color32::from_rgb(140, 134, 180), Color32::from_rgb(176, 170, 212))
+    };
+    ui.horizontal(|ui| {
+        let word = RichText::new(word).size(15.0).strong().color(text);
+        let switch = ui.add(egui::Button::new(word).fill(fill).stroke(egui::Stroke::new(1.5_f32, edge)).min_size(Vec2::new(56.0, 28.0)));
+        switch.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, ui.is_enabled(), on, name));
+        theme::focus_outline(ui, &switch);
+        let title = ui.add(egui::Label::new(RichText::new(name).size(18.0).strong().color(text)).sense(egui::Sense::click()));
+        switch.clicked() || title.clicked()
+    })
+    .inner
+}
+
 impl Launcher {
-    pub(crate) fn mods_start(&self, packs: Vec<Pack>) -> Start {
+    pub(crate) fn mods_start(&self, offer: Offer) -> Start {
         let root = self.launcher_dir.clone().unwrap_or_default();
         Start {
             folders: mods::look_folders(&root.join("mods")),
-            packs,
+            offer,
             store: root.join("server-mods"),
+            left_out: mods::left_out(&root.join("mods")),
             notes: self.modding.notes.clone(),
         }
     }
@@ -166,10 +200,12 @@ impl Launcher {
         if !osfr_launcher::local::server_release_at_least(root, WORLD_MODS_SINCE) {
             return Vec::new();
         }
-        mods::world_folders(&root.join("mods"))
+        let new_things = osfr_launcher::local::server_release_at_least(root, osfr_launcher::local::NEW_THINGS_SINCE);
+        mods::world_folders(&root.join("mods"), if new_things { 2 } else { 1 })
     }
 
     pub(crate) fn poll_mods(&mut self, ctx: &egui::Context) {
+        self.poll_packs(ctx);
         if self.modding.busy() {
             ctx.request_repaint_after(Duration::from_millis(50));
         }
@@ -238,11 +274,9 @@ impl Launcher {
         }
         let mut turned = None;
         for (at, found) in self.modding.found.iter().enumerate() {
-            let mut on = found.on;
             let name = found.manifest.as_ref().map_or(found.title.as_str(), |m| m.name.as_str());
-            let tick = egui::Checkbox::new(&mut on, RichText::new(name).size(18.0).strong().color(Color32::WHITE));
-            if ui.add_enabled(self.child.is_none(), tick).changed() {
-                turned = Some((at, on));
+            if ui.add_enabled_ui(self.child.is_none(), |ui| on_off(ui, name, found.on)).inner {
+                turned = Some((at, !found.on));
             }
             ui.indent(("mod", at), |ui| {
                 if let Some(manifest) = &found.manifest {
@@ -253,6 +287,12 @@ impl Launcher {
                     if found.looks > 0 {
                         about += &format!(" - {} pictures and sounds", found.looks);
                     }
+                    if found.text > 0 {
+                        about += &format!(" - {} new texts", found.text);
+                    }
+                    if found.things > 0 {
+                        about += &format!(" - {} new models, icons and clothes", found.things);
+                    }
                     if found.world {
                         about += " - changes your own world (Local realm and Host)";
                     }
@@ -261,6 +301,10 @@ impl Launcher {
                 }
                 if let Some(problem) = &found.problem {
                     ui.label(RichText::new(problem).size(14.0).color(warn));
+                }
+                if let Some((winner, all)) = &found.beaten {
+                    let what = if *all { "the same things, so you see that one" } else { "some of the same things, and wins there" };
+                    ui.label(RichText::new(format!("{winner} changes {what}. Turn it off to see this one.")).size(14.0).color(warn));
                 }
             });
             ui.add_space(8.0);
@@ -279,6 +323,9 @@ impl Launcher {
             }
             ui.add_space(8.0);
         }
+        let found = std::mem::take(&mut self.modding.found);
+        self.packs_rows(ui, &found);
+        self.modding.found = found;
         self.pictures_row(ui);
         let answers = self.modding.yes.len() + self.modding.no.len();
         if answers > 0 {
@@ -328,7 +375,7 @@ impl Launcher {
 
     /// Before a server's look pack is downloaded. Escape stays on the launcher.
     pub(crate) fn offer_window(&mut self, ctx: &egui::Context) {
-        let Some((_, packs)) = self.modding.offer.clone() else {
+        let Some((_, offer)) = self.modding.offer.clone() else {
             return;
         };
         let mut body = String::from(
@@ -337,7 +384,7 @@ impl Launcher {
              - The download comes from the website named below, which then sees your internet address.\n\
              - You can play without them.\n",
         );
-        for pack in &packs {
+        for pack in &offer.packs {
             let by = if pack.author.is_empty() { String::new() } else { format!(" by {}", pack.author) };
             body += &format!("### {} {}{by}\n{}\n- {} from {}\n", pack.name, pack.version, pack.description, size(pack.size), host(&pack.url));
         }
@@ -391,7 +438,7 @@ impl Launcher {
         };
         if offer {
             let packs = [pack("winter", "Winter Sanctuary", "Snow on the plaza and a winter sky.")];
-            self.modding.offer = Some((String::new(), packs.into_iter().flatten().collect()));
+            self.modding.offer = Some((String::new(), Offer { packs: packs.into_iter().flatten().collect(), ..Offer::default() }));
         } else {
             self.modding.page = true;
             self.open_mods();
@@ -411,8 +458,9 @@ mod tests {
         .unwrap()
     }
 
-    fn ask(modding: &mut Modding, broker: &str, packs: Offer) -> bool {
-        assert!(modding.agreed(broker, |_, sender| sender.send(packs).unwrap()).is_none());
+    fn ask(modding: &mut Modding, broker: &str, packs: Result<Vec<Pack>, String>) -> bool {
+        let answer = packs.map(|packs| Offer { packs, ..Offer::default() });
+        assert!(modding.agreed(broker, |_, sender| sender.send(answer).unwrap()).is_none());
         modding.hear()
     }
 
@@ -424,11 +472,11 @@ mod tests {
         assert!(modding.agreed("b:1", |_, _| ()).is_none(), "an answer for another server is not used");
         modding.asking = None;
         assert!(ask(&mut modding, "a:1", Ok(vec![pack('a')])), "known now");
-        assert_eq!(modding.agreed("a:1", |_, _| ()).unwrap(), [pack('a')]);
+        assert_eq!(modding.agreed("a:1", |_, _| ()).unwrap().packs, [pack('a')]);
         // The same mod with other contents is a new question.
         assert!(!ask(&mut modding, "a:1", Ok(vec![pack('b')])));
         assert!(modding.answer(false));
-        assert!(modding.agreed("a:1", |_, _| ()).unwrap().is_empty());
+        assert!(modding.agreed("a:1", |_, _| ()).unwrap().packs.is_empty());
         let mut later = Modding::default();
         later.load(&modding.saved());
         assert_eq!((&later.yes, &later.no), (&modding.yes, &modding.no));
@@ -440,6 +488,6 @@ mod tests {
     fn a_server_that_does_not_answer_still_lets_you_play() {
         let mut modding = Modding::default();
         assert!(ask(&mut modding, "a:1", Err("old server".into())));
-        assert!(modding.agreed("a:1", |_, _| ()).unwrap().is_empty());
+        assert!(modding.agreed("a:1", |_, _| ()).unwrap().packs.is_empty());
     }
 }

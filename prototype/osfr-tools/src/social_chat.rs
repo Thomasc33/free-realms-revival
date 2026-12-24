@@ -651,7 +651,7 @@ pub struct PermissiveTextFilter;
 
 impl TextFilter for PermissiveTextFilter {
     fn allows(&self, _: &str) -> bool {
-        true // (R) Default until a verified moderation list exists.
+        true // Listed words are starred on delivery instead (`name_filter::star`).
     }
 }
 

@@ -1,0 +1,408 @@
+{
+ "node_types": [
+  {
+   "key": "plus-home-big-hand",
+   "name": "Big Hand",
+   "name_id": 7090044,
+   "model_id": 3518507,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7090044,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) Open Door Days: made by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-home-little-door",
+   "name": "Little Door",
+   "name_id": 7090045,
+   "model_id": 3518508,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7090045,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) Open Door Days: made by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-home-cuckoo",
+   "name": "Cuckoo",
+   "name_id": 7090046,
+   "model_id": 3518509,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7090046,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) Open Door Days: made by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-home-key",
+   "name": "Winding Key",
+   "name_id": 7090047,
+   "model_id": 3518510,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7090047,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) Open Door Days: made by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-home-pendulum",
+   "name": "Pendulum",
+   "name_id": 7090048,
+   "model_id": 3518511,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7090048,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) Open Door Days: made by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-home-little-hand",
+   "name": "Little Hand",
+   "name_id": 7090049,
+   "model_id": 3518512,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7090049,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) Open Door Days: made by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-home-twelve",
+   "name": "Number Twelve",
+   "name_id": 7090050,
+   "model_id": 3518513,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7090050,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) Open Door Days: made by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-home-chime",
+   "name": "Chime",
+   "name_id": 7090051,
+   "model_id": 3518514,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7090051,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) Open Door Days: made by this project, not part of the original game."
+   }
+  }
+ ],
+ "pools": [
+  {
+   "key": "plus-home-big-hand",
+   "node_type": "plus-home-big-hand",
+   "zone_definition_id": 1,
+   "max_active_nodes": 1,
+   "respawn_seconds": 5,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) Open Door Days: made by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-home-little-door",
+   "node_type": "plus-home-little-door",
+   "zone_definition_id": 1,
+   "max_active_nodes": 1,
+   "respawn_seconds": 5,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) Open Door Days: made by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-home-cuckoo",
+   "node_type": "plus-home-cuckoo",
+   "zone_definition_id": 1,
+   "max_active_nodes": 1,
+   "respawn_seconds": 5,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) Open Door Days: made by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-home-key",
+   "node_type": "plus-home-key",
+   "zone_definition_id": 1,
+   "max_active_nodes": 1,
+   "respawn_seconds": 5,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) Open Door Days: made by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-home-pendulum",
+   "node_type": "plus-home-pendulum",
+   "zone_definition_id": 1,
+   "max_active_nodes": 1,
+   "respawn_seconds": 5,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) Open Door Days: made by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-home-little-hand",
+   "node_type": "plus-home-little-hand",
+   "zone_definition_id": 1,
+   "max_active_nodes": 1,
+   "respawn_seconds": 5,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) Open Door Days: made by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-home-twelve",
+   "node_type": "plus-home-twelve",
+   "zone_definition_id": 1,
+   "max_active_nodes": 1,
+   "respawn_seconds": 5,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) Open Door Days: made by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-home-chime",
+   "node_type": "plus-home-chime",
+   "zone_definition_id": 1,
+   "max_active_nodes": 1,
+   "respawn_seconds": 5,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) Open Door Days: made by this project, not part of the original game."
+   }
+  }
+ ],
+ "spawns": [
+  {
+   "id": 3520001,
+   "pool_key": "plus-home-big-hand",
+   "zone_definition_id": 1,
+   "position": [
+    -1413.2,
+    -28.15,
+    345.8
+   ],
+   "heading": -0.24,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen by us, beside the warpstone of Sanctuary; on the ground and reachable by the server's own terrain files."
+   }
+  },
+  {
+   "id": 3520002,
+   "pool_key": "plus-home-little-door",
+   "zone_definition_id": 1,
+   "position": [
+    -1907.1,
+    -39.5,
+    407.4
+   ],
+   "heading": 0.0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen by us, beside the fence at the warpstone of Cobblestone Village; on the ground and reachable by the server's own terrain files."
+   }
+  },
+  {
+   "id": 3520003,
+   "pool_key": "plus-home-cuckoo",
+   "zone_definition_id": 1,
+   "position": [
+    -1583.9,
+    -45.3,
+    -556.0
+   ],
+   "heading": 0.0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen by us, beside the carved owl at the warpstone of Greenwood Forest; on the ground and reachable by the server's own terrain files."
+   }
+  },
+  {
+   "id": 3520004,
+   "pool_key": "plus-home-key",
+   "zone_definition_id": 1,
+   "position": [
+    -1184.7,
+    -34.71,
+    -439.4
+   ],
+   "heading": 1.2,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen by us, beside the pink flowers at the warpstone of Merry Vale; on the ground and reachable by the server's own terrain files."
+   }
+  },
+  {
+   "id": 3520005,
+   "pool_key": "plus-home-pendulum",
+   "zone_definition_id": 1,
+   "position": [
+    -1268.0,
+    -49.59,
+    787.8
+   ],
+   "heading": 0.0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen by us, beside the warpstone of Stillwater Crossing; on the ground and reachable by the server's own terrain files."
+   }
+  },
+  {
+   "id": 3520006,
+   "pool_key": "plus-home-little-hand",
+   "zone_definition_id": 1,
+   "position": [
+    -722.2,
+    8.31,
+    943.0
+   ],
+   "heading": -1.32,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen by us, beside the warpstone of Lakeshore; on the ground and reachable by the server's own terrain files."
+   }
+  },
+  {
+   "id": 3520007,
+   "pool_key": "plus-home-twelve",
+   "zone_definition_id": 1,
+   "position": [
+    55.4,
+    30.79,
+    363.0
+   ],
+   "heading": -1.0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen by us, in the snow beside the warpstone of Snowhill; on the ground and reachable by the server's own terrain files."
+   }
+  },
+  {
+   "id": 3520008,
+   "pool_key": "plus-home-chime",
+   "zone_definition_id": 1,
+   "position": [
+    -448.6,
+    -4.34,
+    181.9
+   ],
+   "heading": 0.76,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen by us, beside the warpstone of Highroad Junction; on the ground and reachable by the server's own terrain files."
+   }
+  }
+ ]
+}

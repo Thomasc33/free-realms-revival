@@ -1,0 +1,88 @@
+{
+ "models": [
+  {
+   "id": 3518501,
+   "file": "plus_home_open_door_picture_wide.adr",
+   "like": 1869,
+   "scale": 1.0
+  },
+  {
+   "id": 3518502,
+   "file": "plus_home_open_door_picture_tall.adr",
+   "like": 1869,
+   "scale": 1.0
+  },
+  {
+   "id": 3518503,
+   "file": "plus_home_open_door_rug.adr",
+   "like": 1876,
+   "scale": 1.0
+  },
+  {
+   "id": 3518504,
+   "file": "plus_home_open_door_rug_round.adr",
+   "like": 1762,
+   "scale": 1.0
+  },
+  {
+   "id": 3518505,
+   "file": "plus_home_open_door_panel.adr",
+   "like": 1876,
+   "scale": 1.0
+  },
+  {
+   "id": 3518506,
+   "file": "plus_home_open_door_welcome_clock.adr",
+   "like": 4611,
+   "scale": 1.0
+  },
+  {
+   "id": 3518507,
+   "file": "plus_home_open_door_part_big_hand.adr",
+   "like": 1926,
+   "scale": 1.0
+  },
+  {
+   "id": 3518508,
+   "file": "plus_home_open_door_part_little_door.adr",
+   "like": 1926,
+   "scale": 1.0
+  },
+  {
+   "id": 3518509,
+   "file": "plus_home_open_door_part_cuckoo.adr",
+   "like": 1926,
+   "scale": 1.0
+  },
+  {
+   "id": 3518510,
+   "file": "plus_home_open_door_part_key.adr",
+   "like": 1926,
+   "scale": 1.0
+  },
+  {
+   "id": 3518511,
+   "file": "plus_home_open_door_part_pendulum.adr",
+   "like": 1926,
+   "scale": 1.0
+  },
+  {
+   "id": 3518512,
+   "file": "plus_home_open_door_part_little_hand.adr",
+   "like": 1926,
+   "scale": 1.0
+  },
+  {
+   "id": 3518513,
+   "file": "plus_home_open_door_part_twelve.adr",
+   "like": 1926,
+   "scale": 1.0
+  },
+  {
+   "id": 3518514,
+   "file": "plus_home_open_door_part_chime.adr",
+   "like": 1926,
+   "scale": 1.0
+  }
+ ]
+}

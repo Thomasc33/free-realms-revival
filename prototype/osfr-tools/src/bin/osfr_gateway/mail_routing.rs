@@ -113,7 +113,9 @@ fn start(
     };
     let letter = mail::Letter {
         from: name,
-        ..send.letter
+        subject: osfr_tools::name_filter::star(&send.letter.subject),
+        body: osfr_tools::name_filter::star(&send.letter.body),
+        attachments: send.letter.attachments,
     };
     // The sender's own session checked each attached item against its tables when it staged.
     match admin::send(store, &staff, "chat", &to, letter, online, &|_, _| true) {

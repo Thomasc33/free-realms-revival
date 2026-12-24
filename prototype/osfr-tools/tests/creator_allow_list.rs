@@ -99,6 +99,31 @@ fn create_request(creation: &NativeCreation) -> Vec<u8> {
     out
 }
 
+/// A service on a new account store, with its account logged in.
+fn login_service(t: &Temp, resources: Resources) -> LoginService {
+    let mut service = LoginService::new(
+        resources,
+        LoginConfig {
+            identity_file: t.0.join("identity.json"),
+            legacy_save_file: t.0.join("state.json"),
+            account_store_file: t.0.join("accounts.json"),
+            gateway_address: "127.0.0.1:20260".into(),
+            local_session: "synthetic-session".into(),
+            gateway_ticket: "synthetic-ticket".into(),
+            handoff_key: b"synthetic-handoff-key".to_vec(),
+            max_characters: 6,
+            underage: false,
+            open_chat: true,
+        },
+    )
+    .unwrap();
+    let mut login_request = vec![1];
+    string(&mut login_request, b"synthetic-session");
+    string(&mut login_request, b"synthetic-machine");
+    service.handle(&login_request).unwrap();
+    service
+}
+
 /// Every file under `root` except the read-only client tree.
 fn files(root: &Path, out: &mut BTreeMap<PathBuf, Vec<u8>>) {
     for entry in fs::read_dir(root).unwrap() {
@@ -141,26 +166,7 @@ fn only_the_looks_the_pinned_tables_offer_resolve() {
 fn hidden_skin_or_face_is_refused_and_writes_nothing() {
     let t = Temp::new("refuse");
     let resources = Resources::load(&harness_tree(&t.0)).unwrap();
-    let mut service = LoginService::new(
-        resources,
-        LoginConfig {
-            identity_file: t.0.join("identity.json"),
-            legacy_save_file: t.0.join("state.json"),
-            account_store_file: t.0.join("accounts.json"),
-            gateway_address: "127.0.0.1:20260".into(),
-            local_session: "synthetic-session".into(),
-            gateway_ticket: "synthetic-ticket".into(),
-            handoff_key: b"synthetic-handoff-key".to_vec(),
-            max_characters: 6,
-            underage: false,
-            open_chat: true,
-        },
-    )
-    .unwrap();
-    let mut login_request = vec![1];
-    string(&mut login_request, b"synthetic-session");
-    string(&mut login_request, b"synthetic-machine");
-    service.handle(&login_request).unwrap();
+    let mut service = login_service(&t, resources);
     let before = snapshot(&t.0);
     for (head, skin) in [(1, 7), (1, 8), (5, 1), (6, 1), (7, 1), (8, 1)] {
         let refused = service
@@ -179,6 +185,35 @@ fn hidden_skin_or_face_is_refused_and_writes_nothing() {
     assert!(created.created);
     assert_eq!(created.replies, [login::create_reply(1, 1)]);
     assert!(t.0.join("accounts.json").is_file());
+}
+
+#[test]
+fn a_name_the_host_refuses_is_neither_free_nor_made_but_an_old_one_stays() {
+    let t = Temp::new("names");
+    let resources = Resources::load(&harness_tree(&t.0)).unwrap();
+    let mut service = login_service(&t, resources);
+    let check = |service: &mut LoginService| {
+        let mut request = 210i16.to_le_bytes().to_vec();
+        for text in ["Ari", "Vale", "", "", ""] {
+            string(&mut request, text.as_bytes());
+        }
+        let mut tunnel = vec![16];
+        tunnel.extend(1i32.to_le_bytes());
+        string(&mut tunnel, &request);
+        let reply = service.handle(&tunnel).unwrap().replies.remove(0);
+        i32::from_le_bytes(reply[reply.len() - 4..].try_into().unwrap())
+    };
+    assert_eq!(check(&mut service), 1);
+    fs::write(t.0.join("name-filter.txt"), "vale\n").unwrap();
+    assert_eq!(check(&mut service), 3);
+    let refused = service.handle(&create_request(&creation(1, 1))).unwrap();
+    assert_eq!((refused.created, refused.replies), (false, vec![login::create_reply(7, 0)]));
+
+    fs::remove_file(t.0.join("name-filter.txt")).unwrap();
+    assert!(service.handle(&create_request(&creation(1, 1))).unwrap().created);
+    fs::write(t.0.join("name-filter.txt"), "vale\n").unwrap();
+    let list = service.handle(&[11]).unwrap().replies.remove(0);
+    assert!(list.windows(4).any(|part| part == b"Vale"), "the character keeps its name");
 }
 
 #[test]

@@ -1,0 +1,4 @@
+# Painted by packs/tools/build.py; the hashes in SHA256SUMS say what they must be.
+/build/
+/*/client/*.dds
+/*/client/*.png

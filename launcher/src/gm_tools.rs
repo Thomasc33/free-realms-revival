@@ -33,6 +33,10 @@ pub fn add_wheel_labels(client: &Path) -> Result<usize> {
         tag: "ugdt".into(),
         text: text.into(),
     });
+    // The labels go into the game's own text, not into what the mods of the last game made of it.
+    // The window waits meanwhile, so not for long.
+    let turn = crate::mods::Turn::within(client, std::time::Duration::from_secs(1))?;
+    crate::mods::undress(client, &turn)?;
     client_text::add_rows(client, &rows).map_err(io_error)
 }
 

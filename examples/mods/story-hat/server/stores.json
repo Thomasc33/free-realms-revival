@@ -1,0 +1,5 @@
+{
+  "items": [
+    { "item_id": 3500001, "category_id": 101, "tint_group_id": 1, "purchase_price_coins": 40, "member_discount_percent": 10, "member_price_coins": 36, "sell_price_coins": 4, "no_sale": false, "source_tags": ["R1"] }
+  ]
+}

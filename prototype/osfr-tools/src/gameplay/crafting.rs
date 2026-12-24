@@ -242,7 +242,7 @@ impl Gameplay {
     ) -> io::Result<()> {
         match movie {
             Movie::Forging => {
-                let result = self.forging.as_mut().unwrap().handle(inner)?;
+                let result = self.forging.as_mut().unwrap().handle_or_resend(inner)?;
                 self.apply_craft(CraftingJob::Blacksmith, result, character, out)
             }
             Movie::Cooking => {
