@@ -89,6 +89,8 @@ fn moved() -> Vec<(Value, Value)> {
                 .clone();
             (row, body)
         })
+        // Troy Thistlewing and Jimmy Squarefeet got a record for a body that already stood there.
+        .filter(|(row, body)| body["spawn_guid"] == row["npc_id"])
         .collect()
 }
 
