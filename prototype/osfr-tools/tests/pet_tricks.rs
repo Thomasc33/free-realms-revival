@@ -875,6 +875,22 @@ fn a_bad_favourite_sends_nothing_and_changes_nothing() {
     assert_eq!(fixture.inventory.state(), &bag);
 }
 
+/// A trick of a newer release, which the player's other device has.
+#[test]
+fn a_trick_that_is_unknown_here_waits_in_the_save_and_is_not_shown() {
+    const NEW: u32 = 900_001;
+    let (service, _fixture, pet) = ready();
+    let content = || PetContent::bundled().unwrap();
+    let mut saved = service.document_value().unwrap();
+    saved["pets"][0]["learned_tricks"].as_array_mut().unwrap().push(json!(NEW));
+    saved["pets"][0]["favorite_tricks"][1] = json!(NEW);
+    let mut restored = PetService::from_document(content(), Some(saved.clone())).unwrap();
+    assert_eq!(restored.document_value(), Some(saved));
+    let new = NEW.to_le_bytes();
+    assert!(!restored.list_packet().windows(4).any(|word| word == new));
+    assert!(restored.set_favorite(pet, 0, NEW).is_err());
+}
+
 fn toy_target(x: f32) -> Vec<u8> {
     // The middle of the three vectors is the click, not the first vector.
     words(&[53, 0, 33], &[0, 2, 0, 0, 0, 0, x.to_bits(), 0, 0, 0, 0, 0, 0, 0])
