@@ -82,7 +82,7 @@ impl Launcher {
         if !self.runner.shown() {
             return;
         }
-        ui.label(RichText::new("Wine").font(theme::display(22.0)));
+        ui.label(RichText::new("Wine").font(theme::display(22.0)).color(Color32::from_rgb(255, 231, 153)));
         let field = theme::text_field(
             ui,
             &self.art,
@@ -95,7 +95,7 @@ impl Launcher {
             wine::choose(&self.runner.choice);
         }
         ui.horizontal_wrapped(|ui| {
-            ui.small("The game is a Windows program and runs in Wine. The launcher and the servers do not need it.");
+            ui.small("The game is a Windows program and runs in Wine.");
             if let Some(build) = wine::build(self.runner.platform()) {
                 let label = match (self.runner.busy(), wine::downloaded()) {
                     (true, _) => "Downloading Wine...".into(),

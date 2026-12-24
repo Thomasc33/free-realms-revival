@@ -16,7 +16,7 @@ impl Running {
     }
 
     pub fn plain(executable: &Path, root: &Path, arguments: &[String]) -> Result<Self> {
-        let child = crate::wine::find()?.game(executable, root, arguments).spawn();
+        let child = crate::wine::find()?.game(executable, root, arguments).and_then(|mut game| game.spawn());
         child.map(Self).map_err(|error| format!("Wine did not start: {error}. Prepared files and backups were preserved."))
     }
 
@@ -32,8 +32,8 @@ impl Running {
     }
 }
 
-/// Unix keeps the last byte of a Windows exit code. (R) 5 is the access violation 0xC0000005: the
-/// client is not known to end with a 5 of its own.
+/// Unix keeps the last byte of a Windows exit code: Wine ends with 5 for the access violation
+/// 0xC0000005 (checked with Mach9 0.8.1). (R) The client is not known to end with a 5 of its own.
 fn code(status: ExitStatus) -> u32 {
     match (status.code(), status.signal()) {
         (Some(5), _) => CRASHED,

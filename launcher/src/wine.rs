@@ -21,6 +21,9 @@ pub const NO_WINE: &str = "Free Realms is a Windows program, and this computer n
 const OLDEST: u32 = 8;
 /// (R) The CrossOver bottle the launcher makes for the game.
 const BOTTLE: &str = "Free Realms Revival";
+/// The client's folder is this drive of our Windows folder. (R) A late letter: Wine gives USB sticks
+/// the first free one.
+const DRIVE: &str = "y:";
 
 /// A Wine build this launcher may download. `packaging/common/pins.sh` has the same; nothing is
 /// taken from "latest": change the address and the hash together.
@@ -45,7 +48,7 @@ const MACOS: Build = Build {
 };
 
 /// The opt-in experiment of `packaging/macos/README.md` ("Without Rosetta 2"): Mach9, a Wine for Apple
-/// Silicon on macOS 27. Nobody has reported yet whether the game runs with it.
+/// Silicon on macOS 27. The game ran with it on one Mac (README.md, "What was tried").
 const MACOS_ARM64: Build = Build {
     name: "the experimental Wine of Mach9 0.8.1",
     url: "https://github.com/athei/mach9/releases/download/v0.8.1/wine-v0.8.1-macos-arm64.tar.xz",
@@ -233,6 +236,7 @@ impl Wine {
         if !prefix.join("system.reg").is_file() {
             // Without mscoree and mshtml Wine skips its offers to fetch .NET and a web engine.
             let _ = self.command("mscoree,mshtml=").args(["wineboot", "-i"]).output();
+            close(&prefix);
         }
         if self.runs_32bit() {
             return true;
@@ -246,8 +250,11 @@ impl Wine {
     }
 
     /// The command that starts the client. Wine takes the Unix path and shows the game the same
-    /// file on its Z: drive. What Wine says goes to `game.log`.
-    pub fn game(&self, executable: &Path, folder: &Path, arguments: &[String]) -> Command {
+    /// file on the drive that holds it. What Wine says goes to `game.log`.
+    pub fn game(&self, executable: &Path, folder: &Path, arguments: &[String]) -> std::io::Result<Command> {
+        if !self.crossover {
+            mount(&self.prefix(), folder)?;
+        }
         let mut command = self.command("");
         command.arg(executable).args(arguments).current_dir(folder);
         if let Ok(log) = File::create(self.data.join("game.log"))
@@ -255,8 +262,36 @@ impl Wine {
         {
             command.stdout(log).stderr(also);
         }
-        command
+        Ok(command)
     }
+}
+
+/// A new Windows folder of ours shows the game less of the computer: not the whole disk as Z:, and
+/// folders of its own for the links to the player's Desktop, Documents and so on (macOS would also
+/// ask the player about each). Wine makes these only once. A program that means to can still
+/// reach every file: this is tidiness, not a sandbox.
+fn close(prefix: &Path) {
+    let _ = fs::remove_file(prefix.join("dosdevices/z:"));
+    let folders = |path: PathBuf| fs::read_dir(path).into_iter().flatten().flatten();
+    for user in folders(prefix.join("drive_c/users")) {
+        for folder in folders(user.path()).filter(|f| f.file_type().is_ok_and(|kind| kind.is_symlink())) {
+            let _ = fs::remove_file(folder.path()).and_then(|()| fs::create_dir(folder.path()));
+        }
+    }
+}
+
+/// Make `folder` the drive [`DRIVE`]. Without a drive that holds it the game's own relative paths fail.
+fn mount(prefix: &Path, folder: &Path) -> std::io::Result<()> {
+    let link = prefix.join("dosdevices").join(DRIVE);
+    if fs::read_link(&link).is_ok_and(|now| now == folder) {
+        return Ok(());
+    }
+    if fs::symlink_metadata(&link).is_ok() {
+        fs::remove_file(&link)?;
+    }
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(folder, &link)?;
+    Ok(())
 }
 
 fn data() -> Result<PathBuf> {
@@ -321,6 +356,11 @@ pub fn ready() -> Result<Wine> {
         true => format!("{NO_WINE} No usable Wine was found (version {OLDEST} or newer)."),
         false => format!("{NO_WINE} The game is a 32-bit program, and this Wine cannot run those: {}.", tried.join(", ")),
     })
+}
+
+/// Whether the game was made ready for some Wine before. If not, the first start takes a while.
+pub fn prepared() -> bool {
+    data().is_ok_and(|data| data.join("wine-ok").is_file())
 }
 
 /// Whether the launcher's own copy of Wine is there.
@@ -432,7 +472,8 @@ mod tests {
         fs::create_dir_all(&data).unwrap();
         let script = |answer: &str| {
             format!(
-                "#!/bin/sh\ncase \"$1\" in\n--version) echo wine-11.0;;\nwineboot) mkdir -p \"$WINEPREFIX/drive_c/windows/syswow64\"; \
+                "#!/bin/sh\ncase \"$1\" in\n--version) echo wine-11.0;;\nwineboot) mkdir -p \"$WINEPREFIX/drive_c/windows/syswow64\" \"$WINEPREFIX/drive_c/users/me\" \"$WINEPREFIX/dosdevices\"; \
+                 ln -s / \"$WINEPREFIX/dosdevices/z:\"; ln -s / \"$WINEPREFIX/drive_c/users/me/Desktop\"; \
                  : >\"$WINEPREFIX/system.reg\"; : >\"$WINEPREFIX/drive_c/windows/syswow64/cmd.exe\"; echo boot >>\"{0}/boots\";;\n\
                  *cmd.exe) echo {answer};;\n*) printf '%s|' \"$WINEPREFIX\" \"$PWD\" \"$@\";;\nesac\n",
                 data.display()
@@ -454,7 +495,11 @@ mod tests {
         let folder = data.canonicalize().unwrap();
         let exe = folder.join("FreeRealms.exe");
         let arguments = ["inifile=Baseline.ini".to_owned(), "Server=127.0.0.1:20042".to_owned()];
-        assert!(wine.game(&exe, &folder, &arguments).status().unwrap().success());
+        assert!(wine.game(&exe, &folder, &arguments).is_ok(), "and again, with its drive there already");
+        assert!(wine.game(&exe, &folder, &arguments).unwrap().status().unwrap().success());
+        assert_eq!(fs::read_link(wine.prefix().join("dosdevices/y:")).unwrap(), folder);
+        assert!(!wine.prefix().join("dosdevices/z:").exists(), "not the whole disk");
+        assert!(!wine.prefix().join("drive_c/users/me/Desktop").is_symlink());
         let expected = format!(
             "{}|{}|{}|inifile=Baseline.ini|Server=127.0.0.1:20042|",
             wine.prefix().display(), folder.display(), exe.display()

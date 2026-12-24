@@ -269,6 +269,14 @@ fn launcher_folder(adopt: bool) -> Option<PathBuf> {
     })
 }
 
+/// The line under PLAY while the game starts.
+fn starting(text: &str) -> String {
+    if platform::USES_WINE && !osfr_launcher::wine::prepared() {
+        return "Preparing Wine for the first time. This takes a minute or two...".into();
+    }
+    text.into()
+}
+
 /// On macOS and Linux the game needs Wine. Before any login and server: the first time takes minutes.
 fn ready_to_run() -> Result<(), String> {
     if platform::USES_WINE {
@@ -593,6 +601,8 @@ pub(crate) struct Launcher {
     settings: LaunchSettings,
     /// The window size is still a default; fit it to the screen once that is known.
     fit_window: bool,
+    /// The room this screen has for the game's window, once known.
+    room: Option<(f32, f32)>,
     /// Play without `client_fixes`, on the game's own files.
     original_files: bool,
     settings_page: bool,
@@ -601,8 +611,6 @@ pub(crate) struct Launcher {
     /// v0.3.1: the realm chooser over the hero scene (Change).
     realm_popup: bool,
     /// Server browser: list the hosted realm, its name and description (saved in launcher.json).
-    /// The room this screen has for the game's window, once known.
-    room: Option<(f32, f32)>,
     list_realm: bool,
     test_realm: bool,
     realm_name: String,
@@ -746,6 +754,7 @@ impl Launcher {
             locale: String::new(),
             settings: LaunchSettings::default(),
             fit_window: false,
+            room: None,
             original_files: false,
             settings_page,
             host_page: false,
@@ -754,7 +763,6 @@ impl Launcher {
             test_realm: false,
             realm_name: String::new(),
             realm_description: String::new(),
-            room: None,
             servers_page: false,
             modding: modding::Modding::default(),
             problem: problem::Problem::new(cc),
@@ -965,7 +973,7 @@ impl Launcher {
             .map(|root| LocalSettings::packaged(root).content);
         let (sender, receiver) = mpsc::channel();
         self.pending = Some(receiver);
-        self.message = "Preparing client files and backups...".into();
+        self.message = starting("Preparing client files and backups...");
         // One bounded preparation job; keep the window responsive during locale I/O.
         std::thread::spawn(move || {
             if let Err(error) = ready_to_run() {
@@ -1097,7 +1105,7 @@ impl Launcher {
         let looks = self.mods_start(Vec::new());
         let (sender, receiver) = mpsc::channel();
         self.pending_local = Some(receiver);
-        self.message = "Starting the local realm...".into();
+        self.message = starting("Starting the local realm...");
         std::thread::spawn(move || {
             let _ = sender.send(ready_to_run().and_then(|()| {
                 start_local(
@@ -1113,14 +1121,6 @@ impl Launcher {
         });
     }
 
-    /// L070: stop before launch when the client's DirectX DLL is missing, and offer Microsoft's
-    /// installer instead of a client that fails on start.
-    fn needs_directx(&mut self, client: &Path) -> bool {
-        self.directx_missing = osfr_launcher::directx_missing(client);
-        if self.directx_missing {
-            self.message = "Free Realms needs Microsoft's DirectX End-User Runtime (d3dx9_31.dll is missing). Install it, then press PLAY again.".into();
-        }
-        self.directx_missing
     /// The window size the game gets. In Wine it must fit the screen (`LaunchSettings::within`);
     /// Windows itself opens any size as asked.
     fn fitted(&self, settings: LaunchSettings) -> LaunchSettings {
@@ -1130,6 +1130,14 @@ impl Launcher {
         }
     }
 
+    /// L070: stop before launch when the client's DirectX DLL is missing, and offer Microsoft's
+    /// installer instead of a client that fails on start.
+    fn needs_directx(&mut self, client: &Path) -> bool {
+        self.directx_missing = osfr_launcher::directx_missing(client);
+        if self.directx_missing {
+            self.message = "Free Realms needs Microsoft's DirectX End-User Runtime (d3dx9_31.dll is missing). Install it, then press PLAY again.".into();
+        }
+        self.directx_missing
     }
 
     /// Install or update the local server from the latest GitHub release, off the UI thread.
@@ -1933,6 +1941,10 @@ impl Launcher {
                 }
             }
         });
+        let fitted = self.fitted(self.settings);
+        if fitted != self.settings {
+            ui.small(format!("Too large for this screen: the game will open at {} x {}.", fitted.width, fitted.height));
+        }
         ui.add_space(gap);
         if !compact {
             title(ui, "Controls");
@@ -1941,10 +1953,6 @@ impl Launcher {
             .checkbox(
                 &mut self.controller_on,
                 "Use a controller to navigate the launcher",
-        let fitted = self.fitted(self.settings);
-        if fitted != self.settings {
-            ui.small(format!("Too large for this screen: the game will open at {} x {}.", fitted.width, fitted.height));
-        }
             )
             .on_hover_text("D-pad: move    A: select    B: back    Start: settings");
         self.record_focus(FocusTarget::ControllerToggle, &controller);
@@ -2185,16 +2193,16 @@ impl eframe::App for Launcher {
                 ctx.set_zoom_factor(zoom);
             }
         }
-        if self.fit_window
-            && let Some(room) = self.room
-        {
-            self.fit_window = false;
-            self.settings = LaunchSettings::LARGEST.within(room.0, room.1);
         let screen = ctx.input(|i| {
             let native = i.viewport().native_pixels_per_point.unwrap_or(1.0);
             Some(i.viewport().monitor_size? * i.pixels_per_point() / native)
         });
         self.room = platform::window_room().or(screen.map(|size| LaunchSettings::room(size.x, size.y)));
+        if self.fit_window
+            && let Some(room) = self.room
+        {
+            self.fit_window = false;
+            self.settings = LaunchSettings::LARGEST.within(room.0, room.1);
         }
         if self.font_client != self.client {
             self.font_client.clone_from(&self.client);
