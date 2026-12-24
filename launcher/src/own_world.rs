@@ -44,8 +44,9 @@ impl Own {
             let broker = format!("127.0.0.1:{}", local::BROKER_PORT);
             let identity = local::server_identity(&realm.join("server.id")).map_err(|e| e.to_string())?;
             let hex: String = identity.iter().map(|b| format!("{b:02x}")).collect();
-            let (new, save) = (auth::new_key, auth::save_profile);
-            create_join_profile_with(&broker, &broker, &hex, LOCAL_HANDLE, LOCAL_PROFILE, new, save)?.public_key
+            // A launcher that ended between the two left the key alone. It is as good as a new one.
+            let new = |id: &str| auth::print_public_key(id).or_else(|_| auth::new_key(id));
+            create_join_profile_with(&broker, &broker, &hex, LOCAL_HANDLE, LOCAL_PROFILE, new, auth::save_profile)?.public_key
         };
         Ok(Self {
             root: root.into(),
@@ -253,6 +254,29 @@ pub(crate) mod tests {
             fs::set_permissions(path, access).unwrap();
         }
         own.prepare().unwrap();
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// The launcher ended after it made the key and before it saved the login. In a process of its own, with
+    /// folders of its own.
+    #[test]
+    fn a_key_without_its_login_is_used() {
+        const HOME: &str = "OSFR_TEST_KEY_HOME";
+        if let Some(home) = std::env::var_os(HOME).map(PathBuf::from) {
+            assert!(auth::ensure_app_directory().unwrap().starts_with(&home));
+            let key = auth::new_key(LOCAL_PROFILE).unwrap();
+            assert!(auth::load_profile(LOCAL_PROFILE).is_err());
+            let own = Own::of(&home).unwrap();
+            assert_eq!(super::super::parse_server_identity(&key), Some(own.key));
+            assert!(auth::load_profile(LOCAL_PROFILE).is_ok() && Own::of(&home).unwrap().key == own.key);
+            return;
+        }
+        let root = launcher("key").0.canonicalize().unwrap(); // links are refused on the way to a key
+        fs::create_dir_all(root.join("Library/Application Support")).unwrap();
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+        child.args(["--exact", "own_world::tests::a_key_without_its_login_is_used", "--nocapture"]);
+        let out = child.env(HOME, &root).env("HOME", &root).env("XDG_CONFIG_HOME", &root).output().unwrap();
+        assert!(out.status.success(), "{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
         fs::remove_dir_all(root).unwrap();
     }
 
