@@ -950,9 +950,9 @@ fn a_t023_save_keeps_the_temporary_job_when_the_previous_job_is_locked() {
     );
 }
 
-/// The repair is scoped to the marker-named id: an unrelated unknown unlock still fails the load.
+/// The repair is scoped to the marker-named id: any other unknown job stays in the save.
 #[test]
-fn the_retired_job_repair_leaves_other_unknown_unlocks_fail_closed() {
+fn the_retired_job_repair_keeps_other_unknown_jobs() {
     let fixture = GameplayFixture::new();
     let base = Gameplay::load(&fixture.path, None).unwrap();
     let mut state = base.state();
@@ -972,15 +972,14 @@ fn the_retired_job_repair_leaves_other_unknown_unlocks_fail_closed() {
     // Not the marker-named job, so the repair must not drop it.
     profiles.unlocked.insert(999_998);
 
-    let error = try_load_saved_state(
+    let game = load_saved_state(
         &fixture,
         &state,
         json!({"previous_job": marker}),
         DEMO_DERBY_DRIVER_PROFILE,
-    )
-    .err()
-    .expect("an unrelated unknown unlock still fails the snapshot check");
-    assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{error}");
+    );
+    assert!(game.state().profiles.unwrap().unlocked.contains(&999_998));
+    assert!(!game.public_look().unwrap().profiles.iter().any(|(job, _)| *job == 999_998));
 }
 
 /// F117 content carried a `reward` row and `reward_cooldown_s`. F164 removed both; the decoder

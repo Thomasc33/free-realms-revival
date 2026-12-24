@@ -186,13 +186,39 @@ fn experience_updates_only_selected_class_and_overflow_does_not_change_state() {
 }
 
 #[test]
-fn snapshot_rejects_unknown_locked_or_unsupported_classes() {
+fn a_job_that_is_unknown_here_waits_in_the_save() {
+    let f = Fixture::new();
+    let mut saved = f.load().state().clone();
+    saved.unlocked.insert(999);
+    saved.experience.insert(999, 250);
+    saved.active = 999;
+    let mut profiles = Profiles::load(&f.path, Some(saved.clone())).unwrap();
+    assert_eq!(profiles.state(), f.load().state(), "nothing here meets the unknown job");
+    assert_eq!(profiles.saved(), saved);
+    // A reward's snapshot does not carry it, and the player may switch meanwhile.
+    let mut paid = profiles.state().clone();
+    paid.experience.insert(1, 5);
+    profiles = Profiles::adopt(&Some(profiles), &f.path, paid).unwrap();
+    assert_eq!((profiles.saved().active, profiles.saved().experience[&999]), (999, 250));
+    profiles.unlock(43).unwrap();
+    profiles.activate(43).unwrap();
+    assert_eq!(profiles.saved().active, 43);
+    assert!(profiles.saved().unlocked.contains(&999));
+    // So do its clothes.
+    let mut worn = Inventory::load(&f.path, None).unwrap().state().clone();
+    let mut row = worn.equipment[0].clone();
+    row.profile_id = 999;
+    worn.equipment.push(row);
+    let inventory = Inventory::load(&f.path, Some(worn.clone())).unwrap();
+    assert_eq!(inventory.state(), &worn);
+    assert!(inventory.client_visible_state().equipment.iter().all(|row| row.profile_id != 999));
+}
+
+#[test]
+fn snapshot_rejects_locked_or_unsupported_classes() {
     let f = Fixture::new();
     let mut state = f.load().state().clone();
     state.active = 43;
-    assert!(Profiles::load(&f.path, Some(state)).is_err());
-    let mut state = f.load().state().clone();
-    state.unlocked.insert(999);
     assert!(Profiles::load(&f.path, Some(state)).is_err());
     let mut state = f.load().state().clone();
     state.experience.insert(43, 1);

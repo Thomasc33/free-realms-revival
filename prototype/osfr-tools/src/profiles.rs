@@ -310,8 +310,38 @@ struct Content {
 pub struct Profiles {
     content: Arc<Content>,
     state: ProfileState,
+    waiting: Waiting,
     staff: StaffSession,
     curves: Arc<BTreeMap<i32, RankCurve>>,
+}
+
+/// The learned jobs that are unknown here: those of a newer release that another device of the player
+/// has. Nothing here reads them; `Profiles::saved` puts them back into the save.
+#[derive(Clone, Debug, Default)]
+struct Waiting {
+    /// Job -> its experience, if it has any.
+    jobs: BTreeMap<i32, Option<u32>>,
+    /// The active job, if it is one of them, and the known one that is active instead.
+    active: Option<(i32, i32)>,
+}
+
+impl Waiting {
+    /// Takes the unknown jobs out of `state`. A known job is active then, the default one if it can be.
+    fn take(state: &mut ProfileState, known: &BTreeSet<i32>, default: i32) -> Self {
+        let unknown: Vec<i32> = state.unlocked.iter().copied().filter(|id| *id > 0 && !known.contains(id)).collect();
+        let mut waiting = Self::default();
+        for id in unknown {
+            state.unlocked.remove(&id);
+            waiting.jobs.insert(id, state.experience.remove(&id));
+        }
+        if waiting.jobs.contains_key(&state.active)
+            && let Some(id) = state.unlocked.get(&default).or(state.unlocked.first()).copied()
+        {
+            waiting.active = Some((state.active, id));
+            state.active = id;
+        }
+        waiting
+    }
 }
 
 /// W176: one job a trainer NPC teaches (`job_trainers.json`). The job, trainer pointer and
@@ -443,7 +473,7 @@ impl Profiles {
     /// `retired_job`. T023 unlocked the pre-derby job, so content that no longer ships it would
     /// otherwise fail the subset check below before `Gameplay::load` can skip the marker (F206
     /// review). Only that one unknown id and its experience are dropped, and only when it was
-    /// actually unlocked; every other unknown id still fails closed.
+    /// actually unlocked; every other unknown job waits (`Waiting`).
     pub(crate) fn load_with_retired_job(
         directory: &Path,
         state: Option<ProfileState>,
@@ -485,6 +515,7 @@ impl Profiles {
             state.experience.remove(&job);
             eprintln!("profiles: dropped retired job {job} from the saved progression");
         }
+        let waiting = Waiting::take(&mut state, &ids, content.default_state.active);
         if state.version != 1
             || !state.unlocked.contains(&state.active)
             || !state.unlocked.is_subset(&ids)
@@ -498,6 +529,7 @@ impl Profiles {
         Ok(Self {
             content: Arc::new(content),
             state,
+            waiting,
             staff: StaffSession::default(),
             curves: Arc::new(load_curves(directory)?),
         })
@@ -537,12 +569,30 @@ impl Profiles {
         let mut next = Self::load(directory, Some(state))?;
         if let Some(current) = current {
             next.staff = current.staff;
+            // `state` comes from this session, which knows nothing of the jobs that wait.
+            if next.waiting.jobs.is_empty() {
+                next.waiting = current.waiting.clone();
+            }
         }
         Ok(next)
     }
 
     pub fn state(&self) -> &ProfileState {
         &self.state
+    }
+
+    /// `state` as the save has it, with the jobs that wait. The one that was active is active again
+    /// where it is known, unless the player has switched since.
+    pub fn saved(&self) -> ProfileState {
+        let mut state = self.state.clone();
+        for (&id, &experience) in &self.waiting.jobs {
+            state.unlocked.insert(id);
+            state.experience.extend(experience.map(|xp| (id, xp)));
+        }
+        if let Some((active, _)) = self.waiting.active.filter(|(_, instead)| *instead == state.active) {
+            state.active = active;
+        }
+        state
     }
     pub fn active(&self) -> i32 {
         self.state.active

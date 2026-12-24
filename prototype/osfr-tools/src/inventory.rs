@@ -1431,6 +1431,10 @@ impl Inventory {
             }
         }
         for equipment in &self.state.equipment {
+            // The clothes of a job that is unknown here wait in the save with the job (`profiles`).
+            let Some(profile) = self.content.profiles.get(&equipment.profile_id) else {
+                continue;
+            };
             let initial = (self.content.supported_equipment.iter()).find(|entry| {
                 entry.profile_id == equipment.profile_id && entry.slot == equipment.slot
             });
@@ -1438,11 +1442,6 @@ impl Inventory {
             if initial.is_none() && !SHARED_SLOTS.contains(&equipment.slot) {
                 return Err(invalid("unknown saved equipment slot"));
             }
-            let profile = self
-                .content
-                .profiles
-                .get(&equipment.profile_id)
-                .ok_or_else(|| invalid("unknown saved equipment profile"))?;
             if !profile.has_slot(equipment.slot)
                 || (equipment.category != equipment.slot
                     && initial.is_none_or(|initial| equipment.category != initial.category))
@@ -1462,6 +1461,9 @@ impl Inventory {
         visible
             .items
             .retain(|item| self.content.definitions.contains_key(&item.definition_id));
+        if !self.content.profiles.is_empty() {
+            visible.equipment.retain(|worn| self.content.profiles.contains_key(&worn.profile_id));
+        }
         let owned: BTreeMap<_, _> = self.state.items.iter().map(|item| (item.id, item)).collect();
         for equipment in &mut visible.equipment {
             let worn = owned.get(&equipment.item_id).copied();
