@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "id": 14124,
+  "kind": "battle",
+  "title_id": 438852,
+  "description_id": 438912,
+  "icon_id": 39979,
+  "difficulty": 3,
+  "entry": {"starter": {"definition": "golmie", "at": [473.06, 65.22, 1743.42], "roam": 0}, "quest_ids": [3958673], "min_combat_level": 5},
+  "place": {"zone": 1287, "arena": "gw_racetrack_01", "arrive": [592, 65.15, 344], "heading": [1, 0, 0], "exit_door": [588, 64.95, 341]},
+  "rules": {
+    "knockouts": 5,
+    "group_max": 4,
+    "time_limit_s": 0,
+    "retry": true,
+    "score": {"per_enemy": 300, "per_knockout_left": 25000, "knockout_penalty": 5000, "quick_value": 100000, "quick_loss_per_s": 500}
+  },
+  "kinds": {
+    "golmie": {
+      "definition_id": 1412401,
+      "name": "Golmie Greasebeard",
+      "name_id": 438813,
+      "model_id": 3954,
+      "rank": "normal",
+      "side": "ally",
+      "nameplate": "normal",
+      "max_health": 9000
+    },
+    "bike": {"definition_id": 1412402, "name": "Dorn's Bike", "name_id": 439031, "model_id": 3988, "rank": "object", "side": "ally", "nameplate": "normal"},
+    "thug": {
+      "definition_id": 1412403,
+      "name": "Skullz Thug",
+      "name_id": 439217,
+      "model_id": 4011,
+      "texture_alias": "skullz_mohawkthug",
+      "rank": "normal",
+      "nameplate": "normal",
+      "behaviour": {
+        "notice": 18,
+        "chase_limit": 40,
+        "move_speed": 4.5,
+        "stance": {"move": "chase", "attack": "melee"},
+        "rules": [{"id": "taunt", "when": {"engaged": {}}, "once": true, "if": [{"chance": 0.3}], "do": [{"say": {"text_ids": [439268, 439269, 439271], "how": "bubble"}}]}]
+      },
+      "tags": ["raiders"]
+    },
+    "commander": {
+      "definition_id": 1412404,
+      "name": "Skullz Commander",
+      "name_id": 439219,
+      "model_id": 4011,
+      "texture_alias": "skullz_skullthug",
+      "rank": "elite",
+      "nameplate": "normal",
+      "behaviour": {
+        "notice": 20,
+        "chase_limit": 40,
+        "move_speed": 4.5,
+        "stance": {"move": "chase", "attack": "melee"},
+        "rules": [{"id": "haymaker", "when": {"every": {"ms": 9000, "first_ms": 4000}}, "if": [{"target_within": 3.5}], "do": [{"attack": {"id": "skullz_haymaker"}}]}]
+      },
+      "tags": ["raiders"]
+    }
+  },
+  "actors": {"golmie": {"definition": "golmie", "at": [588, 66.05, 348], "heading": -2.159}, "bike": {"definition": "bike", "at": [585, 65.15, 346], "heading": 0.5}},
+  "points": {
+    "side_1": [[612, 65.45, 340], [610, 67.65, 352], [614, 65.55, 346]],
+    "side_2": [[566, 67.05, 344], [562, 66.15, 350], [568, 66.15, 354]],
+    "side_3": [[600, 71.75, 366], [590, 67.45, 370], [606, 69.75, 360], [608, 65.45, 344]]
+  },
+  "waves": [
+    {"id": "w1", "when": {"fight_started": {"after_ms": 6000}}, "spawn": [{"definition": "thug", "count": 3, "at": "side_1"}]},
+    {"id": "w2", "when": {"wave_left": {"wave": "w1", "left": 0}}, "spawn": [{"definition": "thug", "count": 3, "at": "side_2"}]},
+    {
+      "id": "w3",
+      "when": {"wave_left": {"wave": "w2", "left": 0}},
+      "spawn": [{"definition": "commander", "count": 1, "at": "side_3"}, {"definition": "thug", "count": 3, "at": "side_3"}]
+    },
+    {
+      "id": "w4",
+      "when": {"wave_left": {"wave": "w3", "left": 0}},
+      "spawn": [{"definition": "commander", "count": 1, "at": "side_1"}, {"definition": "thug", "count": 2, "at": "side_1"}]
+    }
+  ],
+  "objectives": [
+    {
+      "id": "repair",
+      "kind": "defend",
+      "text_id": 438913,
+      "target": {"actor": "golmie"},
+      "primary": true,
+      "until": {"defeated": {"tag": "raiders", "count": 13}},
+      "pressure": {"within": 5, "damage": 120, "every_ms": 1000}
+    }
+  ],
+  "rewards": {"coins": 25, "job_xp": 50, "wheel": [], "drops": []},
+  "source": [
+    {
+      "kind": "client",
+      "evidence": "Global.Text 438912-438913, 439031, 439056; 439689-439697 (Walk to Bike, Wait for the attack, Skullz Thug) name the steps of the scene."
+    },
+    {"kind": "wiki", "evidence": "Fanbyte Fixing Up a Sweet Ride: defend Golmie, then speak to him."},
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) No footage. Fought at his own corner of Rumble Ridge, which the race scene contains. Numbers, spots, ranks, moves and rewards are chosen."
+    },
+    {"kind": "reconstructed", "evidence": "(R) No source gives a level: 5, as the released battles of difficulty 3."}
+  ]
+}

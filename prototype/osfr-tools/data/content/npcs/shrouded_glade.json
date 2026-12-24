@@ -38,8 +38,62 @@
       "location_evidence": [
         "The druid camp. Wiki Shrouded Gloam lists Adrian in its NPC list."
       ],
-      "quests_given": [],
-      "quest_ids_given": [],
+      "quests_given": [
+        {
+          "quest_id": 3958692,
+          "title": "Bringing Our Brothers Home",
+          "title_string_id": 437755,
+          "relation": "gives",
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437754, 437755: this NPC's offer."
+            }
+          ]
+        },
+        {
+          "quest_id": 3958693,
+          "title": "That Tingling Feeling",
+          "title_string_id": 437759,
+          "relation": "gives",
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437758, 437759: this NPC's offer."
+            }
+          ]
+        },
+        {
+          "quest_id": 3958694,
+          "title": "A Test of Power",
+          "title_string_id": 437763,
+          "relation": "gives",
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437762, 437763: this NPC's offer."
+            }
+          ]
+        },
+        {
+          "quest_id": 3958695,
+          "title": "Purifying the Darkness",
+          "title_string_id": 437141,
+          "relation": "gives",
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437766, 437141: this NPC's offer."
+            }
+          ]
+        }
+      ],
+      "quest_ids_given": [
+        3958692,
+        3958693,
+        3958694,
+        3958695
+      ],
       "quests_given_text": [
         "Power Stone cleansing quests: \"Use the power stone on Gloam fountains. Visit the Branchlord for a new Power Stone.\" (774932266); \"...on Corrupted Wolves\" (911792609); \"...on Corrupted Druids\" (1511567341); \"Speak with the Branchlord\" (3412782135)."
       ],
@@ -52,16 +106,16 @@
       ],
       "services_reason": null,
       "position": [
-        0.61,
-        40.917,
-        1113.09
+        -82,
+        13.35,
+        1134
       ],
       "position_w": null,
       "rotation": [
         0.0,
-        0.9452957411987788,
+        0.932039,
         0.0,
-        0.3262145945101957
+        0.362358
       ],
       "placement": "unanchored",
       "placement_source": "reconstructed_zone_center",
@@ -74,7 +128,7 @@
         }
       ],
       "capture_match": null,
-      "position_reason": "(R) No POI-name match in this NPC location text; position is offset around reconstructed zone center from POI ids 8. This is not a recovered NPC transform. (R) Review 2026-11-12 (npc-placement-b): the row was within 3 m of 0 other row(s) on the POI spiral (); no source places it more exactly than the area, so it moved to the nearest free flat spot at least 3.2 m from every other row; moved 3.5 m south from [4.108388, 41.038, 1113.08793] to [0.61, 40.917, 1113.09], the lab terrain bake: terrain floor, no obstacle over it. The position is still a reconstruction, not a captured transform.",
+      "position_reason": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer.",
       "source": [
         {
           "kind": "client",
@@ -357,11 +411,15 @@
         "position": [
           {
             "kind": "client",
-            "evidence": "../lab/content/startup-snapshot/startup.json world.points_of_interest rows 8 provide the native coordinates used for a reconstructed zone center/centroid; their POI headings are not NPC transforms."
+            "evidence": "Global.Text 437762, his own offer, sends the player around the camp he stands in."
+          },
+          {
+            "kind": "wiki",
+            "evidence": "Fanbyte Backs Against the Wall: the druids are just down the hill from the temporary warpstone, by the once closed cave."
           },
           {
             "kind": "reconstructed",
-            "evidence": "(R) NPC position is POI/zone anchor plus deterministic golden-angle XZ offset, except exact AddNpc identity matches copied without offset."
+            "evidence": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer."
           }
         ],
         "position_reason": [
@@ -378,12 +436,12 @@
         ],
         "rotation": [
           {
-            "kind": "client",
-            "evidence": "../lab/content/startup-snapshot/startup.json world.points_of_interest rows 8 provide the native coordinates used for a reconstructed zone center/centroid; their POI headings are not NPC transforms."
+            "kind": "wiki",
+            "evidence": "Fanbyte Backs Against the Wall: the druids are just down the hill from the temporary warpstone, by the once closed cave."
           },
           {
             "kind": "reconstructed",
-            "evidence": "(R) POI heading converted to a Y-axis yaw quaternion; center uses the lowest-id POI heading, default uses identity; exact captures retain native quaternion."
+            "evidence": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer."
           }
         ],
         "placement": [
@@ -415,7 +473,46 @@
             "kind": "reconstructed",
             "evidence": "(R) Null means no regional name-string or model-id identity matched any of the 23 startup AddNpc rows; regional rows currently have no model_id."
           }
+        ],
+        "heading": [
+          {
+            "kind": "wiki",
+            "evidence": "Fanbyte Backs Against the Wall: the druids are just down the hill from the temporary warpstone, by the once closed cave."
+          },
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer."
+          }
+        ],
+        "quest_gate": [
+          {
+            "kind": "wiki",
+            "evidence": "Fanbyte Backs Against the Wall: the druids are just down the hill from the temporary warpstone, by the once closed cave."
+          },
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer."
+          }
+        ],
+        "model_id": [
+          {
+            "kind": "client",
+            "evidence": "Models.txt 3940 fairy_m_druid_branch_leader.agr, added with the invasion's bodies 3933-3975."
+          }
+        ],
+        "model_file_name": [
+          {
+            "kind": "client",
+            "evidence": "Models.txt 3940 fairy_m_druid_branch_leader.agr, added with the invasion's bodies 3933-3975."
+          }
         ]
+      },
+      "heading": 2.4,
+      "model_id": 3940,
+      "model_file_name": "fairy_m_druid_branch_leader.agr",
+      "quest_gate": {
+        "appears_after": 3956023,
+        "leaves_after": 3958709
       }
     },
     {
@@ -5172,8 +5269,49 @@
         "Sanctuary is his post by the wiki (Sanctuary and Shrouded Glade categories) and by the Job Center line (3440602433), but no client text says where in Sanctuary he stands. \"By the warpstone\" (1920312839, 4240645652) is the Shrouded Glade warpstone, see Conflicts 15. Shrouded Glade: 1258768097, 582855445; wiki puts him \"in front of the Warpstone in Shrouded Glade\" (NPCs - Shrouded Glade)",
         "\"In front of the Warpstone in Shrouded Glade\" (wiki Quest:Trapped and Alone). \"Report to Captain Sunspark by the warpstone\" (1920312839, 4240645652): see Conflicts 8."
       ],
-      "quests_given": [],
-      "quest_ids_given": [],
+      "quests_given": [
+        {
+          "quest_id": 3958685,
+          "title": "Backs Against the Wall",
+          "title_string_id": 438472,
+          "relation": "gives",
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438471, 438472: this NPC's offer."
+            }
+          ]
+        },
+        {
+          "quest_id": 3958697,
+          "title": "Trapped and Alone",
+          "title_string_id": 438476,
+          "relation": "gives",
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438475, 438476: this NPC's offer."
+            }
+          ]
+        },
+        {
+          "quest_id": 3958709,
+          "title": "This Glade is Ours!",
+          "title_string_id": 438259,
+          "relation": "gives",
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438258, 438259: this NPC's offer."
+            }
+          ]
+        }
+      ],
+      "quest_ids_given": [
+        3958685,
+        3958697,
+        3958709
+      ],
       "quests_given_text": [
         "Visiting the Job Center (finish: \"speak to Captain Sunspark\", 3440602433); Report to Sunspark; Seaside Report; Payback; Backs Against the Wall; Trapped and Alone; This Glade is Ours!; The Way of the Wilds (client titles; Heroes Journal chapters); Troubling Waters (wiki only, no client title)",
         "Backs Against the Wall / Trapped and Alone (the choice: \"Captain Sunspark in Shrouded Glade has sent you to help the druids.\" 2551761769; \"...help the dwarves.\" 1258768097), Report to Sunspark (2226786156), Payback, and the finale \"This Glade is Ours!\" (\"Join Captain Sunspark for the final attack against the Gloam in Shrouded Glade.\" 3171990650). Also NPCs - Sanctuary for the rest of his chapters."
@@ -10551,166 +10689,6 @@
       "quests_given": [
         {
           "quest_id": null,
-          "title": "Sobering Homecoming",
-          "title_string_id": null,
-          "relation": "page_lists",
-          "source": [
-            {
-              "kind": "client",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 33; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "video",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 33; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "wiki",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 33; source cell: [client][video][wiki]"
-            }
-          ]
-        },
-        {
-          "quest_id": null,
-          "title": "Bike Retrieval",
-          "title_string_id": null,
-          "relation": "page_lists",
-          "source": [
-            {
-              "kind": "client",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 33; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "video",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 33; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "wiki",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 33; source cell: [client][video][wiki]"
-            }
-          ]
-        },
-        {
-          "quest_id": null,
-          "title": "Race for Dominance",
-          "title_string_id": null,
-          "relation": "page_lists",
-          "source": [
-            {
-              "kind": "client",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 33; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "video",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 33; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "wiki",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 33; source cell: [client][video][wiki]"
-            }
-          ]
-        },
-        {
-          "quest_id": null,
-          "title": "Welcome to the Rumbledome",
-          "title_string_id": null,
-          "relation": "page_lists",
-          "source": [
-            {
-              "kind": "client",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 33; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "video",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 33; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "wiki",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 33; source cell: [client][video][wiki]"
-            }
-          ]
-        },
-        {
-          "quest_id": null,
-          "title": "Enter the Rumbledome",
-          "title_string_id": null,
-          "relation": "page_lists",
-          "source": [
-            {
-              "kind": "client",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 33; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "video",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 33; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "wiki",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 33; source cell: [client][video][wiki]"
-            }
-          ]
-        },
-        {
-          "quest_id": null,
-          "title": "The Search for Golmie Greasebeard",
-          "title_string_id": null,
-          "relation": "page_lists",
-          "source": [
-            {
-              "kind": "client",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 33; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "video",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 33; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "wiki",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 33; source cell: [client][video][wiki]"
-            }
-          ]
-        },
-        {
-          "quest_id": null,
-          "title": "Friend or Foe: The Savage",
-          "title_string_id": null,
-          "relation": "page_lists",
-          "source": [
-            {
-              "kind": "client",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 33; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "video",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 33; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "wiki",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 33; source cell: [client][video][wiki]"
-            }
-          ]
-        },
-        {
-          "quest_id": null,
-          "title": "Saving a Friend",
-          "title_string_id": null,
-          "relation": "page_lists",
-          "source": [
-            {
-              "kind": "client",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 33; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "video",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 33; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "wiki",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 33; source cell: [client][video][wiki]"
-            }
-          ]
-        },
-        {
-          "quest_id": null,
           "title": "No Bro Left Behind",
           "title_string_id": null,
           "relation": "page_lists",
@@ -10728,9 +10706,114 @@
               "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 33; source cell: [client][video][wiki]"
             }
           ]
+        },
+        {
+          "quest_id": 3958670,
+          "title": "Sobering Homecoming",
+          "title_string_id": 438840,
+          "relation": "gives",
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438839, 438840: this NPC's offer."
+            }
+          ]
+        },
+        {
+          "quest_id": 3958671,
+          "title": "Bike Retrieval",
+          "title_string_id": 438844,
+          "relation": "gives",
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438843, 438844: this NPC's offer."
+            }
+          ]
+        },
+        {
+          "quest_id": 3958674,
+          "title": "Race for Dominance",
+          "title_string_id": 438856,
+          "relation": "gives",
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438855, 438856: this NPC's offer."
+            }
+          ]
+        },
+        {
+          "quest_id": 3958675,
+          "title": "Welcome to the Rumbledome",
+          "title_string_id": 438860,
+          "relation": "gives",
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438859, 438860: this NPC's offer."
+            }
+          ]
+        },
+        {
+          "quest_id": 3958679,
+          "title": "Enter the Rumbledome",
+          "title_string_id": 438876,
+          "relation": "gives",
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438875, 438876: this NPC's offer."
+            }
+          ]
+        },
+        {
+          "quest_id": 3958680,
+          "title": "The Search for Golmie Greasebeard",
+          "title_string_id": 438880,
+          "relation": "gives",
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438879, 438880: this NPC's offer."
+            }
+          ]
+        },
+        {
+          "quest_id": 3958681,
+          "title": "Friend or Foe: The Savage",
+          "title_string_id": 438884,
+          "relation": "gives",
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438883, 438884: this NPC's offer."
+            }
+          ]
+        },
+        {
+          "quest_id": 3958684,
+          "title": "Saving a Friend",
+          "title_string_id": 438896,
+          "relation": "gives",
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438895, 438896: this NPC's offer."
+            }
+          ]
         }
       ],
-      "quest_ids_given": [],
+      "quest_ids_given": [
+        3958670,
+        3958671,
+        3958674,
+        3958675,
+        3958679,
+        3958680,
+        3958681,
+        3958684
+      ],
       "quests_given_text": [
         "\"Gus Geargrinder is giving you a chance to prove your worth; talk to his brother Dorn and do what he asks.\" (2493874798). Sunstone Valley quests start from him (Sobering Homecoming).",
         "Nine quests on the wiki's Dorn page and Sunstone list: Sobering Homecoming, Bike Retrieval, Race for Dominance, Welcome to the Rumbledome, Enter the Rumbledome, The Search for Golmie Greasebeard, Friend or Foe: The Savage, Saving a Friend, and the Shrouded Glade bridge escort No Bro Left Behind (client title 197736516; \"Escort Dorn's supply party to the bridge construction site\", 1512756983). Gus tells new helpers to \"go hassle my brother Dorn\" (906376126). Full table below."
@@ -11397,11 +11480,21 @@
             "kind": "legacy-data",
             "evidence": "../lab/references/FreeRealms-Legacy/src/Scripts/Zone/FabledRealms.lua:2507; ../lab/references/FreeRealms-Legacy/src/Resources/Npcs.json Id=3840 (ModelId=1640, ModelFileName=dwarf_m_bikerthug.adr, NameId=439379)."
           }
+        ],
+        "quest_gate": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Global.Text 438898: he lies in a coma indoors when the story ends."
+          }
         ]
       },
       "heading": -1.13605,
       "model_id": 1640,
-      "model_file_name": "dwarf_m_bikerthug.adr"
+      "model_file_name": "dwarf_m_bikerthug.adr",
+      "quest_gate": [
+        {"away_after": 3956023, "back_after": 3958709},
+        {"until_completed": 3958684}
+      ]
     },
     {
       "npc_id": 9500000669,
@@ -11941,16 +12034,16 @@
       "services": [],
       "services_reason": "The regional row lists no distinct service.",
       "position": [
-        9.72,
-        40.65,
-        1125.29
+        -85,
+        13.65,
+        1132
       ],
       "position_w": null,
       "rotation": [
         0.0,
-        0.9452957411987788,
+        0.997495,
         0.0,
-        0.3262145945101957
+        0.070737
       ],
       "placement": "unanchored",
       "placement_source": "reconstructed_zone_center",
@@ -11963,7 +12056,7 @@
         }
       ],
       "capture_match": null,
-      "position_reason": "(R) No POI-name match in this NPC location text; position is offset around reconstructed zone center from POI ids 8. This is not a recovered NPC transform. (R) Review 2026-11-12 (npc-placement-b): the row was within 3.5 m of 0 other row(s) on the POI spiral (); no source places it more exactly than the area, so it moved to the nearest free flat spot at least 3.8 m from every other row; moved 7.4 m north-east from [4.224155, 41.2403, 1120.294143] to [9.72, 40.65, 1125.29], world editor /api/probe: stand.y 40.65 from the terrain, no water, 7 or 8 of 8 directions open. The position is still a reconstruction, not a captured transform.",
+      "position_reason": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer.",
       "source": [
         {
           "kind": "client",
@@ -12326,11 +12419,15 @@
         "position": [
           {
             "kind": "client",
-            "evidence": "../lab/content/startup-snapshot/startup.json world.points_of_interest rows 8 provide the native coordinates used for a reconstructed zone center/centroid; their POI headings are not NPC transforms."
+            "evidence": "Global.Text 437762, Adrian's offer: the Druids of the Viper and of the Branch are around the camp."
+          },
+          {
+            "kind": "wiki",
+            "evidence": "Fanbyte Backs Against the Wall: the druids are just down the hill from the temporary warpstone, by the once closed cave."
           },
           {
             "kind": "reconstructed",
-            "evidence": "(R) NPC position is POI/zone anchor plus deterministic golden-angle XZ offset, except exact AddNpc identity matches copied without offset."
+            "evidence": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer."
           }
         ],
         "position_reason": [
@@ -12347,12 +12444,12 @@
         ],
         "rotation": [
           {
-            "kind": "client",
-            "evidence": "../lab/content/startup-snapshot/startup.json world.points_of_interest rows 8 provide the native coordinates used for a reconstructed zone center/centroid; their POI headings are not NPC transforms."
+            "kind": "wiki",
+            "evidence": "Fanbyte Backs Against the Wall: the druids are just down the hill from the temporary warpstone, by the once closed cave."
           },
           {
             "kind": "reconstructed",
-            "evidence": "(R) POI heading converted to a Y-axis yaw quaternion; center uses the lowest-id POI heading, default uses identity; exact captures retain native quaternion."
+            "evidence": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer."
           }
         ],
         "placement": [
@@ -12388,18 +12485,43 @@
         "model_id": [
           {
             "kind": "client",
-            "evidence": "Resources/Models.txt and the client locale: the file and line named after this NPC."
+            "evidence": "Models.txt 3939 fairy_f_druid_branch.agr, added with the invasion's bodies 3933-3975."
           }
         ],
         "model_file_name": [
           {
             "kind": "client",
-            "evidence": "Resources/Models.txt and the client locale: the file and line named after this NPC."
+            "evidence": "Models.txt 3939 fairy_f_druid_branch.agr, added with the invasion's bodies 3933-3975."
+          }
+        ],
+        "heading": [
+          {
+            "kind": "wiki",
+            "evidence": "Fanbyte Backs Against the Wall: the druids are just down the hill from the temporary warpstone, by the once closed cave."
+          },
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer."
+          }
+        ],
+        "quest_gate": [
+          {
+            "kind": "wiki",
+            "evidence": "Fanbyte Backs Against the Wall: the druids are just down the hill from the temporary warpstone, by the once closed cave."
+          },
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer."
           }
         ]
       },
       "model_id": 3939,
-      "model_file_name": "fairy_f_druid_branch.agr"
+      "model_file_name": "fairy_f_druid_branch.agr",
+      "heading": 3.0,
+      "quest_gate": {
+        "appears_after": 3956023,
+        "leaves_after": 3958709
+      }
     },
     {
       "npc_id": 9500000671,
@@ -12446,16 +12568,16 @@
       "services": [],
       "services_reason": "The regional row lists no distinct service.",
       "position": [
-        -10.86,
-        40.195,
-        1119.13
+        -84,
+        12.75,
+        1140
       ],
       "position_w": null,
       "rotation": [
         0.0,
-        0.9452957411987788,
+        0.564642,
         0.0,
-        0.3262145945101957
+        0.825336
       ],
       "placement": "unanchored",
       "placement_source": "reconstructed_zone_center",
@@ -12468,7 +12590,7 @@
         }
       ],
       "capture_match": null,
-      "position_reason": "(R) No POI-name match in this NPC location text; position is offset around reconstructed zone center from POI ids 8. This is not a recovered NPC transform. (R) Review 2026-11-12 (npc-placement-b): the row was within 3 m of 0 other row(s) on the POI spiral (); no source places it more exactly than the area, so it moved to the nearest free flat spot at least 3.2 m from every other row; moved 1.4 m north-west from [-4.78733, 41.038, 1113.059406] to [-3.79, 40.151, 1112.06], world editor /api/probe: stand.y 40.151 from the terrain, no water, 7 or 8 of 8 directions open. The position is still a reconstruction, not a captured transform. (R) FRX-33: move 10 m from [-3.79, 40.151, 1112.06] to [-10.86, 40.195, 1119.13] to clear node:389 (rabbit). Studio /api/probe terrain, 8.5 deg, 8/8 directions open. Not a captured transform.",
+      "position_reason": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer.",
       "source": [
         {
           "kind": "client",
@@ -12831,11 +12953,15 @@
         "position": [
           {
             "kind": "client",
-            "evidence": "../lab/content/startup-snapshot/startup.json world.points_of_interest rows 8 provide the native coordinates used for a reconstructed zone center/centroid; their POI headings are not NPC transforms."
+            "evidence": "Global.Text 437762, Adrian's offer: the Druids of the Viper and of the Branch are around the camp."
+          },
+          {
+            "kind": "wiki",
+            "evidence": "Fanbyte Backs Against the Wall: the druids are just down the hill from the temporary warpstone, by the once closed cave."
           },
           {
             "kind": "reconstructed",
-            "evidence": "(R) NPC position is POI/zone anchor plus deterministic golden-angle XZ offset, except exact AddNpc identity matches copied without offset."
+            "evidence": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer."
           }
         ],
         "position_reason": [
@@ -12852,12 +12978,12 @@
         ],
         "rotation": [
           {
-            "kind": "client",
-            "evidence": "../lab/content/startup-snapshot/startup.json world.points_of_interest rows 8 provide the native coordinates used for a reconstructed zone center/centroid; their POI headings are not NPC transforms."
+            "kind": "wiki",
+            "evidence": "Fanbyte Backs Against the Wall: the druids are just down the hill from the temporary warpstone, by the once closed cave."
           },
           {
             "kind": "reconstructed",
-            "evidence": "(R) POI heading converted to a Y-axis yaw quaternion; center uses the lowest-id POI heading, default uses identity; exact captures retain native quaternion."
+            "evidence": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer."
           }
         ],
         "placement": [
@@ -12893,18 +13019,43 @@
         "model_id": [
           {
             "kind": "client",
-            "evidence": "Resources/Models.txt and the client locale: the file and line named after this NPC."
+            "evidence": "Models.txt 3938 fairy_f_druid_viper.agr, added with the invasion's bodies 3933-3975."
           }
         ],
         "model_file_name": [
           {
             "kind": "client",
-            "evidence": "Resources/Models.txt and the client locale: the file and line named after this NPC."
+            "evidence": "Models.txt 3938 fairy_f_druid_viper.agr, added with the invasion's bodies 3933-3975."
+          }
+        ],
+        "heading": [
+          {
+            "kind": "wiki",
+            "evidence": "Fanbyte Backs Against the Wall: the druids are just down the hill from the temporary warpstone, by the once closed cave."
+          },
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer."
+          }
+        ],
+        "quest_gate": [
+          {
+            "kind": "wiki",
+            "evidence": "Fanbyte Backs Against the Wall: the druids are just down the hill from the temporary warpstone, by the once closed cave."
+          },
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer."
           }
         ]
       },
       "model_id": 3938,
-      "model_file_name": "fairy_f_druid_viper.agr"
+      "model_file_name": "fairy_f_druid_viper.agr",
+      "heading": 1.2,
+      "quest_gate": {
+        "appears_after": 3956023,
+        "leaves_after": 3958709
+      }
     },
     {
       "npc_id": 9500000672,
@@ -19265,8 +19416,23 @@
       "location_evidence": [
         "Dwarf camp."
       ],
-      "quests_given": [],
-      "quest_ids_given": [],
+      "quests_given": [
+        {
+          "quest_id": 3958706,
+          "title": "Testing the Freewheeler Cannon",
+          "title_string_id": 437919,
+          "relation": "gives",
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437918, 437919: this NPC's offer."
+            }
+          ]
+        }
+      ],
+      "quest_ids_given": [
+        3958706
+      ],
       "quests_given_text": [
         "Quests including Taking Back Our Tech (\"Destroy some Lesser Gloam Constructs and give the parts to Golmie Greasebeard.\" 1996829268) and Testing the Freewheeler Cannon (\"Golmie Greasebeard wants you to venture out and test a mini prototype of the Freewheeler Cannon.\" 359450295)."
       ],
@@ -19279,16 +19445,16 @@
       ],
       "services_reason": null,
       "position": [
-        13.14,
-        40.527,
-        1113.43
+        43,
+        38.95,
+        1008
       ],
       "position_w": null,
       "rotation": [
         0.0,
-        0.9452957411987788,
+        0.681639,
         0.0,
-        0.3262145945101957
+        0.731689
       ],
       "placement": "unanchored",
       "placement_source": "reconstructed_zone_center",
@@ -19301,7 +19467,7 @@
         }
       ],
       "capture_match": null,
-      "position_reason": "(R) No POI-name match in this NPC location text; position is offset around reconstructed zone center from POI ids 8. This is not a recovered NPC transform. (R) Review 2026-11-12 (npc-placement-b): the row was within 3 m of 0 other row(s) on the POI spiral (); no source places it more exactly than the area, so it moved to the nearest free flat spot at least 3.2 m from every other row; moved 6.7 m north-east from [7.137211, 41.038, 1110.427822] to [13.14, 40.527, 1113.43], the lab terrain bake: terrain floor, no obstacle over it. The position is still a reconstruction, not a captured transform.",
+      "position_reason": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer.",
       "source": [
         {
           "kind": "client",
@@ -19588,11 +19754,11 @@
         "position": [
           {
             "kind": "client",
-            "evidence": "../lab/content/startup-snapshot/startup.json world.points_of_interest rows 8 provide the native coordinates used for a reconstructed zone center/centroid; their POI headings are not NPC transforms."
+            "evidence": "gl_gloam_invasion places the bikers' tents and fires at 545-559/234-243, which is (33-47, 1002-1011) in the ordinary Glade."
           },
           {
             "kind": "reconstructed",
-            "evidence": "(R) NPC position is POI/zone anchor plus deterministic golden-angle XZ offset, except exact AddNpc identity matches copied without offset."
+            "evidence": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer."
           }
         ],
         "position_reason": [
@@ -19610,11 +19776,11 @@
         "rotation": [
           {
             "kind": "client",
-            "evidence": "../lab/content/startup-snapshot/startup.json world.points_of_interest rows 8 provide the native coordinates used for a reconstructed zone center/centroid; their POI headings are not NPC transforms."
+            "evidence": "gl_gloam_invasion places the bikers' tents and fires at 545-559/234-243, which is (33-47, 1002-1011) in the ordinary Glade."
           },
           {
             "kind": "reconstructed",
-            "evidence": "(R) POI heading converted to a Y-axis yaw quaternion; center uses the lowest-id POI heading, default uses identity; exact captures retain native quaternion."
+            "evidence": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer."
           }
         ],
         "placement": [
@@ -19646,7 +19812,46 @@
             "kind": "reconstructed",
             "evidence": "(R) Null means no regional name-string or model-id identity matched any of the 23 startup AddNpc rows; regional rows currently have no model_id."
           }
+        ],
+        "heading": [
+          {
+            "kind": "client",
+            "evidence": "gl_gloam_invasion places the bikers' tents and fires at 545-559/234-243, which is (33-47, 1002-1011) in the ordinary Glade."
+          },
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer."
+          }
+        ],
+        "quest_gate": [
+          {
+            "kind": "client",
+            "evidence": "gl_gloam_invasion places the bikers' tents and fires at 545-559/234-243, which is (33-47, 1002-1011) in the ordinary Glade."
+          },
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer."
+          }
+        ],
+        "model_id": [
+          {
+            "kind": "client",
+            "evidence": "Models.txt 3954 dwarf_engineer.adr, added with the invasion's bodies 3933-3975."
+          }
+        ],
+        "model_file_name": [
+          {
+            "kind": "client",
+            "evidence": "Models.txt 3954 dwarf_engineer.adr, added with the invasion's bodies 3933-3975."
+          }
         ]
+      },
+      "heading": 1.5,
+      "model_id": 3954,
+      "model_file_name": "dwarf_engineer.adr",
+      "quest_gate": {
+        "appears_after": 3956023,
+        "leaves_after": 3958709
       }
     },
     {
@@ -19696,8 +19901,75 @@
       "location_evidence": [
         "Dwarf camp. Wiki: \"in the Pet Park area\" (Quest:Trapped and Alone). Client: \"over at the dwarf camp on the opposite side of this safe zone\" (3225077610). Video: nameplate by the bridge (ct2JrtOiO4g/00368, /00444)."
       ],
-      "quests_given": [],
-      "quest_ids_given": [],
+      "quests_given": [
+        {
+          "quest_id": 3958698,
+          "title": "Proving Your Worth",
+          "title_string_id": 437330,
+          "relation": "gives",
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437329, 437330: this NPC's offer."
+            }
+          ]
+        },
+        {
+          "quest_id": 3958702,
+          "title": "Building Our Way Home",
+          "title_string_id": 437628,
+          "relation": "gives",
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437627, 437628: this NPC's offer."
+            }
+          ]
+        },
+        {
+          "quest_id": 3958705,
+          "title": "Taking Back Our Tech",
+          "title_string_id": 437901,
+          "relation": "gives",
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437900, 437901: this NPC's offer."
+            }
+          ]
+        },
+        {
+          "quest_id": 3958707,
+          "title": "Payback",
+          "title_string_id": 437953,
+          "relation": "gives",
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437952, 437953: this NPC's offer."
+            }
+          ]
+        },
+        {
+          "quest_id": 3958708,
+          "title": "Report to Sunspark",
+          "title_string_id": 438627,
+          "relation": "gives",
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438686, 438627: this NPC's offer."
+            }
+          ]
+        }
+      ],
+      "quest_ids_given": [
+        3958698,
+        3958702,
+        3958705,
+        3958707,
+        3958708
+      ],
       "quests_given_text": [
         "The dwarf arc, see #Quest index: Proving Your Worth (junk-pile parts list 1266850435), Jail Break (Dwarftech Smoke Bombs 383497806), No Bro Left Behind (Power Stone 3121392492) and the rest."
       ],
@@ -19710,16 +19982,16 @@
       ],
       "services_reason": null,
       "position": [
-        -0.2,
-        40.868,
-        1122.4
+        40,
+        38.95,
+        1006
       ],
       "position_w": null,
       "rotation": [
         0.0,
-        0.9452957411987788,
+        0.783327,
         0.0,
-        0.3262145945101957
+        0.62161
       ],
       "placement": "unanchored",
       "placement_source": "reconstructed_zone_center",
@@ -19732,7 +20004,7 @@
         }
       ],
       "capture_match": null,
-      "position_reason": "(R) No POI-name match in this NPC location text; position is offset around reconstructed zone center from POI ids 8. This is not a recovered NPC transform.",
+      "position_reason": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer.",
       "source": [
         {
           "kind": "client",
@@ -20102,24 +20374,12 @@
         ],
         "position": [
           {
-            "kind": "wiki",
-            "evidence": "Fandom page Gus Geargrinder: male dwarf, Shrouded Glade, leader of the Freewheelers biker gang; picture Gusgeargrinder.jpg (viewed) shows a bald, goggled dwarf in a black biker jacket. No Fanbyte page."
-          },
-          {
-            "kind": "video",
-            "evidence": "45 OCR frames with his name (live-era, e.g. 5ZQHyCvslXA t=34). reports/haiku-locate evidence: marker 22 m away in MUeqkWyQIOk t=42. No solved position in reports/placement/index.tsv."
-          },
-          {
             "kind": "client",
-            "evidence": "npc_name 437262 'Gus Geargrinder' (437518 and 438365 are the same text); card 'the person you need to talk to is Gus Geargrinder'; Models.txt 1639 dwarf_m_biker.adr."
+            "evidence": "gl_gloam_invasion places the bikers' tents and fires at 545-559/234-243, which is (33-47, 1002-1011) in the ordinary Glade."
           },
           {
             "kind": "reconstructed",
-            "evidence": "(R) dwarf_m_biker chosen against the Fandom picture and matches his brother Dorn's 1640 dwarf_m_bikerthug; no model carries his name. POSITION IS A JUDGMENT: no source gives his spot. Uses record 9500000687's unanchored position, 10 m from Captain Sunspark (9500000657), who sends the player to him in Trapped and Alone. Jail Break's giver Dorn stands about 785 m away in Sunstone Valley, so that quest's walk is long; moving Dorn is a separate decision. Has a record (npc 9500000687, placement unanchored) with no drawn body. quest_wire's spawned_people() ignores a spawn whose name is already a record, so applying this row also needs content_key 9500000687 (npc_spawns_extra.json)."
-          },
-          {
-            "kind": "reconstructed",
-            "evidence": "(R) The record stands where its body row (spawn 100000090019) stands: talk reach is measured from it."
+            "evidence": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer."
           }
         ],
         "position_reason": [
@@ -20137,11 +20397,11 @@
         "rotation": [
           {
             "kind": "client",
-            "evidence": "../lab/content/startup-snapshot/startup.json world.points_of_interest rows 8 provide the native coordinates used for a reconstructed zone center/centroid; their POI headings are not NPC transforms."
+            "evidence": "gl_gloam_invasion places the bikers' tents and fires at 545-559/234-243, which is (33-47, 1002-1011) in the ordinary Glade."
           },
           {
             "kind": "reconstructed",
-            "evidence": "(R) POI heading converted to a Y-axis yaw quaternion; center uses the lowest-id POI heading, default uses identity; exact captures retain native quaternion."
+            "evidence": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer."
           }
         ],
         "placement": [
@@ -20173,7 +20433,46 @@
             "kind": "reconstructed",
             "evidence": "(R) Null means no regional name-string or model-id identity matched any of the 23 startup AddNpc rows; regional rows currently have no model_id."
           }
+        ],
+        "heading": [
+          {
+            "kind": "client",
+            "evidence": "gl_gloam_invasion places the bikers' tents and fires at 545-559/234-243, which is (33-47, 1002-1011) in the ordinary Glade."
+          },
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer."
+          }
+        ],
+        "quest_gate": [
+          {
+            "kind": "client",
+            "evidence": "gl_gloam_invasion places the bikers' tents and fires at 545-559/234-243, which is (33-47, 1002-1011) in the ordinary Glade."
+          },
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer."
+          }
+        ],
+        "model_id": [
+          {
+            "kind": "client",
+            "evidence": "Models.txt 1639 dwarf_m_biker.adr, added with the invasion's bodies 3933-3975."
+          }
+        ],
+        "model_file_name": [
+          {
+            "kind": "client",
+            "evidence": "Models.txt 1639 dwarf_m_biker.adr, added with the invasion's bodies 3933-3975."
+          }
         ]
+      },
+      "heading": 1.8,
+      "model_id": 1639,
+      "model_file_name": "dwarf_m_biker.adr",
+      "quest_gate": {
+        "appears_after": 3956023,
+        "leaves_after": 3958709
       }
     },
     {
@@ -21133,46 +21432,6 @@
       "quests_given": [
         {
           "quest_id": null,
-          "title": "Friend or Foe: The Tradesgoblin",
-          "title_string_id": null,
-          "relation": "page_lists",
-          "source": [
-            {
-              "kind": "client",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 35; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "video",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 35; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "wiki",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 35; source cell: [client][video][wiki]"
-            }
-          ]
-        },
-        {
-          "quest_id": null,
-          "title": "Friend or Foe: The Monster",
-          "title_string_id": null,
-          "relation": "page_lists",
-          "source": [
-            {
-              "kind": "client",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 35; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "video",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 35; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "wiki",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 35; source cell: [client][video][wiki]"
-            }
-          ]
-        },
-        {
-          "quest_id": null,
           "title": "Aiding our Allies",
           "title_string_id": null,
           "relation": "page_lists",
@@ -21242,10 +21501,36 @@
               "evidence": "A Helping Hand (lab/references/quest-table-20261102/quests.merged.json wiki:fr_quest_a_helping_hand_f4bb2c)."
             }
           ]
+        },
+        {
+          "quest_id": 3958682,
+          "title": "Friend or Foe: The Tradesgoblin",
+          "title_string_id": 438888,
+          "relation": "gives",
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438887, 438888: this NPC's offer."
+            }
+          ]
+        },
+        {
+          "quest_id": 3958683,
+          "title": "Friend or Foe: The Monster",
+          "title_string_id": 438892,
+          "relation": "gives",
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438891, 438892: this NPC's offer."
+            }
+          ]
         }
       ],
       "quest_ids_given": [
-        3954475
+        3954475,
+        3958682,
+        3958683
       ],
       "quests_given_text": [
         "The druid arc, see #Quest index: Fortify Our Defenses, Essssspionage and the later druid titles (\"Headmaster Merk wants you to set up a defense for the Druid Camp\" 2188759314; \"Headmaster Merk needs you to find evidence that the Dwarves are behind the invasion\" 754690363; \"Speak with Headmaster Merk to help take back Shrouded Glade.\" 1812947502); hands over Power Stones (3121392492).",
@@ -22002,12 +22287,19 @@
             "kind": "reconstructed",
             "evidence": "(R) The client has no greeting for this NPC; its quests' own text carries the talk."
           }
+        ],
+        "quest_gate": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) During the invasion he leads the druids in the Glade; the released quests that need him here keep him."
+          }
         ]
       },
       "heading": -1.705207,
       "model_id": 3952,
       "model_file_name": "fairy_druid_m_factionleader.adr",
-      "greeting_reason": "The client has no greeting for this NPC; its quests' own text carries the talk."
+      "greeting_reason": "The client has no greeting for this NPC; its quests' own text carries the talk.",
+      "quest_gate": {"away_after": 3956023, "back_after": 3958709, "still_for": [3000380, 3950348, 3954475, 3954688]}
     },
     {
       "npc_id": 9500000691,
@@ -35137,7 +35429,7 @@
       "reference_ids": [],
       "name": "Venomlord Breinne Ultrafang",
       "name_reason": null,
-      "name_string_id": null,
+      "name_string_id": 719,
       "name_string_ids": [
         {
           "table": "ucdt",
@@ -35182,9 +35474,36 @@
               "evidence": "notes/Build Guides/Content/NPCs/NPCs - Shrouded Glade.md#Part F. The Gloam invasion cast, row 125; source cell: [client] [wiki, name only]"
             }
           ]
+        },
+        {
+          "quest_id": 3958688,
+          "title": "Slithering Agents",
+          "title_string_id": 437242,
+          "relation": "gives",
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437241, 437242: this NPC's offer."
+            }
+          ]
+        },
+        {
+          "quest_id": 3958689,
+          "title": "The Taste of Truth",
+          "title_string_id": 437497,
+          "relation": "gives",
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437496, 437497: this NPC's offer."
+            }
+          ]
         }
       ],
-      "quest_ids_given": [],
+      "quest_ids_given": [
+        3958688,
+        3958689
+      ],
       "quests_given_text": [
         "Gives the Viper Form spell to sneak into the dwarf camp (\"You must be in Viper Form to use the Dwarven Supply Crate. Visit the Venomlord to gain this spell.\" 1524490423); sends the player to her Viper Agents (1250544886, 2464824888, 2743310240). Her minion Viper Lieutenant (ucdt 2907877093) is at the bridge (1547426204)."
       ],
@@ -35197,16 +35516,16 @@
       ],
       "services_reason": null,
       "position": [
-        7.74,
-        40.975,
-        1120.56
+        -73,
+        12.85,
+        1139
       ],
       "position_w": null,
       "rotation": [
         0.0,
-        0.9452957411987788,
+        0.783327,
         0.0,
-        0.3262145945101957
+        0.62161
       ],
       "placement": "unanchored",
       "placement_source": "reconstructed_zone_center",
@@ -35219,7 +35538,7 @@
         }
       ],
       "capture_match": null,
-      "position_reason": "(R) No POI-name match in this NPC location text; position is offset around reconstructed zone center from POI ids 8. This is not a recovered NPC transform. (R) Review 2026-11-12 (npc-placement-b): the row was within 3.5 m of 0 other row(s) on the POI spiral (); no source places it more exactly than the area, so it moved to the nearest free flat spot at least 3.8 m from every other row; moved 1.1 m south-west from [8.237783, 41.038, 1121.564445] to [7.74, 40.975, 1120.56], the lab terrain bake: terrain floor, no obstacle over it. The position is still a reconstruction, not a captured transform.",
+      "position_reason": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer.",
       "source": [
         {
           "kind": "client",
@@ -35300,11 +35619,7 @@
         "name_string_id": [
           {
             "kind": "client",
-            "evidence": "notes/Build Guides/Content/NPCs/NPCs - Shrouded Glade.md#Part F. The Gloam invasion cast, row 125; source cell: [client] [wiki, name only]"
-          },
-          {
-            "kind": "wiki",
-            "evidence": "notes/Build Guides/Content/NPCs/NPCs - Shrouded Glade.md#Part F. The Gloam invasion cast, row 125; source cell: [client] [wiki, name only]"
+            "evidence": "Global.Text 719: the client's own spelling, Brienne Ultrafang."
           }
         ],
         "name_string_ids": [
@@ -35506,11 +35821,15 @@
         "position": [
           {
             "kind": "client",
-            "evidence": "../lab/content/startup-snapshot/startup.json world.points_of_interest rows 8 provide the native coordinates used for a reconstructed zone center/centroid; their POI headings are not NPC transforms."
+            "evidence": "Global.Text 437224: she leads the Druids of the Viper, who are around the camp (437762)."
+          },
+          {
+            "kind": "wiki",
+            "evidence": "Fanbyte Backs Against the Wall: the druids are just down the hill from the temporary warpstone, by the once closed cave."
           },
           {
             "kind": "reconstructed",
-            "evidence": "(R) NPC position is POI/zone anchor plus deterministic golden-angle XZ offset, except exact AddNpc identity matches copied without offset."
+            "evidence": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer."
           }
         ],
         "position_reason": [
@@ -35527,12 +35846,12 @@
         ],
         "rotation": [
           {
-            "kind": "client",
-            "evidence": "../lab/content/startup-snapshot/startup.json world.points_of_interest rows 8 provide the native coordinates used for a reconstructed zone center/centroid; their POI headings are not NPC transforms."
+            "kind": "wiki",
+            "evidence": "Fanbyte Backs Against the Wall: the druids are just down the hill from the temporary warpstone, by the once closed cave."
           },
           {
             "kind": "reconstructed",
-            "evidence": "(R) POI heading converted to a Y-axis yaw quaternion; center uses the lowest-id POI heading, default uses identity; exact captures retain native quaternion."
+            "evidence": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer."
           }
         ],
         "placement": [
@@ -35564,7 +35883,46 @@
             "kind": "reconstructed",
             "evidence": "(R) Null means no regional name-string or model-id identity matched any of the 23 startup AddNpc rows; regional rows currently have no model_id."
           }
+        ],
+        "heading": [
+          {
+            "kind": "wiki",
+            "evidence": "Fanbyte Backs Against the Wall: the druids are just down the hill from the temporary warpstone, by the once closed cave."
+          },
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer."
+          }
+        ],
+        "quest_gate": [
+          {
+            "kind": "wiki",
+            "evidence": "Fanbyte Backs Against the Wall: the druids are just down the hill from the temporary warpstone, by the once closed cave."
+          },
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Spot and facing within the camp are chosen; drawn only while the invasion lasts for the viewer."
+          }
+        ],
+        "model_id": [
+          {
+            "kind": "client",
+            "evidence": "Models.txt 3937 fairy_druid_f_viper_leader.agr, added with the invasion's bodies 3933-3975."
+          }
+        ],
+        "model_file_name": [
+          {
+            "kind": "client",
+            "evidence": "Models.txt 3937 fairy_druid_f_viper_leader.agr, added with the invasion's bodies 3933-3975."
+          }
         ]
+      },
+      "heading": 1.8,
+      "model_id": 3937,
+      "model_file_name": "fairy_druid_f_viper_leader.agr",
+      "quest_gate": {
+        "appears_after": 3956023,
+        "leaves_after": 3958709
       }
     },
     {

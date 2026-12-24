@@ -9833,6 +9833,7 @@
     },
     {
       "npc_id": 9000000315,
+      "quest_gate": {"away_after": 3000047, "back_after": 3000049, "still_for": [3950234, 3955714]},
       "id_kind": "reconstructed_from_job_reference",
       "reference_ids": [
         9000000315
@@ -9866,54 +9867,6 @@
       ],
       "quests_given": [
         {
-          "quest_id": 3000049,
-          "title": "Chapter 1: The Alchemy of Betrayal",
-          "title_string_id": 90957,
-          "relation": "gives",
-          "source": [
-            {
-              "kind": "client",
-              "evidence": "notes/Build Guides/Content/Jobs/Adventurer.md: Quest line > Part E. Chapter 1 (22 quests), row E21; name 'Chapter 1: The Alchemy of Betrayal'; title id cell ucdt 105665276 / ugdt 3263095806"
-            },
-            {
-              "kind": "video",
-              "evidence": "notes/Build Guides/Content/Jobs/Adventurer.md: Quest line > Part E. Chapter 1 (22 quests), row E21; name 'Chapter 1: The Alchemy of Betrayal'; title id cell ucdt 105665276 / ugdt 3263095806"
-            },
-            {
-              "kind": "wiki",
-              "evidence": "notes/Build Guides/Content/Jobs/Adventurer.md: Quest line > Part E. Chapter 1 (22 quests), row E21; name 'Chapter 1: The Alchemy of Betrayal'; title id cell ucdt 105665276 / ugdt 3263095806"
-            },
-            {
-              "kind": "reconstructed",
-              "evidence": "(R) quest id 3000049 is a stable batch key; the guide does not provide a numeric server quest id"
-            },
-            {
-              "kind": "reconstructed",
-              "evidence": "(R) order is preserved by this records array; ContentDb v1 has no explicit order field"
-            },
-            {
-              "kind": "reconstructed",
-              "evidence": "(R) ContentDb v1 has no free-text objective field; no stable target IDs are inferred, so objectives is empty"
-            },
-            {
-              "kind": "reconstructed",
-              "evidence": "(R) ContentDb v1 cannot store a quest display name; exact page title is retained in the source evidence tags"
-            },
-            {
-              "kind": "reconstructed",
-              "evidence": "(R) source explicitly says after row E20; mapped that page label to the preceding batch content key"
-            },
-            {
-              "kind": "reconstructed",
-              "evidence": "(R) reward values are unknown, qualitative, non-coin, or ambiguous in this schema; rewards left empty"
-            },
-            {
-              "kind": "client",
-              "evidence": "title_string_id corrected from raw locale hash 105665276 to Global.Text id 90957 (content_check text_raw_hash, 2026-10-15)"
-            }
-          ]
-        },
-        {
           "quest_id": 3950234,
           "title": "Idle Hands",
           "title_string_id": 90731,
@@ -9927,7 +9880,6 @@
         }
       ],
       "quest_ids_given": [
-        3000049,
         3950234
       ],
       "quests_given_text": [
@@ -9980,6 +9932,7 @@
         }
       ],
       "field_sources": {
+        "quest_gate": [{"kind": "reconstructed", "evidence": "(R) The story moves this actor; the span of quests is read from the goals."}],
         "npc_id": [
           {
             "kind": "client",
@@ -22393,6 +22346,18 @@
               "evidence": "(R) bulk-wired by lab/tools/quest_wire.py"
             }
           ]
+        },
+        {
+          "quest_id": 3000048,
+          "title": "Chapter 1: Haunted by the Past",
+          "title_string_id": 90944,
+          "relation": "gives",
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 90943, 90944: Milford, the apprentice, sends the player after his master."
+            }
+          ]
         }
       ],
       "quest_ids_given": [
@@ -22400,7 +22365,8 @@
         3955673,
         3955594,
         3955608,
-        3955714
+        3955714,
+        3000048
       ],
       "quests_given_text": [
         "Search for Milford (1641429655) then ingredient series: bogwart samples (2851729882), strangleroot samples (1985959659), Grave Blossoms (3532615967), poisonous purple toads (4198837565); \"Return to Milford in Blackspore\" (3383934881)"

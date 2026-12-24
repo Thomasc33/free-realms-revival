@@ -1,0 +1,305 @@
+{
+  "schema_version": 1,
+  "id": 14130,
+  "kind": "battle",
+  "title_id": 437141,
+  "description_id": 437143,
+  "icon_id": 39979,
+  "difficulty": 4,
+  "entry": {"starter": {"definition": "merk", "at": [-76, 12.95, 1138], "roam": 0}, "quest_ids": [3958695], "min_combat_level": 9},
+  "place": {"zone": 1290, "arena": "gl_gloam_invasion", "arrive": [492, 143.05, 636], "heading": [0.4, 0, 0.9], "exit_door": [488, 143.55, 637]},
+  "rules": {
+    "knockouts": 5,
+    "group_max": 4,
+    "time_limit_s": 0,
+    "retry": true,
+    "score": {"per_enemy": 300, "per_knockout_left": 25000, "knockout_penalty": 5000, "quick_value": 100000, "quick_loss_per_s": 500}
+  },
+  "kinds": {
+    "obelisk": {
+      "definition_id": 1413001,
+      "name": "Gloam Obelisk",
+      "name_id": 437150,
+      "model_id": 3934,
+      "rank": "object",
+      "side": "ally",
+      "nameplate": "normal",
+      "interact": {"goal": "purify", "cursor": 17, "single_use": true, "enabled": true}
+    },
+    "stone": {"definition_id": 1413002, "name": "Gloamstone", "name_id": 438099, "model_id": 3965, "rank": "object", "side": "ally", "nameplate": "normal"},
+    "merk": {
+      "definition_id": 1413003,
+      "name": "Headmaster Merk",
+      "name_id": 438961,
+      "model_id": 3952,
+      "rank": "elite",
+      "side": "ally",
+      "nameplate": "normal",
+      "max_health": 9000,
+      "damage": 300
+    },
+    "adrian": {"definition_id": 1413004, "name": "Adrian Treebreeze", "name_id": 722, "model_id": 3940, "rank": "normal", "side": "ally", "nameplate": "normal", "max_health": 9000},
+    "breinne": {"definition_id": 1413005, "name": "Brienne Ultrafang", "name_id": 719, "model_id": 3937, "rank": "elite", "side": "ally", "nameplate": "normal", "damage": 250},
+    "druid": {"definition_id": 1413006, "name": "Druid Defender", "name_id": 437158, "model_id": 3939, "rank": "object", "side": "ally", "nameplate": "normal"},
+    "viper_druid": {
+      "definition_id": 1413007,
+      "name": "Gloam Viper Druid",
+      "name_id": 438037,
+      "model_id": 3953,
+      "rank": "elite",
+      "nameplate": "normal",
+      "behaviour": {
+        "notice": 30,
+        "chase_limit": 60,
+        "move_speed": 4.5,
+        "stance": {"move": "chase", "attack": "melee"},
+        "rules": [
+          {
+            "id": "geoffrey_dark_burst",
+            "when": {"every": {"ms": 10000, "first_ms": 4000}},
+            "if": [{"target_within": 8}],
+            "do": [{"attack": {"id": "geoffrey_dark_burst"}}]
+          }
+        ]
+      },
+      "tags": ["gloam"],
+      "max_health": 2600
+    },
+    "branch_druid": {
+      "definition_id": 1413008,
+      "name": "Gloam Branch Druid",
+      "name_id": 438035,
+      "model_id": 3953,
+      "rank": "elite",
+      "nameplate": "normal",
+      "behaviour": {
+        "notice": 30,
+        "chase_limit": 60,
+        "move_speed": 4.5,
+        "stance": {"move": "chase", "attack": "melee"},
+        "rules": [
+          {
+            "id": "geoffrey_dark_burst",
+            "when": {"every": {"ms": 10000, "first_ms": 4000}},
+            "if": [{"target_within": 8}],
+            "do": [{"attack": {"id": "geoffrey_dark_burst"}}]
+          }
+        ]
+      },
+      "tags": ["gloam"],
+      "max_health": 2600
+    },
+    "branchlord": {
+      "definition_id": 1413009,
+      "name": "Gloam Branchlord",
+      "name_id": 438036,
+      "model_id": 3953,
+      "rank": "elite",
+      "nameplate": "normal",
+      "behaviour": {
+        "notice": 30,
+        "chase_limit": 60,
+        "move_speed": 4.5,
+        "stance": {"move": "chase", "attack": "melee"},
+        "rules": [
+          {
+            "id": "geoffrey_dark_burst",
+            "when": {"every": {"ms": 9000, "first_ms": 4000}},
+            "if": [{"target_within": 8}],
+            "do": [{"attack": {"id": "geoffrey_dark_burst"}}]
+          },
+          {"id": "gloam_orb_pulse", "when": {"every": {"ms": 13000, "first_ms": 8000}}, "if": [{"target_within": 14}], "do": [{"attack": {"id": "gloam_orb_pulse"}}]}
+        ]
+      },
+      "tags": ["gloam"],
+      "max_health": 2600
+    },
+    "venomlord": {
+      "definition_id": 1413010,
+      "name": "Gloam Venomlord",
+      "name_id": 438038,
+      "model_id": 3953,
+      "rank": "elite",
+      "nameplate": "normal",
+      "behaviour": {
+        "notice": 30,
+        "chase_limit": 60,
+        "move_speed": 4.5,
+        "stance": {"move": "chase", "attack": "melee"},
+        "rules": [
+          {
+            "id": "geoffrey_dark_burst",
+            "when": {"every": {"ms": 9000, "first_ms": 4000}},
+            "if": [{"target_within": 8}],
+            "do": [{"attack": {"id": "geoffrey_dark_burst"}}]
+          },
+          {"id": "gloam_orb_pulse", "when": {"every": {"ms": 13000, "first_ms": 8000}}, "if": [{"target_within": 14}], "do": [{"attack": {"id": "gloam_orb_pulse"}}]}
+        ]
+      },
+      "tags": ["gloam"],
+      "max_health": 2600
+    },
+    "viper": {
+      "definition_id": 1413011,
+      "name": "Corrupted Viper",
+      "name_id": 437670,
+      "model_id": 3958,
+      "rank": "normal",
+      "nameplate": "normal",
+      "behaviour": {"notice": 30, "chase_limit": 60, "move_speed": 4.5, "stance": {"move": "chase", "attack": "melee"}},
+      "tags": ["gloam"]
+    },
+    "raven": {
+      "definition_id": 1413012,
+      "name": "Corrupted Raven",
+      "name_id": 437669,
+      "model_id": 3957,
+      "rank": "normal",
+      "nameplate": "normal",
+      "behaviour": {"notice": 30, "chase_limit": 60, "move_speed": 5.5, "stance": {"move": "chase", "attack": "melee"}},
+      "tags": ["gloam"]
+    },
+    "construct": {
+      "definition_id": 1413013,
+      "name": "Gloam Construct",
+      "name_id": 437672,
+      "model_id": 3933,
+      "rank": "tough",
+      "nameplate": "normal",
+      "behaviour": {"notice": 30, "chase_limit": 60, "move_speed": 3.8, "stance": {"move": "chase", "attack": "melee"}},
+      "tags": ["gloam"]
+    },
+    "ritual_viper": {
+      "definition_id": 1413014,
+      "name": "Corrupted Viper",
+      "name_id": 437670,
+      "model_id": 3958,
+      "rank": "normal",
+      "nameplate": "normal",
+      "behaviour": {"notice": 30, "chase_limit": 60, "move_speed": 4.5, "stance": {"move": "chase", "attack": "melee"}},
+      "tags": ["gloam", "ritual"]
+    },
+    "ritual_raven": {
+      "definition_id": 1413015,
+      "name": "Corrupted Raven",
+      "name_id": 437669,
+      "model_id": 3957,
+      "rank": "normal",
+      "nameplate": "normal",
+      "behaviour": {"notice": 30, "chase_limit": 60, "move_speed": 5.5, "stance": {"move": "chase", "attack": "melee"}},
+      "tags": ["gloam", "ritual"]
+    },
+    "ritual_construct": {
+      "definition_id": 1413016,
+      "name": "Gloam Construct",
+      "name_id": 437672,
+      "model_id": 3933,
+      "rank": "tough",
+      "nameplate": "normal",
+      "behaviour": {"notice": 30, "chase_limit": 60, "move_speed": 3.8, "stance": {"move": "chase", "attack": "melee"}},
+      "tags": ["gloam", "ritual"]
+    }
+  },
+  "actors": {
+    "obelisk": {"definition": "obelisk", "at": [505, 147.15, 656], "heading": 0},
+    "stone_1": {"definition": "stone", "at": [496, 146.15, 651], "tags": ["stone_1"]},
+    "stone_2": {"definition": "stone", "at": [515, 148.65, 648], "tags": ["stone_2"]},
+    "stone_3": {"definition": "stone", "at": [499, 144.25, 642], "tags": ["stone_3"]},
+    "stone_4": {"definition": "stone", "at": [512, 142.75, 640], "tags": ["stone_4"]},
+    "merk": {"definition": "merk", "at": [490, 142.95, 639], "heading": 0.4, "assist": {"target": "gloam", "interval_ms": 2300, "reach": 4, "animation": 1001}},
+    "breinne": {"definition": "breinne", "at": [494, 144.05, 636], "heading": 0.4, "assist": {"target": "gloam", "interval_ms": 2300, "reach": 4, "animation": 1001}},
+    "adrian": {"definition": "adrian", "at": [502, 145.65, 649], "heading": 0.4, "dormant": true},
+    "druid_1": {"definition": "druid", "at": [499, 146.55, 654], "heading": 1.249, "dormant": true, "tags": ["circle"]},
+    "druid_2": {"definition": "druid", "at": [511, 147.45, 652], "heading": -0.983, "dormant": true, "tags": ["circle"]},
+    "druid_3": {"definition": "druid", "at": [507, 145.95, 649], "heading": -0.278, "dormant": true, "tags": ["circle"]},
+    "viper_druid": {"definition": "viper_druid", "at": [494, 146.05, 649], "heading": 3.6, "boss": false, "tags": ["gloam", "viper_druid"]},
+    "branch_druid": {"definition": "branch_druid", "at": [513, 146.75, 646], "heading": 3.6, "boss": false, "dormant": true, "tags": ["gloam", "branch_druid"]},
+    "branchlord": {"definition": "branchlord", "at": [497, 144.25, 640], "heading": 3.6, "boss": false, "dormant": true, "tags": ["gloam", "branchlord"]},
+    "venomlord": {"definition": "venomlord", "at": [510, 141.85, 638], "heading": 3.6, "boss": true, "dormant": true, "tags": ["gloam", "venomlord"]}
+  },
+  "points": {"edge": [[488, 141.65, 643], [492, 143.65, 652], [515, 143.75, 640], [514, 148.15, 650]]},
+  "waves": [
+    {"id": "add_1", "when": {"objective_done": {"id": "viper_druid"}}, "spawn": [{"definition": "viper", "count": 2, "at": "edge"}]},
+    {"id": "add_2", "when": {"objective_done": {"id": "branch_druid"}}, "spawn": [{"definition": "raven", "count": 2, "at": "edge"}]},
+    {"id": "add_3", "when": {"objective_done": {"id": "branchlord"}}, "spawn": [{"definition": "viper", "count": 2, "at": "edge"}]},
+    {
+      "id": "r1",
+      "when": {"objective_done": {"id": "venomlord"}},
+      "spawn": [{"definition": "ritual_construct", "count": 2, "at": "edge"}, {"definition": "ritual_raven", "count": 2, "at": "edge"}]
+    },
+    {
+      "id": "r2",
+      "when": {"wave_left": {"wave": "r1", "left": 1}},
+      "spawn": [{"definition": "ritual_construct", "count": 2, "at": "edge"}, {"definition": "ritual_viper", "count": 2, "at": "edge"}]
+    }
+  ],
+  "objectives": [
+    {"id": "viper_druid", "kind": "defeat", "text_id": 437200, "target": {"actor": "viper_druid"}, "primary": true},
+    {"id": "branch_druid", "kind": "defeat", "text_id": 437202, "target": {"actor": "branch_druid"}, "primary": true},
+    {"id": "branchlord", "kind": "defeat", "text_id": 437204, "target": {"actor": "branchlord"}, "primary": true},
+    {"id": "venomlord", "kind": "defeat", "text_id": 437206, "target": {"actor": "venomlord"}, "primary": true},
+    {
+      "id": "ritual",
+      "kind": "defend",
+      "text_id": 438050,
+      "target": {"actor": "adrian"},
+      "primary": true,
+      "until": {"defeated": {"tag": "ritual", "count": 6}},
+      "pressure": {"within": 4, "damage": 120, "every_ms": 1000}
+    },
+    {"id": "purify", "kind": "collect", "text_id": 437196, "target": {"pickup": "purify", "actor": "obelisk"}, "count": 1, "primary": true}
+  ],
+  "script": [
+    {"id": "voice", "when": {"fight_started": {"after_ms": 1500}}, "once": true, "do": [{"on": "actor:viper_druid", "say": {"text_id": 437210, "how": "red"}}]},
+    {
+      "id": "down_1",
+      "when": {"objective_done": {"id": "viper_druid"}},
+      "once": true,
+      "do": [{"on": "actor:stone_1", "effect": {"id": 16853}}, {"on": "actor:stone_1", "leave": {"ms": 600}}, {"wake": {"tag": "actor:branch_druid"}, "wait_ms": 1200}]
+    },
+    {
+      "id": "down_2",
+      "when": {"objective_done": {"id": "branch_druid"}},
+      "once": true,
+      "do": [{"on": "actor:stone_2", "effect": {"id": 16853}}, {"on": "actor:stone_2", "leave": {"ms": 600}}, {"wake": {"tag": "actor:branchlord"}, "wait_ms": 1200}]
+    },
+    {
+      "id": "down_3",
+      "when": {"objective_done": {"id": "branchlord"}},
+      "once": true,
+      "do": [{"on": "actor:stone_3", "effect": {"id": 16853}}, {"on": "actor:stone_3", "leave": {"ms": 600}}, {"wake": {"tag": "actor:venomlord"}, "wait_ms": 1200}]
+    },
+    {
+      "id": "down_4",
+      "when": {"objective_done": {"id": "venomlord"}},
+      "once": true,
+      "do": [
+        {"on": "actor:stone_4", "effect": {"id": 16853}},
+        {"on": "actor:stone_4", "leave": {"ms": 600}},
+        {"wake": {"tag": "actor:adrian"}},
+        {"wake": {"tag": "circle"}},
+        {"on": "actor:merk", "say": {"text_id": 438282, "how": "white"}},
+        {"on": "actor:adrian", "say": {"text_id": 438299, "how": "white"}, "wait_ms": 3000}
+      ]
+    },
+    {
+      "id": "touch",
+      "when": {"talked": {"tag": "actor:obelisk"}},
+      "once": true,
+      "do": [{"on": "actor:obelisk", "effect": {"id": 16864}}, {"credit": {"id": "purify", "n": 1}}, {"on": "actor:obelisk", "leave": {"ms": 1500}}]
+    }
+  ],
+  "rewards": {"coins": 25, "job_xp": 50, "wheel": [], "drops": []},
+  "source": [
+    {
+      "kind": "client",
+      "evidence": "Global.Text 437141, 437143, 437150-437207, 438035-438038, 438050, 438282, 438299: card, obelisk, four stones, four leaders in this order, ritual and lines; models 3934, 3953, 3965."
+    },
+    {"kind": "wiki", "evidence": "Fanbyte Purifying the Darkness."},
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) No footage. The crest is the flat ground above the eastern falls of the scene. The stones fall with their leaders. Numbers, spots, ranks, moves and rewards are chosen."
+    },
+    {"kind": "reconstructed", "evidence": "(R) No source gives a level: 9, as the released battles of difficulty 4."}
+  ]
+}

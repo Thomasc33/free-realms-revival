@@ -35,7 +35,7 @@ impl EncounterEngine {
         let content: FieldContent =
             serde_json::from_slice(&bytes).map_err(|e| invalid(&e.to_string()))?;
         if content.schema_version != 1
-            || content.enemies.len() > 64
+            || content.enemies.len() > 128
             || content.spawn_groups.len() > 64
         {
             return Err(invalid("unsupported field enemy content"));

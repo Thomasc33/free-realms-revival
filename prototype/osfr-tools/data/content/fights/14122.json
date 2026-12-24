@@ -1,0 +1,160 @@
+{
+  "schema_version": 1,
+  "id": 14122,
+  "kind": "battle",
+  "title_id": 90974,
+  "description_id": 130716,
+  "icon_id": 11417,
+  "difficulty": 3,
+  "entry": {"interact": {"npc_guid": 9000000330}, "quest_ids": [3000050], "min_combat_level": 5},
+  "place": {"zone": 1286, "arena": "sg_ayani_interior", "arrive": [57, 20.0, 130], "heading": [1, 0, 0], "exit_door": [42, 22.5, 130]},
+  "rules": {
+    "knockouts": 5,
+    "group_max": 4,
+    "time_limit_s": 0,
+    "retry": true,
+    "score": {"per_enemy": 300, "per_knockout_left": 25000, "knockout_penalty": 5000, "quick_value": 100000, "quick_loss_per_s": 500}
+  },
+  "kinds": {
+    "geoffrey": {
+      "definition_id": 1412201,
+      "name": "Geoffrey",
+      "name_id": 70318,
+      "model_id": 415,
+      "rank": "boss",
+      "max_health": 24000,
+      "boss": true,
+      "nameplate": "normal",
+      "overhead_effect_id": 5486,
+      "behaviour": {
+        "notice": 60,
+        "chase_limit": 60,
+        "move_speed": 4.5,
+        "stance": {"move": "keep_away", "min": 6, "max": 15, "attack": "geoffrey_dark_bolt"},
+        "rules": [
+          {"id": "big_orb", "when": {"every": {"ms": 12000, "first_ms": 9000}}, "if": [{"target_within": 20}], "do": [{"attack": {"id": "geoffrey_big_orb"}}]},
+          {"id": "gloam_orb", "when": {"health_below": {"pct": 75}}, "once": true, "do": [{"summon": {"kind": "gloam_orb", "count": 2, "at": "self", "radius": 5}}]},
+          {"id": "gloam_orb_again", "when": {"health_below": {"pct": 40}}, "once": true, "do": [{"summon": {"kind": "gloam_orb", "count": 2, "at": "self", "radius": 5}}]},
+          {
+            "id": "dark_energy",
+            "when": {"every": {"ms": 18000, "first_ms": 14000}},
+            "if": [{"target_within": 7}],
+            "do": [{"telegraph": {"say": {"text_id": 140016, "how": "red"}, "ms": 2200, "attack": "geoffrey_dark_burst"}}]
+          },
+          {"id": "respect", "when": {"health_below": {"pct": 20}}, "once": true, "do": [{"say": {"text_id": 140275, "how": "bubble"}}]}
+        ]
+      }
+    },
+    "guard_m": {
+      "definition_id": 1412202,
+      "name": "Royal Guard",
+      "name_id": 15915,
+      "model_id": 345,
+      "rank": "normal",
+      "nameplate": "normal",
+      "tags": ["royal_guards"],
+      "behaviour": {"notice": 60, "chase_limit": 60, "move_speed": 4.5, "stance": {"move": "chase", "attack": "melee"}}
+    },
+    "guard_f": {
+      "definition_id": 1412203,
+      "name": "Royal Guard",
+      "name_id": 15915,
+      "model_id": 344,
+      "rank": "normal",
+      "nameplate": "normal",
+      "tags": ["royal_guards"],
+      "behaviour": {"notice": 60, "chase_limit": 60, "move_speed": 4.5, "stance": {"move": "chase", "attack": "melee"}}
+    },
+    "captain": {
+      "definition_id": 1412204,
+      "name": "Royal Captain",
+      "name_id": 130582,
+      "model_id": 345,
+      "rank": "elite",
+      "nameplate": "normal",
+      "tags": ["royal_guards"],
+      "behaviour": {"notice": 60, "chase_limit": 60, "move_speed": 4.5, "stance": {"move": "chase", "attack": "melee"}}
+    },
+    "gloam_orb": {
+      "definition_id": 1412205,
+      "name": "Gloam Orb",
+      "name_id": 139680,
+      "model_id": 271,
+      "rank": "minion",
+      "nameplate": "normal",
+      "behaviour": {
+        "notice": 30,
+        "stance": {"move": "hold", "attack": "gloam_orb_pulse"},
+        "rules": [{"id": "glow", "when": {"spawned": {}}, "once": true, "do": [{"effect": {"id": 5265, "attach": true}}]}]
+      }
+    },
+    "queen": {
+      "definition_id": 1412206,
+      "name": "Queen Valerian",
+      "name_id": 130547,
+      "model_id": 400,
+      "rank": "object",
+      "side": "ally",
+      "nameplate": "normal",
+      "interact": {"goal": "antidote", "cursor": 5, "single_use": true}
+    }
+  },
+  "actors": {
+    "boss": {"definition": "geoffrey", "at": [74, 20.0, 130], "heading": -1.571, "boss": true, "protection": {"tag": "royal_guards", "damage_percent": 0, "effect": 15523}},
+    "queen": {"definition": "queen", "at": [94.6, 29.25, 130], "heading": -1.571, "pose": {"animation": 3325}}
+  },
+  "points": {
+    "near": [[64, 20.0, 125], [64, 20.0, 135]],
+    "sides": [[62, 20.0, 114], [62, 20.0, 146]],
+    "far": [[70, 20.0, 122], [70, 20.0, 138]],
+    "last": [[68, 20.0, 126], [68, 20.0, 134], [72, 20.0, 120], [72, 20.0, 140]]
+  },
+  "waves": [
+    {
+      "id": "w1",
+      "when": {"fight_started": {"after_ms": 4000}},
+      "spawn": [{"definition": "guard_m", "count": 1, "at": "near"}, {"definition": "guard_f", "count": 1, "at": "near"}]
+    },
+    {"id": "w2", "when": {"wave_left": {"wave": "w1", "left": 0}}, "spawn": [{"definition": "guard_m", "count": 2, "at": "sides"}]},
+    {"id": "w3", "when": {"wave_left": {"wave": "w2", "left": 0}}, "spawn": [{"definition": "guard_f", "count": 2, "at": "far"}]},
+    {
+      "id": "w4",
+      "when": {"wave_left": {"wave": "w3", "left": 0}},
+      "spawn": [{"definition": "captain", "count": 1, "at": "last"}, {"definition": "guard_m", "count": 2, "at": "last"}, {"definition": "guard_f", "count": 1, "at": "last"}]
+    }
+  ],
+  "objectives": [
+    {"id": "geoffrey", "kind": "defeat", "text_id": 130717, "target": {"actor": "boss"}, "primary": true},
+    {"id": "antidote", "kind": "collect", "text_id": 393202, "target": {"pickup": "antidote", "actor": "queen"}, "count": 1, "primary": true}
+  ],
+  "script": [
+    {
+      "id": "traitor",
+      "when": {"fight_started": {"after_ms": 1000}},
+      "once": true,
+      "do": [{"on": "actor:boss", "say": {"text_id": 130735, "how": "bubble"}}, {"on": "actor:boss", "say": {"text_id": 130736, "how": "bubble"}, "wait_ms": 3500}]
+    },
+    {"id": "loyal", "when": {"fight_started": {"after_ms": 7500}}, "once": true, "do": [{"on": "royal_guards", "say": {"text_id": 130737, "how": "bubble"}}]},
+    {"id": "end", "when": {"objective_done": {"id": "geoffrey"}}, "once": true, "do": [{"on": "actor:boss", "say": {"text_id": 130593, "how": "bubble"}}]},
+    {
+      "id": "antidote",
+      "when": {"talked": {"tag": "actor:queen"}},
+      "once": true,
+      "do": [{"on": "actor:queen", "say": {"text_id": 91624, "how": "bubble"}}, {"credit": {"id": "antidote"}}]
+    }
+  ],
+  "rewards": {"coins": 22, "job_xp": 50, "wheel": [], "drops": []},
+  "source": [
+    {
+      "kind": "client",
+      "evidence": "Global.Text 130715-130718, 393202, 393204 battle, card and both goals; 130735-130737 opening lines; 140016, 140275, 130593 Geoffrey; 130582 Royal Captain; 139680 Gloam Orb; 139682, 139711, 139717, 139723 his moves by name."
+    },
+    {
+      "kind": "video",
+      "evidence": "n1qNWrOz4ro: guards come in twos, three times, then four; Geoffrey is shielded in purple meanwhile, throws purple globes, and the win pays 22 coins."
+    },
+    {"kind": "client", "evidence": "sg_ayani_interior: the client's throne hall; floor 20.0, door landing 22.5, throne 96.26/29.25/129.9 measured from its own collision."},
+    {"kind": "reconstructed", "evidence": "(R) Spots, ranks, the captain among the last four, move timing, stars, knockouts and job XP are chosen."},
+    {"kind": "reconstructed", "evidence": "(R) Level 5 like the earlier battles of Chapter 1: the story must not stop for grinding. The fan quest page only advises level 20 or friends."}
+  ]
+}

@@ -13,6 +13,9 @@ mod rehearsal_tests;
 pub(super) const UNAVAILABLE_BATTLE_PRIZE: &str =
     "This battle is unavailable because one of its rewards cannot be granted.";
 
+/// The client's own advice to a player without a fighting job (Global.Text 76893).
+const NO_COMBAT_JOB: i32 = 76893;
+
 /// Result of a production field-battle start attempt.
 pub(super) enum BattleStart {
     Started,
@@ -294,6 +297,15 @@ impl Gameplay {
             self.refuse_battle(battle, profile, UNAVAILABLE_BATTLE_PRIZE, out);
             return Ok(true);
         }
+        // A start the encounter would refuse (knocked out) must not leave the job switched.
+        let ready = self.encounter_mut().and_then(|encounter| {
+            encounter.prepare_fights()?;
+            encounter.can_begin(character)
+        });
+        if let Err(error) = ready {
+            self.refuse_battle(battle, profile, &error.to_string(), out);
+            return Ok(true);
+        }
         if let Some((notice, job)) = switch
             && self.switch_job_for_entry(job, character, out)?
         {
@@ -301,22 +313,21 @@ impl Gameplay {
             profile = job;
         }
         if !combat_job(self, profile) {
-            self.refuse_battle(
-                battle,
-                profile,
-                "Switch to a combat job before starting a battle.",
-                out,
-            );
+            if self.entry_combat_job().is_some() {
+                let line = "Switch to a combat job before starting a battle.";
+                self.refuse_battle(battle, profile, line, out);
+            } else {
+                out.replies.push(chat::notice(NO_COMBAT_JOB, 0));
+                self.return_battle_card(battle, profile, out);
+            }
             return Ok(true);
         }
         let Some(encounter) = self.encounter.as_mut() else {
             return Ok(false);
         };
-        let prepared = encounter.prepare_fights();
-        let begun = prepared.and_then(|()| encounter.begin(battle, character.clone(), profile));
-        let result = match begun {
+        let result = match encounter.begin(battle, character.clone(), profile) {
             Ok(result) => result,
-            // A refused `begin` (knocked out, busy) is a chat refusal with the
+            // A refused `begin` is a chat refusal with the
             // same screen, not a session error that ends the connection.
             Err(error) => {
                 self.refuse_battle(battle, profile, &error.to_string(), out);
@@ -335,7 +346,7 @@ impl Gameplay {
     /// T440: the Go gates a group invite shares, minus the start screen and the prize preview: no
     /// busy activity, a combat job, the level floor. A knocked-out player passes; `begin` refuses it.
     fn group_battle_open(&self, battle: u32) -> bool {
-        let profile = self.group_entry_job(battle);
+        let profile = self.group_entry_job();
         !self.activity_busy()
             && self.battle_closed(battle).is_none()
             && self
@@ -349,16 +360,14 @@ impl Gameplay {
             })
     }
 
-    /// PB2: the job a group member enters `battle` in. An entrance switches a member who is not
-    /// in a combat job into their best one, exactly as its Go does; a battle marker keeps the job.
-    fn group_entry_job(&self, battle: u32) -> i32 {
+    /// PB2: the job a group member enters a battle in: a member who is not in a combat job goes
+    /// in their best one, exactly as their own Go would switch them.
+    fn group_entry_job(&self) -> i32 {
         let profile = self.profiles.as_ref().map_or(0, Profiles::active);
-        let combat = (self.abilities.as_ref()).is_some_and(|a| a.supports_basic(profile));
-        let entrance = (self.encounter.as_ref()).is_some_and(|e| e.is_entrance_battle(battle));
-        match (combat, entrance) {
-            (false, true) => self.entry_combat_job().unwrap_or(profile),
-            _ => profile,
+        if (self.abilities.as_ref()).is_some_and(|a| a.supports_basic(profile)) {
+            return profile;
         }
+        self.entry_combat_job().unwrap_or(profile)
     }
 
     /// T440: whether this player could press Go on `battle` now (the open gates and the prizes).
@@ -377,7 +386,7 @@ impl Gameplay {
             return Err(invalid("cannot join this battle now"));
         }
         let mut out = Outcome::default();
-        let job = self.group_entry_job(battle);
+        let job = self.group_entry_job();
         if self.profiles.as_ref().map(Profiles::active) != Some(job)
             && !self.switch_job_for_entry(job, character, &mut out)?
         {
@@ -393,6 +402,10 @@ impl Gameplay {
 
     fn refuse_battle(&mut self, battle: u32, profile: i32, message: &str, out: &mut Outcome) {
         out.replies.push(chat::system(message));
+        self.return_battle_card(battle, profile, out);
+    }
+
+    fn return_battle_card(&mut self, battle: u32, profile: i32, out: &mut Outcome) {
         if let Some(encounter) = self.encounter.as_mut() {
             if let Some(terminate) = encounter.dismiss_entrance(battle) {
                 out.replies.push(terminate);

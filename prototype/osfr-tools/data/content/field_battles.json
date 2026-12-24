@@ -3326,7 +3326,7 @@
       "spawner": {
         "guid": 100000124000,
         "definition_id": 1240000,
-        "model_id": 3126,
+        "model_id": 336,
         "name_id": 24276,
         "name": "Brawling Ring",
         "texture_alias": "",
@@ -3365,7 +3365,7 @@
         },
         {
           "kind": "client",
-          "evidence": "Models.txt maps gate model 3126 to hsg_wooden_gate_01.adr (row present in lab/extracted/client-assets/catalog.tsv as pack_15/001875.adr) and troll boss model 168 to troll_shaman.adr (pack_06/000735.adr); the Legacy NPC table (src/Resources/Npcs.json Id 19451 and 32579) also lists hsg_wooden_gate_01.adr as an NPC model, so a gate .adr is a proven actor model. The client also carries sg_mongo_combat.gzne (pack_14/003230.gzne) and sg_mongo_combatAreas.xml (pack_20/003712.xml), evidence that a dedicated Mongo combat scene existed; this slice reuses arena 9600 (R)."
+          "evidence": "(R) The marker is drawn as model 336, sg_sign01.adr (Models.txt: Sign DPO), because the mesh of the earlier choice 3126 is in no client pack. Models.txt maps gate model 3126 to hsg_wooden_gate_01.adr (row present in lab/extracted/client-assets/catalog.tsv as pack_15/001875.adr) and troll boss model 168 to troll_shaman.adr (pack_06/000735.adr); the Legacy NPC table (src/Resources/Npcs.json Id 19451 and 32579) also lists hsg_wooden_gate_01.adr as an NPC model, so a gate .adr is a proven actor model. The client also carries sg_mongo_combat.gzne (pack_14/003230.gzne) and sg_mongo_combatAreas.xml (pack_20/003712.xml), evidence that a dedicated Mongo combat scene existed; this slice reuses arena 9600 (R)."
         },
         {
           "kind": "client",

@@ -325,6 +325,14 @@ impl Doors {
         battles.iter().filter(|b| !self.replaces(b))
     }
 
+    /// A starter that stands or opens by the viewer's own journal. The shared world must not
+    /// draw it for everybody or answer its clicks.
+    pub(in crate::encounter) fn personal(&self, guid: u64) -> bool {
+        self.table.as_ref().is_some_and(|table| table.entrances.iter().any(|row| {
+            row.guid == guid && (row.quest_gate.is_some() || row.quest_starter.is_some())
+        }))
+    }
+
     /// An actor that never walks (a door).
     pub(in crate::encounter) fn fixed(&self, guid: u64) -> bool {
         self.rows.get(&guid).is_some_and(|door| door.fixed)
@@ -746,10 +754,12 @@ impl EncounterEngine {
                 .is_some_and(|door| self.pending_battle.map(|(id, _)| id) == Some(door.encounter))
     }
 
-    /// The 41/120 for an automatic job switch on a placed entrance or roaming skirmish.
+    /// The 41/120 for an automatic job switch, on every way into a battle. The client says the
+    /// job "has been switched because you are entering a combat area" (Global.Text 634, 4595)
+    /// and refuses a battle by level only (4189-4191); it has no line that refuses a job.
     pub fn entrance_job_notice(&self, player: u64) -> Option<Vec<u8>> {
         let (id, instance) = self.pending_battle?;
-        let table = self.fight_state.doors.table.as_ref().filter(|_| self.is_entrance_battle(id))?;
+        let table = self.fight_state.doors.table.as_ref()?;
         Some(participant_message(
             id,
             instance,

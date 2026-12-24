@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "id": 14126,
+  "kind": "battle",
+  "title_id": 438872,
+  "description_id": 439089,
+  "icon_id": 39979,
+  "difficulty": 3,
+  "entry": {"starter": {"definition": "merk", "at": [482.15, 65.42, 1747.05], "roam": 0}, "quest_ids": [3958678], "min_combat_level": 5},
+  "place": {"zone": 256670, "arena": "gw_rumbledome", "arrive": [144.5, 71.8, 322.7], "exit_door": [168.4, 71.5, 308.6], "heading": [0.82, 0, -0.57], "fall_below": 65},
+  "rules": {
+    "knockouts": 3,
+    "group_max": 4,
+    "time_limit_s": 0,
+    "retry": true,
+    "score": {"per_enemy": 300, "per_knockout_left": 25000, "knockout_penalty": 5000, "quick_value": 100000, "quick_loss_per_s": 500},
+    "wire": {"lives": true}
+  },
+  "kinds": {
+    "bronzeknuckles": {
+      "definition_id": 1412601,
+      "name": "Bronzeknuckles",
+      "name_id": 410341,
+      "model_id": 4011,
+      "texture_alias": "skullz_mohawkthug",
+      "rank": "boss",
+      "boss": true,
+      "behaviour": {
+        "preset": "melee",
+        "move_speed": 4.5,
+        "rules": [
+          {
+            "id": "signature",
+            "when": {"every": {"ms": 1000}},
+            "cooldown_ms": 9500,
+            "do": [{"telegraph": {"say": {"text_id": 410418, "how": "bubble"}, "ms": 900, "attack": "bronzeknuckle_punch"}}],
+            "if": [{"target_within": 3.8}]
+          }
+        ]
+      },
+      "power_up_table": "dome_bronze",
+      "tags": ["gladiators"]
+    },
+    "silverfist": {
+      "definition_id": 1412602,
+      "name": "Silverfist",
+      "name_id": 410342,
+      "model_id": 4011,
+      "texture_alias": "skullz_mohawkthug",
+      "rank": "boss",
+      "boss": true,
+      "behaviour": {
+        "preset": "melee",
+        "move_speed": 4.5,
+        "rules": [{"id": "signature", "when": {"every": {"ms": 1000}}, "cooldown_ms": 9000, "do": [{"attack": {"id": "silverfist_stun"}}], "if": [{"target_within": 3.8}]}]
+      },
+      "tags": ["gladiators"]
+    },
+    "gladiator": {
+      "definition_id": 1412604,
+      "name": "Rumbledome Gladiator",
+      "name_id": 412569,
+      "model_id": 4011,
+      "texture_alias": "skullz_mohawkthug",
+      "rank": "normal",
+      "behaviour": {"preset": "melee", "move_speed": 4.5},
+      "tags": ["gladiators"]
+    },
+    "announcer": {"definition_id": 1412605, "name": "Announcer", "name_id": 410356, "model_id": 271, "rank": "object", "side": "ally", "nameplate": "hidden"},
+    "grate": {"definition_id": 1412606, "name": "Rumbledome Fire Trap", "name_id": 410447, "model_id": 1635, "rank": "object", "side": "ally", "nameplate": "hidden"},
+    "pad": {"definition_id": 1412607, "name": "Rumbledome Shock Trap", "name_id": 410455, "model_id": 1637, "rank": "object", "side": "ally", "nameplate": "hidden"},
+    "edge": {"definition_id": 1412608, "name": "Gloam Fire Trap", "name_id": 0, "model_id": 271, "rank": "object", "side": "ally", "nameplate": "hidden"},
+    "merk": {"definition_id": 1412609, "name": "Headmaster Merk", "name_id": 438961, "model_id": 3952, "rank": "object", "side": "ally", "nameplate": "normal"},
+    "spikes": {
+      "definition_id": 1412610,
+      "name": "Rumbledome Spike Trap",
+      "name_id": 438814,
+      "model_id": 1636,
+      "rank": "object",
+      "side": "ally",
+      "nameplate": "normal",
+      "interact": {"goal": "purge", "cursor": 17, "single_use": true}
+    }
+  },
+  "actors": {
+    "speaker": {"definition": "announcer", "at": [154.4, 71.8, 343.4]},
+    "bronze": {"definition": "bronzeknuckles", "dormant": true, "tint_alias": "navy"},
+    "silver": {"definition": "silverfist", "dormant": true, "tint_alias": "blizzard"},
+    "grate_0": {"definition": "grate", "at": [154.4, 71.8, 322.57], "heading": -0.785},
+    "grate_1": {"definition": "grate", "at": [157.9, 71.8, 310.67], "heading": -0.785},
+    "grate_2": {"definition": "grate", "at": [166.3, 71.7, 319.07], "heading": -0.785},
+    "grate_3": {"definition": "grate", "at": [150.9, 71.8, 334.47], "heading": -0.785},
+    "grate_4": {"definition": "grate", "at": [142.5, 71.8, 326.07], "heading": -0.785},
+    "pad_0": {"definition": "pad", "at": [167.2, 71.8, 335.37], "heading": 0.785},
+    "pad_1": {"definition": "pad", "at": [141.6, 71.8, 309.77], "heading": 0.785},
+    "pad_2": {"definition": "pad", "at": [141.6, 71.8, 335.37], "heading": -0.785},
+    "pad_3": {"definition": "pad", "at": [167.2, 71.5, 309.77], "heading": -0.785},
+    "rim_0": {"definition": "edge", "at": [171.31, 71.8, 329.57]},
+    "rim_1": {"definition": "edge", "at": [161.4, 71.8, 339.48]},
+    "rim_2": {"definition": "edge", "at": [147.4, 71.8, 339.48]},
+    "rim_3": {"definition": "edge", "at": [137.49, 71.8, 329.57]},
+    "rim_4": {"definition": "edge", "at": [137.49, 71.8, 315.57]},
+    "rim_5": {"definition": "edge", "at": [147.4, 71.8, 305.66]},
+    "rim_6": {"definition": "edge", "at": [161.4, 71.5, 305.66]},
+    "rim_7": {"definition": "edge", "at": [171.31, 71.6, 315.57]},
+    "spikes_1": {"definition": "spikes", "at": [148, 71.8, 316.2], "heading": -0.785, "tags": ["tainted"]},
+    "spikes_2": {"definition": "spikes", "at": [160.8, 71.8, 316.2], "heading": -0.785, "tags": ["tainted"]},
+    "spikes_3": {"definition": "spikes", "at": [148, 71.8, 329], "heading": -0.785, "tags": ["tainted"]},
+    "spikes_4": {"definition": "spikes", "at": [160.8, 71.8, 329], "heading": -0.785, "tags": ["tainted"]}
+  },
+  "waves": [
+    {"id": "opener", "spawn": [{"actor": "bronze", "at": [166.5, 71.5, 310.4]}]},
+    {"id": "pair", "spawn": [{"definition": "gladiator", "at": [165.4, 71.6, 309.6]}, {"definition": "gladiator", "at": [167.4, 71.6, 311.6]}]},
+    {"id": "challenger", "spawn": [{"actor": "silver", "at": [166.5, 71.5, 310.4]}]},
+    {
+      "id": "trio",
+      "spawn": [
+        {"definition": "gladiator", "at": [165.1, 71.5, 309.1]},
+        {"definition": "gladiator", "at": [166.5, 71.5, 310.4]},
+        {"definition": "gladiator", "at": [167.8, 71.6, 311.8]}
+      ]
+    }
+  ],
+  "objectives": [
+    {"id": "gladiators", "kind": "defeat", "text_id": 410429, "target": {"tag": "gladiators"}, "count": 7, "primary": true},
+    {"id": "purge", "kind": "collect", "text_id": 439088, "target": {"pickup": "purge", "definition": "spikes"}, "count": 4, "primary": true}
+  ],
+  "script": [
+    {
+      "id": "intro",
+      "when": {"fight_started": {"after_ms": 4000}},
+      "once": true,
+      "do": [
+        {"say": {"text_id": 438818, "how": "green"}, "on": "actor:speaker"},
+        {"say": {"text_id": 438819, "how": "green"}, "on": "actor:speaker", "wait_ms": 14000},
+        {"spawn_wave": {"id": "opener"}, "wait_ms": 2000}
+      ]
+    },
+    {
+      "id": "after_opener",
+      "when": {"wave_left": {"wave": "opener"}},
+      "once": true,
+      "do": [{"say": {"text_id": 438820, "how": "green"}, "on": "actor:speaker"}, {"phase": {"n": 1}}, {"spawn_wave": {"id": "pair"}, "wait_ms": 9000}]
+    },
+    {
+      "id": "after_pair",
+      "when": {"wave_left": {"wave": "pair"}},
+      "once": true,
+      "do": [{"say": {"text_id": 438821, "how": "green"}, "on": "actor:speaker"}, {"spawn_wave": {"id": "challenger"}, "wait_ms": 3000}]
+    },
+    {
+      "id": "after_challenger",
+      "when": {"wave_left": {"wave": "challenger"}},
+      "once": true,
+      "do": [{"say": {"text_id": 438822, "how": "green"}, "on": "actor:speaker"}, {"phase": {"n": 2}}, {"spawn_wave": {"id": "trio"}, "wait_ms": 8000}]
+    },
+    {"id": "farewell", "when": {"signal": {"name": "exit"}}, "once": true, "do": [{"say": {"text_id": 438828, "how": "green"}, "on": "actor:speaker"}]},
+    {"id": "flame_1", "when": {"every": {"ms": 8000, "first_ms": 1000}}, "if": [{"phase": 1}], "do": [{"on": "kind:grate", "attack": {"id": "dome_flame"}}]},
+    {"id": "flame_2", "when": {"every": {"ms": 8000, "first_ms": 1000}}, "if": [{"phase": 2}], "do": [{"on": "kind:grate", "attack": {"id": "dome_flame"}}]},
+    {"id": "shock_2", "when": {"every": {"ms": 8000, "first_ms": 5000}}, "if": [{"phase": 2}], "do": [{"on": "kind:pad", "attack": {"id": "dome_shock"}}]},
+    {
+      "id": "purge_1",
+      "when": {"talked": {"tag": "actor:spikes_1"}},
+      "once": true,
+      "do": [{"on": "actor:spikes_1", "effect": {"id": 16981}}, {"credit": {"id": "purge", "n": 1}}]
+    },
+    {
+      "id": "purge_2",
+      "when": {"talked": {"tag": "actor:spikes_2"}},
+      "once": true,
+      "do": [{"on": "actor:spikes_2", "effect": {"id": 16981}}, {"credit": {"id": "purge", "n": 1}}]
+    },
+    {
+      "id": "purge_3",
+      "when": {"talked": {"tag": "actor:spikes_3"}},
+      "once": true,
+      "do": [{"on": "actor:spikes_3", "effect": {"id": 16981}}, {"credit": {"id": "purge", "n": 1}}]
+    },
+    {
+      "id": "purge_4",
+      "when": {"talked": {"tag": "actor:spikes_4"}},
+      "once": true,
+      "do": [{"on": "actor:spikes_4", "effect": {"id": 16981}}, {"credit": {"id": "purge", "n": 1}}]
+    }
+  ],
+  "rewards": {"coins": 25, "job_xp": 50, "wheel": [], "drops": []},
+  "source": [
+    {
+      "kind": "client",
+      "evidence": "Global.Text 438932, 439088-439089, 439094, 438814: the tainted spike traps and the power stone; Models.txt 1636, the third Rumbledome floor trap, unused so far."
+    },
+    {"kind": "wiki", "evidence": "Fanbyte House Cleaning: purge during or right after the three gladiators, inside the regular battle."},
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) The stone was an ability in slot 3; here each trap is touched instead. A copy of fight 13078 without the champion. Trap spots and their number are chosen. The traps open once the last gladiator is down (Global.Text 410429)."
+    },
+    {"kind": "reconstructed", "evidence": "(R) No source gives a level: 5, as the released battles of difficulty 3."}
+  ]
+}

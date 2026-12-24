@@ -86,6 +86,11 @@
       "quest_id": 3000030,
       "check": "rewards",
       "reason": "Every 'Striped Baggy Pants' row is a girls' row (428 the lowest), so boys get Baggy Jeans 189, the boys' piece of the same model, slot and cost; (R), as Chapter 1: The Missing Sisters pays its hoodie."
+    },
+    {
+      "quest_id": 3000049,
+      "check": "giver",
+      "reason": "The wiki names Eggert by his camp key 9000000315. The story moves him to the southern graveyard, where he gives this quest under his own key 9500006001 (Global.Text 90949, 90952, 90962)."
     }
   ]
 }

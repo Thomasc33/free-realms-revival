@@ -712,6 +712,64 @@
       "wave_gap_ms": 8500,
       "attack_ms": 2300,
       "source": "(R) Jarvie: keep all nine legacy slots and three original packs. Use the shared regrouping interval without recycling waves or multiplying enemy HP."
+    },
+    "14120": {
+      "attack_ms": 2300,
+      "heals": {"chance": 0.8, "budget_pct": 400, "cooldown_ms": 3000},
+      "source": "(R) No repeat waves; the shared swing rhythm and the existing solo recovery budget."
+    },
+    "14121": {
+      "attack_ms": 2300,
+      "heals": {"chance": 0.8, "budget_pct": 400, "cooldown_ms": 3000},
+      "source": "(R) No repeat waves; the shared swing rhythm and the existing solo recovery budget."
+    },
+    "14122": {
+      "wave_gap_ms": 3000,
+      "attack_ms": 2300,
+      "heals": {"chance": 0.8, "budget_pct": 400, "cooldown_ms": 3000},
+      "source": "(R) No repeat waves; the shared swing rhythm and the existing solo recovery budget."
+    },
+    "14123": {
+      "attack_ms": 2300,
+      "heals": {"chance": 0.8, "budget_pct": 400, "cooldown_ms": 3000},
+      "source": "(R) No repeat waves; the shared swing rhythm and the existing solo recovery budget."
+    },
+    "14124": {
+      "wave_gap_ms": 7000,
+      "attack_ms": 2300,
+      "heals": {"chance": 0.8, "budget_pct": 400, "cooldown_ms": 3000},
+      "source": "(R) No repeat waves; the shared swing rhythm and the existing solo recovery budget."
+    },
+    "14126": {
+      "attack_ms": 2300,
+      "heals": {"chance": 0.8, "budget_pct": 400, "cooldown_ms": 3000},
+      "source": "(R) No repeat waves; the shared swing rhythm and the existing solo recovery budget."
+    },
+    "14127": {
+      "attack_ms": 2300,
+      "heals": {"chance": 0.8, "budget_pct": 400, "cooldown_ms": 3000},
+      "source": "(R) No repeat waves; the shared swing rhythm and the existing solo recovery budget."
+    },
+    "14129": {
+      "wave_gap_ms": 3000,
+      "attack_ms": 2300,
+      "heals": {"chance": 0.8, "budget_pct": 400, "cooldown_ms": 3000},
+      "source": "(R) No repeat waves; the shared swing rhythm and the existing solo recovery budget."
+    },
+    "14130": {
+      "attack_ms": 2300,
+      "heals": {"chance": 0.8, "budget_pct": 400, "cooldown_ms": 3000},
+      "source": "(R) No repeat waves; the shared swing rhythm and the existing solo recovery budget."
+    },
+    "14132": {
+      "attack_ms": 2300,
+      "heals": {"chance": 0.8, "budget_pct": 400, "cooldown_ms": 3000},
+      "source": "(R) No repeat waves; the shared swing rhythm and the existing solo recovery budget."
+    },
+    "14133": {
+      "attack_ms": 2300,
+      "heals": {"chance": 0.8, "budget_pct": 400, "cooldown_ms": 3000},
+      "source": "(R) No repeat waves; the shared swing rhythm and the existing solo recovery budget."
     }
   }
 }

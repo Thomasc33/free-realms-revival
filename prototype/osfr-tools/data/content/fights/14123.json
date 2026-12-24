@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "id": 14123,
+  "kind": "battle",
+  "title_id": 438848,
+  "description_id": 438908,
+  "icon_id": 4542,
+  "difficulty": 3,
+  "entry": {"starter": {"definition": "whirly", "at": [892.4, -1.33, 1944.04], "roam": 0}, "quest_ids": [3958672], "min_combat_level": 5},
+  "place": {"zone": 1288, "arena": "gw_skullz_camp_climb_01", "arrive": [475, 10.95, 520], "heading": [-1, 0, 0], "exit_door": [481, 10.75, 520]},
+  "rules": {
+    "knockouts": 5,
+    "group_max": 4,
+    "time_limit_s": 0,
+    "retry": true,
+    "score": {"per_enemy": 300, "per_knockout_left": 25000, "knockout_penalty": 5000, "quick_value": 100000, "quick_loss_per_s": 500}
+  },
+  "kinds": {
+    "whirly": {
+      "definition_id": 1412301,
+      "name": "Whirly Willis",
+      "name_id": 438999,
+      "model_id": 1681,
+      "rank": "boss",
+      "max_health": 24000,
+      "boss": true,
+      "nameplate": "normal",
+      "behaviour": {
+        "notice": 40,
+        "chase_limit": 60,
+        "move_speed": 4.5,
+        "stance": {"move": "chase", "attack": "melee"},
+        "rules": [
+          {"id": "wrench", "when": {"every": {"ms": 8000, "first_ms": 5000}}, "if": [{"target_within": 12}], "do": [{"attack": {"id": "skullz_wrench"}}]},
+          {"id": "sorry", "when": {"health_below": {"pct": 10}}, "once": true, "do": [{"say": {"text_id": 439028, "how": "bubble"}}]}
+        ]
+      }
+    },
+    "robgoblin": {
+      "definition_id": 1412302,
+      "name": "Robgoblin",
+      "tags": ["boys"],
+      "name_id": 439012,
+      "model_id": 1682,
+      "rank": "normal",
+      "nameplate": "normal",
+      "behaviour": {"notice": 40, "chase_limit": 60, "move_speed": 4.8, "stance": {"move": "chase", "attack": "melee"}}
+    }
+  },
+  "points": {"camp": [[461, 10.75, 514], [461, 10.05, 526], [464, 10.65, 520]]},
+  "actors": {
+    "boss": {"definition": "whirly", "at": [464, 10.65, 520], "heading": 1.571, "boss": true, "protection": {"tag": "boys", "damage_percent": 0, "effect": 15523}},
+    "boy_1": {"definition": "robgoblin", "at": [467, 11.75, 512], "heading": 1.571, "tags": ["boys"]},
+    "boy_2": {"definition": "robgoblin", "at": [467, 10.25, 528], "heading": 1.571, "tags": ["boys"]},
+    "boy_3": {"definition": "robgoblin", "at": [461, 10.75, 514], "heading": 1.571, "tags": ["boys"]},
+    "boy_4": {"definition": "robgoblin", "at": [461, 10.05, 526], "heading": 1.571, "tags": ["boys"]}
+  },
+  "waves": [
+    {"id": "more_1", "when": {"health_below": {"tag": "actor:boss", "pct": 65}}, "spawn": [{"definition": "robgoblin", "count": 3, "at": "camp"}]},
+    {"id": "more_2", "when": {"health_below": {"tag": "actor:boss", "pct": 30}}, "spawn": [{"definition": "robgoblin", "count": 3, "at": "camp"}]}
+  ],
+  "objectives": [{"id": "whirly", "kind": "defeat", "text_id": 439024, "target": {"actor": "boss"}, "primary": true}],
+  "script": [
+    {"id": "grab", "when": {"fight_started": {"after_ms": 800}}, "once": true, "do": [{"on": "actor:boss", "say": {"text_id": 439027, "how": "bubble"}}]},
+    {"id": "flee", "when": {"objective_done": {"id": "whirly"}}, "once": true, "do": [{"on": "boys", "leave": {"ms": 1200}}]}
+  ],
+  "rewards": {"coins": 25, "job_xp": 50, "wheel": [], "drops": []},
+  "source": [
+    {"kind": "client", "evidence": "Global.Text 438999, 439012, 439024, 439027, 439028; 439333 and 439343 name robgoblin moves; Models.txt 1681, 1682."},
+    {"kind": "wiki", "evidence": "Fanbyte A Deal with a Dust Devil: he calls his boys and gives up when beaten."},
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) No footage. Staged on the same valley's floor in the camp scene, as his own scrap camp has no instanced copy. Numbers, spots, ranks, moves and rewards are chosen."
+    },
+    {"kind": "reconstructed", "evidence": "(R) No source gives a level: 5, as the released battles of difficulty 3."}
+  ]
+}

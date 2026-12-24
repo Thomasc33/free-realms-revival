@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "id": 14120,
+  "kind": "battle",
+  "title_id": 90948,
+  "description_id": 115786,
+  "icon_id": 11413,
+  "difficulty": 3,
+  "entry": {"starter": {"definition": "grave_elemental", "at": [-2476, -26.2, 1264], "roam": 0}, "quest_ids": [3000048], "min_combat_level": 5},
+  "place": {"zone": 1249, "arena": "bs_random_encounter_01", "arrive": [161, 4.1, 131], "heading": [-0.64, 0, 0.77], "exit_door": [140, 3.62, 153]},
+  "rules": {
+    "knockouts": 5,
+    "group_max": 4,
+    "time_limit_s": 0,
+    "retry": true,
+    "score": {"per_enemy": 300, "per_knockout_left": 25000, "knockout_penalty": 5000, "quick_value": 100000, "quick_loss_per_s": 500}
+  },
+  "kinds": {
+    "lesser_grave_elemental": {
+      "definition_id": 950041,
+      "name": "Lesser Grave Elemental",
+      "name_id": 115850,
+      "model_id": 767,
+      "scale": 0.85,
+      "rank": "normal",
+      "nameplate": "normal",
+      "behaviour": {"notice": 16, "attack_ms": 2300}
+    },
+    "grave_elemental": {
+      "definition_id": 930011,
+      "name": "Grave Elemental",
+      "name_id": 115851,
+      "model_id": 767,
+      "scale": 1.25,
+      "rank": "elite",
+      "max_health": 19000,
+      "boss": true,
+      "nameplate": "normal",
+      "behaviour": {"notice": 40, "move_speed": 4, "stance": {"move": "chase", "attack": "ch1_grave_smash"}}
+    },
+    "eggert": {"definition_id": 1412003, "name": "Eggert the Mad", "name_id": 45298, "model_id": 666, "rank": "object", "side": "ally", "nameplate": "normal"},
+    "vittorio": {"definition_id": 1412011, "name": "Vittorio", "name_id": 91261, "model_id": 840, "rank": "object", "side": "ally", "nameplate": "normal"},
+    "randall": {"definition_id": 1412012, "name": "Randall", "name_id": 91259, "model_id": 821, "rank": "object", "side": "ally", "nameplate": "normal"},
+    "dimitri": {"definition_id": 1412013, "name": "Dimitri", "name_id": 91260, "model_id": 832, "rank": "object", "side": "ally", "nameplate": "normal"}
+  },
+  "actors": {
+    "lesser_1": {"definition": "lesser_grave_elemental", "at": [166, 3.6, 193], "heading": 1.571, "tags": ["elementals", "wards"]},
+    "lesser_2": {"definition": "lesser_grave_elemental", "at": [154, 3.0, 191], "heading": 1.571, "tags": ["elementals", "wards"]},
+    "lesser_3": {"definition": "lesser_grave_elemental", "at": [153, 2.4, 196], "heading": 1.571, "tags": ["elementals", "wards"]},
+    "lesser_4": {"definition": "lesser_grave_elemental", "at": [133, 3.5, 171], "heading": 1.571, "tags": ["elementals", "wards"]},
+    "lesser_5": {"definition": "lesser_grave_elemental", "at": [124, 2.5, 165], "heading": 1.571, "tags": ["elementals", "wards"]},
+    "lesser_6": {"definition": "lesser_grave_elemental", "at": [108, 4.2, 194], "heading": 1.571, "tags": ["elementals"]},
+    "lesser_7": {"definition": "lesser_grave_elemental", "at": [103, 3.6, 155], "heading": 1.571, "tags": ["elementals"]},
+    "lesser_8": {"definition": "lesser_grave_elemental", "at": [97, 3.5, 158], "heading": 1.571, "tags": ["elementals"]},
+    "boss": {"definition": "grave_elemental", "at": [123, 3.2, 174], "heading": 2.4, "boss": true, "protection": {"tag": "wards", "damage_percent": 0, "effect": 15523}},
+    "eggert": {"definition": "eggert", "at": [119, 3.3, 179.6], "heading": 2.4},
+    "vittorio": {"definition": "vittorio", "at": [125, 3.0, 185], "heading": -2.3, "dormant": true, "tags": ["thieves"]},
+    "randall": {"definition": "randall", "at": [128, 3.3, 183], "heading": -2.3, "dormant": true, "tags": ["thieves"]},
+    "dimitri": {"definition": "dimitri", "at": [123, 3.3, 188], "heading": -2.3, "dormant": true, "tags": ["thieves"]}
+  },
+  "objectives": [{"id": "elementals", "kind": "defeat", "text_id": 115787, "target": {"actor": "boss"}, "primary": true}],
+  "script": [
+    {
+      "id": "robbed",
+      "when": {"objective_done": {"id": "elementals"}},
+      "once": true,
+      "do": [
+        {"on": "elementals", "leave": {"ms": 600}},
+        {"wake": {"tag": "thieves"}, "wait_ms": 2500},
+        {"on": "actor:vittorio", "say": {"text_id": 115873, "how": "bubble"}, "wait_ms": 1000},
+        {"on": "actor:vittorio", "say": {"text_id": 115881, "how": "bubble"}, "wait_ms": 6000},
+        {"on": "actor:randall", "say": {"text_id": 115883, "how": "bubble"}, "wait_ms": 5000},
+        {"on": "thieves", "leave": {"ms": 600}, "wait_ms": 2500}
+      ]
+    }
+  ],
+  "rewards": {"coins": 25, "job_xp": 50, "wheel": [], "drops": []},
+  "source": [
+    {
+      "kind": "client",
+      "evidence": "Global.Text 115785-115788 battle, card and goal; 115850-115851 the elementals; 115873, 115881, 115883, 115885 (mug player): the three thieves take the plant once Eggert is safe."
+    },
+    {"kind": "wiki", "evidence": "Fanbyte Haunted by the Past: Eggert is beset by Grave Elementals in the graveyard."},
+    {
+      "kind": "video",
+      "evidence": "oTsYJ8Uq_Jc stills: five knockouts, the Grave Elemental's bar on top from the start, a goal without a counter, eight or nine enemies around a yellow marker; its minimap shows this arena's creek loops, so spots are read from it at about 2.65 px per metre."
+    },
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) The marker is Eggert. Exact numbers, the last elementals falling with their leader, the thieves' spots and who says which line, stars and rewards are chosen."
+    },
+    {"kind": "reconstructed", "evidence": "(R) Level 5 like the earlier battles of Chapter 1; no source gives a floor."}
+  ]
+}

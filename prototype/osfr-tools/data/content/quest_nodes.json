@@ -8116,6 +8116,531 @@
         "drop_table": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use."
       },
       "name_id": 389965
+    },
+    {
+      "key": "quest-skullz-line-bikes",
+      "name": "Freewheeler Bike",
+      "name_id": 438997,
+      "model_id": 3988,
+      "scale": 1,
+      "composite_effect_id": 0,
+      "interact_range": 4,
+      "cursor_id": 17,
+      "hide_nameplate": false,
+      "notifications": [
+        {
+          "image_id": 6,
+          "name_id": 438997,
+          "hide_overhead": true
+        }
+      ],
+      "placement_y_offset": 0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958671: count, spots and look are chosen.",
+        "name": "Global.Text 438997.",
+        "name_id": "Global.Text 438997.",
+        "model_id": "(R) Models.txt 3988 chopper_m_basic.adr, listed under rumble_ridge.",
+        "scale": "(R) Native size.",
+        "composite_effect_id": "(R) No separate idle effect evidenced.",
+        "interact_range": "(R) Four metres as for Vale quest interactions.",
+        "cursor_id": "(R) Personal quest interaction; no inventory drop.",
+        "hide_nameplate": "(R) Personal quest interaction; no inventory drop.",
+        "notifications": "(R) Map hint as for Strange Artifact in the Vale; retail marker unconfirmed.",
+        "placement_y_offset": "(R) Ground-level interaction.",
+        "drop_table": "(R) Personal quest interaction; no inventory drop."
+      }
+    },
+    {
+      "key": "quest-skullz-line-parts",
+      "name": "Skullz Bike Parts",
+      "name_id": 439136,
+      "model_id": 1628,
+      "scale": 1,
+      "composite_effect_id": 0,
+      "interact_range": 4,
+      "cursor_id": 17,
+      "hide_nameplate": false,
+      "notifications": [
+        {
+          "image_id": 6,
+          "name_id": 439136,
+          "hide_overhead": true
+        }
+      ],
+      "placement_y_offset": 0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958682: count, spots and look are chosen.",
+        "name": "Global.Text 439136.",
+        "name_id": "Global.Text 439136.",
+        "model_id": "(R) Models.txt 1628 sv_motorcycle_parts_01.adr.",
+        "scale": "(R) Native size.",
+        "composite_effect_id": "(R) No separate idle effect evidenced.",
+        "interact_range": "(R) Four metres as for Vale quest interactions.",
+        "cursor_id": "(R) Personal quest interaction; no inventory drop.",
+        "hide_nameplate": "(R) Personal quest interaction; no inventory drop.",
+        "notifications": "(R) Map hint as for Strange Artifact in the Vale; retail marker unconfirmed.",
+        "placement_y_offset": "(R) Ground-level interaction.",
+        "drop_table": "(R) Personal quest interaction; no inventory drop."
+      }
+    },
+    {
+      "key": "quest-glade-mound",
+      "name": "Soil Mound",
+      "name_id": 437692,
+      "model_id": 673,
+      "scale": 1,
+      "composite_effect_id": 0,
+      "interact_range": 4,
+      "cursor_id": 17,
+      "hide_nameplate": false,
+      "notifications": [
+        {
+          "image_id": 6,
+          "name_id": 437692,
+          "hide_overhead": true
+        }
+      ],
+      "placement_y_offset": 0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958686: spots and look are chosen.",
+        "name": "Global.Text 437692.",
+        "name_id": "Global.Text 437692.",
+        "model_id": "(R) Models.txt 673 sg_dirt_mound_01.adr.",
+        "scale": "(R) Native size.",
+        "composite_effect_id": "(R) No separate idle effect evidenced.",
+        "interact_range": "(R) Four metres as for Vale quest interactions.",
+        "cursor_id": "(R) Personal quest interaction; no inventory drop.",
+        "hide_nameplate": "(R) Personal quest interaction; no inventory drop.",
+        "notifications": "(R) Map hint as for Strange Artifact in the Vale; retail marker unconfirmed.",
+        "placement_y_offset": "(R) Ground-level interaction.",
+        "drop_table": "(R) Personal quest interaction; no inventory drop."
+      }
+    },
+    {
+      "key": "quest-glade-crate",
+      "name": "Dwarven Supply Crate",
+      "name_id": 437236,
+      "model_id": 101,
+      "scale": 1,
+      "composite_effect_id": 0,
+      "interact_range": 4,
+      "cursor_id": 17,
+      "hide_nameplate": false,
+      "notifications": [
+        {
+          "image_id": 6,
+          "name_id": 437236,
+          "hide_overhead": true
+        }
+      ],
+      "placement_y_offset": 0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958687: spots and look are chosen.",
+        "name": "Global.Text 437236.",
+        "name_id": "Global.Text 437236.",
+        "model_id": "(R) Models.txt 101 sh_mine_crate_01.adr, the crate the invasion scene itself uses.",
+        "scale": "(R) Native size.",
+        "composite_effect_id": "(R) No separate idle effect evidenced.",
+        "interact_range": "(R) Four metres as for Vale quest interactions.",
+        "cursor_id": "(R) Personal quest interaction; no inventory drop.",
+        "hide_nameplate": "(R) Personal quest interaction; no inventory drop.",
+        "notifications": "(R) Map hint as for Strange Artifact in the Vale; retail marker unconfirmed.",
+        "placement_y_offset": "(R) Ground-level interaction.",
+        "drop_table": "(R) Personal quest interaction; no inventory drop."
+      }
+    },
+    {
+      "key": "quest-glade-orange",
+      "name": "Orange Flowers",
+      "name_id": 437508,
+      "model_id": 929,
+      "scale": 1,
+      "composite_effect_id": 0,
+      "interact_range": 4,
+      "cursor_id": 17,
+      "hide_nameplate": false,
+      "notifications": [
+        {
+          "image_id": 6,
+          "name_id": 437508,
+          "hide_overhead": true
+        }
+      ],
+      "placement_y_offset": 0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958689: spots and look are chosen.",
+        "name": "Global.Text 437508.",
+        "name_id": "Global.Text 437508.",
+        "model_id": "(R) Models.txt 929 sg_dpo_flower_01_orange.agr.",
+        "scale": "(R) Native size.",
+        "composite_effect_id": "(R) No separate idle effect evidenced.",
+        "interact_range": "(R) Four metres as for Vale quest interactions.",
+        "cursor_id": "(R) Personal quest interaction; no inventory drop.",
+        "hide_nameplate": "(R) Personal quest interaction; no inventory drop.",
+        "notifications": "(R) Map hint as for Strange Artifact in the Vale; retail marker unconfirmed.",
+        "placement_y_offset": "(R) Ground-level interaction.",
+        "drop_table": "(R) Personal quest interaction; no inventory drop."
+      }
+    },
+    {
+      "key": "quest-glade-yellow",
+      "name": "Yellow Flowers",
+      "name_id": 437511,
+      "model_id": 996,
+      "scale": 1,
+      "composite_effect_id": 0,
+      "interact_range": 4,
+      "cursor_id": 17,
+      "hide_nameplate": false,
+      "notifications": [
+        {
+          "image_id": 6,
+          "name_id": 437511,
+          "hide_overhead": true
+        }
+      ],
+      "placement_y_offset": 0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958689: spots and look are chosen.",
+        "name": "Global.Text 437511.",
+        "name_id": "Global.Text 437511.",
+        "model_id": "(R) Models.txt 996 sg_dpo_flower_01_yellow.agr.",
+        "scale": "(R) Native size.",
+        "composite_effect_id": "(R) No separate idle effect evidenced.",
+        "interact_range": "(R) Four metres as for Vale quest interactions.",
+        "cursor_id": "(R) Personal quest interaction; no inventory drop.",
+        "hide_nameplate": "(R) Personal quest interaction; no inventory drop.",
+        "notifications": "(R) Map hint as for Strange Artifact in the Vale; retail marker unconfirmed.",
+        "placement_y_offset": "(R) Ground-level interaction.",
+        "drop_table": "(R) Personal quest interaction; no inventory drop."
+      }
+    },
+    {
+      "key": "quest-glade-red",
+      "name": "Red Flowers",
+      "name_id": 437510,
+      "model_id": 930,
+      "scale": 1,
+      "composite_effect_id": 0,
+      "interact_range": 4,
+      "cursor_id": 17,
+      "hide_nameplate": false,
+      "notifications": [
+        {
+          "image_id": 6,
+          "name_id": 437510,
+          "hide_overhead": true
+        }
+      ],
+      "placement_y_offset": 0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958689: spots and look are chosen.",
+        "name": "Global.Text 437510.",
+        "name_id": "Global.Text 437510.",
+        "model_id": "(R) Models.txt 930 sg_dpo_flower_01_red.agr.",
+        "scale": "(R) Native size.",
+        "composite_effect_id": "(R) No separate idle effect evidenced.",
+        "interact_range": "(R) Four metres as for Vale quest interactions.",
+        "cursor_id": "(R) Personal quest interaction; no inventory drop.",
+        "hide_nameplate": "(R) Personal quest interaction; no inventory drop.",
+        "notifications": "(R) Map hint as for Strange Artifact in the Vale; retail marker unconfirmed.",
+        "placement_y_offset": "(R) Ground-level interaction.",
+        "drop_table": "(R) Personal quest interaction; no inventory drop."
+      }
+    },
+    {
+      "key": "quest-glade-purple",
+      "name": "Purple Flower",
+      "name_id": 437509,
+      "model_id": 928,
+      "scale": 1,
+      "composite_effect_id": 0,
+      "interact_range": 4,
+      "cursor_id": 17,
+      "hide_nameplate": false,
+      "notifications": [
+        {
+          "image_id": 6,
+          "name_id": 437509,
+          "hide_overhead": true
+        }
+      ],
+      "placement_y_offset": 0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958689: spots and look are chosen.",
+        "name": "Global.Text 437509.",
+        "name_id": "Global.Text 437509.",
+        "model_id": "(R) Models.txt 928 sg_dpo_flower_01_deepblue.agr, the nearest colour.",
+        "scale": "(R) Native size.",
+        "composite_effect_id": "(R) No separate idle effect evidenced.",
+        "interact_range": "(R) Four metres as for Vale quest interactions.",
+        "cursor_id": "(R) Personal quest interaction; no inventory drop.",
+        "hide_nameplate": "(R) Personal quest interaction; no inventory drop.",
+        "notifications": "(R) Map hint as for Strange Artifact in the Vale; retail marker unconfirmed.",
+        "placement_y_offset": "(R) Ground-level interaction.",
+        "drop_table": "(R) Personal quest interaction; no inventory drop."
+      }
+    },
+    {
+      "key": "quest-glade-cauldron",
+      "name": "Alchemist's Cauldron",
+      "name_id": 437516,
+      "model_id": 432,
+      "scale": 1,
+      "composite_effect_id": 0,
+      "interact_range": 4,
+      "cursor_id": 17,
+      "hide_nameplate": false,
+      "notifications": [
+        {
+          "image_id": 6,
+          "name_id": 437516,
+          "hide_overhead": true
+        }
+      ],
+      "placement_y_offset": 0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958689: spots and look are chosen.",
+        "name": "Global.Text 437516.",
+        "name_id": "Global.Text 437516.",
+        "model_id": "(R) Models.txt 432 sg_cauldron_01.adr.",
+        "scale": "(R) Native size.",
+        "composite_effect_id": "(R) No separate idle effect evidenced.",
+        "interact_range": "(R) Four metres as for Vale quest interactions.",
+        "cursor_id": "(R) Personal quest interaction; no inventory drop.",
+        "hide_nameplate": "(R) Personal quest interaction; no inventory drop.",
+        "notifications": "(R) Map hint as for Strange Artifact in the Vale; retail marker unconfirmed.",
+        "placement_y_offset": "(R) Ground-level interaction.",
+        "drop_table": "(R) Personal quest interaction; no inventory drop."
+      }
+    },
+    {
+      "key": "quest-glade-fountain",
+      "name": "Gloam Fountain",
+      "name_id": 437963,
+      "model_id": 673,
+      "scale": 1,
+      "composite_effect_id": 16861,
+      "interact_range": 4,
+      "cursor_id": 17,
+      "hide_nameplate": false,
+      "notifications": [
+        {
+          "image_id": 6,
+          "name_id": 437963,
+          "hide_overhead": true
+        }
+      ],
+      "placement_y_offset": 0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958693: spots and look are chosen.",
+        "name": "Global.Text 437963.",
+        "name_id": "Global.Text 437963.",
+        "model_id": "(R) Models.txt 673 sg_dirt_mound_01.adr under effect 16861 PFX_gloam_fountain.",
+        "scale": "(R) Native size.",
+        "composite_effect_id": "ActorCompositeEffectDefinitions 16861 PFX_gloam_fountain_with_aoe_vortex.",
+        "interact_range": "(R) Four metres as for Vale quest interactions.",
+        "cursor_id": "(R) Personal quest interaction; no inventory drop.",
+        "hide_nameplate": "(R) Personal quest interaction; no inventory drop.",
+        "notifications": "(R) Map hint as for Strange Artifact in the Vale; retail marker unconfirmed.",
+        "placement_y_offset": "(R) Ground-level interaction.",
+        "drop_table": "(R) Personal quest interaction; no inventory drop."
+      }
+    },
+    {
+      "key": "quest-glade-gloamstone",
+      "name": "Gloamstone",
+      "name_id": 438099,
+      "model_id": 3965,
+      "scale": 1,
+      "composite_effect_id": 0,
+      "interact_range": 4,
+      "cursor_id": 17,
+      "hide_nameplate": false,
+      "notifications": [
+        {
+          "image_id": 6,
+          "name_id": 438099,
+          "hide_overhead": true
+        }
+      ],
+      "placement_y_offset": 0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958694: spots and look are chosen.",
+        "name": "Global.Text 438099.",
+        "name_id": "Global.Text 438099.",
+        "model_id": "(R) Models.txt 3965 sg_corruptstone_01.adr.",
+        "scale": "(R) Native size.",
+        "composite_effect_id": "(R) No separate idle effect evidenced.",
+        "interact_range": "(R) Four metres as for Vale quest interactions.",
+        "cursor_id": "(R) Personal quest interaction; no inventory drop.",
+        "hide_nameplate": "(R) Personal quest interaction; no inventory drop.",
+        "notifications": "(R) Map hint as for Strange Artifact in the Vale; retail marker unconfirmed.",
+        "placement_y_offset": "(R) Ground-level interaction.",
+        "drop_table": "(R) Personal quest interaction; no inventory drop."
+      }
+    },
+    {
+      "key": "quest-glade-scrap",
+      "name": "Junk Pile",
+      "name_id": 437013,
+      "model_id": 1627,
+      "scale": 1,
+      "composite_effect_id": 0,
+      "interact_range": 4,
+      "cursor_id": 17,
+      "hide_nameplate": false,
+      "notifications": [
+        {
+          "image_id": 6,
+          "name_id": 437013,
+          "hide_overhead": true
+        }
+      ],
+      "placement_y_offset": 0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958698: spots and look are chosen.",
+        "name": "Global.Text 437013.",
+        "name_id": "Global.Text 437013.",
+        "model_id": "(R) Models.txt 1627 gw_scrap_pile_03.adr; the invasion scene holds gw_scrap_pile_02.",
+        "scale": "(R) Native size.",
+        "composite_effect_id": "(R) No separate idle effect evidenced.",
+        "interact_range": "(R) Four metres as for Vale quest interactions.",
+        "cursor_id": "(R) Personal quest interaction; no inventory drop.",
+        "hide_nameplate": "(R) Personal quest interaction; no inventory drop.",
+        "notifications": "(R) Map hint as for Strange Artifact in the Vale; retail marker unconfirmed.",
+        "placement_y_offset": "(R) Ground-level interaction.",
+        "drop_table": "(R) Personal quest interaction; no inventory drop."
+      }
+    },
+    {
+      "key": "quest-glade-food",
+      "name": "Food Crate",
+      "name_id": 437448,
+      "model_id": 691,
+      "scale": 1,
+      "composite_effect_id": 0,
+      "interact_range": 4,
+      "cursor_id": 17,
+      "hide_nameplate": false,
+      "notifications": [
+        {
+          "image_id": 6,
+          "name_id": 437448,
+          "hide_overhead": true
+        }
+      ],
+      "placement_y_offset": 0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958699: spots and look are chosen.",
+        "name": "Global.Text 437448.",
+        "name_id": "Global.Text 437448.",
+        "model_id": "(R) Models.txt 691 sg_collection_node_crate_01.adr.",
+        "scale": "(R) Native size.",
+        "composite_effect_id": "(R) No separate idle effect evidenced.",
+        "interact_range": "(R) Four metres as for Vale quest interactions.",
+        "cursor_id": "(R) Personal quest interaction; no inventory drop.",
+        "hide_nameplate": "(R) Personal quest interaction; no inventory drop.",
+        "notifications": "(R) Map hint as for Strange Artifact in the Vale; retail marker unconfirmed.",
+        "placement_y_offset": "(R) Ground-level interaction.",
+        "drop_table": "(R) Personal quest interaction; no inventory drop."
+      }
+    },
+    {
+      "key": "quest-glade-supply",
+      "name": "Supply Crate",
+      "name_id": 437452,
+      "model_id": 84,
+      "scale": 1,
+      "composite_effect_id": 0,
+      "interact_range": 4,
+      "cursor_id": 17,
+      "hide_nameplate": false,
+      "notifications": [
+        {
+          "image_id": 6,
+          "name_id": 437452,
+          "hide_overhead": true
+        }
+      ],
+      "placement_y_offset": 0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958699: spots and look are chosen.",
+        "name": "Global.Text 437452.",
+        "name_id": "Global.Text 437452.",
+        "model_id": "(R) Models.txt 84 sh_crate_01.adr.",
+        "scale": "(R) Native size.",
+        "composite_effect_id": "(R) No separate idle effect evidenced.",
+        "interact_range": "(R) Four metres as for Vale quest interactions.",
+        "cursor_id": "(R) Personal quest interaction; no inventory drop.",
+        "hide_nameplate": "(R) Personal quest interaction; no inventory drop.",
+        "notifications": "(R) Map hint as for Strange Artifact in the Vale; retail marker unconfirmed.",
+        "placement_y_offset": "(R) Ground-level interaction.",
+        "drop_table": "(R) Personal quest interaction; no inventory drop."
+      }
+    },
+    {
+      "key": "quest-glade-cage",
+      "name": "Captive Freewheeler",
+      "name_id": 437550,
+      "model_id": 3968,
+      "scale": 1,
+      "composite_effect_id": 0,
+      "interact_range": 4,
+      "cursor_id": 17,
+      "hide_nameplate": false,
+      "notifications": [
+        {
+          "image_id": 6,
+          "name_id": 437550,
+          "hide_overhead": true
+        }
+      ],
+      "placement_y_offset": 0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958701: spots and look are chosen.",
+        "name": "Global.Text 437550.",
+        "name_id": "Global.Text 437550.",
+        "model_id": "(R) Models.txt 3968 sg_troll_cage_with_bottom_nocol_01.adr.",
+        "scale": "(R) Native size.",
+        "composite_effect_id": "(R) No separate idle effect evidenced.",
+        "interact_range": "(R) Four metres as for Vale quest interactions.",
+        "cursor_id": "(R) Personal quest interaction; no inventory drop.",
+        "hide_nameplate": "(R) Personal quest interaction; no inventory drop.",
+        "notifications": "(R) Map hint as for Strange Artifact in the Vale; retail marker unconfirmed.",
+        "placement_y_offset": "(R) Ground-level interaction.",
+        "drop_table": "(R) Personal quest interaction; no inventory drop."
+      }
     }
   ],
   "pools": [
@@ -12848,6 +13373,231 @@
         "node_type": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
         "max_active_nodes": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
         "respawn_seconds": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "key": "quest-skullz-line-bikes",
+      "node_type": "quest-skullz-line-bikes",
+      "zone_definition_id": 1,
+      "max_active_nodes": 6,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958671: count, spots and look are chosen.",
+        "node_type": "(R) Personal quest interaction; no inventory drop.",
+        "zone_definition_id": "FabledRealms, Sunstone Valley.",
+        "max_active_nodes": "(R) One site per needed pickup.",
+        "respawn_seconds": "(R) Personal journal and spent-site gates apply."
+      }
+    },
+    {
+      "key": "quest-skullz-line-parts",
+      "node_type": "quest-skullz-line-parts",
+      "zone_definition_id": 1,
+      "max_active_nodes": 6,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958682: count, spots and look are chosen.",
+        "node_type": "(R) Personal quest interaction; no inventory drop.",
+        "zone_definition_id": "FabledRealms, Sunstone Valley.",
+        "max_active_nodes": "(R) One site per needed pickup.",
+        "respawn_seconds": "(R) Personal journal and spent-site gates apply."
+      }
+    },
+    {
+      "key": "quest-glade-mound",
+      "node_type": "quest-glade-mound",
+      "zone_definition_id": 1,
+      "max_active_nodes": 4,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958686: spots and look are chosen.",
+        "node_type": "(R) Personal quest interaction; no inventory drop.",
+        "zone_definition_id": "FabledRealms, Shrouded Glade.",
+        "max_active_nodes": "(R) One site per needed pickup.",
+        "respawn_seconds": "(R) Personal journal and spent-site gates apply."
+      }
+    },
+    {
+      "key": "quest-glade-crate",
+      "node_type": "quest-glade-crate",
+      "zone_definition_id": 1,
+      "max_active_nodes": 3,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958687: spots and look are chosen.",
+        "node_type": "(R) Personal quest interaction; no inventory drop.",
+        "zone_definition_id": "FabledRealms, Shrouded Glade.",
+        "max_active_nodes": "(R) One site per needed pickup.",
+        "respawn_seconds": "(R) Personal journal and spent-site gates apply."
+      }
+    },
+    {
+      "key": "quest-glade-orange",
+      "node_type": "quest-glade-orange",
+      "zone_definition_id": 1,
+      "max_active_nodes": 1,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958689: spots and look are chosen.",
+        "node_type": "(R) Personal quest interaction; no inventory drop.",
+        "zone_definition_id": "FabledRealms, Shrouded Glade.",
+        "max_active_nodes": "(R) One site per needed pickup.",
+        "respawn_seconds": "(R) Personal journal and spent-site gates apply."
+      }
+    },
+    {
+      "key": "quest-glade-yellow",
+      "node_type": "quest-glade-yellow",
+      "zone_definition_id": 1,
+      "max_active_nodes": 1,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958689: spots and look are chosen.",
+        "node_type": "(R) Personal quest interaction; no inventory drop.",
+        "zone_definition_id": "FabledRealms, Shrouded Glade.",
+        "max_active_nodes": "(R) One site per needed pickup.",
+        "respawn_seconds": "(R) Personal journal and spent-site gates apply."
+      }
+    },
+    {
+      "key": "quest-glade-red",
+      "node_type": "quest-glade-red",
+      "zone_definition_id": 1,
+      "max_active_nodes": 1,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958689: spots and look are chosen.",
+        "node_type": "(R) Personal quest interaction; no inventory drop.",
+        "zone_definition_id": "FabledRealms, Shrouded Glade.",
+        "max_active_nodes": "(R) One site per needed pickup.",
+        "respawn_seconds": "(R) Personal journal and spent-site gates apply."
+      }
+    },
+    {
+      "key": "quest-glade-purple",
+      "node_type": "quest-glade-purple",
+      "zone_definition_id": 1,
+      "max_active_nodes": 1,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958689: spots and look are chosen.",
+        "node_type": "(R) Personal quest interaction; no inventory drop.",
+        "zone_definition_id": "FabledRealms, Shrouded Glade.",
+        "max_active_nodes": "(R) One site per needed pickup.",
+        "respawn_seconds": "(R) Personal journal and spent-site gates apply."
+      }
+    },
+    {
+      "key": "quest-glade-cauldron",
+      "node_type": "quest-glade-cauldron",
+      "zone_definition_id": 1,
+      "max_active_nodes": 1,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958689: spots and look are chosen.",
+        "node_type": "(R) Personal quest interaction; no inventory drop.",
+        "zone_definition_id": "FabledRealms, Shrouded Glade.",
+        "max_active_nodes": "(R) One site per needed pickup.",
+        "respawn_seconds": "(R) Personal journal and spent-site gates apply."
+      }
+    },
+    {
+      "key": "quest-glade-fountain",
+      "node_type": "quest-glade-fountain",
+      "zone_definition_id": 1,
+      "max_active_nodes": 4,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958693: spots and look are chosen.",
+        "node_type": "(R) Personal quest interaction; no inventory drop.",
+        "zone_definition_id": "FabledRealms, Shrouded Glade.",
+        "max_active_nodes": "(R) One site per needed pickup.",
+        "respawn_seconds": "(R) Personal journal and spent-site gates apply."
+      }
+    },
+    {
+      "key": "quest-glade-gloamstone",
+      "node_type": "quest-glade-gloamstone",
+      "zone_definition_id": 1,
+      "max_active_nodes": 3,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958694: spots and look are chosen.",
+        "node_type": "(R) Personal quest interaction; no inventory drop.",
+        "zone_definition_id": "FabledRealms, Shrouded Glade.",
+        "max_active_nodes": "(R) One site per needed pickup.",
+        "respawn_seconds": "(R) Personal journal and spent-site gates apply."
+      }
+    },
+    {
+      "key": "quest-glade-scrap",
+      "node_type": "quest-glade-scrap",
+      "zone_definition_id": 1,
+      "max_active_nodes": 6,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958698: spots and look are chosen.",
+        "node_type": "(R) Personal quest interaction; no inventory drop.",
+        "zone_definition_id": "FabledRealms, Shrouded Glade.",
+        "max_active_nodes": "(R) One site per needed pickup.",
+        "respawn_seconds": "(R) Personal journal and spent-site gates apply."
+      }
+    },
+    {
+      "key": "quest-glade-food",
+      "node_type": "quest-glade-food",
+      "zone_definition_id": 1,
+      "max_active_nodes": 3,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958699: spots and look are chosen.",
+        "node_type": "(R) Personal quest interaction; no inventory drop.",
+        "zone_definition_id": "FabledRealms, Shrouded Glade.",
+        "max_active_nodes": "(R) One site per needed pickup.",
+        "respawn_seconds": "(R) Personal journal and spent-site gates apply."
+      }
+    },
+    {
+      "key": "quest-glade-supply",
+      "node_type": "quest-glade-supply",
+      "zone_definition_id": 1,
+      "max_active_nodes": 3,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958699: spots and look are chosen.",
+        "node_type": "(R) Personal quest interaction; no inventory drop.",
+        "zone_definition_id": "FabledRealms, Shrouded Glade.",
+        "max_active_nodes": "(R) One site per needed pickup.",
+        "respawn_seconds": "(R) Personal journal and spent-site gates apply."
+      }
+    },
+    {
+      "key": "quest-glade-cage",
+      "node_type": "quest-glade-cage",
+      "zone_definition_id": 1,
+      "max_active_nodes": 3,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958701: spots and look are chosen.",
+        "node_type": "(R) Personal quest interaction; no inventory drop.",
+        "zone_definition_id": "FabledRealms, Shrouded Glade.",
+        "max_active_nodes": "(R) One site per needed pickup.",
+        "respawn_seconds": "(R) Personal journal and spent-site gates apply."
       }
     }
   ],
@@ -31483,6 +32233,742 @@
         "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
         "position": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use.",
         "heading": "(R) quest pick-up: a client goal line names it and no capture places it; beside the drawn Briarheart actors 100000090052-100000090055, height copied from there. Body from the client models other quest pick-ups use."
+      }
+    },
+    {
+      "id": 101261,
+      "pool_key": "quest-skullz-line-bikes",
+      "zone_definition_id": 1,
+      "position": [
+        702,
+        -2.95,
+        2020
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958671: count, spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101262,
+      "pool_key": "quest-skullz-line-bikes",
+      "zone_definition_id": 1,
+      "position": [
+        724,
+        -4.85,
+        2002
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958671: count, spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101263,
+      "pool_key": "quest-skullz-line-bikes",
+      "zone_definition_id": 1,
+      "position": [
+        672,
+        -2.75,
+        1990
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958671: count, spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101264,
+      "pool_key": "quest-skullz-line-bikes",
+      "zone_definition_id": 1,
+      "position": [
+        750,
+        -5.85,
+        1990
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958671: count, spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101265,
+      "pool_key": "quest-skullz-line-bikes",
+      "zone_definition_id": 1,
+      "position": [
+        660,
+        -0.35,
+        2025
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958671: count, spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101266,
+      "pool_key": "quest-skullz-line-bikes",
+      "zone_definition_id": 1,
+      "position": [
+        735,
+        3.45,
+        1965
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958671: count, spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101267,
+      "pool_key": "quest-skullz-line-parts",
+      "zone_definition_id": 1,
+      "position": [
+        525,
+        3.55,
+        2150
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958682: count, spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101268,
+      "pool_key": "quest-skullz-line-parts",
+      "zone_definition_id": 1,
+      "position": [
+        500,
+        3.55,
+        2185
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958682: count, spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101269,
+      "pool_key": "quest-skullz-line-parts",
+      "zone_definition_id": 1,
+      "position": [
+        530,
+        3.15,
+        2175
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958682: count, spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101270,
+      "pool_key": "quest-skullz-line-parts",
+      "zone_definition_id": 1,
+      "position": [
+        515,
+        4.15,
+        2195
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958682: count, spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101271,
+      "pool_key": "quest-skullz-line-parts",
+      "zone_definition_id": 1,
+      "position": [
+        490,
+        4.15,
+        2165
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958682: count, spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101272,
+      "pool_key": "quest-skullz-line-parts",
+      "zone_definition_id": 1,
+      "position": [
+        540,
+        5.25,
+        2160
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958682: count, spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101273,
+      "pool_key": "quest-glade-mound",
+      "zone_definition_id": 1,
+      "position": [
+        -88,
+        14.65,
+        1126
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958686: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101274,
+      "pool_key": "quest-glade-mound",
+      "zone_definition_id": 1,
+      "position": [
+        -88,
+        11.35,
+        1140
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958686: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101275,
+      "pool_key": "quest-glade-mound",
+      "zone_definition_id": 1,
+      "position": [
+        -80,
+        10.65,
+        1152
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958686: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101276,
+      "pool_key": "quest-glade-mound",
+      "zone_definition_id": 1,
+      "position": [
+        -72,
+        13.75,
+        1133
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958686: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101277,
+      "pool_key": "quest-glade-crate",
+      "zone_definition_id": 1,
+      "position": [
+        47,
+        38.95,
+        1004
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958687: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101278,
+      "pool_key": "quest-glade-crate",
+      "zone_definition_id": 1,
+      "position": [
+        34,
+        38.95,
+        1008
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958687: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101279,
+      "pool_key": "quest-glade-crate",
+      "zone_definition_id": 1,
+      "position": [
+        30,
+        38.95,
+        1003
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958687: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101280,
+      "pool_key": "quest-glade-orange",
+      "zone_definition_id": 1,
+      "position": [
+        -76,
+        13.35,
+        1149
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958689: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101281,
+      "pool_key": "quest-glade-yellow",
+      "zone_definition_id": 1,
+      "position": [
+        -80,
+        12.25,
+        1149
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958689: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101282,
+      "pool_key": "quest-glade-red",
+      "zone_definition_id": 1,
+      "position": [
+        -81,
+        12.75,
+        1142
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958689: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101283,
+      "pool_key": "quest-glade-purple",
+      "zone_definition_id": 1,
+      "position": [
+        -88,
+        13.25,
+        1136
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958689: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101284,
+      "pool_key": "quest-glade-cauldron",
+      "zone_definition_id": 1,
+      "position": [
+        -77,
+        13.15,
+        1145
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958689: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101285,
+      "pool_key": "quest-glade-fountain",
+      "zone_definition_id": 1,
+      "position": [
+        0,
+        38.65,
+        1062
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958693: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101286,
+      "pool_key": "quest-glade-fountain",
+      "zone_definition_id": 1,
+      "position": [
+        48,
+        37.65,
+        1016
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958693: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101287,
+      "pool_key": "quest-glade-fountain",
+      "zone_definition_id": 1,
+      "position": [
+        -21,
+        40.25,
+        1088
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958693: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101288,
+      "pool_key": "quest-glade-fountain",
+      "zone_definition_id": 1,
+      "position": [
+        20,
+        38.75,
+        1070
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958693: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101289,
+      "pool_key": "quest-glade-gloamstone",
+      "zone_definition_id": 1,
+      "position": [
+        112,
+        38.05,
+        1046
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958694: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101290,
+      "pool_key": "quest-glade-gloamstone",
+      "zone_definition_id": 1,
+      "position": [
+        100,
+        38.35,
+        1060
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958694: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101291,
+      "pool_key": "quest-glade-gloamstone",
+      "zone_definition_id": 1,
+      "position": [
+        116,
+        39.65,
+        1065
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958694: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101292,
+      "pool_key": "quest-glade-scrap",
+      "zone_definition_id": 1,
+      "position": [
+        3,
+        36.75,
+        1033
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958698: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101293,
+      "pool_key": "quest-glade-scrap",
+      "zone_definition_id": 1,
+      "position": [
+        5,
+        36.75,
+        1036
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958698: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101294,
+      "pool_key": "quest-glade-scrap",
+      "zone_definition_id": 1,
+      "position": [
+        0,
+        39.45,
+        1097
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958698: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101295,
+      "pool_key": "quest-glade-scrap",
+      "zone_definition_id": 1,
+      "position": [
+        21,
+        43.05,
+        1000
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958698: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101296,
+      "pool_key": "quest-glade-scrap",
+      "zone_definition_id": 1,
+      "position": [
+        56,
+        36.95,
+        1012
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958698: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101297,
+      "pool_key": "quest-glade-scrap",
+      "zone_definition_id": 1,
+      "position": [
+        -8,
+        37.85,
+        1028
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958698: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101298,
+      "pool_key": "quest-glade-food",
+      "zone_definition_id": 1,
+      "position": [
+        13,
+        61.05,
+        1192
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958699: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101299,
+      "pool_key": "quest-glade-food",
+      "zone_definition_id": 1,
+      "position": [
+        5,
+        62.75,
+        1204
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958699: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101300,
+      "pool_key": "quest-glade-food",
+      "zone_definition_id": 1,
+      "position": [
+        26,
+        61.65,
+        1213
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958699: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101301,
+      "pool_key": "quest-glade-supply",
+      "zone_definition_id": 1,
+      "position": [
+        183,
+        61.35,
+        1172
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958699: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101302,
+      "pool_key": "quest-glade-supply",
+      "zone_definition_id": 1,
+      "position": [
+        186,
+        61.05,
+        1200
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958699: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101303,
+      "pool_key": "quest-glade-supply",
+      "zone_definition_id": 1,
+      "position": [
+        169,
+        61.25,
+        1160
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958699: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101304,
+      "pool_key": "quest-glade-cage",
+      "zone_definition_id": 1,
+      "position": [
+        -98,
+        16.45,
+        1122
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958701: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101305,
+      "pool_key": "quest-glade-cage",
+      "zone_definition_id": 1,
+      "position": [
+        -96,
+        15.05,
+        1128
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958701: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101306,
+      "pool_key": "quest-glade-cage",
+      "zone_definition_id": 1,
+      "position": [
+        -88,
+        15.55,
+        1118
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958701: spots and look are chosen.",
+        "heading": "(R) Facing not recorded."
       }
     }
   ]

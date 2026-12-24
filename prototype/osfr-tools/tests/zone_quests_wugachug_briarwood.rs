@@ -147,25 +147,11 @@ fn npc_rows() -> Vec<(String, serde_json::Value)> {
 
 #[test]
 fn aiding_our_allies_ends_at_merk() {
-    // Exactly one Merk row, and it is the row this slice converted.
+    // The quest names its Merk by id; the invasion has a second one in the Glade.
     let rows = npc_rows();
-    let merks: Vec<(String, u64)> = rows
-        .iter()
-        .filter(|(_, row)| row["name_string_id"].as_u64() == Some(MERK_NAME as u64))
-        .map(|(file, row)| (file.clone(), row["npc_id"].as_u64().expect("npc id")))
-        .collect();
-    assert_eq!(
-        merks,
-        [("shrouded_glade.json".to_owned(), MERK)],
-        "one drawn Headmaster Merk row with name_string_id 45386"
-    );
-    assert_eq!(
-        rows.iter()
-            .filter(|(_, row)| row["name"].as_str() == Some("Headmaster Merk"))
-            .count(),
-        1,
-        "the slice converts the existing Merk row, it adds no second one"
-    );
+    let (file, merk) = (rows.iter()).find(|(_, row)| row["npc_id"].as_u64() == Some(MERK)).expect("Merk's row");
+    assert_eq!(file, "shrouded_glade.json");
+    assert_eq!(merk["name_string_id"].as_u64(), Some(MERK_NAME as u64));
 
     // The production visibility loader draws him as his own content key, and the
     // 35/2 AddNpc body (reader 0x00921a10) carries the model and name ids.

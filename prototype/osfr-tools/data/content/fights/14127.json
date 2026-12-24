@@ -1,0 +1,144 @@
+{
+  "schema_version": 1,
+  "id": 14127,
+  "kind": "battle",
+  "title_id": 438876,
+  "description_id": 438936,
+  "icon_id": 39979,
+  "difficulty": 4,
+  "entry": {"starter": {"definition": "brock", "at": [430, 71.5, 1838], "roam": 0}, "quest_ids": [3958679], "min_combat_level": 9},
+  "place": {"zone": 256670, "arena": "gw_rumbledome", "arrive": [144.5, 71.8, 322.7], "exit_door": [168.4, 71.5, 308.6], "heading": [0.82, 0, -0.57], "fall_below": 65},
+  "rules": {
+    "knockouts": 3,
+    "group_max": 4,
+    "time_limit_s": 0,
+    "retry": true,
+    "score": {"per_enemy": 300, "per_knockout_left": 25000, "knockout_penalty": 5000, "quick_value": 100000, "quick_loss_per_s": 500},
+    "wire": {"lives": true}
+  },
+  "kinds": {
+    "gladiator": {
+      "definition_id": 1412704,
+      "name": "Skullz Thug",
+      "name_id": 439381,
+      "model_id": 4011,
+      "texture_alias": "skullz_mohawkthug",
+      "rank": "normal",
+      "behaviour": {"preset": "melee", "move_speed": 4.5},
+      "tags": ["skullz"]
+    },
+    "announcer": {"definition_id": 1412705, "name": "Announcer", "name_id": 410356, "model_id": 271, "rank": "object", "side": "ally", "nameplate": "hidden"},
+    "grate": {"definition_id": 1412706, "name": "Rumbledome Fire Trap", "name_id": 410447, "model_id": 1635, "rank": "object", "side": "ally", "nameplate": "hidden"},
+    "pad": {"definition_id": 1412707, "name": "Rumbledome Shock Trap", "name_id": 410455, "model_id": 1637, "rank": "object", "side": "ally", "nameplate": "hidden"},
+    "edge": {"definition_id": 1412708, "name": "Gloam Fire Trap", "name_id": 0, "model_id": 271, "rank": "object", "side": "ally", "nameplate": "hidden"},
+    "brock": {
+      "definition_id": 1412709,
+      "name": "Lieutenant Brock",
+      "name_id": 439380,
+      "model_id": 4011,
+      "texture_alias": "skullz_skullthug",
+      "rank": "dungeon_boss",
+      "boss": true,
+      "behaviour": {
+        "preset": "melee",
+        "move_speed": 4.5,
+        "rules": [
+          {"id": "haymaker", "when": {"every": {"ms": 9000, "first_ms": 5000}}, "if": [{"target_within": 3.5}], "do": [{"attack": {"id": "skullz_haymaker"}}]},
+          {"id": "wrath", "when": {"every": {"ms": 16000, "first_ms": 12000}}, "if": [{"target_within": 5}], "do": [{"attack": {"id": "rumble_stomp"}}]},
+          {"id": "mend", "when": {"health_below": {"pct": 50}}, "once": true, "do": [{"say": {"text_id": 439407, "how": "bubble"}}, {"heal": {"who": "self", "pct": 15}}]},
+          {"id": "fail", "when": {"health_below": {"pct": 15}}, "once": true, "do": [{"say": {"text_id": 439408, "how": "bubble"}}]}
+        ]
+      }
+    },
+    "dorn": {
+      "definition_id": 1412710,
+      "name": "Dorn Geargrinder",
+      "name_id": 438812,
+      "model_id": 1640,
+      "rank": "elite",
+      "side": "ally",
+      "nameplate": "normal",
+      "max_health": 9000,
+      "damage": 300
+    },
+    "golmie": {"definition_id": 1412711, "name": "Golmie Greasebeard", "name_id": 438813, "model_id": 3954, "rank": "object", "side": "ally", "nameplate": "normal"}
+  },
+  "actors": {
+    "speaker": {"definition": "announcer", "at": [154.4, 71.8, 343.4]},
+    "grate_0": {"definition": "grate", "at": [154.4, 71.8, 322.57], "heading": -0.785},
+    "grate_1": {"definition": "grate", "at": [157.9, 71.8, 310.67], "heading": -0.785},
+    "grate_2": {"definition": "grate", "at": [166.3, 71.7, 319.07], "heading": -0.785},
+    "grate_3": {"definition": "grate", "at": [150.9, 71.8, 334.47], "heading": -0.785},
+    "grate_4": {"definition": "grate", "at": [142.5, 71.8, 326.07], "heading": -0.785},
+    "pad_0": {"definition": "pad", "at": [167.2, 71.8, 335.37], "heading": 0.785},
+    "pad_1": {"definition": "pad", "at": [141.6, 71.8, 309.77], "heading": 0.785},
+    "pad_2": {"definition": "pad", "at": [141.6, 71.8, 335.37], "heading": -0.785},
+    "pad_3": {"definition": "pad", "at": [167.2, 71.5, 309.77], "heading": -0.785},
+    "rim_0": {"definition": "edge", "at": [171.31, 71.8, 329.57]},
+    "rim_1": {"definition": "edge", "at": [161.4, 71.8, 339.48]},
+    "rim_2": {"definition": "edge", "at": [147.4, 71.8, 339.48]},
+    "rim_3": {"definition": "edge", "at": [137.49, 71.8, 329.57]},
+    "rim_4": {"definition": "edge", "at": [137.49, 71.8, 315.57]},
+    "rim_5": {"definition": "edge", "at": [147.4, 71.8, 305.66]},
+    "rim_6": {"definition": "edge", "at": [161.4, 71.5, 305.66]},
+    "rim_7": {"definition": "edge", "at": [171.31, 71.6, 315.57]},
+    "dorn": {"definition": "dorn", "at": [147.5, 71.8, 322.6], "heading": 1.9, "assist": {"target": "skullz", "interval_ms": 2300, "reach": 4, "animation": 1001}},
+    "golmie": {"definition": "golmie", "at": [141.5, 71.8, 320.5], "heading": 1.9},
+    "brock": {"definition": "brock", "at": [164, 71.7, 312.5], "heading": -0.9, "boss": true, "tags": ["skullz"]}
+  },
+  "waves": [
+    {"id": "gang_1", "when": {"fight_started": {"after_ms": 25000}}, "spawn": [{"definition": "gladiator", "count": 2, "at": "gate"}]},
+    {"id": "gang_2", "when": {"fight_started": {"after_ms": 60000}}, "spawn": [{"definition": "gladiator", "count": 2, "at": "gate"}]}
+  ],
+  "objectives": [
+    {
+      "id": "dorn",
+      "kind": "defend",
+      "text_id": 440549,
+      "target": {"actor": "dorn"},
+      "bonus": true,
+      "until": {"defeated": {"tag": "actor:brock", "count": 1}},
+      "pressure": {"within": 4, "damage": 60, "every_ms": 1000}
+    },
+    {"id": "brock", "kind": "defeat", "text_id": 439377, "target": {"actor": "brock"}, "primary": true}
+  ],
+  "script": [
+    {
+      "id": "intro",
+      "when": {"fight_started": {"after_ms": 500}},
+      "once": true,
+      "do": [
+        {"on": "actor:speaker", "say": {"text_id": 440482, "how": "green"}},
+        {"on": "actor:speaker", "say": {"text_id": 440458, "how": "green"}, "wait_ms": 2500},
+        {"on": "actor:brock", "say": {"text_id": 439402, "how": "bubble"}, "wait_ms": 2500}
+      ]
+    },
+    {"id": "gang", "when": {"fight_started": {"after_ms": 26000}}, "once": true, "do": [{"on": "kind:gladiator", "say": {"text_id": 439397, "how": "bubble"}}]},
+    {
+      "id": "won",
+      "when": {"objective_done": {"id": "brock"}},
+      "once": true,
+      "do": [
+        {"on": "kind:gladiator", "leave": {"ms": 800}},
+        {"on": "actor:dorn", "say": {"text_id": 439413, "how": "white"}},
+        {"on": "actor:golmie", "say": {"text_id": 439414, "how": "red"}, "wait_ms": 3000},
+        {"on": "actor:golmie", "leave": {"ms": 600}, "wait_ms": 1500},
+        {"on": "actor:dorn", "say": {"text_id": 439443, "how": "white"}, "wait_ms": 800}
+      ]
+    }
+  ],
+  "points": {"gate": [[165.4, 71.6, 309.6], [167.4, 71.6, 311.6], [166.5, 71.5, 310.4]]},
+  "rewards": {"coins": 25, "job_xp": 50, "wheel": [], "drops": []},
+  "source": [
+    {
+      "kind": "client",
+      "evidence": "Global.Text 438936-438937, 439377-439382, 439397-439414, 439443, 440385, 440458, 440482, 440549: roster, goals and every line; 439398 a heal, 439400 Skullz Wrath."
+    },
+    {"kind": "wiki", "evidence": "Fanbyte Enter the Rumbledome: entered at the Rumbledome gate."},
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) No footage. Same cage as fight 13078. Brock's parting line is spoken beside Golmie, who is carried off. Dorn waits by the gate and opens the battle. Numbers, spots, ranks, moves and rewards are chosen."
+    },
+    {"kind": "reconstructed", "evidence": "(R) No source gives a level: 9, as the released battles of difficulty 4."}
+  ]
+}

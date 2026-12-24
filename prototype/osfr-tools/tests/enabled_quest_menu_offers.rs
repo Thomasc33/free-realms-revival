@@ -85,6 +85,8 @@ mod quest_battle;
 mod quest_loadout;
 #[path = "enabled_quest_menu_offers/skirmishes.rs"]
 mod skirmishes;
+#[path = "enabled_quest_menu_offers/story_lines.rs"]
+mod story_lines;
 #[path = "support/quest_marker_packets.rs"]
 mod quest_marker_packets;
 #[path = "support/quest_records.rs"]
@@ -561,6 +563,12 @@ impl Client {
     fn walk_for(&mut self, actor: u64, target: Option<u32>, harvest: bool) -> Result<Vec<Offer>, String> {
         let mut offers = Vec::new();
         for _ in 0..MAX_TALKS {
+            // An accepted quest can turn its own giver into the door of its first battle.
+            if target.is_none() && !offers.is_empty() && self.send(npc_interact(actor))
+                .is_ok_and(|out| !out.replies.iter().any(|p| p.starts_with(&[26, 0, 9, 0])))
+            {
+                return Ok(offers);
+            }
             match if harvest { self.step_for(actor, 302) } else { self.step(actor) }? {
                 Step::Offer(offer) => {
                     let id = offer.1.quest_id;
@@ -1162,6 +1170,10 @@ fn play_route(
             assert_eq!(counts(&client.game, id), [1, 1, 0], "medicine in the same Howling Hills visit");
             continue;
         }
+        if id == 3_000_050 && i == 3 {
+            assert_eq!(counts(&client.game, id), [1, 1, 1, 1, 0, 0], "defeat and antidote in one visit");
+            continue;
+        }
         if id == 3110011 && i == 2 {
             assert_eq!(counts(&client.game, id), [1, 1, 3, 0]);
             continue;
@@ -1384,6 +1396,14 @@ fn play_route(
                 talk(&mut client.game, &client.at, last, client.now);
                 assert_eq!(counts(&client.game, id)[i], j as u32 + 1, "quest {id} at {npc}");
             }
+            continue;
+        }
+        if objective["kind"] == "interact_actor" && story_lines::LINE.contains(&id) {
+            let actor = objective["actor_guid"].as_u64().unwrap();
+            client.at.position = client.game.npc_table().unwrap().actor_position(actor).unwrap();
+            client.now += 10;
+            npc_quest_chain::interact(&mut client.game, &client.at, actor, client.now);
+            assert_eq!(counts(&client.game, id)[i], 1, "quest {id} at {actor}");
             continue;
         }
         let delivery = (objective["kind"] == "deliver_item").then(|| {

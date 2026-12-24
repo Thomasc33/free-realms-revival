@@ -2065,6 +2065,16 @@ impl QuestEngine {
         self.state.quests.get(&quest_id)
     }
 
+    /// Whether the quest is not completed yet while every quest before it is.
+    pub(crate) fn is_ahead(&self, quest_id: u32) -> bool {
+        let completed = |id: &u32| {
+            self.progress(*id).is_some_and(|p| p.status == QuestStatus::Completed)
+        };
+        !completed(&quest_id)
+            && self.definitions.get(&quest_id)
+                .is_some_and(|quest| quest.prerequisite_quest_ids.iter().all(completed))
+    }
+
     /// The recipes the active quests ask the player to craft.
     pub fn active_craft_recipes(&self) -> Vec<u32> {
         (self.state.quests.iter())

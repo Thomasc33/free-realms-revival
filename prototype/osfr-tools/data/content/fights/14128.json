@@ -1,0 +1,386 @@
+{
+  "schema_version": 1,
+  "id": 14128,
+  "kind": "battle",
+  "title_id": 438896,
+  "description_id": 438897,
+  "icon_id": 39979,
+  "difficulty": 5,
+  "entry": {"starter": {"definition": "dorn", "at": [479.23, 65.35, 1743.91], "roam": 0}, "quest_ids": [3958684], "min_combat_level": 13},
+  "place": {"zone": 1288, "arena": "gw_skullz_camp_climb_01", "arrive": [418, 8.85, 430], "heading": [0, 0, -1], "exit_door": [212, 97.35, 452]},
+  "rules": {
+    "knockouts": 10,
+    "group_max": 4,
+    "time_limit_s": 0,
+    "retry": true,
+    "score": {"per_enemy": 300, "per_knockout_left": 25000, "knockout_penalty": 5000, "quick_value": 100000, "quick_loss_per_s": 500}
+  },
+  "kinds": {
+    "dorn": {
+      "definition_id": 1412801,
+      "name": "Dorn Geargrinder",
+      "name_id": 438812,
+      "model_id": 1640,
+      "rank": "elite",
+      "side": "ally",
+      "nameplate": "normal",
+      "max_health": 9000,
+      "damage": 300
+    },
+    "biker": {
+      "definition_id": 1412802,
+      "name": "Freewheeler",
+      "name_id": 438962,
+      "model_id": 1639,
+      "rank": "elite",
+      "side": "ally",
+      "nameplate": "normal",
+      "max_health": 9000,
+      "damage": 300
+    },
+    "whirly": {"definition_id": 1412803, "name": "Whirly Willis", "name_id": 438999, "model_id": 1681, "rank": "elite", "side": "ally", "nameplate": "normal", "damage": 250},
+    "junker": {"definition_id": 1412804, "name": "Robgoblin", "name_id": 439012, "model_id": 1682, "rank": "elite", "side": "ally", "nameplate": "normal", "damage": 250},
+    "elder": {"definition_id": 1412805, "name": "Feathered Drake Elder", "name_id": 439171, "model_id": 3977, "rank": "object", "side": "ally", "nameplate": "normal"},
+    "golmie": {"definition_id": 1412806, "name": "Golmie Greasebeard", "name_id": 438813, "model_id": 3954, "rank": "object", "side": "ally", "nameplate": "normal"},
+    "merk": {"definition_id": 1412807, "name": "Headmaster Merk", "name_id": 438961, "model_id": 3952, "rank": "object", "side": "ally", "nameplate": "normal"},
+    "blockade": {
+      "definition_id": 1412808,
+      "name": "Gloam blockade",
+      "name_id": 440128,
+      "model_id": 271,
+      "rank": "object",
+      "side": "ally",
+      "nameplate": "hidden",
+      "overhead_effect_id": 16981
+    },
+    "thug": {
+      "definition_id": 1412809,
+      "name": "Skullz Thug",
+      "name_id": 439217,
+      "model_id": 4011,
+      "texture_alias": "skullz_mohawkthug",
+      "rank": "normal",
+      "nameplate": "normal",
+      "behaviour": {
+        "notice": 18,
+        "chase_limit": 40,
+        "move_speed": 4.5,
+        "stance": {"move": "chase", "attack": "melee"},
+        "rules": [{"id": "taunt", "when": {"engaged": {}}, "once": true, "if": [{"chance": 0.3}], "do": [{"say": {"text_ids": [439268, 439269, 439271], "how": "bubble"}}]}]
+      }
+    },
+    "commander": {
+      "definition_id": 1412810,
+      "name": "Skullz Commander",
+      "name_id": 439219,
+      "model_id": 4011,
+      "texture_alias": "skullz_skullthug",
+      "rank": "elite",
+      "nameplate": "normal",
+      "behaviour": {
+        "notice": 20,
+        "chase_limit": 40,
+        "move_speed": 4.5,
+        "stance": {"move": "chase", "attack": "melee"},
+        "rules": [{"id": "haymaker", "when": {"every": {"ms": 9000, "first_ms": 4000}}, "if": [{"target_within": 3.5}], "do": [{"attack": {"id": "skullz_haymaker"}}]}]
+      }
+    },
+    "rough": {
+      "definition_id": 1412811,
+      "name": "Skullz Hooligan",
+      "name_id": 439218,
+      "model_id": 4011,
+      "texture_alias": "skullz_mohawkthug",
+      "rank": "normal",
+      "nameplate": "normal",
+      "behaviour": {
+        "notice": 18,
+        "chase_limit": 40,
+        "move_speed": 4.5,
+        "stance": {"move": "chase", "attack": "melee"},
+        "rules": [{"id": "taunt", "when": {"engaged": {}}, "once": true, "if": [{"chance": 0.3}], "do": [{"say": {"text_ids": [439268, 439269, 439271], "how": "bubble"}}]}]
+      }
+    },
+    "toy": {
+      "definition_id": 1412812,
+      "name": "Mini-mech",
+      "name_id": 439360,
+      "model_id": 3967,
+      "rank": "tough",
+      "nameplate": "normal",
+      "behaviour": {"notice": 30, "chase_limit": 50, "move_speed": 4, "stance": {"move": "chase", "attack": "melee"}},
+      "death_effect_id": 15984
+    },
+    "zandro": {
+      "definition_id": 1412813,
+      "name": "Zandro Rageracer",
+      "name_id": 439220,
+      "model_id": 4011,
+      "texture_alias": "skullz_skullthug",
+      "scale": 1.15,
+      "rank": "dungeon_boss",
+      "boss": true,
+      "nameplate": "normal",
+      "behaviour": {
+        "notice": 22,
+        "chase_limit": 70,
+        "leash": 70,
+        "move_speed": 5,
+        "stance": {"move": "chase", "attack": "melee"},
+        "rules": [
+          {"id": "haymaker", "when": {"every": {"ms": 9000, "first_ms": 4000}}, "if": [{"target_within": 3.5}], "do": [{"attack": {"id": "skullz_haymaker"}}]},
+          {"id": "sand", "when": {"every": {"ms": 13000, "first_ms": 8000}}, "if": [{"target_within": 7}], "do": [{"attack": {"id": "skullz_sand"}}]},
+          {"id": "bombs", "when": {"every": {"ms": 11000, "first_ms": 6000}}, "if": [{"target_within": 18}], "do": [{"attack": {"id": "skullz_bomb"}}]},
+          {"id": "gang", "when": {"health_below": {"pct": 60}}, "once": true, "do": [{"wake": {"tag": "last_gang"}}]},
+          {"id": "last_words", "when": {"health_below": {"pct": 8}}, "once": true, "do": [{"say": {"text_id": 440192, "how": "red"}}]}
+        ]
+      }
+    }
+  },
+  "actors": {
+    "dorn": {
+      "definition": "dorn",
+      "at": [418, 7.65, 424],
+      "heading": 3.14,
+      "assist": {"target": "skullz", "interval_ms": 2300, "reach": 4, "animation": 1001},
+      "tags": ["freewheelers"]
+    },
+    "biker_1": {
+      "definition": "biker",
+      "at": [415, 10.55, 426],
+      "heading": 3.14,
+      "assist": {"target": "skullz", "interval_ms": 2300, "reach": 4, "animation": 1001},
+      "tags": ["freewheelers"]
+    },
+    "biker_2": {
+      "definition": "biker",
+      "at": [421, 6.45, 426],
+      "heading": 3.14,
+      "assist": {"target": "skullz", "interval_ms": 2300, "reach": 4, "animation": 1001},
+      "tags": ["freewheelers"]
+    },
+    "camp_1_1": {"definition": "commander", "at": [414, 32.35, 344], "tags": ["skullz", "camp_1"]},
+    "camp_1_2": {"definition": "thug", "at": [418, 31.75, 350], "tags": ["skullz", "camp_1"]},
+    "camp_1_3": {"definition": "thug", "at": [411, 30.45, 352], "tags": ["skullz", "camp_1"]},
+    "camp_2_1": {"definition": "commander", "at": [346, 58.75, 322], "tags": ["skullz", "camp_2"]},
+    "camp_2_2": {"definition": "thug", "at": [340, 64.65, 326], "tags": ["skullz", "camp_2"]},
+    "camp_2_3": {"definition": "thug", "at": [334, 60.25, 322], "tags": ["skullz", "camp_2"]},
+    "camp_2_4": {"definition": "rough", "at": [338, 58.35, 318], "tags": ["skullz", "camp_2"]},
+    "camp_3_1": {"definition": "commander", "at": [306, 73.95, 362], "tags": ["skullz", "camp_3"]},
+    "camp_3_2": {"definition": "thug", "at": [300, 73.15, 352], "tags": ["skullz", "camp_3"]},
+    "camp_3_3": {"definition": "thug", "at": [312, 75.95, 368], "tags": ["skullz", "camp_3"]},
+    "camp_3_4": {"definition": "rough", "at": [330, 86.95, 392], "tags": ["skullz", "camp_3"]},
+    "camp_4_1": {"definition": "commander", "at": [236, 102.15, 443], "tags": ["skullz", "camp_4"]},
+    "camp_4_2": {"definition": "thug", "at": [232, 100.55, 447], "tags": ["skullz", "camp_4"]},
+    "camp_4_3": {"definition": "thug", "at": [240, 103.15, 447], "tags": ["skullz", "camp_4"]},
+    "whirly": {
+      "definition": "whirly",
+      "at": [414, 31.35, 356],
+      "heading": 2.8,
+      "dormant": true,
+      "tags": ["junk"],
+      "assist": {"target": "skullz", "interval_ms": 2300, "reach": 4, "animation": 1001}
+    },
+    "junker_1": {
+      "definition": "junker",
+      "at": [411, 30.05, 357],
+      "heading": 2.8,
+      "dormant": true,
+      "tags": ["junk"],
+      "assist": {"target": "skullz", "interval_ms": 2300, "reach": 4, "animation": 1001}
+    },
+    "blockade_1": {"definition": "blockade", "at": [316, 97.85, 434], "tags": ["blockade"]},
+    "blockade_2": {"definition": "blockade", "at": [316, 98.05, 440], "tags": ["blockade"]},
+    "elder": {"definition": "elder", "at": [326, 96.85, 430], "heading": -1.2, "dormant": true},
+    "golmie": {"definition": "golmie", "at": [196, 96.45, 474], "heading": 0.9},
+    "toy": {"definition": "toy", "at": [204, 96.65, 468], "heading": 0.9, "tags": ["skullz"], "dormant": true},
+    "boss": {
+      "definition": "zandro",
+      "at": [200, 96.45, 470],
+      "heading": 0.9,
+      "boss": true,
+      "tags": ["skullz"],
+      "protection": {"tag": "actor:toy", "damage_percent": 0, "effect": 15523}
+    },
+    "last_1": {"definition": "thug", "at": [189, 96.35, 484], "dormant": true, "tags": ["skullz", "last_gang"]},
+    "last_2": {"definition": "thug", "at": [213, 95.95, 484], "dormant": true, "tags": ["skullz", "last_gang"]},
+    "merk": {"definition": "merk", "at": [214, 97.25, 458], "heading": -2.4, "dormant": true}
+  },
+  "points": {
+    "road_1": [[418, 8.55, 418], [410, 12.35, 406], [408, 15.55, 392], [407, 20.65, 378], [409, 26.05, 364], [412, 31.15, 351], [414, 31.35, 349]],
+    "road_2": [
+      [414, 31.35, 349],
+      [403, 34.65, 339],
+      [392, 39.15, 330],
+      [379, 43.55, 325],
+      [366, 48.15, 321],
+      [352, 53.95, 320],
+      [338, 58.95, 320],
+      [327, 64.05, 330],
+      [317, 67.45, 340],
+      [309, 70.35, 352],
+      [303, 73.35, 357]
+    ],
+    "road_3": [
+      [303, 73.35, 357],
+      [314, 75.95, 365],
+      [325, 78.65, 371],
+      [330, 85.15, 379],
+      [330, 87.15, 393],
+      [330, 90.85, 407],
+      [329, 95.05, 421],
+      [323, 97.65, 433],
+      [322, 97.75, 434]
+    ],
+    "road_4": [
+      [312, 98.0, 438],
+      [304, 99.6, 439.5],
+      [294, 101.4, 440],
+      [282, 102.6, 440],
+      [270, 103.4, 440],
+      [258, 103.6, 440],
+      [252, 103.55, 440],
+      [238, 102.55, 440],
+      [226, 99.15, 446],
+      [222, 98.35, 449]
+    ]
+  },
+  "objectives": [
+    {
+      "id": "climb_1",
+      "kind": "escort",
+      "text_id": 438956,
+      "target": {"tag": "freewheelers"},
+      "primary": true,
+      "route": "road_1",
+      "speed": 5.5,
+      "follow_m": 22,
+      "pressure": {"within": 5, "damage": 75, "every_ms": 1000},
+      "heal_percent": 25
+    },
+    {
+      "id": "climb_2",
+      "kind": "escort",
+      "text_id": 438956,
+      "target": {"tag": "freewheelers"},
+      "primary": true,
+      "route": "road_2",
+      "speed": 5.5,
+      "follow_m": 22,
+      "pressure": {"within": 5, "damage": 75, "every_ms": 1000},
+      "heal_percent": 25
+    },
+    {
+      "id": "climb_3",
+      "kind": "escort",
+      "text_id": 438956,
+      "target": {"tag": "freewheelers"},
+      "primary": true,
+      "route": "road_3",
+      "speed": 5.5,
+      "follow_m": 22,
+      "pressure": {"within": 5, "damage": 75, "every_ms": 1000},
+      "heal_percent": 25
+    },
+    {
+      "id": "climb_4",
+      "kind": "escort",
+      "text_id": 438956,
+      "target": {"tag": "freewheelers"},
+      "primary": true,
+      "route": "road_4",
+      "speed": 5.5,
+      "follow_m": 22,
+      "pressure": {"within": 5, "damage": 75, "every_ms": 1000},
+      "heal_percent": 25
+    },
+    {"id": "rescue", "kind": "defeat", "text_id": 438957, "target": {"actor": "boss"}, "primary": true}
+  ],
+  "script": [
+    {
+      "id": "set_out",
+      "when": {"fight_started": {"after_ms": 800}},
+      "once": true,
+      "do": [{"on": "actor:dorn", "say": {"text_id": 440077, "how": "white"}}, {"on": "actor:dorn", "say": {"text_id": 440444, "how": "white"}, "wait_ms": 3500}]
+    },
+    {
+      "id": "junkers",
+      "when": {"objective_done": {"id": "climb_1"}},
+      "once": true,
+      "do": [
+        {"wake": {"tag": "junk"}},
+        {"on": "actor:whirly", "say": {"text_id": 440443, "how": "white"}, "wait_ms": 500},
+        {"on": "actor:dorn", "say": {"text_id": 440078, "how": "white"}, "wait_ms": 3000},
+        {"on": "actor:whirly", "say": {"text_id": 440123, "how": "white"}, "wait_ms": 3000}
+      ]
+    },
+    {
+      "id": "drakes",
+      "when": {"objective_done": {"id": "climb_2"}},
+      "once": true,
+      "do": [{"on": "actor:dorn", "say": {"text_id": 440129, "how": "white"}}, {"on": "actor:dorn", "say": {"text_id": 440163, "how": "white"}, "wait_ms": 9000}]
+    },
+    {
+      "id": "blockade",
+      "when": {"objective_done": {"id": "climb_3"}},
+      "once": true,
+      "do": [
+        {"wake": {"tag": "actor:elder"}},
+        {"on": "actor:elder", "say": {"text_id": 440315, "how": "white"}, "wait_ms": 500},
+        {"on": "blockade", "leave": {"ms": 300}, "wait_ms": 2000},
+        {"on": "actor:elder", "say": {"text_id": 440316, "how": "white"}, "wait_ms": 1000},
+        {"on": "actor:dorn", "say": {"text_id": 440178, "how": "white"}, "wait_ms": 3000}
+      ]
+    },
+    {
+      "id": "camp",
+      "when": {"objective_done": {"id": "climb_4"}},
+      "once": true,
+      "do": [
+        {"on": "actor:dorn", "say": {"text_id": 440406, "how": "white"}},
+        {"on": "actor:boss", "say": {"text_id": 440189, "how": "red"}, "wait_ms": 3500},
+        {"on": "actor:boss", "say": {"text_id": 440190, "how": "red"}, "wait_ms": 3500},
+        {"wake": {"tag": "actor:toy"}},
+        {"on": "actor:golmie", "say": {"text_id": 440191, "how": "white"}, "wait_ms": 2500}
+      ]
+    },
+    {"id": "toy", "when": {"tag_dead": {"tag": "actor:toy", "left": 0}}, "once": true, "do": [{"on": "actor:golmie", "say": {"text_id": 440193, "how": "white"}}]},
+    {
+      "id": "fallen",
+      "when": {"objective_done": {"id": "rescue"}},
+      "once": true,
+      "do": [
+        {"on": "last_gang", "leave": {"ms": 600}},
+        {"on": "actor:dorn", "effect": {"id": 15984}},
+        {"on": "actor:dorn", "animation": {"id": 1402}},
+        {"on": "actor:golmie", "say": {"text_id": 440195, "how": "white"}, "wait_ms": 500},
+        {"wake": {"tag": "actor:merk"}, "wait_ms": 2500},
+        {"on": "actor:merk", "say": {"text_id": 440197, "how": "white"}, "wait_ms": 500},
+        {"on": "actor:golmie", "say": {"text_id": 440196, "how": "white"}, "wait_ms": 3000},
+        {"signal": {"name": "farewell"}, "wait_ms": 3000}
+      ]
+    },
+    {
+      "id": "farewell",
+      "when": {"signal": {"name": "farewell"}},
+      "once": true,
+      "do": [{"on": "actor:merk", "say": {"text_id": 440453, "how": "white"}}, {"on": "actor:merk", "say": {"text_id": 440484, "how": "white"}, "wait_ms": 3000}]
+    }
+  ],
+  "rewards": {"coins": 25, "job_xp": 50, "wheel": [], "drops": []},
+  "source": [
+    {
+      "kind": "client",
+      "evidence": "Global.Text 440077-440078, 440123-440129, 440163, 440178, 440189-440197, 440315-440316, 440406, 440443-440444, 440453, 440484: every line; 439220, 439278-439287, 439304 Zandro and the Skullz moves."
+    },
+    {
+      "kind": "video",
+      "evidence": "XlVEwFd6keg: 0 s start, 20 s small camp with a fire, 25 s Whirly, 40-75 s climb past tents, 95-105 s purple blockade and the Elder, 115-150 s bridge and camp, 150-165 s Dorn, Golmie and the toy, 170-240 s Zandro, 245 s his last words and the blast, 255-270 s Merk and the door."
+    },
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) The route is the only walkable climb of gw_skullz_camp_climb_01 that passes both fires. The rows of the four climbs share the quest's own sentence, the video lists one goal. The manguanas are not seen in it and stay out. Numbers, spots, ranks, moves and rewards are chosen."
+    },
+    {"kind": "reconstructed", "evidence": "(R) No source gives a level: 13, as the released battles of difficulty 5."}
+  ]
+}

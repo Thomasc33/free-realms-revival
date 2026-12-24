@@ -317,7 +317,9 @@ impl SharedFieldState {
     }
     /// EV: the battle starters and entrances whose event runs (all the untagged ones).
     fn open_battles(&self) -> impl Iterator<Item = &FieldBattle> {
-        (self.battles.iter()).filter(|b| !b.field_only && in_event(&b.spawner, &self.events))
+        (self.battles.iter()).filter(|b| {
+            !b.field_only && in_event(&b.spawner, &self.events) && !self.doors.personal(b.spawner.guid)
+        })
     }
     /// (R) Candidates for the common NPC budget. Dead rows are retained only
     /// for existing observers until their committed lethal HP delta is flushed.
@@ -334,7 +336,7 @@ impl SharedFieldState {
             // L1187 (lead): F2's rule (a battle row an entrance stands for is not drawn) and EV's
             // (a battle runs only during its event) together.
             .chain((self.doors.drawn(&self.battles))
-                .filter(|b| in_event(&b.spawner, &self.events))
+                .filter(|b| in_event(&b.spawner, &self.events) && !self.doors.personal(b.spawner.guid))
                 .map(|b| crate::world::NpcInterest {
                 guid: b.spawner.guid,
                 position: self.field_sim.wander.get(&b.spawner.guid).map_or(b.spawner.position, |w| w.position),
@@ -422,7 +424,9 @@ impl EncounterEngine {
             .enemies
             .iter()
             .map(|f| f.actor.guid)
-            .chain(self.battles.iter().filter(|b| !b.field_only).map(|b| b.spawner.guid))
+            .chain(self.battles.iter().map(|b| (b.field_only, b.spawner.guid))
+                .filter(|&(field_only, guid)| !field_only && !self.fight_state.doors.personal(guid))
+                .map(|(_, guid)| guid))
             .collect();
         self.shared_fields = Some(Arc::new(guids));
         Some(SharedFieldState {

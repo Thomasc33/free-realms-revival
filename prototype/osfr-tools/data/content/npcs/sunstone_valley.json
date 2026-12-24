@@ -7384,16 +7384,16 @@
       "services": [],
       "services_reason": "The regional row lists no distinct service.",
       "position": [
-        904.88,
-        1.927,
-        2229.42
+        750,
+        4.05,
+        2300
       ],
       "position_w": null,
       "rotation": [
         0.0,
-        -0.9839107013146425,
+        0.963558,
         0.0,
-        0.17866094099866447
+        0.267499
       ],
       "placement": "unanchored",
       "placement_source": "reconstructed_zone_center",
@@ -7406,7 +7406,7 @@
         }
       ],
       "capture_match": null,
-      "position_reason": "(R) No POI-name match in this NPC location text; position is offset around reconstructed zone center from POI ids 152. This is not a recovered NPC transform. (R) Review 2026-11-12 (npc-placement-b): the row was within 3.5 m of 0 other row(s) on the POI spiral (); no source places it more exactly than the area, so it moved to the nearest free flat spot at least 3.8 m from every other row; moved 5.2 m west from [903.379147, 2.463198, 2234.419186] to [904.88, 1.927, 2229.42], the lab terrain bake: terrain floor, no obstacle over it. The position is still a reconstruction, not a captured transform.",
+      "position_reason": "(R) Stands on the flats beside the Sandscale side, clear of the battle ground; no source gives his place.",
       "source": [
         {
           "kind": "client",
@@ -7689,11 +7689,11 @@
         "position": [
           {
             "kind": "client",
-            "evidence": "../lab/content/startup-snapshot/startup.json world.points_of_interest rows 152 provide the native coordinates used for a reconstructed zone center/centroid; their POI headings are not NPC transforms."
+            "evidence": "Global.Text 439171, 438953."
           },
           {
             "kind": "reconstructed",
-            "evidence": "(R) NPC position is POI/zone anchor plus deterministic golden-angle XZ offset, except exact AddNpc identity matches copied without offset."
+            "evidence": "(R) Stands on the flats beside the Sandscale side, clear of the battle ground; no source gives his place."
           }
         ],
         "position_reason": [
@@ -7711,11 +7711,11 @@
         "rotation": [
           {
             "kind": "client",
-            "evidence": "../lab/content/startup-snapshot/startup.json world.points_of_interest rows 152 provide the native coordinates used for a reconstructed zone center/centroid; their POI headings are not NPC transforms."
+            "evidence": "Global.Text 439171, 438953."
           },
           {
             "kind": "reconstructed",
-            "evidence": "(R) POI heading converted to a Y-axis yaw quaternion; center uses the lowest-id POI heading, default uses identity; exact captures retain native quaternion."
+            "evidence": "(R) Stands on the flats beside the Sandscale side, clear of the battle ground; no source gives his place."
           }
         ],
         "placement": [
@@ -7747,8 +7747,41 @@
             "kind": "reconstructed",
             "evidence": "(R) Null means no regional name-string or model-id identity matched any of the 23 startup AddNpc rows; regional rows currently have no model_id."
           }
+        ],
+        "heading": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 439171, 438953."
+          },
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Stands on the flats beside the Sandscale side, clear of the battle ground; no source gives his place."
+          }
+        ],
+        "model_id": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 439171, 438953."
+          },
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Models.txt 3977, the boss body of the feathered drakes."
+          }
+        ],
+        "model_file_name": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 439171, 438953."
+          },
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) Models.txt 3977, the boss body of the feathered drakes."
+          }
         ]
-      }
+      },
+      "heading": 2.6,
+      "model_id": 3977,
+      "model_file_name": "feathereddrake_m_boss.adr"
     },
     {
       "npc_id": 9500000816,
@@ -10262,107 +10295,73 @@
       ],
       "quests_given": [
         {
-          "quest_id": null,
+          "quest_id": 3958672,
           "title": "A Deal with a Dust Devil",
-          "title_string_id": null,
-          "relation": "page_lists",
+          "title_string_id": 438848,
+          "relation": "gives",
           "source": [
             {
               "kind": "client",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 34; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "video",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 34; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "wiki",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 34; source cell: [client][video][wiki]"
+              "evidence": "Global.Text 438847, 438848: this NPC's offer."
             }
           ]
         },
         {
-          "quest_id": null,
+          "quest_id": 3958673,
           "title": "Fixing Up a Sweet Ride",
-          "title_string_id": null,
-          "relation": "page_lists",
+          "title_string_id": 438852,
+          "relation": "gives",
           "source": [
             {
               "kind": "client",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 34; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "video",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 34; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "wiki",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 34; source cell: [client][video][wiki]"
+              "evidence": "Global.Text 438851, 438852: this NPC's offer."
             }
           ]
         },
         {
-          "quest_id": null,
+          "quest_id": 3958676,
           "title": "Better Treads",
-          "title_string_id": null,
-          "relation": "page_lists",
+          "title_string_id": 438864,
+          "relation": "gives",
           "source": [
             {
               "kind": "client",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 34; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "video",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 34; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "wiki",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 34; source cell: [client][video][wiki]"
+              "evidence": "Global.Text 438863, 438864: this NPC's offer."
             }
           ]
         },
         {
-          "quest_id": null,
+          "quest_id": 3958677,
           "title": "Better Threads",
-          "title_string_id": null,
-          "relation": "page_lists",
+          "title_string_id": 438868,
+          "relation": "gives",
           "source": [
             {
               "kind": "client",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 34; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "video",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 34; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "wiki",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 34; source cell: [client][video][wiki]"
+              "evidence": "Global.Text 438867, 438868: this NPC's offer."
             }
           ]
         },
         {
-          "quest_id": null,
+          "quest_id": 3958678,
           "title": "House Cleaning",
-          "title_string_id": null,
-          "relation": "page_lists",
+          "title_string_id": 438872,
+          "relation": "gives",
           "source": [
             {
               "kind": "client",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 34; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "video",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 34; source cell: [client][video][wiki]"
-            },
-            {
-              "kind": "wiki",
-              "evidence": "notes/Build Guides/Content/NPCs/NPCs - Sunstone Valley.md#Part A. Rumble Ridge: the Freewheelers and Wheelie Pete's Roadhouse, row 34; source cell: [client][video][wiki]"
+              "evidence": "Global.Text 438871, 438872: this NPC's offer."
             }
           ]
         }
       ],
-      "quest_ids_given": [],
+      "quest_ids_given": [
+        3958672,
+        3958673,
+        3958676,
+        3958677,
+        3958678
+      ],
       "quests_given_text": [
         "A Deal with a Dust Devil, Fixing Up a Sweet Ride, Better Treads, Better Threads, House Cleaning (wiki Golmie page and Sunstone list). Later a kidnap victim (The Search for Golmie Greasebeard, Saving a Friend). In the Shrouded Glade story he builds the teleporter and the Freewheeler Cannon (see the Shrouded Glade page)."
       ],
@@ -10834,11 +10833,21 @@
             "kind": "legacy-data",
             "evidence": "lab/references/FreeRealms-Legacy/src/Scripts/Zone/FabledRealms.lua:2509; lab/references/FreeRealms-Legacy/src/Resources/Npcs.json Id=3842 (ModelId=3954, ModelFileName=dwarf_engineer.adr, NameId=439687)."
           }
+        ],
+        "quest_gate": [
+          {
+            "kind": "client",
+            "evidence": "Global.Text 439414, 438879-438882, 440195: carried off after the duel, freed by the rescue."
+          }
         ]
       },
       "heading": 0.024154,
       "model_id": 3954,
-      "model_file_name": "dwarf_engineer.adr"
+      "model_file_name": "dwarf_engineer.adr",
+      "quest_gate": [
+        {"away_after": 3956023, "back_after": 3958709},
+        {"missing_after": 3958679, "returns_after": 3958684}
+      ]
     },
     {
       "npc_id": 9500000822,

@@ -45445,6 +45445,3622 @@
       "live_event": "summer_camp",
       "repeatable": true,
       "repeat_hours": 24
+    },
+    {
+      "id": 3958670,
+      "title_string_id": 438840,
+      "intro_text_string_id": 438839,
+      "description_string_id": 438841,
+      "end_text_string_id": 438842,
+      "giver_npc_id": 9500000668,
+      "prerequisite_quest_ids": [
+        3000380,
+        3958709
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 438901,
+          "npc_id": 9500000821,
+          "dialogue_string_id": 438967,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438901, spoken 438967."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 440471,
+          "npc_id": 9500000690,
+          "dialogue_string_id": 438969,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 440471, spoken 438969."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 438985,
+          "npc_id": 9500006003,
+          "dialogue_string_id": 438971,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438985, spoken 438971."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 4,
+          "text_string_id": 438985,
+          "npc_id": 9500006004,
+          "dialogue_string_id": 438973,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438985, spoken 438973."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 5,
+          "text_string_id": 438985,
+          "npc_id": 9500006005,
+          "dialogue_string_id": 438975,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438985, spoken 438975."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 6,
+          "text_string_id": 439017,
+          "npc_id": 9500000668,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439017."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 20,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page: steps, 20 coins."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 438839-438842: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte quest page: steps, 20 coins."
+        },
+        {
+          "kind": "client",
+          "evidence": "438962-438964 name three Freewheelers; answers 438972, 438974."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958671,
+      "title_string_id": 438844,
+      "intro_text_string_id": 438843,
+      "description_string_id": 438845,
+      "end_text_string_id": 438846,
+      "giver_npc_id": 9500000668,
+      "prerequisite_quest_ids": [
+        3958670
+      ],
+      "objectives": [
+        {
+          "kind": "collect_node",
+          "id": 1,
+          "text_string_id": 438905,
+          "node_type": "quest-skullz-line-bikes",
+          "quantity": 6,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438905, 438904."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Six bikes."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Spot, count and look are chosen; no footage of this step was found."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 439017,
+          "npc_id": 9500000668,
+          "dialogue_string_id": 438991,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439017, spoken 438991."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 439015,
+          "npc_id": 9500000821,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439015."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 40,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page: steps, 40 coins."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 438843-438846: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte quest page: steps, 40 coins."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958672,
+      "title_string_id": 438848,
+      "intro_text_string_id": 438847,
+      "description_string_id": 438849,
+      "end_text_string_id": 438850,
+      "giver_npc_id": 9500000821,
+      "prerequisite_quest_ids": [
+        3958671
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 438909,
+          "npc_id": 9500000960,
+          "dialogue_string_id": 439000,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438909, spoken 439000."
+            }
+          ]
+        },
+        {
+          "kind": "complete_dungeon",
+          "id": 2,
+          "text_string_id": 439024,
+          "encounter_id": 14123,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439024, 439027."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Fought as a battle of its own; the original may have run in the open camp."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 438909,
+          "npc_id": 9500000960,
+          "dialogue_string_id": 439002,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438909, spoken 439002."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 4,
+          "text_string_id": 439010,
+          "npc_id": 9500000821,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439010."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Skullz Pants, which is not in our item table."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 438847-438850: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte quest page: steps. Its reward Skullz Pants has no item row, so it is not paid."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958673,
+      "title_string_id": 438852,
+      "intro_text_string_id": 438851,
+      "description_string_id": 438853,
+      "end_text_string_id": 438854,
+      "giver_npc_id": 9500000821,
+      "prerequisite_quest_ids": [
+        3958672
+      ],
+      "objectives": [
+        {
+          "kind": "complete_dungeon",
+          "id": 1,
+          "text_string_id": 438913,
+          "encounter_id": 14124,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438913, 439056."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 439015,
+          "npc_id": 9500000821,
+          "dialogue_string_id": 439054,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439015, spoken 439054."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 439017,
+          "npc_id": 9500000668,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439017."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 30,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page: steps, 30 coins."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 438851-438854: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte quest page: steps, 30 coins."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958674,
+      "title_string_id": 438856,
+      "intro_text_string_id": 438855,
+      "description_string_id": 438857,
+      "end_text_string_id": 438858,
+      "giver_npc_id": 9500000668,
+      "prerequisite_quest_ids": [
+        3958673
+      ],
+      "objectives": [
+        {
+          "kind": "complete_dungeon",
+          "id": 1,
+          "text_string_id": 438917,
+          "encounter_id": 14125,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438917, 439058."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 439017,
+          "npc_id": 9500000668,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439017."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 40,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page: steps, 40 coins."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 438855-438858: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte quest page: steps, 40 coins."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958675,
+      "title_string_id": 438860,
+      "intro_text_string_id": 438859,
+      "description_string_id": 438861,
+      "end_text_string_id": 438862,
+      "giver_npc_id": 9500000668,
+      "prerequisite_quest_ids": [
+        3958674
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 439015,
+          "npc_id": 9500000821,
+          "dialogue_string_id": 439052,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439015, spoken 439052."
+            }
+          ]
+        },
+        {
+          "kind": "defeat",
+          "id": 2,
+          "text_string_id": 439044,
+          "model_id": 1307801,
+          "count": 1,
+          "in_fight": 13078,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439044."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Seen during the regular battle: first the fire."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The fire starts once Bronzeknuckles falls, so his defeat stands for the find."
+            }
+          ]
+        },
+        {
+          "kind": "defeat",
+          "id": 3,
+          "text_string_id": 439046,
+          "model_id": 1307802,
+          "count": 1,
+          "in_fight": 13078,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439046."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Second the electrified plates."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) They start once Silverfist falls."
+            }
+          ]
+        },
+        {
+          "kind": "defeat",
+          "id": 4,
+          "text_string_id": 439048,
+          "model_id": 1307804,
+          "count": 3,
+          "in_fight": 13078,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439048."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "The third find comes with one of the fights."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The Gloam rises once the three gladiators fall."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 5,
+          "text_string_id": 439015,
+          "npc_id": 9500000821,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439015."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 50,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page: steps, 50 coins."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 438859-438862: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte quest page: steps, 50 coins."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958676,
+      "title_string_id": 438864,
+      "intro_text_string_id": 438863,
+      "description_string_id": 438865,
+      "end_text_string_id": 438866,
+      "giver_npc_id": 9500000821,
+      "prerequisite_quest_ids": [
+        3958675
+      ],
+      "objectives": [
+        {
+          "kind": "defeat",
+          "id": 1,
+          "text_string_id": 439066,
+          "model_id": 1307704,
+          "count": 10,
+          "in_fight": 13077,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439066, 438925, 438959."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Cactus Bandits deeper in Sandscale Oasis drop the spines."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) One bundle per bandit."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 439010,
+          "npc_id": 9500000821,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439010."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Skullz Boots, which is not in our item table."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 438863-438866: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte quest page: steps. Its reward Skullz Boots has no item row, so it is not paid."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958677,
+      "title_string_id": 438868,
+      "intro_text_string_id": 438867,
+      "description_string_id": 438869,
+      "end_text_string_id": 438870,
+      "giver_npc_id": 9500000821,
+      "prerequisite_quest_ids": [
+        3958676
+      ],
+      "objectives": [
+        {
+          "kind": "defeat",
+          "id": 1,
+          "text_string_id": 439070,
+          "model_id": 930017,
+          "count": 20,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439070, 438928."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Fight 20 Sandscale Hunters."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) One portion per hunter."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 439010,
+          "npc_id": 9500000821,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439010."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Skullz Jacket, which is not in our item table."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 438867-438870: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte quest page: steps. Its reward Skullz Jacket has no item row, so it is not paid."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958678,
+      "title_string_id": 438872,
+      "intro_text_string_id": 438871,
+      "description_string_id": 438873,
+      "end_text_string_id": 438874,
+      "giver_npc_id": 9500000821,
+      "prerequisite_quest_ids": [
+        3958677
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 440471,
+          "npc_id": 9500000690,
+          "dialogue_string_id": 439094,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 440471, spoken 439094."
+            }
+          ]
+        },
+        {
+          "kind": "complete_dungeon",
+          "id": 2,
+          "text_string_id": 439088,
+          "encounter_id": 14126,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439088-439089, 439096."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Purge during or right after the three gladiators."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 440471,
+          "npc_id": 9500000690,
+          "dialogue_string_id": 439098,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 440471, spoken 439098."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 4,
+          "text_string_id": 439017,
+          "npc_id": 9500000668,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439017."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 100,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page: steps, 100 coins."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 438871-438874: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte quest page: steps, 100 coins."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958679,
+      "title_string_id": 438876,
+      "intro_text_string_id": 438875,
+      "description_string_id": 438877,
+      "end_text_string_id": 438878,
+      "giver_npc_id": 9500000668,
+      "prerequisite_quest_ids": [
+        3958678
+      ],
+      "objectives": [
+        {
+          "kind": "complete_dungeon",
+          "id": 1,
+          "text_string_id": 438937,
+          "encounter_id": 14127,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438937, 439377."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 439017,
+          "npc_id": 9500000668,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439017."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Freewheelers Tent, which is not in our item table."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 438875-438878: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte quest page: steps. Its reward Freewheelers Tent has no item row, so it is not paid."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958680,
+      "title_string_id": 438880,
+      "intro_text_string_id": 438879,
+      "description_string_id": 438881,
+      "end_text_string_id": 438882,
+      "giver_npc_id": 9500000668,
+      "prerequisite_quest_ids": [
+        3958679
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 438941,
+          "npc_id": 9500006006,
+          "dialogue_string_id": 440454,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438941, spoken 440454."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 438941,
+          "npc_id": 9500006007,
+          "dialogue_string_id": 440455,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438941, spoken 440455."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 439017,
+          "npc_id": 9500000668,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439017."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Skullz Gloves, which is not in our item table."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 438879-438882: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte quest page: steps. Its reward Skullz Gloves has no item row, so it is not paid."
+        },
+        {
+          "kind": "client",
+          "evidence": "440454-440455, 440422: two rescued bikers speak."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958681,
+      "title_string_id": 438884,
+      "intro_text_string_id": 438883,
+      "description_string_id": 438885,
+      "end_text_string_id": 438886,
+      "giver_npc_id": 9500000668,
+      "prerequisite_quest_ids": [
+        3958680
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 440471,
+          "npc_id": 9500000690,
+          "dialogue_string_id": 439158,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 440471, spoken 439158."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 439128,
+          "npc_id": 9500000839,
+          "dialogue_string_id": 439161,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439128, spoken 439161."
+            }
+          ]
+        },
+        {
+          "kind": "defeat",
+          "id": 3,
+          "text_string_id": 439130,
+          "model_id": 1307660,
+          "count": 8,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439130."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Spot, count and look are chosen; no footage of this step was found."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 4,
+          "text_string_id": 439132,
+          "npc_id": 9500000839,
+          "dialogue_string_id": 439163,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439132, spoken 439163."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 5,
+          "text_string_id": 440471,
+          "npc_id": 9500000690,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 440471."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Five coins, the errand convention of this file; no payout is recorded."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 438883-438886: offer, title, summary and ending."
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Order of the last four quests follows the consecutive text blocks and what each text presumes; no page lists their steps."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958682,
+      "title_string_id": 438888,
+      "intro_text_string_id": 438887,
+      "description_string_id": 438889,
+      "end_text_string_id": 438890,
+      "giver_npc_id": 9500000690,
+      "prerequisite_quest_ids": [
+        3958681
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 438909,
+          "npc_id": 9500000960,
+          "dialogue_string_id": 439167,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438909, spoken 439167."
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 2,
+          "text_string_id": 439136,
+          "node_type": "quest-skullz-line-parts",
+          "quantity": 6,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439136, 440543."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Spot, count and look are chosen; no footage of this step was found."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 439138,
+          "npc_id": 9500000960,
+          "dialogue_string_id": 439169,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439138, spoken 439169."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 4,
+          "text_string_id": 440471,
+          "npc_id": 9500000690,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 440471."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Five coins, the errand convention of this file; no payout is recorded."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 438887-438890: offer, title, summary and ending."
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Order of the last four quests follows the consecutive text blocks and what each text presumes; no page lists their steps."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958683,
+      "title_string_id": 438892,
+      "intro_text_string_id": 438891,
+      "description_string_id": 438893,
+      "end_text_string_id": 438894,
+      "giver_npc_id": 9500000690,
+      "prerequisite_quest_ids": [
+        3958682
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 438953,
+          "npc_id": 9500000815,
+          "dialogue_string_id": 439174,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438953, spoken 439174."
+            }
+          ]
+        },
+        {
+          "kind": "interact_actor",
+          "id": 2,
+          "actor_guid": 100000036126,
+          "text_string_id": 439142,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439142, 440545, 439225."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The two Skullz Fuel Stations of the legacy spawn table are read as the toxic devices; they stay standing."
+            }
+          ]
+        },
+        {
+          "kind": "interact_actor",
+          "id": 3,
+          "actor_guid": 100000036170,
+          "text_string_id": 439142,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439142."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The second station."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 4,
+          "text_string_id": 439144,
+          "npc_id": 9500000815,
+          "dialogue_string_id": 439176,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439144, spoken 439176."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 5,
+          "text_string_id": 439017,
+          "npc_id": 9500000668,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 439017."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Five coins, the errand convention of this file; no payout is recorded."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 438891-438894: offer, title, summary and ending."
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Order of the last four quests follows the consecutive text blocks and what each text presumes; no page lists their steps."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958684,
+      "title_string_id": 438896,
+      "intro_text_string_id": 438895,
+      "description_string_id": 438897,
+      "end_text_string_id": 438898,
+      "giver_npc_id": 9500000668,
+      "prerequisite_quest_ids": [
+        3958683
+      ],
+      "objectives": [
+        {
+          "kind": "complete_dungeon",
+          "id": 1,
+          "text_string_id": 438957,
+          "encounter_id": 14128,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438957."
+            },
+            {
+              "kind": "video",
+              "evidence": "XlVEwFd6keg 0-280 s shows the whole battle."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 438012,
+          "npc_id": 9500000690,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438012."
+            },
+            {
+              "kind": "video",
+              "evidence": "XlVEwFd6keg 325 s: Merk closes the quest at Rumble Ridge."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Five coins, the errand convention of this file; no payout is recorded."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 438895-438898: offer, title, summary and ending."
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Order of the last four quests follows the consecutive text blocks and what each text presumes; no page lists their steps."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958685,
+      "title_string_id": 438472,
+      "intro_text_string_id": 438471,
+      "description_string_id": 438473,
+      "end_text_string_id": 438474,
+      "giver_npc_id": 9500000657,
+      "prerequisite_quest_ids": [
+        3956023
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 437876,
+          "npc_id": 9500006008,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437876."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 1,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte Backs Against the Wall: steps, 1 coins."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 438471, 438472, 438473, 438474: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte Backs Against the Wall: steps, 1 coins."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958686,
+      "title_string_id": 724,
+      "intro_text_string_id": 726,
+      "description_string_id": 725,
+      "end_text_string_id": 727,
+      "giver_npc_id": 9500006008,
+      "prerequisite_quest_ids": [
+        3958685
+      ],
+      "objectives": [
+        {
+          "kind": "collect_node",
+          "id": 1,
+          "text_string_id": 437214,
+          "node_type": "quest-glade-mound",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437214, 437215."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Four mounds; the gear turns up with the fourth."
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 2,
+          "text_string_id": 437977,
+          "node_type": "quest-glade-mound",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437977, 437215."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Four mounds; the gear turns up with the fourth."
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 3,
+          "text_string_id": 437979,
+          "node_type": "quest-glade-mound",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437979, 437215."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Four mounds; the gear turns up with the fourth."
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 4,
+          "text_string_id": 437981,
+          "node_type": "quest-glade-mound",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437981, 437215."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Four mounds; the gear turns up with the fourth."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 5,
+          "text_string_id": 437218,
+          "npc_id": 9500006008,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437218."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 10,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte Fortify Our Defenses: steps, 10 coins."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 726, 724, 725, 727: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte Fortify Our Defenses: steps, 10 coins."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958687,
+      "title_string_id": 437225,
+      "intro_text_string_id": 437224,
+      "description_string_id": 437226,
+      "end_text_string_id": 437227,
+      "giver_npc_id": 9500006008,
+      "prerequisite_quest_ids": [
+        3958686
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 437230,
+          "npc_id": 9500000722,
+          "dialogue_string_id": 437234,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437230, spoken 437234."
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 2,
+          "text_string_id": 437232,
+          "node_type": "quest-glade-crate",
+          "quantity": 3,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437232, 437236."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Three crates."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The 90 seconds as a snake are not built; the crates open without them."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 437237,
+          "npc_id": 9500000722,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437237."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Tunic of the Branch Druid, which is not in our item table."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 437224, 437225, 437226, 437227: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte Essssspionage: steps. Its reward Tunic of the Branch Druid has no item row, so it is not paid."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958688,
+      "title_string_id": 437242,
+      "intro_text_string_id": 437241,
+      "description_string_id": 437243,
+      "end_text_string_id": 437244,
+      "giver_npc_id": 9500000722,
+      "prerequisite_quest_ids": [
+        3958687
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 437250,
+          "npc_id": 9500006014,
+          "dialogue_string_id": 437338,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437250, spoken 437338."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 437252,
+          "npc_id": 9500006015,
+          "dialogue_string_id": 437340,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437252, spoken 437340."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 437254,
+          "npc_id": 9500006016,
+          "dialogue_string_id": 437342,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437254, spoken 437342."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 4,
+          "text_string_id": 437256,
+          "npc_id": 9500000722,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437256."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 20,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte Slithering Agents: steps, 20 coins."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 437241, 437242, 437243, 437244: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte Slithering Agents: steps, 20 coins."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958689,
+      "title_string_id": 437497,
+      "intro_text_string_id": 437496,
+      "description_string_id": 437498,
+      "end_text_string_id": 437499,
+      "giver_npc_id": 9500000722,
+      "prerequisite_quest_ids": [
+        3958688
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 437502,
+          "npc_id": 9500006011,
+          "dialogue_string_id": 437504,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437502, spoken 437504."
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 2,
+          "text_string_id": 437508,
+          "node_type": "quest-glade-orange",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437508, 437571."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "The right order is orange, yellow, red, purple."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Each flower is its own step, so a wrong pick cannot happen."
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 3,
+          "text_string_id": 437511,
+          "node_type": "quest-glade-yellow",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437511, 437571."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "The right order is orange, yellow, red, purple."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Each flower is its own step, so a wrong pick cannot happen."
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 4,
+          "text_string_id": 437510,
+          "node_type": "quest-glade-red",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437510, 437571."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "The right order is orange, yellow, red, purple."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Each flower is its own step, so a wrong pick cannot happen."
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 5,
+          "text_string_id": 437509,
+          "node_type": "quest-glade-purple",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437509, 437571."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "The right order is orange, yellow, red, purple."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Each flower is its own step, so a wrong pick cannot happen."
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 6,
+          "text_string_id": 437519,
+          "node_type": "quest-glade-cauldron",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437519, 437516."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 7,
+          "text_string_id": 437535,
+          "npc_id": 9500006012,
+          "dialogue_string_id": 437567,
+          "complete_after_dialogue": true,
+          "lines": [
+            {
+              "text_id": 437567
+            },
+            {
+              "text_id": 438755
+            }
+          ],
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437535, spoken 437567, 438755."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 8,
+          "text_string_id": 437542,
+          "npc_id": 9500006011,
+          "dialogue_string_id": 437632,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437542, spoken 437632."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 9,
+          "text_string_id": 437544,
+          "npc_id": 9500000722,
+          "dialogue_string_id": 438638,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437544, spoken 438638."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 10,
+          "text_string_id": 438640,
+          "npc_id": 9500006008,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438640."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Pants of the Branch Druid, which is not in our item table."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 437496, 437497, 437498, 437499: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte The Taste of Truth: steps. Its reward Pants of the Branch Druid has no item row, so it is not paid."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958690,
+      "title_string_id": 437564,
+      "intro_text_string_id": 437563,
+      "description_string_id": 437565,
+      "end_text_string_id": 437566,
+      "giver_npc_id": 9500006008,
+      "prerequisite_quest_ids": [
+        3958689
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 437647,
+          "npc_id": 9500000722,
+          "dialogue_string_id": 437649,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437647, spoken 437649."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 437655,
+          "npc_id": 9500006013,
+          "dialogue_string_id": 437658,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437655, spoken 437658."
+            }
+          ]
+        },
+        {
+          "kind": "complete_dungeon",
+          "id": 3,
+          "text_string_id": 437662,
+          "encounter_id": 14129,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437662-437663, 437646."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 4,
+          "text_string_id": 437705,
+          "npc_id": 9500006013,
+          "dialogue_string_id": 438578,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437705, spoken 438578."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The teleporter back to camp is not built; the walk is short."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 5,
+          "text_string_id": 437796,
+          "npc_id": 9500006008,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437796."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Boots of the Branch Druid, which is not in our item table."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 437563, 437564, 437565, 437566: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte A Tree for the Ages: steps. Its reward Boots of the Branch Druid has no item row, so it is not paid."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958691,
+      "title_string_id": 437751,
+      "intro_text_string_id": 437750,
+      "description_string_id": 437752,
+      "end_text_string_id": 437753,
+      "giver_npc_id": 9500006008,
+      "prerequisite_quest_ids": [
+        3958690
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 437831,
+          "npc_id": 9500000647,
+          "dialogue_string_id": 437833,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437831, spoken 437833."
+            }
+          ]
+        },
+        {
+          "kind": "defeat",
+          "id": 2,
+          "text_string_id": 437944,
+          "model_id": 1414001,
+          "count": 4,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437944."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Four wolves."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The Power Stone was an ability in slot 3; here the thing itself is touched or beaten."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 437948,
+          "npc_id": 9500000647,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437948."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 30,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte Gloamy Little Critters: steps, 30 coins."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 437750, 437751, 437752, 437753: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte Gloamy Little Critters: steps, 30 coins."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958692,
+      "title_string_id": 437755,
+      "intro_text_string_id": 437754,
+      "description_string_id": 437756,
+      "end_text_string_id": 437757,
+      "giver_npc_id": 9500000647,
+      "prerequisite_quest_ids": [
+        3958691
+      ],
+      "objectives": [
+        {
+          "kind": "defeat",
+          "id": 1,
+          "text_string_id": 438054,
+          "model_id": 1414002,
+          "count": 4,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438054."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Four druids."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The Power Stone was an ability in slot 3; here the thing itself is touched or beaten."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 437948,
+          "npc_id": 9500000647,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437948."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Shoulder Pads of the Branch Druid, which is not in our item table."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 437754, 437755, 437756, 437757: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte Bringing Our Brothers Home: steps. Its reward Shoulder Pads of the Branch Druid has no item row, so it is not paid."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958693,
+      "title_string_id": 437759,
+      "intro_text_string_id": 437758,
+      "description_string_id": 437760,
+      "end_text_string_id": 437761,
+      "giver_npc_id": 9500000647,
+      "prerequisite_quest_ids": [
+        3958692
+      ],
+      "objectives": [
+        {
+          "kind": "collect_node",
+          "id": 1,
+          "text_string_id": 437969,
+          "node_type": "quest-glade-fountain",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437969, 437963."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Four fountains."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The Power Stone was an ability in slot 3; here the thing itself is touched or beaten."
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 2,
+          "text_string_id": 438430,
+          "node_type": "quest-glade-fountain",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438430, 437963."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Four fountains."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The Power Stone was an ability in slot 3; here the thing itself is touched or beaten."
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 3,
+          "text_string_id": 438435,
+          "node_type": "quest-glade-fountain",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438435, 437963."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Four fountains."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The Power Stone was an ability in slot 3; here the thing itself is touched or beaten."
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 4,
+          "text_string_id": 438437,
+          "node_type": "quest-glade-fountain",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438437, 437963."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Four fountains."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The Power Stone was an ability in slot 3; here the thing itself is touched or beaten."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 5,
+          "text_string_id": 437971,
+          "npc_id": 9500000647,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437971."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 40,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte That Tingling Feeling: steps, 40 coins."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 437758, 437759, 437760, 437761: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte That Tingling Feeling: steps, 40 coins."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958694,
+      "title_string_id": 437763,
+      "intro_text_string_id": 437762,
+      "description_string_id": 437764,
+      "end_text_string_id": 437765,
+      "giver_npc_id": 9500000647,
+      "prerequisite_quest_ids": [
+        3958693
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 438070,
+          "npc_id": 9500000671,
+          "dialogue_string_id": 438088,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438070, spoken 438088."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 438075,
+          "npc_id": 9500000670,
+          "dialogue_string_id": 438093,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438075, spoken 438093."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 438077,
+          "npc_id": 9500000647,
+          "dialogue_string_id": 438096,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438077, spoken 438096."
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 4,
+          "text_string_id": 438079,
+          "node_type": "quest-glade-gloamstone",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438079, 438099."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Three stones, a clone after each."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The Power Stone was an ability in slot 3; here the thing itself is touched or beaten."
+            }
+          ]
+        },
+        {
+          "kind": "defeat",
+          "id": 5,
+          "text_string_id": 438151,
+          "model_id": 1414003,
+          "count": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438151, 438114-438115."
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 6,
+          "text_string_id": 438153,
+          "node_type": "quest-glade-gloamstone",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438153, 438099."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Three stones, a clone after each."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The Power Stone was an ability in slot 3; here the thing itself is touched or beaten."
+            }
+          ]
+        },
+        {
+          "kind": "defeat",
+          "id": 7,
+          "text_string_id": 438155,
+          "model_id": 1414003,
+          "count": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438155, 438114-438115."
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 8,
+          "text_string_id": 438157,
+          "node_type": "quest-glade-gloamstone",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438157, 438099."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Three stones, a clone after each."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The Power Stone was an ability in slot 3; here the thing itself is touched or beaten."
+            }
+          ]
+        },
+        {
+          "kind": "defeat",
+          "id": 9,
+          "text_string_id": 438159,
+          "model_id": 1414003,
+          "count": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438159, 438114-438115."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 10,
+          "text_string_id": 438081,
+          "npc_id": 9500000647,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438081."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Glove of the Branch Druid, which is not in our item table."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 437762, 437763, 437764, 437765: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte A Test of Power: steps. Its reward Glove of the Branch Druid has no item row, so it is not paid."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958695,
+      "title_string_id": 437141,
+      "intro_text_string_id": 437766,
+      "description_string_id": 437768,
+      "end_text_string_id": 437769,
+      "giver_npc_id": 9500000647,
+      "prerequisite_quest_ids": [
+        3958694
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 438622,
+          "npc_id": 9500006008,
+          "dialogue_string_id": 438624,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438622, spoken 438624."
+            }
+          ]
+        },
+        {
+          "kind": "complete_dungeon",
+          "id": 2,
+          "text_string_id": 437196,
+          "encounter_id": 14130,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437196, 437143."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 438012,
+          "npc_id": 9500006008,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438012."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Hood of the Branch Druid, which is not in our item table."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 437766, 437141, 437768, 437769: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte Purifying the Darkness: steps. Its reward Hood of the Branch Druid has no item row, so it is not paid."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958696,
+      "title_string_id": 438627,
+      "intro_text_string_id": 438626,
+      "description_string_id": 438628,
+      "end_text_string_id": 438629,
+      "giver_npc_id": 9500006008,
+      "prerequisite_quest_ids": [
+        3958695
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 438632,
+          "npc_id": 9500000657,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438632."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 10,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte Report to Sunspark: steps, 10 coins."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 438626, 438627, 438628, 438629: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte Report to Sunspark: steps, 10 coins."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958697,
+      "title_string_id": 438476,
+      "intro_text_string_id": 438475,
+      "description_string_id": 438477,
+      "end_text_string_id": 438478,
+      "giver_npc_id": 9500000657,
+      "prerequisite_quest_ids": [
+        3956023
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 437858,
+          "npc_id": 9500000687,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437858."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 10,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte Trapped and Alone: steps, 10 coins."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 438475, 438476, 438477, 438478: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte Trapped and Alone: steps, 10 coins."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958698,
+      "title_string_id": 437330,
+      "intro_text_string_id": 437329,
+      "description_string_id": 437331,
+      "end_text_string_id": 437332,
+      "giver_npc_id": 9500000687,
+      "prerequisite_quest_ids": [
+        3958697
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 437804,
+          "npc_id": 9500006009,
+          "dialogue_string_id": 437344,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437804, spoken 437344."
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 2,
+          "text_string_id": 437374,
+          "node_type": "quest-glade-scrap",
+          "quantity": 6,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437374, 437331."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Six items in the scrap piles."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 437376,
+          "npc_id": 9500006009,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437376."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 10,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte Proving Your Worth: steps, 10 coins."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 437329, 437330, 437331, 437332: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte Proving Your Worth: steps, 10 coins."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958699,
+      "title_string_id": 437439,
+      "intro_text_string_id": 437438,
+      "description_string_id": 437440,
+      "end_text_string_id": 437441,
+      "giver_npc_id": 9500006009,
+      "prerequisite_quest_ids": [
+        3958698
+      ],
+      "objectives": [
+        {
+          "kind": "collect_node",
+          "id": 1,
+          "text_string_id": 437444,
+          "node_type": "quest-glade-food",
+          "quantity": 3,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437444, 437448."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Spot, count and look are chosen; no footage of this step was found."
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 2,
+          "text_string_id": 437446,
+          "node_type": "quest-glade-supply",
+          "quantity": 3,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437446, 437452."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Spot, count and look are chosen; no footage of this step was found."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 437376,
+          "npc_id": 9500006009,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437376."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Freewheeler Biker Boots, which is not in our item table."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 437438, 437439, 437440, 437441: offer, title, summary and ending."
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) No page of this quest is archived; its steps follow the client's goals."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958700,
+      "title_string_id": 437462,
+      "intro_text_string_id": 437461,
+      "description_string_id": 437463,
+      "end_text_string_id": 437464,
+      "giver_npc_id": 9500006009,
+      "prerequisite_quest_ids": [
+        3958699
+      ],
+      "objectives": [
+        {
+          "kind": "defeat",
+          "id": 1,
+          "text_string_id": 437457,
+          "model_id": 1414008,
+          "count": 3,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437457, 437475."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Three Freewheelers, each beset by Frenzied Wolves."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) One wolf per Freewheeler counts as the rescue."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 437376,
+          "npc_id": 9500006009,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437376."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 20,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte Missing Bros: steps, 20 coins."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 437461, 437462, 437463, 437464: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte Missing Bros: steps, 20 coins."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958701,
+      "title_string_id": 437522,
+      "intro_text_string_id": 437521,
+      "description_string_id": 437523,
+      "end_text_string_id": 437524,
+      "giver_npc_id": 9500006009,
+      "prerequisite_quest_ids": [
+        3958700
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 437527,
+          "npc_id": 9500000687,
+          "dialogue_string_id": 437529,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437527, spoken 437529."
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 2,
+          "text_string_id": 437532,
+          "node_type": "quest-glade-cage",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437532, 437507."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Three cages."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The smoke bombs for the guards are not built; the cages stand unguarded."
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 3,
+          "text_string_id": 437596,
+          "node_type": "quest-glade-cage",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437596, 437507."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Three cages."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The smoke bombs for the guards are not built; the cages stand unguarded."
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 4,
+          "text_string_id": 437598,
+          "node_type": "quest-glade-cage",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437598, 437507."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Three cages."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The smoke bombs for the guards are not built; the cages stand unguarded."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 5,
+          "text_string_id": 437533,
+          "npc_id": 9500000687,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437533."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Freewheeler Biker Gloves, which is not in our item table."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 437521, 437522, 437523, 437524: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte Jail Break: steps. Its reward Freewheeler Biker Gloves has no item row, so it is not paid."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958702,
+      "title_string_id": 437628,
+      "intro_text_string_id": 437627,
+      "description_string_id": 437629,
+      "end_text_string_id": 437630,
+      "giver_npc_id": 9500000687,
+      "prerequisite_quest_ids": [
+        3958701
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 438188,
+          "npc_id": 9500006009,
+          "dialogue_string_id": 438193,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438188, spoken 438193."
+            }
+          ]
+        },
+        {
+          "kind": "complete_dungeon",
+          "id": 2,
+          "text_string_id": 437806,
+          "encounter_id": 14131,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437806, 437803."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 437816,
+          "npc_id": 9500006009,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437816."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Freewheeler Biker Pants, which is not in our item table."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 437627, 437628, 437629, 437630: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte Building Our Way Home: steps. Its reward Freewheeler Biker Pants has no item row, so it is not paid."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958703,
+      "title_string_id": 437799,
+      "intro_text_string_id": 437798,
+      "description_string_id": 437800,
+      "end_text_string_id": 437801,
+      "giver_npc_id": 9500006010,
+      "prerequisite_quest_ids": [
+        3958702
+      ],
+      "objectives": [
+        {
+          "kind": "visit_position",
+          "id": 1,
+          "text_string_id": 437812,
+          "zone_id": 0,
+          "position": [
+            -95,
+            22.05,
+            1098
+          ],
+          "radius": 16.0,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437812, 437914: somewhere in the southern Glade."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Spot, count and look are chosen; no footage of this step was found."
+            }
+          ]
+        },
+        {
+          "kind": "defeat",
+          "id": 2,
+          "text_string_id": 437814,
+          "model_id": 1414007,
+          "count": 3,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437814."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Gloamed Dwarves at the Gloamstone."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Spot, count and look are chosen; no footage of this step was found."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 437816,
+          "npc_id": 9500006010,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437816."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 30,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte No Bro Left Behind: steps, 30 coins."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 437798, 437799, 437800, 437801: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte No Bro Left Behind: steps, 30 coins."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958704,
+      "title_string_id": 437853,
+      "intro_text_string_id": 437852,
+      "description_string_id": 437854,
+      "end_text_string_id": 437855,
+      "giver_npc_id": 9500006010,
+      "prerequisite_quest_ids": [
+        3958703
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 437858,
+          "npc_id": 9500000687,
+          "dialogue_string_id": 438025,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437858, spoken 438025."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 437876,
+          "npc_id": 9500006008,
+          "dialogue_string_id": 438027,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437876, spoken 438027."
+            }
+          ]
+        },
+        {
+          "kind": "defeat",
+          "id": 3,
+          "text_string_id": 438584,
+          "model_id": 1414007,
+          "count": 3,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438584."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Three Freewheelers."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The Power Stone was an ability in slot 3; here the thing itself is touched or beaten."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 4,
+          "text_string_id": 438618,
+          "npc_id": 9500006008,
+          "dialogue_string_id": 438620,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438618, spoken 438620."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 5,
+          "text_string_id": 437880,
+          "npc_id": 9500000687,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437880."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Freewheeler Biker Goggles, which is not in our item table."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 437852, 437853, 437854, 437855: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte Bros 4 Life: steps. Its reward Freewheeler Biker Goggles has no item row, so it is not paid."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958705,
+      "title_string_id": 437901,
+      "intro_text_string_id": 437900,
+      "description_string_id": 437902,
+      "end_text_string_id": 437903,
+      "giver_npc_id": 9500000687,
+      "prerequisite_quest_ids": [
+        3958704
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 437910,
+          "npc_id": 9500000686,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437910."
+            }
+          ]
+        },
+        {
+          "kind": "defeat",
+          "id": 2,
+          "text_string_id": 437906,
+          "model_id": 1414004,
+          "count": 10,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437906."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Ten constructs."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 437910,
+          "npc_id": 9500000686,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437910."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 80,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte Taking Back Our Tech: steps, 80 coins."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 437900, 437901, 437902, 437903: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte Taking Back Our Tech: steps, 80 coins."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958706,
+      "title_string_id": 437919,
+      "intro_text_string_id": 437918,
+      "description_string_id": 437920,
+      "end_text_string_id": 437921,
+      "giver_npc_id": 9500000686,
+      "prerequisite_quest_ids": [
+        3958705
+      ],
+      "objectives": [
+        {
+          "kind": "defeat",
+          "id": 1,
+          "text_string_id": 437930,
+          "model_id": 1414004,
+          "count": 3,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437930."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "3 of this kind."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The mini cannon ability is not built; any blow counts."
+            }
+          ]
+        },
+        {
+          "kind": "defeat",
+          "id": 2,
+          "text_string_id": 437932,
+          "model_id": 1414005,
+          "count": 3,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437932."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "3 of this kind."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The mini cannon ability is not built; any blow counts."
+            }
+          ]
+        },
+        {
+          "kind": "defeat",
+          "id": 3,
+          "text_string_id": 437934,
+          "model_id": 1414006,
+          "count": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437934."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "1 of this kind."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The mini cannon ability is not built; any blow counts."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 4,
+          "text_string_id": 437936,
+          "npc_id": 9500000686,
+          "dialogue_string_id": 437962,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437936, spoken 437962."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 5,
+          "text_string_id": 437938,
+          "npc_id": 9500000687,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437938."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Freewheeler Biker Jacket, which is not in our item table."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 437918, 437919, 437920, 437921: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte Testing the Freewheeler Cannon: steps. Its reward Freewheeler Biker Jacket has no item row, so it is not paid."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958707,
+      "title_string_id": 437953,
+      "intro_text_string_id": 437952,
+      "description_string_id": 437954,
+      "end_text_string_id": 437955,
+      "giver_npc_id": 9500000687,
+      "prerequisite_quest_ids": [
+        3958706
+      ],
+      "objectives": [
+        {
+          "kind": "complete_dungeon",
+          "id": 1,
+          "text_string_id": 437958,
+          "encounter_id": 14132,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437958, 437144."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 437960,
+          "npc_id": 9500000687,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 437960."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Freewheeler Biker Backpack, which is not in our item table."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 437952, 437953, 437954, 437955: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte Payback: steps. Its reward Freewheeler Biker Backpack has no item row, so it is not paid."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958708,
+      "title_string_id": 438627,
+      "intro_text_string_id": 438686,
+      "description_string_id": 438688,
+      "end_text_string_id": 438689,
+      "giver_npc_id": 9500000687,
+      "prerequisite_quest_ids": [
+        3958707
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 438632,
+          "npc_id": 9500000657,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438632."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 10,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte Report to Sunspark: steps, 10 coins."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 438686, 438627, 438688, 438689: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte Report to Sunspark: steps, 10 coins."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": 3958709,
+      "title_string_id": 438259,
+      "intro_text_string_id": 438258,
+      "description_string_id": 438260,
+      "end_text_string_id": 438261,
+      "giver_npc_id": 9500000657,
+      "prerequisite_quest_ids": [
+        3958696,
+        3958708
+      ],
+      "objectives": [
+        {
+          "kind": "complete_dungeon",
+          "id": 1,
+          "text_string_id": 438273,
+          "encounter_id": 14133,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438271, 438273."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The original joined everyone in the zone at a set time; here it is a battle a group can enter at will."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 438284,
+          "npc_id": 9500000650,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 438284."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Camellia is spoken to last."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) She waits at her usual place, not in the druid camp."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the items Freewheeler Cannon and Shrouded Greenhouse, which are not in our item table."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "client",
+          "evidence": "Global.Text 438258, 438259, 438260, 438261: offer, title, summary and ending."
+        },
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte This Glade is Ours!: steps. Its reward Freewheeler Cannon or Shrouded Greenhouse has no item row, so it is not paid."
+        }
+      ],
+      "enabled": true
     }
   ]
 }

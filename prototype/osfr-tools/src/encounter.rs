@@ -1146,12 +1146,8 @@ impl EncounterEngine {
             .or_else(|| self.content.dungeons.iter().find(|d| d.id == id))
     }
 
-    pub fn begin(
-        &mut self,
-        id: u32,
-        return_location: CharacterState,
-        _profile_id: i32,
-    ) -> io::Result<EncounterOutcome> {
+    /// What `begin` asks before anything changes, so an entrance can ask it before it switches jobs.
+    pub(crate) fn can_begin(&self, return_location: &CharacterState) -> io::Result<()> {
         return_location.validate()?;
         if self.active() {
             return Err(invalid("encounter already active"));
@@ -1162,6 +1158,16 @@ impl EncounterEngine {
         if return_location.zone_id != self.content.world.zone_id {
             return Err(invalid("encounter return must be the local world"));
         }
+        Ok(())
+    }
+
+    pub fn begin(
+        &mut self,
+        id: u32,
+        return_location: CharacterState,
+        _profile_id: i32,
+    ) -> io::Result<EncounterOutcome> {
+        self.can_begin(&return_location)?;
         let d = self.dungeon_for(id).ok_or_else(|| invalid("unknown encounter"))?;
         self.admit_battle(id)?;
         let instance_id = self.next_battle_instance();

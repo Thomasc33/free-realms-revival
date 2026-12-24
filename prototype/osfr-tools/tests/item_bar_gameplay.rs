@@ -386,9 +386,9 @@ fn self_targeted_orbs_use_the_shared_field_but_potions_stay_personal() {
     }
     assert_eq!(count(&game, BLAST), before - 1);
 
-    // The 4696 potion shares its visual with 65820, not the same-named 267 potion.
+    // The 4696 potion shares its visual with 65820; the same-named shop potion shows it too (R).
     let cast_packet = piece_056::encode_play_composite_effect(me.guid, 16324, me.position);
-    for (slot, accepted, casts) in [(1, true, 1), (1, false, 0), (2, true, 0)] {
+    for (slot, accepted, casts) in [(1, true, 1), (1, false, 0), (2, true, 1)] {
         let out = game
             .handle_in_world(&cast(2, slot, me.guid), &me, 2_000)
             .unwrap();
