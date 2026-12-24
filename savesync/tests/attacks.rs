@@ -321,7 +321,7 @@ fn starting_other_programs_does_not_look_like_a_running_server() {
     });
 }
 
-/// The app died between the two moves, and a server then ran without `World::open` before it. On
+/// The app died between the two moves, and an older server then ran without `World::open` before it. On
 /// Windows this also shows that nothing in a folder is open while it moves.
 #[test]
 fn a_world_a_server_made_in_the_gap_is_put_aside_once_it_has_stopped() {
@@ -334,8 +334,13 @@ fn a_world_a_server_made_in_the_gap_is_put_aside_once_it_has_stopped() {
     let done = phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
     fs::rename(root.join("state"), root.join("state.ready")).unwrap();
     fs::rename(done.backup.unwrap(), root.join("state.replaced")).unwrap();
-    let server = start_server(&root).unwrap();
+    assert!(start_server(&root).is_err(), "a server of today waits");
     enrol(&root, key(2));
+    // One from before that knows only the locks inside.
+    fs::create_dir_all(root.join("state/characters")).unwrap();
+    let lock = fs::File::create(root.join("state/characters/.osfr-gateway.lock")).unwrap();
+    lock.lock().unwrap();
+    let server = Server(vec![lock]);
     assert!(matches!(World::open(&root, device("Phone", 2), None), Err(Error::Running)));
     assert!(root.join("state.ready").exists() && root.join("state.replaced").exists());
     drop(server);
@@ -408,12 +413,11 @@ fn a_real_gateway_and_an_import() {
     fs::rename(done.backup.unwrap(), root.join("state.replaced")).unwrap();
     enrol(&root, key(2));
     let mut gateway = Gateway::start(&root);
-    assert!(gateway.runs(), "{}", gateway.said());
-    assert!(matches!(World::open(&root, device("Phone", 2), None), Err(Error::Running)));
+    assert!(!gateway.runs() && gateway.said().contains("still being moved in"), "{}", gateway.said());
     drop(gateway);
     let phone = quick(&root);
     assert_eq!((coins(&root), phone.backups().unwrap().len()), (new, 2));
-    println!("between the moves: finished once it had stopped");
+    println!("between the moves: refused, then finished by the next open");
     let mut gateway = Gateway::start(&root);
     assert!(gateway.runs(), "{}", gateway.said());
     println!("afterwards: it runs on the new world");

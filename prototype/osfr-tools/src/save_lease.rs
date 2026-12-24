@@ -15,7 +15,7 @@ pub fn beside(folder: &Path) -> Option<PathBuf> {
     Some(folder.with_file_name(name))
 }
 
-/// Why [`take`] refuses a save whose import or restore was cut off. A server would make a new, empty
+/// Why [`take`] and [`hold`] refuse a save whose import or restore was cut off. A server would make a new, empty
 /// world in the gap. The program that moves worlds finishes it (`savesync::World::open`).
 #[derive(Debug)]
 pub struct Unfinished;
@@ -29,12 +29,12 @@ impl std::fmt::Display for Unfinished {
 impl std::error::Error for Unfinished {}
 
 impl Unfinished {
-    /// Whether this is why [`take`] failed.
+    /// Whether this is why [`take`] or [`hold`] failed.
     pub fn is(error: &io::Error) -> bool {
         error.get_ref().is_some_and(|inner| inner.is::<Self>())
     }
 
-    fn waits_beside(folder: &Path) -> bool {
+    pub fn waits_beside(folder: &Path) -> bool {
         [READY, REPLACED].iter().any(|ending| {
             let mut name = folder.file_name().unwrap_or_default().to_owned();
             name.push(".");
@@ -78,10 +78,14 @@ pub fn take(state: &Path, realm: bool) -> io::Result<Vec<File>> {
 
 /// For a program that copies or replaces the whole folder of saves, `folder`: the same locks in the
 /// same order, all of them alone. Nothing is made inside, and the folder may be read-only or missing.
+/// An unfinished transfer refuses it too: the folder may be the wrong world, or be put aside later.
 pub fn hold(folder: &Path) -> io::Result<Vec<File>> {
     let mut held = Vec::new();
     if let Some(file) = beside(folder).map(|lock| open_beside(&lock)).transpose()?.flatten() {
         held.push(claim(file, true)?);
+    }
+    if Unfinished::waits_beside(folder) {
+        return Err(io::Error::other(Unfinished));
     }
     for inside in ["characters/.osfr-gateway.lock", "character.json.gateway.lock"] {
         match File::open(folder.join(inside)) {

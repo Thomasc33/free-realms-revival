@@ -17,6 +17,7 @@ use super::system::{private_dir, write_private};
 use osfr_tools::account::{AccountFlags, SlotPolicy};
 use osfr_tools::account_store::{AccountRole, AccountStore, AccountStoreLock};
 use osfr_tools::login_auth::login_handle_hash;
+use osfr_tools::save_lease::{self, Unfinished};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -147,6 +148,10 @@ impl World {
     /// The data folder and its own folders, each for its owner only.
     pub fn make_private(&self) -> Result<(), String> {
         private_dir(&self.data)?;
+        if !self.state().exists() {
+            // Perhaps a transfer was cut off just here. A folder made now would take its world's place.
+            drop(hold_saves(&self.data)?);
+        }
         for name in ["state", "keys", "logs", "backups", "run"] {
             private_dir(&self.data.join(name))?;
         }
@@ -324,9 +329,14 @@ pub fn fingerprint(identity: &[u8; 32]) -> String {
 /// phone transfer replaces them meanwhile. The run lock alone is not enough: the launcher and a gateway
 /// started by hand do not take it.
 pub fn hold_saves(data: &Path) -> Result<Vec<File>, String> {
-    osfr_tools::save_lease::hold(&data.join("state")).map_err(|error| match error.kind() {
+    save_lease::hold(&data.join("state")).map_err(|error| match error.kind() {
         io::ErrorKind::WouldBlock => format!(
             "The world in {} is in use: a server or the game is running on it, or it is being copied. Close that first, then try again.",
+            data.display()
+        ),
+        _ if Unfinished::is(&error) => format!(
+            "A world is still being moved into {}: that was cut off before the end. Open the launcher or the phone app \
+             that was moving it once, and it finishes that by itself. Then try again. Nothing was changed.",
             data.display()
         ),
         _ => format!("Cannot lock the world in {}: {error}", data.display()),

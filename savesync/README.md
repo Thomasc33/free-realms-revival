@@ -86,8 +86,9 @@ all to `state.incoming/` and flush it; let the app's `Check` load it with the se
 `state.ready/`; move the old `state/` aside; move the new one in; file the old one under `state-backups/`. Until the old
 world moves, any failure leaves everything as it was. After a crash in between, `World::open` finishes the import; if the
 power went before all of it was on the disk, its checksums show that and the old world comes back. **The apps must call
-`World::open` before they start the local server**, or the server could make a new, empty world in the gap. (If that
-happens, the next `World::open` puts the empty one in the backups and finishes the import.)
+`World::open` before they start the local server**: until it has finished the import, the server refuses to start with "a
+world is still being moved in" (`save_lease::Unfinished`). A server from before that rule could make a new, empty world in
+the gap; then the next `World::open` puts the empty one in the backups and finishes the import.
 
 This device's staff logs, savestates and damaged copies are not copied into the new world. They move on from the replaced
 one at the end, so no backup holds another copy of them.
@@ -129,7 +130,7 @@ the import. Nothing is lost, but the player sees an empty world until then. **So
 servers that take `state.lock`,** the phone's own included: `Solo::start` must get its locks from `save_lease::take`.
 
 `freerealms-server` holds 1, 2 and 3 as well while it imports (in both worlds), backs up or restores (`save_lease::hold`),
-so it never copies half of a transfer. `osfr-account` and `osfr-login` take only lock 4: do not run them during an import.
+so it never copies half of a transfer. It too refuses while an import waits to be finished. `osfr-account` and `osfr-login` take only lock 4: do not run them during an import.
 If a trade or gift claim was cut off, the crate asks for one start of the game, which repairs it.
 
 **Different server versions.** A snapshot carries the server release that last wrote it. An older device refuses it and

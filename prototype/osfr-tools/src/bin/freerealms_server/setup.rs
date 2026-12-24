@@ -8,6 +8,7 @@ use super::files::{LOCALE, World, copy_tree, hold_saves, swap_in};
 use super::game::GameFiles;
 use super::system::write_private;
 use osfr_tools::net_policy::is_private_network;
+use osfr_tools::save_lease::Unfinished;
 use osfr_tools::server_rules::{self, ServerRules};
 use std::fs;
 use std::io::{BufRead, IsTerminal, Write};
@@ -365,7 +366,9 @@ fn import(world: &World, source: &str) -> Result<(), String> {
     let no_world = || format!("{} holds no world: it has no state folder with accounts.", from.display());
     // Looked at twice: a folder without a world gets no lock file, and only the held one counts.
     let has_accounts = || from.join("state").join("identity.accounts.json").is_file().then_some(()).ok_or_else(no_world);
-    has_accounts()?;
+    if !Unfinished::waits_beside(&from.join("state")) {
+        has_accounts()?;
+    }
     let _there = hold_saves(&from)?;
     has_accounts()?;
     println!("Copying the world's players ...");

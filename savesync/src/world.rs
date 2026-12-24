@@ -12,6 +12,9 @@
 //! `state.lock`, which the gateway holds while it runs (`osfr_tools::save_lease`), keeps a server
 //! out for all of it, also while there is no `state/`. The order of all locks, the same as the
 //! gateway's: `savesync.lock`, `state.lock`, then the two inside `state/` (see [`World::inside`]).
+#[path = "../../prototype/osfr-tools/src/save_moves.rs"]
+mod save_moves;
+
 use crate::{
     Error, Header, Id, Result, Sheet, Snapshot, Version,
     accounts::{self, Access, Accounts, device_keys},
@@ -19,6 +22,7 @@ use crate::{
     snapshot::{Entry, FORMAT, Kind, LINEAGE, MAX_BYTES, MAX_HEADER, is_json, kind},
     stats::{self, Curves},
 };
+use save_moves::{READY, REPLACED};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
@@ -169,7 +173,7 @@ impl World {
     }
 
     fn recover(&self) -> Result<()> {
-        let [incoming, ready, replaced] = ["incoming", "ready", "replaced"].map(|name| self.root.join(format!("state.{name}")));
+        let [incoming, ready, replaced] = ["incoming", READY, REPLACED].map(|name| self.root.join(format!("state.{name}")));
         let state = self.state();
         remove(&incoming)?;
         if ready.exists() && !whole(&ready)? {
@@ -188,7 +192,7 @@ impl World {
     /// The last steps of an import, from wherever they stopped: the new world in, the replaced one
     /// to the backups. Without a new world the replaced one comes back.
     fn finish(&self) -> Result<Option<PathBuf>> {
-        let [ready, replaced] = ["ready", "replaced"].map(|name| self.root.join(format!("state.{name}")));
+        let [ready, replaced] = [READY, REPLACED].map(|name| self.root.join(format!("state.{name}")));
         let state = self.state();
         if ready.exists() {
             if replaced.exists() && state.exists() {
@@ -552,7 +556,7 @@ impl World {
     /// Put `state.incoming` in place of `state`, and that one into the backups.
     fn swap(&self) -> Result<Option<PathBuf>> {
         let state = self.state();
-        let [staging, ready, replaced] = ["incoming", "ready", "replaced"].map(|name| self.root.join(format!("state.{name}")));
+        let [staging, ready, replaced] = ["incoming", READY, REPLACED].map(|name| self.root.join(format!("state.{name}")));
         let had = state.exists();
         let prepared = (|| {
             if cfg!(windows) {

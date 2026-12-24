@@ -353,6 +353,38 @@ fn a_world_in_use_is_neither_copied_nor_replaced() {
     host.ok(&restore);
 }
 
+/// A phone transfer was cut off between its two moves: there is no `state/`, or one made since.
+#[test]
+fn an_unfinished_transfer_stops_backup_restore_and_import() {
+    let (host, new) = (Host::new("cut"), Host::new("cut-new"));
+    host.setup();
+    host.ok(&["backup"]);
+    let backup = fs::read_dir(host.data.join("backups")).unwrap().next().unwrap().unwrap().path();
+    let restore = ["restore", backup.to_str().unwrap(), "--yes"];
+    let state = host.data.join("state");
+    fs::rename(&state, host.data.join("state.replaced")).unwrap();
+    let refused = |host: &Host, command: &[&str], folder: &Path| {
+        let text = host.refused(command);
+        assert!(text.contains("Open the launcher or the phone app") && text.contains(folder.to_str().unwrap()), "{text}");
+    };
+    let into = ["setup", "--yes", "--import", backup.to_str().unwrap()];
+    for command in [&["backup"][..], &restore, &["setup", "--yes"], &into] {
+        refused(&host, command, &host.data);
+        assert!(!state.exists(), "{command:?} made a folder in the gap");
+    }
+    refused(&new, &["setup", "--yes", "--name", "New", "--import", host.data.to_str().unwrap()], &host.data);
+    fs::create_dir(&state).unwrap();
+    for command in [&["backup"][..], &restore, &into] {
+        refused(&host, command, &host.data);
+    }
+    assert_eq!(fs::read_dir(&state).unwrap().count(), 0);
+    assert_eq!(fs::read_dir(host.data.join("backups")).unwrap().count(), 1);
+    // The transfer is finished: everything works again.
+    fs::remove_dir(&state).unwrap();
+    fs::rename(host.data.join("state.replaced"), &state).unwrap();
+    host.ok(&restore);
+}
+
 #[test]
 fn a_killed_server_comes_back_and_a_killed_supervisor_leaves_nothing() {
     let host = Host::new("crash");
