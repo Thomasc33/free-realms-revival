@@ -110,9 +110,9 @@ fn pb2_a_members_job_shows_on_the_group_rows() {
         .filter(|m| m.starts_with(&[40, 0, 9, 0]))
         .collect();
     assert_eq!(rows.len(), 1, "the leader gets B's new row once");
-    // Header, two i16, guid, three name ints, "P302" and "", then +0x90..+0xa8.
-    let at = 4 + 4 + 8 + 12 + 4 + 4 + 4;
-    assert_eq!(&rows[0][8..16], &b.to_le_bytes());
+    // Header, guid, three name ints, "P302" and "", then +0x90..+0xa8.
+    let at = 4 + 8 + 12 + 4 + 4 + 4;
+    assert_eq!(&rows[0][4..12], &b.to_le_bytes());
     let fields: Vec<i32> = (0..7).map(|n| i32_at(&rows[0], at + n * 4)).collect();
     assert_eq!(
         fields,

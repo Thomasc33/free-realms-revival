@@ -604,15 +604,17 @@ fn group_reader_builders_match_recovered_headers_and_member_order() {
 
     let member_update = encode_group_member_update(&row).unwrap();
     assert_eq!(&member_update[..4], &[40, 0, 9, 0]);
-    assert_eq!(&member_update[8..8 + encoded_member.len()], encoded_member);
+    assert_eq!(&member_update[4..4 + encoded_member.len()], encoded_member);
+    assert_eq!(member_update.len(), 4 + encoded_member.len() + 1);
     assert_eq!(member_update.last(), Some(&0));
 
     let group_update = encode_group_update(&[row]).unwrap();
     assert_eq!(&group_update[..4], &[40, 0, 8, 0]);
     assert_eq!(
-        i32::from_le_bytes(group_update[8..12].try_into().unwrap()),
+        i32::from_le_bytes(group_update[4..8].try_into().unwrap()),
         1
     );
+    assert_eq!(&group_update[8..], encoded_member);
     assert_eq!(encode_group_result(5, 2), [40, 0, 5, 0, 2, 0, 0, 0]);
 }
 

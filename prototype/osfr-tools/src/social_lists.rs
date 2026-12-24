@@ -1656,11 +1656,11 @@ impl GroupMemberRecord {
     }
 }
 
-/// 40/8 reader `0093daf0` case 8 -> `0092aed0` / `009140f0`: two i16 fields, count, member rows.
+/// 40/8 reader `0093daf0` case 8 -> `0092aed0` / `009140f0`: header, count, member rows. The two
+/// i16 it reads first (`008d8e70`) are the header itself: four bytes more made the count zero,
+/// and a group without rows stops `group.lua:615` and with it the member's whole HUD.
 pub fn encode_group_update(members: &[GroupMemberRecord]) -> Result<Vec<u8>, SocialError> {
     let mut out = group_header(8);
-    out.extend_from_slice(&0i16.to_le_bytes()); // (R) group control field not semantically named
-    out.extend_from_slice(&0i16.to_le_bytes()); // (R) group control field not semantically named
     out.extend_from_slice(&(members.len() as i32).to_le_bytes());
     for member in members {
         out.extend_from_slice(&member.encode()?);
@@ -1668,11 +1668,9 @@ pub fn encode_group_update(members: &[GroupMemberRecord]) -> Result<Vec<u8>, Soc
     Ok(out)
 }
 
-/// 40/9 reader `0093daf0` case 9 -> `00921680` reads two i16, a member row, then one byte.
+/// 40/9 reader `0093daf0` case 9 -> `00921680`: header (`008d8e70`), a member row, then one byte.
 pub fn encode_group_member_update(member: &GroupMemberRecord) -> Result<Vec<u8>, SocialError> {
     let mut out = group_header(9);
-    out.extend_from_slice(&0i16.to_le_bytes()); // (R) group control fields are not recovered
-    out.extend_from_slice(&0i16.to_le_bytes());
     out.extend_from_slice(&member.encode()?);
     out.push(0); // (R) `00921680` reads this final byte; its meaning is unresolved.
     Ok(out)

@@ -137,7 +137,9 @@ impl EncounterEngine {
         match self.fight_state.lost_since {
             None => self.fight_state.lost_since = Some(now_ms),
             Some(at) if now_ms >= at.saturating_add(self.rules.revive.lost_exit_ms) => {
-                return Some(self.exit());
+                // 41/121 too: nobody closed the card, so the client still holds the battle and
+                // would refuse the group's next one ("You must exit your mini-game").
+                return Some(self.exit_to_world(true));
             }
             Some(_) => {}
         }

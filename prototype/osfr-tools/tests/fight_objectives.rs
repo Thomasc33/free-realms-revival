@@ -591,6 +591,10 @@ fn a_lost_run_returns_to_the_world_when_its_card_is_never_closed() {
     let back = engine.tick([0.0; 3], BRAWLER, 70_001 + 600_001).unwrap();
     assert!(back.zoning.is_some(), "back to the world");
     assert_eq!(engine.run_phase(), None, "the run is closed");
+    assert!(
+        back.replies.iter().any(|r| r.starts_with(&[41, 0, 121, 0])),
+        "the client lets go of the battle too, or it refuses the group's next one"
+    );
     let _ = std::fs::remove_dir_all(dir);
 }
 
