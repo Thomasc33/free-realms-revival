@@ -89,7 +89,7 @@ remember() { # BACKUP-FOLDER or ''
 forget() { # the update is finished, or undone
     [ -d "$UNDO" ] || return 0
     rm -rf "$UNDO.old"
-    mv "$UNDO" "$UNDO.old"
+    mv "$UNDO" "$UNDO.old" || return 1
     rm -rf "$UNDO.old"
     as_account rm -rf run/undo
 }
@@ -110,6 +110,7 @@ roll_back() {
     if [ -n "$backup" ] && [ -d "$backup" ]; then
         server restore "$backup" --yes >&2 || return 1
     fi
+    sync # what came back must be on the disk before the way back is gone
     forget
 }
 
@@ -117,8 +118,8 @@ roll_back() {
 # Whatever goes wrong half way, the old programs come back and a server that ran runs again.
 finish() {
     local code=$?
+    trap '' HUP INT TERM PIPE # first, so that a second signal cannot skip the rest
     trap - EXIT
-    trap '' HUP INT TERM PIPE
     set +e
     if [ "$code" -ne 0 ] && [ "$locked" = yes ]; then
         # The window may be gone, for example after a lost connection.
@@ -127,7 +128,7 @@ finish() {
             # The new one may still run, or systemd may still be starting it again and again.
             systemctl stop "$SERVICE"
             if ! roll_back; then
-                echo 'That did not work, so the server stays off. Is the disk full? Then run: sudo free-realms-install --recover' >&2
+                echo 'That did not work, so the server stays off. Is the disk full? Then run: sudo systemctl start free-realms-server' >&2
                 was_running=no
             fi
         fi
@@ -144,6 +145,7 @@ trap finish EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
+trap '' PIPE # a closed connection without a terminal: the next message fails, and that ends in finish
 
 update_command() { # the script of the installed release, for the next update
     [ ! -f "$APP/install.sh" ] || install -m 755 "$APP/install.sh" "$COMMAND"
@@ -418,6 +420,8 @@ if [ "$firewall" = yes ]; then
             ssh="$(ssh_ports | sort -un || true)"
         fi
         if [ -n "$ssh" ] || [[ "$ufw" == 'Status: active'* ]]; then
+            # A port that is set but not used yet would lock the owner out at the next restart.
+            [ -z "$ssh" ] || ssh="$ssh $(sshd -T 2>/dev/null | awk 'tolower($1) == "listenaddress" && $2 !~ /^(127\.|\[::1\])/ { sub(/.*:/, "", $2); print $2 }' | sort -un || true)"
             for port in $ssh; do ufw allow "$port/tcp"; done
             ufw allow "$game_port/udp"
             ufw allow "$login_port/udp"

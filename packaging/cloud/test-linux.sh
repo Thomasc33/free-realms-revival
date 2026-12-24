@@ -115,7 +115,8 @@ text = text.replace(github, f"file://{test}/site/").replace(open_line, f"""\
 (top / "prepare.py").write_text(text)
 PY
     if [ "${2:-}" = broken ]; then
-        printf '#!/bin/sh\necho "this version is broken"\nexit 1\n' >"$top/bin/osfr-gateway"
+        # It also spoils a file of the players, so that only a real restore passes.
+        printf '#!/bin/sh\necho "# spoilt" >>%s/state/whitelist.txt\necho "this version is broken"\nexit 1\n' "$DATA" >"$top/bin/osfr-gateway"
     fi
     tar -czf "$to/free-realms-server-linux-$(uname -m).tar.gz" -C "$T/build" free-realms-server
     python3 -I - "$repo/prototype/osfr-tools/data/content" "$to" "$1" <<'PY'
@@ -256,6 +257,7 @@ update 1
 until_running 60
 want '90.0.1 90.0.1+90.0.1 running clean' "$(status)"
 want "$who" "$(identity)"
+[[ "$(journalctl -u "$SERVICE" -o cat)" == *'this version is broken'* ]] # so it did spoil the file
 
 cut_off() { # SIGNAL: start an update and send this to it, and to all it started, during the world download
     touch "$T/slow"
@@ -283,6 +285,12 @@ for signal in HUP INT TERM; do
     want '90.0.1 90.0.1+90.0.1 running clean' "$(status)"
     want "$who" "$(identity)"
 done
+
+step 'The connection is lost without a terminal, while the server stops'
+{ free-realms-install || true; } 2>&1 | sed '/Stopping the server/q' >/dev/null
+until_running 60
+want '90.0.1 90.0.1+90.0.1 running clean' "$(status)"
+want "$who" "$(identity)"
 
 step 'SIGKILL, then a start as after a power cut'
 cut_off KILL

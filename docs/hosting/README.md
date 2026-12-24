@@ -119,6 +119,8 @@ All other commands are in [Host a server from the command line](../Host-from-the
 
 **Update it often.** An update downloads the new version, checks our signature, makes a backup, and keeps your players and
 settings. If the new version does not start, or the update is cut off by a lost connection or a restart, the old one comes back with your players.
+One case needs you: if the power fails in the first minutes after a new version was started, and that version never runs, it stays. Your players are safe
+in the backup, and the next release repairs it.
 An update never changes this computer's firewall. If you want it set up again, add `--firewall`.
 
 **Backups.** Every night at 04:30 (the server's clock, usually UTC) the server stops for a moment and copies its players, settings and keys. Players who are online
