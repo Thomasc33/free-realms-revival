@@ -108,7 +108,14 @@ impl QuestState {
 
     pub(super) fn restore_treats(&mut self) -> io::Result<()> {
         let active = self.quests.get(&QUEST).filter(|p| p.status == QuestStatus::Active);
-        let count = active.and_then(|p| p.counts.first()).copied().unwrap_or(0);
+        let running = active.is_some();
+        // While the quest is unknown here, its assignment waits with it.
+        let waiting = self.aside.get(&QUEST);
+        let count = active.or(waiting).and_then(|p| p.counts.first()).copied().unwrap_or(0);
+        // The count starts again when the quest was changed or switched off, and so do the claims.
+        if count == 0 && self.treats.as_ref().is_some_and(|run| run.claimed != 0) {
+            self.abandon_treats();
+        }
         if let Some(run) = &self.treats {
             if run.selected >> CANDIDATES.len() != 0 || run.selected.count_ones() != COUNT
                 || run.scared & !run.selected != 0 || run.claimed & !run.scared != 0
@@ -116,7 +123,7 @@ impl QuestState {
             {
                 return Err(invalid("inconsistent Trick-or-Treat assignment"));
             }
-        } else if active.is_none() || count == COUNT {
+        } else if !running || count == COUNT {
             // A legacy save can already have an earned hand-in with no individual receipts.
             return Ok(());
         } else if count == 0 {

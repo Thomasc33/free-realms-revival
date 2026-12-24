@@ -3541,6 +3541,8 @@ fn document_roster(pets: Option<serde_json::Value>) -> io::Result<PetRoster> {
     Ok(roster.unwrap_or_default())
 }
 
+/// A learned trick may be unknown here, one of a newer release: it waits in the save, and
+/// `append_pet_record` does not show it.
 fn validate_roster(content: &PetContent, roster: &PetRoster) -> io::Result<()> {
     if roster.version != 1 || roster.next_pet_id == 0 || roster.pets.len() > MAX_PETS {
         return Err(invalid("unsupported pet roster snapshot"));
@@ -3561,7 +3563,6 @@ fn validate_roster(content: &PetContent, roster: &PetRoster) -> io::Result<()> {
             ]
             .iter()
             .any(|need| !need.is_finite() || !(0.0..=content.need_policy.maximum).contains(need))
-            || pet.learned_tricks.iter().any(|id| !content.has_trick(*id))
             || pet
                 .favorite_tricks
                 .iter()
@@ -3871,7 +3872,7 @@ fn append_pet_record(out: &mut Vec<u8>, pet: &Pet, content: &PetContent) {
             .map(|t| (t.id, t.known || pet.learned_tricks.contains(&t.id)))
             .collect()
     });
-    for id in &pet.learned_tricks {
+    for id in pet.learned_tricks.iter().filter(|id| content.has_trick(**id)) {
         if !rows.iter().any(|(row, _)| row == id) {
             rows.push((*id, true));
         }
@@ -3944,7 +3945,7 @@ fn append_pet_record(out: &mut Vec<u8>, pet: &Pet, content: &PetContent) {
     put_u32(out, 0); // (R) Attachment item group: no source.
     out.push(0); // Tutorial pet flag.
     for trick_id in pet.favorite_tricks {
-        put_u32(out, trick_id.unwrap_or(0));
+        put_u32(out, trick_id.filter(|id| content.has_trick(*id)).unwrap_or(0));
     }
     for item_id in pet.equipment.utilities {
         put_u32(out, item_id.unwrap_or(0) as u32);

@@ -10,9 +10,11 @@
 //! `Gameplay::handle_in_world`.
 use osfr_tools::{
     account_store::AccountRole,
+    character_admin::{Change, Edit, JobSet},
     character_store::CharacterState,
     chat,
     gameplay::{Gameplay, Outcome},
+    inventory::Inventory,
 };
 use std::{
     fs,
@@ -271,6 +273,73 @@ fn equip_relabels_the_basic_attack() {
         .handle_in_world(&equip(second, BRAWLER, 7), &character, 400)
         .unwrap();
     assert!(toolbars(&replay).is_empty(), "a no-op replay sends no bar");
+}
+
+/// A weapon of a newer release or of a mod that is off, on a device that has the older one: the
+/// save keeps it in the hand, and the job fights with a starter weapon meanwhile.
+#[test]
+fn a_job_whose_weapon_is_unknown_here_fights_with_a_starter_until_it_is_known() {
+    let fixture = Fixture::new();
+    let (game, character) = fixture.game();
+    let mut saved = game.state();
+    let hammer = equipped_item(&game, BRAWLER, 7);
+    let row = saved.inventory.items.iter_mut().find(|item| item.id == hammer).unwrap();
+    let known = std::mem::replace(&mut row.definition_id, 900_001);
+    saved.profiles.as_mut().unwrap().active = 1;
+    let load = |saved| Gameplay::load(fixture.content(), Some(saved)).unwrap();
+    let mut away = load(saved);
+    let out = away.handle_in_world(&select(BRAWLER), &character, 100).unwrap();
+    assert_eq!(slots(sole_bar(&out)), ARMED_BAR);
+    assert!(out.replies.iter().any(|packet| packet.starts_with(&[38, 0, 5, 0])), "it is in the hand");
+    let count = away.state().inventory.items.len();
+    away.handle_in_world(&select(1), &character, 5_000).unwrap();
+    away.handle_in_world(&select(BRAWLER), &character, 10_000).unwrap();
+    assert_eq!(away.state().inventory.items.len(), count, "one starter is enough");
+    assert_eq!(equipped_item(&away, BRAWLER, 7), hammer, "the save still wears its own");
+
+    // Another player who inspects this one sees that starter too.
+    let look = away.public_look().unwrap().items;
+    assert!(look.iter().any(|item| item.slot == 7 && item.definition_id != 900_001));
+
+    // Where the weapon is known it is back in the hand.
+    let mut home = away.state();
+    home.inventory.items.iter_mut().find(|item| item.id == hammer).unwrap().definition_id = known;
+    let home = load(home);
+    let worn = |game: &Gameplay| {
+        let state = game.state().inventory;
+        let shown = Inventory::load(fixture.content(), Some(state)).unwrap().client_visible_state();
+        shown.equipment.iter().find(|entry| entry.profile_id == BRAWLER && entry.slot == 7).unwrap().item_id
+    };
+    assert_eq!(worn(&home), hammer);
+    assert_ne!(worn(&away), hammer);
+
+    // Unless the player has taken another since.
+    away.set_dev_tools(true);
+    away.set_role(AccountRole::Admin);
+    let second = give(&mut away, &character, SECOND, 15_000);
+    away.handle_in_world(&equip(second, BRAWLER, 7), &character, 16_000).unwrap();
+    assert_eq!(equipped_item(&away, BRAWLER, 7), second);
+}
+
+/// The job's learned state is compared with the save, which also names the jobs that wait there.
+#[test]
+fn an_operator_teaches_a_job_and_undoes_it_while_an_unknown_job_waits() {
+    const NEW: i32 = 900_001;
+    let fixture = Fixture::new();
+    let mut saved = Gameplay::load(fixture.content(), None).unwrap().state();
+    let profiles = saved.profiles.as_mut().unwrap();
+    profiles.active = NEW;
+    profiles.unlocked = [1, NEW].into();
+    profiles.experience = [(NEW, 250)].into();
+    let jobs = saved.profiles.clone();
+    let mut game = Gameplay::load(fixture.content(), Some(saved)).unwrap();
+    let before = game.state();
+    game.admin_edit(&Edit::Job(BRAWLER, JobSet::Learn { active: false }), 1, 100).unwrap();
+    let after = game.state();
+    assert_eq!(after.profiles.as_ref().unwrap().unlocked, [1, BRAWLER, NEW].into());
+    let undo = Change::between(&before, &after).inverse();
+    game.admin_edit(&Edit::Apply(undo), 1, 200).unwrap();
+    assert_eq!(game.state().profiles, jobs);
 }
 
 #[test]

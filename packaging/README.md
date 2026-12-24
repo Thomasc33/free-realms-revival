@@ -35,6 +35,12 @@ A release needs every one of these files, and the native launcher and server for
 made, and the run names it (`packaging/release_files.py`). `sign_release.py` checks the same list again. Many of these jobs are new: run
 "Packaging checks" first.
 
+## No path of the builder's computer
+
+A compiler writes the paths of source files into a program, and so the name of the account that built it. Every release build passes
+`--remap-path-prefix` with the home folder, and `home_paths.py` refuses a program that still holds a path in one; `server_zip.py` and
+`sign_release.py` ask it too. A program you built yourself without that flag cannot be packed or signed.
+
 ## Licences of the libraries
 
 Every package holds `THIRD-PARTY-LICENSES.txt`: the licence texts of the Rust libraries in its programs, from the lock file,

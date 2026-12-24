@@ -29,7 +29,9 @@ use osfr_launcher::{
     UNPROTECTED,
     assets::Responder,
     auth::{self, AuthError},
+    client_fixes::Choice,
     full_assets,
+    interface_size::InterfaceSize,
     local::{LocalRealm, LocalSettings},
     patch::{self, PatchReport, PatchSource, Progress},
     platform,
@@ -288,13 +290,19 @@ fn character_select_names(client: &Path) {
     }
 }
 
+/// What kept the last start from giving the game the chosen interface size.
+static SIZE_TROUBLE: std::sync::Mutex<Option<&str>> = std::sync::Mutex::new(None);
+fn size_trouble() -> Option<&'static str> {
+    *SIZE_TROUBLE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// Everything a start changes in the client, while no other launcher does. The game's own files as
 /// they were before the last start's mods, first of all: what comes after may add to the same files.
 /// Trouble with a single step never stops play.
 fn prepare_client(
     client: &Path,
     content: Option<&Path>,
-    original_files: bool,
+    fixes: Choice,
     looks: &modding::Start,
 ) -> Result<(), String> {
     let turn = osfr_launcher::mods::Turn::take(client)?;
@@ -305,7 +313,7 @@ fn prepare_client(
     if let Some(content) = content {
         client_text(client, content);
     }
-    osfr_launcher::client_fixes::apply(client, original_files);
+    *SIZE_TROUBLE.lock().unwrap_or_else(|e| e.into_inner()) = osfr_launcher::client_fixes::apply(client, fixes);
     extra_files(client);
     looks.dress(client, &turn);
     Ok(())
@@ -328,7 +336,7 @@ fn start_local(
     client: &Path,
     locale: Option<&Path>,
     settings: LaunchSettings,
-    original_files: bool,
+    fixes: Choice,
     protection: Protection,
     mut looks: modding::Start,
 ) -> Result<(Game, Option<Responder>, LocalRealm), String> {
@@ -337,7 +345,7 @@ fn start_local(
         .join("realm");
     // The stock creator tables fail osfr-login's pin; the overlay goes into the client copy first.
     osfr_launcher::local::ensure_creator_overlay(client).map_err(|e| e.to_string())?;
-    prepare_client(client, Some(&local.content), original_files, &looks)?;
+    prepare_client(client, Some(&local.content), fixes, &looks)?;
     let (realm, faulty) = LocalRealm::start_with_mods(local, client, &realm_dir).map_err(|e| {
         let hint = if local.mods.is_empty() || e.kind() == std::io::ErrorKind::AddrInUse {
             ""
@@ -510,9 +518,11 @@ pub(crate) enum FocusTarget {
     LocaleFolder,
     WindowWidth,
     WindowHeight,
+    FillScreen,
     ResolutionSmall,
     ResolutionLarge,
     ResolutionHuge,
+    InterfaceSize(u16),
     ControllerToggle,
     PatchUrl,
     PatchMirror,
@@ -577,10 +587,15 @@ pub(crate) struct Launcher {
     settings: LaunchSettings,
     /// The window size is still a default; fit it to the screen once that is known.
     fit_window: bool,
+    /// No window size was ever saved, so it may become the whole screen.
+    first_size: bool,
+    /// Told once that this `FreeRealms.exe` is unknown, to a player who wants the original size anyway.
+    unknown_told: bool,
     /// The room this screen has for the game's window, once known.
     room: Option<(f32, f32)>,
     /// Play without `client_fixes`, on the game's own files.
     original_files: bool,
+    interface_size: InterfaceSize,
     settings_page: bool,
     /// Redesign 2026-10-30: the Host tab (hosting controls, setup check, HOST & PLAY).
     host_page: bool,
@@ -740,8 +755,11 @@ impl Launcher {
             locale: String::new(),
             settings: LaunchSettings::default(),
             fit_window: false,
+            first_size: false,
+            unknown_told: false,
             room: None,
             original_files: false,
+            interface_size: InterfaceSize::DEFAULT,
             settings_page,
             host_page: false,
             realm_popup: false,
@@ -966,7 +984,7 @@ impl Launcher {
             (true, true) => Protection::Preferred,
             (true, false) => Protection::Required,
         };
-        let original_files = self.original_files;
+        let fixes = Choice { original: self.original_files, interface: self.interface_size };
         let content = self
             .launcher_dir
             .as_deref()
@@ -977,7 +995,7 @@ impl Launcher {
         // One bounded preparation job; keep the window responsive during locale I/O.
         std::thread::spawn(move || {
             let prepared = ready_to_run()
-                .and_then(|()| prepare_client(&client, content.as_deref(), original_files, &looks));
+                .and_then(|()| prepare_client(&client, content.as_deref(), fixes, &looks));
             if let Err(error) = prepared {
                 let _ = sender.send(Err(error));
                 return;
@@ -1100,7 +1118,7 @@ impl Launcher {
         } else {
             Protection::Off
         };
-        let original_files = self.original_files;
+        let fixes = Choice { original: self.original_files, interface: self.interface_size };
         let looks = self.mods_start(Default::default());
         let stopping = self.stopping.take();
         let new_world = self.runner.new_world.clone();
@@ -1121,7 +1139,7 @@ impl Launcher {
                     &client,
                     locale.as_deref(),
                     settings,
-                    original_files,
+                    fixes,
                     protection,
                     looks,
                 )
@@ -1137,6 +1155,17 @@ impl Launcher {
             drop(realm);
             ctx.request_repaint();
         }));
+    }
+
+    /// The game has started, but not with the interface size the player chose.
+    fn tell_size_trouble(&mut self) {
+        let trouble = size_trouble();
+        let original = self.original_files || self.interface_size == InterfaceSize::ORIGINAL;
+        let harmless = original && trouble == Some(osfr_launcher::client_fixes::UNKNOWN_PROGRAM);
+        let told = std::mem::replace(&mut self.unknown_told, harmless);
+        if let Some(trouble) = trouble.filter(|_| !(harmless && told)) {
+            self.message = format!("The game started. {trouble}");
+        }
     }
 
     /// The window size the game gets. In Wine it must fit the screen (`LaunchSettings::within`);
@@ -1913,6 +1942,46 @@ impl Launcher {
         ui.separator();
     }
 
+    fn interface_size_ui(&mut self, ui: &mut egui::Ui, title: impl Fn(&mut egui::Ui, &str)) {
+        ui.horizontal(|ui| {
+            title(ui, "Interface size");
+            if let Some(trouble) = size_trouble() {
+                ui.small(trouble);
+                return;
+            }
+            ui.small(if self.original_files {
+                "The original game files are on, so it stays original."
+            } else if self.interface_size == InterfaceSize::AUTOMATIC {
+                "Buttons and text keep their size in large game windows."
+            } else {
+                "Used at the next PLAY, smaller if the window has no room."
+            });
+        });
+        ui.horizontal_wrapped(|ui| {
+            for (size, label) in InterfaceSize::STEPS {
+                let skin = theme::ButtonSkin::Tab { selected: self.interface_size == size };
+                let wide = if size.percent() > 100 { 76.0 } else { 112.0 };
+                let step = theme::button(ui, &self.art, label, Vec2::new(wide, 38.0), !self.original_files, skin);
+                self.record_focus(FocusTarget::InterfaceSize(size.percent()), &step);
+                if step.clicked() {
+                    self.interface_size = size;
+                }
+            }
+        });
+    }
+
+    /// The same setting in a small window, where the row above has no room: one button that goes to the next step.
+    fn interface_size_button(&mut self, ui: &mut egui::Ui) {
+        let steps = InterfaceSize::STEPS;
+        let at = steps.iter().position(|(size, _)| *size == self.interface_size).unwrap_or(0);
+        let label = format!("Interface size: {}", self.interface_size.label());
+        let step = theme::button(ui, &self.art, &label, Vec2::new(250.0, 38.0), !self.original_files, theme::ButtonSkin::Standard);
+        self.record_focus(FocusTarget::InterfaceSize(0), &step);
+        if step.clicked() {
+            self.interface_size = steps[(at + 1) % steps.len()].0;
+        }
+    }
+
     pub(crate) fn settings_ui(&mut self, ui: &mut egui::Ui) {
         let compact = ui.ctx().content_rect().height() < 740.0;
         let gap = if compact { 3.0 } else { 12.0 };
@@ -1934,7 +2003,7 @@ impl Launcher {
             let width = ui.add_sized(
                 Vec2::new(field, 36.0),
                 egui::DragValue::new(&mut self.settings.width)
-                    .range(640..=3840)
+                    .range(640..=7680)
                     .suffix(" px"),
             );
             self.record_focus(FocusTarget::WindowWidth, &width);
@@ -1943,36 +2012,57 @@ impl Launcher {
             let height = ui.add_sized(
                 Vec2::new(field, 36.0),
                 egui::DragValue::new(&mut self.settings.height)
-                    .range(480..=2160)
+                    .range(480..=4320)
                     .suffix(" px"),
             );
             self.record_focus(FocusTarget::WindowHeight, &height);
             theme::focus_outline(ui, &height);
+            if width.changed() || height.changed() {
+                self.settings.fill = false;
+            }
+            let fill = theme::button(
+                ui,
+                &self.art,
+                "Fill the screen",
+                Vec2::new(134.0, 38.0),
+                true,
+                theme::ButtonSkin::Tab { selected: self.settings.fill },
+            );
+            self.record_focus(FocusTarget::FillScreen, &fill);
+            if fill.clicked() {
+                self.settings.fill = !self.settings.fill;
+            }
             for (target, label, width, height) in [
                 (FocusTarget::ResolutionSmall, "1024 x 768", 1024, 768),
                 (FocusTarget::ResolutionLarge, "1280 x 720", 1280, 720),
                 (FocusTarget::ResolutionHuge, "1600 x 1000", 1600, 1000),
             ] {
+                if compact && target == FocusTarget::ResolutionSmall {
+                    continue; // no room, and the shop's close button is off screen at this size
+                }
+                let size = LaunchSettings { width, height, fill: false };
                 let preset = theme::button(
                     ui,
                     &self.art,
                     label,
                     Vec2::new(if width == 1600 { 134.0 } else { 118.0 }, 38.0),
-                    self.fitted(LaunchSettings { width, height }) == LaunchSettings { width, height },
+                    self.fitted(size) == size,
                     theme::ButtonSkin::Standard,
                 );
                 self.record_focus(target, &preset);
                 if preset.clicked() {
-                    self.settings = LaunchSettings { width, height };
+                    self.settings = size;
                 }
             }
         });
         let fitted = self.fitted(self.settings);
-        if fitted != self.settings {
+        if fitted != self.settings && !fitted.fill {
             ui.small(format!("Too large for this screen: the game will open at {} x {}.", fitted.width, fitted.height));
         }
         ui.add_space(gap);
         if !compact {
+            self.interface_size_ui(ui, title);
+            ui.add_space(gap);
             title(ui, "Controls");
         }
         let controller = ui
@@ -1983,6 +2073,14 @@ impl Launcher {
             .on_hover_text("D-pad: move    A: select    B: back    Start: settings");
         self.record_focus(FocusTarget::ControllerToggle, &controller);
         theme::focus_outline(ui, &controller);
+        if compact {
+            // Beside it, without making the line higher.
+            let beside = egui::Rect::from_min_max(
+                controller.rect.right_top() + Vec2::new(12.0, -7.0),
+                egui::pos2(ui.max_rect().right(), controller.rect.bottom()),
+            );
+            self.interface_size_button(&mut ui.new_child(egui::UiBuilder::new().max_rect(beside)));
+        }
         if self.controller_on && !compact {
             ui.small(&self.controller_status);
         }
@@ -2239,10 +2337,14 @@ impl eframe::App for Launcher {
             (room.0 * scale, room.1 * scale)
         }));
         if self.fit_window
-            && let Some(room) = self.room
+            && let (Some(room), Some(screen)) = (self.room, screen)
         {
             self.fit_window = false;
-            self.settings = LaunchSettings::LARGEST.within(room.0, room.1);
+            self.settings = if self.first_size {
+                LaunchSettings::first(room, (screen.x * native, screen.y * native))
+            } else {
+                LaunchSettings::LARGEST.within(room.0, room.1)
+            };
         }
         if self.font_client != self.client {
             self.font_client.clone_from(&self.client);
@@ -2318,6 +2420,7 @@ impl eframe::App for Launcher {
                             self.message =
                                 "Playing on this computer. The local realm stops when the client closes."
                                     .into();
+                            self.tell_size_trouble();
                         }
                         Err(error) if self.runner.takes(&error) => self.message = "The game was not started.".into(),
                         Err(error) => self.message = error,
@@ -2342,6 +2445,7 @@ impl eframe::App for Launcher {
                             self.note_played();
                             self.count_start();
                             self.message = "Client started. Keep the launcher open while you play. Backups are in its .friend-launcher-backups folder.".into();
+                            self.tell_size_trouble();
                         }
                         Err(error) if error.starts_with(UNPROTECTED) => {
                             let realm = self.servers[self.selected].address.clone();
@@ -2595,6 +2699,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let settings = LaunchSettings {
                 width: width.parse()?,
                 height: height.parse()?,
+                fill: false,
             };
             settings.validate()?;
             window_size = [settings.width as f32, settings.height as f32];

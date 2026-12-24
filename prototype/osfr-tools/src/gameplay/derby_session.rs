@@ -61,7 +61,7 @@ impl Gameplay {
 
     pub(super) fn saved_profile_state(&self) -> Option<ProfileState> {
         self.profiles.as_ref().map(|profiles| {
-            let mut state = profiles.state().clone();
+            let mut state = profiles.saved();
             // A live derby match is connection-local. Persist the job it replaced so a
             // reconnect at any save boundary cannot restore the temporary Derby Driver.
             if let Some(previous_job) = self

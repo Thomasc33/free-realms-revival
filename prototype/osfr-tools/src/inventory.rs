@@ -25,6 +25,8 @@ use sha2::{Digest, Sha256};
 mod item_table;
 #[path = "inventory_v2_fixes.rs"]
 mod v2_fixes;
+#[path = "inventory_waiting.rs"]
+mod waiting;
 
 /// Occupied stacks one player's bag may hold. `validate_state` rejects a save
 /// above it and `grant` refuses a new stack at it.
@@ -241,6 +243,8 @@ fn slot_min_rank(slot: i32) -> i32 {
 /// applies a job outfit. The shipped slot table marks Chest and Legs required;
 /// see `notes/Build Guides/Gameplay/Character and Customization.md`.
 pub const REQUIRED_PROFILE_SLOTS: [i32; 2] = [3, 4];
+/// The weapon or tool in the hand.
+const WEAPON_SLOT: i32 = 7;
 
 /// The player facts equip eligibility needs, owned by the gameplay layer.
 /// (R) Server-side enforcement: the client only greys out and ignores some
@@ -470,11 +474,6 @@ impl Content {
             weapon_wield: BTreeMap::new(),
         }
     }
-}
-
-/// An item that a mod brought (docs/Modding.md). Without the mod it waits in the save.
-fn of_a_mod(definition_id: i32) -> bool {
-    crate::mods::basics::NEW_IDS.contains(&definition_id)
 }
 
 fn empty_state() -> InventoryState {
@@ -1147,7 +1146,7 @@ impl Inventory {
         if required_class <= 0 {
             return None;
         }
-        let item_id = self.state.equipped_weapon_item(profile);
+        let item_id = self.weapon_in_hand(&self.state, profile);
         let item = self
             .state
             .items
@@ -1179,7 +1178,7 @@ impl Inventory {
     /// the item or definition is missing. Same join as `abilities::equipped_weapon_matches`;
     /// never reads `EquippedItem.category` as a class. Negative content values clamp to 0.
     pub fn equipped_wield_type(&self, profile: i32) -> i32 {
-        let item_id = self.state.equipped_weapon_item(profile);
+        let item_id = self.weapon_in_hand(&self.state, profile);
         self.state
             .items
             .iter()
@@ -1197,7 +1196,7 @@ impl Inventory {
             let mut entries = ability_entries(self.definition_record(definition)?)?;
             entries.find_map(|[slot, ability, _, _]| (ability == ability_id).then_some((definition, slot)))
         };
-        let item_id = self.state.equipped_weapon_item(profile);
+        let item_id = self.weapon_in_hand(&self.state, profile);
         let equipped = (self.state.items.iter()).find(|i| i.id == item_id && i.count > 0);
         // L1250: a release-table weapon's ids name their own row.
         let built = ability_id.checked_sub(ITEM_ABILITY_BASE).filter(|n| *n >= 0).map(|n| n / 2);
@@ -1212,11 +1211,13 @@ impl Inventory {
     /// offered item, an inactive outfit, or a count of identical items in the bag.
     pub(crate) fn equipped_passives(&self, profile: i32, level: u32) -> impl Iterator<Item = (i32, i32)> + '_ {
         let job = self.content.profiles.get(&profile);
+        let weapon = self.weapon_in_hand(&self.state, profile);
         self.state.equipment.iter().filter_map(move |worn| {
             if worn.profile_id != profile || worn.item_id == 0 {
                 return None;
             }
-            let item = self.state.items.iter().find(|i| i.id == worn.item_id && i.spendable() > 0)?;
+            let id = if worn.slot == WEAPON_SLOT { weapon } else { worn.item_id };
+            let item = self.state.items.iter().find(|i| i.id == id && i.spendable() > 0)?;
             let row = self.content.definitions.get(&item.definition_id)?;
             if row.slot != worn.slot || !job?.allows(row) || row.requirement.min_rank > level as i32 {
                 return None;
@@ -1246,7 +1247,7 @@ impl Inventory {
     /// `profile`'s slot-7 weapon's own ability entries `(slot, ability id)`; empty when no weapon
     /// is equipped or its row names none.
     pub fn equipped_weapon_abilities(&self, profile: i32) -> Vec<(i32, i32)> {
-        let item_id = self.state.equipped_weapon_item(profile);
+        let item_id = self.weapon_in_hand(&self.state, profile);
         (self.state.items.iter())
             .find(|i| i.id == item_id && i.count > 0)
             .and_then(|item| ability_entries(self.definition_record(item.definition_id)?))
@@ -1420,18 +1421,20 @@ impl Inventory {
             ));
         }
         for item in &self.state.items {
-            if !self.content.definitions.contains_key(&item.definition_id)
-                && !of_a_mod(item.definition_id)
-                && !self.content.default_state.items.iter().any(|initial| {
-                    initial.id == item.id
-                        && initial.definition_id == item.definition_id
-                        && initial.tint == item.tint
-                })
+            // An item of a mod that is off, or of a newer release that another device of the player
+            // has, waits in the save: refusing it would keep the player out of the world.
+            if item.definition_id <= 0
+                && !self.content.definitions.contains_key(&item.definition_id)
+                && !self.of_the_start(item)
             {
                 return Err(invalid("saved inventory has an unknown definition"));
             }
         }
         for equipment in &self.state.equipment {
+            // The clothes of a job that is unknown here wait in the save with the job (`profiles`).
+            let Some(profile) = self.content.profiles.get(&equipment.profile_id) else {
+                continue;
+            };
             let initial = (self.content.supported_equipment.iter()).find(|entry| {
                 entry.profile_id == equipment.profile_id && entry.slot == equipment.slot
             });
@@ -1439,42 +1442,14 @@ impl Inventory {
             if initial.is_none() && !SHARED_SLOTS.contains(&equipment.slot) {
                 return Err(invalid("unknown saved equipment slot"));
             }
-            let profile = self
-                .content
-                .profiles
-                .get(&equipment.profile_id)
-                .ok_or_else(|| invalid("unknown saved equipment profile"))?;
             if !profile.has_slot(equipment.slot)
                 || (equipment.category != equipment.slot
                     && initial.is_none_or(|initial| equipment.category != initial.category))
             {
                 return Err(invalid("invalid saved equipment layout"));
             }
-            if equipment.item_id != 0 {
-                let item = self
-                    .state
-                    .items
-                    .iter()
-                    .find(|item| item.id == equipment.item_id)
-                    .ok_or_else(|| invalid("unowned saved equipment"))?;
-                let Some(definition) = self.content.definitions.get(&item.definition_id) else {
-                    let is_default_undefined_item =
-                        self.content.default_state.items.iter().any(|initial| {
-                            initial.id == item.id
-                                && initial.definition_id == item.definition_id
-                                && initial.tint == item.tint
-                        });
-                    if is_default_undefined_item || of_a_mod(item.definition_id) {
-                        // (R) Keep the saved link; startup packet views clear it.
-                        continue;
-                    }
-                    return Err(invalid("unknown saved equipment definition"));
-                };
-                // A newer version of its mod may have changed where it goes. It waits in the save too.
-                if !profile.fits(definition, equipment.slot) && !of_a_mod(item.definition_id) {
-                    return Err(invalid("saved equipment does not match profile or slot"));
-                }
-            }
+            // (R) The worn item may be unknown here, or another version may have changed where it goes.
+            // The saved link stays; `client_visible_state` does not show it.
         }
         Ok(())
     }
@@ -1486,33 +1461,47 @@ impl Inventory {
         visible
             .items
             .retain(|item| self.content.definitions.contains_key(&item.definition_id));
-        let owned: BTreeMap<_, _> = self.state.items.iter().map(|item| (item.id, item.definition_id)).collect();
+        if !self.content.profiles.is_empty() {
+            visible.equipment.retain(|worn| self.content.profiles.contains_key(&worn.profile_id));
+        }
+        let owned: BTreeMap<_, _> = self.state.items.iter().map(|item| (item.id, item)).collect();
         for equipment in &mut visible.equipment {
             let worn = owned.get(&equipment.item_id).copied();
-            let mods = worn.is_some_and(of_a_mod);
-            let shown = worn.and_then(|id| self.content.definitions.get(&id)).is_some_and(|definition| {
+            let defined = worn.and_then(|item| self.content.definitions.get(&item.definition_id));
+            let shown = defined.is_some_and(|definition| {
                 let profile = self.content.profiles.get(&equipment.profile_id);
-                !mods || profile.is_some_and(|profile| profile.fits(definition, equipment.slot))
+                profile.is_some_and(|profile| profile.fits(definition, equipment.slot))
             });
+            let waits = worn.is_some_and(|item| defined.is_some() || !self.of_the_start(item));
             if equipment.item_id != 0 && !shown {
-                let needed = mods && REQUIRED_PROFILE_SLOTS.contains(&equipment.slot);
-                let instead = needed.then(|| {
-                    let (profile, slot) = (equipment.profile_id, equipment.slot);
-                    self.instead(profile, slot).or_else(|| self.lent(profile, slot, &mut visible.items))
-                });
-                equipment.item_id = instead.flatten().unwrap_or(0);
+                let (profile, slot) = (equipment.profile_id, equipment.slot);
+                let instead = match slot {
+                    WEAPON_SLOT if waits => self.instead(&self.state, profile, slot),
+                    _ if waits && REQUIRED_PROFILE_SLOTS.contains(&slot) => (self.instead(&self.state, profile, slot))
+                        .or_else(|| self.lent(profile, slot, &mut visible.items)),
+                    _ => None,
+                };
+                equipment.item_id = instead.unwrap_or(0);
             }
         }
         visible
     }
 
-    /// Clothes of a mod that is off, or whose newer version made them for another place, are not
-    /// shown, and the client shows no world to a player without a shirt or trousers. So this owned
-    /// piece is shown there, the plainest one. The save keeps what was worn, and the mod brings it
-    /// back.
-    fn instead(&self, profile_id: i32, slot: i32) -> Option<i32> {
+    /// An item every new player is given; some of them have no row in the captured data.
+    fn of_the_start(&self, item: &InventoryItem) -> bool {
+        let same = |start: &InventoryItem| {
+            (start.id, start.definition_id, start.tint) == (item.id, item.definition_id, item.tint)
+        };
+        self.content.default_state.items.iter().any(same)
+    }
+
+    /// Clothes that are unknown here, or that this version made for another place, are not shown, and
+    /// the client shows no world to a player without a shirt or trousers. So this owned piece is shown
+    /// there, the plainest one; so is a weapon in the hand. The save keeps what was worn, and the mod or
+    /// the release that knows it brings it back.
+    fn instead(&self, state: &InventoryState, profile_id: i32, slot: i32) -> Option<i32> {
         let profile = self.content.profiles.get(&profile_id)?;
-        let fitting = self.state.items.iter().filter(|item| item.spendable() > 0).filter_map(|item| {
+        let fitting = state.items.iter().filter(|item| item.spendable() > 0).filter_map(|item| {
             let definition = self.content.definitions.get(&item.definition_id)?;
             let needs = &definition.requirement;
             profile
@@ -2090,23 +2079,11 @@ impl Inventory {
             .find(|entry| has_row(entry))
             .ok_or_else(|| invalid("unknown equipment slot"))?;
         let changed = entry.item_id != id;
-        let mut reply = header(38, 5);
-        put(&mut reply, id);
-        write_attachment(&mut reply, definition, item.tint, slot);
-        put(&mut reply, profile_id);
-        put(&mut reply, definition.class_id);
-        reply.push(1);
-        let mut visible = header(35, 6);
-        visible.extend(self.content.player_guid.to_le_bytes());
-        put(&mut visible, id);
-        write_attachment(&mut visible, definition, item.tint, slot);
-        put(&mut visible, profile_id);
-        put(&mut visible, 0);
-        put(&mut visible, definition.wield_type);
+        let replies = worn_packets(self.content.player_guid, item, definition, profile_id);
         entry.item_id = id;
         entry.category = slot;
         Ok(InventoryOutcome {
-            replies: vec![reply, visible],
+            replies,
             changed,
             ..InventoryOutcome::default()
         })
@@ -2493,6 +2470,24 @@ fn item_update(item: &InventoryItem) -> Vec<u8> {
         rental_expiration: item.rental.as_ref().map_or(0, |rental| rental.expiration),
     })
 }
+/// The owner puts `item` on in its own slot: 38/5, then the 35/6 that everybody sees.
+fn worn_packets(player: u64, item: &InventoryItem, definition: &Definition, profile_id: i32) -> Vec<Vec<u8>> {
+    let mut reply = header(38, 5);
+    put(&mut reply, item.id);
+    write_attachment(&mut reply, definition, item.tint, definition.slot);
+    put(&mut reply, profile_id);
+    put(&mut reply, definition.class_id);
+    reply.push(1);
+    let mut visible = header(35, 6);
+    visible.extend(player.to_le_bytes());
+    put(&mut visible, item.id);
+    write_attachment(&mut visible, definition, item.tint, definition.slot);
+    put(&mut visible, profile_id);
+    put(&mut visible, 0);
+    put(&mut visible, definition.wield_type);
+    vec![reply, visible]
+}
+
 /// One attachment row from a definition and an instance tint, on the same wire fields every
 /// attachment packet uses (three strings, tint, effect, slot).
 fn attachment_row(

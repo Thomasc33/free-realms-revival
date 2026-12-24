@@ -296,6 +296,31 @@ fn halloween_old_turnins_survive_but_a_lone_talk_is_not_ten_claims() {
 }
 
 #[test]
+fn a_running_trick_or_treat_that_is_unknown_or_switched_off_never_keeps_the_player_out() {
+    let id = 3_957_217;
+    let mut quest = definition(id, 2);
+    quest.objectives[0].kind = ObjectiveKind::TrickOrTreat;
+    quest.objectives[0].required = 10;
+    let mut saved = state(id, vec![2, 0], QuestStatus::Active);
+    let run = serde_json::json!({"selected": 1023, "scared": 7, "claimed": 3, "issued": 3});
+    saved.treats = Some(serde_json::from_value(run).unwrap());
+    let load = |quest: QuestDefinition, saved: &QuestState| {
+        QuestEngine::new(1, vec![quest], eligibility(1), Some(saved.clone())).unwrap().state().clone()
+    };
+    // Unknown here: the visited neighbours wait with the quest, and come back with it.
+    let away = load(definition(1, 1), &saved);
+    assert_eq!((away.quests.len(), &away.treats), (0, &saved.treats));
+    assert_eq!(load(quest.clone(), &away), saved);
+    // Changed: its count starts again, and so do the claims. The candy is not given twice.
+    quest.objectives.pop();
+    let again = load(quest.clone(), &saved);
+    assert_eq!(again.quests[&id].counts, [0]);
+    let run = serde_json::to_value(&again.treats).unwrap();
+    assert_eq!((&run["claimed"], &run["issued"]), (&0.into(), &3.into()));
+    assert_eq!(load(quest, &again), again);
+}
+
+#[test]
 fn artifact_orders_preserve_an_open_handin_without_promoting_new_partial_progress() {
     use osfr_tools::content::ArtifactCount;
     for (counter, target) in [
@@ -385,7 +410,7 @@ fn more_and_fewer_objectives_reset_active_counters_and_clear_turnin() {
 }
 
 #[test]
-fn removed_quests_drop_active_state_and_keep_completion_history() {
+fn removed_quests_are_no_longer_active_and_keep_completion_history() {
     let mut saved = state(1, vec![2], QuestStatus::Completed);
     saved.quests.insert(
         3,
@@ -436,25 +461,31 @@ fn removed_quests_drop_active_state_and_keep_completion_history() {
 }
 
 #[test]
-fn a_quest_of_a_mod_that_was_off_comes_back_with_its_rescues_and_chosen() {
-    let (of_mod, other) = (4_100_001, 1);
+fn a_running_quest_that_was_unknown_for_a_while_comes_back_with_its_rescues_and_chosen() {
+    // Of a mod that was off, and of a newer release: the phone had the older one.
+    comes_back(4_100_001);
+    comes_back(3_958_699);
+}
+
+fn comes_back(away: u32) {
+    let other = 1;
     let load = |quests: &[u32], saved: QuestState| {
         // As the save file has it.
         let saved = serde_json::from_slice(&serde_json::to_vec(&saved).unwrap()).unwrap();
         let quests = quests.iter().map(|id| definition(*id, 2)).collect();
         QuestEngine::new(1, quests, eligibility(1), Some(saved)).unwrap().state().clone()
     };
-    let mut saved = state(of_mod, vec![1, 0], QuestStatus::Active);
+    let mut saved = state(away, vec![1, 0], QuestStatus::Active);
     saved.quests.insert(other, QuestProgress { status: QuestStatus::Active, counts: vec![0, 0] });
-    saved.rescues = vec![(of_mod, 77)];
-    saved.selected_quest_id = Some(of_mod);
+    saved.rescues = vec![(away, 77)];
+    saved.selected_quest_id = Some(away);
     let off = load(&[other], load(&[other], saved.clone()));
     assert_eq!((off.selected_quest_id, off.quests.len()), (None, 1));
-    assert_eq!(load(&[of_mod, other], off.clone()), saved);
+    assert_eq!(load(&[away, other], off.clone()), saved);
     // What the player has chosen meanwhile stays chosen.
     let mut chosen = off;
     chosen.selected_quest_id = Some(other);
-    assert_eq!(load(&[of_mod, other], chosen).selected_quest_id, Some(other));
+    assert_eq!(load(&[away, other], chosen).selected_quest_id, Some(other));
 }
 
 #[test]

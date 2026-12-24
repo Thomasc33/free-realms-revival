@@ -194,8 +194,19 @@ See [publishing a client snapshot](R2.md) for the format and operator commands.
 
 Use **Pause** and **Resume Download** to take a break. When the button changes to **Play Now!**, press it to start. Click either runner to make them jump.
 
-**Settings** keeps window size, controller navigation and the game folder up front. Open **Advanced settings** at the bottom for manual realm enrollment, language overlays, patch configuration and admin tools. Our releases never carry client files. If PLAY reports that DirectX is missing
+**Settings** keeps window size, interface size, controller navigation and the game folder up front. Open **Advanced settings** at the bottom for manual realm enrollment, language overlays, patch configuration and admin tools. Our releases never carry client files. If PLAY reports that DirectX is missing
 (`d3dx9_31.dll`), the link under the message opens Microsoft's DirectX End-User Runtime page.
+
+**Interface size** is for game windows of more than 1080 lines, where the original buttons and text become tiny. *Automatic*
+gives them the share of the picture they have at 1080 lines, or Windows' own scaling when that is more, and never makes
+them so large that the shop no longer fits. The fixed steps work in any window with room. The text is drawn at the new
+size, not enlarged, and the world keeps the full resolution. It changes `FreeRealms.exe`, only when that is the known
+original, and keeps the original beside it; *Original* puts it back (`src/interface_size.rs`,
+`../tools/client-fixes/interface_scale.c`). If it cannot be changed, the game starts all the same and the launcher says why.
+
+**Fill the screen**, under Window size, opens the game maximised: all but the taskbar, or the Mac's menu bar and Dock. It is
+the first choice of a new install on a screen of more than 1920 x 1080 pixels. A size that was chosen before stays. The
+width and height beside it are the window's when the player makes it smaller in the game.
 
 ### What the release contains
 
@@ -298,7 +309,10 @@ What differs by system is in `src/platform.rs` and those files.
   folders above. While it has no characters of its own it offers to copy them, with the login keys and the game
   (`src/bring.rs`). The two are separate after that, and the window says so.
 - **Window size:** the game must fit between the Mac's menu bar and Dock, or macOS shrinks its window and the picture is
-  squeezed. The launcher makes the size fit at every start and says so in Settings.
+  squeezed. The launcher makes the size fit at every start and says so in Settings. *Fill the screen* leaves it to the
+  game's own maximised window, which fits by itself.
+- **Retina screens:** with Mach9 and the larger interface the game draws every pixel of the screen: the launcher turns on
+  Wine's Retina mode with a display scale of 200 %, and off again for the game's own program (`src/wine.rs`, `sharpen`).
 - **No sandbox:** Wine does not protect the player's files. For another person's realm the launcher shows the same
   warning and asks for the same consent as in Windows when the sandbox fails. It never starts the game unprotected by itself.
 - **Apple Silicon:** with macOS 27 or later the launcher asks which Wine to use, as the package does. Mach9 0.8.1, a young

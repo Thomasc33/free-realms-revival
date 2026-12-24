@@ -817,7 +817,8 @@ pub struct QuestState {
     pub provisioned: BTreeSet<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub treats: Option<treats::TreatRun>,
-    /// Running quests of a mod that is not there now (docs/Modding.md). They go on when it is back.
+    /// Running quests that the content here does not know: of a mod that is not there now
+    /// (docs/Modding.md), or of a newer release that another device of the player has. They go on when it does.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub aside: BTreeMap<u32, QuestProgress>,
     /// The one of them that the player had chosen, to be chosen again.
@@ -3286,7 +3287,7 @@ fn checked_state(
     {
         return Err(invalid("saved quest identity, version or count is invalid"));
     }
-    keep_mod_quests(&mut state, definitions);
+    keep_unknown_quests(&mut state, definitions);
     repair_counters(&mut state, definitions, disabled);
     state.rescues.retain(|(id, _)| {
         state.aside.contains_key(id) || state.quests.get(id).is_some_and(|p| p.status == QuestStatus::Active)
@@ -3920,9 +3921,9 @@ fn validate_definition(definition: &QuestDefinition) -> io::Result<()> {
     Ok(())
 }
 
-/// A running quest of a mod that is gone waits in `aside`, and comes back with the mod. If it was
-/// the chosen one it is chosen again, unless the player has chosen another since.
-fn keep_mod_quests(state: &mut QuestState, definitions: &BTreeMap<u32, QuestDefinition>) {
+/// A running quest that is unknown here waits in `aside`, and comes back with the mod or the release
+/// that has it. If it was the chosen one it is chosen again, unless the player has chosen another since.
+fn keep_unknown_quests(state: &mut QuestState, definitions: &BTreeMap<u32, QuestDefinition>) {
     for (id, progress) in std::mem::take(&mut state.aside) {
         if definitions.contains_key(&id) {
             state.quests.entry(id).or_insert(progress);
@@ -3935,9 +3936,7 @@ fn keep_mod_quests(state: &mut QuestState, definitions: &BTreeMap<u32, QuestDefi
         state.selected_quest_id = state.selected_quest_id.or(open.then_some(id));
     }
     let gone = |id: &u32, progress: &QuestProgress| {
-        progress.status == QuestStatus::Active
-            && crate::mods::basics::NEW_QUESTS.contains(id)
-            && !definitions.contains_key(id)
+        progress.status == QuestStatus::Active && !definitions.contains_key(id)
     };
     for (id, mut progress) in state.quests.extract_if(.., |id, progress| gone(id, progress)) {
         // Its reward screen cannot stay open meanwhile, so the end of the last step is done again.

@@ -34,7 +34,11 @@ if ($env:CARGO_HOME -and (Test-Path -LiteralPath (Join-Path $env:CARGO_HOME 'bin
 $verb = if ($Action -eq 'package') { 'build' } else { $Action }
 $manifest = Join-Path $PSScriptRoot 'Cargo.toml'
 $cargoArgs = @($verb, '--locked', '--target', 'x86_64-pc-windows-gnullvm', '--manifest-path', $manifest)
-if ($Release) { $cargoArgs += '--release' }
+if ($Release) {
+    $cargoArgs += '--release'
+    # No path of this computer in the program (packaging/home_paths.py checks it).
+    $env:CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_RUSTFLAGS += " --remap-path-prefix=$env:USERPROFILE=~"
+}
 if ($TestArgs) {
     if ($Action -ne 'test') { throw '-TestArgs is only valid with -Action test.' }
     $cargoArgs += $TestArgs
