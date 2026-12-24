@@ -424,15 +424,16 @@ fn the_next_command_puts_back_the_world_of_a_killed_restore() {
     let backup = only_backup(&host);
     let (state, previous) = (host.data.join("state"), host.data.join("state.previous"));
     let mine = fs::read(state.join("identity.accounts.json")).unwrap();
-    for command in [&["setup", "--yes"][..], &["doctor"], &["restore", backup.to_str().unwrap(), "--yes"]] {
+    for command in [&["setup", "--yes"][..], &["backup", host.data.to_str().unwrap()], &["restore", backup.to_str().unwrap(), "--yes"]] {
         fs::rename(&state, &previous).unwrap();
+        assert!(host.refused(&["doctor"]).contains("was cut off") && previous.exists() && !state.exists());
         assert!(host.ok(command).contains("back in its place"));
         assert!(!previous.exists() && fs::read(state.join("identity.accounts.json")).unwrap() == mine);
     }
     // And one killed after them: that world is not deleted.
     fs::create_dir(&previous).unwrap();
     fs::write(previous.join("identity.json"), "earlier").unwrap();
-    host.ok(&["doctor"]);
+    host.ok(&["setup", "--yes"]);
     let mut backups = fs::read_dir(host.data.join("backups")).unwrap().flatten();
     assert!(!previous.exists() && backups.any(|kept| kept.path().join("state/identity.json").exists()));
 }
@@ -476,24 +477,48 @@ fn the_next_command_finishes_a_restore_or_import_without_its_keys() {
     assert!(fs::read(kept.join("keys/server.id")).ok() == own_key && fs::read(kept.join("server.conf")).ok() == own_settings);
 }
 
-/// A program that does not know `state.lock` makes a world in the gap of a restore.
+/// Three folders are there after a gap in which another program made a `state/`, and after a later copy
+/// that failed. So nobody takes a played world for a stray one, and nothing is told of a half restored one.
 #[test]
-fn a_world_made_in_the_gap_gives_way_to_the_one_that_was_here() {
+fn a_played_world_is_never_exchanged_for_an_earlier_one() {
     let host = Host::new("gap");
     host.setup();
     let at = |name: &str| host.data.join(name);
     let mine = fs::read(at("state/identity.accounts.json")).unwrap();
+    let folders = || ["state", "state.previous", "state.new"].map(|name| at(name).exists());
     fs::rename(at("state"), at("state.previous")).unwrap();
     fs::create_dir(at("state.new")).unwrap();
+    // An old gateway made only folders and its lock: once it is closed, the world that was here goes back.
     fs::create_dir_all(at("state/characters")).unwrap();
-    fs::write(at("state/characters/1.json"), "stray").unwrap();
     let old_gateway = fs::File::create(at("state/characters/.osfr-gateway.lock")).unwrap();
     old_gateway.try_lock().unwrap();
-    assert!(host.refused(&["doctor"]).contains("is in use"));
+    assert!(host.refused(&["setup", "--yes"]).contains("is in use"));
     drop(old_gateway);
-    assert!(host.ok(&["doctor"]).contains("back in its place"));
+    assert!(host.refused(&["doctor"]).contains("was cut off") && folders() == [true; 3]);
+    assert!(host.ok(&["setup", "--yes"]).contains("back in its place"));
     assert_eq!(fs::read(at("state/identity.accounts.json")).unwrap(), mine);
-    assert_eq!(fs::read(only_backup(&host).join("state/characters/1.json")).unwrap(), b"stray");
+
+    // The same three, and the world in use has saves.
+    for name in ["state.previous", "state.new"] {
+        fs::create_dir(at(name)).unwrap();
+        fs::write(at(name).join("identity.json"), "earlier").unwrap();
+    }
+    for command in [&["doctor"][..], &["run"], &["setup", "--yes"], &["backup"], &["invite"]] {
+        let text = host.refused(command);
+        assert!(text.contains("To play state (") && text.contains("To play state.previous ("), "{text}");
+        assert!(folders() == [true; 3] && fs::read(at("state/identity.accounts.json")).unwrap() == mine);
+    }
+    fs::rename(at("state.previous"), at("earlier-world")).unwrap();
+    host.ok(&["doctor"]);
+
+    // Half restored, and a server plays on it: its identity and settings are still to come.
+    fs::create_dir(at("state/.arriving")).unwrap();
+    let playing = osfr_tools::save_lease::take(&at("state/character.json"), true).unwrap();
+    for command in [&["invite"][..], &["registry-entry"], &["setup", "--yes", "--name", "Renamed"]] {
+        assert!(host.refused(command).contains("not in their places"));
+    }
+    playing.iter().for_each(|file| file.unlock().unwrap());
+    assert!(host.ok(&["setup", "--yes", "--name", "Renamed"]).contains("It is finished now"));
 }
 
 #[test]

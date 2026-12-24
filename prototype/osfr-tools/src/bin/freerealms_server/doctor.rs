@@ -1,7 +1,7 @@
 //! `doctor`: every reason the server might not start or not be reached, each with what to do.
 //! `run` refuses to start on the same list, so both always agree.
 use super::config::{Access, Config, PORTS};
-use super::files::{LOCALE, TABLES, World, waiting};
+use super::files::{LOCALE, TABLES, World};
 use super::system::check_private;
 use std::fs;
 use std::io::ErrorKind;
@@ -60,7 +60,7 @@ pub fn examine(world: &World, config: &Config, running: bool) -> Vec<Finding> {
         _ => found.push(bad("Cannot tell which folder this program is in.")),
     }
     files(world, &mut found);
-    if let Some(message) = waiting(&world.data) {
+    if let Some(message) = world.unfinished() {
         found.push(bad(message));
     } else if world.accounts().exists() {
         match world.load_accounts() {
@@ -68,11 +68,8 @@ pub fn examine(world: &World, config: &Config, running: bool) -> Vec<Finding> {
             Err(error) => found.push(bad(format!("{error}. Bring them back with: freerealms-server restore FOLDER"))),
         }
     }
-    if world.half_restored() {
-        found.push(bad(
-            "A restore or import is unfinished: its world is here, but not its keys and settings. Stop the program that plays \
-             on it now, then run doctor again: that finishes it.",
-        ));
+    if world.previous().exists() && world.unfinished().is_none() {
+        found.push(note("An earlier world is still in state.previous. The next start or setup moves it to the backups."));
     }
     let folders = ["", "state", "keys", "run"].map(|name| world.data.join(name));
     match folders.iter().filter(|dir| dir.exists()).find_map(|dir| check_private(dir).err()) {

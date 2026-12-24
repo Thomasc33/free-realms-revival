@@ -246,7 +246,11 @@ fn command(arguments: &[String]) -> Result<u8, String> {
             .into());
     }
     let world = World { data: data_folder(&args)? };
-    if matches!(name, "setup" | "run" | "doctor" | "backup" | "restore" | "admin" | "allow-key" | "invite" | "registry-entry") {
+    // `doctor` lists what is unfinished among the rest, and like all that only tell something moves nothing.
+    let tells = matches!(name, "invite" | "registry-entry") || (name == "admin" && args.words.is_empty());
+    if tells {
+        world.unfinished().map_or(Ok(()), Err)?;
+    } else if matches!(name, "setup" | "run" | "backup" | "restore" | "admin" | "allow-key") {
         world.finish_restore()?;
     }
     match name {
@@ -271,7 +275,7 @@ fn command(arguments: &[String]) -> Result<u8, String> {
 }
 
 fn check(world: &World) -> Result<u8, String> {
-    let config = world.load_config()?;
+    let config = world.load_config().map_err(|error| world.unfinished().unwrap_or(error))?;
     let found = doctor::examine(world, &config, world.is_running());
     for finding in &found {
         let mark = match finding.level {

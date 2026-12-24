@@ -168,7 +168,7 @@ impl World {
         Ok(())
     }
 
-    fn previous(&self) -> PathBuf {
+    pub fn previous(&self) -> PathBuf {
         self.data.join(format!("state.{PREVIOUS}"))
     }
 
@@ -207,13 +207,10 @@ impl World {
     /// Put `fresh()` in place of `state/`, for the holder of `hold_saves`, with its keys and settings. What
     /// was here, if anything, moves into `backups/` with its own; the answer is where. The keys and
     /// settings travel inside the new folder, so its one move decides: before it nothing is changed, and
-    /// after it `finish_restore` of the next command can do the rest.
+    /// after it `finish_restore` of the next command can do the rest. `copy_world` made sure that nothing is
+    /// in the way.
     pub fn replace_state(&self, kind: &str, keys: &[(&str, Vec<u8>)], settings: Option<&[u8]>) -> Result<Option<PathBuf>, String> {
         let (state, previous, fresh) = (self.state(), self.previous(), self.fresh());
-        if previous.exists() {
-            return Err(format!("{} is in the way. Move it to another folder, then try again. Nothing was changed.", previous.display()));
-        }
-        private_dir(&fresh)?;
         let arriving = fresh.join(ARRIVING);
         private_dir(&arriving)?;
         for (name, bytes) in keys {
@@ -233,7 +230,8 @@ impl World {
         fs::rename(&fresh, &state).map_err(|error| match previous.exists().then(|| fs::rename(&previous, &state)) {
             Some(Err(undo)) => format!(
                 "{}. The world that was here could not be put back either ({undo}). It is in {}. If another program made \
-                 a new {} meanwhile, stop that program. The next freerealms-server command then puts the world back.",
+                 a new {} meanwhile, stop that program. Then type: freerealms-server setup --yes   That puts the world back, \
+                 or says how, if somebody has played in the new one.",
                 failed(error),
                 previous.display(),
                 state.display()
@@ -241,8 +239,8 @@ impl World {
             _ => failed(error),
         })?;
         self.complete().map_err(|error| {
-            format!("The new world is in its place, but its keys and settings are not yet: {error}. When that is repaired, the next \
-                     freerealms-server command does the rest; freerealms-server doctor, for example.")
+            format!("The new world is in its place, but its keys and settings are not yet: {error}. When that is repaired, \
+                     this does the rest: freerealms-server setup --yes")
         })
     }
 
@@ -287,29 +285,68 @@ impl World {
         self.arriving().exists()
     }
 
-    /// Finish a restore or import that was cut off. If its world is in its place, the rest follows. If not,
-    /// the world that was here goes back. Before every command that starts, changes or tells something.
+    /// What is unfinished here, and what to do about it; for a command that only tells something. Looks,
+    /// and changes nothing.
+    pub fn unfinished(&self) -> Option<String> {
+        if let Some(message) = waiting(&self.data) {
+            return Some(message);
+        }
+        let next = format!(
+            "Stop the server if one plays on it, then type: freerealms-server setup --yes --data \"{}\"   Nothing was changed.",
+            self.data.display()
+        );
+        if self.half_restored() {
+            return Some(format!(
+                "A restore or import is unfinished: its world is here, but its keys and settings are not in their places. {next}"
+            ));
+        }
+        if !self.previous().exists() {
+            return None;
+        }
+        match holds_files(&self.state()) {
+            Ok(false) => Some(format!("A restore or import was cut off, and the world that was here is in state.{PREVIOUS}. {next}")),
+            Ok(true) if self.fresh().exists() => Some(self.two_worlds()),
+            Ok(true) => None,
+            Err(error) => Some(format!("Cannot look into {}: {error}", self.state().display())),
+        }
+    }
+
+    /// Either `state/` was made in the gap of a restore, or that is long past and it has been played since.
+    fn two_worlds(&self) -> String {
+        choices(
+            &self.data,
+            &format!("Two worlds are in {}, and this program does not choose one by itself.", self.data.display()),
+            &[
+                ("state", "the world in use now", "newer-world"),
+                (&format!("state.{PREVIOUS}"), "a world that a restore or import put aside", "earlier-world"),
+            ],
+        )
+    }
+
+    /// Finish a restore or import that was cut off, before a command that starts or changes something. If its
+    /// world is in its place, the rest follows. If there is no world, the one that was here goes back. A
+    /// `state/` with any save in it is never moved: no mark could tell whether it has been played since.
     pub fn finish_restore(&self) -> Result<(), String> {
-        let (state, previous, fresh) = (self.state(), self.previous(), self.fresh());
+        let (state, previous) = (self.state(), self.previous());
         if !previous.exists() && !self.half_restored() {
             return Ok(());
         }
-        // The new world's one move takes `state.new` away. With all three here, `state/` is neither world:
-        // a program that does not know these names made it in the gap.
-        let stray = || state.exists() && previous.exists() && fresh.exists();
         let _saves = match save_lease::hold_to_repair(&state) {
             Ok(held) => held,
-            // A server plays on the world that is here, and the rest can wait.
-            Err(error) if error.kind() == io::ErrorKind::WouldBlock && state.exists() && !stray() => return Ok(()),
+            // A server plays on the world that is here. An earlier one beside it can wait.
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock && state.exists() => {
+                return self.unfinished().map_or(Ok(()), |message| Err(format!("{}\n{message}", hold_failed(&self.data, &error))));
+            }
             Err(error) => return Err(hold_failed(&self.data, &error)),
         };
         let failed = |error: io::Error| format!("Cannot move {}: {error}. Nothing was changed.", previous.display());
         let transfer = [READY, REPLACED].iter().any(|ending| self.data.join(format!("state.{ending}")).exists());
         // Another command may have done it meanwhile.
-        if (!previous.exists() && !self.half_restored()) || (transfer && (!state.exists() || stray())) {
+        if !self.half_restored() && (!previous.exists() || transfer) {
             return Ok(());
         }
-        if state.exists() && !stray() {
+        let played = holds_files(&state).map_err(failed)?;
+        if self.half_restored() || (played && !self.fresh().exists()) {
             let kept = self.complete().map_err(|error| {
                 format!("A restore or import into {} is unfinished: its world is there, but not all of its keys and settings. {error}. \
                          Repair that, then run this command again.", self.data.display())
@@ -320,19 +357,16 @@ impl World {
             }
             return Ok(());
         }
-        if holds_files(&state).map_err(failed)? {
-            private_dir(&self.backups())?;
-            let kept = self.new_backup("made-meanwhile");
-            private_dir(&kept)?;
-            fs::rename(&state, kept.join("state")).map_err(failed)?;
-            println!("Another program made a new world while a restore or import was cut off. It is kept in {}", kept.display());
-        } else if state.exists() {
+        if played {
+            return Err(self.two_worlds());
+        }
+        if state.exists() {
             fs::remove_dir_all(&state).map_err(failed)?;
         }
         fs::rename(&previous, &state).map_err(failed)?;
         println!("A restore or import was cut off. The world that was here before it is back in its place.");
         // Only a copy.
-        let _ = fs::remove_dir_all(&fresh);
+        let _ = fs::remove_dir_all(self.fresh());
         Ok(())
     }
 
@@ -535,7 +569,7 @@ pub fn waiting(data: &Path) -> Option<String> {
     if !there(&ready) && !there(&replaced) {
         return Some(format!(
             "A restore or import in {shown} was cut off. The world that was there is in state.{PREVIOUS}. Put it back with: \
-             freerealms-server doctor --data \"{shown}\"   Then try again. Nothing was changed."
+             freerealms-server setup --yes --data \"{shown}\"   Nothing was changed."
         ));
     }
     if !there("server.conf") {
@@ -556,14 +590,19 @@ pub fn waiting(data: &Path) -> Option<String> {
         ("state", state.0, state.1),
     ];
     let worlds: Vec<_> = all.into_iter().filter(|(name, ..)| there(name)).collect();
-    let mut text = format!(
-        "Moving a world into {shown} was cut off, and this server does not choose a world by itself. Nothing was changed. These are there:"
-    );
-    for (name, what, _) in &worlds {
+    Some(choices(data, &format!("Moving a world into {shown} was cut off, and this server does not choose a world by itself."), &worlds))
+}
+
+/// The worlds in `data`, each with its folder, what it is and its name when put aside, and the steps to
+/// play any one of them.
+fn choices(data: &Path, why: &str, worlds: &[(&str, &str, &str)]) -> String {
+    let there = |name: &str| data.join(name).exists();
+    let mut text = format!("{why} Nothing was changed. These are there:");
+    for (name, what, _) in worlds {
         text += &format!("\n  - {name}: {what}");
     }
     let mv = |from: &str, to: &str| format!("\n  - mv \"{}\" \"{}\"", data.join(from).display(), data.join(to).display());
-    for (keep, what, _) in &worlds {
+    for (keep, what, _) in worlds {
         text += &format!("\nTo play {keep} ({what}), type this:");
         for (name, _, aside) in worlds.iter().filter(|(name, ..)| name != keep) {
             let free = (1..).map(|n| if n == 1 { (*aside).to_owned() } else { format!("{aside}-{n}") }).find(|name| !there(name));
@@ -573,23 +612,30 @@ pub fn waiting(data: &Path) -> Option<String> {
             text += &mv(keep, "state");
         }
     }
-    text += "\nEvery other world stays in this folder under its new name. After that: freerealms-server setup --yes";
-    Some(text)
+    text + "\nEvery other world stays in this folder under its new name. After that: freerealms-server setup --yes"
 }
 
-/// Copy the world in `from` to `fresh()`, for the holder of its saves.
+/// Copy the world in `from` to `fresh()`, for the holder of its saves and of this world's.
 pub fn copy_world(from: &Path, world: &World) -> Result<PathBuf, String> {
     if from.join("state").join(ARRIVING).exists() {
         return Err(format!(
             "The world in {0} is itself half restored: its keys and settings are not in their places. Finish that first with: \
-             freerealms-server doctor --data \"{0}\"   Nothing was changed.",
+             freerealms-server setup --yes --data \"{0}\"   Nothing was changed.",
             from.display()
         ));
     }
+    // Looked at before the copy is made: a server may have ended since `finish_restore` left them.
+    if world.previous().exists() || world.half_restored() {
+        return Err("An earlier restore or import is unfinished here. Run this command again. Nothing was changed.".into());
+    }
     let fresh = world.fresh();
-    let _ = fs::remove_dir_all(&fresh);
+    if fresh.exists() {
+        fs::remove_dir_all(&fresh).map_err(|error| format!("Cannot remove {}: {error}", fresh.display()))?;
+    }
     private_dir(&fresh)?;
-    copy_tree(&from.join("state"), &fresh)?;
+    copy_tree(&from.join("state"), &fresh).inspect_err(|_| {
+        let _ = fs::remove_dir_all(&fresh);
+    })?;
     // This world's own cheats mark stays: neither an older backup nor another world takes it away.
     if server_rules::cheats_used(&world.state()) {
         server_rules::remember_cheats(&fresh).map_err(|error| format!("Cannot keep the cheats mark: {error}"))?;
