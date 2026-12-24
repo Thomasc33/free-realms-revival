@@ -16,6 +16,7 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
+import release_files
 import server_zip
 import sign_release as tool
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -233,6 +234,52 @@ class SignRelease(unittest.TestCase):
         self.publish(some, "--allow-missing")
         no_launcher = hub(assets={n: b for n, b in self.built.items() if n != tool.LAUNCHER})
         self.refused("lacks osfr-launcher.exe", self.publish, no_launcher, "--allow-missing")
+
+    def test_a_release_without_an_optional_file_goes_out_and_says_so(self):
+        for lacks in ([next(iter(tool.OPTIONAL))], list(tool.OPTIONAL)):
+            hub = FakeGitHub({n: b for n, b in self.built.items() if n not in lacks})
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                self.publish(hub, "--yes")
+            self.assertFalse(hub.draft)
+            self.assertIn("WITHOUT " + ", ".join(lacks), said.getvalue())
+            self.assertFalse(any(name in hub.assets[tool.SUMS].decode() for name in lacks))
+
+    def test_the_draft_needs_the_required_files_and_names_the_missing_optional_ones(self):
+        artifacts, assets, notes = self.temp / "artifacts", self.temp / "assets", self.temp / "notes.md"
+        files = release_files.REQUIRED | release_files.OPTIONAL
+        for name, artifact in files.items():
+            (artifacts / artifact / "deeper").mkdir(parents=True, exist_ok=True)
+            (artifacts / artifact / "deeper" / name).write_bytes(name.encode())
+
+        def draft():
+            shutil.rmtree(assets, ignore_errors=True)
+            said, summary = io.StringIO(), self.temp / "summary.md"
+            summary.unlink(missing_ok=True)
+            with contextlib.redirect_stdout(said), mock.patch.dict(os.environ, GITHUB_STEP_SUMMARY=str(summary)):
+                release_files.main(artifacts, assets, notes)
+            made = {path.name for path in assets.iterdir()}
+            return made, [said.getvalue(), summary.read_text() if summary.exists() else "", notes.read_text()]
+
+        made, told = draft()
+        self.assertEqual(made, set(files))
+        self.assertFalse(any("missing" in text.lower() or "Not in this release" in text for text in told))
+        for count, (name, artifact) in enumerate(release_files.OPTIONAL.items(), 1):
+            shutil.rmtree(artifacts / artifact)  # a failed job leaves no artifact
+            made, told = draft()
+            self.assertEqual(len(made), len(files) - count)
+            for text in told:
+                self.assertIn(name, text)
+        self.assertEqual(made, set(release_files.REQUIRED))
+        for name, artifact in release_files.REQUIRED.items():
+            path = artifacts / artifact / "deeper" / name
+            path.rename(self.temp / "away")
+            with self.assertRaisesRegex(SystemExit, f"holds 0 files named {name}"):
+                draft()
+            (self.temp / "away").rename(path)
+        shutil.copy(path, artifacts / artifact / name)
+        with self.assertRaisesRegex(SystemExit, "holds 2 files"):
+            draft()
 
     def test_the_server_zip_holds_exactly_what_the_release_signs(self):
         def check(change):

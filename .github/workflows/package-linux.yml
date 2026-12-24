@@ -23,12 +23,7 @@ permissions:
 
 jobs:
   server:
-    strategy:
-      matrix:
-        include:
-          - { arch: x86_64, os: ubuntu-22.04 }
-          - { arch: aarch64, os: ubuntu-22.04-arm }
-    runs-on: ${{ matrix.os }} # its glibc (2.35) is the oldest the server programs will run on
+    runs-on: ubuntu-22.04 # its glibc (2.35) is the oldest the server programs will run on
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,7 +39,7 @@ jobs:
         run: bash packaging/tests/server.sh dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: server-linux-${{ matrix.arch }}
+          name: server-linux
           path: dist
           if-no-files-found: error
           retention-days: 1
@@ -63,9 +58,8 @@ jobs:
           path: launcher-windows
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: server-linux-*
+          name: server-linux
           path: dist
-          merge-multiple: true
       - name: Tools
         run: |
           sudo apt-get update -q
@@ -97,7 +91,6 @@ jobs:
             dist/FreeRealmsRevival-x86_64.AppImage
             dist/free-realms-revival_amd64.deb
             dist/free-realms-server-linux-x86_64.tar.gz
-            dist/free-realms-server-linux-aarch64.tar.gz
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: inputs.arm64-desktop

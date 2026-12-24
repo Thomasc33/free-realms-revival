@@ -22,6 +22,8 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+from release_files import OPTIONAL, REQUIRED
+
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
@@ -41,13 +43,8 @@ SERVER_ZIP = "free-realms-server-windows-x86_64.zip"
 # manifest names their programs. The build attestation and SHA256SUMS.txt cover them.
 OTHER_SERVER_ZIPS = {"free-realms-server-windows-arm64.zip": ".exe", "free-realms-server-macos-universal.zip": ""}
 MAC_GUIDE = "READ-ME-FIRST.txt"
-PACKAGES = (
-    "FreeRealmsRevival-Setup-x64.exe", "FreeRealmsRevival-x64.msi",
-    "FreeRealmsRevival-x86_64.AppImage", "free-realms-revival_amd64.deb",
-    "free-realms-server-linux-x86_64.tar.gz", "free-realms-server-linux-aarch64.tar.gz", "FreeRealmsRevival.dmg",
-    *OTHER_SERVER_ZIPS,
-)
-BUILT = (LAUNCHER, *PROGRAMS, SERVER_ZIP, *PACKAGES)
+PACKAGES = tuple(name for name in REQUIRED if name not in (LAUNCHER, *PROGRAMS, SERVER_ZIP))
+BUILT = (*REQUIRED, *OPTIONAL)
 LAUNCHER_MANIFEST, SERVER_MANIFEST, SUMS = "launcher-manifest.json", "server-manifest.json", "SHA256SUMS.txt"
 # Repository folders and files that a server release carries, and where they sit in it.
 SERVER_FILES = {
@@ -315,9 +312,12 @@ def publish(args):
     key = load_key(args.key)
     upstream = upstream_manifest(args.upstream_tag)
     names = {asset["name"] for asset in info["assets"]}
-    missing = [name for name in BUILT if name not in names]
+    missing = [name for name in REQUIRED if name not in names]
     if missing and not (args.allow_missing and set(missing) <= set(PACKAGES)):
         raise Refused("The draft lacks " + ", ".join(missing) + ". (--allow-missing goes on without packages.)")
+    without = [name for name in OPTIONAL if name not in names]
+    if without:
+        print("WARNING: this release goes out WITHOUT " + ", ".join(without) + ". The notes should say so.")
 
     with tempfile.TemporaryDirectory(prefix="osfr-release-") as temp:
         out = Path(temp)
