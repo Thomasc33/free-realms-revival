@@ -46456,13 +46456,13 @@
       ],
       "rewards": [
         {
-          "coins": 5,
+          "coins": 56,
           "items": [],
           "job_xp": {},
           "source": [
             {
               "kind": "reconstructed",
-              "evidence": "(R) Five coins, the errand convention of this file; no payout is recorded."
+              "evidence": "(R) 56 coins: the level 5-8 field rate of 7 coins (field_kill_rewards.json) for the eight level 7 Skullz Thugs the quest asks for, paid once here because those enemies pay nothing themselves. No payout is recorded."
             }
           ]
         }
@@ -47525,13 +47525,13 @@
       ],
       "rewards": [
         {
-          "coins": 5,
+          "coins": 28,
           "items": [],
           "job_xp": {},
           "source": [
             {
               "kind": "reconstructed",
-              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Shoulder Pads of the Branch Druid, which is not in our item table."
+              "evidence": "(R) 28 coins: the level 5-8 field rate of 7 coins (field_kill_rewards.json) for the four level 6 Corrupted Druids the quest asks for, paid once here because those enemies pay nothing themselves. The wiki names only the item Shoulder Pads of the Branch Druid, which is not in our item table; the coins stand in for it."
             }
           ]
         }
@@ -47848,13 +47848,13 @@
       ],
       "rewards": [
         {
-          "coins": 5,
+          "coins": 21,
           "items": [],
           "job_xp": {},
           "source": [
             {
               "kind": "reconstructed",
-              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Glove of the Branch Druid, which is not in our item table."
+              "evidence": "(R) 21 coins: the level 5-8 field rate of 7 coins (field_kill_rewards.json) for the three level 7 Gloam Clones the quest asks for, paid once here because those enemies pay nothing themselves. The wiki names only the item Glove of the Branch Druid, which is not in our item table; the coins stand in for it."
             }
           ]
         }
@@ -48652,13 +48652,13 @@
       ],
       "rewards": [
         {
-          "coins": 5,
+          "coins": 21,
           "items": [],
           "job_xp": {},
           "source": [
             {
               "kind": "reconstructed",
-              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Freewheeler Biker Goggles, which is not in our item table."
+              "evidence": "(R) 21 coins: the level 5-8 field rate of 7 coins (field_kill_rewards.json) for the three level 6 Gloamed Freewheelers the quest asks for, paid once here because those enemies pay nothing themselves. The wiki names only the item Freewheeler Biker Goggles, which is not in our item table; the coins stand in for it."
             }
           ]
         }
@@ -48855,13 +48855,13 @@
       ],
       "rewards": [
         {
-          "coins": 5,
+          "coins": 49,
           "items": [],
           "job_xp": {},
           "source": [
             {
               "kind": "reconstructed",
-              "evidence": "(R) Five coins, the errand convention of this file; Fanbyte lists no coins but the item Freewheeler Biker Jacket, which is not in our item table."
+              "evidence": "(R) 49 coins: the level 5-8 field rate of 7 coins (field_kill_rewards.json) for the seven level 6 to 8 constructs and Gloamstone the quest asks for, paid once here because those enemies pay nothing themselves. The wiki names only the item Freewheeler Biker Jacket, which is not in our item table; the coins stand in for it."
             }
           ]
         }
