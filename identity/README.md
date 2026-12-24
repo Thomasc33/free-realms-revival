@@ -19,6 +19,12 @@ Tests: `cd identity`, then `node --test` (tested with Node 26; it needs `node:sq
 
 ## Before you start
 
+The owner decided on 2026-12-23: the service launches **switched off**, and legal advice comes before switching it on; the minimum age stays **16**; the player
+ID stays separate for each server identity. Players under 16 will get solo play only, enforced by the launcher and the phone app, which is separate work.
+
+**Do not switch it on before the launcher asks when a known server identity appears at a new address.** That is not built yet. Without it,
+hosts who share one identity can follow a player across their servers (DESIGN.md, "Left open", 3).
+
 1. **Ask a lawyer** about children (COPPA, GDPR); DESIGN.md has the questions.
 2. **Write a privacy notice** with a contact address and put it on the website. Google and Apple ask for its address.
 3. **Choose the service's address and keep it**, best a name on a domain of your own, such as `id.example.com`. The providers, the launcher

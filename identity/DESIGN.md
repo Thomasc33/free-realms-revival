@@ -33,10 +33,22 @@ and no algorithm for an attacker to choose.
 
 Kept: the binding to server, key and nonce. The nonce makes the statement single-use, so the clock check can be loose.
 
+## The owner's decisions (2026-12-23)
+
+- **The minimum age stays 16.** Players under 16 will get solo play only. The launcher and the phone app will enforce that;
+  it is separate work and nothing here does it. The page a young visitor gets (`LATER` in `worker.js`) still says that joining
+  servers works as before, so its words must change together with that work.
+- **The service launches switched off.** Legal advice comes before it is switched on.
+- **The player ID stays separate for each server identity.**
+
+**Still to build before switching on:** the launcher must ask the player when an identity it knows appears at a new address, and must not use the
+saved login or ask for a statement there until they agree ("Left open", 3).
+
 ## Decisions
 
-**One ID, or one for each server? One for each.** The ID is `HMAC(secret, account, server ID)`. Two servers that compare
-notes cannot tell that their players are the same person; many players may be children, and hosts are strangers. The price:
+**One ID, or one for each server? One for each server identity.** The ID is `HMAC(secret, account, server ID)`. Servers with
+different identities that compare notes cannot tell that their players are the same person; servers that share one identity can
+("Left open", 3). Many players may be children, and hosts are strangers. The price:
 hosts cannot share ban lists. A ban on one server does hold there: one shared ID gets one account, deleting the shared ID
 and starting again with the same first sign-in gives the same ID, and the owner can block somebody everywhere. A second
 Google account still gets around any of this. If shared bans are wanted later, let servers join a named group and derive
@@ -67,6 +79,8 @@ taken off again: whoever stole a session could add their own, take the player's 
 "Delete" and a new sign-in, which gives the first sign-in its old ID back and leaves an added one with nothing.
 
 **Outage.** With "accept", or no issuer, nothing changes. With "require", known players get in for 7 days and new ones wait.
+A visit dated in the future, from a clock once set ahead, does not count towards the 7 days. A known player is not refused because
+the server could not write the time of the visit; a new link must be written, or "one account for each ID" would not hold.
 No game or solo play depends on the issuer. The launcher waits at most about 25 seconds for it within the 60-second login.
 
 **Limits.** 30 requests a minute for each internet connection and 20 statements a minute for each account, counted by
@@ -80,7 +94,7 @@ limits come first and are unchanged.
 |---|---|---|
 | Hostile host | uses a player's statement on another server | The server ID and nonce are signed |
 | Hostile host | gets a Google/Apple token or our session | Never sent to servers |
-| Hostile hosts together | follow one player | Different IDs. The handle, internet address and play times can still match |
+| Hostile hosts together | follow one player | Different IDs, **only while their servers have different identities**. Hosts who share one get the same ID ("Left open", 3). The handle, internet address and play times can match in any case |
 | Banned player | new handle, or deletes the shared ID | One account for each ID; the ID comes back the same |
 | Player | sells or lends a statement | It works only with their own key and nonce. Lending the whole login cannot be stopped |
 | Somebody with a victim's Google account | takes the game account | The per-server key is missing |
@@ -102,8 +116,11 @@ Found by reading the code as an attacker; none opens a game account.
 2. **Another user of the same PC** who sees the sign-in link while it is open (for instance in a program's command line, which others can read on
    macOS and Linux) can finish it with *their* Google account. The launcher is then signed in as them, or their sign-in is added to
    the player's ID. PKCE cannot help, since the link carries the launcher's own challenge. "Copy my data" shows it.
-3. **Two servers with the same identity see the same player ID.** A server's identity is public and only stated, so a host who
-   copies another's, and gets players to join under it, can follow them. The next section ends this.
+3. **Servers that share one identity get the same player ID**, whatever key the player has on each. So hosts who work together, or one who
+   copies another's public identity, can follow a player across those servers. The next section stops only the copying: hosts who work
+   together can share the server's key as well, and no signature can show that. What helps is that the player notices: the
+   launcher asks when a known identity appears at a new address. **That is required before switching on**, and is not built. Until then
+   "each server sees a different number", as the launcher and the sign-in page say, holds only for honest hosts.
 4. **A block does not reach an added sign-in.** After "Delete" on a blocked ID, a second Google or Discord account that had been
    added to it starts a new ID. That is no more than any second account can do.
 5. **`accounts.json` and `accounts.shared-ids.json` belong together.** Account numbers are never used twice within one accounts file,
@@ -128,7 +145,8 @@ Neither says **where** the player connected. So a hostile host H can use the ide
 **A server key that signs the challenge is not enough**, though an earlier version of this page said so: H can pass S's signature along like the
 rest. The key proves that S takes part, not that S is at the other end. The type 3 listing check has the same limit. What stops the relay is that the
 **player signs the addresses they connected to**, and S refuses any that are not its own. The key is still needed, against
-a host who only pretends to be S, and so that a statement is never asked for on behalf of a copied identity ("Left open", 3).
+a host who only pretends to be S, and so that no statement is asked for on behalf of an identity copied without its key.
+It does nothing against hosts who share identity and key ("Left open", 3).
 
 ### Messages
 
@@ -151,7 +169,8 @@ type 8, proof:  "AUTH2" 08 | nonce 32 | player key 32 | player signature 64 | br
 - **The launcher** checks the ID against the saved one, the key (below), then the signature, before it loads the player's key or asks the
   issuer for a statement. It signs the addresses it really uses: the broker it dialled and the login address it is about to give to the game.
 - **The server** keeps the launcher's nonce with its own, spends both on the first try, and checks the player's signature, then the addresses.
-  Refusal 02 comes only after a good signature. It tells the launcher what to say: "ask the host to add this address".
+  With `--address-check warn` a foreign address is only logged; with `refuse` the answer is 02, and only after a good signature. It
+  tells the launcher what to say: "ask the host to add this address". The log has the address the player *dialled*, never the player's own.
 - The statement does not change. `MAX_BODY` becomes 275. An answer longer than 69 bytes has a precedent in type 4.
 
 **Which addresses are a server's own?** The port must be the broker's or login's, or one the host names, and the IP must be:
@@ -169,37 +188,64 @@ Use the Ed25519 key that exists: `listing.key`, made for every world and part of
   `"key1"`. It is still 32 opaque bytes for every older launcher, file and list. A launcher that sees the ending accepts only the matching
   key, from the first contact on. The mark is needed: without it, "made from another key" looks just like "made before there were keys". It is
   at the end because the short fingerprint shows the start.
-- **Servers of today** keep their identity, since players' profiles and shared player IDs hang on it. The launcher saves the key at the first good
-  type 7 answer and accepts no other afterwards; a server from the public list brings its key along. This trusts the first contact, as joining does now.
+- **Servers of today** keep their identity, since players' profiles and shared player IDs hang on it. Their first key is trusted on first contact, so
+  **only the addresses the player's profile already has may set it**, broker and game address both. Otherwise a hostile host copies the
+  identity, answers first with its own key, and the launcher would turn the real server away from then on.
+- **A known identity at a new address** (join details, a link or the public list) sets no key and does not change the profile, as `reuse_login`
+  does today by writing the new broker into it before any login. With a saved key, the new address must prove that key; then the server
+  has moved, and the launcher still asks before it uses the login there. Without one, the launcher warns and asks. If the player says
+  yes, the address goes into the profile after a good login, and the *next* login there may set the key.
+- **The key belongs to one profile, not to the identity.** A player who met the copy first has a profile with the copy's key. Joining the real server then
+  makes a second profile, after a question, and is not refused. `reuse_login` must compare the key as well as the identity.
+- The public list does not check who owns an identity. Its key counts only for a server the player has no profile for.
 - The launcher saves the key in its own file beside the profile. `Profile` refuses unknown fields, so a new field there would break
-  going back to an older launcher.
+  going back to an older launcher. A damaged or missing file counts as "no key yet".
 - A lost or stolen key means a new identity on a marked server. On an older one the host tells the players, who must confirm the
-  new key, with a warning. No automatic change: a thief would use it.
+  new key, with a warning and at the profile's address only. No automatic change: a thief would use it.
 
 ### Older launchers and servers
 
 | Launcher | Server | What happens |
 |---|---|---|
 | old | new | Types 1 and 2 or 5 as today, as long as the host allows them (`--old-logins allow`, later `refuse`) |
-| new | old | Type 7 gets the usual refusal of 69 zeros. The launcher goes on with type 1 **only if it has no key for this server and the identity has no mark** |
-| new | new | Types 7 and 8. The key is saved |
+| new | old | Type 7 gets the usual refusal of 69 zeros. The launcher goes on with type 1 **by itself only if it has no key for this server and the identity has no mark** |
+| new | new | Types 7 and 8. The key is saved if the addresses are the profile's |
 
 That condition is the protection against a downgrade: otherwise H would simply refuse type 7. Until a player's first new login on an older
 server they are no better off than today, and no worse. A relay can also present itself as an old launcher, but it needs an
-`osfr-login-v1` signature for that, which a new launcher no longer gives to a server whose key it has.
+`osfr-login-v1` signature for that, which a new launcher no longer gives by itself to a server whose key it has.
 
 ### Order
 
-1. **Server release.** Types 7 and 8, `--also-at`, the key passed for every world, and marked identities for new worlds. Old logins allowed. A login
-   with a foreign address is refused from the start, and logged without the address, so no old launcher can be affected.
-2. **Launcher release** (Windows, macOS, phones) and `osfr-bot`: type 7 first, the saved key, the text for refusal 02. Only after hosts had time for step 1,
-   or the first contact finds only old servers.
-3. **Warn.** The launcher names servers that cannot prove themselves; the server counts old logins, so that a host can see when nobody needs them.
-4. **Close.** `--old-logins refuse` becomes the default, then types 1, 2 and 5 go. The host can turn them on again for a while.
+1. **Server release.** Types 7 and 8, `--also-at`, the key passed for every world, marked identities for new worlds. Old logins allowed.
+   **Every existing world starts with `--address-check warn`**: a world whose settings do not name the option is an existing one, restored
+   backups included. Setup writes `refuse` for a new world only, where nobody can be locked out yet and the first join shows a missing address.
+2. **Launcher release** (Windows, macOS, phones) and `osfr-bot`: type 7 first, the saved key, the questions above, the text for refusal 02. Only after
+   hosts had time for step 1, or the first contact finds only old servers.
+3. **Look.** The server lists the foreign addresses players dialled and counts old logins. The host adds the addresses that are theirs with `--also-at`;
+   one they do not know may be a relay, and must not be added. The launcher names servers that cannot prove themselves.
+4. **Close, world by world.** The host sets `--address-check refuse`, and later `--old-logins refuse`. An update never does either for an existing
+   world. Types 1, 2 and 5 leave the code only when no launcher in use needs them, phone apps waiting for a store review included.
 
-The tests that matter: a relay between two real `osfr-login` processes gets no token; split addresses get none; a refused type 7 is not
-followed by type 1 once a key is saved; a marked identity with another key is refused at first contact; an old launcher still gets in at step 1; LAN,
-forwarded port, tunnel and Docker each log in with the documented settings.
+**The price:** while a world only warns, a relay to it still works, and is only seen in the log. The key alone protects its players
+against a host who does not reach the real server.
+
+### Other ways to lock players out
+
+| What happens | What must hold |
+|---|---|
+| The host goes back to an older server release after launchers saved the key | Type 7 is refused, and going on by itself would be the downgrade attack. At the profile's address the launcher explains it and offers **one old-style login, on the player's own decision**, marked identities included. The release notes say so |
+| The server is busy or the player tried too often | The answer is the same 69 zeros as from an old server. With a saved key the text is "refused, or cannot prove itself: try later", never "someone is pretending" |
+| `server.id` was copied or restored without `listing.key` | Today a missing key is silently made anew, and every player would meet a wrong one. The world keeps its public key beside the identity and **does not start** with another or none; the message says to bring the key back, or to change it on purpose |
+| The public address changes (home connections, tunnels) | `--advertise` or `--also-at` is out of date. Such hosts stay on `warn` or keep it up to date; today's handoff to the gateway has the same limit |
+| The port is remapped (Docker) | `--also-at IP:PORT` for broker and login port both. The server cannot see this itself, so `warn` is what finds it |
+| More connections for each login | Against an old server type 7 comes on top, and the limit is 20 for each address and minute, shared by a household. The launcher remembers for a day that a server is old |
+| Another PC or a reinstall | Keys are saved for each PC, so it starts again as a first contact at the address the player enters |
+
+The tests that matter: a relay between two real `osfr-login` processes gets no token under `refuse`; split addresses get none; a refused type 7 is not
+followed by type 1 once a key is saved, unless the player says so; a copy met at a new address changes neither key nor profile, and the real server still
+works afterwards; a marked identity with another key is refused at first contact; an existing world behind a tunnel, Docker and a remapped port still lets
+new and old launchers in without any new setting; an old launcher gets in at step 1; a world with a missing key does not start.
 
 **Not covered:** somebody who controls the network between player and server. The original client speaks plain UDP under a key that everybody can
 have, so they can take the token, or the whole session, after any login. Only an encrypted tunnel around the game would change that.
@@ -216,7 +262,7 @@ This is a developer's reading, not legal advice. **Ask a lawyer before switching
   birth without saying why or which answer passes, keeps none of it, contacts no provider before that, and a refused browser cannot
   just try again for a day. If a lawyer finds the service is *primarily* for children, this is not enough: it would need
   parents' consent, and should then stay off. The amended rule has applied in full since 2026-04-22 [L2].
-- **GDPR.** Consent works alone from 16, or lower where a country says so, never below 13 [L3]. `MIN_AGE` is 16 for everybody. As only the year is
+- **GDPR.** Consent works alone from 16, or lower where a country says so, never below 13 [L3]. `MIN_AGE` is 16 for everybody, by the owner's decision. As only the year is
   asked, somebody who turns 17 this year passes and somebody who turns 16 does not.
 - **See, take and delete.** "Copy my data" gives everything as JSON; "Delete" removes it at once. Of a *blocked* account the keyed ID stays,
   or deleting would lift the block. Hosts keep their number for the player; ask the host to remove it.
