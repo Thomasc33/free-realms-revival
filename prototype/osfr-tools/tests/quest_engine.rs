@@ -957,7 +957,7 @@ fn enabled_split_quests_send_their_goal_text_and_live_keys() {
     let locale_ids = exported_locale_ids();
     let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/content");
     let mut engine =
-        QuestEngine::from_split_content(&directory, CHARACTER, eligibility(1024), None).unwrap();
+        QuestEngine::from_split_content(&directory, CHARACTER, eligibility(4096), None).unwrap();
     let mut files: Vec<_> = fs::read_dir(split_quest_directory())
         .unwrap()
         .map(|entry| entry.unwrap().path())
@@ -978,7 +978,11 @@ fn enabled_split_quests_send_their_goal_text_and_live_keys() {
             assert!(accepted.changed && accepted.denial.is_none(), "quest {quest_id}: {:?}", accepted.denial);
             let record = engine.quest_add_packet(quest_id).unwrap();
             let dword = |at: usize| u32::from_le_bytes(record[at..at + 4].try_into().unwrap());
-            let goals = quest["objectives"].as_array().unwrap();
+            // Remain Vigilant saves its two bosses apart but shows them as one journal line.
+            let goals: Vec<_> = quest["objectives"].as_array().unwrap().iter().enumerate()
+                .filter(|(index, _)| quest_id != 3_010_028 || *index != 1)
+                .map(|(_, goal)| goal)
+                .collect();
             assert_eq!(dword(109) as usize, goals.len());
             let mut definition_ids = BTreeSet::new();
             for (index, goal) in goals.iter().enumerate() {
