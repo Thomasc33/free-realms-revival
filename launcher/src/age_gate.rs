@@ -19,6 +19,8 @@ pub(crate) enum Next {
     /// The card on the Host tab.
     Host(usize),
     List,
+    /// The switch of the player count in Settings.
+    Count,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,6 +53,10 @@ impl Age {
 
     pub fn solo_only(&self) -> bool {
         self.answer.is_some_and(|answer| !answer.allowed && answer.stands(age::today()))
+    }
+
+    pub fn allowed(&self) -> bool {
+        self.answer.is_some_and(|answer| answer.allowed)
     }
 
     fn close(&mut self) {
@@ -148,6 +154,7 @@ impl Launcher {
                 if answer.allowed {
                     self.go_on(ctx, next);
                 } else {
+                    self.choose_count(false); // here and in every other window
                     self.age.step = Some(Step::SoloOnly);
                 }
             }
@@ -156,7 +163,7 @@ impl Launcher {
         }
     }
 
-    fn go_on(&mut self, ctx: &egui::Context, next: Next) {
+    pub(crate) fn go_on(&mut self, ctx: &egui::Context, next: Next) {
         match next {
             Next::Play => self.play(),
             Next::HostAndPlay => self.play_locally(),
@@ -167,6 +174,7 @@ impl Launcher {
             Next::SignIn { add } => self.shared_id.browser(ctx, osfr_launcher::account_link::ISSUER_URL, add, &mut self.age),
             Next::Host(card) => self.host_for(ctx, card),
             Next::List => self.list_my_realm(),
+            Next::Count => self.choose_count(true),
         }
     }
 }

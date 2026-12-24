@@ -1,0 +1,46 @@
+# Once a day: reads the download counters of all releases and adds them to the page on the branch `stats`
+# (docs/Player-Count.md). It never touches main. A failed run changes nothing, and the next one catches up.
+#
+# GitHub turns scheduled workflows off after 60 days without activity in a public repository. The commit this
+# makes every day should count as activity, but GitHub does not say so: the page shows its last update.
+name: Player count
+
+on:
+  schedule:
+    - cron: '47 23 * * *' # just before the day ends in UTC, and not at the full hour, when GitHub is late
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: player-count
+  cancel-in-progress: false
+
+jobs:
+  count:
+    if: github.repository == 'Thomasc33/free-realms-revival' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # to push the branch `stats`
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Count, and push the page
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          remote="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git init --quiet --initial-branch=stats stats
+          # Only a remote that answers and has no such branch starts a new page: a failed look must not.
+          found="$(git ls-remote --heads "$remote" refs/heads/stats)"
+          if [ -n "$found" ]; then
+            git -C stats pull --quiet --depth=1 "$remote" stats
+          fi
+          python3 scripts/player_count.py update stats
+          git -C stats add --all
+          git -C stats -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit --quiet --message "Player count, $(date -u +%F)"
+          git -C stats push --quiet "$remote" stats

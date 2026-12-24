@@ -5,6 +5,7 @@ mod admin_api;
 mod age_gate;
 mod book;
 mod controller;
+mod counting;
 mod diagnostics;
 mod download;
 mod modding;
@@ -594,6 +595,7 @@ pub(crate) struct Launcher {
     shared_id: shared_id::SharedId,
     /// Who may play with others (`age_gate.rs`): the answer, and the question on screen.
     age: age_gate::Age,
+    counting: counting::Counting,
     /// The host has read that listing shows their home address.
     list_warned: bool,
     /// Favorite and recently played servers.
@@ -737,6 +739,7 @@ impl Launcher {
             problem: problem::Problem::new(cc),
             shared_id: shared_id::SharedId::default(),
             age: age_gate::Age::default(),
+            counting: counting::Counting::default(),
             browser: Vec::new(),
             browser_rx: None,
             browser_problems: Vec::new(),
@@ -1996,7 +1999,15 @@ impl Launcher {
             }
         }
         ui.add_space(gap);
+        // One line for a player who is not counted, in sight without scrolling; a switch and its text for the others.
+        let young = self.age.solo_only();
+        if young {
+            self.count_settings(&ui.ctx().clone(), ui, gap);
+        }
         self.wine_settings(ui, gap);
+        if !young {
+            self.count_settings(&ui.ctx().clone(), ui, gap);
+        }
         ui.horizontal(|ui| {
             let back = theme::button(
                 ui,
@@ -2236,6 +2247,7 @@ impl eframe::App for Launcher {
             }
         }
         self.save_prefs();
+        self.retry_count(ctx);
         if let Some(rx) = &self.announce_rx {
             match rx.try_recv() {
                 Ok(text) => self.message = text,
@@ -2289,6 +2301,7 @@ impl eframe::App for Launcher {
                         Ok((child, responder, realm)) => {
                             self.child = Some((child, responder));
                             self.local = Some(realm);
+                            self.count_start();
                             self.start_announcer();
                             self.message =
                                 "Playing on this computer. The local realm stops when the client closes."
@@ -2315,6 +2328,7 @@ impl eframe::App for Launcher {
                         Ok(child) => {
                             self.child = Some(child);
                             self.note_played();
+                            self.count_start();
                             self.message = "Client started. Keep the launcher open while you play. Backups are in its .friend-launcher-backups folder.".into();
                         }
                         Err(error) if error.starts_with(UNPROTECTED) => {
@@ -2417,6 +2431,7 @@ impl eframe::App for Launcher {
 
 impl Drop for Launcher {
     fn drop(&mut self) {
+        self.counting.save_off();
         self.moving.end();
         // On Windows the servers end with this process, so they get their time to save here.
         if let Some(stopping) = self.stopping.take() {

@@ -18,6 +18,7 @@ pub mod mods;
 pub mod patch;
 mod pattern;
 pub mod platform;
+pub mod player_count;
 pub mod release;
 pub mod reports;
 pub mod rules;
@@ -121,6 +122,34 @@ pub fn on_wine() -> bool {
 #[cfg(not(windows))]
 pub fn on_wine() -> bool {
     false
+}
+
+/// The system under Wine as it calls itself (`Darwin`, `Linux`), or `None` outside Wine.
+#[cfg(windows)]
+pub fn wine_host() -> Option<String> {
+    use std::ffi::{CStr, c_char, c_void};
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetModuleHandleA(name: *const u8) -> *mut c_void;
+        fn GetProcAddress(module: *mut c_void, name: *const u8) -> *mut c_void;
+    }
+    type HostVersion = unsafe extern "C" fn(*mut *const c_char, *mut *const c_char);
+    // SAFETY: as in `on_wine`. Wine's function has this type and points both at strings that stay.
+    unsafe {
+        let ntdll = GetModuleHandleA(c"ntdll.dll".as_ptr().cast());
+        let host = GetProcAddress(ntdll, c"wine_get_host_version".as_ptr().cast());
+        if ntdll.is_null() || host.is_null() {
+            return None;
+        }
+        let (mut system, mut version) = (std::ptr::null(), std::ptr::null());
+        std::mem::transmute::<*mut c_void, HostVersion>(host)(&mut system, &mut version);
+        (!system.is_null()).then(|| CStr::from_ptr(system).to_string_lossy().into_owned())
+    }
+}
+
+#[cfg(not(windows))]
+pub fn wine_host() -> Option<String> {
+    None
 }
 
 const CONFIG_LIMIT: u64 = 1024 * 1024;
