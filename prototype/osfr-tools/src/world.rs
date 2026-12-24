@@ -696,6 +696,9 @@ impl NpcVisibility {
                 return Err(invalid(format!("duplicate NPC actor {}", extra.spawn_guid)));
             }
         }
+        let idle_lines = crate::townsfolk_lines::load(content_dir)?;
+        let bystanders: BTreeSet<u64> =
+            idle_lines.values().filter_map(|person| person.spawn_guid).collect();
         let mut anchors = Vec::new();
         for npc in regional {
             let Some(position) = npc.position.filter(|p| p.iter().all(|v| v.is_finite())) else {
@@ -854,6 +857,12 @@ impl NpcVisibility {
             }
             // L1238: an extra bound to an NPC record talks like one; props and boxes do not.
             if !npc.dungeon_preview && npc.content_key.is_some() && npc.boombox_item_id.is_none() {
+                cursor =
+                    cursor.or_else(|| presentation.talk_cursor_if_uncovered(spawn.name_string_id));
+            }
+            // A bystander with lines of its own answers under its own guid.
+            if bystanders.contains(&npc.spawn_guid) && npc.content_key.is_none() {
+                result.content_keys.insert(npc.spawn_guid, npc.spawn_guid);
                 cursor =
                     cursor.or_else(|| presentation.talk_cursor_if_uncovered(spawn.name_string_id));
             }
