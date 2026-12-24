@@ -6,7 +6,7 @@
   "description_id": 439089,
   "icon_id": 39979,
   "difficulty": 3,
-  "entry": {"starter": {"definition": "merk", "at": [482.15, 65.42, 1747.05], "roam": 0}, "quest_ids": [3958678]},
+  "entry": {"starter": {"definition": "merk", "at": [482.15, 65.42, 1747.05], "roam": 0}, "quest_ids": [3958678], "min_combat_level": 5},
   "place": {"zone": 256670, "arena": "gw_rumbledome", "arrive": [144.5, 71.8, 322.7], "exit_door": [168.4, 71.5, 308.6], "heading": [0.82, 0, -0.57], "fall_below": 65},
   "rules": {
     "knockouts": 3,
@@ -38,7 +38,8 @@
           }
         ]
       },
-      "power_up_table": "dome_bronze"
+      "power_up_table": "dome_bronze",
+      "tags": ["gladiators"]
     },
     "silverfist": {
       "definition_id": 1412602,
@@ -52,7 +53,8 @@
         "preset": "melee",
         "move_speed": 4.5,
         "rules": [{"id": "signature", "when": {"every": {"ms": 1000}}, "cooldown_ms": 9000, "do": [{"attack": {"id": "silverfist_stun"}}], "if": [{"target_within": 3.8}]}]
-      }
+      },
+      "tags": ["gladiators"]
     },
     "gladiator": {
       "definition_id": 1412604,
@@ -61,7 +63,8 @@
       "model_id": 4011,
       "texture_alias": "skullz_mohawkthug",
       "rank": "normal",
-      "behaviour": {"preset": "melee", "move_speed": 4.5}
+      "behaviour": {"preset": "melee", "move_speed": 4.5},
+      "tags": ["gladiators"]
     },
     "announcer": {"definition_id": 1412605, "name": "Announcer", "name_id": 410356, "model_id": 271, "rank": "object", "side": "ally", "nameplate": "hidden"},
     "grate": {"definition_id": 1412606, "name": "Rumbledome Fire Trap", "name_id": 410447, "model_id": 1635, "rank": "object", "side": "ally", "nameplate": "hidden"},
@@ -118,7 +121,10 @@
       ]
     }
   ],
-  "objectives": [{"id": "purge", "kind": "collect", "text_id": 439088, "target": {"pickup": "purge", "definition": "spikes"}, "count": 4, "primary": true}],
+  "objectives": [
+    {"id": "gladiators", "kind": "defeat", "text_id": 410429, "target": {"tag": "gladiators"}, "count": 7, "primary": true},
+    {"id": "purge", "kind": "collect", "text_id": 439088, "target": {"pickup": "purge", "definition": "spikes"}, "count": 4, "primary": true}
+  ],
   "script": [
     {
       "id": "intro",
@@ -186,7 +192,8 @@
     {"kind": "wiki", "evidence": "Fanbyte House Cleaning: purge during or right after the three gladiators, inside the regular battle."},
     {
       "kind": "reconstructed",
-      "evidence": "(R) The stone was an ability in slot 3; here each trap is touched instead. A copy of fight 13078 without the champion. Trap spots and their number are chosen."
-    }
+      "evidence": "(R) The stone was an ability in slot 3; here each trap is touched instead. A copy of fight 13078 without the champion. Trap spots and their number are chosen. The traps open once the last gladiator is down (Global.Text 410429)."
+    },
+    {"kind": "reconstructed", "evidence": "(R) No source gives a level: 5, as the released battles of difficulty 3."}
   ]
 }
