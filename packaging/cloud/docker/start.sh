@@ -7,6 +7,8 @@ set -eu
 version="$(cat /opt/free-realms-server/VERSION)"
 if [ "$(cat /data/run/world-version 2>/dev/null || true)" != "$version" ]; then
     echo "Downloading the world of version $version (about 650 MB the first time) ..."
+    # Until the download is whole the world belongs to no version, so going back downloads it again too.
+    rm -f /data/run/world-version
     python3 /opt/free-realms-server/prepare.py /data >/tmp/prepare.txt
     tail -n 1 /tmp/prepare.txt
 fi

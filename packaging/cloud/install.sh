@@ -12,13 +12,17 @@
 #   --address IP           the internet address, when it is not the one this script finds
 #   --game-files FILE      made on your home PC with: freerealms-server export-game
 #   --version vX.Y.Z       this release instead of the newest one
-#   --no-firewall          leave this computer's own firewall alone
+#   --no-firewall          leave this computer's own firewall alone, now and at every update
+#   --firewall             set it up again; without this an update never changes it
 #   --fetch-only DIR       only download and check the release, into DIR (for the container image)
+#   --recover              only undo an update that was cut off (systemd does this before a start)
 #
 # Nothing it downloads is used before the project's release key has vouched for it.
 # SPDX-License-Identifier: AGPL-3.0-or-later
+# shellcheck disable=SC2016 # some commands below are for another shell
 set -euo pipefail
 umask 022
+export LC_ALL=C.UTF-8
 
 REPOSITORY='Thomasc33/free-realms-revival'
 # launcher/release-key.pub in the form openssl reads; packaging/cloud/cloud_init.py compares them.
@@ -27,6 +31,11 @@ APP=/opt/free-realms-server
 DATA=/var/lib/free-realms-server
 ACCOUNT=free-realms
 SERVICE=free-realms-server
+COMMAND=/usr/local/sbin/free-realms-install
+# There while an update is under way: what brings the old version back, also after a power cut.
+# It is outside $DATA, because root must never trust what the server's own user can change.
+UNDO=$APP.undo
+FIREWALL_CHOICE=/etc/free-realms-server.firewall
 
 fail() {
     printf '\nStopped: %s\n' "$*" >&2
@@ -34,11 +43,14 @@ fail() {
 }
 say() { printf '\n== %s\n' "$*"; }
 
-name='' access='' address='' game='' tag='' firewall=yes fetch_only=''
+self="$(readlink -f "$0")"
+name='' access='' address='' game='' tag='' firewall='' fetch_only='' recover=no
 while [ $# -gt 0 ]; do
     case "$1" in
         --public | --friends) access="${1#--}" ;;
         --no-firewall) firewall=no ;;
+        --firewall) firewall=yes ;;
+        --recover) recover=yes ;;
         --name | --address | --game-files | --version | --fetch-only)
             [ $# -ge 2 ] || fail "$1 needs a value after it."
             case "$1" in
@@ -57,34 +69,85 @@ done
 
 work="$(mktemp -d)"
 chmod 711 "$work"
-swapped=no was_running=no started=no backup=''
-# shellcheck disable=SC2329 # the trap below calls it
+locked=no was_running=no
+
+as_account() { (cd "$DATA" && runuser -u "$ACCOUNT" -- "$@" 9>&-); }
+server() { as_account "$APP/bin/freerealms-server" "$@" --data "$DATA"; }
+
+# The world is hundreds of MB, so it is kept as hard links: prepare.py replaces files, it never changes one.
+remember() { # BACKUP-FOLDER or ''
+    rm -rf "$UNDO.new"
+    mkdir "$UNDO.new"
+    cp -al "$APP" "$UNDO.new/program"
+    printf '%s\n' "$1" >"$UNDO.new/backup"
+    as_account sh -ec 'rm -rf run/undo; mkdir -p run/undo; for part in content terrain; do [ ! -d $part ] || cp -al $part run/undo/; done'
+    sync
+    mv "$UNDO.new" "$UNDO"
+    sync
+}
+
+forget() { # the update is finished, or undone
+    [ -d "$UNDO" ] || return 0
+    rm -rf "$UNDO.old"
+    mv "$UNDO" "$UNDO.old"
+    rm -rf "$UNDO.old"
+    as_account rm -rf run/undo
+}
+
+# Every step can be done again, so this may be cut off as well. The server must be stopped.
+roll_back() {
+    local backup
+    echo 'Bringing the previous version back ...' >&2
+    rm -f "$UNDO/started"
+    backup="$(cat "$UNDO/backup")"
+    if [ -d "$UNDO/program" ]; then
+        { rm -rf "$APP" && mv "$UNDO/program" "$APP"; } || return 1
+    fi
+    install -m 644 "$APP/free-realms-server.service" /etc/systemd/system/ || return 1
+    systemctl daemon-reload
+    as_account sh -ec 'for part in content terrain; do [ ! -d run/undo/$part ] || { rm -rf $part; mv run/undo/$part $part; }; done' || return 1
+    # The new version may have changed settings and saves, and only the backup is sure to fit the old one.
+    if [ -n "$backup" ] && [ -d "$backup" ]; then
+        server restore "$backup" --yes >&2 || return 1
+    fi
+    forget
+}
+
+# shellcheck disable=SC2317,SC2329 # the trap below calls it
 # Whatever goes wrong half way, the old programs come back and a server that ran runs again.
 finish() {
     local code=$?
     trap - EXIT
-    if [ "$code" -ne 0 ] && [ "$swapped" = yes ]; then
-        echo 'Bringing the previous version back ...' >&2
-        # The new one may still run, or systemd may still be starting it again and again.
-        systemctl stop "$SERVICE" || true
-        rm -rf "$APP"
-        mv "$APP.previous" "$APP"
-        install -m 644 "$APP/free-realms-server.service" /etc/systemd/system/ && systemctl daemon-reload || true
-        (cd / && runuser -u "$ACCOUNT" -- python3 "$APP/prepare.py" "$DATA" >/dev/null) || true
-        # Once the new version ran, only the backup is sure to fit the old one.
-        if [ "$started" = yes ] && [ -n "$backup" ]; then
-            server restore "$backup" --yes >&2 || true
+    trap '' HUP INT TERM PIPE
+    set +e
+    if [ "$code" -ne 0 ] && [ "$locked" = yes ]; then
+        # The window may be gone, for example after a lost connection.
+        { echo && echo >&2; } || exec >>/var/log/free-realms-install.log 2>&1
+        if [ -d "$UNDO" ]; then
+            # The new one may still run, or systemd may still be starting it again and again.
+            systemctl stop "$SERVICE"
+            if ! roll_back; then
+                echo 'That did not work, so the server stays off. Is the disk full? Then run: sudo free-realms-install --recover' >&2
+                was_running=no
+            fi
         fi
-    fi
-    if [ "$code" -ne 0 ] && [ "$was_running" = yes ]; then
-        # After many failed starts systemd refuses to try again until it is told to forget them.
-        systemctl reset-failed "$SERVICE" 2>/dev/null || true
-        systemctl start "$SERVICE" || true
+        if [ "$was_running" = yes ]; then
+            # After many failed starts systemd may refuse to try again until it is told to forget them.
+            systemctl reset-failed "$SERVICE" 2>/dev/null
+            systemctl start "$SERVICE"
+        fi
     fi
     rm -rf "$work"
     exit "$code"
 }
 trap finish EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+update_command() { # the script of the installed release, for the next update
+    [ ! -f "$APP/install.sh" ] || install -m 755 "$APP/install.sh" "$COMMAND"
+}
 
 download() { # URL FILE MOST-BYTES
     curl --fail --silent --show-error --location --proto '=https' --retry 3 --connect-timeout 20 \
@@ -146,6 +209,23 @@ fi
 if [ ! -d /run/systemd/system ] || ! command -v apt-get >/dev/null; then
     fail 'This script is for Ubuntu 22.04 or Debian 12, or newer.'
 fi
+[ -f "$self" ] || fail 'Save this script to a file first, then run: sudo bash install.sh'
+# Only one install or backup at a time. A start of the server cannot wait for the install that causes it.
+exec 9>/run/free-realms-server.lock
+flock -w "$([ "$recover" = yes ] && echo 0 || echo 600)" 9 || fail 'A backup or another install is still running. Try again later.'
+if [ -d "$UNDO" ]; then
+    if [ -f "$UNDO/started" ]; then
+        # Everything was in place. Players may have played since, so there is no way back.
+        forget
+    else
+        say 'An update was cut off'
+        [ "$recover" = yes ] || systemctl stop "$SERVICE"
+        roll_back || fail 'The previous version could not be brought back. Is the disk full?'
+        ! systemctl is-enabled --quiet "$SERVICE" 2>/dev/null || was_running=yes
+    fi
+fi
+[ "$recover" = no ] || exit 0
+locked=yes
 libc="$(getconf GNU_LIBC_VERSION | cut -d ' ' -f 2)"
 [ "$(printf '2.35\n%s\n' "$libc" | sort -V | head -n 1)" = 2.35 ] || fail 'This system is too old. Use Ubuntu 22.04 or Debian 12, or newer.'
 [ -z "$game" ] || [ -f "$game" ] || fail "There is no file $game here. Copy it from your home PC first."
@@ -156,13 +236,12 @@ fi
 if [ ! -d "$DATA/terrain" ] && [ "$(df --output=avail -m /var/lib | tail -n 1)" -lt 2500 ]; then
     fail 'The server needs 2.5 GB of free disk space.'
 fi
-exec 9>/run/free-realms-server.lock
-flock -w 600 9 || fail 'A backup or another install is still running. Try again later.'
 
+[ -n "$firewall" ] || [ -f "$FIREWALL_CHOICE" ] || firewall=yes
 missing=()
 for tool in curl openssl python3; do command -v "$tool" >/dev/null || missing+=("$tool"); done
 [ -s /etc/ssl/certs/ca-certificates.crt ] || missing+=(ca-certificates)
-[ "$firewall" = no ] || command -v ufw >/dev/null || command -v netfilter-persistent >/dev/null || missing+=(ufw)
+[ "$firewall" != yes ] || command -v ufw >/dev/null || command -v netfilter-persistent >/dev/null || missing+=(ufw)
 if [ ${#missing[@]} -gt 0 ]; then
     say "Installing ${missing[*]}"
     export DEBIAN_FRONTEND=noninteractive
@@ -181,35 +260,8 @@ fi
 # ---- the programs, under their own user
 id "$ACCOUNT" >/dev/null 2>&1 || useradd --system --home-dir "$DATA" --shell /usr/sbin/nologin "$ACCOUNT"
 install -d -m 700 -o "$ACCOUNT" -g "$ACCOUNT" "$DATA"
-server() { (cd "$DATA" && runuser -u "$ACCOUNT" -- "$APP/bin/freerealms-server" "$@" --data "$DATA" 9>&-); }
 
-if systemctl is-active --quiet "$SERVICE"; then
-    say 'Stopping the server (it saves everything first)'
-    was_running=yes
-    systemctl stop "$SERVICE"
-fi
-if [ "$old" != "$new" ]; then
-    if [ -n "$old" ] && [ -f "$DATA/server.conf" ]; then
-        say 'Making a backup before the update'
-        server backup >"$work/backup.txt"
-        cat "$work/backup.txt"
-        backup="$(sed -n 's/^Backup made: //p' "$work/backup.txt")"
-    fi
-    say "Installing version $new"
-    rm -rf "$APP.new" "$APP.previous"
-    cp -R "$work/free-realms-server" "$APP.new"
-    chown -R root:root "$APP.new"
-    if [ -n "$old" ]; then
-        mv "$APP" "$APP.previous"
-        swapped=yes
-    fi
-    mv "$APP.new" "$APP"
-fi
-
-say 'The world (about 650 MB the first time)'
-(cd / && runuser -u "$ACCOUNT" -- python3 "$APP/prepare.py" "$DATA" >"$work/prepare.txt") || fail 'The world could not be downloaded. Run this script again.'
-tail -n 1 "$work/prepare.txt"
-
+# ---- the commands and services around it, before anything can be cut off
 cat >/usr/local/bin/freerealms-server <<END
 #!/bin/sh
 # Runs a server command as the server's own user.
@@ -220,6 +272,7 @@ cat >/usr/local/sbin/free-realms-backup <<END
 #!/usr/bin/env bash
 # Stop the server, copy players, settings and keys, start it again. Keeps the newest 14 copies.
 set -euo pipefail
+[ ! -d $UNDO ] || [ -f $UNDO/started ] || $COMMAND --recover
 exec 9>/run/free-realms-server.lock
 flock -w 600 9
 if systemctl is-active --quiet $SERVICE; then
@@ -252,15 +305,55 @@ OnCalendar=*-*-* 04:30:00
 [Install]
 WantedBy=timers.target
 END
+cat >/etc/systemd/system/free-realms-recover.service <<END
+[Unit]
+Description=Undo an update of the Free Realms Revival server that was cut off
+ConditionPathExists=$UNDO
+ConditionPathExists=!$UNDO/started
+
+[Service]
+Type=oneshot
+ExecStart=$COMMAND --recover
+END
+# So the server never starts on half an update, whoever starts it.
+mkdir -p "/etc/systemd/system/$SERVICE.service.d"
+cat >"/etc/systemd/system/$SERVICE.service.d/recover.conf" <<END
+[Unit]
+Requires=free-realms-recover.service
+After=free-realms-recover.service
+END
+[ "$self" -ef "$COMMAND" ] || install -m 755 "$self" "$COMMAND"
+systemctl daemon-reload
+if systemctl is-active --quiet "$SERVICE"; then
+    say 'Stopping the server (it saves everything first)'
+    was_running=yes
+    systemctl stop "$SERVICE"
+fi
+if [ "$old" != "$new" ]; then
+    backup=''
+    if [ -n "$old" ] && [ -f "$DATA/server.conf" ]; then
+        say 'Making a backup before the update'
+        server backup >"$work/backup.txt"
+        cat "$work/backup.txt"
+        backup="$(sed -n 's/^Backup made: //p' "$work/backup.txt")"
+    fi
+    say "Installing version $new"
+    rm -rf "$APP.new"
+    cp -R "$work/free-realms-server" "$APP.new"
+    chown -R root:root "$APP.new"
+    if [ -n "$old" ]; then
+        remember "$backup"
+        rm -rf "$APP"
+    fi
+    mv "$APP.new" "$APP"
+fi
+
+say 'The world (about 650 MB the first time)'
+as_account python3 "$APP/prepare.py" "$DATA" >"$work/prepare.txt" || fail 'The world could not be downloaded. Run this script again.'
+tail -n 1 "$work/prepare.txt"
+
 install -m 644 "$APP/free-realms-server.service" /etc/systemd/system/
 systemctl daemon-reload
-# A release that carries this script updates it too.
-for script in "$APP/install.sh" "$0"; do
-    if [ -f "$script" ]; then
-        [ "$script" -ef /usr/local/sbin/free-realms-install ] || install -m 755 "$script" /usr/local/sbin/free-realms-install
-        break
-    fi
-done
 
 # ---- settings
 say 'Settings'
@@ -296,28 +389,50 @@ if ! server setup "${flags[@]}"; then
 fi
 
 # ---- only the ports players need, and SSH
+# Only the first time, or when asked: after that the firewall is the owner's.
+not_on() {
+    echo "This computer's own firewall was left as it is: $1"
+    echo "Your provider's firewall still guards the server. Open there only UDP $game_port, UDP $login_port and TCP $account_port."
+    firewall='' # so that the next update looks again
+}
+ssh_ports() { # where SSH really listens; sshd's settings can say something else
+    ss -H -ltnp | awk '/"sshd"/ && $4 !~ /^(127\.|\[::1\])/ { sub(/.*:/, "", $4); print $4 }'
+    ! systemctl is-active --quiet ssh.socket || systemctl show --property=Listen --value ssh.socket | grep -oE '[0-9]+ \(Stream\)' | cut -d ' ' -f 1
+}
 if [ "$firewall" = yes ]; then
     say 'Firewall'
     game_port="$(setting game_port)" login_port="$(setting login_port)" account_port="$(setting account_port)"
-    if command -v netfilter-persistent >/dev/null && [[ "$(ufw status 2>/dev/null)" != 'Status: active'* ]]; then
+    ufw="$(ufw status 2>/dev/null || true)"
+    if command -v netfilter-persistent >/dev/null && [[ "$ufw" != 'Status: active'* ]]; then
         # Oracle Cloud's images: their own rules also protect the disk connection, so only add to them.
         for rule in "udp $game_port" "udp $login_port" "tcp $account_port"; do
             read -r kind port <<<"$rule"
             iptables -C INPUT -p "$kind" --dport "$port" -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -p "$kind" --dport "$port" -j ACCEPT
         done
         netfilter-persistent save
+    elif [[ "$ufw" != 'Status: active'* ]] && ufw show added | grep -q '^ufw '; then
+        not_on 'it is off, but has rules of yours. Turn it on yourself with: sudo ufw enable'
     else
-        ssh_ports="$(sshd -T 2>/dev/null | awk '$1 == "port" { print $2 }' || true)"
-        for port in ${ssh_ports:-22}; do ufw allow "$port/tcp" >/dev/null; done
-        ufw allow "$game_port/udp" >/dev/null
-        ufw allow "$login_port/udp" >/dev/null
-        ufw allow "$account_port/tcp" >/dev/null
-        ufw --force enable
+        ssh=''
+        if [[ "$ufw" != 'Status: active'* ]]; then
+            ssh="$(ssh_ports | sort -un || true)"
+        fi
+        if [ -n "$ssh" ] || [[ "$ufw" == 'Status: active'* ]]; then
+            for port in $ssh; do ufw allow "$port/tcp"; done
+            ufw allow "$game_port/udp"
+            ufw allow "$login_port/udp"
+            ufw allow "$account_port/tcp"
+            ufw --force enable
+        else
+            not_on 'it is not clear which port you use for SSH, and you must not be locked out.'
+        fi
     fi
 fi
+[ -z "$firewall" ] || echo "$firewall" >"$FIREWALL_CHOICE"
 
 if [ "$ready" = no ]; then
-    swapped=no
+    forget
+    update_command
     cat <<'END'
 
 Almost done. One step is left: the server needs a few files from your own copy of the game.
@@ -332,12 +447,16 @@ say 'Starting'
 systemctl enable --quiet --now free-realms-backup.timer
 systemctl enable --quiet "$SERVICE"
 systemctl reset-failed "$SERVICE" 2>/dev/null || true
-started=yes
+if [ -d "$UNDO" ]; then
+    touch "$UNDO/started"
+    sync
+fi
 systemctl start "$SERVICE"
 for _ in $(seq 150); do
     server status >"$work/status.txt" 2>&1 || true
     if grep -q ' is running\.$' "$work/status.txt"; then
-        swapped=no
+        forget
+        update_command
         cat "$work/status.txt"
         cat <<'END'
 

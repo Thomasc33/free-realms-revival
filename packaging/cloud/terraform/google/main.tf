@@ -110,6 +110,8 @@ resource "google_compute_address" "server" {
 resource "google_compute_instance" "server" {
   name         = "free-realms-server"
   machine_type = var.machine_type
+  # Another machine_type switches the computer off for a minute and keeps its disk.
+  allow_stopping_for_update = true
 
   boot_disk {
     initialize_params {
@@ -139,9 +141,12 @@ resource "google_compute_instance" "server" {
     enable_secure_boot = true
   }
 
-  # A newer Ubuntu image or setup file must never replace the computer that holds your players.
+  # This computer holds your players. Terraform stops with an error before it would delete or replace it, whatever
+  # the reason: another region or zone, a newer version of this file. "Delete everything" in the guide says how to allow it.
+  # A newer Ubuntu image or setup file is only for a new computer, so it is ignored.
   lifecycle {
-    ignore_changes = [boot_disk[0].initialize_params[0].image, metadata["user-data"]]
+    prevent_destroy = true
+    ignore_changes  = [boot_disk[0].initialize_params[0].image, metadata["user-data"]]
   }
 }
 

@@ -133,9 +133,12 @@ resource "aws_instance" "server" {
 
   tags = { Name = "free-realms-server" }
 
-  # A newer Ubuntu image or setup file must never replace the computer that holds your players.
+  # This computer holds your players. Terraform stops with an error before it would delete or replace it, whatever
+  # the reason: another region or zone, a newer version of this file. "Delete everything" in the guide says how to allow it.
+  # A newer Ubuntu image or setup file and another SSH key are only for a new computer, so they are ignored.
   lifecycle {
-    ignore_changes = [ami, user_data]
+    prevent_destroy = true
+    ignore_changes  = [ami, key_name, user_data]
   }
 }
 
