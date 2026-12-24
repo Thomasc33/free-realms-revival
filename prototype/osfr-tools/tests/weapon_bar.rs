@@ -10,6 +10,7 @@
 //! `Gameplay::handle_in_world`.
 use osfr_tools::{
     account_store::AccountRole,
+    character_admin::{Change, Edit, JobSet},
     character_store::CharacterState,
     chat,
     gameplay::{Gameplay, Outcome},
@@ -318,6 +319,27 @@ fn a_job_whose_weapon_is_unknown_here_fights_with_a_starter_until_it_is_known() 
     let second = give(&mut away, &character, SECOND, 15_000);
     away.handle_in_world(&equip(second, BRAWLER, 7), &character, 16_000).unwrap();
     assert_eq!(equipped_item(&away, BRAWLER, 7), second);
+}
+
+/// The job's learned state is compared with the save, which also names the jobs that wait there.
+#[test]
+fn an_operator_teaches_a_job_and_undoes_it_while_an_unknown_job_waits() {
+    const NEW: i32 = 900_001;
+    let fixture = Fixture::new();
+    let mut saved = Gameplay::load(fixture.content(), None).unwrap().state();
+    let profiles = saved.profiles.as_mut().unwrap();
+    profiles.active = NEW;
+    profiles.unlocked = [1, NEW].into();
+    profiles.experience = [(NEW, 250)].into();
+    let jobs = saved.profiles.clone();
+    let mut game = Gameplay::load(fixture.content(), Some(saved)).unwrap();
+    let before = game.state();
+    game.admin_edit(&Edit::Job(BRAWLER, JobSet::Learn { active: false }), 1, 100).unwrap();
+    let after = game.state();
+    assert_eq!(after.profiles.as_ref().unwrap().unlocked, [1, BRAWLER, NEW].into());
+    let undo = Change::between(&before, &after).inverse();
+    game.admin_edit(&Edit::Apply(undo), 1, 200).unwrap();
+    assert_eq!(game.state().profiles, jobs);
 }
 
 #[test]

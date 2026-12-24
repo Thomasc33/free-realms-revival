@@ -500,9 +500,10 @@ impl Gameplay {
     ) -> Result<(), AdminError> {
         // The jobs are checked before anything moves: an undo of a learn after another job
         // was learned or switched to is stale, not a refused switch.
-        let learned = self.profiles.as_ref().map(|p| &p.state().unlocked);
+        // A change is made from two saves, so it names the jobs that wait there too (`Profiles::saved`).
+        let learned = self.profiles.as_ref().map(|p| p.saved().unlocked);
         if (change.learned.as_ref())
-            .is_some_and(|[from, _]| !learned.is_some_and(|l| l.iter().eq(from)))
+            .is_some_and(|[from, _]| !learned.as_ref().is_some_and(|l| l.iter().eq(from)))
         {
             return Err(stale("the learned jobs"));
         }
@@ -565,10 +566,10 @@ impl Gameplay {
         };
         let profiles =
             (self.profiles.as_ref()).ok_or_else(|| refused("this character has no jobs"))?;
-        if !profiles.state().unlocked.iter().eq(from) {
+        let mut state = profiles.saved();
+        if !state.unlocked.iter().eq(from) {
             return Err(stale("the learned jobs"));
         }
-        let mut state = profiles.state().clone();
         state.unlocked = to.iter().copied().collect();
         let directory = (self.profile_content_directory.clone())
             .ok_or_else(|| refused("this character has no job content"))?;
