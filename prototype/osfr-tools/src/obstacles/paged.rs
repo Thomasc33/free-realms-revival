@@ -41,6 +41,7 @@ impl PagedZone {
         file.read_exact(&mut header).map_err(|_| "not an OSFROBS1 obstacle file")?;
         let length = usize::try_from(length).map_err(|_| "obstacle file is over the size limit")?;
         let (grid, triangles, items) = ZoneObstacles::grid_from_header(&header, length)?;
+        check(&mut file, grid.cols as usize * grid.rows as usize, triangles, items)?;
         Ok(Self {
             grid,
             triangles,
@@ -149,6 +150,50 @@ impl PagedZone {
     }
 }
 
+/// The rules of `ZoneObstacles::from_bytes` for all that follows the header, so a damaged zone is
+/// refused as a whole here too and not one cell at a time. Reads the file once, a piece at a time.
+fn check(file: &mut File, buckets: usize, triangles: usize, items: usize) -> Result<(), String> {
+    let mut buffer = vec![0; 1 << 18];
+    let mut words = |count: usize, good: &mut dyn FnMut(&[[u8; 4]]) -> bool| {
+        let mut left = count * 4;
+        while left > 0 {
+            let part = left.min(buffer.len());
+            file.read_exact(&mut buffer[..part]).map_err(|error| error.to_string())?;
+            if !good(buffer[..part].as_chunks().0) {
+                return Ok(false);
+            }
+            left -= part;
+        }
+        Ok::<_, String>(true)
+    };
+    let finite = |part: &[[u8; 4]]| {
+        part.iter().fold(true, |good, word| good & f32::from_le_bytes(*word).is_finite())
+    };
+    if !words(triangles * 9, &mut |part| finite(part))? {
+        return Err("obstacle triangle is not finite".into());
+    }
+    let mut before = None;
+    let rising = words(buckets + 1, &mut |part| {
+        part.iter().all(|word| {
+            let start = u32::from_le_bytes(*word) as usize;
+            match before.replace(start) {
+                None => start == 0,
+                Some(last) => (last..=last + MAX_BUCKET_ITEMS).contains(&start),
+            }
+        })
+    })?;
+    if !rising || before != Some(items) {
+        return Err("obstacle bucket starts are inconsistent".into());
+    }
+    let known = |part: &[[u8; 4]]| {
+        part.iter().fold(true, |good, word| good & ((u32::from_le_bytes(*word) as usize) < triangles))
+    };
+    if !words(items, &mut |part| known(part))? {
+        return Err("obstacle bucket names a missing triangle".into());
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -179,6 +224,16 @@ mod tests {
         fs::write(dir.join("zone_8.obs"), b"OSFROBS1 but damaged").unwrap();
         let (loaded, paged) = (Obstacles::load(&dir), Obstacles::load_paged(&dir));
         assert!(paged.has(7) && !paged.has(8) && !paged.has(9));
+        // Damage that only shows far into the file refuses the zone in both.
+        let good = town().to_bytes();
+        let starts = HEADER + town().triangle_count() * 36;
+        let last = good.len() - 4;
+        for (at, word) in [(HEADER, 0x7fc0_0000u32), (starts, 1), (starts + 40, u32::MAX), (last, u32::MAX)] {
+            let mut bad = good.clone();
+            bad[at..at + 4].copy_from_slice(&word.to_le_bytes());
+            fs::write(dir.join("zone_8.obs"), bad).unwrap();
+            assert!(!Obstacles::load(&dir).has(8) && !Obstacles::load_paged(&dir).has(8), "{at}");
+        }
         let (mut blocked, mut floors) = (0, 0);
         for step in 0..12_000 {
             let (x, z) = ((step % 217) as f32 - 4.0, (step * 7 % 219) as f32 - 5.0);
