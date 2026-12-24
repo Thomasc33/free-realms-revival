@@ -6,9 +6,9 @@
 //!
 //! `Gameplay::talk_to_npc` now picks, in order: a completed talk step's own line, the greeting,
 //! the quest line (`QuestEngine::talk_line`: an active quest's open goal line, else the closing
-//! line of the last quest handed in here), then the stock "Hello!" (`Global.Text.139503`).
-//! Every body must be a stock client line: the launcher's `locale-additions.json` rows are on
-//! no install until the launcher writes them.
+//! line of the last quest handed in here), the person's line of `townsfolk_lines.json`, then the
+//! stock "Hello!" (`Global.Text.139503`). Every body must be a line the client has: stock, or one
+//! of the townsfolk's own that the launcher adds (`release/locale-additions.json`).
 //!
 //! Every quest NPC is clicked through a real `Gateway` session (26/8, the menu's Talk row
 //! through 26/10), moved beside each one by the GM panel's relocation
@@ -190,6 +190,7 @@ fn every_quest_npc_says_a_stock_line_when_it_offers_nothing() {
         .state();
     let mut failures = Vec::new();
     let mut sent = BTreeSet::new();
+    let townsfolk = osfr_tools::townsfolk_lines::load(&content_dir()).expect("the lines load");
     // Every live and calendar event held on (`on`) or off (`off`), as an admin's overrides do.
     let calendar = EventCalendar::load(&content_dir()).expect("the event calendar loads");
     let on = fixture.open_live_events(shipped.engine.live_events().keys().copied());
@@ -217,7 +218,8 @@ fn every_quest_npc_says_a_stock_line_when_it_offers_nothing() {
             "{status:?}: most Talks offered something"
         );
         if status == QuestStatus::Completed {
-            // Nothing is active, so no step line: the greeting, the closing line, or Hello.
+            // Nothing is active, so no step line: the greeting, the closing line, the person's
+            // first idle line, or Hello.
             for (&npc, &body) in &pass.quiet {
                 let closing = (shipped.enabled.iter())
                     .filter(|id| shipped.engine.turnin_npc_id(**id) == Some(npc))
@@ -225,6 +227,7 @@ fn every_quest_npc_says_a_stock_line_when_it_offers_nothing() {
                     .last();
                 let want = (shipped.greetings.get(&npc).copied())
                     .or(closing)
+                    .or_else(|| townsfolk.get(&npc).map(|person| person.string_ids[0]))
                     .unwrap_or(HELLO);
                 if body != want {
                     failures.push(format!("{status:?}: {npc} said {body}, not {want}"));
@@ -265,9 +268,10 @@ fn every_quest_npc_says_a_stock_line_when_it_offers_nothing() {
         }
     }
     sent.extend(pass.sent);
-    // Every body sent is a non-empty line of the stock 2014 client locale.
+    // Every body sent is a non-empty line of the stock 2014 client locale, or a townsfolk line.
     let hashes: BTreeMap<u32, u32> = sent
         .iter()
+        .filter(|id| !(6_300_000..6_310_000).contains(*id))
         .map(|id| (locale_hash(*id as i32), *id))
         .collect();
     let rows = npc_greetings::locale_rows(&hashes.keys().copied().collect());
