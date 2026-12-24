@@ -3581,9 +3581,9 @@
       "name": "Skullz Thug",
       "texture_alias": "skullz_mohawkthug",
       "position": [
-        700,
-        -3.85,
-        2000
+        846,
+        -2.15,
+        2035
       ],
       "heading": 0.0,
       "max_health": 180,
@@ -3604,7 +3604,7 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders."
+          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders. The camp keeps the band distance (tests/field_camps.rs) from the level 3 Sandscale homes: the bank between their two camps."
         }
       ]
     },
@@ -3616,9 +3616,9 @@
       "name": "Skullz Thug",
       "texture_alias": "skullz_mohawkthug",
       "position": [
-        680,
-        -2.05,
-        2020
+        832,
+        -5.1,
+        2031
       ],
       "heading": 0.8,
       "max_health": 180,
@@ -3639,7 +3639,7 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders."
+          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders. The camp keeps the band distance (tests/field_camps.rs) from the level 3 Sandscale homes: the bank between their two camps."
         }
       ]
     },
@@ -3651,9 +3651,9 @@
       "name": "Skullz Thug",
       "texture_alias": "skullz_mohawkthug",
       "position": [
-        724,
-        -4.85,
-        2002
+        843,
+        -2.6,
+        2022
       ],
       "heading": 1.6,
       "max_health": 180,
@@ -3674,7 +3674,7 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders."
+          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders. The camp keeps the band distance (tests/field_camps.rs) from the level 3 Sandscale homes: the bank between their two camps."
         }
       ]
     },
@@ -3686,9 +3686,9 @@
       "name": "Skullz Thug",
       "texture_alias": "skullz_mohawkthug",
       "position": [
-        750,
-        -5.85,
-        1990
+        835,
+        -4.825,
+        2043
       ],
       "heading": 2.4,
       "max_health": 180,
@@ -3709,7 +3709,7 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders."
+          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders. The camp keeps the band distance (tests/field_camps.rs) from the level 3 Sandscale homes: the bank between their two camps."
         }
       ]
     },
@@ -3721,9 +3721,9 @@
       "name": "Skullz Thug",
       "texture_alias": "skullz_mohawkthug",
       "position": [
-        712,
-        -5.85,
-        2024
+        847,
+        -2.825,
+        2049
       ],
       "heading": 3.2,
       "max_health": 180,
@@ -3744,7 +3744,7 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders."
+          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders. The camp keeps the band distance (tests/field_camps.rs) from the level 3 Sandscale homes: the bank between their two camps."
         }
       ]
     },
@@ -3756,9 +3756,9 @@
       "name": "Skullz Thug",
       "texture_alias": "skullz_mohawkthug",
       "position": [
-        690,
-        -2.05,
-        1985
+        836,
+        -5.3,
+        2056
       ],
       "heading": 4.0,
       "max_health": 180,
@@ -3779,7 +3779,7 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders."
+          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders. The camp keeps the band distance (tests/field_camps.rs) from the level 3 Sandscale homes: the bank between their two camps."
         }
       ]
     },
@@ -3791,9 +3791,9 @@
       "name": "Skullz Thug",
       "texture_alias": "skullz_mohawkthug",
       "position": [
-        738,
-        1.15,
-        1972
+        848,
+        -2.3,
+        2062
       ],
       "heading": 4.8,
       "max_health": 180,
@@ -3814,7 +3814,7 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders."
+          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders. The camp keeps the band distance (tests/field_camps.rs) from the level 3 Sandscale homes: the bank between their two camps."
         }
       ]
     },
@@ -3826,9 +3826,9 @@
       "name": "Skullz Thug",
       "texture_alias": "skullz_mohawkthug",
       "position": [
-        664,
-        -1.25,
-        2008
+        880,
+        -2.8,
+        2065
       ],
       "heading": 5.6,
       "max_health": 180,
@@ -3849,7 +3849,7 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders."
+          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders. The camp keeps the band distance (tests/field_camps.rs) from the level 3 Sandscale homes: the bank between their two camps."
         }
       ]
     },
@@ -3862,7 +3862,7 @@
       "texture_alias": "",
       "position": [
         22,
-        38.45,
+        38.35,
         1089
       ],
       "heading": 0.0,
@@ -4212,7 +4212,7 @@
       "texture_alias": "",
       "position": [
         160,
-        59.55,
+        59.35,
         1291
       ],
       "heading": 1.8,
@@ -4317,7 +4317,7 @@
       "texture_alias": "",
       "position": [
         104,
-        38.45,
+        38.35,
         1063
       ],
       "heading": 4.2,
@@ -4422,7 +4422,7 @@
       "texture_alias": "",
       "position": [
         -12,
-        37.05,
+        36.9,
         1045
       ],
       "heading": 0.4,
@@ -4632,7 +4632,7 @@
       "texture_alias": "",
       "position": [
         72,
-        40.95,
+        40.8,
         1025
       ],
       "heading": 5.2,
@@ -4737,7 +4737,7 @@
       "texture_alias": "",
       "position": [
         111,
-        37.75,
+        37.575,
         1033
       ],
       "heading": 1.4,
@@ -5059,7 +5059,7 @@
       "texture_alias": "",
       "position": [
         85,
-        40.85,
+        40.65,
         1011
       ],
       "heading": 2.4,
@@ -5238,9 +5238,9 @@
       "name": "Gloam Construct",
       "texture_alias": "",
       "position": [
-        100,
-        37.65,
-        1040
+        107,
+        39.9,
+        1094
       ],
       "heading": 0.2,
       "max_health": 260,
@@ -5261,7 +5261,7 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders."
+          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders. They keep the band distance (tests/field_camp_separation.rs) from the level 5 wolves and vipers."
         }
       ]
     },
@@ -5273,9 +5273,9 @@
       "name": "Gloam Construct",
       "texture_alias": "",
       "position": [
-        108,
-        38.35,
-        1058
+        123,
+        40.4,
+        1094
       ],
       "heading": 1.0,
       "max_health": 260,
@@ -5296,7 +5296,7 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders."
+          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders. They keep the band distance (tests/field_camp_separation.rs) from the level 5 wolves and vipers."
         }
       ]
     },
@@ -5308,9 +5308,9 @@
       "name": "Gloam Construct",
       "texture_alias": "",
       "position": [
-        92,
-        38.45,
-        1052
+        115,
+        40.425,
+        1103
       ],
       "heading": 1.8,
       "max_health": 260,
@@ -5331,7 +5331,7 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders."
+          "evidence": "(R) Spots, number and fighting values are chosen after the Roughriders. They keep the band distance (tests/field_camp_separation.rs) from the level 5 wolves and vipers."
         }
       ]
     },
