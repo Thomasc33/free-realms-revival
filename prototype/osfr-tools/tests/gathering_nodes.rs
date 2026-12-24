@@ -655,6 +655,8 @@ fn mining_chain(run: &Type8Run) -> Vec<(usize, usize)> {
 fn finish_shipped_mining(gateway: &mut Gateway, id: i32, base_ms: u64) {
     for step in 0..6000 {
         let run = mining_run(gateway);
+        // The movie takes no move while it lays out a reshuffled board.
+        let now = base_ms + step * 2 + u64::from(run.reshuffles) * 1_500;
         if run.phase == Type8Phase::LevelComplete {
             return;
         }
@@ -674,7 +676,7 @@ fn finish_shipped_mining(gateway: &mut Gateway, id: i32, base_ms: u64) {
             send(
                 gateway,
                 &payload(id, &format!("OnIdleMsg\t{list}")),
-                base_ms + step * 2,
+                now,
             );
             continue;
         }
@@ -688,7 +690,7 @@ fn finish_shipped_mining(gateway: &mut Gateway, id: i32, base_ms: u64) {
             send(
                 gateway,
                 &payload(id, &format!("OnLevelEventMsg\t50\t{x}\t{y}")),
-                base_ms + step * 2,
+                now,
             );
             continue;
         }
@@ -701,7 +703,7 @@ fn finish_shipped_mining(gateway: &mut Gateway, id: i32, base_ms: u64) {
         send(
             gateway,
             &payload(id, &format!("OnChainMsg\t{list}")),
-            base_ms + step * 2,
+            now,
         );
     }
     let run = mining_run(gateway);
