@@ -51,6 +51,9 @@ pub const LOOK_TABLES: [&str; 3] = [
 /// The gateway reads the English text for item and quest names.
 pub const LOCALE: &str = "en_us_data.dat";
 
+/// The settings in a backup whose world is not in it yet.
+const UNFINISHED_SETTINGS: &str = "server.conf.unfinished";
+
 /// The keys that make this server itself. `handoff.key` lives for one run only.
 pub const KEYS: [&str; 3] = ["server.id", "listing.key", "console.json"];
 
@@ -168,10 +171,14 @@ impl World {
 
     /// The settings and the keys that make this server itself, as far as they are there.
     pub fn copy_settings(&self, to: &Path) -> Result<(), String> {
+        self.copy_settings_as(to, "server.conf")
+    }
+
+    fn copy_settings_as(&self, to: &Path, settings: &str) -> Result<(), String> {
         private_dir(to)?;
         private_dir(&to.join("keys"))?;
         let files = KEYS.iter().map(|name| (self.key(name), to.join("keys").join(name)));
-        for (from, to) in files.chain([(self.config(), to.join("server.conf"))]) {
+        for (from, to) in files.chain([(self.config(), to.join(settings))]) {
             match fs::read(&from) {
                 Ok(bytes) => write_private(&to, &bytes)?,
                 Err(error) if error.kind() == io::ErrorKind::NotFound => {}
@@ -210,7 +217,7 @@ impl World {
         }
         let swapped = (|| {
             if let Some(kept) = &kept {
-                self.copy_settings(kept)?;
+                self.copy_settings_as(kept, UNFINISHED_SETTINGS)?;
             }
             for (name, bytes) in keys {
                 write_private(&self.key(name), bytes)?;
@@ -246,7 +253,17 @@ impl World {
             return Ok(None);
         };
         // If this fails, `finish_restore` of the next command does it.
-        Ok(Some(if fs::rename(&previous, kept.join("state")).is_ok() { kept } else { previous }))
+        Ok(Some(if self.keep_previous(&kept).is_ok() { kept } else { previous }))
+    }
+
+    /// Move `state.previous` into its backup. The settings get their name just before it, so a folder with
+    /// a `server.conf` has its world too, or the next command brings it.
+    fn keep_previous(&self, kept: &Path) -> io::Result<()> {
+        let settings = kept.join(UNFINISHED_SETTINGS);
+        if settings.exists() {
+            fs::rename(settings, kept.join("server.conf"))?;
+        }
+        fs::rename(self.previous(), kept.join("state"))
     }
 
     /// A restore or import that was cut off leaves the world that was here in `state.previous`. Without a
@@ -278,9 +295,11 @@ impl World {
                 let name = dir.file_name().unwrap_or_default().to_string_lossy().into_owned();
                 name.starts_with("freerealms-before-") && dir.join("keys").is_dir() && !dir.join("state").exists()
             });
-            let to = begun.max().unwrap_or_else(|| self.new_backup("before-restore"));
+            // The latest one; older ones are left from attempts that were cut off before they moved anything.
+            let latest = begun.max_by_key(|dir| fs::metadata(dir).and_then(|dir| dir.modified()).ok());
+            let to = latest.unwrap_or_else(|| self.new_backup("before-restore"));
             private_dir(&to)?;
-            fs::rename(&previous, to.join("state")).map_err(failed)?;
+            self.keep_previous(&to).map_err(failed)?;
             println!("A restore or import was cut off. The world that was here before it is kept in {}", to.display());
         } else {
             fs::remove_dir_all(&previous).map_err(failed)?;
