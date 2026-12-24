@@ -19,9 +19,27 @@ pub struct Found {
     roaming: PathBuf,
 }
 
+/// Whether a world is here or on its way in: a move that was cut off can leave only `state.ready` or
+/// `state.replaced`, and the next start finishes it. The empty folders and locks of a refused one are none.
+pub fn has_world(root: &Path) -> bool {
+    ["state", "state.ready", "state.replaced"].iter().any(|name| holds_files(&root.join("server").join(name)))
+}
+
+/// A folder that cannot be read counts: nothing may take its place.
+fn holds_files(folder: &Path) -> bool {
+    let files = match fs::read_dir(folder) {
+        Ok(files) => files,
+        Err(error) => return error.kind() != std::io::ErrorKind::NotFound,
+    };
+    files.flatten().any(|entry| match entry.file_type() {
+        Ok(kind) if kind.is_dir() => holds_files(&entry.path()),
+        _ => !entry.file_name().to_string_lossy().ends_with(".lock"),
+    })
+}
+
 /// The characters to offer to a launcher whose files are in `root`. `None` when it has its own.
 pub fn find(root: &Path) -> Option<Found> {
-    if !platform::USES_WINE || root.join("server/state").exists() {
+    if !platform::USES_WINE || has_world(root) {
         return None;
     }
     wine::windows_folders().iter().find_map(|prefix| in_prefix(prefix))
@@ -55,7 +73,7 @@ impl Making {
 /// a world that is here by now is another launcher's, and the player hears that first.
 pub fn starting(root: &Path, new: bool) -> Result<Making> {
     let making = Making::take(root)?;
-    if new && root.join("server/state").exists() {
+    if new && has_world(root) {
         return Err("The world was not started. Another launcher window has made one here in the meantime, new or with your copied characters. Press PLAY to play that one.".into());
     }
     Ok(making)
@@ -84,7 +102,7 @@ pub fn copy(found: &Found, root: &Path, config: &Path) -> Result<serde_json::Val
 fn copy_then(found: &Found, root: &Path, config: &Path, still_good: impl Fn() -> Result<()>) -> Result<serde_json::Value> {
     let _making = Making::take(root)?;
     let state = root.join("server/state");
-    let still_none = || match state.exists() {
+    let still_none = || match has_world(root) {
         true => Err("Nothing was copied. Another launcher window has made a world here in the meantime, new or with your copied characters. PLAY starts that one. The other app still has its characters.".to_owned()),
         false => Ok(()),
     };
@@ -117,7 +135,7 @@ fn copy_then(found: &Found, root: &Path, config: &Path, still_good: impl Fn() ->
     let mut run = || -> Result<()> {
         // What is here stays. Only the key of our own realm makes room for the one that the characters
         // belong to: without characters it opens nothing. It is kept beside it.
-        let wanted: Vec<_> = parts.iter().filter(|(from, to)| from.is_dir() && (!to.exists() || *to == own)).collect();
+        let wanted: Vec<_> = parts.iter().filter(|(from, to)| from.is_dir() && (!to.exists() || *to == own || *to == state)).collect();
         for (from, to) in &wanted {
             // The folder itself may be a link to another disk; what it leads to is copied.
             tree(&from.canonicalize().map_err(disk)?, &beside(to, ".copying"), to.starts_with(config))?;
@@ -127,6 +145,8 @@ fn copy_then(found: &Found, root: &Path, config: &Path, still_good: impl Fn() ->
         for (_, to) in wanted {
             if *to == own && to.exists() {
                 fs::rename(to, &aside).map_err(disk)?;
+            } else if *to == state && to.exists() {
+                fs::remove_dir_all(to).map_err(disk)?; // no world, as was just seen
             } else if to.exists() {
                 continue; // a game downloaded in the meantime
             }
@@ -220,6 +240,39 @@ mod tests {
         assert_eq!(fs::read_to_string(config.join("profiles/local-realm.before-copy/key.ed25519")).unwrap(), "older");
         fs::remove_dir_all(&top).unwrap();
     }
+
+    /// The first world of this launcher came from the phone, and the launcher ended between the two moves.
+    /// The other app's characters and key must not take its place. What a refused move leaves is no world.
+    #[test]
+    fn a_world_on_its_way_in_counts_and_the_rest_of_a_refused_one_does_not() {
+        let top = std::env::temp_dir().join(format!("osfr-cut-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&top);
+        let write = |path: PathBuf, text: &str| {
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        };
+        let user = top.join("prefix/drive_c/users/me/AppData");
+        write(user.join("Local/FreeRealmsExpanded/server/state/1.json"), "copied");
+        write(user.join("Roaming/FreeRealmsExpanded/profiles/local-realm/key"), "copied");
+        let found = in_prefix(&top.join("prefix")).unwrap();
+        for left in ["state.ready", "state.replaced"] {
+            let (root, config) = (top.join(left), top.join(left).join("config"));
+            write(root.join("server").join(left).join("1.json"), "from the phone");
+            write(config.join("profiles/local-realm/key"), "mine");
+            assert!(has_world(&root) && find(&root).is_none());
+            assert!(copy_then(&found, &root, &config, || Ok(())).unwrap_err().starts_with("Nothing was copied."));
+            assert_eq!(fs::read_to_string(config.join("profiles/local-realm/key")).unwrap(), "mine");
+            assert!(starting(&root, true).is_err());
+        }
+        let root = top.join("refused");
+        write(root.join("server/state/characters/.osfr-gateway.lock"), "");
+        write(root.join("server/state/character.json.gateway.lock"), "");
+        assert!(!has_world(&root) && starting(&root, true).is_ok());
+        copy_then(&found, &root, &root.join("config"), || Ok(())).unwrap();
+        assert_eq!(fs::read_to_string(root.join("server/state/1.json")).unwrap(), "copied");
+        fs::remove_dir_all(&top).unwrap();
+    }
+
     /// Two launchers show the offer. Whoever is first makes the world; the other one changes nothing.
     #[test]
     fn of_two_launchers_only_one_makes_the_world() {

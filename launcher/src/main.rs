@@ -1099,7 +1099,7 @@ impl Launcher {
                 // systems with the packages' app have something to copy.
                 let making = platform::USES_WINE.then(|| osfr_launcher::bring::starting(&root, new_world.load(Ordering::Relaxed)));
                 let made = making.transpose().and_then(|_making| own_world::Own::of(&root)?.prepare());
-                if root.join("server/state").exists() {
+                if osfr_launcher::bring::has_world(&root) {
                     new_world.store(false, Ordering::Relaxed); // made, or the player hears of the other one now
                 }
                 made?;
