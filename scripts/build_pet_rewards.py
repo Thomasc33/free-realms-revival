@@ -146,6 +146,10 @@ def display(item, coats):
     if len(coats) > 1 and item.get("tint_alias"):
         shared = len(os.path.commonprefix(aliases)) if len(aliases) > 1 else 0
         coat = item["tint_alias"][shared:].strip("-_ ") or item["tint_alias"]
+        # "base" and "default" are the artists' words: "Wolf (blue)", and plain "Bat".
+        coat = re.sub(r"^base\d*[-_ ]+", "", coat)
+        if coat == "default":
+            return name
         return f"{name} ({coat.replace('_', ' ').replace('-', ' ')})"
     return name
 
