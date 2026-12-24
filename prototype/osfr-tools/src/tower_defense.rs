@@ -937,6 +937,21 @@ mod tests {
         }
     }
 
+    /// The movie adds 300 per life and the perfect bonus after every wave without a loss; the goals are the
+    /// client's own texts, so the bonus has to reach them.
+    #[test]
+    fn a_round_without_a_loss_reaches_its_score_goal() {
+        let td = TowerDefense::new(&content()).unwrap();
+        for (game, level) in td.levels.iter() {
+            let map: Vec<&str> = level.texts[1].split('^').collect();
+            let field = |at: usize| map[at].parse::<u32>().unwrap();
+            let best = field(8) * (field(7) * field(20) + field(17));
+            for rule in level.row.progress.iter().filter(|rule| matches!(rule.counts, GoalCount::Score)) {
+                assert!(best >= rule.target, "game {game}: {best} of {}", rule.target);
+            }
+        }
+    }
+
     #[test]
     fn shipped_content_resolves_every_game_into_its_rows() {
         let td = TowerDefense::new(&content()).unwrap();
@@ -952,7 +967,7 @@ mod tests {
         assert_eq!(level.texts[0], "OnGameDataMsg\t150");
         assert!(level.texts[1].starts_with("OnMapDataMsg\t150^150^1^1^1^"));
         assert!(
-            level.texts[1].ends_with("^0.8^"),
+            level.texts[1].ends_with("^0.6^"),
             "the trailing ^ survives ChopLastChar"
         );
         assert_eq!(level.texts.last().unwrap(), "OnGameDataCompleteMsg");

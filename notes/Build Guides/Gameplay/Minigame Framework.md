@@ -96,6 +96,15 @@ All game types share one window, `Main.wndScoreScreen` (`scoreScreen.gfx`). It h
 
 Natively proven results presentation: after a crafting win the order on the wire is `OnGameWonMsg` (to the movie), then **39/18, 39/47 (one `scoreTotalScore` row), 39/19**, then the client's automatic 39/7, then, when the player clicks the original Close, a 4-byte 26/42. The page reads "YOU WIN!", the recipe name and "TOTAL SCORE". The server must keep terminal state until the Close arrives. (native run)
 
+#### Tower Defense: difficulty and score
+
+The rules, the timing and the score are the client movie's; the numbers per map come from `tower_defense.json`. The original's live tables never shipped, so these values are ours (R).
+
+- **Enemy health.** With the authored values (0.65 medium, 0.8 hard on the first map) no test round was won. Medium maps now have the authored value x 0.5 / 0.65, hard maps x 0.6 / 0.8. Easy maps are unchanged.
+- **Really won, one round each:** Penguin Produce - Easy (game 350, PC client, all 15 lives), Medium (game 250, phone app, 4 of 15 lives left), Hard (game 150, phone app, 1 of 15 lives left). The other eleven maps only follow the same factors and are not proven.
+- **Score.** After every wave the movie adds 300 per life, 4 per coin, 1 per tick left, 50 per unused power-up, and the perfect bonus if no life was lost. The score goals are the client's own texts ("Score 905,000 points"). With the movie's default bonus of 5,000 many of them were out of reach, so each map's bonus is now goal / waves - 4,500, rounded up to 100 and at least 5,000: a round without a lost life reaches its goal. The two won rounds in the app scored 125,283 (medium, old bonus) and 195,629 (hard), so no score goal has been reached in play yet.
+- **Reward.** Score and score goals pay nothing; a win pays `win_coins`.
+
 #### Prize wheel
 
 - **Data.** The wheel is populated when the score screen finishes its transition (`PopulateLootWheel`). Candidate prizes are the rows of `BaseClient.MiniGame.RewardPreview.Entries`; the preview bundle (`BaseClient.MiniGame.RewardPreview`) adds a Coins slot (icon 22663, label locale 6513) and an Experience slot (icon 9, label locale 426522) when those amounts are positive. The wheel is shown only when the status is above 0 and there is at least one *entry* row; otherwise the screen skips to the normal pages. Header strings are "Congratulations!", "You won" and "Click here!". (client Lua, client locale, video: eight-slot wheel, centre item, prize pop-ups)
