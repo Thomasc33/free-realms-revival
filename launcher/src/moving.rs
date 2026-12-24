@@ -56,7 +56,9 @@ type Squares = egui::ColorImage;
 /// The phone's world, before the player says yes to it.
 #[derive(Clone, Debug, Default)]
 struct Question {
-    device: String,
+    title: String,
+    /// What the window says after a yes.
+    doing: String,
     lines: Vec<String>,
     /// Who could do more or less. In another colour.
     access: Vec<String>,
@@ -298,10 +300,9 @@ impl Launcher {
                 (Screen::Code { picture, code, until, note }, pressed.filter(|pressed| *pressed != COPY))
             }
             Screen::Question(question, answer) => {
-                let title = format!("Use the world from {}?", question.device);
                 let no = (if question.here { KEEP } else { NO }, 130.0, true);
                 let buttons = if question.admin { vec![(USE_ADMIN, 190.0, true), (USE_AS_IS, 180.0, true), no] } else { vec![(USE, 150.0, true), no] };
-                let pressed = self.dialog(ctx, "rd-move-question", Vec2::new(640.0, 440.0), &title, &buttons, |ui| {
+                let pressed = self.dialog(ctx, "rd-move-question", Vec2::new(640.0, 440.0), &question.title, &buttons, |ui| {
                     question.lines.iter().for_each(|line| white(ui, line));
                     for line in &question.access {
                         ui.label(RichText::new(line).color(Color32::from_rgb(255, 236, 160)));
@@ -314,7 +315,7 @@ impl Launcher {
                         _ => Answer::No,
                     };
                     let _ = answer.send(said);
-                    let text = if said != Answer::No { format!("Your {HERE} takes the world from {}...", question.device) } else { "One moment...".into() };
+                    let text = if said != Answer::No { question.doing } else { "One moment...".into() };
                     (Screen::Wait(text), None)
                 } else {
                     (Screen::Question(question, answer), None)
@@ -403,7 +404,6 @@ fn work(root: &Path, task: Task, stop: &AtomicBool, tell: &dyn Fn(Note)) -> Resu
         return Err("Your game server is too old for this. Open the launcher while you are online: it updates the server by itself. Then try again.".into());
     }
     let world = own.open().map_err(|error| own.explain(&error))?;
-    let closed_before = own.local.whitelist().is_file();
     match task {
         Task::Phone => {
             drop(turn); // until the player says yes
@@ -415,19 +415,8 @@ fn work(root: &Path, task: Task, stop: &AtomicBool, tell: &dyn Fn(Note)) -> Resu
             list(&own, &world, said, tell)
         }
         Task::Restore(name) => {
-            own.room_for_earlier()?;
-            let said = match go_back(&own, &world, &name) {
-                Ok(()) => {
-                    changed(&own, &world, tell);
-                    let mut said = "You are back in that world. PLAY starts it. The one you had is kept here.".to_owned();
-                    if !closed_before && own.local.whitelist().is_file() {
-                        said = format!("{said} {NOBODY_NEW}");
-                    }
-                    said
-                }
-                Err(_) if own.unfinished() => UNFINISHED.into(),
-                Err(error) => error.to_string(),
-            };
+            drop(turn); // here too
+            let said = restore(&own, &world, &name, stop, tell)?;
             list(&own, &world, said, tell)
         }
     }
@@ -512,11 +501,9 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
             let lines = question(&device, &incoming.characters, incoming.present.as_deref(), incoming.only_history);
             let here = incoming.present.is_some();
             let admin = offers_admin(&incoming.access, own.others());
-            let mut access = access(&incoming.access, here);
-            if admin {
-                access.push(ADMIN.into());
-            }
-            tell(Note::Ask(Question { device, lines, access, here, admin }, answer));
+            let access = access(&incoming.access, here, admin);
+            let (title, doing) = (format!("Use the world from {device}?"), format!("Your {HERE} takes the world from {device}..."));
+            tell(Note::Ask(Question { title, doing, lines, access, here, admin }, answer));
             // The window drops its end when it closes, and that is a no.
             let said = player.recv().ok().filter(|_| !stop.load(Ordering::Relaxed)).unwrap_or(Answer::No);
             let yes = said != Answer::No;
@@ -554,13 +541,7 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
             lines.push("Your earlier world is kept under Earlier worlds.".into());
         }
         if admin {
-            lines.push(match own.be_admin(world) {
-                Ok(()) => "You are admin in it.".into(),
-                Err(error) => {
-                    log::warn!("the role in the world that came in: {error}");
-                    "You are not admin in it yet. The next PLAY tries that again.".into()
-                }
-            });
+            lines.push(be_admin(own, world).into());
         }
         if !closed_before && own.local.whitelist().is_file() {
             lines.push(NOBODY_NEW.into());
@@ -637,14 +618,19 @@ fn question(device: &str, there: &[Sheet], here: Option<&[Sheet]>, only_history:
     if only_history {
         return vec![capital(format!("{device} goes on with the world of this {HERE}. Your progress stays as it is."))];
     }
-    let mut lines = vec![format!("There: {}.", sheets(there))];
+    compare(&sheets(there), here.map(sheets))
+}
+
+fn compare(there: &str, here: Option<String>) -> Vec<String> {
+    let mut lines = vec![format!("There: {there}.")];
     match here {
-        Some(here) => lines.extend([format!("Here now: {}.", sheets(here)), "Your present world is kept under Earlier worlds.".into()]),
+        Some(here) => lines.extend([format!("Here now: {here}."), "Your present world is kept under Earlier worlds.".into()]),
         None => lines.push(format!("There is no world on this {HERE} yet.")),
     }
     lines
 }
 
+const UNREADABLE: &str = "a world that cannot be read";
 const ADMIN: &str = "This is your own world. As admin you can use the Admin page and cheats in it (suggested).";
 
 /// Whether the player may choose to be admin in the world that comes in: they are here (or would be, in a
@@ -657,7 +643,7 @@ fn offers_admin(all: &[Access], others: usize) -> bool {
 }
 
 /// What changes for whom, and what to do about it.
-fn access(all: &[Access], here: bool) -> Vec<String> {
+fn access(all: &[Access], here: bool, admin: bool) -> Vec<String> {
     let mut lines = Vec::new();
     for one in all {
         let who = if one.characters.is_empty() { "a player without a character".to_owned() } else { one.characters.join(", ") };
@@ -691,7 +677,69 @@ fn access(all: &[Access], here: bool) -> Vec<String> {
         let no = if here { "keep yours" } else { "press Not now" };
         lines.push(format!("If you do not know them, {no}."));
     }
+    if admin {
+        lines.push(ADMIN.into());
+    }
     lines
+}
+
+fn be_admin(own: &Own, world: &World) -> &'static str {
+    match own.be_admin(world) {
+        Ok(()) => "You are admin in it.",
+        Err(error) => {
+            log::warn!("the role in the world that came in: {error}");
+            "You are not admin in it yet. The next PLAY tries that again."
+        }
+    }
+}
+
+/// Back to an earlier world, in what the list then says. It may be the phone's and never played here, so
+/// the player is asked first if anyone could do more or less in it.
+fn restore(own: &Own, world: &World, name: &str, stop: &AtomicBool, tell: &dyn Fn(Note)) -> Result<String, String> {
+    own.room_for_earlier()?;
+    let failed = |error: savesync::Error| own.explain(&error);
+    let changes = world.access_to(name).map_err(failed)?;
+    let present = match world.snapshot() {
+        Ok(mine) => mine.map(|mine| sheets(&world.characters(mine.header()))),
+        Err(error @ (Error::Running | Error::Io(_))) => return Err(failed(error)),
+        Err(_) => Some(UNREADABLE.into()),
+    };
+    let here = present.is_some();
+    let admin = changes.as_ref().is_some_and(|all| offers_admin(all, own.others()));
+    let access = changes.as_ref().map_or_else(|| vec!["Who can join that world cannot be read.".into()], |all| access(all, here, admin));
+    let mut wish = Answer::Yes;
+    if !access.is_empty() {
+        let kept = world.backups().map_err(failed)?.into_iter().find(|one| one.name == name);
+        let there = kept.and_then(|one| one.header).map_or_else(|| UNREADABLE.into(), |header| sheets(&world.characters(&header)));
+        let (title, doing) = ("Go back to this world?".into(), format!("Your {HERE} goes back to that world..."));
+        let (answer, player) = mpsc::channel();
+        tell(Note::Ask(Question { title, doing, lines: compare(&there, present), access, here, admin }, answer));
+        // As for the phone's world: a closed window is a no.
+        wish = player.recv().ok().filter(|_| !stop.load(Ordering::Relaxed)).unwrap_or(Answer::No);
+    }
+    if wish == Answer::No {
+        return Ok(format!("Nothing was changed on this {HERE}."));
+    }
+    let _turn = own.turn()?;
+    if world.access_to(name).map_err(failed)? != changes {
+        return Ok(format!("Your world has changed in the meantime. Nothing was changed on this {HERE}. Try again."));
+    }
+    let closed_before = own.local.whitelist().is_file();
+    Ok(match go_back(own, world, name) {
+        Ok(()) => {
+            changed(own, world, tell);
+            let mut said = "You are back in that world. PLAY starts it. The one you had is kept here.".to_owned();
+            if admin && wish == Answer::Admin {
+                said = format!("{said} {}", be_admin(own, world));
+            }
+            if !closed_before && own.local.whitelist().is_file() {
+                said = format!("{said} {NOBODY_NEW}");
+            }
+            said
+        }
+        Err(_) if own.unfinished() => UNFINISHED.into(),
+        Err(error) => error.to_string(),
+    })
 }
 
 fn go_back(own: &Own, world: &World, name: &str) -> savesync::Result<()> {
@@ -749,7 +797,7 @@ impl Launcher {
                 }
             }
             1 => Screen::Question(
-                Question { device: "a phone with a name of forty letters..".into(), lines: vec![format!("There: {names}."); 3], access: vec![format!("New player who can join: {names} (admin)."); 3], here: true, admin: true },
+                Question { title: "Use the world from a phone with a name of forty letters..?".into(), doing: String::new(), lines: vec![format!("There: {names}."); 3], access: vec![format!("New player who can join: {names} (admin)."); 3], here: true, admin: true },
                 mpsc::channel().0,
             ),
             _ => Screen::Earlier(vec![kept("1"), kept("2")], NOBODY_NEW.into(), Some("2".into())),
@@ -778,14 +826,14 @@ mod tests {
             sanctions,
         };
         let yours = one(true, "", Some("admin"), Some("player"), false, false);
-        assert_eq!(access(std::slice::from_ref(&yours), true), ["You would be player, not admin."]);
+        assert_eq!(access(std::slice::from_ref(&yours), true, false), ["You would be player, not admin."]);
         let all = [
             yours,
             one(false, "Kim Reed", None, Some("admin"), true, false),
             one(false, "", Some("player"), None, false, false),
             one(false, "Bo Lark", Some("player"), Some("admin"), true, true),
         ];
-        assert_eq!(access(&all, true), [
+        assert_eq!(access(&all, true, false), [
             "You would be player, not admin.",
             "New player who can join: Kim Reed (admin).",
             "No longer in this world: a player without a character.",
@@ -794,7 +842,7 @@ mod tests {
             "A mute or ban of Bo Lark changes.",
             "If you do not know them, keep yours.",
         ]);
-        assert_eq!(access(&all[1..2], false)[1], "If you do not know them, press Not now.");
+        assert_eq!(access(&all[1..2], false, false)[1], "If you do not know them, press Not now.");
     }
 
     /// What the window is told while a phone brings its world and the player says yes.
@@ -1030,6 +1078,74 @@ mod tests {
         fs::write(&tool, works).unwrap();
         go_back(&own, &world, &name).unwrap();
         assert!(fs::read_to_string(&store).unwrap().contains("Kim"));
+        [here, there].into_iter().for_each(|root| fs::remove_dir_all(root).unwrap());
+    }
+
+    /// An earlier world has a friend in it, or the player is no admin there.
+    #[cfg(unix)]
+    #[test]
+    fn going_back_asks_who_may_do_what_if_that_changes() {
+        use own_world::tests::{asked, played};
+        use std::fs;
+        let ((here, own), (there, phone)) = (played("ask", "Kim"), played("ask-phone", "Ari"));
+        let store = own.local.account_store();
+        let change = |what: &str, id: &str, to: serde_json::Value| {
+            let mut all: serde_json::Value = serde_json::from_slice(&fs::read(&store).unwrap()).unwrap();
+            all["store"][what][id] = to;
+            fs::write(&store, all.to_string()).unwrap();
+        };
+        let has = |name: &str| fs::read_to_string(&store).unwrap().contains(name);
+        change("characters", "2", serde_json::json!({"identity": {"first_name": "Bo", "last_name": "Vale"}}));
+        change("accounts", "8", serde_json::json!({"login_name_hash": vec![8; 32], "character_guids": [2]}));
+        bring(&own, &phone, || ());
+        let world = own.open().unwrap();
+        let earlier = |first: &str| {
+            let all = world.backups().unwrap();
+            let is = |one: &&Backup| one.header.as_ref().is_some_and(|header| sheets(&world.characters(header)).contains(first));
+            all.iter().find(is).unwrap().name.clone()
+        };
+        let back = |to: &str, answer: Option<Answer>, meanwhile: &dyn Fn()| {
+            let question = RefCell::new(None);
+            let said = restore(&own, &world, &earlier(to), &AtomicBool::new(false), &|note| {
+                if let Note::Ask(asked, player) = note {
+                    meanwhile();
+                    answer.into_iter().for_each(|answer| player.send(answer).unwrap());
+                    question.replace(Some(asked));
+                }
+            });
+            (said.unwrap(), question.into_inner())
+        };
+
+        // No, and a window that was closed.
+        for answer in [Some(Answer::No), None] {
+            let (said, question) = back("Kim", answer, &|| ());
+            let question = question.unwrap();
+            assert!(question.access[0] == "New player who can join: Bo Vale (player)." && question.access[1].contains("keep yours"));
+            assert!(question.lines[0].contains("Kim") && question.lines[1].contains("Ari") && question.here && !question.admin);
+            assert!(said.starts_with("Nothing was changed") && has("Ari"), "{said}");
+        }
+        // The player agreed to something else than what would happen now.
+        let (said, _) = back("Kim", Some(Answer::Yes), &|| change("roles", "7", "admin".into()));
+        assert!(said.contains("has changed") && has("Ari"), "{said}");
+        let (said, _) = back("Kim", Some(Answer::Yes), &|| ());
+        assert!(said.starts_with("You are back") && has("Kim"), "{said}");
+
+        // Ari is admin in the world that was here last. The one of the phone, without it, waits on the phone still.
+        let (_, question) = back("Ari", Some(Answer::Yes), &|| ());
+        assert!(question.unwrap().access.iter().any(|line| line == "You would be admin, not player.") && has("Ari"));
+        // Alone in both and no admin in the earlier one: offered, and done only if chosen.
+        change("roles", "7", serde_json::Value::Null);
+        change("characters", "1", serde_json::json!({"identity": {"first_name": "Lou", "last_name": "Vale"}}));
+        world.import(&phone.open().unwrap().snapshot().unwrap().unwrap(), savesync::Replace::Chosen).unwrap();
+        change("roles", "7", "admin".into());
+        let before = asked(&here).matches("set-role").count();
+        let (said, question) = back("Lou", Some(Answer::Admin), &|| ());
+        assert!(question.unwrap().admin && said.contains("You are admin in it.") && has("Lou"), "{said}");
+        assert_eq!(asked(&here).matches("set-role").count(), before + 1);
+        // Nobody can do more or less: no question. (The stand-in for `osfr-account` changes no role.)
+        world.import(&phone.open().unwrap().snapshot().unwrap().unwrap(), savesync::Replace::Chosen).unwrap();
+        let (said, question) = back("Lou", None, &|| ());
+        assert!(question.is_none() && said.starts_with("You are back"), "{said}");
         [here, there].into_iter().for_each(|root| fs::remove_dir_all(root).unwrap());
     }
 
