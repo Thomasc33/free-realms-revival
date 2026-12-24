@@ -981,6 +981,22 @@ mod tests {
         assert_eq!(enemies, [5, 3, 2]);
     }
 
+    /// With no reload the movie moves a waiting weapon two pictures at a time (`DelayedTower.delayedAttack` and
+    /// `Tower.towerBehavior` one each), so it passes over a shoot picture with an odd number and hardly ever fires.
+    #[test]
+    fn no_tower_swings_past_its_shoot_picture() {
+        /// Hammer, critical and delayed towers.
+        const SWING: [&str; 3] = ["1", "4", "5"];
+        for row in &content().towers {
+            let f: Vec<&str> = row.split('^').collect();
+            let (picture, reload): (u32, u32) = (f[14].parse().unwrap(), f[15].parse().unwrap());
+            assert!(
+                !SWING.contains(&f[5]) || picture % 2 == 0 || reload >= picture,
+                "{row}"
+            );
+        }
+    }
+
     #[test]
     fn a_cleared_map_wins_once_and_the_data_goes_out_once() {
         let mut td = TowerDefense::new(&content()).unwrap();
