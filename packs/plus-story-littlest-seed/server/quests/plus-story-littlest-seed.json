@@ -8,54 +8,31 @@
    "prerequisite_quest_ids": [],
    "objectives": [
     {
-     "kind": "visit_position",
+     "kind": "collect_node",
      "id": 1,
      "text_string_id": 7300110,
-     "zone_id": 0,
-     "position": [
-      -1289.8,
-      -14.38,
-      350.1
-     ],
-     "radius": 6,
+     "node_type": "plus-story-green-crumb",
+     "quantity": 3,
      "source": [
       {
        "kind": "reconstructed",
-       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. At the planter that already stands in the street."
-      }
-     ]
-    },
-    {
-     "kind": "visit_position",
-     "id": 2,
-     "text_string_id": 7300111,
-     "zone_id": 0,
-     "position": [
-      -1291.8,
-      -15.0,
-      338.4
-     ],
-     "radius": 6,
-     "source": [
-      {
-       "kind": "reconstructed",
-       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. At the crates and barrels that already stand in the street."
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. Pickups made for this quest."
       }
      ]
     },
     {
      "kind": "talk_to_npc",
-     "id": 3,
-     "text_string_id": 7300116,
+     "id": 2,
+     "text_string_id": 7300115,
      "npc_id": 9790100015,
      "lines": [
       {
-       "text_id": 7300112,
-       "response_text_id": 7300113
+       "text_id": 7300111,
+       "response_text_id": 7300112
       },
       {
-       "text_id": 7300114,
-       "response_text_id": 7300115
+       "text_id": 7300113,
+       "response_text_id": 7300114
       }
      ],
      "complete_after_dialogue": true,
@@ -68,17 +45,17 @@
     },
     {
      "kind": "talk_to_npc",
-     "id": 4,
-     "text_string_id": 7300121,
+     "id": 3,
+     "text_string_id": 7300120,
      "npc_id": 9790100001,
      "lines": [
       {
-       "text_id": 7300117,
-       "response_text_id": 7300118
+       "text_id": 7300116,
+       "response_text_id": 7300117
       },
       {
-       "text_id": 7300119,
-       "response_text_id": 7300120
+       "text_id": 7300118,
+       "response_text_id": 7300119
       }
      ],
      "complete_after_dialogue": true,
@@ -1042,7 +1019,7 @@
     {
      "kind": "talk_to_npc",
      "id": 1,
-     "text_string_id": 7300714,
+     "text_string_id": 7300716,
      "npc_id": 9790100006,
      "lines": [
       {
@@ -1052,6 +1029,10 @@
       {
        "text_id": 7300712,
        "response_text_id": 7300713
+      },
+      {
+       "text_id": 7300714,
+       "response_text_id": 7300715
       }
      ],
      "complete_after_dialogue": true,
@@ -1065,25 +1046,25 @@
     {
      "kind": "finish_minigame",
      "id": 2,
-     "text_string_id": 7300715,
+     "text_string_id": 7300717,
      "minigame_id": 631,
      "count": 1,
      "source": [
       {
        "kind": "reconstructed",
-       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. Starts from the Games window or at the speedway. Any place counts, no Kart Driver job is asked."
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. The Games row Wildwood Kart Racing (28) and Johnny Thunder both start this sprint while the quest is open. Any place counts, no Kart Driver job is asked."
       }
      ]
     },
     {
      "kind": "talk_to_npc",
      "id": 3,
-     "text_string_id": 7300718,
+     "text_string_id": 7300720,
      "npc_id": 9790100006,
      "lines": [
       {
-       "text_id": 7300716,
-       "response_text_id": 7300717
+       "text_id": 7300718,
+       "response_text_id": 7300719
       }
      ],
      "complete_after_dialogue": true,
@@ -1143,59 +1124,63 @@
     {
      "kind": "talk_to_npc",
      "id": 2,
-     "text_string_id": 7300828,
+     "text_string_id": 7300830,
      "npc_id": 9790100007,
      "lines": [
       {
        "text_id": 7300811,
+       "response_text_id": 7300812
+      },
+      {
+       "text_id": 7300813,
        "choices": [
         {
-         "response_text_id": 7300812,
+         "response_text_id": 7300814,
          "then": [
           {
-           "text_id": 7300813,
-           "response_text_id": 7300814
+           "text_id": 7300815,
+           "response_text_id": 7300816
           }
          ]
         },
         {
-         "response_text_id": 7300815,
+         "response_text_id": 7300817,
          "then": [
           {
-           "text_id": 7300816,
-           "response_text_id": 7300817
+           "text_id": 7300818,
+           "response_text_id": 7300819
           }
          ]
         },
         {
-         "response_text_id": 7300818,
+         "response_text_id": 7300820,
          "then": [
           {
-           "text_id": 7300819,
-           "response_text_id": 7300820
+           "text_id": 7300821,
+           "response_text_id": 7300822
           }
          ]
         }
        ]
       },
       {
-       "text_id": 7300821,
+       "text_id": 7300823,
        "choices": [
         {
-         "response_text_id": 7300822,
+         "response_text_id": 7300824,
          "then": [
           {
-           "text_id": 7300823,
-           "response_text_id": 7300824
+           "text_id": 7300825,
+           "response_text_id": 7300826
           }
          ]
         },
         {
-         "response_text_id": 7300825,
+         "response_text_id": 7300827,
          "then": [
           {
-           "text_id": 7300826,
-           "response_text_id": 7300827
+           "text_id": 7300828,
+           "response_text_id": 7300829
           }
          ]
         }
@@ -1453,7 +1438,7 @@
      "source": [
       {
        "kind": "reconstructed",
-       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. The camp west of Seaside, level 5. A click opens a private fight against three of them, so two wins fill the goal. The server changes the job by itself."
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. Two camps, south and north of Seaside, level 5. A click opens a private fight against three of them, so two wins fill the goal. The server changes the job by itself."
       }
      ]
     },
@@ -1904,7 +1889,7 @@
      "source": [
       {
        "kind": "reconstructed",
-       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. The camp by the Haunted Mines west of Blackspore, level 5, 7 of them. A click opens a private fight against three of them, so two wins fill the goal. The server changes the job by itself."
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. The camp by the Haunted Mines south of Blackspore, level 5, 7 of them. A click opens a private fight against three of them, so two wins fill the goal. The server changes the job by itself."
       }
      ]
     },
@@ -1974,7 +1959,7 @@
   {
    "id": 4110017,
    "title_string_id": 7301700,
-   "giver_npc_id": 9790100004,
+   "giver_npc_id": 9790100017,
    "prerequisite_quest_ids": [
     4110016
    ],
@@ -1996,7 +1981,7 @@
      "kind": "talk_to_npc",
      "id": 2,
      "text_string_id": 7301717,
-     "npc_id": 9790100004,
+     "npc_id": 9790100017,
      "lines": [
       {
        "text_id": 7301711,
@@ -2771,7 +2756,7 @@
      "kind": "talk_to_npc",
      "id": 3,
      "text_string_id": 7302420,
-     "npc_id": 9790100002,
+     "npc_id": 9790100018,
      "lines": [
       {
        "text_id": 7302418,
@@ -2884,7 +2869,7 @@
      "kind": "talk_to_npc",
      "id": 2,
      "text_string_id": 7302520,
-     "npc_id": 9000000107,
+     "npc_id": 9790100016,
      "lines": [
       {
        "text_id": 7302518,
@@ -2903,7 +2888,7 @@
      "kind": "talk_to_npc",
      "id": 3,
      "text_string_id": 7302523,
-     "npc_id": 9790100010,
+     "npc_id": 9000000107,
      "lines": [
       {
        "text_id": 7302521,
@@ -3744,7 +3729,7 @@
      "kind": "finish_minigame",
      "id": 1,
      "text_string_id": 7310410,
-     "minigame_id": 603,
+     "minigame_id": 39,
      "count": 1,
      "require": {
       "max_placement": 4
@@ -3752,7 +3737,7 @@
      "source": [
       {
        "kind": "reconstructed",
-       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. Starts from the Games window. Other cars are driven by the server."
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. The Games row Wildwood Demo Derby, or Mad Jack beside Nana. Other cars are driven by the server."
       }
      ]
     },
@@ -3821,7 +3806,7 @@
      "source": [
       {
        "kind": "reconstructed",
-       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. At the Snowhill soccer field. The server fills both teams. The match puts the player into the Soccer Star job by itself."
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. The Games row Snowhill Soccer, or the soccer field there. The server fills both teams. The match puts the player into the Soccer Star job by itself."
       }
      ]
     },
@@ -3876,9 +3861,9 @@
   {
    "id": 4110106,
    "title_string_id": 7310600,
-   "giver_npc_id": 9790100010,
+   "giver_npc_id": 9790100016,
    "prerequisite_quest_ids": [
-    4110016
+    4110022
    ],
    "objectives": [
     {
@@ -3898,7 +3883,7 @@
      "kind": "talk_to_npc",
      "id": 2,
      "text_string_id": 7310621,
-     "npc_id": 9790100010,
+     "npc_id": 9790100016,
      "lines": [
       {
        "text_id": 7310611,
@@ -3980,9 +3965,9 @@
   {
    "id": 4110107,
    "title_string_id": 7310700,
-   "giver_npc_id": 9790100004,
+   "giver_npc_id": 9790100017,
    "prerequisite_quest_ids": [
-    4110004
+    4110017
    ],
    "objectives": [
     {
@@ -4061,7 +4046,7 @@
      "kind": "talk_to_npc",
      "id": 5,
      "text_string_id": 7310722,
-     "npc_id": 9790100004,
+     "npc_id": 9790100017,
      "lines": [
       {
        "text_id": 7310714,
@@ -4116,21 +4101,22 @@
   {
    "id": 4110108,
    "title_string_id": 7310800,
-   "giver_npc_id": 9790100002,
+   "giver_npc_id": 9790100014,
    "prerequisite_quest_ids": [
-    4110006
+    4110030,
+    4110110
    ],
    "objectives": [
     {
      "kind": "finish_minigame",
      "id": 1,
      "text_string_id": 7310810,
-     "minigame_id": 257,
+     "minigame_id": 357,
      "count": 1,
      "source": [
       {
        "kind": "reconstructed",
-       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. Tower Defense, from the Games window. No job is asked."
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. Two rows are called Gardening 101 - Medium and only one would count, so the easy one, which is there once. No job is asked."
       }
      ]
     },
@@ -4138,7 +4124,7 @@
      "kind": "talk_to_npc",
      "id": 2,
      "text_string_id": 7310815,
-     "npc_id": 9790100002,
+     "npc_id": 9790100014,
      "lines": [
       {
        "text_id": 7310811,
@@ -4271,14 +4257,14 @@
    "title_string_id": 7311000,
    "giver_npc_id": 9790100011,
    "prerequisite_quest_ids": [
-    4110029
+    4110030
    ],
    "objectives": [
     {
      "kind": "collect_node",
      "id": 1,
      "text_string_id": 7311010,
-     "node_type": "plus-story-empty-jar",
+     "node_type": "plus-story-shy-jar",
      "quantity": 3,
      "source": [
       {

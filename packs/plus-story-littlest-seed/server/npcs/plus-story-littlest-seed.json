@@ -30,8 +30,8 @@
     4110004,
     4110007,
     4110024,
-    4110101,
-    4110103
+    4110103,
+    4110101
    ],
    "quests_given": [],
    "quests_accepted": [],
@@ -66,9 +66,7 @@
    "placement_confidence": "low",
    "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
    "greeting_string_id": 7320011,
-   "quest_ids_given": [
-    4110108
-   ],
+   "quest_ids_given": [],
    "quests_given": [],
    "quests_accepted": [],
    "vendor_stock": null,
@@ -80,7 +78,8 @@
     }
    ],
    "quest_gate": {
-    "after_completed": 4110001
+    "after_completed": 4110001,
+    "until_completed": 4110017
    }
   },
   {
@@ -146,9 +145,7 @@
    "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
    "greeting_string_id": 7320031,
    "quest_ids_given": [
-    4110005,
-    4110017,
-    4110107
+    4110005
    ],
    "quests_given": [],
    "quests_accepted": [],
@@ -159,7 +156,10 @@
      "kind": "reconstructed",
      "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
     }
-   ]
+   ],
+   "quest_gate": {
+    "until_completed": 4110012
+   }
   },
   {
    "npc_id": 9790100006,
@@ -185,8 +185,8 @@
    "greeting_string_id": 7321051,
    "quest_ids_given": [
     4110008,
-    4110010,
-    4110104
+    4110104,
+    4110010
    ],
    "quests_given": [],
    "quests_accepted": [],
@@ -219,7 +219,7 @@
    "placement": "reference_data",
    "placement_source": "plus-story",
    "placement_confidence": "low",
-   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client. TWO PLACES: text 7300811 tells the player.",
    "greeting_string_id": 7321061,
    "quest_ids_given": [
     4110009,
@@ -238,6 +238,84 @@
    ],
    "quest_gate": {
     "after_completed": 4110007
+   }
+  },
+  {
+   "npc_id": 9790100017,
+   "name": "Professor Dabney Quibble",
+   "name_string_id": 7321160,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 490,
+   "position": [
+    -1022.6,
+    -29.2,
+    300.9
+   ],
+   "heading": 3.4,
+   "scale": 1.0,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
+   "greeting_string_id": 7321161,
+   "quest_ids_given": [
+    4110017,
+    4110107
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ],
+   "quest_gate": {
+    "after_completed": 4110014
+   }
+  },
+  {
+   "npc_id": 9790100018,
+   "name": "Sprig",
+   "name_string_id": 7321170,
+   "zone": "Sanctuary",
+   "zone_id": 10,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 4469,
+   "position": [
+    -1281.8,
+    -14.4,
+    373.6
+   ],
+   "heading": 1.2,
+   "scale": 0.8,
+   "placement": "reference_data",
+   "placement_source": "plus-story",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
+   "greeting_string_id": 7321171,
+   "quest_ids_given": [],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+    }
+   ],
+   "quest_gate": {
+    "after_completed": 4110023,
+    "until_completed": 4110029
    }
   },
   {
@@ -260,7 +338,7 @@
    "placement": "reference_data",
    "placement_source": "plus-story",
    "placement_confidence": "low",
-   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client. TWO PLACES: text 7301102 tells the player.",
    "greeting_string_id": 7321071,
    "quest_ids_given": [
     4110011,
@@ -346,8 +424,7 @@
    "quest_ids_given": [
     4110014,
     4110015,
-    4110016,
-    4110106
+    4110016
    ],
    "quests_given": [],
    "quests_accepted": [],
@@ -360,7 +437,8 @@
     }
    ],
    "quest_gate": {
-    "after_completed": 4110013
+    "after_completed": 4110013,
+    "until_completed": 4110022
    }
   },
   {
@@ -468,7 +546,7 @@
    "placement": "reference_data",
    "placement_source": "plus-story",
    "placement_confidence": "low",
-   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client. TWO PLACES: text 7302602 tells the player.",
    "greeting_string_id": 7321121,
    "quest_ids_given": [
     4110026
@@ -499,9 +577,9 @@
    ],
    "model_id": 4469,
    "position": [
-    -1151.0,
+    -1151.8,
     5.6,
-    378.0
+    378.4
    ],
    "heading": 3.0,
    "scale": 0.9,
@@ -511,7 +589,8 @@
    "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
    "greeting_string_id": 7321131,
    "quest_ids_given": [
-    4110030
+    4110030,
+    4110108
    ],
    "quests_given": [],
    "quests_accepted": [],
@@ -529,7 +608,7 @@
   },
   {
    "npc_id": 9790100015,
-   "name": "Sprig",
+   "name": "Humming Pea",
    "name_string_id": 7321140,
    "zone": "Sanctuary",
    "zone_id": 10,
@@ -563,8 +642,8 @@
    "quest_gate": {
     "quest": 4110001,
     "objectives": [
-     3,
-     4
+     2,
+     3
     ]
    }
   },
@@ -592,7 +671,8 @@
    "greeting_string_id": 7321151,
    "quest_ids_given": [
     4110023,
-    4110028
+    4110028,
+    4110106
    ],
    "quests_given": [],
    "quests_accepted": [],

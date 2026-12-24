@@ -2,7 +2,8 @@
 
 It reads the pack's quests, NPCs, pick-ups, job list and text, lays them over data/content, and reports:
 missing NPCs, items, enemies, minigames, pick-ups and texts; ids used twice or outside the pack's ranges; quests nobody
-can reach; people who are away when a quest needs them; what mod format 2 refuses; talks that cannot end; texts nothing uses; texts too long for the window or too hard to read; and anything a
+can reach; people who are away when a quest needs them, or in two places at once; offers a declined quest would hide; goals
+that do not say how (the emote's command, the game's name in the Games window, the kind of pet a trick asks for); what mod format 2 refuses; talks that cannot end; texts nothing uses; texts too long for the window or too hard to read; and anything a
 level 1 player alone cannot do: levels, jobs, strong enemies, long walks. It lists the STAND-IN rows. With --client it also checks models and text-id clashes against a
 client folder (read only). Exit code 1 when something is wrong.
 
@@ -49,6 +50,13 @@ GOALS = {
     "use_item": {"item_id", "count"}, "perform_pet_trick": {"trick_id", "count"},
 }
 UNPROVEN = {"perform_pet_trick"}  # a quest with one of these must be skippable
+# What a player may not want, or not be able, to do; a giver offers only the first open quest, so these stand last.
+EFFORT = {"finish_minigame": 1, "use_item": 1, "defeat": 2, "perform_pet_trick": 3}
+EMOTES = TOOLS.parent / "src" / "restoration" / "piece_093.rs"
+# Where a named place is, as (x, z): +x is north and +z is east, by the client's own directions. A mine and a field are camps or people there.
+MAP = {"Sanctuary": (-1283, 375), "Queensfields": (-1495, 395), "Wildwood": (-2254, 583), "Wugachug": (54, -418), "Seaside": (-520, -1165),
+       "Snowhill": (58, 364), "Blackspore": (-2099, 1071), "old mine": (-2590, 1005)}
+WINDS = ("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west")
 
 
 def read(path):
@@ -81,7 +89,11 @@ class Checker:
             self.in_field[kind] = max(self.in_field.get(kind, 0), camp["level"])
             self.camp_places.setdefault(kind, []).extend(bodies[m] for m in camp.get("members", []) if m in bodies)
         self.minigames = self.open_games()
-        self.tricks = json.dumps(read(CONTENT / "pets.json"))
+        self.tricks = [(model["adr"].split("_")[0], {trick["id"] for trick in model.get("tricks", [])})
+                       for model in read(CONTENT / "pets.json")["models"]]
+        self.emotes = re.findall(r'\("([a-z]+)", (\d+)\)', EMOTES.read_text(encoding="utf-8").split("EMOTE_COMMANDS", 1)[1].split("];", 1)[0])
+        self.rows, self.names = self.games_window(), {}
+        self.races = {row["game_id"] for row in read(CONTENT / "kart_rows.json")["rows"]}
         self.stand_ins, self.legs = [], []
         self.npc_ids = {**self.base_npcs, **{n["npc_id"]: n for n in self.npcs}}
         self.client_keys, self.models = self.read_client() if client else (None, None)
@@ -98,13 +110,31 @@ class Checker:
         found.add(read(CONTENT / "artifact_hunt.json")["game_id"])
         return found
 
+    @staticmethod
+    def games_window():
+        """Minigame -> name texts of the Games window rows that start it and count for it, as the server joins them."""
+        listed = [row for row in read(CONTENT / "activity_catalogue.json")["rows"] if row["category"] not in (10, 99)]
+        found = {}
+        for row in listed:
+            if row["category"] != 22:
+                found.setdefault(row["content_id"], set()).add(row["name_id"])
+        for game in read(CONTENT / "soccer.json")["games"]:  # joined by name
+            found[game["id"]] = {row["name_id"] for row in listed if row["category"] == 22 and row["name_id"] == game["name_id"]}
+        tracks = {row["game_id"]: row.get("track") for row in read(CONTENT / "kart_rows.json")["rows"]}
+        for game, track in tracks.items():  # an open quest's race stands in for the speedway's own row
+            if game not in found and track:
+                found[game] = {name for other, names in list(found.items()) if tracks.get(other) == track for name in names}
+        return found
+
     def read_client(self):
-        keys = set()
+        keys, wanted = set(), {jenkins_lookup2(f"Global.Text.{name}"): name for names in self.rows.values() for name in names}
         with (self.client / "locale" / "en_us_data.dat").open(encoding="utf-8-sig", errors="replace") as lines:
             for line in lines:
                 head = line.split("\t", 1)[0]
                 if head.isdigit():
                     keys.add(int(head))
+                    if int(head) in wanted:
+                        self.names[wanted[int(head)]] = line.rstrip("\r\n").rsplit("\t", 1)[-1]
         models = {int(line.split("^", 1)[0]) for line in
                   (self.client / "Resources" / "Models.txt").read_text(errors="replace").splitlines()
                   if line[:1].isdigit()}
@@ -185,11 +215,84 @@ class Checker:
                 self.fail(where, "none of these enemies stands in the open world")
             elif max(levels) > MAX_ENEMY_LEVEL:
                 self.fail(where, f"enemies of level {max(levels)} are too strong for a new player")
-        if kind == "perform_pet_trick" and not re.search(rf"\b{goal['trick_id']}\b", self.tricks):
-            self.fail(where, f"trick {goal['trick_id']} does not exist")
+        self.says_how(where, goal, kind)
         if kind == "finish_minigame" and goal["minigame_id"] not in self.minigames:
             self.fail(where, f"minigame {goal['minigame_id']} does not exist, or needs a job a new player lacks")
         return None
+
+    def says_how(self, where, goal, kind):
+        text = self.text.get(goal["text_string_id"], "")
+        if kind == "emote_at" and not any(re.search(rf"/{name}\b", text) for name, phrase in self.emotes if int(phrase) == goal["phrase_id"]):
+            self.fail(where, "does not say which command does the emote")
+        if kind == "finish_minigame":
+            names = self.rows.get(goal["minigame_id"], set())
+            if not names:
+                self.fail(where, f"no row of the Games window starts minigame {goal['minigame_id']}")
+            if "(Games" not in text:
+                self.fail(where, "does not say that the game starts in the Games window")
+            if self.names:
+                words = {name: set(re.findall(r"\w+", self.names.get(name, "?").lower())) for name in names}
+                if names and not any(need <= set(re.findall(r"\w+", text.lower())) for need in words.values()):
+                    self.fail(where, f"does not name the Games window row: {sorted(self.names.get(n, '?') for n in names)}")
+                twins = {other for other, rows in self.rows.items() if other != goal["minigame_id"] and rows - names
+                         and {self.names.get(r) for r in rows} & {self.names.get(n) for n in names}}
+                same = {other for other, rows in self.rows.items() if other != goal["minigame_id"] and other not in self.races and rows & names}
+                if twins | same:
+                    self.fail(where, f"another row of the Games window has the same name and does not count: {sorted(twins | same)}")
+        if kind == "perform_pet_trick":
+            can = {species for species, tricks in self.tricks if goal["trick_id"] in tricks}
+            if not can:
+                self.fail(where, f"trick {goal['trick_id']} does not exist")
+            elif can != {species for species, tricks in self.tricks if tricks} and not all(re.search(rf"\b{species}\b", text) for species in can):
+                self.fail(where, f"only some pets have this trick, and the goal does not say so: {sorted(can)}")
+
+    def compass(self, where, text_id, giver):
+        """A direction in a text must fit the map: 'south of X' is seen from X, any other from the place named first or from the giver."""
+        for sentence in re.split(r"(?<=[.!?])\s", self.text.get(text_id, "")):
+            for word in re.findall(rf"\b({'|'.join(sorted(WINDS, key=len, reverse=True))})\b", sentence.lower()):
+                named = [name for name in MAP if name in sentence]
+                start = next((name for name in named if f"{word} of {name}" in sentence), None)
+                target = next((name for name in named if name != start), None)
+                if not target:
+                    self.fail(where, f"says {word}, but names no place that is on the checker's map: {sentence[:70]!r}")
+                    continue
+                here = MAP[start] if start else giver
+                north, east = MAP[target][0] - here[0], MAP[target][1] - here[1]
+                off = abs((math.degrees(math.atan2(east, north)) - 45 * WINDS.index(word) + 180) % 360 - 180)
+                if off > 30:
+                    real = WINDS[round(math.degrees(math.atan2(east, north)) / 45) % 8]
+                    self.fail(where, f"says {word}, but {target} is {real}")
+
+    def together(self, first, second, done_before):
+        """Whether two people with these gates can stand in the world at the same time."""
+        for one, other in ((first, second), (second, first)):
+            end, start = one.get("until_completed"), other.get("after_completed", other.get("quest"))
+            if end and start and (start == end or end in done_before(start)):
+                return False
+            if "quest" in one and other.get("after_completed") and (
+                    other["after_completed"] == one["quest"] or one["quest"] in done_before(other["after_completed"])):
+                return False
+        return True
+
+    def two_places(self, done_before):
+        """One person seen twice needs a line that says so; the row names it."""
+        for n, first in enumerate(self.npcs):
+            for second in self.npcs[n + 1:]:
+                if first["name"] != second["name"] or not self.together(first.get("quest_gate", {}), second.get("quest_gate", {}), done_before):
+                    continue
+                told = [int(i) for row in (first, second) for i in re.findall(r"TWO PLACES: text (\d+)", row["position_reason"])]
+                if not any(text_id in self.used and re.search(r"\b(too|as well)\b", self.text.get(text_id, "")) for text_id in told):
+                    self.fail(f"npc {first['npc_id']}", f"{first['name']} is also npc {second['npc_id']} at the same time, and no text says so")
+
+    def offers(self):
+        """A declined quest is offered for ever, and hides everything behind it at the same giver."""
+        quests = {q["id"]: q for q in self.quests}
+        needed = {need for q in self.quests for need in q["prerequisite_quest_ids"]}  # something waits for these
+        for npc in self.npcs:
+            ranks = [(False, 0) if i in needed else (True, max(EFFORT.get(g["kind"], 0) for g in quests[i]["objectives"]))
+                     for i in npc["quest_ids_given"] if i in quests and quests[i]["objectives"]]
+            if ranks != sorted(ranks):
+                self.fail(f"npc {npc['npc_id']}", f"a quest a player may decline hides an easier one or the story: {npc['quest_ids_given']}")
 
     def check_nodes(self):
         base = self.base_nodes
@@ -281,6 +384,7 @@ class Checker:
                     self.fail(f"quest {quest['id']}", f"npc {npc} may not have come yet")
                 if "until_completed" in gate and (quest.get("repeatable") or quest["id"] not in done_before(gate["until_completed"])):
                     self.fail(f"quest {quest['id']}", f"npc {npc} may already have left")
+        self.two_places(done_before)
         return len(gates)
 
     def reach(self):
@@ -315,6 +419,14 @@ class Checker:
         quests = {q["id"]: q for q in self.quests}
         for quest in self.quests:
             where = f"quest {quest['id']}"
+            if spots := [(spot[0], spot[2]) for spot in self.places(quest)]:
+                self.compass(where, quest["intro_text_string_id"], spots[0])
+                self.compass(where, quest["end_text_string_id"], spots[-1])
+                for goal in quest["objectives"]:
+                    self.compass(where, goal["text_string_id"], spots[0])
+                    here = self.npc_ids.get(goal.get("npc_id"), {}).get("position")
+                    for text_id in re.findall(r'"text_id": (\d+)', json.dumps(goal.get("lines", []))):
+                        self.compass(where, int(text_id), (here[0], here[2]) if here else spots[0])
             if quest.get("job") or quest.get("members_only") or quest.get("min_level", 1) > 1 or quest.get("live_event"):
                 self.fail(where, "is closed to a new player")
             if quest.get("repeatable", False) != ("repeat_hours" in quest):
@@ -396,6 +508,7 @@ class Checker:
         ends = self.reach()
         self.format()
         gated = self.gates()
+        self.offers()
         self.new_player()
         self.stand_ins += [f"spawn {row['id']}: {row['source_tags']['position'].split('STAND-IN ')[1]}"
                            for row in self.nodes["spawns"] if "STAND-IN" in row["source_tags"]["position"]]

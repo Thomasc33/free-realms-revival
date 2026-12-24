@@ -1,10 +1,10 @@
 {
  "node_types": [
   {
-   "key": "plus-story-morning-dew",
-   "name": "Morning Dew",
+   "key": "plus-story-green-crumb",
+   "name": "Green Crumb",
    "name_id": 7320100,
-   "model_id": 541,
+   "model_id": 3562,
    "scale": 1.0,
    "composite_effect_id": 5386,
    "interact_range": 6,
@@ -25,10 +25,10 @@
    }
   },
   {
-   "key": "plus-story-empty-jar",
-   "name": "Empty Jar",
+   "key": "plus-story-morning-dew",
+   "name": "Morning Dew",
    "name_id": 7320101,
-   "model_id": 3832,
+   "model_id": 541,
    "scale": 1.0,
    "composite_effect_id": 5386,
    "interact_range": 6,
@@ -49,10 +49,10 @@
    }
   },
   {
-   "key": "plus-story-stray-letter",
-   "name": "Stray Letter",
+   "key": "plus-story-empty-jar",
+   "name": "Empty Jar",
    "name_id": 7320102,
-   "model_id": 584,
+   "model_id": 3832,
    "scale": 1.0,
    "composite_effect_id": 5386,
    "interact_range": 6,
@@ -73,10 +73,10 @@
    }
   },
   {
-   "key": "plus-story-lost-verse",
-   "name": "Lost Verse",
+   "key": "plus-story-stray-letter",
+   "name": "Stray Letter",
    "name_id": 7320103,
-   "model_id": 585,
+   "model_id": 584,
    "scale": 1.0,
    "composite_effect_id": 5386,
    "interact_range": 6,
@@ -97,10 +97,10 @@
    }
   },
   {
-   "key": "plus-story-polite-letter",
-   "name": "Polite Letter",
+   "key": "plus-story-lost-verse",
+   "name": "Lost Verse",
    "name_id": 7320104,
-   "model_id": 584,
+   "model_id": 585,
    "scale": 1.0,
    "composite_effect_id": 5386,
    "interact_range": 6,
@@ -121,10 +121,10 @@
    }
   },
   {
-   "key": "plus-story-fallen-label",
-   "name": "Fallen Label",
+   "key": "plus-story-polite-letter",
+   "name": "Polite Letter",
    "name_id": 7320105,
-   "model_id": 585,
+   "model_id": 584,
    "scale": 1.0,
    "composite_effect_id": 5386,
    "interact_range": 6,
@@ -145,10 +145,10 @@
    }
   },
   {
-   "key": "plus-story-dust-bunny",
-   "name": "Dust Bunny",
+   "key": "plus-story-fallen-label",
+   "name": "Fallen Label",
    "name_id": 7320106,
-   "model_id": 403,
+   "model_id": 585,
    "scale": 1.0,
    "composite_effect_id": 5386,
    "interact_range": 6,
@@ -169,10 +169,10 @@
    }
   },
   {
-   "key": "plus-story-lamp-part",
-   "name": "Lamp Part",
+   "key": "plus-story-dust-bunny",
+   "name": "Dust Bunny",
    "name_id": 7320107,
-   "model_id": 3102,
+   "model_id": 403,
    "scale": 1.0,
    "composite_effect_id": 5386,
    "interact_range": 6,
@@ -193,10 +193,10 @@
    }
   },
   {
-   "key": "plus-story-oldest-drawer",
-   "name": "Oldest Drawer",
+   "key": "plus-story-lamp-part",
+   "name": "Lamp Part",
    "name_id": 7320108,
-   "model_id": 101,
+   "model_id": 3102,
    "scale": 1.0,
    "composite_effect_id": 5386,
    "interact_range": 6,
@@ -217,10 +217,10 @@
    }
   },
   {
-   "key": "plus-story-cake-ingredient",
-   "name": "Cake Ingredient",
+   "key": "plus-story-oldest-drawer",
+   "name": "Oldest Drawer",
    "name_id": 7320109,
-   "model_id": 1573,
+   "model_id": 101,
    "scale": 1.0,
    "composite_effect_id": 5386,
    "interact_range": 6,
@@ -241,10 +241,10 @@
    }
   },
   {
-   "key": "plus-story-lost-hat",
-   "name": "Hat Box",
+   "key": "plus-story-cake-ingredient",
+   "name": "Cake Ingredient",
    "name_id": 7320110,
-   "model_id": 17,
+   "model_id": 1573,
    "scale": 1.0,
    "composite_effect_id": 5386,
    "interact_range": 6,
@@ -263,9 +263,68 @@
    "source_tags": {
     "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
    }
+  },
+  {
+   "key": "plus-story-lost-hat",
+   "name": "Hat Box",
+   "name_id": 7320111,
+   "model_id": 17,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7320111,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
+  {
+   "key": "plus-story-shy-jar",
+   "name": "Shy Jar",
+   "name_id": 7320112,
+   "model_id": 3832,
+   "scale": 1.0,
+   "composite_effect_id": 5386,
+   "interact_range": 6,
+   "cursor_id": 17,
+   "hide_nameplate": false,
+   "notifications": [
+    {
+     "image_id": 6,
+     "name_id": 7320112,
+     "hide_overhead": true
+    }
+   ],
+   "placement_y_offset": 0.0,
+   "drop_table": [],
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
   }
  ],
  "pools": [
+  {
+   "key": "plus-story-green-crumb",
+   "node_type": "plus-story-green-crumb",
+   "zone_definition_id": 1,
+   "max_active_nodes": 4,
+   "respawn_seconds": 30,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
+  },
   {
    "key": "plus-story-morning-dew",
    "node_type": "plus-story-morning-dew",
@@ -386,11 +445,82 @@
    "source_tags": {
     "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
    }
+  },
+  {
+   "key": "plus-story-shy-jar",
+   "node_type": "plus-story-shy-jar",
+   "zone_definition_id": 1,
+   "max_active_nodes": 7,
+   "respawn_seconds": 30,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "key": "(R) The Littlest Seed: a new story by this project, not part of the original game."
+   }
   }
  ],
  "spawns": [
   {
    "id": 3512000,
+   "pool_key": "plus-story-green-crumb",
+   "zone_definition_id": 1,
+   "position": [
+    -1287.9,
+    -14.4,
+    353.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512001,
+   "pool_key": "plus-story-green-crumb",
+   "zone_definition_id": 1,
+   "position": [
+    -1291.0,
+    -15.0,
+    333.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512002,
+   "pool_key": "plus-story-green-crumb",
+   "zone_definition_id": 1,
+   "position": [
+    -1270.0,
+    -14.4,
+    319.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512003,
+   "pool_key": "plus-story-green-crumb",
+   "zone_definition_id": 1,
+   "position": [
+    -1258.4,
+    -14.38,
+    390.3
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512004,
    "pool_key": "plus-story-morning-dew",
    "zone_definition_id": 1,
    "position": [
@@ -405,7 +535,7 @@
    }
   },
   {
-   "id": 3512001,
+   "id": 3512005,
    "pool_key": "plus-story-morning-dew",
    "zone_definition_id": 1,
    "position": [
@@ -420,7 +550,7 @@
    }
   },
   {
-   "id": 3512002,
+   "id": 3512006,
    "pool_key": "plus-story-morning-dew",
    "zone_definition_id": 1,
    "position": [
@@ -435,7 +565,7 @@
    }
   },
   {
-   "id": 3512003,
+   "id": 3512007,
    "pool_key": "plus-story-morning-dew",
    "zone_definition_id": 1,
    "position": [
@@ -450,7 +580,7 @@
    }
   },
   {
-   "id": 3512004,
+   "id": 3512008,
    "pool_key": "plus-story-morning-dew",
    "zone_definition_id": 1,
    "position": [
@@ -465,7 +595,7 @@
    }
   },
   {
-   "id": 3512005,
+   "id": 3512009,
    "pool_key": "plus-story-empty-jar",
    "zone_definition_id": 1,
    "position": [
@@ -480,7 +610,7 @@
    }
   },
   {
-   "id": 3512006,
+   "id": 3512010,
    "pool_key": "plus-story-empty-jar",
    "zone_definition_id": 1,
    "position": [
@@ -495,7 +625,7 @@
    }
   },
   {
-   "id": 3512007,
+   "id": 3512011,
    "pool_key": "plus-story-empty-jar",
    "zone_definition_id": 1,
    "position": [
@@ -510,7 +640,7 @@
    }
   },
   {
-   "id": 3512008,
+   "id": 3512012,
    "pool_key": "plus-story-empty-jar",
    "zone_definition_id": 1,
    "position": [
@@ -525,7 +655,7 @@
    }
   },
   {
-   "id": 3512009,
+   "id": 3512013,
    "pool_key": "plus-story-empty-jar",
    "zone_definition_id": 1,
    "position": [
@@ -540,7 +670,7 @@
    }
   },
   {
-   "id": 3512010,
+   "id": 3512014,
    "pool_key": "plus-story-empty-jar",
    "zone_definition_id": 1,
    "position": [
@@ -555,7 +685,7 @@
    }
   },
   {
-   "id": 3512011,
+   "id": 3512015,
    "pool_key": "plus-story-empty-jar",
    "zone_definition_id": 1,
    "position": [
@@ -570,7 +700,7 @@
    }
   },
   {
-   "id": 3512012,
+   "id": 3512016,
    "pool_key": "plus-story-stray-letter",
    "zone_definition_id": 1,
    "position": [
@@ -585,7 +715,7 @@
    }
   },
   {
-   "id": 3512013,
+   "id": 3512017,
    "pool_key": "plus-story-stray-letter",
    "zone_definition_id": 1,
    "position": [
@@ -600,7 +730,7 @@
    }
   },
   {
-   "id": 3512014,
+   "id": 3512018,
    "pool_key": "plus-story-stray-letter",
    "zone_definition_id": 1,
    "position": [
@@ -615,7 +745,7 @@
    }
   },
   {
-   "id": 3512015,
+   "id": 3512019,
    "pool_key": "plus-story-stray-letter",
    "zone_definition_id": 1,
    "position": [
@@ -630,7 +760,7 @@
    }
   },
   {
-   "id": 3512016,
+   "id": 3512020,
    "pool_key": "plus-story-lost-verse",
    "zone_definition_id": 1,
    "position": [
@@ -645,7 +775,7 @@
    }
   },
   {
-   "id": 3512017,
+   "id": 3512021,
    "pool_key": "plus-story-lost-verse",
    "zone_definition_id": 1,
    "position": [
@@ -660,7 +790,7 @@
    }
   },
   {
-   "id": 3512018,
+   "id": 3512022,
    "pool_key": "plus-story-lost-verse",
    "zone_definition_id": 1,
    "position": [
@@ -675,7 +805,7 @@
    }
   },
   {
-   "id": 3512019,
+   "id": 3512023,
    "pool_key": "plus-story-lost-verse",
    "zone_definition_id": 1,
    "position": [
@@ -690,7 +820,7 @@
    }
   },
   {
-   "id": 3512020,
+   "id": 3512024,
    "pool_key": "plus-story-lost-verse",
    "zone_definition_id": 1,
    "position": [
@@ -705,7 +835,7 @@
    }
   },
   {
-   "id": 3512021,
+   "id": 3512025,
    "pool_key": "plus-story-lost-verse",
    "zone_definition_id": 1,
    "position": [
@@ -720,7 +850,7 @@
    }
   },
   {
-   "id": 3512022,
+   "id": 3512026,
    "pool_key": "plus-story-polite-letter",
    "zone_definition_id": 1,
    "position": [
@@ -735,7 +865,7 @@
    }
   },
   {
-   "id": 3512023,
+   "id": 3512027,
    "pool_key": "plus-story-polite-letter",
    "zone_definition_id": 1,
    "position": [
@@ -750,7 +880,7 @@
    }
   },
   {
-   "id": 3512024,
+   "id": 3512028,
    "pool_key": "plus-story-polite-letter",
    "zone_definition_id": 1,
    "position": [
@@ -765,7 +895,7 @@
    }
   },
   {
-   "id": 3512025,
+   "id": 3512029,
    "pool_key": "plus-story-polite-letter",
    "zone_definition_id": 1,
    "position": [
@@ -780,7 +910,7 @@
    }
   },
   {
-   "id": 3512026,
+   "id": 3512030,
    "pool_key": "plus-story-polite-letter",
    "zone_definition_id": 1,
    "position": [
@@ -795,7 +925,7 @@
    }
   },
   {
-   "id": 3512027,
+   "id": 3512031,
    "pool_key": "plus-story-polite-letter",
    "zone_definition_id": 1,
    "position": [
@@ -810,7 +940,7 @@
    }
   },
   {
-   "id": 3512028,
+   "id": 3512032,
    "pool_key": "plus-story-fallen-label",
    "zone_definition_id": 1,
    "position": [
@@ -825,7 +955,7 @@
    }
   },
   {
-   "id": 3512029,
+   "id": 3512033,
    "pool_key": "plus-story-fallen-label",
    "zone_definition_id": 1,
    "position": [
@@ -840,7 +970,7 @@
    }
   },
   {
-   "id": 3512030,
+   "id": 3512034,
    "pool_key": "plus-story-fallen-label",
    "zone_definition_id": 1,
    "position": [
@@ -855,7 +985,7 @@
    }
   },
   {
-   "id": 3512031,
+   "id": 3512035,
    "pool_key": "plus-story-fallen-label",
    "zone_definition_id": 1,
    "position": [
@@ -870,7 +1000,7 @@
    }
   },
   {
-   "id": 3512032,
+   "id": 3512036,
    "pool_key": "plus-story-fallen-label",
    "zone_definition_id": 1,
    "position": [
@@ -885,7 +1015,7 @@
    }
   },
   {
-   "id": 3512033,
+   "id": 3512037,
    "pool_key": "plus-story-fallen-label",
    "zone_definition_id": 1,
    "position": [
@@ -900,7 +1030,7 @@
    }
   },
   {
-   "id": 3512034,
+   "id": 3512038,
    "pool_key": "plus-story-fallen-label",
    "zone_definition_id": 1,
    "position": [
@@ -915,7 +1045,7 @@
    }
   },
   {
-   "id": 3512035,
+   "id": 3512039,
    "pool_key": "plus-story-fallen-label",
    "zone_definition_id": 1,
    "position": [
@@ -930,7 +1060,7 @@
    }
   },
   {
-   "id": 3512036,
+   "id": 3512040,
    "pool_key": "plus-story-dust-bunny",
    "zone_definition_id": 1,
    "position": [
@@ -945,7 +1075,7 @@
    }
   },
   {
-   "id": 3512037,
+   "id": 3512041,
    "pool_key": "plus-story-dust-bunny",
    "zone_definition_id": 1,
    "position": [
@@ -960,7 +1090,7 @@
    }
   },
   {
-   "id": 3512038,
+   "id": 3512042,
    "pool_key": "plus-story-dust-bunny",
    "zone_definition_id": 1,
    "position": [
@@ -975,7 +1105,7 @@
    }
   },
   {
-   "id": 3512039,
+   "id": 3512043,
    "pool_key": "plus-story-dust-bunny",
    "zone_definition_id": 1,
    "position": [
@@ -990,7 +1120,7 @@
    }
   },
   {
-   "id": 3512040,
+   "id": 3512044,
    "pool_key": "plus-story-dust-bunny",
    "zone_definition_id": 1,
    "position": [
@@ -1005,7 +1135,7 @@
    }
   },
   {
-   "id": 3512041,
+   "id": 3512045,
    "pool_key": "plus-story-dust-bunny",
    "zone_definition_id": 1,
    "position": [
@@ -1020,7 +1150,7 @@
    }
   },
   {
-   "id": 3512042,
+   "id": 3512046,
    "pool_key": "plus-story-dust-bunny",
    "zone_definition_id": 1,
    "position": [
@@ -1035,7 +1165,7 @@
    }
   },
   {
-   "id": 3512043,
+   "id": 3512047,
    "pool_key": "plus-story-dust-bunny",
    "zone_definition_id": 1,
    "position": [
@@ -1050,7 +1180,7 @@
    }
   },
   {
-   "id": 3512044,
+   "id": 3512048,
    "pool_key": "plus-story-dust-bunny",
    "zone_definition_id": 1,
    "position": [
@@ -1065,7 +1195,7 @@
    }
   },
   {
-   "id": 3512045,
+   "id": 3512049,
    "pool_key": "plus-story-lamp-part",
    "zone_definition_id": 1,
    "position": [
@@ -1080,7 +1210,7 @@
    }
   },
   {
-   "id": 3512046,
+   "id": 3512050,
    "pool_key": "plus-story-lamp-part",
    "zone_definition_id": 1,
    "position": [
@@ -1095,7 +1225,7 @@
    }
   },
   {
-   "id": 3512047,
+   "id": 3512051,
    "pool_key": "plus-story-lamp-part",
    "zone_definition_id": 1,
    "position": [
@@ -1110,7 +1240,7 @@
    }
   },
   {
-   "id": 3512048,
+   "id": 3512052,
    "pool_key": "plus-story-lamp-part",
    "zone_definition_id": 1,
    "position": [
@@ -1125,7 +1255,7 @@
    }
   },
   {
-   "id": 3512049,
+   "id": 3512053,
    "pool_key": "plus-story-oldest-drawer",
    "zone_definition_id": 1,
    "position": [
@@ -1140,7 +1270,7 @@
    }
   },
   {
-   "id": 3512050,
+   "id": 3512054,
    "pool_key": "plus-story-cake-ingredient",
    "zone_definition_id": 1,
    "position": [
@@ -1155,7 +1285,7 @@
    }
   },
   {
-   "id": 3512051,
+   "id": 3512055,
    "pool_key": "plus-story-cake-ingredient",
    "zone_definition_id": 1,
    "position": [
@@ -1170,7 +1300,7 @@
    }
   },
   {
-   "id": 3512052,
+   "id": 3512056,
    "pool_key": "plus-story-cake-ingredient",
    "zone_definition_id": 1,
    "position": [
@@ -1185,7 +1315,7 @@
    }
   },
   {
-   "id": 3512053,
+   "id": 3512057,
    "pool_key": "plus-story-cake-ingredient",
    "zone_definition_id": 1,
    "position": [
@@ -1200,7 +1330,7 @@
    }
   },
   {
-   "id": 3512054,
+   "id": 3512058,
    "pool_key": "plus-story-cake-ingredient",
    "zone_definition_id": 1,
    "position": [
@@ -1215,7 +1345,7 @@
    }
   },
   {
-   "id": 3512055,
+   "id": 3512059,
    "pool_key": "plus-story-cake-ingredient",
    "zone_definition_id": 1,
    "position": [
@@ -1230,7 +1360,7 @@
    }
   },
   {
-   "id": 3512056,
+   "id": 3512060,
    "pool_key": "plus-story-lost-hat",
    "zone_definition_id": 1,
    "position": [
@@ -1245,7 +1375,7 @@
    }
   },
   {
-   "id": 3512057,
+   "id": 3512061,
    "pool_key": "plus-story-lost-hat",
    "zone_definition_id": 1,
    "position": [
@@ -1260,7 +1390,7 @@
    }
   },
   {
-   "id": 3512058,
+   "id": 3512062,
    "pool_key": "plus-story-lost-hat",
    "zone_definition_id": 1,
    "position": [
@@ -1275,7 +1405,7 @@
    }
   },
   {
-   "id": 3512059,
+   "id": 3512063,
    "pool_key": "plus-story-lost-hat",
    "zone_definition_id": 1,
    "position": [
@@ -1287,6 +1417,111 @@
    "source_tag": "reconstructed",
    "source_tags": {
     "position": "(R) Chosen beside pickups that stand in Blackspore; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512064,
+   "pool_key": "plus-story-shy-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1291.0,
+    -15.0,
+    333.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512065,
+   "pool_key": "plus-story-shy-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1295.0,
+    -14.41,
+    297.4
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512066,
+   "pool_key": "plus-story-shy-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1270.0,
+    -14.4,
+    319.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512067,
+   "pool_key": "plus-story-shy-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1263.0,
+    -14.38,
+    416.5
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512068,
+   "pool_key": "plus-story-shy-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1258.4,
+    -14.38,
+    390.3
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512069,
+   "pool_key": "plus-story-shy-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1275.4,
+    -14.8,
+    306.4
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
+   }
+  },
+  {
+   "id": 3512070,
+   "pool_key": "plus-story-shy-jar",
+   "zone_definition_id": 1,
+   "position": [
+    -1287.9,
+    -14.4,
+    353.0
+   ],
+   "heading": 0,
+   "source_tag": "reconstructed",
+   "source_tags": {
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   }
  ]
