@@ -718,6 +718,7 @@ fn api(shared: &Shared, request: &Request, rest: &str, peer: IpAddr) -> Answer {
         ("GET", ["players"]) => caller.need("view").and_then(|()| players(shared, request)),
         ("GET", ["players", id]) => caller.need("view").and_then(|()| profile(shared, id)),
         ("POST", ["players", id, "moderate"]) => moderate(shared, &caller, request, id),
+        ("POST", ["accounts", id, "moderate"]) => moderate_account(shared, &caller, request, id),
         ("POST", ["players", id, "notes"]) => note(shared, &caller, request, id),
         ("POST", ["announce"]) => announce(shared, &caller, request),
         ("GET", ["audit"]) => caller.need("view").and_then(|()| audit_page(shared, request)),
@@ -1157,20 +1158,35 @@ fn moderate(shared: &Shared, caller: &Caller, request: &Request, id: &str) -> An
         Op::Sanction(action) => {
             let command =
                 rules::Command::for_character(action, guid, body.minutes).map_err(refusal)?;
-            let change = rules::run_with_change(&shared.store, caller.account, &command, now)
-                .map_err(refusal)?;
-            let (applied, actor) = (change.0, caller.account);
-            world(shared, move |server| {
-                moderation::finish(&mut server.sessions, &server.world, actor, applied)
-            })?
-            .map_err(refusal)?;
-            let store = AccountStore::load(&shared.store).ok();
-            admin::moderation::sanction_row(&staff, &command, change, store.as_ref(), reason, "panel", now)
+            sanction(shared, caller, &command, reason, now)?
         }
     };
     record(shared, &row)?;
     let (history, _) = roster::history(&shared.audit, row.target.account_id.unwrap_or(0), guid);
     Ok(json_reply(200, json!({"op": op.word(), "row": row, "moderation": history})))
+}
+
+fn sanction(shared: &Shared, caller: &Caller, command: &rules::Command, reason: Option<String>, now: u64) -> Result<audit::Row, Reply> {
+    let change = rules::run_with_change(&shared.store, caller.account, command, now).map_err(refusal)?;
+    let (applied, actor) = (change.0, caller.account);
+    world(shared, move |server| moderation::finish(&mut server.sessions, &server.world, actor, applied))?.map_err(refusal)?;
+    let store = AccountStore::load(&shared.store).ok();
+    Ok(admin::moderation::sanction_row(&caller.staff(), command, change, store.as_ref(), reason, "panel", now))
+}
+
+/// For the account behind a player report: its character may be gone, and the name somebody else's.
+fn moderate_account(shared: &Shared, caller: &Caller, request: &Request, id: &str) -> Answer {
+    let account = character_id(id)?;
+    let body: ModerateBody = parse(request)?;
+    let Some(Op::Sanction(action)) = Op::parse(&body.op) else {
+        return Err(error(400, "op is mute, unmute, kick, ban or unban"));
+    };
+    caller.need(action.word())?;
+    let reason = admin::clean_text(body.reason.as_deref()).map_err(|message| error(400, message))?;
+    let command = rules::Command::for_account(action, account, body.minutes).map_err(refusal)?;
+    let row = sanction(shared, caller, &command, reason, unix_now())?;
+    record(shared, &row)?;
+    Ok(json_reply(200, json!({"op": action.word(), "row": row})))
 }
 
 #[derive(Deserialize)]

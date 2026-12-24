@@ -144,6 +144,9 @@ class Checker(story.Checker):
                     self.fail(f"quest {quest['id']}", "asks for a battle nobody offers")
 
     def things(self):
+        shipped = {row["item_definition_id"] for row in story.read(CONTENT / "housing_fixtures.json")["rows"]}
+        places = rows(self.pack / "server" / "housing_fixtures.json", "rows")
+        ours = {row["item_definition_id"] for row in (places["$append"] if places else [])}
         for item in self.new_items:
             where = f"item {item['id']}"
             self.in_range(where, "small", item["id"])
@@ -151,6 +154,8 @@ class Checker(story.Checker):
                 self.fail(where, "is already in the game, or starts from an item that is not")
             self.say(where, item["name"], story.MAX_LABEL)
             self.say(where, item["description"])
+            if item.get("like") in shipped and item["id"] not in ours:
+                self.fail(where, "is for a house, but has no row in housing_fixtures.json, so it cannot be put down")
 
     def other_texts(self):
         """What foes say must be short; every other text these files name must exist."""

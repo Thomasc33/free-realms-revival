@@ -12,22 +12,38 @@ pub static FINISHED: AtomicBool = AtomicBool::new(false);
 /// Text from a player, a client or a server log, safe to print: one line, no control or escape
 /// characters, none that are invisible or turn the reading direction, and a bounded length.
 pub fn clean(text: &str) -> String {
-    let hidden = |c: char| {
-        c.is_control()
-            || matches!(u32::from(c),
-                0xAD | 0x34F | 0x61C | 0x115F | 0x1160 | 0x17B4 | 0x17B5 | 0x180B..=0x180F | 0x200B..=0x200F
-                | 0x2028..=0x202F | 0x2060..=0x206F | 0x3164 | 0xFE00..=0xFE0F | 0xFEFF | 0xFFA0
-                | 0xFFF0..=0xFFFB | 0xE000..=0xF8FF | 0xE0000..=0x10FFFF)
-    };
-    let mut out = String::new();
-    for c in text.chars().take(1000) {
-        if !hidden(c) {
-            out.push(c);
-        } else if !out.ends_with(' ') {
+    const MOST: usize = 1000;
+    let cut = text.char_indices().nth(MOST).map(|(at, _)| at);
+    let shown = osfr_tools::player_reports::plain(&text[..cut.unwrap_or(text.len())]);
+    if cut.is_some() { shown + "..." } else { shown }
+}
+
+/// Words of a player under a line of ours: a mark in front of every line, also where a long one wraps, so that
+/// none of it can look like ours. (R) Narrow enough for a window of 80 columns, wide characters counted twice.
+pub fn quoted(text: &str) -> String {
+    const WIDE: usize = 64;
+    let mut out = String::from("    > ");
+    let mut at = 0;
+    for word in osfr_tools::player_reports::plain(text).split(' ') {
+        let wide = |c: char| if c.is_ascii() { 1 } else { 2 };
+        let long: usize = word.chars().map(wide).sum();
+        if at > 0 && at + 1 + long > WIDE {
+            out += "\n    > ";
+            at = 0;
+        } else if at > 0 {
             out.push(' ');
+            at += 1;
+        }
+        for c in word.chars() {
+            if at + wide(c) > WIDE {
+                out += "\n    > ";
+                at = 0;
+            }
+            out.push(c);
+            at += wide(c);
         }
     }
-    out.trim().to_owned()
+    out
 }
 
 /// Make `path` a folder that only its owner may open, or tighten the one that is there.
@@ -258,7 +274,13 @@ mod tests {
         ] {
             assert_eq!(clean(raw), shown, "{raw:?}");
         }
-        assert_eq!(clean(&"x".repeat(5000)).len(), 1000);
+        assert_eq!(clean(&"x".repeat(5000)).len(), 1003, "a cut line says so");
+        // Spaces cannot push made-up words to where they look like a line of ours.
+        let faked = quoted(&format!("They are mean{}2026-12-24 12:01 [tell] come here {}", " ".repeat(60), "\u{754c}".repeat(200)));
+        assert!(faked.contains("mean 2026") && faked.lines().count() > 6, "{faked}");
+        for line in faked.lines() {
+            assert!(line.starts_with("    > ") && line.chars().count() <= 70, "{line}");
+        }
     }
 
     #[test]

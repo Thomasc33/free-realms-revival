@@ -134,6 +134,14 @@ impl SharedWorld {
         deliveries
     }
 
+    /// Whether this player may create a guild, again when a change of their levels changed it.
+    pub(super) fn guild_eligibility(&self, before: &Session, after: &Gateway) -> Option<Delivery> {
+        let may = |gateway: &Gateway| gateway.gameplay().is_some_and(Gameplay::guild_eligible);
+        let guid = before.character_guid;
+        let changed = may(after) != may(&before.gateway) && self.guilds.store().guild_guid_for(guid).is_none();
+        changed.then(|| self.guild_delivery(&can_create_message(guid, may(after)))).flatten()
+    }
+
     /// 129/31 to the player's current viewers and the player: the AddPc guild list only
     /// reaches viewers who meet the player later. A clear names the guild that was left: the
     /// client removes the tag by that guild's key (`00b1ce80`).

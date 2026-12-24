@@ -389,6 +389,8 @@ fn gateway_arguments(world: &World, config: &Config, mods: &[PathBuf]) -> Vec<St
         path(world.key("handoff.key")),
         "--security-log".into(),
         path(world.logs().join("security.jsonl")),
+        "--player-reports".into(),
+        path(world.reports()),
         "--max-sessions".into(),
         config.max_players.to_string(),
         "--seconds".into(),
@@ -487,8 +489,18 @@ fn readable(line: &str, event: &Value) -> Option<String> {
         "account_enrolled" => Some(format!("a new account was made (number {})", event["account_id"])),
         "admission_refused" => Some(format!("turned away {} connection attempts{reason}", event["count"])),
         "card_unavailable" => Some("the card game is off, because another program uses its port".into()),
+        "player_reports_numbers_unchecked" => Some(format!(
+            "the account numbers in the player reports could not be checked{reason}: after an old backup, look at the characters before you ban by number"
+        )),
         "trade_recovery_pending" => Some("a trade that was cut short waits to be repaired".into()),
         "trade_journal_recovered" => Some("a trade that was cut short was repaired".into()),
+        "character_save_failed" => Some(format!(
+            "the latest changes of {} could not be saved, so their session ended ({})",
+            event["character"].as_str().map_or_else(|| format!("character {}", event["guid"]), clean),
+            clean(event["cause"].as_str().unwrap_or("unknown cause"))
+        )),
+        // `character_save_failed` already told this one, with the name and the cause.
+        "session_end_fault" if event["stage"] == "save" => None,
         "session_ended" | "message_refused" | "auth_refused" => None,
         name if ["fault", "fail", "unavailable"].iter().any(|word| name.contains(word)) => {
             Some(format!("{}{reason}", clean(name).replace('_', " ")))
@@ -595,6 +607,8 @@ mod tests {
     fn log_lines_become_plain_words_without_escape_codes() {
         let line = |event: Value| readable(&event.to_string(), &event);
         assert_eq!(line(json!({"event": "packet"})), None);
+        let unsaved = line(json!({"event": "character_save_failed", "guid": 7, "character": "Bob Oak", "cause": "the disk is full"}));
+        assert_eq!(unsaved.unwrap(), "the latest changes of Bob Oak could not be saved, so their session ended (the disk is full)");
         assert_eq!(line(json!({"event": "account_enrolled", "account_id": 3, "peer": "203.0.113.9"})).unwrap(), "a new account was made (number 3)");
         let hostile = line(json!({"event": "arena_faulted", "reason": "\u{1b}[31mBob\n"})).unwrap();
         assert_eq!(hostile, "arena faulted ([31mBob)");

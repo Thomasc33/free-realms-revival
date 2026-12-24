@@ -124,6 +124,7 @@ fn seed_world(world: &mut SharedWorld, sessions: &[Session; 2]) {
         world.chat_sessions.insert(
             session.id,
             ChatMember {
+                account: session.account_guid,
                 name: NameData {
                     fields: [0; 3],
                     first: NAMES[index].to_owned(),

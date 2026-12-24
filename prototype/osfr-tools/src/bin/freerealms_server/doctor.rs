@@ -71,9 +71,9 @@ pub fn examine(world: &World, config: &Config, running: bool) -> Vec<Finding> {
     if world.previous().exists() && world.unfinished().is_none() {
         found.push(note("An earlier world is still in state.previous. The next start or setup moves it to the backups."));
     }
-    let folders = ["", "state", "keys", "run"].map(|name| world.data.join(name));
+    let folders = ["", "state", "keys", "run", "reports"].map(|name| world.data.join(name));
     match folders.iter().filter(|dir| dir.exists()).find_map(|dir| check_private(dir).err()) {
-        None => found.push(good("Only you can open the server's keys and saves.")),
+        None => found.push(good("Only you can open the server's keys, saves and player reports.")),
         Some(error) => found.push(bad(format!("{error} Run setup again to repair it."))),
     }
     if running {

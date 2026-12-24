@@ -750,6 +750,34 @@ fn c3_a_shared_health_potion_heals_a_hurt_group_member_once_per_press() {
     assert!(table_health(&table, 1) > low);
 }
 
+/// The teammate whose save fails is the one who leaves; the healer drinks and plays on.
+#[test]
+fn c3_a_failed_save_of_the_healed_member_ends_that_member_not_the_healer() {
+    const SHARED: i32 = 49997;
+    let Some((mut table, ids)) = group_table("c3-save", BRAWLER, &[(SHARED, 2)]) else {
+        return;
+    };
+    group_of_two(&mut table);
+    bind(&mut table, 0, ids[0], 1_500);
+    let low = hurt_member(&mut table, 1_600);
+    let [healer, member] = table.keys[..] else { panic!("two players") };
+    let session = table.server.sessions.get_mut(&member).unwrap();
+    let good = session.state_path.clone();
+    session.state_path = good.join("blocked.json");
+    let before = std::fs::read(&good).expect("the good save is readable");
+
+    // `send` fails the test if the healer's own message errors, which is what ends a session.
+    press_at(&mut table, 0, 1, 2_000);
+    assert_eq!(table_health(&table, 1), low, "an unsaved heal is not installed");
+    assert!(with_head_inner(&table.drain(1, 2_000), [38, 0, 1, 0]).is_empty());
+    // The step's clock must not be behind the packets above, or the healer ends for that.
+    table.server.start = std::time::Instant::now() - std::time::Duration::from_millis(2_000);
+    test_support::step(&mut table.server).unwrap();
+    assert!(table.server.sessions.contains_key(&healer), "the healer plays on");
+    assert!(!table.server.sessions.contains_key(&member), "the member leaves");
+    assert_eq!(std::fs::read(&good).unwrap(), before);
+}
+
 /// `with_head` for the table's already unwrapped bodies.
 fn with_head_inner(bodies: &[Vec<u8>], head: [u8; 4]) -> Vec<Vec<u8>> {
     bodies.iter().filter(|p| p.starts_with(&head)).cloned().collect()

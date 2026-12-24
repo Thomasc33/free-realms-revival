@@ -114,6 +114,8 @@ enum Target {
     Name(Vec<String>),
     /// GM panel (`admin::moderation`): a character id from the player list.
     Character(u64),
+    /// Behind a player report, whose character may be gone.
+    Account(u64),
 }
 
 const MINUTES_REFUSED: &str =
@@ -126,6 +128,14 @@ impl Command {
         character: u64,
         minutes: Option<u32>,
     ) -> Result<Self, &'static str> {
+        Self::for_target(action, Target::Character(character), minutes)
+    }
+
+    pub fn for_account(action: Action, account: u64, minutes: Option<u32>) -> Result<Self, &'static str> {
+        Self::for_target(action, Target::Account(account), minutes)
+    }
+
+    fn for_target(action: Action, target: Target, minutes: Option<u32>) -> Result<Self, &'static str> {
         if minutes.is_some_and(|minutes| !(1..=*MAX_MINUTES).contains(&minutes)) {
             return Err(MINUTES_REFUSED);
         }
@@ -134,7 +144,7 @@ impl Command {
         }
         Ok(Self {
             action,
-            target: Target::Character(character),
+            target,
             minutes,
         })
     }
@@ -175,6 +185,7 @@ impl Command {
         match &self.target {
             Target::Name(words) => (None, Some(words.join(" "))),
             Target::Character(guid) => (Some(*guid), None),
+            Target::Account(_) => (None, None),
         }
     }
 
@@ -183,6 +194,7 @@ impl Command {
         match &self.target {
             Target::Name(words) => store.account_by_display_name(words),
             Target::Character(guid) => store.character(*guid).map(|c| c.owner_account_id),
+            Target::Account(id) => store.account(*id).map(|_| *id),
         }
     }
 }
@@ -210,7 +222,10 @@ fn apply(
         .ok_or(NOT_ALLOWED)?;
     let target = command
         .target_account(store)
-        .ok_or("Cannot do that: no single character has that name.")?;
+        .ok_or(match command.target {
+            Target::Account(_) => "Cannot do that: there is no account with that number.",
+            _ => "Cannot do that: no single character has that name.",
+        })?;
     check_target(store, actor_role, actor, target)?;
     let mut sanctions = store.sanctions(target);
     // Saturating: a u32 of minutes in seconds fits a u64, and the sum clamps instead of panicking.

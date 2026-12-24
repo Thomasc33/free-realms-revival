@@ -1,10 +1,10 @@
 use osfr_tools::{social_chat, startup_world};
 
 use social_chat::{
-    AccountChatPermissions, ChatChannel, ChatHistory, ChatLine, ChatRequest, ChatSession,
-    IgnoreLists, NameData, PacketChat, QuickChatCatalog, QuickChatRequest, ReportInbox, SpamGate,
+    AccountChatPermissions, ChatChannel, ChatRequest, ChatSession, IgnoreLists,
+    NameData, PacketChat, QuickChatCatalog, QuickChatRequest, SpamGate,
     TextFilter, WhitelistFilter, decode_packet_chat, decode_quick_chat_request, encode_packet_chat,
-    encode_quick_chat_channel, encode_quick_chat_tell, intake_report, parse_client_chat,
+    encode_quick_chat_channel, encode_quick_chat_tell, parse_client_chat,
     resolve_quick_chat_recipients, resolve_recipients, server_chat_message,
 };
 
@@ -382,29 +382,6 @@ fn quick_chat_fanout_uses_session_scope_and_ignore_lists() {
         resolve_quick_chat_recipients(&request, 1, &sessions, &IgnoreLists::default()).unwrap(),
         [1, 2]
     );
-}
-
-#[test]
-fn report_intake_uses_server_history_and_keeps_only_last_ten_lines_in_memory() {
-    let target = session(2, 202, ("fixture-target", ""), 1, 0.0, None, None);
-    let mut history = ChatHistory::default();
-    for i in 0..12 {
-        history.record(&target, ChatLine::new([i, 2], format!("synthetic-{i}")));
-    }
-    let mut request = vec![68, 0, 1, 0];
-    put_string(&mut request, "fixture-target");
-    request.extend_from_slice(&1i32.to_le_bytes());
-    request.extend_from_slice(&99i32.to_le_bytes());
-    request.extend_from_slice(&99i32.to_le_bytes());
-    put_string(&mut request, "forged synthetic line");
-    let mut inbox = ReportInbox::default();
-    let report = intake_report(&request, 101, &[], &history, &mut inbox).unwrap();
-    assert_eq!(report.lines.len(), 10);
-    assert_eq!(report.lines.first().unwrap().metadata, [2, 2]);
-    assert_eq!(report.lines.last().unwrap().metadata, [11, 2]);
-    assert_eq!(report.lines.first().unwrap().text, "synthetic-2");
-    assert_eq!(report.lines.last().unwrap().text, "synthetic-11");
-    assert_eq!(inbox.reports(), [report]);
 }
 
 #[test]

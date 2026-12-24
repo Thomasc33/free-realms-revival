@@ -1,0 +1,17 @@
+{
+ "rows": {
+  "$append": [
+   {
+    "fixture_definition_id": 3515203,
+    "item_definition_id": 3515203,
+    "model_id": 3113,
+    "category": "54",
+    "lua_call": "",
+    "texture_alias": "fun-castleinteriorpillow-L1",
+    "tint_alias": "dyetint",
+    "default_tint_id": 0,
+    "provenance": "(R) The Big Nap: made by this project, not part of the original game. Shape and drawing are those of the client's item 16834."
+   }
+  ]
+ }
+}

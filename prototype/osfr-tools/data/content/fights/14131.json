@@ -6,7 +6,7 @@
   "description_id": 437803,
   "icon_id": 39979,
   "difficulty": 4,
-  "entry": {"starter": {"definition": "dorn", "at": [38, 38.9, 1003], "roam": 0}, "quest_ids": [3958702], "min_combat_level": 9},
+  "entry": {"starter": {"definition": "dorn", "at": [38.6, 38.9, 1002.4], "roam": 0}, "quest_ids": [3958702], "min_combat_level": 9},
   "place": {"zone": 1290, "arena": "gl_gloam_invasion", "arrive": [528, 61.05, 434], "heading": [1, 0, 0], "exit_door": [622, 60.95, 534]},
   "rules": {
     "knockouts": 5,

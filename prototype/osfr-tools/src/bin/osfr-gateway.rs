@@ -7,7 +7,7 @@ use osfr_tools::bundle_budget::BundleBudget;
 use osfr_tools::character_store::CharacterState;
 use osfr_tools::fotomat;
 use osfr_tools::game_rules::{GameRuleSet, MembershipState};
-use osfr_tools::game_store::{load_or_create, save};
+use osfr_tools::game_store::load_or_create;
 use osfr_tools::gameplay::Gameplay;
 use osfr_tools::gateway::{Gateway, GatewayOutcome};
 use osfr_tools::mods::named;
@@ -23,7 +23,7 @@ use osfr_tools::security_log::{EventKind, SecurityEvent, SecurityLog};
 use osfr_tools::session::CRC_SEED;
 use osfr_tools::session::{SessionRequest, clock_reflect, decode_controls};
 use osfr_tools::social_chat::{
-    self, AccountChatPermissions, ChatChannel, ChatHistory, ChatLine, ChatSession, NameData,
+    self, AccountChatPermissions, ChatChannel, ChatSession, NameData,
     QuickChatCatalog, QuickChatRequest, SpamGate,
 };
 use osfr_tools::social_lists::{
@@ -49,6 +49,9 @@ mod admin_move;
 mod ambient;
 #[path = "osfr_gateway/delivery.rs"]
 mod delivery;
+#[path = "osfr_gateway/save_failure.rs"]
+mod save_failure;
+use save_failure::{retry_placement, save};
 #[path = "osfr_gateway/direct_packets.rs"]
 mod direct_packets;
 #[path = "osfr_gateway/encounter_invites.rs"]
@@ -107,6 +110,8 @@ mod tick_stats;
 mod room_routing;
 #[path = "osfr_gateway/world_event_routing.rs"]
 mod world_event_routing;
+#[path = "osfr_gateway/report_routing.rs"]
+mod report_routing;
 #[path = "osfr_gateway/mail_routing.rs"]
 mod mail_routing;
 #[path = "osfr_gateway/party_routing.rs"]
@@ -483,6 +488,8 @@ struct Session {
     bundle_budget: BundleBudget,
     /// L042: a moderator's kick or ban; `Server::step` ends the session through `end_session`.
     kicked: bool,
+    /// A save of this character failed outside its own turn (`fail_save`); ended like `kicked`.
+    save_error: Option<io::Error>,
     /// L1177 (security): the CRC-32 this session's client announced in its 115 just before a
     /// portrait upload (`00b4fd60`). `portrait_http` takes an upload only when it matches.
     portrait_crc: Option<u32>,
@@ -523,7 +530,7 @@ struct SharedWorld {
     /// Lockstep: `joined` ⇔ player registry row ⇔ chat member; `join_player`/`leave_player` keep all three.
     joined: BTreeSet<SessionId>,
     chat_sessions: BTreeMap<SessionId, ChatMember>,
-    chat_history: ChatHistory,
+    reports: report_routing::Reports,
     /// W173: each joined character's channel switches and bubble colour (26/32, 26/33, 26/18).
     chat_settings: social_chat::ChatSettingsBook,
     guilds: t006_guilds::GuildWorld,
@@ -552,6 +559,7 @@ struct SharedWorld {
 /// registry and social at routing time and must never be cached here.
 #[derive(Clone, Debug)]
 struct ChatMember {
+    account: u64,
     name: NameData,
     is_member: bool,
 }
@@ -635,7 +643,7 @@ impl SharedWorld {
             active_sessions: BTreeMap::new(),
             joined: BTreeSet::new(),
             chat_sessions: BTreeMap::new(),
-            chat_history: ChatHistory::default(),
+            reports: None,
             chat_settings: social_chat::ChatSettingsBook::default(),
             guilds: Default::default(),
             client_areas: Default::default(),
@@ -721,6 +729,7 @@ impl SharedWorld {
         self.chat_sessions.insert(
             session.id,
             ChatMember {
+                account: session.account_guid,
                 name: chat_name,
                 is_member: session.is_member,
             },
@@ -1156,6 +1165,7 @@ impl Session {
             trace,
             bundle_budget: BundleBudget::outside(),
             kicked: false,
+            save_error: None,
             portrait_crc: None,
         })
     }
@@ -1614,7 +1624,7 @@ impl Session {
         sessions: &mut SessionMap,
         transport: Option<(u16, Option<u16>, &'static str, bool)>,
     ) -> Result<(), Box<dyn std::error::Error>> {
-        if self.kicked {
+        if self.kicked || self.save_error.is_some() {
             return Ok(()); // L042: dropped unread until `step` ends the session.
         }
         // One reply budget for the whole client message: `commit_outcome` charges the replies it
@@ -1900,6 +1910,7 @@ impl Session {
         self.bundle_budget.stage(&outcome.replies)?;
         let current = staged_gateway.state().clone();
         let transfer = outcome.began_zoning || previous.zone_id != current.zone_id;
+        let mut writing = false;
         let prepared = (|| -> Result<_, Box<dyn std::error::Error>> {
             let pending = staged_gateway.take_pending_transfer();
             let old_instance = membership
@@ -1991,6 +2002,7 @@ impl Session {
             // the change sees the new outfit and job. Current viewers were told
             // by the gameplay 35/6 or 35/7 fanout.
             if outcome.gameplay_changed && staged_world.joined.contains(&self.id) {
+                deliveries.extend(staged_world.guild_eligibility(self, &staged_gateway));
                 refresh_public_look(&mut staged_world, current.guid, &staged_gateway);
                 let presentation = staged_gateway.player_presentation(self.is_member)?;
                 staged_world
@@ -2123,6 +2135,7 @@ impl Session {
                     .position_saved_ms
                     .is_some_and(|saved| now_ms < saved.saturating_add(POSITION_SAVE_MS));
             let gift = staged_gateway.gameplay_mut().and_then(|game| game.take_gift_settlement());
+            writing = true;
             if outcome.state_changed && !deferred && gift.is_none() {
                 // S17: the snapshot carries the pet roster, so an adoption's spent item and its
                 // new pet land in this ONE atomic write or not at all.
@@ -2143,9 +2156,12 @@ impl Session {
         })();
         let (staged_world, deliveries, change, deferred) = match prepared {
             Ok(staged) => staged,
-            // (R) A precommit transfer refusal keeps the live session/location/members.
+            // (R) A precommit transfer refusal keeps the live session/location/members, except
+            // when a save failed: that ends the session like any other failed save. The next
+            // position save would end it seconds later, and a tick would retry the move forever.
             // Postcommit queue errors below still disconnect; they cannot roll back saves.
-            Err(_) if transfer => return Ok(false),
+            Err(_) if transfer && !writing => return Ok(false),
+            Err(error) if writing => return Err(save_failure::mark(error)),
             Err(error) => return Err(error),
         };
         if let Some(change) = change {
@@ -2236,7 +2252,7 @@ impl Session {
             event(json!({"event":"world_ready","state":self.gateway.state()}));
         }
         if let Some(heal) = outcome.group_heal {
-            world.heal_group(self.character_guid, self.gateway.state().zone_id, heal, membership, sessions)?;
+            world.heal_group(self.character_guid, self.gateway.state().zone_id, heal, membership, sessions);
         }
         Ok(true)
     }
@@ -2305,6 +2321,9 @@ impl Session {
         }
         // L072/L081: referee panel lines are never chat, and run before the mute check.
         if let Some(deliveries) = gm_panel_routing::route(self, inner, world, now_ms) {
+            return deliveries;
+        }
+        if let Some(deliveries) = report_routing::route(self, inner, world) {
             return deliveries;
         }
         if let Some(refusal) = moderation::muted_chat(self, inner) {
@@ -2381,14 +2400,12 @@ impl Session {
         let Ok(mut packet) = social_chat::server_chat_message(&request, &sender, target) else {
             return Vec::new();
         };
-        // Everyone gets it starred; the history below keeps what was written, for reports.
+        report_routing::heard(world, self.account_guid, &sender, request.channel, &request.message, &recipients);
+        // Everyone gets it starred; a report keeps what was written.
         packet.message = osfr_tools::name_filter::star(&packet.message);
         let Ok(bytes) = social_chat::encode_packet_chat(&packet) else {
             return Vec::new();
         };
-        world
-            .chat_history
-            .record(&sender, ChatLine::new([0; 2], request.message));
         recipients
             .into_iter()
             .map(|id| Delivery {
@@ -2469,16 +2486,6 @@ impl Session {
 
 /// (R) Longest a pose-only change waits before it is written (crash loss bound).
 const POSITION_SAVE_MS: u64 = 5_000;
-
-/// Use the current document, not the disconnecting session's old gameplay.
-fn retry_placement(path: &Path, pose: &CharacterState) -> io::Result<()> {
-    let mut current = osfr_tools::game_store::read_snapshot(path)?;
-    if current.character.guid != pose.guid || current.character.zone_id != pose.zone_id {
-        return Err(invalid_io("pending placement does not match the saved character or zone"));
-    }
-    current.character = pose.clone();
-    save(path, &current)
-}
 
 /// One side of a trade journal: a character save path and the complete snapshot to write.
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -3108,9 +3115,16 @@ impl Server {
                 replies.extend(escort.replies);
             }
         }
-        // NPC/resource changes and packets publish only after affected saves.
+        // NPC/resource changes and packets publish only after affected saves. A player whose save
+        // fails keeps the state on disk, gets nothing of this tick and leaves; the field goes on.
         for key in &changed {
-            save(&self.sessions[key].state_path, &staged[key].snapshot())?;
+            let Some(session) = self.sessions.get_mut(key) else { continue };
+            if let Err(error) = save(&session.state_path, &staged[key].snapshot()) {
+                session.fail_save(error);
+                staged.remove(key);
+                private.remove(key);
+                heals.retain(|(caster, ..)| *caster != session.character_guid);
+            }
         }
         for (key, gateway) in staged {
             self.sessions.get_mut(&key).unwrap().gateway = gateway;
@@ -3147,9 +3161,7 @@ impl Server {
         }
         // Relay only after the tick commits, so staged gateways cannot overwrite a heal.
         for (caster, zone, heal) in heals {
-            if let Err(error) = self.world.heal_group(caster, zone, heal, &mut self.membership, &mut self.sessions) {
-                event(json!({"event":"group_heal_refused","caster":caster,"reason":error.to_string()}));
-            }
+            self.world.heal_group(caster, zone, heal, &mut self.membership, &mut self.sessions);
         }
         Ok(())
     }
@@ -3538,9 +3550,7 @@ impl Server {
                                         self.sessions.insert(key, current);
                                     }
                                     Ok(true) => self.end_session(key, current, "client_disconnect"),
-                                    Err(error) => {
-                                        self.end_session(key, current, &error.to_string())
-                                    }
+                                    Err(error) => self.end_failed(key, current, &*error),
                                 }
                             }
                         }
@@ -3596,6 +3606,7 @@ impl Server {
             boombox_routing::tick(&mut self.world, &mut self.sessions, now_ms);
             cake_routing::tick(&mut self.world, &mut self.sessions, now_ms);
             mail_routing::tick(&mut self.sessions, &self.options);
+            report_routing::tick(&self.world);
         }
         let keys = self.sessions.keys().copied().collect::<Vec<_>>();
         for key in keys {
@@ -3603,6 +3614,9 @@ impl Server {
                 continue;
             };
             let result = contain(|| {
+                if let Some(error) = current.save_error.take() {
+                    return Err(error.into());
+                }
                 if tick_due {
                     current.tick(
                         &self.options,
@@ -3615,7 +3629,7 @@ impl Server {
                 current.flush(&self.socket, peer_ms)
             });
             if let Err(error) = result {
-                self.end_session(key, current, &error.to_string());
+                self.end_failed(key, current, &*error);
             } else if current.receiver.expire_reassembly(Instant::now()) {
                 // A fragmented message left incomplete past its fixed deadline
                 // (KeepAlive cannot extend it; Security Model L7).
@@ -4330,6 +4344,7 @@ impl Server {
                 let snapshot = session.gateway.snapshot();
                 if let Err(error) = save(&session.state_path, &snapshot) {
                     failed_pose = Some(snapshot.character);
+                    session.save_error.get_or_insert(error.kind().into());
                     return Err(error.into());
                 }
                 Ok(())
@@ -4379,6 +4394,9 @@ impl Server {
                 fault("delivery");
             }
         }
+        if let Some(error) = &session.save_error {
+            event(save_failure::lost_changes(&session, error.kind()));
+        }
         event(json!({"event":"session_ended","reason":reason}));
         if let Some(trace) = &session.trace
             && trace.record(json!({
@@ -4427,11 +4445,15 @@ pub fn run(
     let trace_path = args().skip_while(|arg| arg != "--trace").nth(1).map(PathBuf::from);
     let tick_window = tick_stats::TickStats::window_from_args(args())?;
     let mut launch = launch::Launch::parse(args())?;
+    report_routing::keep_numbers(&launch);
     launch.apply_mods()?;
     let stop = launch.stop_with_stdin.then(osfr_tools::supervised::stop_with_stdin).transpose()?;
     let leases = control.as_mut().and_then(|control| control.leases.take());
     let card_game = control.as_ref().is_none_or(|control| control.card_game);
     let mut server = Server::with_leases(launch.options, launch.max_sessions, leases, card_game)?;
+    if let Some(file) = &launch.player_reports {
+        server.world.reports = report_routing::open(file);
+    }
     if launch.portrait_uploads {
         server.enable_portraits()?;
     }

@@ -4,11 +4,11 @@ use super::api::{Session, hex, query, unhex32};
 use super::config::{Access, Config, PORTS};
 use super::files::{World, fingerprint};
 use super::run::stamp;
-use super::system::{clean, write_private};
+use super::system::{clean, quoted, write_private};
 use osfr_tools::account_store::{AccountRole, AccountStore};
 use osfr_tools::admin::{Staff, audit};
 use osfr_tools::login_auth::login_handle_hash;
-use osfr_tools::server_rules;
+use osfr_tools::{player_reports, server_rules};
 use serde_json::{Value, json};
 use std::fs;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -172,6 +172,50 @@ pub fn players(world: &World, args: &Arguments) -> Result<u8, String> {
     Ok(0)
 }
 
+/// Read from the files, so it works while the server is stopped too.
+pub fn reports(world: &World, args: &Arguments) -> Result<u8, String> {
+    let file = world.reports();
+    let found = player_reports::read(&file).map_err(|error| format!("Cannot read {}: {error}", file.display()))?;
+    let all = found.reports.len();
+    let shown = if args.has("--all") { all } else { all.min(10) };
+    let accounts = world.accounts();
+    // Without them the reports are still worth reading.
+    let now = player_reports::characters(&accounts);
+    for report in &found.reports[..shown] {
+        let (from, about) = (&report.from, &report.about);
+        println!("{} UTC  {} (number {}, account {})", stamp(report.time), clean(&about.name), about.character, report.about_account);
+        println!("  Reported by {} (number {}, account {})", clean(&from.name), from.character, report.account);
+        println!("  Reason: {}", report.kind.words());
+        if !report.words.is_empty() {
+            println!("  In their words:\n{}", quoted(&report.words));
+        }
+        if report.lines.is_empty() {
+            println!("  The server remembers no lines from {}.", clean(&about.name));
+        }
+        for line in &report.lines {
+            println!("  {} [{}]\n{}", stamp(line.time), clean(&line.channel), quoted(&line.text));
+        }
+        println!("  {}", report.today(now.as_deref().ok()));
+        if report.about_account != 0 && now.is_ok() {
+            println!("  To keep them out: freerealms-server ban --account {}", report.about_account);
+        }
+        println!();
+    }
+    match all {
+        0 if found.unreadable == 0 => println!("Nobody has reported anything."),
+        0 => {}
+        all if all > shown => println!("{shown} of {all} reports. All of them: freerealms-server reports --all"),
+        all => println!("{all} in all. They are deleted after {} days.", player_reports::LIMITS.keep_days),
+    }
+    if let Err(error) = now && shown > 0 {
+        println!("Cannot read the accounts, {}: {error}", accounts.display());
+    }
+    if let Some(line) = found.unreadable_line(&player_reports::LIMITS) {
+        println!("{line} Look at {}", file.display());
+    }
+    Ok(0)
+}
+
 fn word(value: &Value) -> String {
     clean(value.as_str().unwrap_or("-"))
 }
@@ -216,11 +260,22 @@ pub fn moderate(world: &World, op: &str, args: &Arguments) -> Result<u8, String>
     if let Some(reason) = args.get("--reason") {
         body["reason"] = json!(reason);
     }
-    let name = with(world, |session| {
-        let (id, name) = find(session, &who)?;
-        session.post(&format!("/players/{id}/moderate"), &body)?;
-        Ok(name)
-    })?;
+    let name = match args.get("--account") {
+        Some(_) if !args.words.is_empty() => return Err("Use a name or --account, not both.".into()),
+        Some(number) => {
+            let id = number.parse::<u64>().map_err(|_| "--account takes the account's number.")?;
+            with(world, |session| session.post(&format!("/accounts/{id}/moderate"), &body))?;
+            let now = player_reports::characters(&world.accounts()).unwrap_or_default();
+            let names: Vec<_> = now.iter().filter(|one| one.account == id).map(|one| clean(&one.character.name)).collect();
+            format!("Account {id} ({})", if names.is_empty() { "no character now".into() } else { names.join(", ") })
+        }
+        None if who.trim().is_empty() => return Err(format!("{op} needs a name, or --account NUMBER.")),
+        None => with(world, |session| {
+            let (id, name) = find(session, &who)?;
+            session.post(&format!("/players/{id}/moderate"), &body)?;
+            Ok(name)
+        })?,
+    };
     let done = match op {
         "kick" => "was sent out. They can come back; to keep them out, use ban.",
         "ban" => "is banned.",

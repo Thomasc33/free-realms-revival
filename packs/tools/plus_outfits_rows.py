@@ -84,7 +84,7 @@ PIECES = [
     Piece("clerk_trousers", "Lost Property Clerk", "legs", "freestyle:legs_straightlegpants", 180,
           "Lost Property Trousers", "Found on a bench. Handed in. Never collected. Patched at the knees from looking under things."),
     Piece("night_light", "Night Light", "hand", "misc_ar_ag_weapon_lantern", 240,
-          "Portable Night Light", "Held in the hand, in place of a weapon. Some jobs, such as the Postman, cannot carry it. Keeps away the dark and two moths. The moths have complained."),
+          "Portable Night Light", "Held in place of a weapon: you cannot fight with it. Some jobs, like the Postman, cannot carry it. Keeps away the dark and two moths. The moths have complained."),
     Piece("porter_hat", "Night Porter", "head", "freestyle:head_skipperhat", 160,
           "Night Porter's Hat", "The stars on it really shine, if you squint, and if you are already quite sleepy."),
     Piece("porter_jacket", "Night Porter", "chest", "freestyle:chest_longslvjacketwcape", 420,

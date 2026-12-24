@@ -94,6 +94,7 @@ fn rig(name: &str) -> Rig {
         world.chat_sessions.insert(
             session.id,
             ChatMember {
+                account: session.account_guid,
                 // Synthetic fixture names, not recovered player names.
                 name: NameData {
                     fields: [0; 3],

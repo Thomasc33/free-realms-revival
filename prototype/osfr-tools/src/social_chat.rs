@@ -68,6 +68,7 @@ impl ActionBudgets {
         if !matches!(
             (family, sub),
             (15, 1)
+                | (68, _)
                 | (67, 2 | 3)
                 | (26, 10 | 14 | 15 | 17 | 18 | 19 | 21 | 30 | 32 | 33)
                 | (40, 1 | 3 | 4 | 6 | 14 | 16)
@@ -168,7 +169,7 @@ impl NameData {
         }
     }
 
-    pub(crate) fn display_name(&self) -> String {
+    pub fn display_name(&self) -> String {
         [self.first.trim(), self.last.trim()]
             .into_iter()
             .filter(|part| !part.is_empty())
@@ -239,8 +240,6 @@ pub enum ChatError {
     UnknownQuickChatId(i32),
     /// (R) An animated phrase refused by the recovered emote restrictions.
     EmoteRefused(EmoteRejection),
-    UnknownReportTarget,
-    NoReportHistory,
 }
 
 impl ChatError {
@@ -980,130 +979,6 @@ pub fn server_chat_message(
             None
         },
     })
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ChatLine {
-    pub metadata: [i32; 2],
-    pub text: String,
-}
-
-impl ChatLine {
-    pub fn new(metadata: [i32; 2], text: String) -> Self {
-        Self { metadata, text }
-    }
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct ChatHistory {
-    by_guid: HashMap<u64, VecDeque<ChatLine>>,
-    name_to_guid: HashMap<String, u64>,
-}
-
-impl ChatHistory {
-    pub fn record(&mut self, speaker: &ChatSession, line: ChatLine) {
-        let name_key = speaker.name.display_name().to_ascii_lowercase();
-        self.name_to_guid.insert(name_key, speaker.character_guid);
-        let lines = self.by_guid.entry(speaker.character_guid).or_default();
-        lines.push_back(line);
-        while lines.len() > 10 {
-            lines.pop_front();
-        }
-    }
-
-    fn lines(&self, character_guid: u64) -> Option<&VecDeque<ChatLine>> {
-        self.by_guid.get(&character_guid)
-    }
-
-    fn guid_for_name(&self, name: &str) -> Option<u64> {
-        self.name_to_guid
-            .get(&name.trim().to_ascii_lowercase())
-            .copied()
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct ClientReportRequest {
-    target_name: String,
-    _client_lines: Vec<ChatLine>,
-}
-
-fn decode_report_request(bytes: &[u8]) -> Result<ClientReportRequest, ChatError> {
-    // (R) Count and record envelope follows the client report constructor's ten-record vector;
-    // the server-side report reader was not recovered.
-    let mut r = Reader { bytes, at: 0 };
-    read_header(&mut r, 68, 1)?;
-    let target_name = r.string(MAX_NAME_BYTES)?;
-    let count = usize::try_from(r.i32()?).map_err(|_| ChatError::InvalidPacket)?;
-    if count > 10 {
-        return Err(ChatError::InvalidPacket);
-    }
-    let mut lines = Vec::with_capacity(count);
-    for _ in 0..count {
-        let metadata = [r.i32()?, r.i32()?];
-        let text = r.string(MAX_MESSAGE_BYTES)?;
-        lines.push(ChatLine { metadata, text });
-    }
-    r.finish()?;
-    Ok(ClientReportRequest {
-        target_name,
-        _client_lines: lines,
-    })
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ModerationReport {
-    pub reporter_guid: u64,
-    pub reported_guid: u64,
-    pub reported_name: String,
-    pub lines: Vec<ChatLine>,
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct ReportInbox(Vec<ModerationReport>);
-
-impl ReportInbox {
-    pub fn reports(&self) -> &[ModerationReport] {
-        &self.0
-    }
-}
-
-/// Use server-owned history; client-supplied line text is parsed but never trusted or retained.
-pub fn intake_report(
-    bytes: &[u8],
-    reporter_guid: u64,
-    sessions: &[ChatSession],
-    history: &ChatHistory,
-    inbox: &mut ReportInbox,
-) -> Result<ModerationReport, ChatError> {
-    let request = decode_report_request(bytes)?;
-    let online_target = sessions.iter().find(|session| {
-        session
-            .name
-            .display_name()
-            .eq_ignore_ascii_case(&request.target_name)
-    });
-    let reported_guid = history
-        .guid_for_name(&request.target_name)
-        .or_else(|| online_target.map(|target| target.character_guid))
-        .ok_or(ChatError::UnknownReportTarget)?;
-    let lines = history
-        .lines(reported_guid)
-        .filter(|lines| !lines.is_empty())
-        .ok_or(ChatError::NoReportHistory)?
-        .iter()
-        .cloned()
-        .collect();
-    let report = ModerationReport {
-        reporter_guid,
-        reported_guid,
-        reported_name: online_target
-            .map(|target| target.name.display_name())
-            .unwrap_or(request.target_name),
-        lines,
-    };
-    inbox.0.push(report.clone());
-    Ok(report)
 }
 
 // ---- Channel switches and bubble colour: 26/32, 26/33 and 26/18 (W173) ----

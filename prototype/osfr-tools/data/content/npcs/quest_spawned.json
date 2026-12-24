@@ -34785,7 +34785,7 @@
       "services_reason": "No distinct service is recorded for this NPC.",
       "position": [
         507,
-        70.45,
+        70.575,
         1789
       ],
       "position_w": null,
@@ -36049,7 +36049,7 @@
       "services_reason": "No distinct service is recorded for this NPC.",
       "position": [
         390,
-        91.55,
+        91.2,
         2135
       ],
       "position_w": null,
@@ -36440,9 +36440,9 @@
       "services": [],
       "services_reason": "No distinct service is recorded for this NPC.",
       "position": [
-        -76,
-        12.95,
-        1138
+        -76.7,
+        12.9,
+        1137.5
       ],
       "position_w": null,
       "rotation": [
@@ -36808,9 +36808,9 @@
       "services": [],
       "services_reason": "No distinct service is recorded for this NPC.",
       "position": [
-        38,
+        38.6,
         38.9,
-        1003
+        1002.4
       ],
       "position_w": null,
       "rotation": [
@@ -38452,7 +38452,7 @@
       "services_reason": "No distinct service is recorded for this NPC.",
       "position": [
         14,
-        37.25,
+        37.1,
         1029
       ],
       "position_w": null,
@@ -39421,7 +39421,7 @@
       "services_reason": "No distinct service is recorded for this NPC.",
       "position": [
         -15,
-        37.15,
+        36.95,
         1050
       ],
       "position_w": null,
@@ -39746,7 +39746,7 @@
       "services_reason": "No distinct service is recorded for this NPC.",
       "position": [
         64,
-        40.15,
+        40.05,
         1061
       ],
       "position_w": null,

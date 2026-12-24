@@ -280,3 +280,117 @@ fn server_rules_listed_words_reach_nobody_but_the_message_does() {
     // Only the text changed: Bravo is still there and may write on.
     assert!(rig.keys.contains_key(&rig.guid("Bravo")));
 }
+
+#[test]
+fn server_rules_a_report_reaches_the_host_with_what_was_really_said() {
+    use osfr_tools::player_reports::{self as reports, Kind, Outcome};
+    if !test_support::bin_test_target("server_rules") {
+        return;
+    }
+    let mut rig = rig("rules-reports", ServerRules::default());
+    let (from, to, other) = (rig.guid("Bravo"), rig.guid("Charlie"), rig.guid("Alpha"));
+    let ask = [68, 0, 100, 0];
+    let about = |guid: u64, words: &str| {
+        let words = [&(words.len() as u32).to_le_bytes()[..], words.as_bytes()].concat();
+        [&[68, 0, 102, 0, 7, 0, 0, 0][..], &guid.to_le_bytes(), &[2], &words].concat()
+    };
+    let mut at = 1_000;
+    let mut send = |rig: &mut Rig, who: u64, inner: &[u8]| {
+        at += 5_000;
+        rig.drain(who);
+        rig.dispatch(who, &wrap_application(inner), at).unwrap();
+        let replies = rig.drain(who).into_iter().filter_map(|message| Some(message.get(7..)?.to_vec()));
+        replies.filter(|inner| inner.starts_with(&[68, 0]) || inner.starts_with(&[15, 0, 3, 0])).collect::<Vec<_>>()
+    };
+    // A server without them stays silent, as every older one does.
+    assert!(send(&mut rig, to, &ask).is_empty());
+    let file = rig.server.options.state.with_file_name("reports").join("player-reports.jsonl");
+    rig.server.world.reports = report_routing::open(&file);
+    assert_eq!(send(&mut rig, to, &ask), [reports::yes()]);
+
+    let list = include_str!("../../../data/name_filter.txt").lines();
+    let word = list.filter_map(|line| line.strip_prefix('*')).next().unwrap();
+    for (channel, target, text) in [
+        (ChatChannel::Tell, "Charlie", format!("you {word}, go away")),
+        (ChatChannel::Tell, "Alpha", "a secret for somebody else".to_owned()),
+        (ChatChannel::Say, "", "Who wants to dance at the castle?".to_owned()),
+    ] {
+        let chat = social_chat::PacketChat {
+            channel,
+            sender_guid: 0,
+            target_guid: 0,
+            sender_name: NameData::default(),
+            target_name: if target.is_empty() { NameData::default() } else { NameData::new(target, "Test") },
+            message: text,
+            position: [0.0; 4],
+            guild_guid: 0,
+            language: 0,
+            area_id: None,
+        };
+        // The spam gate reads the real clock.
+        std::thread::sleep(std::time::Duration::from_millis(social_chat::CHAT_SPEED_ANY_MS + 50));
+        send(&mut rig, from, &social_chat::encode_packet_chat(&chat).unwrap());
+    }
+    assert_eq!(send(&mut rig, to, &about(from, "They are mean")), [reports::answer(7, from, Outcome::Taken)]);
+    assert_eq!(send(&mut rig, to, &about(to, "")), [reports::answer(7, to, Outcome::Yourself)]);
+    assert_eq!(send(&mut rig, to, &about(77, "")), [reports::answer(7, 77, Outcome::Unknown)]);
+    let read = || reports::read(&file).unwrap().reports;
+    let [report] = &read()[..] else { panic!("one report") };
+    assert_eq!((report.from.character, report.about.character, report.kind), (to, from, Kind::Bullying));
+    let account = |rig: &Rig, guid: u64| rig.server.sessions.values().find(|session| session.character_guid == guid).unwrap().account_guid;
+    let theirs = account(&rig, from);
+    assert_eq!((report.account, report.about_account), (account(&rig, to), theirs));
+    assert_ne!(report.account, theirs);
+    assert_eq!((report.about.name.as_str(), report.words.as_str()), ("Bravo Test", "They are mean"));
+    let lines: Vec<_> = report.lines.iter().map(|line| (line.channel.as_str(), line.text.clone())).collect();
+    assert_eq!(lines, [("tell", format!("you {word}, go away")), ("say", "Who wants to dance at the castle?".into())]);
+
+    // The original client: a name, and lines of its own that the server does not believe. Bravo has left.
+    rig.logout("Bravo");
+    let string = |text: &str| [&(text.len() as u32).to_le_bytes()[..], text.as_bytes()].concat();
+    let old = [&[68, 0, 1, 0][..], &string("bravo test"), &[1, 0, 0, 0], &[0; 4], &string("made up"), &[0; 8]].concat();
+    let said = send(&mut rig, other, &old);
+    assert!(said.len() == 1 && String::from_utf8_lossy(&said[0]).contains("is kept for the host"), "{said:?}");
+    let newest = read().remove(0);
+    assert_eq!((newest.from.character, newest.about.character, newest.kind), (other, from, Kind::NotSaid));
+    assert_eq!(newest.about_account, theirs, "also after they left");
+    let lines: Vec<_> = newest.lines.iter().map(|line| line.text.as_str()).collect();
+    assert_eq!(lines, ["a secret for somebody else", "Who wants to dance at the castle?"]);
+
+    // Five in an hour, then no more.
+    let more: Vec<_> = (0..5).flat_map(|_| send(&mut rig, to, &about(from, ""))).map(|answer| answer[16]).collect();
+    assert_eq!(more, [0, 0, 0, 0, Outcome::TooMany as u8]);
+}
+
+#[test]
+fn server_rules_level_fifteen_may_start_a_guild_at_once() {
+    if !test_support::bin_test_target("server_rules") {
+        return;
+    }
+    let mut rig = rig_with("rules-guild", ON, with_an_item_and_a_job);
+    let guid = rig.guid("Bravo");
+    let mut at = 1_000;
+    let mut level = |rig: &mut Rig, level: i32| {
+        at += 5_000;
+        rig.server.world.security.lock().unwrap().budgets = Default::default();
+        rig.drain(guid);
+        let chat = social_chat::PacketChat {
+            channel: ChatChannel::Say,
+            sender_guid: 0,
+            target_guid: 0,
+            sender_name: NameData::default(),
+            target_name: NameData::default(),
+            message: format!("realm level {level}"),
+            position: [0.0; 4],
+            guild_guid: 0,
+            language: 0,
+            area_id: None,
+        };
+        rig.dispatch(guid, &wrap_application(&social_chat::encode_packet_chat(&chat).unwrap()), at).unwrap();
+        let told = rig.drain(guid).into_iter().filter_map(|message| Some(message.get(7..)?.to_vec()));
+        told.filter(|inner| inner.starts_with(&[129, 0, 32, 0])).map(|inner| inner[4]).collect::<Vec<_>>()
+    };
+    assert_eq!(level(&mut rig, 14), [0u8; 0]);
+    assert_eq!(level(&mut rig, 15), [1]);
+    assert_eq!(level(&mut rig, 16), [0u8; 0]);
+}

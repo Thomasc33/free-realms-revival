@@ -1389,9 +1389,10 @@ fn encode_friend_row(guid: u64, name: &SocialName, online: bool) -> Result<Vec<u
     } else {
         out.push(1); // (R) Interpret FriendData's first status byte as online.
         out.push(0); // (R) Assume not in an encounter.
-        // (R) Unmapped status, position, popularity, local, and static-zone fields use neutral defaults.
+        // Eight status numbers: reader `00c7f460`, +0x04 to +0x20. One too few and the client drops
+        // the whole list. (R) They, the position, popularity and local use neutral defaults.
         out.extend_from_slice(
-            &[0u32; 7]
+            &[0u32; 8]
                 .into_iter()
                 .flat_map(u32::to_le_bytes)
                 .collect::<Vec<_>>(),

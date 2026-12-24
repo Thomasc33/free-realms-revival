@@ -50,7 +50,11 @@ const NO_TRAINER_ROWS: [i32; 3] = [121, 43, 120];
 /// Garrison Gold's whole menu to Talk, so his Demo Derby Driver row waits for the Card Duelist call.
 /// Soccer Star: the build guide says Manager Landon is the only trainer that starts the job; Fred
 /// Futbol sells the gear and Coach Eddie runs the team, so `jobs.json` listing them gets no row.
-const LEFT_OUT: [(u64, i32); 3] = [
+/// Archer: the wiki and the client both name only Lugabow as the one who starts the job (locale
+/// 4230418877). Bullseye and Bowman Bilter hold the later level checks of an Archer's quest line.
+const LEFT_OUT: [(u64, i32); 5] = [
+    (9_600_000_003, 35),
+    (9_000_000_029, 35),
     (9_000_000_094, 49),
     (9_000_000_092, 52),
     (9_000_000_053, 52),
