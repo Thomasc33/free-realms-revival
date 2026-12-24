@@ -85,7 +85,7 @@ pub fn encode(text: &str) -> Vec<u8> {
 /// a refusal never echoes the input.
 pub fn stage(raw: &str, out: &mut crate::gameplay::Outcome) {
     match parse(raw) {
-        Ok(text) => out.broadcast = Some(text.to_owned()),
+        Ok(text) => out.broadcast = Some(crate::name_filter::star(text)),
         Err(error) => out.replies.push(crate::chat::system(&error.to_string())),
     }
 }

@@ -1,11 +1,12 @@
-# Words a new character's name may not have. A host changes this list without a new server: a file
-# "name-filter.txt" beside the account store takes the same lines and is read again for every name.
+# Words a new character's or guild's name may not have; in chat and other text they are
+# starred out. A host changes this list without a new server: a file "name-filter.txt" beside the account store takes the same lines and is read again when it changes.
 #
 #   word     refused when it stands alone
 #   *word    refused inside other words too
 #   !word    allowed, also where a refused word is part of it, or is the same
 #
-# Case, accents, digits for letters, spaces, hyphens and doubled letters do not matter.
+# Case, accents, digits for letters, spaces, hyphens and doubled letters do not matter in names.
+# In other text a word counts within one written word, or with its letters spaced out.
 
 # English
 *fuck

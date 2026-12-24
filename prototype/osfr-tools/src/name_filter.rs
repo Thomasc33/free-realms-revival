@@ -5,6 +5,9 @@
 //! check-name result 3, `Char_Name_Profane_PS3` (switch 0x00710e20).
 use std::{fs, io, ops::Range, path::Path, sync::LazyLock};
 
+mod chat;
+pub use chat::{refuses, set_realm, star};
+
 /// A host's own lines, in the folder of the account store.
 pub const HOST_FILE: &str = "name-filter.txt";
 

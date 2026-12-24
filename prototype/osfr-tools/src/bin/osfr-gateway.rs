@@ -2375,9 +2375,11 @@ impl Session {
         let target = recipients
             .first()
             .and_then(|id| sessions.iter().find(|session| session.session_id == *id));
-        let Ok(packet) = social_chat::server_chat_message(&request, &sender, target) else {
+        let Ok(mut packet) = social_chat::server_chat_message(&request, &sender, target) else {
             return Vec::new();
         };
+        // Everyone gets it starred; the history below keeps what was written, for reports.
+        packet.message = osfr_tools::name_filter::star(&packet.message);
         let Ok(bytes) = social_chat::encode_packet_chat(&packet) else {
             return Vec::new();
         };
@@ -3293,6 +3295,7 @@ impl Server {
         let leases = leases
             .map_or_else(|| osfr_tools::save_lease::take(&options.state, options.account_store.is_some()), Ok)
             .map_err(|error| format!("gateway save lease: {error}"))?;
+        osfr_tools::name_filter::set_realm(options.account_store.as_deref().unwrap_or(&options.state));
         // Only now: in an unfinished transfer (`Unfinished`) nothing may be made in `state/`.
         if options.rules.cheats {
             osfr_tools::server_rules::remember_cheats(options.state.parent().unwrap_or(Path::new("")))?;
