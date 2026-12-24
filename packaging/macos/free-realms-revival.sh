@@ -147,13 +147,13 @@ use_mach9() {
     wine_name='the Wine of Mach9 0.8.1'
     wine_origin='It is a young third-party project for Apple Silicon, checked against a fixed SHA-256.'
     wine_signed='The game was tested with it on one Mac only.'
-    # Microsoft's d3dx9_31.dll comes with the game; it was tested with that one, not with Wine's own.
+    # The game brings Microsoft's d3dx9_31.dll. Mach9 prefers it by itself too; this keeps it so.
     export WINEDLLOVERRIDES="d3dx9_31=n,b${WINEDLLOVERRIDES:+;$WINEDLLOVERRIDES}"
 }
 
 # Which Wine to use: the remembered one, or the player's answer. Remembered only when setup has worked.
 choose_wine() {
-    local now='' mach9 get='Download Mach9'
+    local now='' mach9 get='Download Mach9' consent=1
     mach9_runs_here || return 0
     [ ! -f "$base/which-wine" ] || now="$(cat "$base/which-wine")"
     case "$now" in
@@ -170,7 +170,7 @@ choose_wine() {
     esac
     mach9="Mach9 0.8.1 is a Wine made for Apple Silicon. It needs no Rosetta 2. It is a young third-party project, and the game was tested with it on one Mac only."
     if [ -x "$mach9_data/wine/bin/wine" ]; then
-        get='Use Mach9'
+        get='Use Mach9' consent=''
     else
         mach9="$mach9 It is a download of $WINE_MACOS_ARM64_MB MB from github.com/athei/mach9, checked against a fixed SHA-256."
     fi
@@ -181,7 +181,7 @@ choose_wine() {
 There is also another way now. $mach9
 
 Mach9 gets a new folder of its own. Nothing in your present folder is changed, and you can have your characters copied." 'Keep as it is' "$get"
-            case $? in 0) ;; 1) agreed=1; use_mach9 ;; *) return 1 ;; esac
+            case $? in 0) ;; 1) agreed="$consent"; use_mach9 ;; *) return 1 ;; esac
             ;;
         mach9)
             ui_choose 'Your game on this Mac uses Mach9. Your characters are in its folder. You can keep it as it is.
@@ -195,7 +195,7 @@ The other way is Wine 11.0 with Rosetta 2. It has a folder of its own, and nothi
 $mach9
 
 The other way is Wine 11.0. It needs Rosetta 2 from Apple. Only the launcher was tested with it on a Mac, not the game." "$get" 'Wine 11.0'
-            case $? in 0) agreed=1; use_mach9 ;; 1) ;; *) return 1 ;; esac
+            case $? in 0) agreed="$consent"; use_mach9 ;; 1) ;; *) return 1 ;; esac
             ;;
     esac
 }
