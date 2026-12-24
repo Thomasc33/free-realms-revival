@@ -424,6 +424,10 @@ def write_native_manifests(tag, out, entries):
 
 # --- publish ------------------------------------------------------------------------------------
 
+def is_private():
+    return json.loads(run("gh", "repo", "view", REPO, "--json", "isPrivate"))["isPrivate"]
+
+
 def release_info(tag):
     fields = "tagName,isDraft,targetCommitish,assets"
     return json.loads(run("gh", "release", "view", tag, "-R", REPO, "--json", fields))
@@ -473,6 +477,9 @@ def publish(args):
     commit = release_commit(args.tag, info)
     check_source(args.tag, commit)
     check_newer(args.tag)
+    if args.allow_unattested and not is_private():
+        raise Refused(f"{REPO} is public, so every built file must have its attestation: --allow-unattested is only for "
+                      "rehearsing while it is private.")
     key = load_key(args.key)
     upstream = upstream_manifest(args.upstream_tag)
     names = {asset["name"] for asset in info["assets"]}
@@ -538,7 +545,7 @@ def publish(args):
     if not args.yes:
         print(f"\n{args.tag} is signed and still a draft. Try it, then publish with the same command and --yes.")
         return
-    if json.loads(run("gh", "repo", "view", REPO, "--json", "isPrivate"))["isPrivate"]:
+    if is_private():
         raise Refused(f"{REPO} is private, so no player could download this. Make it public first.")
     run("gh", "release", "edit", args.tag, "-R", REPO, "--draft=false", "--latest", "--target", commit)
     print(f"\nPublished https://github.com/{REPO}/releases/tag/{args.tag}")

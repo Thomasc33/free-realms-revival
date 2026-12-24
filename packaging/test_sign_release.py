@@ -325,7 +325,11 @@ class SignRelease(unittest.TestCase):
             with self.subTest(text):
                 self.refused(text, self.publish, made, "--yes")
                 self.assertTrue(made.draft)
-        self.publish(hub(unattested={"osfr-gateway.exe"}), "--allow-unattested")
+        public = hub(unattested={"osfr-gateway.exe"})
+        for more in ([], ["--yes"]):
+            self.refused("is public", self.publish, public, "--allow-unattested", *more)
+        self.assertEqual(public.assets, self.built, "nothing was signed")
+        self.publish(hub(unattested={"osfr-gateway.exe"}, private=True), "--allow-unattested")
         some = hub(assets={n: b for n, b in self.built.items() if n != "FreeRealmsRevival.dmg"})
         self.publish(some, "--allow-missing")
         no_launcher = hub(assets={n: b for n, b in self.built.items() if n != tool.LAUNCHER})
