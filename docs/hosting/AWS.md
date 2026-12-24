@@ -16,6 +16,11 @@ Sources, 23 December 2026: [Lightsail bundles](https://docs.aws.amazon.com/light
 [t3.small in the USA](https://instances.vantage.sh/aws/ec2/t3.small), [addresses](https://aws.amazon.com/vpc/pricing/),
 [disks](https://aws.amazon.com/ebs/pricing/) (at $0.08 per GB). Other regions can cost more.
 
+> **A new AWS account starts on the free plan if you choose it.** That plan ends after six months, or earlier when its credits are used up. Then AWS
+> closes the account and you lose access to your server and players. You have 90 days to change to the paid plan before everything is deleted. To
+> keep your realm, choose **Upgrade plan** before that day, and fetch a backup.
+> ([AWS](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/free-tier-plans.html), 23 December 2026)
+
 ## First: the budget alert
 
 Open **Billing and Cost Management** > **Budgets** > **Create budget**. Choose **Use a template**, then **Monthly cost budget**. Type
@@ -63,6 +68,13 @@ Go on with [step 5](README.md#5-start-your-realm).
 
 **Your home address changed, or you are done with SSH?** Run `terraform apply` again with another `my_ip`, or `my_ip=`.
 
+**You have a new SSH key?** Add its public line to `~/.ssh/authorized_keys` on the server while the old key still works. Terraform only uses the key
+to make a new computer.
+
+**Terraform says `Instance cannot be destroyed`?** Good: your change would have deleted the computer with your players. Take the change back. The
+region, for example, cannot be changed later.
+
 ### Delete everything
 
-Run `terraform destroy` with the same `-var` words. It also deletes the disk with your players: fetch a backup first.
+Fetch a backup first: this deletes the disk with your players. In `main.tf`, change `prevent_destroy = true` to `false`. Then run
+`terraform destroy` with the same `-var` words.

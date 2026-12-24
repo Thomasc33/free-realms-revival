@@ -118,7 +118,8 @@ sudo bash install.sh --name "My Realm" --game-files game-files.frgame
 All other commands are in [Host a server from the command line](../Host-from-the-command-line.md).
 
 **Update it often.** An update downloads the new version, checks our signature, makes a backup, and keeps your players and
-settings. If the new version does not start, the old one comes back.
+settings. If the new version does not start, or the update is cut off by a lost connection or a restart, the old one comes back with your players.
+An update never changes this computer's firewall. If you want it set up again, add `--firewall`.
 
 **Backups.** Every night at 04:30 (the server's clock, usually UTC) the server stops for a moment and copies its players, settings and keys. Players who are online
 are told one minute before. It keeps the newest 14 copies, but on the same computer. **If that is gone, they are gone too.** So
@@ -156,6 +157,7 @@ Is it on your PC, and the server is a new one? Set the new server up first, copy
 - Turn on two-step sign-in for your provider account. Someone who gets in there can spend your money.
 - **Set a budget alert on the first day.** Each provider page says where. An alert only sends a mail: it does not stop
   the costs.
+- A free trial ends. The AWS, Google and Oracle pages say when, and what happens to your server then.
 
 **For friends only, without open ports:** put [Tailscale](https://tailscale.com) on the server and on every friend's PC, then run
 `sudo free-realms-install --friends --address TAILSCALE-ADDRESS`. Then you can remove the three game ports from the provider's

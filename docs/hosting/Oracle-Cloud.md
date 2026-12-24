@@ -13,6 +13,10 @@ Read [Rent a server for your realm](README.md) first and do its steps 1 to 3.
 **Choose:** VM.Standard.E4.Flex with 1 OCPU and 2 GB. **Price:** about $21 per month. The first 200 GB of disk and 10,000 GB of traffic are free.
 ([Oracle's price list](https://apexapps.oracle.com/pls/apex/cetools/api/v1/products/?currencyCode=USD): $0.025 per OCPU and $0.0015 per GB of memory, each hour; 23 December 2026)
 
+> **A new account starts with a trial** of $300 for 30 days. When it ends, Oracle takes back what you paid for with that money. This computer is not one
+> of the free ones, so it goes too, with your players. To keep your realm, upgrade to **Pay As You Go** before that day, and fetch a backup.
+> ([Oracle](https://docs.oracle.com/iaas/Content/FreeTier/freetier.htm), 23 December 2026)
+
 ## Make the computer
 
 1. Open [cloud.oracle.com](https://cloud.oracle.com), then **Compute** > **Instances** > **Create instance**:

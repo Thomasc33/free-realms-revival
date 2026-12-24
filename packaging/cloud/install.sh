@@ -410,7 +410,7 @@ if [ "$firewall" = yes ]; then
             iptables -C INPUT -p "$kind" --dport "$port" -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -p "$kind" --dport "$port" -j ACCEPT
         done
         netfilter-persistent save
-    elif [[ "$ufw" != 'Status: active'* ]] && ufw show added | grep -q '^ufw '; then
+    elif [[ "$ufw" != 'Status: active'* ]] && [[ "$(ufw show added)" == *$'\nufw '* ]]; then
         not_on 'it is off, but has rules of yours. Turn it on yourself with: sudo ufw enable'
     else
         ssh=''

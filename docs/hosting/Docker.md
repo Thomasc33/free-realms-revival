@@ -37,9 +37,6 @@ This always makes a **public** server, for invited players only. For friends on 
 Open **UDP 20041**, **UDP 20042** and **TCP 20043** in your provider's firewall, and nothing else. Docker goes around `ufw`, so a rule there
 does not close a port that Docker opened.
 
-**Update:** `docker compose build --pull --no-cache`, then `docker compose up -d`. The build takes only a release that our key signed. We do not publish a
-ready image, and yours must not be published with your `import` folder or volume: they hold game files and secret keys.
-
 **Backup:** there is none by itself. The server must be stopped for it:
 
 ```sh
@@ -48,6 +45,32 @@ docker compose run --rm server backup
 docker compose up -d
 docker compose cp server:/data/backups ./my-backups
 ```
+
+**Update:** always make a backup first, because nothing goes back by itself here. Note the version you have:
+
+```sh
+docker compose exec server cat /opt/free-realms-server/VERSION
+docker compose stop
+docker compose run --rm server backup
+docker compose build --pull --no-cache
+docker compose up -d
+docker compose logs -f
+```
+
+The build takes only a release that our key signed. We do not publish a ready image, and yours must not be published with your `import` folder or
+volume: they hold game files and secret keys.
+
+**The new version does not work?** Go back to the old one and to the backup that you made before the update. An old version may not understand newer saves,
+so do both. Write the old version in the file `.env`, for example `VERSION=v0.6.0`, and use the folder that `backup` named:
+
+```sh
+docker compose stop
+docker compose build --no-cache
+docker compose run --rm server restore /data/backups/freerealms-backup-2026-12-23-120000
+docker compose up -d
+```
+
+What happened in the game since that backup is lost. Later, remove the line `VERSION=` to update again.
 
 **Stop:** `docker compose stop` saves every character. It may take 90 seconds: do not use `kill`.
 

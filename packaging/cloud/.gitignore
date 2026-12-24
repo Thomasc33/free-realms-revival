@@ -1,6 +1,7 @@
 # Your own settings, game files and Terraform notes never belong in git.
 /docker/.env
 /docker/import/
+/docker/my-backups/
 .terraform/
 *.tfstate*
 *.tfvars

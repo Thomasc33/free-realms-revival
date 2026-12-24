@@ -13,6 +13,11 @@ address, $2 for the disk. Traffic to players costs about $0.12 per GB on top. Te
 
 The free e2-micro has only 1 GB. That is too small.
 
+> **A new account starts with a free trial.** It ends after 90 days, or earlier when the $300 are used up. Then Google stops your server. You have 30
+> days to change to a paid account; after that the server and your players are deleted. To keep your realm, choose **Activate** or **Upgrade** in the
+> console before that day, and fetch a backup.
+> ([Google](https://cloud.google.com/free/docs/free-cloud-features), 23 December 2026)
+
 ## First: a project and a budget alert
 
 1. Open [console.cloud.google.com](https://console.cloud.google.com) and make a new project named `free-realms`. Everything goes in there, so you can
@@ -58,7 +63,10 @@ Read the list it shows, then type `yes`. SSH is open only for `my_ip`, or for no
 
 Go on with [step 5](README.md#5-start-your-realm).
 
+**Terraform says `Instance cannot be destroyed`?** Good: your change would have deleted the computer with your players. Take the change back. The zone,
+for example, cannot be changed later.
+
 ## Delete everything
 
-Open **IAM & Admin** > **Settings** > **Shut down**, and type the project's ID. This deletes the whole project, and the costs end. You can also run
-`terraform destroy` with the same `-var` words. Both delete your players: fetch a backup first.
+Open **IAM & Admin** > **Settings** > **Shut down**, and type the project's ID. This deletes the whole project, and the costs end. You can also change
+`prevent_destroy = true` to `false` in `main.tf` and run `terraform destroy` with the same `-var` words. Both delete your players: fetch a backup first.
