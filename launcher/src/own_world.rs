@@ -63,7 +63,11 @@ impl Own {
             let identity = local::server_identity(&realm.join("server.id")).map_err(|e| e.to_string())?;
             let hex: String = identity.iter().map(|b| format!("{b:02x}")).collect();
             // A launcher that ended between the two left the key alone. It is as good as a new one.
-            let new = |id: &str| auth::print_public_key(id).or_else(|_| auth::new_key(id));
+            // So is one that `--new-key` makes at this moment.
+            let new = |id: &str| {
+                let there = |_| auth::print_public_key(id);
+                there(()).or_else(|_: auth::AuthError| auth::new_key(id)).or_else(|error| there(()).map_err(|_: auth::AuthError| error))
+            };
             create_join_profile_with(&broker, &broker, &hex, LOCAL_HANDLE, LOCAL_PROFILE, new, auth::save_profile)?.public_key
         };
         Ok(Self {
@@ -332,6 +336,20 @@ pub(crate) mod tests {
             let own = Own::of(&home).unwrap();
             assert_eq!(super::super::parse_server_identity(&key), Some(own.key));
             assert!(auth::load_profile(LOCAL_PROFILE).is_ok() && Own::of(&home).unwrap().key == own.key);
+            // Two make the same login at once, as `--new-key` beside a first PLAY can: one key, and no other is told.
+            for n in 0..40 {
+                let id = format!("two-{n}");
+                auth::ensure_profile_directory(&id).unwrap();
+                let gate = std::sync::Barrier::new(2);
+                let make = || {
+                    gate.wait();
+                    auth::new_key(&id).ok()
+                };
+                let made = std::thread::scope(|scope| [scope.spawn(make), scope.spawn(make)].map(|one| one.join().unwrap()));
+                let there = auth::print_public_key(&id).unwrap();
+                let told: Vec<String> = made.into_iter().flatten().collect();
+                assert_eq!(told, [there]);
+            }
             // Ended while it wrote one of the files of the very first PLAY: made again while there is no world.
             let (folder, realm) = (own.realm.parent().unwrap(), &own.realm);
             let empty = |path: &Path| fs::write(path, b"").unwrap();
@@ -360,7 +378,7 @@ pub(crate) mod tests {
             fs::remove_dir_all(home.join("server/state")).unwrap();
             for file in [&login, &key] {
                 fs::remove_file(file).unwrap();
-                empty(&file.with_extension("new"));
+                empty(&file.with_extension("0123456789abcdef.new"));
             }
             Own::of(&home).map(drop).unwrap();
             return;

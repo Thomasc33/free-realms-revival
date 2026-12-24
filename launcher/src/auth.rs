@@ -269,13 +269,8 @@ fn directory(id: &str) -> Result<PathBuf, AuthError> {
 
 pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> Result<(), AuthError> {
     // Written beside it and renamed, so that a launcher that ends here leaves the whole file or none.
-    // An enrolled key is never rotated/overwritten: a file that is there stays.
-    match fs::symlink_metadata(path) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => (),
-        _ => return Err(AuthError::KeyStorage),
-    }
-    let new = path.with_extension("new");
-    let _ = fs::remove_file(&new); // from one that was ended
+    // An enrolled key is never rotated/overwritten: a file that is there by then stays, and this fails.
+    let new = crate::platform::beside_new(path).map_err(|_| AuthError::KeyStorage)?;
     // The parent already has an owner-only inheritable ACL before an empty file is created.
     let mut file = create_file(&new)?;
     let result = private_permissions(&new, false).and_then(|()| {
@@ -284,7 +279,7 @@ pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> Result<(), AuthError> 
             .map_err(|_| AuthError::KeyStorage)
     });
     drop(file); // Windows renames no open file
-    let result = result.and_then(|()| fs::rename(&new, path).map_err(|_| AuthError::KeyStorage));
+    let result = result.and_then(|()| crate::platform::rename_new(&new, path).map_err(|_| AuthError::KeyStorage));
     if result.is_err() {
         let _ = fs::remove_file(&new);
     }
@@ -351,7 +346,8 @@ pub fn save_profile(profile: &Profile) -> Result<(), AuthError> {
         .try_exists()
         .map_err(|_| AuthError::KeyStorage)?
     {
-        new_key(&profile.id)?;
+        // Or another has made it since.
+        new_key(&profile.id).or_else(|error| print_public_key(&profile.id).map_err(|_| error))?;
     }
     read_key(&profile.id)?;
     let bytes = serde_json::to_vec(profile).map_err(|_| AuthError::InvalidProfile)?;

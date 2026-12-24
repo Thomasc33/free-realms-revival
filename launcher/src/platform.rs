@@ -135,6 +135,50 @@ pub fn make_runnable(path: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Rename a file, and fail with `AlreadyExists` if there is one of the new name, also one that came this moment.
+pub fn rename_new(from: &Path, to: &Path) -> std::io::Result<()> {
+    #[cfg(windows)]
+    let done = {
+        use std::os::windows::ffi::OsStrExt;
+        let wide = |path: &Path| path.as_os_str().encode_wide().chain([0]).collect::<Vec<u16>>();
+        // SAFETY: two texts that end with a zero and live through the call. Without a flag it replaces nothing.
+        unsafe { windows_sys::Win32::Storage::FileSystem::MoveFileExW(wide(from).as_ptr(), wide(to).as_ptr(), 0) != 0 }
+    };
+    #[cfg(unix)]
+    let done = {
+        use std::os::unix::ffi::OsStrExt;
+        let text = |path: &Path| std::ffi::CString::new(path.as_os_str().as_bytes()).map_err(std::io::Error::other);
+        let (from, to) = (text(from)?, text(to)?);
+        // SAFETY: two C strings that live through the call.
+        #[cfg(target_os = "macos")]
+        let done = unsafe { libc::renamex_np(from.as_ptr(), to.as_ptr(), libc::RENAME_EXCL) };
+        // SAFETY: the same.
+        #[cfg(not(target_os = "macos"))]
+        let done = unsafe { libc::syscall(libc::SYS_renameat2, libc::AT_FDCWD, from.as_ptr(), libc::AT_FDCWD, to.as_ptr(), 1) }; // RENAME_NOREPLACE
+        done == 0
+    };
+    if done {
+        return Ok(());
+    }
+    let error = std::io::Error::last_os_error();
+    // A disk that cannot do it in one step (a network folder, exFAT): look first.
+    #[cfg(unix)]
+    if matches!(error.raw_os_error(), Some(libc::ENOTSUP | libc::EINVAL | libc::ENOSYS)) {
+        return match std::fs::symlink_metadata(to) {
+            Err(missing) if missing.kind() == std::io::ErrorKind::NotFound => std::fs::rename(from, to),
+            _ => Err(std::io::ErrorKind::AlreadyExists.into()),
+        };
+    }
+    Err(error)
+}
+
+/// A name beside `path` that no other launcher uses at the same time, for a file that is renamed to it once it is whole.
+pub fn beside_new(path: &Path) -> std::io::Result<PathBuf> {
+    let mut some = [0; 8];
+    getrandom::getrandom(&mut some).map_err(|_| std::io::Error::other("no OS randomness"))?;
+    Ok(path.with_extension(format!("{:016x}.new", u64::from_ne_bytes(some))))
+}
+
 /// Let this user write to a file of theirs that says it may only be read. Any other file stays as it is.
 pub fn make_writable(path: &Path) {
     let Ok(found) = std::fs::symlink_metadata(path) else { return };

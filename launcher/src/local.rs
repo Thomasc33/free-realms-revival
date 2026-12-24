@@ -679,13 +679,18 @@ pub fn server_identity(path: &Path) -> io::Result<[u8; 32]> {
         fs::create_dir_all(parent)?;
     }
     // Whole or not at all, also when the launcher ends here.
-    let new = path.with_extension("new");
-    let mut file = fs::File::create(&new)?;
-    io::Write::write_all(&mut file, &id)?;
-    file.sync_all()?;
+    let new = crate::platform::beside_new(path)?;
+    let mut file = fs::File::create_new(&new)?;
+    let written = io::Write::write_all(&mut file, &id).and_then(|()| file.sync_all());
     drop(file);
-    fs::rename(new, path)?;
-    Ok(id)
+    match written.and_then(|()| crate::platform::rename_new(&new, path)) {
+        Ok(()) => Ok(id),
+        Err(error) => {
+            let _ = fs::remove_file(new);
+            // Another launcher made it at the same moment: that one counts.
+            if error.kind() == io::ErrorKind::AlreadyExists { server_identity(path) } else { Err(error) }
+        }
+    }
 }
 
 /// A free loopback UDP port (R: released before the server binds it; a lost race fails the start
