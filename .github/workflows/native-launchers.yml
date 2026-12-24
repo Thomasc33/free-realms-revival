@@ -17,6 +17,7 @@ permissions:
 env:
   RUSTUP_TOOLCHAIN: 1.99.0
   VERSION: ${{ inputs.version }}
+  OSFR_RELEASE_VERSION: ${{ inputs.version }} # without it the launchers count no players (docs/Player-Count.md)
 
 jobs:
   linux:
@@ -45,6 +46,7 @@ jobs:
           mkdir ../dist
           cp target/release/osfr-launcher "../dist/osfr-launcher-$KIND"
           [ "$("../dist/osfr-launcher-$KIND" --version)" = "$VERSION" ]
+          grep -aq 'releases/download/player-count' "../dist/osfr-launcher-$KIND"
       - name: The launcher's own tests
         working-directory: launcher
         run: cargo test --locked --no-fail-fast --lib --test auth --test patch --test release --test ui
@@ -74,6 +76,7 @@ jobs:
           for program in ../dist/*; do
             codesign --force --sign - "$program" # ad hoc: Apple Silicon starts nothing without a signature
             [ "$("$program" --version)" = "$VERSION" ]
+            grep -aq 'releases/download/player-count' "$program"
           done
       - name: The launcher's own tests
         working-directory: launcher
@@ -145,3 +148,6 @@ jobs:
       - name: It starts on ARM and says its version
         shell: bash
         run: '[ "$(dist/osfr-launcher-windows-arm64.exe --version | tr -d "\r")" = "$VERSION" ]'
+      - name: It counts players
+        shell: bash
+        run: grep -aq 'releases/download/player-count' dist/osfr-launcher-windows-arm64.exe

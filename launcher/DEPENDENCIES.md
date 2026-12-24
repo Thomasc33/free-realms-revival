@@ -46,6 +46,7 @@ crate, HTTP client crate in Windows, async runtime, Python runtime or game-conte
 
 | Dependency | Version | Declared licence | Reason |
 |---|---|---|---|
+| playcount (`../playcount`, ours) | 0.1.0 | AGPL-3.0-or-later | When a player who said yes is counted, and with which file (`docs/Player-Count.md`). Has no dependency |
 | savesync (`../savesync`, ours) | 0.1.0 | AGPL-3.0-or-later | The player's own world on their other device. Brings snow (Apache-2.0 OR MIT) for the connection, chacha20poly1305 (Apache-2.0 OR MIT), argon2 (MIT OR Apache-2.0), sha2 |
 | qrcode, by kennytm | 0.15.0 | MIT OR Apache-2.0 | The code that the phone reads. Without its default features it has no dependency of its own; the launcher draws the squares itself |
 

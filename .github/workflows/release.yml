@@ -115,6 +115,7 @@ jobs:
           $windows = 'advapi32 bcrypt bcryptprimitives comctl32 comdlg32 crypt32 dwmapi gdi32 imm32 iphlpapi kernel32 ntdll ole32 oleaut32 opengl32 propsys secur32 setupapi shell32 shlwapi uiautomationcore user32 userenv uxtheme version winhttp winmm ws2_32' -split ' '
           New-Item -ItemType Directory launcher-windows, server-windows | Out-Null
           Copy-Item "launcher/target/$env:TARGET/release/osfr-launcher.exe" launcher-windows
+          if (-not (Select-String -Path launcher-windows/osfr-launcher.exe -Pattern 'releases/download/player-count' -SimpleMatch -Quiet)) { throw 'this launcher counts no players' }
           foreach ($name in 'osfr-gateway', 'osfr-login', 'osfr-account', 'freerealms-server') {
             $exe = Copy-Item "prototype/osfr-tools/target/$env:TARGET/release/$name.exe" server-windows -PassThru
             if ($exe.VersionInfo.ProductVersion -ne $env:OSFR_RELEASE_VERSION) { throw "$name.exe has no matching version resource" }

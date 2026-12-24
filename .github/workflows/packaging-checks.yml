@@ -10,6 +10,7 @@ on:
       - 'packaging/**'
       - 'packs/**'
       - 'launcher/**'
+      - 'playcount/**'
       - 'savesync/**'
       - '**/Cargo.lock'
       - 'prototype/osfr-tools/src/bin/freerealms*'
@@ -45,6 +46,7 @@ jobs:
           rustup toolchain install 1.99.0 --profile minimal --no-self-update
           RUSTUP_TOOLCHAIN=1.99.0 bash packaging/tests/licenses.sh
       - run: python3 packaging/packs.py --check # the launcher's list is of the packs in this commit
+      - run: python3 -m unittest tests/test_player_count.py
 
   launchers:
     needs: version
@@ -130,6 +132,10 @@ jobs:
           # The tests refuse a shortened temp folder such as C:\Users\RUNNER~1.
           $env:TEMP = $env:TMP = $env:RUNNER_TEMP
           cargo test --locked --target $env:TARGET --no-fail-fast
+      - name: When a player is counted
+        if: ${{ !cancelled() }}
+        working-directory: playcount
+        run: cargo test --locked --target $env:TARGET
       - name: Carrying a world to another device (savesync, once that folder is here)
         if: ${{ !cancelled() && hashFiles('savesync/Cargo.toml') != '' }}
         working-directory: savesync
