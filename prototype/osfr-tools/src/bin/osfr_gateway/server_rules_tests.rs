@@ -356,3 +356,36 @@ fn server_rules_a_report_reaches_the_host_with_what_was_really_said() {
     let more: Vec<_> = (0..5).flat_map(|_| send(&mut rig, to, &about(from, ""))).map(|answer| answer[12]).collect();
     assert_eq!(more, [0, 0, 0, 0, Outcome::TooMany as u8]);
 }
+
+#[test]
+fn server_rules_level_fifteen_may_start_a_guild_at_once() {
+    if !test_support::bin_test_target("server_rules") {
+        return;
+    }
+    let mut rig = rig_with("rules-guild", ON, with_an_item_and_a_job);
+    let guid = rig.guid("Bravo");
+    let mut at = 1_000;
+    let mut level = |rig: &mut Rig, level: i32| {
+        at += 5_000;
+        rig.server.world.security.lock().unwrap().budgets = Default::default();
+        rig.drain(guid);
+        let chat = social_chat::PacketChat {
+            channel: ChatChannel::Say,
+            sender_guid: 0,
+            target_guid: 0,
+            sender_name: NameData::default(),
+            target_name: NameData::default(),
+            message: format!("realm level {level}"),
+            position: [0.0; 4],
+            guild_guid: 0,
+            language: 0,
+            area_id: None,
+        };
+        rig.dispatch(guid, &wrap_application(&social_chat::encode_packet_chat(&chat).unwrap()), at).unwrap();
+        let told = rig.drain(guid).into_iter().filter_map(|message| Some(message.get(7..)?.to_vec()));
+        told.filter(|inner| inner.starts_with(&[129, 0, 32, 0])).map(|inner| inner[4]).collect::<Vec<_>>()
+    };
+    assert_eq!(level(&mut rig, 14), [0u8; 0]);
+    assert_eq!(level(&mut rig, 15), [1]);
+    assert_eq!(level(&mut rig, 16), [0u8; 0]);
+}

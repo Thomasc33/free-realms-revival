@@ -1993,6 +1993,7 @@ impl Session {
             // the change sees the new outfit and job. Current viewers were told
             // by the gameplay 35/6 or 35/7 fanout.
             if outcome.gameplay_changed && staged_world.joined.contains(&self.id) {
+                deliveries.extend(staged_world.guild_eligibility(self, &staged_gateway));
                 refresh_public_look(&mut staged_world, current.guid, &staged_gateway);
                 let presentation = staged_gateway.player_presentation(self.is_member)?;
                 staged_world
