@@ -346,6 +346,36 @@ fn a_world_a_server_made_in_the_gap_is_put_aside_once_it_has_stopped() {
     assert_eq!((kept.len(), kept.iter().filter(|known| **known).count()), (2, 1));
 }
 
+/// The app died after the second move of a first import, so nobody heard `Imported::account`.
+#[test]
+fn the_account_of_a_recovered_first_import_can_still_be_asked_for() {
+    let scratch = Scratch::new();
+    let (pc, phone) = pc_and_phone(&scratch);
+    let root = scratch.join("phone");
+    assert_eq!(phone.account().unwrap(), None);
+    let told = phone.import(&snapshot(&pc), Replace::IfNewer).unwrap().account;
+    fs::rename(root.join("state"), root.join("state.ready")).unwrap();
+    let phone = quick(&root);
+    assert!(told.is_some() && phone.account().unwrap() == told);
+}
+
+/// A world cut off in a trade comes back file by file. Once the server has undone the trade, its
+/// files may be those of a revision that the other device has gone on from.
+#[test]
+fn a_world_restored_file_by_file_is_never_replaced_without_a_question() {
+    let scratch = Scratch::new();
+    let (pc, phone) = pc_and_phone(&scratch);
+    let root = scratch.join("phone");
+    phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+    let journal = root.join("state/characters/trade-1-1-2.trade-journal");
+    fs::write(&journal, "{}").unwrap();
+    play(&scratch.join("pc"), 1);
+    phone.import(&snapshot(&pc), Replace::Chosen).unwrap();
+    phone.restore(&phone.backups().unwrap()[0].name).unwrap();
+    fs::remove_file(&journal).unwrap();
+    assert!(matches!(phone.import(&snapshot(&pc), Replace::IfNewer), Err(Error::NeedsChoice)));
+}
+
 /// `GATEWAY`, `GAME` and `AT` as in `common::Gateway`. The same as above with the real program:
 /// started before an import, during it, between the moves after a crash, and afterwards.
 #[test]
@@ -577,7 +607,8 @@ fn saves_whose_accounts_were_made_again_are_a_world_and_can_come_back() {
         break_it(&folder);
         let files = |folder: &Path| -> Vec<PathBuf> {
             let mut all: Vec<_> = fs::read_dir(folder).unwrap().map(|entry| PathBuf::from(entry.unwrap().file_name())).collect();
-            all.retain(|name| name.extension().is_none_or(|end| end != "lock"));
+            // The revision stays behind on purpose: see `restore_as_it_is`.
+            all.retain(|name| name.extension().is_none_or(|end| end != "lock") && name != Path::new("savesync.json"));
             all.sort();
             all
         };

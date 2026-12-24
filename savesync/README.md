@@ -62,8 +62,9 @@ Moving a *hosted* server is another job, with `freerealms-server backup` and `re
 4. **The QR code holds the whole public key**, not a fingerprint. It fits, and there is nothing to compare by eye.
 5. **The phone asks and decides, the PC answers.** One session covers both directions, and only one screen shows a choice.
 6. **The service (c) needs no new protocol.** It can be one more folder of sealed files.
-7. **Time played did not exist.** The server does not record it. The apps report it with `World::add_play_time`, so it
-   counts from the first version that does.
+7. **No screen shows when or how long the other device was played.** The server records neither, so the snapshot's
+   `last_played` and `played_seconds` are only what the other device says, and nothing can check them. Characters and levels
+   come from the save files.
 
 ## How it decides
 
@@ -95,7 +96,9 @@ one at the end, so no backup holds another copy of them.
 the next import is refused with `BackupsFull` and changes nothing. The player then deletes some: `World::forget`, called
 only when they press the button. `World::backups()` lists every folder in there with its size, and each can be restored
 or deleted. `header: None` marks one that cannot be read, or that nobody had played. `restore` puts such a one back file by
-file, since the server may be able to repair it. For a readable one it asks the app's `Check` first, as an import does.
+file, since the server may be able to repair it. Such a world comes back without its revision, since after a repair it may
+look like one that the other device has gone on from; so the next sync asks the player. For a readable one `restore` asks the
+app's `Check` first, as an import does.
 
 **Saves are never taken for "no world".** If the accounts file is missing, everything here stops with an error. If the
 launcher has made a new one, the saves are still there but belong to nobody: that counts as a world of its own, related to
@@ -105,7 +108,9 @@ no other, so the player chooses.
 One file, `state.lock` beside `state/`, stands for the whole world and never moves. The gateway holds it while it runs
 (`osfr_tools::save_lease`), and this crate holds it for the whole of every operation. A server that starts meanwhile
 refuses with "save lease", also during a first import, when there is no `state/` yet. So every call answers `Running` while
-the game runs, the list of earlier worlds included.
+the game runs, the list of earlier worlds included. If `state.lock` belongs to another user, as after a command with `sudo`,
+the server opens it only for reading and locks that. It goes on without this lock only where the file is missing and cannot
+be made.
 
 The order of the locks is the same on both sides:
 
@@ -331,7 +336,7 @@ the answer.
 
 ```rust
 let world = World::open(&server_folder, Device { name, server, login_key }, Some(check))?; // before every start
-world.add_play_time(seconds)?;                                                             // after every end
+let account = world.account()?;                                                            // for the launcher's markers
 
 // The PC's window with the code
 let offer = Offer::open(&host_addresses(), Duration::from_secs(180))?;
@@ -352,13 +357,14 @@ let done = carry_out(&world, &mut pc, &seen, choice)?;
    `server` is `local::server_release(root)` parsed as `Version`, `login_key` is the public key of the `local-realm` profile.
    That profile is made in the same function on the first start: move that part into its own function, so that a PC that has
    never played can receive a world too.
-2. After an import write `Imported::account` (if it is there) to the marker `realm/enrolled` and create `realm/admin`. Without them the next
-   start enrols `local` again, and `osfr-account create` refuses the duplicate. If `Imported::closed`, say on the Host
+2. After **every** `World::open` and every import or restore, ask `world.account()?`. If it is `Some`, write the number to the
+   marker `realm/enrolled` and create `realm/admin`. `open` counts too: it may just have finished a first import that a crash
+   cut off, and then nobody saw `Imported::account`. Without the markers the next start enrols `local` again, and
+   `osfr-account create` refuses the duplicate. If `Imported::closed`, say on the Host
    page that nobody new can join until the player adds names.
 3. `check`: run `osfr-account list --store <staged>/identity.accounts.json`. It loads the accounts only. Checking
    characters needs a new `osfr-account check --state DIR --content DIR` that does what `tests/common/mod.rs` `check()` does.
-4. Where the client's exit is noticed (`self.local = None`), add the session's seconds. Take the time when `self.local` is
-   set. Drop the realm before calling, since its gateway holds the lock.
+4. Drop the realm before any call: its gateway holds the lock. `World::add_play_time` is optional, since no screen shows it.
 5. `accept` blocks the worker thread until the player answers: set `stop` when the window closes, and answer `false` then.
    Disable the window while `self.local` or `pending_local` is set, and PLAY while a transfer runs.
 6. Draw the code with a QR crate as black on white with a four-module margin. Never write the code to the log or a problem
@@ -423,7 +429,7 @@ characters at all, on any screen: *Saves without a player.*
 **Phone, before receiving:**
 
 > **Continue this world?**
-> Ari Vale, level 7 Brawler. Last played today at 18:20 on ANNAS-PC.
+> Ari Vale, level 7 Brawler. From ANNAS-PC.
 > [Continue] [Cancel]
 
 If the phone has an older copy, add: *The copy on this phone is older. It is kept under Earlier worlds.* If the phone is
@@ -438,13 +444,11 @@ are up to date.*
 > | On this phone | On ANNAS-PC |
 > |---|---|
 > | Ari Vale, level 7 Brawler | Ari Vale, level 9 Brawler |
-> | Last played yesterday, 21:05 | Last played today, 18:20 |
-> | Played 12 h 40 min | Played 14 h 5 min |
 >
 > [Continue the phone's] [Continue the PC's] [Not now]
 
-No side is preselected or called "recommended". List all characters if there are several, up to six. If `played_seconds` is 0,
-leave that row out.
+No side is preselected or called "recommended". List all characters if there are several, up to six. Do not add "last
+played" or "played": the snapshot has both, but only as the other device's word.
 
 **Settings, on both: Sync through my cloud folder** (off)
 

@@ -28,13 +28,8 @@ pub fn take(state: &Path, realm: bool) -> io::Result<Vec<File>> {
         if let Some(parent) = lock.parent() {
             fs::create_dir_all(parent)?;
         }
-        match open(&lock) {
-            Ok(file) => held.push(claim(file, realm)?),
-            // A host may let the server write only inside its folders. Nothing else can replace
-            // the folder there either.
-            Err(error)
-                if matches!(error.kind(), io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem) => {}
-            Err(error) => return Err(error),
+        if let Some(file) = open_beside(&lock)? {
+            held.push(claim(file, realm)?);
         }
     }
     let folder = folder.unwrap_or(Path::new("."));
@@ -49,6 +44,21 @@ pub fn take(state: &Path, realm: bool) -> io::Result<Vec<File>> {
 
 fn open(path: &Path) -> io::Result<File> {
     File::options().read(true).write(true).create(true).truncate(false).open(path)
+}
+
+/// The lock may belong to another user, such as root after a command with sudo: reading is enough
+/// to lock it. `None` only if it is missing and cannot be made: a host may let the server write only
+/// inside its folders, and then nothing else can replace the folder there either.
+fn open_beside(lock: &Path) -> io::Result<Option<File>> {
+    let refused = match open(lock) {
+        Err(error) if matches!(error.kind(), io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem) => error,
+        opened => return opened.map(Some),
+    };
+    match File::open(lock) {
+        Ok(file) => Ok(Some(file)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(_) => Err(io::Error::new(refused.kind(), format!("{} belongs to another user: {refused}", lock.display()))),
+    }
 }
 
 fn claim(file: File, alone: bool) -> io::Result<File> {
@@ -76,6 +86,34 @@ mod tests {
         let second = take(&root.join("state/other.json"), false).unwrap();
         assert!(take(&state, false).is_err(), "one save, one host");
         drop((first, second));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_lock_of_another_user_still_counts() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = std::env::temp_dir().join(format!("osfr-lease-other-{}", std::process::id()));
+        let state = root.join("state/character.json");
+        let lock = root.join("state.lock");
+        let allow = |path: &Path, mode| fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+        drop(take(&state, true).unwrap());
+        allow(&lock, 0o444);
+        if open(&lock).is_ok() {
+            return fs::remove_dir_all(root).unwrap(); // root may open everything
+        }
+        let other = File::open(&lock).unwrap();
+        other.lock().unwrap();
+        assert!(take(&state, true).is_err());
+        drop(other);
+        assert_eq!(take(&state, true).unwrap().len(), 3);
+        allow(&lock, 0o000);
+        assert!(take(&state, true).unwrap_err().to_string().contains("another user"));
+        // Missing, and it cannot be made: go on with the two inside.
+        fs::remove_file(&lock).unwrap();
+        allow(&root, 0o555);
+        assert_eq!(take(&state, true).unwrap().len(), 2);
+        allow(&root, 0o755);
         fs::remove_dir_all(root).unwrap();
     }
 }
