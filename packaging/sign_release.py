@@ -18,6 +18,7 @@ import os
 import re
 import subprocess
 import sys
+import tarfile
 import tempfile
 import zipfile
 from pathlib import Path
@@ -37,12 +38,31 @@ LAUNCHER = "osfr-launcher.exe"
 PROGRAMS = ("osfr-gateway.exe", "osfr-login.exe", "osfr-account.exe")
 ZIP_PROGRAMS = ("freerealms-server.exe", *PROGRAMS)
 SERVER_ZIP = "free-realms-server-windows-x86_64.zip"
+# The same server for other computers: {zip: ending of its program names}. The native
+# launchers get their programs too (NATIVE_SERVERS), as files of their own.
+OTHER_SERVER_ZIPS = {"free-realms-server-windows-arm64.zip": ".exe", "free-realms-server-macos-universal.zip": ""}
+MAC_GUIDE = "READ-ME-FIRST.txt"
 PACKAGES = (
     "FreeRealmsRevival-Setup-x64.exe", "FreeRealmsRevival-x64.msi",
     "FreeRealmsRevival-x86_64.AppImage", "free-realms-revival_amd64.deb",
-    "free-realms-server-linux-x86_64.tar.gz", "FreeRealmsRevival.dmg",
+    "free-realms-server-linux-x86_64.tar.gz", "free-realms-server-linux-aarch64.tar.gz", "FreeRealmsRevival.dmg",
+    *OTHER_SERVER_ZIPS,
 )
 BUILT = (LAUNCHER, *PROGRAMS, SERVER_ZIP, *PACKAGES)
+# The native launcher and server of the other kinds of computer. Each kind has signed manifests of its own,
+# `launcher-manifest-KIND.json` and `server-manifest-KIND.json`, with "platform": KIND inside
+# (launcher/src/release.rs, `manifest_name`). Launchers for these are not built by the workflow yet, so a
+# release may lack them; such a launcher then says that there is no update for it.
+NATIVE_LAUNCHERS = {
+    "windows-arm64": "osfr-launcher-windows-arm64.exe",
+    "macos-arm64": "osfr-launcher-macos-arm64", "macos-x64": "osfr-launcher-macos-x64",
+    "linux-x64": "osfr-launcher-linux-x64", "linux-arm64": "osfr-launcher-linux-arm64",
+}
+NATIVE_SERVERS = {
+    "windows-arm64": "free-realms-server-windows-arm64.zip",
+    "macos-arm64": "free-realms-server-macos-universal.zip", "macos-x64": "free-realms-server-macos-universal.zip",
+    "linux-x64": "free-realms-server-linux-x86_64.tar.gz", "linux-arm64": "free-realms-server-linux-aarch64.tar.gz",
+}
 LAUNCHER_MANIFEST, SERVER_MANIFEST, SUMS = "launcher-manifest.json", "server-manifest.json", "SHA256SUMS.txt"
 # Repository folders and files that a server release carries, and where they sit in it.
 SERVER_FILES = {
@@ -232,20 +252,108 @@ def write_manifests(tag, upstream, commit, launcher, server, out):
 
 def check_server_zip(path, programs, entries):
     """The server zip holds only what this release signs: the very programs that launchers get, from
-    one build, and the content of the manifest. So no game file, key or stray file can be in it."""
+    one build, and the content of the manifest. So no game file, key or stray file can be in it.
+    In a zip for another computer the programs are its own; the rest must still be the manifest's."""
+    name = Path(path).name
     top = "free-realms-server/"
     ours = {e["path"].removeprefix("bin/"): e["sha256"] for e in entries if not e["path"].startswith("terrain/")}
-    ours |= {name: sha256(Path(programs, name).read_bytes()) for name in PROGRAMS}
-    free = {"freerealms-server.exe", "Host-from-the-command-line.md", "VERSION"}
+    free = {"Host-from-the-command-line.md", "VERSION"}
+    if name in OTHER_SERVER_ZIPS:
+        ours = {file: digest for file, digest in ours.items() if file not in PROGRAMS}
+        free |= {program.removesuffix(".exe") + OTHER_SERVER_ZIPS[name] for program in ZIP_PROGRAMS}
+        free |= {MAC_GUIDE} if "macos" in name else set()
+    else:
+        free |= {"freerealms-server.exe"}
+        ours |= {program: sha256(Path(programs, program).read_bytes()) for program in PROGRAMS}
     with zipfile.ZipFile(path) as archive:
-        found = {name.removeprefix(top): sha256(archive.read(name)) for name in archive.namelist() if name.startswith(top)}
-        odd = [name for name in archive.namelist() if not name.startswith(top)]
-    odd += [name for name, digest in found.items() if name not in free and ours.get(name) != digest]
+        found = {file.removeprefix(top): sha256(archive.read(file)) for file in archive.namelist() if file.startswith(top)}
+        odd = [file for file in archive.namelist() if not file.startswith(top)]
+    odd += [file for file, digest in found.items() if file not in free and ours.get(file) != digest]
     if odd:
-        raise Refused(f"{SERVER_ZIP} holds files that this release does not sign: {', '.join(sorted(odd)[:10])}")
-    lacks = sorted(name for name in ours.keys() | free if name not in found)
+        raise Refused(f"{name} holds files that this release does not sign: {', '.join(sorted(odd)[:10])}")
+    lacks = sorted(file for file in ours.keys() | free if file not in found)
     if lacks:
-        raise Refused(f"{SERVER_ZIP} lacks {', '.join(lacks[:10])}")
+        raise Refused(f"{name} lacks {', '.join(lacks[:10])}")
+
+
+def kinds(data):
+    """The kinds of computer that a built program starts on, by its header."""
+    def number(at, size, order="little"):
+        return int.from_bytes(data[at:at + size], order)
+    if data.startswith(b"MZ"):
+        header = number(0x3C, 4)
+        found = {0x8664: "windows-x64", 0xAA64: "windows-arm64"}.get(number(header + 4, 2))
+        return {found} if found and data[header:header + 4] == b"PE\0\0" else set()
+    if data.startswith(b"\x7fELF\x02\x01"):
+        return {62: {"linux-x64"}, 183: {"linux-arm64"}}.get(number(18, 2), set())
+    mac = {0x01000007: "macos-x64", 0x0100000C: "macos-arm64"}
+    if data.startswith(bytes.fromhex("cffaedfe")):
+        return {mac[number(4, 4)]} if number(4, 4) in mac else set()
+    if data.startswith(bytes.fromhex("cafebabe")):
+        return {mac.get(number(8 + 20 * at, 4, "big")) for at in range(min(number(4, 4, "big"), 8))} - {None}
+    return set()
+
+
+def native_program(name, data, platform):
+    if platform not in kinds(data):
+        raise Refused(f"{name} is not a program for {platform}.")
+    return data
+
+
+def packed_programs(path):
+    """{plain name: bytes} of the launcher's three server programs in a server archive."""
+    wanted = {name.removesuffix(".exe") for name in PROGRAMS}
+    found = {}
+    if path.name.endswith(".zip"):
+        with zipfile.ZipFile(path) as archive:
+            for item in archive.infolist():
+                name = item.filename.rsplit("/", 1)[-1].removesuffix(".exe")
+                if name in wanted:
+                    found[name] = archive.read(item)
+    else:
+        with tarfile.open(path) as archive:
+            for item in archive:
+                name = item.name.rsplit("/", 1)[-1]
+                if name in wanted and item.isfile():
+                    found[name] = archive.extractfile(item).read()
+    return found
+
+
+def write_native_manifests(tag, out, present, entries):
+    """The manifests for the other kinds of computer, from the attested files in `out`. A server is the
+    content of the Windows one (`entries`) with that kind's own programs. Return the names written."""
+    written = set()
+
+    def dump(kind, platform, files):
+        name = f"{kind}-manifest-{platform}.json"
+        text = json.dumps({"version": 1, "tag": tag, "platform": platform, "files": files}, indent=1)
+        (out / name).write_bytes(text.encode() + b"\n")
+        written.add(name)
+
+    content = [entry for entry in entries if entry["path"].removeprefix("bin/") not in PROGRAMS]
+    for platform, asset in NATIVE_LAUNCHERS.items():
+        ending = ".exe" if platform.startswith("windows") else ""
+        if asset in present:
+            data = native_program(asset, (out / asset).read_bytes(), platform)
+            dump("launcher", platform, [entry_for("osfr-launcher" + ending, data, asset)])
+        else:
+            print(f"No launcher update for {platform}: the draft has no {asset}.")
+        archive = NATIVE_SERVERS[platform]
+        programs = packed_programs(out / archive) if archive in present else {}
+        lacks = [name for name in PROGRAMS if name.removesuffix(".exe") not in programs]
+        if lacks:
+            print(f"No server for launchers on {platform}: {archive} lacks {', '.join(lacks)}.")
+            continue
+        files = list(content)
+        # One Mac program is for both processors, so both manifests name the same upload.
+        label = "macos-universal" if platform.startswith("macos") else platform
+        for name, data in programs.items():
+            asset = f"{name}-{label}{ending}"
+            (out / asset).write_bytes(native_program(f"{name} in {archive}", data, platform))
+            written.add(asset)
+            files.append(entry_for(f"bin/{name}{ending}", data, asset))
+        dump("server", platform, sorted(files, key=lambda entry: entry["path"]))
+    return sorted(written)
 
 
 # --- publish ------------------------------------------------------------------------------------
@@ -308,7 +416,7 @@ def publish(args):
 
     with tempfile.TemporaryDirectory(prefix="osfr-release-") as temp:
         out = Path(temp)
-        present = [name for name in BUILT if name in names]
+        present = [name for name in (*BUILT, *NATIVE_LAUNCHERS.values()) if name in names]
         print(f"Downloading {len(present)} built files of {args.tag} ({commit[:12]})...")
         run("gh", "release", "download", args.tag, "-R", REPO, "-D", temp, *(a for n in present for a in ("-p", n)))
         for name in present:
@@ -326,8 +434,14 @@ def publish(args):
               else "Every built file is attested by our release workflow at this commit.")
 
         made = write_manifests(args.tag, upstream, commit, out / LAUNCHER, out, out)
-        check_server_zip(out / SERVER_ZIP, out, json.loads((out / SERVER_MANIFEST).read_bytes())["files"])
-        made += [sign_file(key, out / name).name for name in (LAUNCHER_MANIFEST, SERVER_MANIFEST)]
+        entries = json.loads((out / SERVER_MANIFEST).read_bytes())["files"]
+        for name in present:
+            if name == SERVER_ZIP or name in OTHER_SERVER_ZIPS:
+                check_server_zip(out / name, out, entries)
+        native = write_native_manifests(args.tag, out, present, entries)
+        made += native
+        made += [sign_file(key, out / name).name for name in (LAUNCHER_MANIFEST, SERVER_MANIFEST, *native)
+                 if "-manifest" in name]
         listed = sorted(present + made)
         sums = "".join(f"{sha256((out / name).read_bytes())}  {name}\n" for name in listed)
         (out / SUMS).write_bytes(sums.encode())

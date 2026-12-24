@@ -10,6 +10,7 @@ import json
 import os
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import unittest
 import zipfile
@@ -22,6 +23,20 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 TAG, UPSTREAM = "v0.4.0", "v0.1.52"
 real_run = tool.run
+
+
+def header(platform):
+    """The start of a program for that kind of computer: as much of it as `kinds` looks at."""
+    if platform.startswith("windows"):
+        machine = 0xAA64 if platform.endswith("arm64") else 0x8664
+        return b"MZ".ljust(0x3C, b"\0") + (0x40).to_bytes(4, "little") + b"PE\0\0" + machine.to_bytes(2, "little")
+    if platform.startswith("linux"):
+        return b"\x7fELF\x02\x01".ljust(18, b"\0") + (183 if platform.endswith("arm64") else 62).to_bytes(2, "little")
+    if platform == "macos-universal":
+        parts = [part.to_bytes(4, "big") + bytes(16) for part in (0x01000007, 0x0100000C)]
+        return bytes.fromhex("cafebabe00000002") + b"".join(parts)
+    processor = 0x0100000C if platform.endswith("arm64") else 0x01000007
+    return bytes.fromhex("cffaedfe") + processor.to_bytes(4, "little")
 
 
 class FakeGitHub:
@@ -90,6 +105,22 @@ class SignRelease(unittest.TestCase):
                 Path(temp, name).write_bytes(cls.built[name])
             server_zip.pack(TAG[1:], temp, Path(temp, tool.SERVER_ZIP))
             cls.built[tool.SERVER_ZIP] = Path(temp, tool.SERVER_ZIP).read_bytes()
+            for name in tool.ZIP_PROGRAMS:  # other computers have programs of their own
+                Path(temp, name).write_bytes(header("windows-arm64") + name.encode())
+                Path(temp, name.removesuffix(".exe")).write_bytes(header("macos-universal") + name.encode())
+            for name in tool.OTHER_SERVER_ZIPS:
+                server_zip.pack(TAG[1:], temp, Path(temp, name))
+                cls.built[name] = Path(temp, name).read_bytes()
+            for platform in ("linux-x64", "linux-arm64"):
+                name = tool.NATIVE_SERVERS[platform]
+                with tarfile.open(Path(temp, name), "w:gz") as archive:
+                    for program in ("osfr-gateway", "osfr-login", "osfr-account"):
+                        data = header(platform) + program.encode()
+                        item = tarfile.TarInfo(f"free-realms-server/bin/{program}")
+                        item.size = len(data)
+                        archive.addfile(item, io.BytesIO(data))
+                cls.built[name] = Path(temp, name).read_bytes()
+        cls.native = {name: header(platform) + b"launcher" for platform, name in tool.NATIVE_LAUNCHERS.items()}
         del cls.built["freerealms-server.exe"]  # only inside the zip
 
     def setUp(self):
@@ -202,6 +233,45 @@ class SignRelease(unittest.TestCase):
         self.assertFalse(hub.draft)
         self.refused("already published", self.publish, hub, "--yes")
 
+    def test_every_kind_of_computer_gets_its_own_programs(self):
+        hub = FakeGitHub({**self.built, **self.native})
+        self.publish(hub)
+        windows = {e["path"]: e for e in json.loads(hub.assets[tool.SERVER_MANIFEST])["files"]}
+        self.assertNotIn("platform", json.loads(hub.assets[tool.SERVER_MANIFEST]), "old launchers refuse it")
+        for platform, asset in tool.NATIVE_LAUNCHERS.items():
+            ending = ".exe" if platform.startswith("windows") else ""
+            for kind in ("launcher", "server"):
+                name = f"{kind}-manifest-{platform}.json"
+                self.key.public_key().verify(hub.assets[name + ".sig"], hub.assets[name])
+                manifest = json.loads(hub.assets[name])
+                self.assertEqual((manifest["version"], manifest["tag"], manifest["platform"]), (1, TAG, platform))
+                entries = {e["path"]: e for e in manifest["files"]}
+                if kind == "launcher":
+                    self.assertEqual({p: e["asset"] for p, e in entries.items()}, {"osfr-launcher" + ending: asset})
+                for path, entry in entries.items():
+                    if path.startswith("bin/osfr-") or kind == "launcher":
+                        data = hub.assets[entry["asset"]]
+                        self.assertIn(platform, tool.kinds(data), path)
+                        self.assertEqual((entry["size"], entry["sha256"]), (len(data), tool.sha256(data)))
+                    else:
+                        self.assertEqual(entry, windows[path])
+                if kind == "server":
+                    self.assertEqual(len(entries), len(windows))
+        # The workflow builds no native launchers yet: a release without them has no such manifest.
+        plain = FakeGitHub(self.built)
+        self.publish(plain)
+        self.assertNotIn("launcher-manifest-macos-arm64.json", plain.assets)
+        self.assertIn("server-manifest-macos-arm64.json", plain.assets)
+
+    def test_a_program_for_another_kind_of_computer_is_refused(self):
+        mixed = {**self.native, "osfr-launcher-macos-arm64": self.native["osfr-launcher-macos-x64"]}
+        self.refused("is not a program for macos-arm64", self.publish, FakeGitHub({**self.built, **mixed}))
+        unproven = FakeGitHub({**self.built, **self.native})
+        unproven.unattested = {"osfr-launcher-linux-x64"}
+        self.refused("No proof", self.publish, unproven)
+        for data in (b"", b"MZ", b"MZ" + b"\xff" * 80, b"\x7fELF", bytes.fromhex("cafebabeffffffff"), b"\xcf\xfa\xed\xfe"):
+            self.assertEqual(tool.kinds(data), set())
+
     def test_publish_refuses_anything_unproven(self):
         def hub(**change):
             made = FakeGitHub(self.built)
@@ -246,6 +316,26 @@ class SignRelease(unittest.TestCase):
             with self.assertRaisesRegex(tool.Refused, "lacks " + name):
                 check(lambda files: files.pop(name))
 
+    def test_the_server_zips_for_other_computers_hold_only_their_programs_and_signed_content(self):
+        entries = [tool.entry_for(p, d, "x") for p, d in self.repository.items()]
+        for name, ending in tool.OTHER_SERVER_ZIPS.items():
+            tool.check_server_zip(self.temp / name, self.temp, entries)
+            program = "osfr-gateway" + ending
+            with zipfile.ZipFile(self.temp / name) as archive:
+                if not ending:
+                    self.assertEqual(archive.getinfo(server_zip.TOP + program).external_attr >> 16, 0o100755)
+            for file, says in (("keys/server.id", "does not sign: keys/server.id"),
+                               ("osfr-gateway" + ("" if ending else ".exe"), "does not sign: osfr-gateway")):
+                shutil.copy(self.temp / name, self.temp / "good.zip")
+                with zipfile.ZipFile(self.temp / name, "a") as archive:
+                    archive.writestr(server_zip.TOP + file, b"other")
+                with self.assertRaisesRegex(tool.Refused, says):
+                    tool.check_server_zip(self.temp / name, self.temp, entries)
+                shutil.copy(self.temp / "good.zip", self.temp / name)
+        with self.assertRaisesRegex(tool.Refused, "both Intel and Apple Silicon"):
+            (self.temp / "freerealms-server").write_bytes(b"\xcf\xfa\xed\xfe one kind only")
+            server_zip.pack(TAG[1:], self.temp, self.temp / "free-realms-server-macos-universal.zip")
+
     def test_the_launcher_accepts_these_signatures(self):
         launcher = tool.ROOT / "launcher"
         test = ["--lib", "signed_release_files_are_accepted", "--", "--ignored"]
@@ -257,7 +347,7 @@ class SignRelease(unittest.TestCase):
             command = ["cargo", "test", "--locked", "--manifest-path", str(launcher / "Cargo.toml"), *test]
         else:
             self.skipTest("the launcher's verifier needs Windows and a Rust toolchain")
-        hub = FakeGitHub(self.built)
+        hub = FakeGitHub({**self.built, **self.native})
         self.publish(hub)
         signed = self.temp / "signed"
         signed.mkdir()
