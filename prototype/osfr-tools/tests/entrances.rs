@@ -1886,8 +1886,9 @@ fn the_snarlers_den_runs_in_snow_hill_and_leaving_after_the_last_wolf_pays_the_w
 
     let mut now = 1_000;
     let wheel: BTreeSet<i32> = job_wheel(i64::from(BRAWLER)).into_iter().collect();
-    let before = field_battle_fixture::economy(&gateway, &wheel);
     let fought = fight_to_the_exit(&mut gateway, fight.guid(None), &mut now);
+    // The walk picks up the coin piles that beaten wolves drop; what the leave pays counts from here.
+    let before = field_battle_fixture::economy(&gateway, &wheel);
     let ours: BTreeSet<u64> = (0..fight.roster.len()).map(|i| fight.guid(Some(i))).collect();
     let names: BTreeSet<i32> = (packets(&fought, [35, 0, 2, 0]).into_iter())
         .map(|p| parse_add_npc(p).unwrap())
