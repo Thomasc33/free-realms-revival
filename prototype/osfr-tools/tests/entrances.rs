@@ -1635,6 +1635,18 @@ fn every_entrance_routes_go_at_its_level_and_returns_to_its_own_marker() {
             let counts = record.objectives.iter()
                 .map(|goal| u32::from(goal["id"].as_u64().unwrap() < u64::from(objective)))
                 .collect();
+            // Some starters are people who stand only once the story before this quest is done.
+            let mut earlier = record.prerequisite_quest_ids.clone();
+            while let Some(id) = earlier.pop() {
+                let record = quest_records::shipped_quest(id);
+                let done = osfr_tools::quest_engine::QuestProgress {
+                    status: osfr_tools::quest_engine::QuestStatus::Completed,
+                    counts: vec![1; record.objectives.len()],
+                };
+                if saved.npc_quests.as_mut().unwrap().quests.insert(id, done).is_none() {
+                    earlier.extend(&record.prerequisite_quest_ids);
+                }
+            }
             saved.npc_quests.as_mut().unwrap().quests.insert(quest, osfr_tools::quest_engine::QuestProgress {
                 status: osfr_tools::quest_engine::QuestStatus::Active, counts,
             });
