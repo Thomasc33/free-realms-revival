@@ -829,6 +829,9 @@ fn yaren_needs_one_fireball_a_rescue_conversation_and_both_snowhill_reports() {
     }
 }
 
+/// `entrances.json` `jarvie_geomancer`: the battle marker shown during the soup quest only.
+const GEOMANCER: u64 = 100_003_100_042;
+
 #[test]
 fn jarvies_soup_and_the_lost_wand_lead_back_to_osgood() {
     let fixture = battle_fixture().with_bulk_quests();
@@ -850,7 +853,7 @@ fn jarvies_soup_and_the_lost_wand_lead_back_to_osgood() {
         let [legs, wrong, wands] = items(&c);
         assert_eq!(c.game.npc_model(9_600_000_315), None);
         assert_eq!(c.game.npc_model(9_000_000_154), Some(221));
-        assert_eq!(c.game.npc_model(100_003_100_038), None);
+        assert_eq!(c.game.npc_model(GEOMANCER), None);
         for id in [3160014, 3160015, 3160016] {
             let quest = &book.records[&id];
             let (at, giver) = book.giver(CHARACTER, quest.giver_npc_id).unwrap();
@@ -862,7 +865,7 @@ fn jarvies_soup_and_the_lost_wand_lead_back_to_osgood() {
             assert_eq!(items(&c), [legs + 1, wrong, wands + u32::from(id >= 3160015)]);
             assert_eq!(c.game.npc_model(9_600_000_315), None);
             assert_eq!(c.game.npc_model(9_000_000_154), Some(221));
-            assert_eq!(c.game.npc_model(100_003_100_038), None);
+            assert_eq!(c.game.npc_model(GEOMANCER), None);
         }
         let (at, osgood) = book.giver(CHARACTER, 9_000_000_164).unwrap();
         c.at = at;
@@ -890,8 +893,8 @@ fn lost_student_abandon_restores_the_home_student_and_closes_the_search() {
     let mut other = fixture.game(Some(soup));
     let fork = character_at_for(CHARACTER, 0, [-582.0, -0.6, -741.0]);
     other.initialize_world(&fork, 1000).unwrap();
-    assert_eq!(other.npc_model(100_003_100_038), Some(191));
-    let card = send(&mut other, &fork, &npc_interact(100_003_100_038), 1100);
+    assert_eq!(other.npc_model(GEOMANCER), Some(191));
+    let card = send(&mut other, &fork, &npc_interact(GEOMANCER), 1100);
     // The quest card can be previewed; the authoritative job check is on Go.
     let details = card.replies.iter().find(|p| p.starts_with(&[41, 0, 114, 0])).unwrap();
     let go = send(&mut other, &fork, &quest_battle::battle::go(details), 1200);
