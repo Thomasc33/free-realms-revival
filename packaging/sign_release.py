@@ -443,6 +443,12 @@ def release_commit(tag, info):
         run("git", "cat-file", "-e", commit + "^{commit}")
     except Refused:
         raise Refused(f"This clone has no commit {commit}. Run `git fetch origin` first.") from None
+    main = run("git", "ls-remote", f"https://github.com/{REPO}.git", "refs/heads/main").split("\t")[0]
+    try:
+        run("git", "merge-base", "--is-ancestor", commit, main)
+    except Refused:
+        raise Refused(f"Commit {commit[:12]} is not on GitHub's main, or this clone is older than that. Run `git fetch origin` "
+                      "and try again. A release is only made from main.") from None
     return commit
 
 

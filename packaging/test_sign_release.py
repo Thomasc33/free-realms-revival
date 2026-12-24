@@ -84,6 +84,7 @@ class FakeGitHub:
         self.unattested, self.calls = set(), []
         self.version = TAG[1:]
         self.tamper = None
+        self.on_main = True
 
     def run(self, *command, binary=False, stdin=None):
         self.calls.append(command)
@@ -117,6 +118,11 @@ class FakeGitHub:
                 raise tool.Refused("no attestations")
             return ""
         if text.startswith("git ls-remote"):
+            return "b" * 40 + "\trefs/heads/main" if text.endswith("refs/heads/main") else ""
+        if text.startswith("git merge-base --is-ancestor"):
+            assert command[3:] == ("a" * 40, "b" * 40)
+            if not self.on_main:
+                raise tool.Refused("exit code 1")
             return ""
         if text.startswith("git cat-file -e"):
             return ""
@@ -320,6 +326,7 @@ class SignRelease(unittest.TestCase):
             "The draft lacks osfr-login.exe": hub(assets={n: b for n, b in self.built.items() if n != "osfr-login.exe"}),
             "lacks FreeRealmsRevival.dmg": hub(assets={n: b for n, b in self.built.items() if n != "FreeRealmsRevival.dmg"}),
             "is private": hub(private=True),
+            "is not on GitHub's main": hub(on_main=False),
         }
         for text, made in attempts.items():
             with self.subTest(text):
