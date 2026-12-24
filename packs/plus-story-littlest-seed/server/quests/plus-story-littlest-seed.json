@@ -14,8 +14,8 @@
      "zone_id": 0,
      "position": [
       -1289.8,
-      -14.4,
-      351.6
+      -14.38,
+      350.1
      ],
      "radius": 6,
      "source": [
@@ -31,15 +31,15 @@
      "text_string_id": 7300111,
      "zone_id": 0,
      "position": [
-      -1274.0,
-      -14.75,
-      305.0
+      -1291.8,
+      -15.0,
+      338.4
      ],
-     "radius": 7,
+     "radius": 6,
      "source": [
       {
        "kind": "reconstructed",
-       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. At a crate site of an original quest."
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. At the crates and barrels that already stand in the street."
       }
      ]
     },
@@ -351,9 +351,9 @@
      "text_string_id": 7300410,
      "zone_id": 0,
      "position": [
-      -968.91,
-      -35.15,
-      368.06
+      -969.41,
+      -35.12,
+      367.56
      ],
      "radius": 8,
      "source": [
@@ -592,9 +592,9 @@
      "phrase_id": 137,
      "zone_id": 0,
      "position": [
-      -1002.4,
-      -52.5,
-      296.9
+      -1000.9,
+      -53.21,
+      297.4
      ],
      "radius": 15,
      "source": [
@@ -718,9 +718,9 @@
      "phrase_id": 145,
      "zone_id": 0,
      "position": [
-      -1279.2,
+      -1281.8,
       -14.4,
-      377.8
+      373.6
      ],
      "radius": 15,
      "source": [
@@ -1394,9 +1394,9 @@
      "text_string_id": 7301110,
      "zone_id": 0,
      "position": [
-      -450.0,
-      -3.0,
-      -1199.0
+      -449.5,
+      -3.4,
+      -1199.5
      ],
      "radius": 12,
      "source": [
@@ -1412,8 +1412,8 @@
      "text_string_id": 7301111,
      "zone_id": 0,
      "position": [
-      -590.0,
-      1.0,
+      -590.5,
+      0.41,
       -1151.0
      ],
      "radius": 12,
@@ -1431,7 +1431,7 @@
      "zone_id": 0,
      "position": [
       -592.0,
-      2.0,
+      2.7,
       -1133.0
      ],
      "radius": 8,
@@ -1724,7 +1724,7 @@
      "zone_id": 0,
      "position": [
       -2265.0,
-      -31.0,
+      -31.8,
       901.0
      ],
      "radius": 14,
@@ -1742,8 +1742,8 @@
      "zone_id": 0,
      "position": [
       -2387.0,
-      -24.0,
-      1237.0
+      -23.85,
+      1236.5
      ],
      "radius": 14,
      "source": [
@@ -2222,7 +2222,7 @@
      "zone_id": 0,
      "position": [
       -994.14,
-      -26.76,
+      -26.6,
       228.23
      ],
      "radius": 9,
@@ -3200,7 +3200,7 @@
      "zone_id": 0,
      "position": [
       -1415.0,
-      -28.0,
+      -27.6,
       352.0
      ],
      "radius": 20,
@@ -3219,10 +3219,10 @@
      "zone_id": 0,
      "position": [
       -1289.8,
-      -14.4,
-      351.6
+      -14.38,
+      350.1
      ],
-     "radius": 15,
+     "radius": 8,
      "source": [
       {
        "kind": "reconstructed",
@@ -3237,11 +3237,11 @@
      "phrase_id": 150,
      "zone_id": 0,
      "position": [
-      -1274.0,
-      -14.75,
-      305.0
+      -1291.8,
+      -15.0,
+      338.4
      ],
-     "radius": 15,
+     "radius": 7,
      "source": [
       {
        "kind": "reconstructed",
@@ -3256,9 +3256,9 @@
      "phrase_id": 137,
      "zone_id": 0,
      "position": [
-      -1281.3,
-      -14.4,
-      376.6
+      -1283.3,
+      -14.38,
+      375.1
      ],
      "radius": 15,
      "source": [
@@ -3517,7 +3517,7 @@
      "zone_id": 0,
      "position": [
       -1094.0,
-      5.0,
+      5.5,
       417.0
      ],
      "radius": 12,
@@ -3992,7 +3992,7 @@
      "zone_id": 0,
      "position": [
       -1415.0,
-      -28.0,
+      -27.6,
       352.0
      ],
      "radius": 12,
@@ -4010,7 +4010,7 @@
      "zone_id": 0,
      "position": [
       -1283.0,
-      -14.0,
+      -14.38,
       353.0
      ],
      "radius": 8,
@@ -4028,7 +4028,7 @@
      "zone_id": 0,
      "position": [
       -1094.0,
-      5.0,
+      5.5,
       417.0
      ],
      "radius": 10,
@@ -4046,7 +4046,7 @@
      "zone_id": 0,
      "position": [
       -1490.0,
-      -35.0,
+      -35.1,
       409.0
      ],
      "radius": 15,

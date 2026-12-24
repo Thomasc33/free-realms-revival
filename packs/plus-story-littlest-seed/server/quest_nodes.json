@@ -395,13 +395,13 @@
    "zone_definition_id": 1,
    "position": [
     -1501.4,
-    -34.6,
+    -34.76,
     380.6
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside people and pickups that stand in Queensfields; not yet seen in the client."
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -410,13 +410,13 @@
    "zone_definition_id": 1,
    "position": [
     -1493.9,
-    -35.0,
+    -35.1,
     398.2
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside people and pickups that stand in Queensfields; not yet seen in the client."
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -431,7 +431,7 @@
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside people and pickups that stand in Queensfields; not yet seen in the client."
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -440,13 +440,13 @@
    "zone_definition_id": 1,
    "position": [
     -1485.0,
-    -35.2,
+    -35.1,
     413.2
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside people and pickups that stand in Queensfields; not yet seen in the client."
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -461,7 +461,7 @@
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside people and pickups that stand in Queensfields; not yet seen in the client."
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -470,13 +470,13 @@
    "zone_definition_id": 1,
    "position": [
     -1291.0,
-    -14.5,
+    -15.0,
     333.0
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; not yet seen in the client."
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -484,14 +484,14 @@
    "pool_key": "plus-story-empty-jar",
    "zone_definition_id": 1,
    "position": [
-    -1294.0,
-    -14.9,
-    296.4
+    -1295.0,
+    -14.41,
+    297.4
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; not yet seen in the client."
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -506,7 +506,7 @@
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; not yet seen in the client."
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -514,14 +514,14 @@
    "pool_key": "plus-story-empty-jar",
    "zone_definition_id": 1,
    "position": [
-    -1264.0,
-    -15.0,
+    -1263.0,
+    -14.38,
     416.5
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; not yet seen in the client."
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -530,13 +530,13 @@
    "zone_definition_id": 1,
    "position": [
     -1258.4,
-    -14.5,
+    -14.38,
     390.3
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; not yet seen in the client."
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -551,7 +551,7 @@
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; not yet seen in the client."
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -566,7 +566,7 @@
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; not yet seen in the client."
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -575,13 +575,13 @@
    "zone_definition_id": 1,
    "position": [
     -1407.5,
-    -27.6,
+    -27.84,
     358.5
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside pickups that stand round the Warpstone of Sanctuary; not yet seen in the client."
+    "position": "(R) Chosen beside pickups that stand round the Warpstone of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -590,13 +590,13 @@
    "zone_definition_id": 1,
    "position": [
     -1411.2,
-    -29.2,
+    -28.61,
     361.3
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside pickups that stand round the Warpstone of Sanctuary; not yet seen in the client."
+    "position": "(R) Chosen beside pickups that stand round the Warpstone of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -605,13 +605,13 @@
    "zone_definition_id": 1,
    "position": [
     -1417.7,
-    -30.0,
+    -29.23,
     360.0
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside pickups that stand round the Warpstone of Sanctuary; not yet seen in the client."
+    "position": "(R) Chosen beside pickups that stand round the Warpstone of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -620,13 +620,13 @@
    "zone_definition_id": 1,
    "position": [
     -1422.6,
-    -28.0,
+    -28.16,
     350.0
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside pickups that stand round the Warpstone of Sanctuary; not yet seen in the client."
+    "position": "(R) Chosen beside pickups that stand round the Warpstone of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -635,13 +635,13 @@
    "zone_definition_id": 1,
    "position": [
     43.8,
-    24.8,
+    24.7,
     -428.4
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside people and pickups that stand in Wugachug; not yet seen in the client."
+    "position": "(R) Chosen beside people and pickups that stand in Wugachug; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -656,7 +656,7 @@
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside people and pickups that stand in Wugachug; not yet seen in the client."
+    "position": "(R) Chosen beside people and pickups that stand in Wugachug; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -671,7 +671,7 @@
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside people and pickups that stand in Wugachug; not yet seen in the client."
+    "position": "(R) Chosen beside people and pickups that stand in Wugachug; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -686,7 +686,7 @@
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside people and pickups that stand in Wugachug; not yet seen in the client."
+    "position": "(R) Chosen beside people and pickups that stand in Wugachug; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -701,7 +701,7 @@
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside people and pickups that stand in Wugachug; not yet seen in the client."
+    "position": "(R) Chosen beside people and pickups that stand in Wugachug; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -716,7 +716,7 @@
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside people and pickups that stand in Wugachug; not yet seen in the client."
+    "position": "(R) Chosen beside people and pickups that stand in Wugachug; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -725,13 +725,13 @@
    "zone_definition_id": 1,
    "position": [
     -394.2,
-    -18.6,
-    -1208.2
+    -18.37,
+    -1207.7
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside people and pickups that stand in Seaside; not yet seen in the client."
+    "position": "(R) Chosen beside people and pickups that stand in Seaside; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -739,14 +739,14 @@
    "pool_key": "plus-story-polite-letter",
    "zone_definition_id": 1,
    "position": [
-    -399.6,
-    -17.7,
-    -1202.4
+    -399.1,
+    -17.27,
+    -1203.4
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside people and pickups that stand in Seaside; not yet seen in the client."
+    "position": "(R) Chosen beside people and pickups that stand in Seaside; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -755,13 +755,13 @@
    "zone_definition_id": 1,
    "position": [
     -431.6,
-    -19.6,
+    -19.88,
     -1227.8
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside people and pickups that stand in Seaside; not yet seen in the client."
+    "position": "(R) Chosen beside people and pickups that stand in Seaside; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -769,14 +769,14 @@
    "pool_key": "plus-story-polite-letter",
    "zone_definition_id": 1,
    "position": [
-    -409.8,
-    -19.0,
+    -410.8,
+    -19.03,
     -1225.4
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside people and pickups that stand in Seaside; not yet seen in the client."
+    "position": "(R) Chosen beside people and pickups that stand in Seaside; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -784,14 +784,14 @@
    "pool_key": "plus-story-polite-letter",
    "zone_definition_id": 1,
    "position": [
-    -446.0,
-    -21.9,
-    -1243.6
+    -446.5,
+    -21.89,
+    -1240.6
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside people and pickups that stand in Seaside; not yet seen in the client."
+    "position": "(R) Chosen beside people and pickups that stand in Seaside; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -806,7 +806,7 @@
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside people and pickups that stand in Seaside; not yet seen in the client."
+    "position": "(R) Chosen beside people and pickups that stand in Seaside; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -821,7 +821,7 @@
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -836,7 +836,7 @@
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -851,7 +851,7 @@
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -866,7 +866,7 @@
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -875,13 +875,13 @@
    "zone_definition_id": 1,
    "position": [
     -998.0,
-    -52.5,
-    293.4
+    -52.46,
+    295.4
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -896,7 +896,7 @@
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -905,13 +905,13 @@
    "zone_definition_id": 1,
    "position": [
     -894.4,
-    -47.4,
+    -48.04,
     284.8
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -919,14 +919,14 @@
    "pool_key": "plus-story-fallen-label",
    "zone_definition_id": 1,
    "position": [
-    -911.9,
-    -51.1,
-    378.7
+    -912.4,
+    -51.39,
+    378.2
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -935,13 +935,13 @@
    "zone_definition_id": 1,
    "position": [
     -1062.9,
-    -32.5,
-    306.7
+    -32.51,
+    305.7
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -956,7 +956,7 @@
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -964,14 +964,14 @@
    "pool_key": "plus-story-dust-bunny",
    "zone_definition_id": 1,
    "position": [
-    -990.1999999999999,
+    -993.2,
     -40.2,
-    317.59999999999997
+    317.6
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -980,13 +980,13 @@
    "zone_definition_id": 1,
    "position": [
     -1021.9,
-    -44.4,
-    314.7
+    -44.46,
+    313.7
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -994,14 +994,14 @@
    "pool_key": "plus-story-dust-bunny",
    "zone_definition_id": 1,
    "position": [
-    -996.4,
-    -52.5,
-    294.59999999999997
+    -996.9,
+    -52.38,
+    296.6
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -1009,14 +1009,14 @@
    "pool_key": "plus-story-dust-bunny",
    "zone_definition_id": 1,
    "position": [
-    -928.6999999999999,
-    -49.9,
+    -928.7,
+    -49.78,
     357.4
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -1025,13 +1025,13 @@
    "zone_definition_id": 1,
    "position": [
     -892.8,
-    -47.4,
+    -47.75,
     286.0
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -1040,13 +1040,13 @@
    "zone_definition_id": 1,
    "position": [
     -910.3,
-    -51.1,
+    -51.86,
     379.9
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -1055,13 +1055,13 @@
    "zone_definition_id": 1,
    "position": [
     -1055.9,
-    -32.5,
+    -32.66,
     307.2
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; not yet seen in the client."
+    "position": "(R) STAND-IN for the area lane: put these in the Lost Property Room of the Gleam Council. Until then they lie beside people who stand in the Memorial Caverns; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -1076,7 +1076,7 @@
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; not yet seen in the client."
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -1091,7 +1091,7 @@
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; not yet seen in the client."
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -1100,13 +1100,13 @@
    "zone_definition_id": 1,
    "position": [
     -1261.4,
-    -14.4,
+    -15.0,
     387.6
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; not yet seen in the client."
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -1114,14 +1114,14 @@
    "pool_key": "plus-story-lamp-part",
    "zone_definition_id": 1,
    "position": [
-    -1265.4,
-    -15.0,
-    419.0
+    -1264.4,
+    -14.38,
+    420.5
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; not yet seen in the client."
+    "position": "(R) Chosen beside pickups that stand in the streets of Sanctuary; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -1129,14 +1129,14 @@
    "pool_key": "plus-story-oldest-drawer",
    "zone_definition_id": 1,
    "position": [
-    -1283.4,
-    -14.4,
-    378.4
+    -1284.0,
+    -14.38,
+    373.5
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside Tuppence; not yet seen in the client."
+    "position": "(R) Chosen beside Tuppence; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -1145,13 +1145,13 @@
    "zone_definition_id": 1,
    "position": [
     -1498.6,
-    -34.8,
+    -34.9,
     383.4
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside people and pickups that stand in Queensfields; not yet seen in the client."
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -1160,13 +1160,13 @@
    "zone_definition_id": 1,
    "position": [
     -1492.0,
-    -35.0,
-    401.6
+    -35.1,
+    402.1
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside people and pickups that stand in Queensfields; not yet seen in the client."
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -1181,7 +1181,7 @@
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside people and pickups that stand in Queensfields; not yet seen in the client."
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -1190,13 +1190,13 @@
    "zone_definition_id": 1,
    "position": [
     -1504.4,
-    -34.5,
+    -34.61,
     380.2
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside people and pickups that stand in Queensfields; not yet seen in the client."
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -1211,7 +1211,7 @@
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside people and pickups that stand in Queensfields; not yet seen in the client."
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -1226,7 +1226,7 @@
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside people and pickups that stand in Queensfields; not yet seen in the client."
+    "position": "(R) Chosen beside people and pickups that stand in Queensfields; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -1235,13 +1235,13 @@
    "zone_definition_id": 1,
    "position": [
     -2078.0,
-    -31.9,
+    -32.54,
     1134.6
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside pickups that stand in Blackspore; not yet seen in the client."
+    "position": "(R) Chosen beside pickups that stand in Blackspore; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -1256,7 +1256,7 @@
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside pickups that stand in Blackspore; not yet seen in the client."
+    "position": "(R) Chosen beside pickups that stand in Blackspore; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -1271,7 +1271,7 @@
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside pickups that stand in Blackspore; not yet seen in the client."
+    "position": "(R) Chosen beside pickups that stand in Blackspore; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   },
   {
@@ -1280,13 +1280,13 @@
    "zone_definition_id": 1,
    "position": [
     -2069.9,
-    -30.1,
+    -30.7,
     1130.0
    ],
    "heading": 0,
    "source_tag": "reconstructed",
    "source_tags": {
-    "position": "(R) Chosen beside pickups that stand in Blackspore; not yet seen in the client."
+    "position": "(R) Chosen beside pickups that stand in Blackspore; on the ground and reachable by the server's own terrain files. Not yet seen in the client."
    }
   }
  ]

@@ -12,16 +12,16 @@
    ],
    "model_id": 366,
    "position": [
-    -1281.3,
-    -14.4,
-    376.6
+    -1283.3,
+    -14.38,
+    375.1
    ],
    "heading": 1.2,
    "scale": 1.0,
    "placement": "reference_data",
    "placement_source": "plus-story",
    "placement_confidence": "low",
-   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
    "greeting_string_id": 7320001,
    "quest_ids_given": [
     4110001,
@@ -55,16 +55,16 @@
    ],
    "model_id": 4469,
    "position": [
-    -1279.2,
+    -1281.8,
     -14.4,
-    377.8
+    373.6
    ],
    "heading": 1.2,
    "scale": 0.8,
    "placement": "reference_data",
    "placement_source": "plus-story",
    "placement_confidence": "low",
-   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
    "greeting_string_id": 7320011,
    "quest_ids_given": [
     4110108
@@ -94,16 +94,16 @@
    ],
    "model_id": 4201,
    "position": [
-    -1002.4,
-    -52.5,
-    296.9
+    -1000.9,
+    -53.21,
+    297.4
    ],
    "heading": 0.0,
    "scale": 0.8,
    "placement": "reference_data",
    "placement_source": "plus-story",
    "placement_confidence": "low",
-   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
    "greeting_string_id": 7320021,
    "quest_ids_given": [
     4110006
@@ -138,12 +138,12 @@
     -29.2,
     300.9
    ],
-   "heading": 2.4,
+   "heading": 3.4,
    "scale": 1.0,
    "placement": "reference_data",
    "placement_source": "plus-story",
    "placement_confidence": "low",
-   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
    "greeting_string_id": 7320031,
    "quest_ids_given": [
     4110005,
@@ -181,7 +181,7 @@
    "placement": "reference_data",
    "placement_source": "plus-story",
    "placement_confidence": "low",
-   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
    "greeting_string_id": 7321051,
    "quest_ids_given": [
     4110008,
@@ -219,7 +219,7 @@
    "placement": "reference_data",
    "placement_source": "plus-story",
    "placement_confidence": "low",
-   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
    "greeting_string_id": 7321061,
    "quest_ids_given": [
     4110009,
@@ -255,12 +255,12 @@
     -18.6,
     -1211.0
    ],
-   "heading": 3.0,
+   "heading": 3.6,
    "scale": 1.0,
    "placement": "reference_data",
    "placement_source": "plus-story",
    "placement_confidence": "low",
-   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
    "greeting_string_id": 7321071,
    "quest_ids_given": [
     4110011,
@@ -292,8 +292,8 @@
    ],
    "model_id": 490,
    "position": [
-    59.6,
-    30.3,
+    58.1,
+    30.58,
     364.5
    ],
    "heading": 4.0,
@@ -301,7 +301,7 @@
    "placement": "reference_data",
    "placement_source": "plus-story",
    "placement_confidence": "low",
-   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
    "greeting_string_id": 7321081,
    "quest_ids_given": [
     4110013
@@ -332,16 +332,16 @@
    ],
    "model_id": 4201,
    "position": [
-    -2099.5,
-    -33.2,
-    1074.0
+    -2099.0,
+    -33.34,
+    1071.5
    ],
-   "heading": 0.5,
+   "heading": 1.6,
    "scale": 0.8,
    "placement": "reference_data",
    "placement_source": "plus-story",
    "placement_confidence": "low",
-   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
    "greeting_string_id": 7321091,
    "quest_ids_given": [
     4110014,
@@ -383,7 +383,7 @@
    "placement": "reference_data",
    "placement_source": "plus-story",
    "placement_confidence": "low",
-   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
    "greeting_string_id": 7321101,
    "quest_ids_given": [
     4110019,
@@ -427,7 +427,7 @@
    "placement": "reference_data",
    "placement_source": "plus-story",
    "placement_confidence": "low",
-   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
    "greeting_string_id": 7321111,
    "quest_ids_given": [
     4110018,
@@ -460,7 +460,7 @@
    "model_id": 573,
    "position": [
     -1290.5,
-    -14.5,
+    -14.7,
     319.5
    ],
    "heading": 2.0,
@@ -468,7 +468,7 @@
    "placement": "reference_data",
    "placement_source": "plus-story",
    "placement_confidence": "low",
-   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
    "greeting_string_id": 7321121,
    "quest_ids_given": [
     4110026
@@ -508,7 +508,7 @@
    "placement": "reference_data",
    "placement_source": "plus-story",
    "placement_confidence": "low",
-   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
    "greeting_string_id": 7321131,
    "quest_ids_given": [
     4110030
@@ -538,16 +538,16 @@
    ],
    "model_id": 4469,
    "position": [
-    -1279.2,
+    -1281.8,
     -14.4,
-    377.8
+    373.6
    ],
    "heading": 1.2,
    "scale": 0.8,
    "placement": "reference_data",
    "placement_source": "plus-story",
    "placement_confidence": "low",
-   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
    "greeting_string_id": 7321141,
    "quest_ids_given": [],
    "quests_given": [],
@@ -579,16 +579,16 @@
    ],
    "model_id": 4201,
    "position": [
-    -1002.4,
-    -52.5,
-    296.9
+    -1000.9,
+    -53.21,
+    297.4
    ],
    "heading": 0.0,
    "scale": 0.8,
    "placement": "reference_data",
    "placement_source": "plus-story",
    "placement_confidence": "low",
-   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
    "greeting_string_id": 7321151,
    "quest_ids_given": [
     4110023,
@@ -620,15 +620,15 @@
    "model_id": 221,
    "position": [
     -1298.8,
-    -14.4,
-    352.6
+    -14.38,
+    349.6
    ],
    "heading": 1.6,
    "scale": 1.0,
    "placement": "reference_data",
    "placement_source": "plus-story",
    "placement_confidence": "low",
-   "position_reason": "(R) Chosen beside a known standing place; not yet seen in the client.",
+   "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
    "greeting_string_id": 7320041,
    "quest_ids_given": [
     4110102,
