@@ -267,6 +267,23 @@ pub fn step(server: &mut Server) -> Result<(), Box<dyn std::error::Error>> {
     server.step()
 }
 
+/// Step until a datagram the test just sent has had its effect. Loopback delivery is
+/// asynchronous, and with an overdue tick `Server::step` reads without waiting, so a single
+/// step can pass before the datagram is queued. The tick is held off meanwhile, so the effect
+/// can only come from the packet path; the next step after this one ticks again.
+pub fn step_until(server: &mut Server, mut done: impl FnMut(&Server) -> bool) {
+    server.next_tick_ms = u64::MAX;
+    for _ in 0..500 {
+        step(server).expect("one session must not stop the server");
+        if done(server) {
+            server.next_tick_ms = 0;
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    panic!("the datagram had no effect within 500 steps");
+}
+
 /// A session before its login, with the fixture's own port and datagram size.
 fn session(options: &Options, id: u32, port: u32, buffer_size: usize) -> Session {
     Session::new(

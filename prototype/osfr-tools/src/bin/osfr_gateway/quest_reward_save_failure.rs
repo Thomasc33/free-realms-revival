@@ -768,12 +768,9 @@ fn a_failed_save_ends_only_that_session() {
     client
         .send_to(&wire, server.local_addr().expect("server address"))
         .expect("turn-in datagram sends");
-    super::test_support::step(&mut server).expect("one failed session must not stop the server");
+    // Ends here only if the save failure ended the victim session.
+    super::test_support::step_until(&mut server, |server| !server.sessions.contains_key(&a_key));
 
-    assert!(
-        !server.sessions.contains_key(&a_key),
-        "the save failure did not end the victim session"
-    );
     assert!(
         !server.world.active_sessions.contains_key(&a_guid),
         "the ended session left a world ghost"
