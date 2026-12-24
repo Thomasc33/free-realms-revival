@@ -819,7 +819,7 @@
      "source": [
       {
        "kind": "reconstructed",
-       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. The cultists of the original game in the woods near Merry Vale. The camps use kind 930010."
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. The cultists of the original game in the woods near Merry Vale, kind 930010. A click opens the start card of the private battle 12311, and one win counts all five. The server refuses Go there in a job that cannot fight, so the words name the job."
       }
      ]
     },
@@ -1453,7 +1453,7 @@
      "source": [
       {
        "kind": "reconstructed",
-       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. The camp west of Seaside, level 5. A level 1 Brawler needs about three blows for each."
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. The camp west of Seaside, level 5. A click opens a private fight against three of them, so two wins fill the goal. The server changes the job by itself."
       }
      ]
     },
@@ -1904,7 +1904,7 @@
      "source": [
       {
        "kind": "reconstructed",
-       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. The camp by the Haunted Mines west of Blackspore, level 5, 7 of them."
+       "evidence": "(R) The Littlest Seed: a new story by this project, not part of the original game. The camp by the Haunted Mines west of Blackspore, level 5, 7 of them. A click opens a private fight against three of them, so two wins fill the goal. The server changes the job by itself."
       }
      ]
     },

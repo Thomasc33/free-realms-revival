@@ -1,7 +1,7 @@
 ---
 type: design
 updated: 2026-12-24
-status: ALL FIVE CHAPTERS ARE IN THE PACK, NOT YET PLAYED
+status: ALL FIVE CHAPTERS ARE IN THE PACK, PLAYED BY A SCRIPT AGAINST THE SERVER, NOT YET SEEN IN THE GAME CLIENT
 ---
 # The Littlest Seed
 
@@ -69,7 +69,7 @@ so that it can still be done late; Tuppence, Sprig, Quibble and Bogwin therefore
 | Mister Hush | after 17 | stays |
 | Sprig in the caverns | after 17 | after 23 |
 | Nana Gasket in Sanctuary | after 25 | after 27 |
-| Sprig on the hill | after 29 | stays |
+| Sprig in the rose garden below the castle | after 29 | stays |
 
 When the pack is taken off, a running quest waits and goes on once the pack is back; finished quests stay finished.
 
@@ -141,7 +141,7 @@ quest works without it. *(stand-in)* means a goal that waits for another lane: i
 | 27 | Cake, Obviously | Bogwin, Sanctuary | **Pick up** 5 ingredients in Queensfields, **answer** how the cake's poem ends | 40 coins, cookies | It rhymes. All of it. He cries into the icing |
 | 28 | The Big Quiet | Murk | **Cheer, clap, giggle and laugh** in four places *(stand-in for the world boss)* | 75 coins, firecrackers | All the silence of the shelves in one grey shape. You cannot hit it. You have to be loud at it |
 | 29 | Throw the Doors Open | Mister Hush | **Read** him the note, **laugh**, **cheer** | 100 coins, title *(new)* | He laughs. It sounds like a door that needs oil |
-| 30 | The Littlest Seed | Sprig | **Visit** the hill, plant Sprig, **talk** once more | Sprig as a pet *(new)*, 100 coins | You may visit. The door to the next story opens one finger wide |
+| 30 | The Littlest Seed | Sprig | **Visit** the rose garden, plant Sprig, **talk** once more | Sprig as a pet *(new)*, 100 coins | You may visit. The door to the next story opens one finger wide |
 
 ### Ten side quests
 
@@ -167,8 +167,13 @@ Read in `quest_engine.rs`, `content.rs` and the places in `gameplay/` that raise
   use an ability, job level, do an emote at a place, win a dungeon, start a fight, free a captive, any one of several.
 - **Not usable:** `visit_zone`. The type exists, but nothing on the server raises the event and no quest uses it. We use
   visit a position.
-- **To be proven first:** a pet trick (quest 10). The server credits it, but every shipped quest with that goal is off. So
-  nothing waits for quest 10, and its text says that it can be skipped.
+- **A pet trick** (quest 10) counts: a scripted player did it with the free starter dog. A player without a pet can still skip it.
+- **Fights in the woods are small private battles.** A click on a cultist, swooper or ghost dwarf opens a start card; Go leads
+  to a clearing. A swooper or dwarf fight has three enemies, so a goal of six needs two wins, and the server changes an
+  Adventurer into a Brawler by itself. The cultists' battle gives all five in one win, but refuses a player whose job
+  cannot fight, so quest A's text says to change the job first.
+- **A giver offers quests in the order of `quest_ids_given`.** Story quests stand first there, so that no side quest gets in
+  front of the story.
 - **Not for a new player:** cooking, harvesting, mining and mail sorting ask for a job from a trainer first. The story uses
   races, music, fishing, tower defense, checkers, soccer and Artifact Hunt, which ask for none.
 - A quest's goals run **one after another**. Several pick-ups in a row must therefore be one goal with a number.

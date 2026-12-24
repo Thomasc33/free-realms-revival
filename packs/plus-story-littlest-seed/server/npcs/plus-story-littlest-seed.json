@@ -28,9 +28,9 @@
     4110002,
     4110003,
     4110004,
-    4110101,
     4110007,
     4110024,
+    4110101,
     4110103
    ],
    "quests_given": [],
@@ -631,8 +631,8 @@
    "position_reason": "(R) Chosen by us; on the ground, clear of walls, water and other people by the server's own terrain files. Not yet seen in the client.",
    "greeting_string_id": 7320041,
    "quest_ids_given": [
-    4110102,
-    4110027
+    4110027,
+    4110102
    ],
    "quests_given": [],
    "quests_accepted": [],
