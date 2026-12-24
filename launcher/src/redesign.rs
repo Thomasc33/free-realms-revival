@@ -1305,7 +1305,7 @@ impl Launcher {
         }
     }
 
-    fn open_cheats(&mut self) {
+    pub(crate) fn open_cheats(&mut self) {
         self.staff.open_cheats();
         self.admin_page = true;
         self.settings_page = false;

@@ -260,9 +260,11 @@ fn a_host_sets_up_runs_uses_and_stops_a_server() {
     assert!(host.refused(&["admin", "add", "nobody-here"]).contains("has joined yet"));
     // Planted: a real one needs two players.
     assert!(host.ok(&["reports"]).contains("Nobody has reported anything"));
+    let accounts: Value = serde_json::from_slice(&fs::read(host.data.join("state/identity.accounts.json")).unwrap()).unwrap();
+    let account = accounts["store"]["characters"][guid.to_string()]["owner_account_id"].as_u64().unwrap();
     let report = json!({
         "time": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs(),
-        "from": {"character": 7, "name": "Pip Test"}, "about": {"character": 8, "name": "Mean Test"},
+        "from": {"character": 7, "name": "Pip Test"}, "about": {"character": 8, "name": "Mean Test"}, "about_account": account,
         "kind": "bullying", "words": "They follow me", "lines": [{"time": 0, "channel": "tell", "text": "go \u{1b}[31maway"}],
     });
     fs::write(host.data.join("reports/player-reports.jsonl"), format!("{report}\n")).unwrap();
@@ -288,6 +290,13 @@ fn a_host_sets_up_runs_uses_and_stops_a_server() {
     host.ok(&["ban", "Robin Tester", "--minutes", "5", "--reason", "test"]);
     assert!(host.ok(&["players", "--all"]).contains("banned, used cheats"));
     host.ok(&["unban", "Robin Tester"]);
+    // The account behind a report, whose character 8 is gone.
+    let number = account.to_string();
+    assert!(host.refused(&["ban", "Mean Test"]).contains("no player called"));
+    assert!(host.refused(&["ban", "--account", "999"]).contains("no account with that number"));
+    assert!(host.ok(&["ban", "--account", &number]).contains(&format!("Account {number} (Robin Tester) is banned.")));
+    assert!(host.ok(&["players", "--all"]).contains("banned"));
+    host.ok(&["unban", "--account", &number]);
     drop(bot);
 
     assert!(host.ok(&["stop"]).contains("Stopped."));
@@ -314,8 +323,9 @@ fn a_host_sets_up_runs_uses_and_stops_a_server() {
     assert_eq!((&save["gameplay"]["inventory"]["coins"], &save["gameplay"]["cheats_used"]), (&json!(1250), &json!(true)));
     // Reports outlive a restart of the server, and no backup holds them.
     let told = host.ok(&["reports"]);
-    assert!(told.contains("Mean Test (number 8), reported by Pip Test (number 7)") && told.contains("Reason: bullying"), "{told}");
-    assert!(told.contains("[tell] go [31maway") && told.contains("They follow me"), "{told}");
+    assert!(told.contains(&format!("Mean Test (number 8, account {account})")) && told.contains("Reported by Pip Test (number 7") && told.contains("Reason: bullying"), "{told}");
+    assert!(told.contains(&format!("That character is deleted. Account {account} has now: Robin Tester")), "{told}");
+    assert!(told.contains("[tell]\n    > go [31maway") && told.contains("They follow me"), "{told}");
     assert!(!backup.join("reports").exists());
     let mark = host.data.join("state/cheats-used.json");
     assert!(!mark.exists());

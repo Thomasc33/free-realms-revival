@@ -1,7 +1,7 @@
 //! What players of the realm on this PC reported about others: the count on the Host page and the list behind it.
 //! It comes from the server's own file, so the host can read it while no realm runs.
 use super::*;
-use osfr_launcher::player_reports::{LIMITS, Report, read};
+use osfr_launcher::player_reports::{Found, LIMITS, Owned, Report, characters, plain, read};
 
 /// Rows drawn at first, and with each press of [`OLDER`].
 const STEP: usize = 30;
@@ -15,26 +15,37 @@ pub(crate) struct HostedReports {
     pub open: bool,
     older: usize,
     looked: Option<Instant>,
-    /// The file as it was read last: when it was written, and how long it is.
-    seen: Option<(SystemTime, u64)>,
-    list: Vec<Report>,
+    /// The files as they were read last: when each was written, and how long it is.
+    seen: [Option<(SystemTime, u64)>; 2],
+    found: Found,
+    /// Who has which character now.
+    now: Vec<Owned>,
     problem: Option<String>,
 }
 
 impl HostedReports {
-    /// Every few seconds while the Host page is on screen. The file is read only after a change.
-    fn look(&mut self, file: &Path) {
+    /// Every few seconds while the Host page is on screen. The files are read only after a change.
+    fn look(&mut self, local: &LocalSettings) {
         if self.looked.is_some_and(|at| at.elapsed() < Duration::from_secs(3)) {
             return;
         }
         self.looked = Some(Instant::now());
-        let now = std::fs::metadata(file).ok().and_then(|found| Some((found.modified().ok()?, found.len())));
-        if now.is_none() || now != self.seen {
-            let found = read(file, book::now());
-            self.problem = found.as_ref().err().map(ToString::to_string);
-            self.seen = now.filter(|_| found.is_ok());
-            self.list = found.unwrap_or_default();
+        let files = [local.player_reports(), local.account_store()];
+        let seen = files.each_ref().map(|file| {
+            let found = std::fs::metadata(file).ok()?;
+            Some((found.modified().ok()?, found.len()))
+        });
+        if seen == self.seen {
+            return;
         }
+        let found = read(&files[0]).and_then(|found| {
+            let now = if found.reports.is_empty() { Vec::new() } else { characters(&files[1])? };
+            Ok((found, now))
+        });
+        // What could not be read is tried again.
+        self.seen = if found.is_ok() { seen } else { [None; 2] };
+        self.problem = found.as_ref().err().map(ToString::to_string);
+        (self.found, self.now) = found.unwrap_or_default();
     }
 }
 
@@ -42,22 +53,35 @@ fn count(reports: usize) -> String {
     if reports == 1 { "1 player report".into() } else { format!("{reports} player reports") }
 }
 
-/// Labels only: they show what players typed as it is, with no links and no formatting.
-fn row(ui: &mut egui::Ui, report: &Report, now: u64) {
-    let say = |ui: &mut egui::Ui, text: String, color| ui.label(RichText::new(text).color(color));
+fn say(ui: &mut egui::Ui, text: &str, color: Color32) {
+    ui.label(RichText::new(text).color(color));
+}
+
+/// Words of a player, as plain text. The bar runs along every line, also where a long one wraps, so that none of
+/// it can look like ours.
+fn quoted(ui: &mut egui::Ui, text: &str) {
+    let margin = egui::Margin { left: 14, ..Default::default() };
+    let all = egui::Frame::new().inner_margin(margin).show(ui, |ui| say(ui, &plain(text), Color32::WHITE)).response.rect;
+    ui.painter().vline(all.left() + 5.0, all.y_range(), egui::Stroke::new(3.0_f32, GOLD));
+}
+
+fn row(ui: &mut egui::Ui, report: &Report, today: &str, now: u64) {
     let (from, about) = (&report.from, &report.about);
-    say(ui, format!("{}  #{}  ·  {}  ·  {}", about.name, about.character, report.kind.words(), admin::ago(now, report.time)), GOLD);
-    say(ui, format!("Reported by {}  #{}", from.name, from.character), Color32::WHITE);
+    let name = plain(&about.name);
+    say(ui, &format!("{name}  #{}  ·  {}  ·  {}", about.character, report.kind.words(), admin::ago(now, report.time)), GOLD);
+    say(ui, today, Color32::WHITE);
+    say(ui, &format!("Reported by {}  #{}  ·  account {}", plain(&from.name), from.character, report.account), SOFT);
     if !report.words.is_empty() {
-        say(ui, format!("In their words: {}", report.words), Color32::WHITE);
+        say(ui, "In their words:", SOFT);
+        quoted(ui, &report.words);
     }
     if report.lines.is_empty() {
-        say(ui, format!("{} wrote nothing to them in the hour before.", about.name), SOFT);
+        say(ui, &format!("The server remembers no lines from {name}."), SOFT);
     }
     for line in &report.lines {
-        say(ui, format!("{} min before  [{}]  {}", report.time.saturating_sub(line.time) / 60, line.channel, line.text), SOFT);
+        say(ui, &format!("{} min before  [{}]", report.time.saturating_sub(line.time) / 60, plain(&line.channel)), SOFT);
+        quoted(ui, &line.text);
     }
-    ui.separator();
 }
 
 impl Launcher {
@@ -67,10 +91,11 @@ impl Launcher {
         if self.age.solo_only() || !local.takes_reports() {
             return;
         }
-        self.hosted_reports.look(&local.player_reports());
+        self.hosted_reports.look(&local);
         ui.ctx().request_repaint_after(Duration::from_secs(3));
-        let label = match self.hosted_reports.list.len() {
-            0 if self.hosted_reports.problem.is_some() => "Player reports".into(),
+        let unreadable = self.hosted_reports.problem.is_some() || self.hosted_reports.found.unreadable > 0;
+        let label = match self.hosted_reports.found.reports.len() {
+            0 if unreadable => "Player reports".into(),
             0 if !self.host => return,
             reports => count(reports),
         };
@@ -84,31 +109,54 @@ impl Launcher {
         if !self.hosted_reports.open {
             return;
         }
-        let mut older = false;
+        let (mut older, mut ban) = (false, None);
         let shown = STEP * (self.hosted_reports.older + 1);
+        let running = self.local.as_ref().and_then(|realm| realm.admin_addr);
         let pressed = self.dialog(ctx, "rd-player-reports", Vec2::new(720.0, 640.0), "Player reports", &[(CLOSE, 150.0, true)], |ui| {
             ui.set_min_width(ui.available_width());
-            ui.label(RichText::new(format!(
-                "Only you see this list, on this computer. It is in no backup and is sent to nobody. A report is deleted after {} days. \
-                 To mute or ban somebody, press Admin while your realm runs, then Players.",
+            let HostedReports { found, now: owned, problem, .. } = &self.hosted_reports;
+            say(ui, &format!(
+                "Only you see this list, on this computer. It is in no backup and is sent to nobody. A report is deleted after {} days, \
+                 when your realm runs.",
                 LIMITS.keep_days
-            )).color(Color32::WHITE));
+            ), Color32::WHITE);
+            if running.is_none() && !found.reports.is_empty() {
+                say(ui, "To ban somebody, start your realm first.", Color32::WHITE);
+            }
+            if let Some(line) = found.unreadable_line() {
+                say(ui, &line, GOLD);
+            }
             ui.separator();
-            let list = &self.hosted_reports.list;
-            if let Some(error) = &self.hosted_reports.problem {
-                ui.label(RichText::new(format!("The reports cannot be read: {error}")).color(GOLD));
+            if let Some(error) = problem {
+                say(ui, &format!("The reports cannot be read: {error}"), GOLD);
                 return;
             }
-            if list.is_empty() {
-                ui.label(RichText::new("Nobody has reported anything.").color(Color32::WHITE));
+            if found.reports.is_empty() && found.unreadable == 0 {
+                say(ui, "Nobody has reported anything.", Color32::WHITE);
             }
             let now = book::now();
-            list.iter().take(shown).for_each(|report| row(ui, report, now));
-            if list.len() > shown {
+            for report in found.reports.iter().take(shown) {
+                let today = report.today(owned);
+                row(ui, report, &today, now);
+                let account = report.about_account;
+                if account != 0 {
+                    let label = format!("Ban account {account}");
+                    if theme::button(ui, &self.art, &label, Vec2::new(220.0, 36.0), running.is_some(), theme::ButtonSkin::Standard).clicked() {
+                        ban = Some((account, today));
+                    }
+                }
+                ui.separator();
+            }
+            if found.reports.len() > shown {
                 older = theme::button(ui, &self.art, OLDER, Vec2::new(200.0, 40.0), true, theme::ButtonSkin::Standard).clicked();
             }
         });
         self.hosted_reports.older += usize::from(older);
+        if let (Some((account, today)), Some(addr)) = (ban, running) {
+            self.open_cheats(); // the Admin page
+            self.staff.ask_to_ban(addr, account, today);
+            self.hosted_reports.open = false;
+        }
         if pressed == Some(CLOSE) || ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
             self.hosted_reports.open = false;
         }
@@ -133,12 +181,17 @@ mod tests {
         let report = |time, words: &str| {
             let person = |character, name: &str| serde_json::json!({"character": character, "name": name});
             let lines = [serde_json::json!({"time": time - 120, "channel": "say", "text": "<b>go away</b>"})];
-            serde_json::json!({"time": time, "account": 1, "from": person(1, "Mina Oak"), "about": person(2, "Theo Ash"),
+            serde_json::json!({"time": time, "account": 1, "from": person(1, "Mina Oak"), "about": person(2, "Theo Ash"), "about_account": 5,
                 "kind": "bullying", "words": words, "lines": lines}).to_string()
         };
         let now = book::now();
-        let rows = [report(now - 91 * 86_400, "too old"), report(now - 7200, "[first](http://x)"), report(now - 300, "second")];
+        let rows = ["no report".into(), report(now - 7200, "[first](http://x)"), report(now - 300, &format!("second{}Theo Ash", " ".repeat(90)))];
         std::fs::write(&file, rows.join("\n")).unwrap();
+        // The name went to somebody else since; the account has another character.
+        let owned = |account, first: &str| serde_json::json!({"owner_account_id": account, "identity": {"first_name": first, "last_name": "Ash"}});
+        let accounts = serde_json::json!({"store": {"characters": {"3": owned(6, "Theo"), "4": owned(5, "Tim")}}});
+        std::fs::create_dir_all(root.join("server/state")).unwrap();
+        std::fs::write(LocalSettings::packaged(&root).account_store(), accounts.to_string()).unwrap();
         app.launcher_dir = Some(root.clone());
         (app.host_page, app.host) = (true, true);
         let size = Vec2::new(940.0, 790.0);
@@ -151,9 +204,11 @@ mod tests {
         frame_at(&ctx, &mut app, vec![], size); // egui centres its newly measured window
         let list = frame_at(&ctx, &mut app, vec![], size);
         let top = |text: &str| caption(&list, text).unwrap_or_else(|| panic!("{text}")).top();
-        assert!(top("In their words: second") < top("In their words: [first](http://x)"), "the newest first");
-        assert!(caption(&list, "2 min before  [say]  <b>go away</b>").is_some());
-        assert!(caption(&list, "In their words: too old").is_none());
+        assert!(top("second Theo Ash") < top("[first](http://x)"), "the newest first");
+        assert!(top("2 min before  [say]") < top("<b>go away</b>"));
+        top("That character is deleted. Account 5 has now: Tim Ash (number 4).");
+        top("Ban account 5");
+        top("1 report cannot be read. It is still in the file.");
         std::fs::remove_dir_all(root).unwrap();
     }
 }

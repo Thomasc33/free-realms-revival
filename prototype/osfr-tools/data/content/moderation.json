@@ -7,7 +7,9 @@
     "per_hour": 5,
     "most_bytes": 2097152,
     "heard_minutes": 60,
-    "source": "chosen for this server (R): player reports; per_hour counts one account, heard_minutes is how long the server remembers chat for them"
+    "lines": 30,
+    "speakers": 64,
+    "source": "chosen for this server (R): player reports; per_hour counts one account; heard_minutes is how long the server remembers chat for them: per listener up to `speakers` people, and of each the last `lines` private ones and as many others"
   },
   "jail": {
     "zone_id": 0,

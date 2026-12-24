@@ -554,6 +554,7 @@ struct SharedWorld {
 /// registry and social at routing time and must never be cached here.
 #[derive(Clone, Debug)]
 struct ChatMember {
+    account: u64,
     name: NameData,
     is_member: bool,
 }
@@ -723,6 +724,7 @@ impl SharedWorld {
         self.chat_sessions.insert(
             session.id,
             ChatMember {
+                account: session.account_guid,
                 name: chat_name,
                 is_member: session.is_member,
             },
@@ -2387,7 +2389,7 @@ impl Session {
         let Ok(mut packet) = social_chat::server_chat_message(&request, &sender, target) else {
             return Vec::new();
         };
-        report_routing::heard(world, &sender, request.channel, &request.message, &recipients);
+        report_routing::heard(world, self.account_guid, &sender, request.channel, &request.message, &recipients);
         // Everyone gets it starred; a report keeps what was written.
         packet.message = osfr_tools::name_filter::star(&packet.message);
         let Ok(bytes) = social_chat::encode_packet_chat(&packet) else {

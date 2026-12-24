@@ -225,17 +225,30 @@ freerealms-server reports
 freerealms-server reports --all
 ```
 
-It shows who reported whom, when and why, and the last lines that person wrote to the reporter in the hour before, as they were
-written, without stars. The lines come from the server, not from the reporter, so nobody can make them up. Then use
-`mute`, `kick` or `ban` (see above). An empty list of lines means only that nothing was written, or that the
-server was restarted since.
+It shows who reported whom, when and why, and the last lines that person wrote to the reporter lately: up to 30 private
+ones and 30 others, as they were written, without stars. The lines come from the server, not from the reporter, so nobody
+can make them up. What a player wrote always stands behind a `>`. "The server remembers no lines" does not mean that
+nothing was written: it forgets them an hour after the last one, and when it restarts.
+
+To keep somebody out, use the account number from the report. It stays right when the character was deleted or renamed; a
+name may belong to somebody else by now.
+
+```sh
+freerealms-server ban --account 12
+```
+
+`mute`, `kick`, `unban` and `unmute` take `--account` too. After you restored an old backup, account numbers in earlier
+reports can mean somebody else: look at the characters the report lists before you ban.
 
 - Look now and then: the server does not tell you about a new report.
 - Each account can send five reports an hour.
-- A report is deleted after 90 days while the server runs, or earlier when there are very many: then the oldest of whoever sent the most. To delete them all, delete the file
-  `reports/player-reports.jsonl` in your server folder.
-- **Keep them to yourself.** They hold private messages, perhaps of children. They are in no backup, no log and not in
-  the public list.
+- A report is deleted after 90 days while the server runs, or earlier when there are very many: then the oldest of whoever
+  sent the most. A clock that jumps ahead deletes nothing at once.
+- "Reports cannot be read" means that lines in the file are damaged or from a newer version. They stay in the file, also
+  after 90 days, until you repair or delete them.
+- To delete all reports, stop the server and delete everything in the `reports` folder in your server folder.
+- **Keep them to yourself.** They hold private messages, perhaps of children, and account numbers. They are in no backup,
+  no log and not in the public list.
 - If somebody asks a child for pictures, an address or a meeting, keep a copy of the report and tell the police.
 
 A server that you host with the launcher takes reports too. Read them on its **Host** page: the button there says how many

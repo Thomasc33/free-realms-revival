@@ -261,13 +261,28 @@ impl Panel {
         self.error.clear();
     }
 
+    /// From a player report: signs in if need be, then shows the question. By account, because the reported
+    /// character may be gone and its name somebody else's.
+    pub(super) fn ask_to_ban(&mut self, addr: SocketAddr, account: u64, today: String) {
+        if self.addr != Some(addr) {
+            *self = Self { addr: Some(addr), ..Self::default() };
+        }
+        self.page = Page::Players;
+        self.confirm = Some(Write {
+            path: format!("/accounts/{account}/moderate"),
+            body: json!({"op": "ban", "reason": "player report"}),
+            title: format!("BAN  ·  Account #{account}"),
+            detail: format!("{today}\nUntil lifted"),
+        });
+    }
+
     pub(super) fn connect(&mut self, addr: SocketAddr) {
         if self.pending.is_some() || self.session.is_some() || !addr.ip().is_loopback() {
             return;
         }
         let mut cheats = std::mem::take(&mut self.cheats);
         cheats.refresh();
-        *self = Self { addr: Some(addr), minutes: 30, count: 1, cheats, page: self.page, ..Self::default() };
+        *self = Self { addr: Some(addr), minutes: 30, count: 1, cheats, page: self.page, confirm: self.confirm.take(), ..Self::default() };
         self.start(move || match Session::login(addr) {
             Ok(session) => {
                 let result = roster(&session, "/players?page=1");
@@ -411,7 +426,7 @@ impl Panel {
             *self = Self { addr, ..Self::default() };
         }
         self.poll();
-        if self.page == Page::Cheats && !self.signed_out && self.error.is_empty()
+        if (self.page == Page::Cheats || self.confirm.is_some()) && !self.signed_out && self.error.is_empty()
             && let Some(addr) = addr
         {
             self.connect(addr);
@@ -845,11 +860,12 @@ impl Panel {
             ui.colored_label(SOFT, WARNING_SCOPE);
         }
         ui.colored_label(SOFT, "This action will be recorded in staff history.");
+        if !self.error.is_empty() { ui.colored_label(CORAL, &self.error); }
         ui.add_space(8.0);
         ui.horizontal(|ui| {
             if ui.button("Cancel").clicked() {
                 self.confirm = None;
-            } else if primary(ui, "Confirm", true) && let Some(change) = self.confirm.take() {
+            } else if primary(ui, "Confirm", self.session.is_some()) && let Some(change) = self.confirm.take() {
                 self.notice.clear();
                 self.request(move |s| change.send(s).map(Reply::Changed)
                     .map_err(|e| format!("{e} Check History before repeating this action.")));

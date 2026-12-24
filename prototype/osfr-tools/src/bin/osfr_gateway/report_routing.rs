@@ -1,7 +1,7 @@
 //! Player reports (`osfr_tools::player_reports`), on a server started with `--player-reports FILE`.
 //! Without it nothing is remembered, and a report gets no answer.
 use super::*;
-use osfr_tools::player_reports::{self as reports, Book, Kind, LIMITS, Outcome, Person, Request};
+use osfr_tools::player_reports::{self as reports, Book, Kind, LIMITS, Outcome, Person, Request, Someone};
 
 /// Shared by every staged copy of the world: a message that is rolled back does not take a report back.
 pub(super) type Reports = Option<Arc<Mutex<Book>>>;
@@ -23,11 +23,13 @@ fn with<T>(reports: &Reports, work: impl FnOnce(&mut Book, u64) -> T) -> Option<
 }
 
 /// The words as they were written, for whoever is sent them.
-pub(super) fn heard(world: &SharedWorld, speaker: &ChatSession, channel: ChatChannel, text: &str, sessions: &[u64]) {
+pub(super) fn heard(world: &SharedWorld, account: u64, speaker: &ChatSession, channel: ChatChannel, text: &str, sessions: &[u64]) {
     with(&world.reports, |book, now| {
         let listeners = sessions.iter().filter_map(|id| Some(world.players.get(SessionId(*id))?.character_guid));
+        let private = matches!(channel, ChatChannel::Tell | ChatChannel::Whisper);
         let channel = format!("{channel:?}").to_lowercase();
-        book.heard(listeners, (speaker.character_guid, &speaker.name.display_name()), &channel, text, now);
+        let who = Someone { account, person: Person { character: speaker.character_guid, name: speaker.name.display_name() } };
+        book.heard(listeners, &who, private, &channel, text, now);
     });
 }
 
@@ -39,20 +41,24 @@ pub(super) fn tick(world: &SharedWorld) {
 pub(super) fn route(session: &Session, inner: &[u8], world: &SharedWorld) -> Option<Vec<Delivery>> {
     let request = reports::parse(inner)?;
     // Only somebody in the world has a name here.
-    let me = world.chat_session(session.id)?;
-    let from = Person { character: me.character_guid, name: me.name.display_name() };
-    let here = |guid: u64| Some(world.chat_session(*world.active_sessions.get(&guid)?)?.name.display_name());
+    let someone = |id: SessionId| {
+        let one = world.chat_session(id)?;
+        let person = Person { character: one.character_guid, name: one.name.display_name() };
+        Some(Someone { account: world.chat_sessions.get(&id)?.account, person })
+    };
+    let from = someone(session.id)?;
+    let here = |guid: u64| someone(*world.active_sessions.get(&guid)?);
     let reply = with(&world.reports, |book, now| match request {
         Request::Ask => reports::yes(),
-        Request::Bad(guid) => reports::answer(guid, Outcome::Unreadable),
-        Request::About { guid, kind, words } => {
-            reports::answer(guid, book.take(session.account_guid, from, guid, here(guid), kind, words, now))
+        Request::Bad(number, guid) => reports::answer(number, guid, Outcome::Unreadable),
+        Request::About { number, guid, kind, words } => {
+            reports::answer(number, guid, book.take(from, guid, here(guid), kind, words, now))
         }
         Request::Named(name) => {
-            let online = || world.active_sessions.keys().copied().find(|guid| here(*guid).is_some_and(|here| here.eq_ignore_ascii_case(&name)));
-            let guid = book.speaker(from.character, &name, now).or_else(online);
+            let online = || world.active_sessions.keys().copied().find(|guid| here(*guid).is_some_and(|here| here.person.name.eq_ignore_ascii_case(&name)));
+            let guid = book.speaker(from.person.character, &name, now).or_else(online);
             let outcome = guid.map_or(Outcome::Unknown, |guid| {
-                book.take(session.account_guid, from, guid, here(guid), Kind::NotSaid, String::new(), now)
+                book.take(from, guid, here(guid), Kind::NotSaid, String::new(), now)
             });
             osfr_tools::chat::system(&outcome.line(&name))
         }

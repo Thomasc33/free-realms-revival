@@ -48,6 +48,7 @@ While it runs (from a second window):
   say TEXT              tell everyone something
   kick NAME             send a player out
   ban NAME [--minutes N] [--reason TEXT]     and: unban NAME
+  ban --account N       the account behind a report; also kick, mute, unban, unmute
   mute NAME [--minutes N] [--reason TEXT]    and: unmute NAME
   cheat \"coins 1000\"    run a realm command as your admin character
 
@@ -214,7 +215,7 @@ fn command(arguments: &[String]) -> Result<u8, String> {
         println!("freerealms-server {}", option_env!("OSFR_RELEASE_VERSION").unwrap_or(env!("CARGO_PKG_VERSION")));
         return Ok(0);
     }
-    const TIMED: &[Flag] = &[("--minutes", true), ("--reason", true)];
+    const TIMED: &[Flag] = &[("--minutes", true), ("--reason", true), ("--account", true)];
     // The flags, and how many words (least and most) each command takes.
     let (flags, least, most): (&[Flag], usize, usize) = match name {
         "setup" => (SETUP_FLAGS, 0, 0),
@@ -224,9 +225,9 @@ fn command(arguments: &[String]) -> Result<u8, String> {
         "restore" => (&[("--yes", false)], 1, 1),
         "players" | "reports" => (&[("--all", false)], 0, 0),
         "say" => (&[], 1, usize::MAX),
-        "kick" => (&[("--reason", true)], 1, usize::MAX),
-        "ban" | "mute" => (TIMED, 1, usize::MAX),
-        "unban" | "unmute" => (&[], 1, usize::MAX),
+        "kick" => (&[("--reason", true), ("--account", true)], 0, usize::MAX),
+        "ban" | "mute" => (TIMED, 0, usize::MAX),
+        "unban" | "unmute" => (&[("--account", true)], 0, usize::MAX),
         "cheat" => (&[("--as", true)], 1, usize::MAX),
         "admin" => (&[], 0, usize::MAX),
         "mods" => (&[], 0, 3),
