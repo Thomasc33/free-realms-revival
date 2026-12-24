@@ -35,6 +35,15 @@ JOBS = [
 ]
 
 
+def holds_sources(out: Path) -> bool:
+    """Is this packs/ itself, or a place inside a source pack? The build empties `plus-*` there first."""
+    sources = [p.parent for p in PACKS.glob("plus-*/mod.json")]
+    above = [p for p in (out, *out.parents) if p.exists()]
+    return (out.exists() and out.samefile(PACKS)) or any(
+        p.samefile(source) for p in above for source in sources
+    )
+
+
 def copy_words(out: Path) -> list[str]:
     """mod.json, tables, texts and server files, with the same line ends on every system."""
     packs = sorted(p.parent.name for p in PACKS.glob("plus-*/mod.json"))
@@ -136,6 +145,9 @@ def main() -> int:
     ask.add_argument("--accept", action="store_true", help="write a new SHA256SUMS")
     args = ask.parse_args()
     out = args.out.resolve()
+    if holds_sources(out):
+        log.error("%s holds the packs' sources: choose another folder, nothing was changed", out)  # fmt: skip
+        return 2
     for old in [*out.glob("plus-*")]:  # only what this program made before
         shutil.rmtree(old) if old.is_dir() else old.unlink()
     for line in other_versions():

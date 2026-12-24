@@ -18,7 +18,8 @@ into the launcher's `mods` folder, and switch it on. Use one of the three `plus-
 
 The outfit pack needs a launcher and a server with format 2. Its clothes have the game's own class "All
 Jobs" (173), so every job can wear them, boys and girls. One exception: the Portable Night Light is
-held in the hand, and the Postman and jobs 48, 49 and 52 have no place for a thing in the hand. **Never
+held in the hand, and the Postman and jobs 48, 49 and 52 have no place for a thing in the hand. While held, it takes the place of
+the weapon. **Never
 change the class or slot of a released item:** the server refuses a save that wears it.
 
 The painted pictures are not in this repository; the next part makes them.
