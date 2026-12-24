@@ -1,7 +1,7 @@
 ---
 type: design
 updated: 2026-12-24
-status: PLAN; CHAPTER 1 IS IN THE PACK, NOT YET PLAYED
+status: ALL FIVE CHAPTERS ARE IN THE PACK, NOT YET PLAYED
 ---
 # The Littlest Seed
 
@@ -64,9 +64,11 @@ chapter 4 plays in the Memorial Caverns under Sanctuary.
 
 Giver, place, goal, reward and the joke or heart of each. **Goals in bold are ones the server credits today** (checked in
 the code, see "Goals" below). Coins follow the original's small sums. "Potions", "firecrackers" and "cookies" are items the client
-has. *(new)* means a reward or thing another lane makes; the quest works without it.
+has. *(new)* means a reward another lane may add later; the
+quest works without it. *(stand-in)* means a goal that waits for another lane: its row in the pack is marked STAND-IN, and
+`scripts/story_pack_check.py --stand-ins` lists them all. The whole plan below is in the pack as data.
 
-### Chapter 1: A Small Green Noise (Sanctuary; in the pack now)
+### Chapter 1: A Small Green Noise (Sanctuary)
 
 | # | Quest | Giver | Goal | Reward | Joke or heart |
 |---|---|---|---|---|---|
@@ -81,43 +83,43 @@ has. *(new)* means a reward or thing another lane makes; the quest works without
 
 | # | Quest | Giver | Goal | Reward | Joke or heart |
 |---|---|---|---|---|---|
-| 7 | The Kart That Said Please | Nana Gasket, Wildwood | **Win** the Wildwood Sprint race | 30 coins | Her engine has no "vroom", only "after you". You win it back at full throttle |
-| 8 | A Rhyme for Orange | Bogwin, Wugachug | **Pick up** 5 blown-away verses, **answer** which word comes last | 20 coins | No answer rhymes. He loves every one of them |
+| 7 | The Kart That Said Please | Tuppence, Sanctuary | **Talk** to Nana in Wildwood, **finish** the Wildwood Sprint kart race | 30 coins | Her engine has no "vroom", only "after you" |
+| 8 | A Rhyme for Orange | Nana Gasket | **Pick up** 5 blown-away verses in Wugachug, **answer** which word comes last | 20 coins | Hardly an answer rhymes. He loves every one of them |
 | 9 | The Drum With Manners | Bogwin | **Win** Feeling the Beat at the easiest step | 25 coins | A chugawug concert in whispers, until you find the beat |
-| 10 | Who's a Quiet Boy? | Nana Gasket | **Perform** a trick with your pet | 25 coins, pet treat *(new)* | Her dog forgot how to be silly. Yours shows him |
-| 11 | Somebody Swept Here | Tuppence, Seaside | **Visit** 3 suspiciously clean spots, **defeat** 6 Scavenger Swoopers who fly off with jars | 30 coins, potions | The beach has been raked. All of it. The birds only want the shiny lids |
-| 12 | Fourteen Very Polite Letters | Tuppence | **Complete** the Seaside mail sorting, **talk** to Sprig | 35 coins, hat *(new)* | Somebody apologised in writing to everyone he took from. Signed "H." Sprig: "Sad. Not bad." |
+| 10 | Who's a Quiet Boy? *(can be skipped)* | Nana Gasket | **Perform** the trick Speak with your pet | 25 coins, cookies | Her dog forgot how to bark. Yours shows him. Nothing waits for this quest |
+| 11 | Somebody Swept Here | Tuppence, Seaside | **Visit** 3 very clean spots, **defeat** 6 Scavenger Swoopers | 30 coins, potions | The beach has been raked. All of it. The birds only want the shiny lids |
+| 12 | Very Polite Letters | Tuppence, Seaside | **Pick up** 4 letters, **read** one with Tuppence | 35 coins, firecrackers | Somebody apologised in writing to everyone he took from. Signed "H." Sprig: "Sad. Not bad." |
 
 ### Chapter 3: The Night Porter (Snowhill, Blackspore, Briarwood)
 
 | # | Quest | Giver | Goal | Reward | Joke or heart |
 |---|---|---|---|---|---|
-| 13 | Cold Storage | Quibble, Snowhill | **Catch** fish in the Wintery Basin, **talk** | 30 coins | The fish swallowed a key. Quibble says it is a rare metal herring |
-| 14 | Murk Goes First | Murk, Blackspore | **Visit** 4 dark places, Murk speaks at each | 35 coins, night light *(new)* | He is frightened at all four, and goes first at all four |
-| 15 | A Key Needs a Handle | Nana Gasket | **Craft** copper bars, **talk** | 30 coins | She wants the key to have a spoiler |
-| 16 | Please Haunt Quietly | Murk | **Defeat** 6 Ghost Dwarves on the marsh road, **talk** | 40 coins, potions | They are furious because somebody asked them, nicely, to rattle less |
-| 17 | Quibble Is Wrong on Purpose | Quibble | **Win** a game of checkers, **talk** | 35 coins | He loses so that you find his old map by yourself. He has known for a while, and was ashamed |
+| 13 | Cold Storage | Quibble, Snowhill | **Catch** 3 fish in the Wintery Basin, **talk** | 30 coins | A fish swallowed the key. Quibble says it is a Rare Metal Herring |
+| 14 | Murk Goes First | Murk, Blackspore | **Visit** 4 dark places, **talk** | 35 coins, potions | He is scared at all four, and goes first at all four. You can be both |
+| 15 | A Key Needs a Handle | Murk | **Win** an Artifact Hunt, **talk** to Nana in Wildwood | 30 coins | The handle is a very old spoon. She wants to add a horn |
+| 16 | Please Haunt Quietly | Murk | **Defeat** 6 Ghost Dwarves near the old mine, **talk** | 40 coins, potions | They are furious because somebody asked them, nicely, to rattle less |
+| 17 | Quibble Is Wrong on Purpose | Quibble, Memorial Caverns | **Win** a game of checkers, **talk** | 35 coins | He lets you win. He has known about the door for forty years, and was ashamed |
 | 18 | Mister Hush Will See You Now | Sprig | **Visit** the waterfall, **talk** to Mister Hush and choose what to say | 50 coins | The turn. He offers tea. He asks, truly worried, whether you have kept your laugh somewhere safe |
 
 ### Chapter 4: The Room Behind the Rain (the new area; until then the Memorial Caverns)
 
 | # | Quest | Giver | Goal | Reward | Joke or heart |
 |---|---|---|---|---|---|
-| 19 | Do Knock | Mister Hush | **Visit** the door and 3 shelves inside | 30 coins | Rules on the wall: "No running. No humming. No more than one biscuit" |
+| 19 | Do Knock | Mister Hush | **Visit** 3 shelves | 30 coins | Three rules: no running, no humming, no more than one biscuit |
 | 20 | Inventory Day | Mister Hush | **Pick up** 6 fallen labels, **answer** where each belongs | 35 coins | "Sneeze, magnificent, 1." You work for him for a day and start to like him |
-| 21 | Dust Has Opinions | Tuppence | **Defeat** 8 dust bunnies *(new; until then field enemies)* | 40 coins, potions | They are only dusty because nobody has played with them |
-| 22 | The Wrong Jar | Sprig | **Complete** a fight or the invasion *(events lane)* | 50 coins | Sprig opens one jar. It is a tantrum. Someone had kept that safe, too |
-| 23 | A Light for Mister Hush | Murk | **Pick up** 3 lamp parts, **deliver** them | 40 coins | Murk lights the room. Hush sees how long the shelves are, and how many names are missing |
-| 24 | The Other Half | Tuppence | **Search** the oldest lost property, **talk** to all | 60 coins | The other half of the note was in Tuppence's drawer. Filed correctly, by some clerk long before her |
+| 21 | Dust Has Opinions | Mister Hush | **Round up** 8 dust bunnies | 40 coins, potions | They only want to play, and he only ever came with a broom |
+| 22 | The Wrong Jar | Sprig | **Follow** the stamping, **reassure** the tantrum *(stand-in for an invasion)* | 50 coins, potions | It was cross for so long because nobody asked why |
+| 23 | A Light for Mister Hush | Murk | **Pick up** 3 lamp parts in Sanctuary, **talk** | 40 coins | Murk lights the room. Hush sees how long the shelves are, and that there are names on the jars |
+| 24 | The Other Half | Tuppence | **Open** the oldest drawer, **read** the note, **talk** | 60 coins, firecrackers | The other half of the note was in Tuppence's own office, filed correctly by some clerk long before her |
 
 ### Chapter 5: The Loudest Day (everywhere)
 
 | # | Quest | Giver | Goal | Reward | Joke or heart |
 |---|---|---|---|---|---|
-| 25 | You Are All Invited | Mister Hush | **Talk** to one friend in five towns | 40 coins | His first invitation reads "You need not come." You help him with the second |
-| 26 | Somewhere to Put a Party | Nana Gasket | Put a lantern in your house *(new goal; until then **use** a firecracker)* | party lantern *(new)* | Your own home is rehearsal room and biscuit store |
-| 27 | Cake, Obviously | Bogwin | **Cook** one dish, **deliver** it | 40 coins | He writes a poem for the cake. It rhymes. He cries |
-| 28 | The Big Quiet | Murk | **Defeat** the Big Quiet *(world boss, events lane; until then a dungeon win)* | 75 coins, cape *(new)* | All the silence of the shelves in one grey shape. You beat it by being many, and noisy |
+| 25 | You Are All Invited | Mister Hush | **Talk** to four friends in four places | 40 coins | His first invitation reads "You need not come." You help him with the second |
+| 26 | Somewhere to Put a Party | Nana Gasket, Sanctuary | **Use** the firecracker she gives you *(stand-in for a lantern in your own house)* | 40 coins | It is a test. Tests are allowed. She asked herself |
+| 27 | Cake, Obviously | Bogwin, Sanctuary | **Pick up** 5 ingredients in Queensfields, **answer** how the cake's poem ends | 40 coins, cookies | It rhymes. All of it. He cries into the icing |
+| 28 | The Big Quiet | Murk | **Cheer, clap, giggle and laugh** in four places *(stand-in for the world boss)* | 75 coins, firecrackers | All the silence of the shelves in one grey shape. You cannot hit it. You have to be loud at it |
 | 29 | Throw the Doors Open | Mister Hush | **Read** him the note, **laugh**, **cheer** | 100 coins, title *(new)* | He laughs. It sounds like a door that needs oil |
 | 30 | The Littlest Seed | Sprig | **Visit** the hill, plant Sprig, **talk** once more | Sprig as a pet *(new)*, 100 coins | You may visit. The door to the next story opens one finger wide |
 
@@ -125,15 +127,15 @@ has. *(new)* means a reward or thing another lane makes; the quest works without
 
 | # | Quest | Giver, place | Goal | Reward | Joke or heart |
 |---|---|---|---|---|---|
-| A | The Quiet Fan Club *(in the pack)* | Tuppence | **Defeat** 5 cultists in the woods near Merry Vale, **talk** | 25 coins, health potions | They worship the silence and cannot stop talking about it |
-| B | Form 12-B *(in the pack)* | Bogwin, Sanctuary | **Choose** the last word of his poem, **talk** | 10 coins, cookies | His form asks for "a word that rhymes with form 12-B" |
-| C | One Left Sock | Tuppence | **Talk** round four people | 15 coins | Each has the other sock of the next person |
+| A | The Quiet Fan Club | Tuppence | **Defeat** 5 cultists in the woods near Merry Vale, **talk** | 25 coins, potions | They worship the silence and cannot stop talking about it |
+| B | Form 12-B | Bogwin, Sanctuary | **Choose** the last word of his poem, **talk** | 10 coins, cookies | His form asks for "a word that rhymes with form 12-B" |
+| C | One Left Sock | Tuppence | **Talk** round four people in Sanctuary | 15 coins | Each has the other sock of the next person |
 | D | Second Place, Finally | Nana Gasket | **Place** in the top 4 of a derby | 25 coins | She has never been second, and would like to know how it feels |
-| E | The Politest Goalkeeper | Bogwin | **Win** a soccer match in Snowhill | 25 coins | He lets every ball in. It would be rude not to |
-| F | A Hat for a Ghost | Murk | **Craft** or bring a hat | 20 coins | Ghosts have cold heads |
-| G | Quibble's Errata | Quibble | **Visit** 5 places he described wrongly | 25 coins | His book gains five footnotes and one apology |
+| E | The Politest Goalkeeper | Bogwin | **Play** a soccer match in Snowhill | 25 coins | He lets every ball in. It would be rude not to |
+| F | A Hat for a Ghost | Murk | **Pick up** 3 hat boxes, **choose** one | 20 coins, potion | The hat falls through him. He picks it up again. Eleven times |
+| G | Quibble's Errata | Quibble | **Visit** 4 places he described wrongly | 25 coins | "The Warpstone is a very large egg." He was so sure about that egg |
 | H | Garden for a Crumb | Sprig | **Hold** Gardening 101 against the weeds | 25 coins | Sprig cheers for the weeds as well |
-| I | Say It With Fish | Bogwin | **Catch** fish at the Shallows, **deliver** | 20 coins | A love poem to a fish. The fish is moved. It is a mackerel |
+| I | Say It With Fish | Bogwin | **Catch** 2 fish at the Shallows, **answer** | 20 coins | A love poem to a fish. She says "blub blub". TWO blubs |
 | J | Night Shift *(daily)* | Mister Hush, after the end | **Pick up** 3 jars that want to go home | 10 coins | He gives laughs back now, one each day, and says goodbye to all of them by name |
 
 ## Goals: what the server has
@@ -145,7 +147,10 @@ Read in `quest_engine.rs`, `content.rs` and the places in `gameplay/` that raise
   use an ability, job level, do an emote at a place, win a dungeon, start a fight, free a captive, any one of several.
 - **Not usable:** `visit_zone`. The type exists, but nothing on the server raises the event and no quest uses it. We use
   visit a position.
-- **To be proven first:** a pet trick (quest 10). The server credits it, but every shipped quest with that goal is off.
+- **To be proven first:** a pet trick (quest 10). The server credits it, but every shipped quest with that goal is off. So
+  nothing waits for quest 10, and its text says that it can be skipped.
+- **Not for a new player:** cooking, harvesting, mining and mail sorting ask for a job from a trainer first. The story uses
+  races, music, fishing, tower defense, checkers, soccer and Artifact Hunt, which ask for none.
 - A quest's goals run **one after another**. Several pick-ups in a row must therefore be one goal with a number.
 
 **New goals that would make it much better**, in this order:
