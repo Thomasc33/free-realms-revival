@@ -36,7 +36,7 @@ The original Free Realms service closed in 2014. This project pairs the 2014 Win
 
 You can pause the client download and resume it later. On Windows, the default game folder is `%LOCALAPPDATA%\FreeRealmsExpanded\client`. The older folder name keeps existing installations and settings working.
 
-Windows is the primary platform. The [Linux](packaging/linux/README.md) and [macOS](packaging/macos/README.md) packages run the Windows launcher and game through Wine. Support for both is experimental.
+Windows is the primary platform. The [Linux](packaging/linux/README.md) and [macOS](packaging/macos/README.md) packages hold a launcher made for that system; only the game itself runs in Wine. Support for both is experimental.
 
 ## Playing together
 
@@ -70,7 +70,7 @@ The launcher and server live in this repository. Start with the part you want to
 
 | Location | Contents |
 | --- | --- |
-| [launcher/](launcher/) | Windows launcher, downloads, repair, updates and hosting controls |
+| [launcher/](launcher/) | Launcher for Windows, macOS and Linux, downloads, repair, updates and hosting controls |
 | [prototype/osfr-tools/](prototype/osfr-tools/) | Rust gateway, login, accounts and gameplay systems |
 | [data/content/](prototype/osfr-tools/data/content/) | Quests, NPCs, items, encounters and other gameplay tables |
 | [scripts/](scripts/) and [tests/](tests/) | Content tools, test harnesses and Python checks |

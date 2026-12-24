@@ -2,6 +2,7 @@
 
 mod admin;
 mod admin_api;
+mod age_gate;
 mod book;
 mod controller;
 mod diagnostics;
@@ -9,6 +10,8 @@ mod download;
 mod modding;
 mod problem;
 mod redesign;
+mod runner;
+mod shared_id;
 mod strangers;
 
 /// The status line a fresh launcher starts with; the Get started button stands in for it.
@@ -25,6 +28,7 @@ use osfr_launcher::{
     full_assets,
     local::{LOCAL_HANDLE, LocalRealm, LocalSettings},
     patch::{self, PatchReport, PatchSource, Progress},
+    platform,
     release::{self, ReleaseSource},
 };
 use std::{
@@ -244,23 +248,43 @@ fn extra_files(client: &std::path::Path) {
     }
 }
 
-/// Where the client and the local server live. A80: %LOCALAPPDATA%\FreeRealmsExpanded, with an
-/// old install beside the exe moved there (`local::adopt_install`); the exe's own folder only
-/// when Windows gives no LOCALAPPDATA. A screenshot run (`adopt` false) moves nothing.
+/// Where the client and the local server live (`platform::install_home`). A80: in Windows
+/// %LOCALAPPDATA%\FreeRealmsExpanded, with an old install beside the exe moved there
+/// (`local::adopt_install`); the exe's own folder only when the system names no home. A screenshot run (`adopt` false) moves nothing.
 fn launcher_folder(adopt: bool) -> Option<PathBuf> {
     let exe = std::env::current_exe()
         .ok()?
         .parent()
         .map(Path::to_path_buf)?;
-    let home = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
-        .map(|path| path.join("FreeRealmsExpanded"));
+    let home = platform::install_home();
     Some(match home {
-        Some(home) if adopt => osfr_launcher::local::adopt_install(&exe, &home),
+        // Only the Windows launcher ever kept its files beside itself.
+        Some(home) if adopt && cfg!(windows) => osfr_launcher::local::adopt_install(&exe, &home),
+        Some(home) if adopt => {
+            if let Err(error) = std::fs::create_dir_all(&home) {
+                log::warn!("could not make the launcher's folder: {error}");
+            }
+            home
+        }
         Some(home) => home,
         None => exe,
     })
+}
+
+/// The line under PLAY while the game starts.
+fn starting(text: &str) -> String {
+    if platform::USES_WINE && !osfr_launcher::wine::prepared() {
+        return "Preparing Wine for the first time. This takes a minute or two...".into();
+    }
+    text.into()
+}
+
+/// On macOS and Linux the game needs Wine. Before any login and server: the first time takes minutes.
+fn ready_to_run() -> Result<(), String> {
+    if platform::USES_WINE {
+        osfr_launcher::wine::ready()?;
+    }
+    Ok(())
 }
 
 /// The stock character select lists ids, not names; a client without the known movie is skipped
@@ -281,26 +305,12 @@ fn client_text(client: &Path, content: &Path) {
     }
 }
 
-/// T771: start the local servers, make and enroll this PC's local profile once (a marker file
-/// records the enrollment, so a failed one is retried), then prepare and launch the client
-/// against the local login port. The returned realm must live as long as the client.
-fn start_local(
-    local: &LocalSettings,
-    client: &Path,
-    locale: Option<&Path>,
-    settings: LaunchSettings,
-    original_files: bool,
-    protection: Protection,
-    looks: modding::Start,
-) -> Result<(Game, Option<Responder>, LocalRealm), String> {
+/// Make and enroll this PC's local profile once. A marker file records the enrollment, so a failed one is
+/// retried. This is also what makes `server/state`, and so the world.
+fn own_login(local: &LocalSettings) -> Result<(), String> {
     let realm_dir = auth::ensure_profile_directory(LOCAL_PROFILE)
         .map_err(auth_error_message)?
         .join("realm");
-    // The stock creator tables fail osfr-login's pin; the overlay goes into the client copy first.
-    osfr_launcher::local::ensure_creator_overlay(client).map_err(|e| e.to_string())?;
-    character_select_names(client);
-    client_text(client, &local.content);
-    osfr_launcher::client_fixes::apply(client, original_files);
     // Enroll before the servers start: in account-store mode osfr-login refuses a missing store
     // and never creates one from network input. The profile keeps only the fixed local broker.
     let broker = format!("127.0.0.1:{}", osfr_launcher::local::BROKER_PORT);
@@ -341,6 +351,28 @@ fn start_local(
         osfr_launcher::local::make_admin(local, id).map_err(|e| e.to_string())?;
         std::fs::write(&admin, b"").map_err(|e| e.to_string())?;
     }
+    Ok(())
+}
+
+/// T771: start the local servers, then prepare and launch the client against the local login port.
+/// The returned realm must live as long as the client.
+fn start_local(
+    local: &LocalSettings,
+    client: &Path,
+    locale: Option<&Path>,
+    settings: LaunchSettings,
+    original_files: bool,
+    protection: Protection,
+    looks: modding::Start,
+) -> Result<(Game, Option<Responder>, LocalRealm), String> {
+    let realm_dir = auth::ensure_profile_directory(LOCAL_PROFILE)
+        .map_err(auth_error_message)?
+        .join("realm");
+    // The stock creator tables fail osfr-login's pin; the overlay goes into the client copy first.
+    osfr_launcher::local::ensure_creator_overlay(client).map_err(|e| e.to_string())?;
+    character_select_names(client);
+    client_text(client, &local.content);
+    osfr_launcher::client_fixes::apply(client, original_files);
     extra_files(std::path::Path::new(&client));
     looks.dress(client);
     let realm = LocalRealm::start(local, client, &realm_dir).map_err(|e| {
@@ -579,6 +611,8 @@ pub(crate) struct Launcher {
     settings: LaunchSettings,
     /// The window size is still a default; fit it to the screen once that is known.
     fit_window: bool,
+    /// The room this screen has for the game's window, once known.
+    room: Option<(f32, f32)>,
     /// Play without `client_fixes`, on the game's own files.
     original_files: bool,
     settings_page: bool,
@@ -604,6 +638,9 @@ pub(crate) struct Launcher {
     strangers: strangers::Strangers,
     modding: modding::Modding,
     problem: problem::Problem,
+    shared_id: shared_id::SharedId,
+    /// Who may play with others (`age_gate.rs`): the answer, and the question on screen.
+    age: age_gate::Age,
     /// The host has read that listing shows their home address.
     list_warned: bool,
     /// Favorite and recently played servers.
@@ -643,11 +680,14 @@ pub(crate) struct Launcher {
     sandbox: bool,
     /// The realm whose sandbox could not be set up, and why: the player is asked what to do.
     unprotected: Option<(String, String)>,
+    runner: runner::Runner,
     /// The asset responder lives exactly as long as the client it serves.
     child: Option<(Game, Option<Responder>)>,
     /// T771: the servers "Play locally" started; dropping it stops them when the client closes.
     local: Option<LocalRealm>,
     pending_local: Option<mpsc::Receiver<Result<(Game, Option<Responder>, LocalRealm), String>>>,
+    /// The last realm's servers, while they save and end.
+    stopping: Option<std::thread::JoinHandle<()>>,
     /// The folder holding `server/` (the launcher's own), and where its releases come from.
     launcher_dir: Option<PathBuf>,
     release: ReleaseSource,
@@ -729,6 +769,7 @@ impl Launcher {
             locale: String::new(),
             settings: LaunchSettings::default(),
             fit_window: false,
+            room: None,
             original_files: false,
             settings_page,
             host_page: false,
@@ -740,6 +781,8 @@ impl Launcher {
             servers_page: false,
             modding: modding::Modding::default(),
             problem: problem::Problem::new(cc),
+            shared_id: shared_id::SharedId::default(),
+            age: age_gate::Age::default(),
             browser: Vec::new(),
             browser_rx: None,
             browser_problems: Vec::new(),
@@ -769,6 +812,7 @@ impl Launcher {
             child: None,
             local: None,
             pending_local: None,
+            stopping: None,
             launcher_dir: None,
             release: ReleaseSource::default(),
             server_job: None,
@@ -799,6 +843,7 @@ impl Launcher {
             approved: None,
             sandbox: true,
             unprotected: None,
+            runner: runner::Runner::default(),
             client_job: None,
             download_pending: false,
             download_preview: false,
@@ -858,6 +903,11 @@ impl Launcher {
             || self.modding.busy()
             || self.child.is_some()
         {
+            return;
+        }
+        let server = &self.servers[self.selected];
+        let own = server.is_local() && strangers::on_this_pc(&server.address);
+        if !own && !self.age.allows(age_gate::Next::Play) {
             return;
         }
         if self.client_job.is_some() {
@@ -930,7 +980,7 @@ impl Launcher {
             packs = agreed;
         }
         let looks = self.mods_start(packs);
-        let settings = self.settings;
+        let settings = self.fitted(self.settings);
         let on_this_pc = address
             .parse::<std::net::SocketAddr>()
             .is_ok_and(|a| a.ip().is_loopback());
@@ -946,9 +996,13 @@ impl Launcher {
             .map(|root| LocalSettings::packaged(root).content);
         let (sender, receiver) = mpsc::channel();
         self.pending = Some(receiver);
-        self.message = "Preparing client files and backups...".into();
+        self.message = starting("Preparing client files and backups...");
         // One bounded preparation job; keep the window responsive during locale I/O.
         std::thread::spawn(move || {
+            if let Err(error) = ready_to_run() {
+                let _ = sender.send(Err(error));
+                return;
+            }
             character_select_names(&client);
             if let Some(content) = &content {
                 client_text(&client, content);
@@ -997,6 +1051,9 @@ impl Launcher {
             || self.pending_local.is_some()
             || self.child.is_some()
         {
+            return;
+        }
+        if self.host && !self.age.allows(age_gate::Next::HostAndPlay) {
             return;
         }
         if self.client_job.is_some() {
@@ -1064,7 +1121,7 @@ impl Launcher {
             return;
         }
         let locale = (!self.locale.trim().is_empty()).then(|| PathBuf::from(&self.locale));
-        let settings = self.settings;
+        let settings = self.fitted(self.settings);
         let protection = if self.sandbox {
             Protection::Preferred
         } else {
@@ -1072,20 +1129,53 @@ impl Launcher {
         };
         let original_files = self.original_files;
         let looks = self.mods_start(Vec::new());
+        let stopping = self.stopping.take();
+        let new_world = self.runner.new_world.clone();
         let (sender, receiver) = mpsc::channel();
         self.pending_local = Some(receiver);
-        self.message = "Starting the local realm...".into();
+        self.message = starting("Starting the local realm...");
         std::thread::spawn(move || {
-            let _ = sender.send(start_local(
-                &local,
-                &client,
-                locale.as_deref(),
-                settings,
-                original_files,
-                protection,
-                looks,
-            ));
+            // The last servers still hold the ports and the characters.
+            stopping.map(std::thread::JoinHandle::join);
+            let _ = sender.send(ready_to_run().and_then(|()| {
+                // No other launcher may put characters here while this one makes the world. Only
+                // systems with the packages' app have something to copy.
+                let making = platform::USES_WINE.then(|| osfr_launcher::bring::starting(&root, new_world.load(Ordering::Relaxed)));
+                let made = making.transpose().and_then(|_making| own_login(&local));
+                if root.join("server/state").exists() {
+                    new_world.store(false, Ordering::Relaxed); // made, or the player hears of the other one now
+                }
+                made?;
+                start_local(
+                    &local,
+                    &client,
+                    locale.as_deref(),
+                    settings,
+                    original_files,
+                    protection,
+                    looks,
+                )
+            }));
         });
+    }
+
+    /// Stop the local realm away from the window: its servers save first (`LocalRealm`'s `drop`).
+    fn stop_local(&mut self, ctx: &egui::Context) {
+        let Some(realm) = self.local.take() else { return };
+        let ctx = ctx.clone();
+        self.stopping = Some(std::thread::spawn(move || {
+            drop(realm);
+            ctx.request_repaint();
+        }));
+    }
+
+    /// The window size the game gets. In Wine it must fit the screen (`LaunchSettings::within`);
+    /// Windows itself opens any size as asked.
+    fn fitted(&self, settings: LaunchSettings) -> LaunchSettings {
+        match self.room {
+            Some(room) if platform::USES_WINE => settings.within(room.0, room.1),
+            _ => settings,
+        }
     }
 
     /// L070: stop before launch when the client's DirectX DLL is missing, and offer Microsoft's
@@ -1135,9 +1225,11 @@ impl Launcher {
             && self.pending_local.is_none()
             && self.child.is_none()
             && self.local.is_none()
+            && self.stopping.is_none()
             && !self.play_after_server
             && self.server_job.is_none()
             && self.client_job.is_none()
+            && !self.runner.busy()
             && self.patch_job.is_none()
             && self.news_rx.is_none()
             && self.browser_rx.is_none()
@@ -1426,6 +1518,9 @@ impl Launcher {
     }
 
     fn create_join_profile(&mut self) {
+        if !self.age.allows(age_gate::Next::CreateKey) {
+            return;
+        }
         let profile_id = next_profile_id(&self.profiles);
         match create_join_profile_with(
             self.join_address.trim(),
@@ -1708,6 +1803,9 @@ impl Launcher {
 
     /// Settings: ask the typed broker for its identity, once the player accepts contacting it.
     pub(crate) fn ask_identity(&mut self) {
+        if !self.age.allows(age_gate::Next::AskIdentity) {
+            return;
+        }
         let next = strangers::Next::AskIdentity;
         if !self.strangers.may_connect(&self.join_broker, None, next) {
             return;
@@ -1889,7 +1987,7 @@ impl Launcher {
                     &self.art,
                     label,
                     Vec2::new(if width == 1600 { 134.0 } else { 118.0 }, 38.0),
-                    true,
+                    self.fitted(LaunchSettings { width, height }) == LaunchSettings { width, height },
                     theme::ButtonSkin::Standard,
                 );
                 self.record_focus(target, &preset);
@@ -1898,6 +1996,10 @@ impl Launcher {
                 }
             }
         });
+        let fitted = self.fitted(self.settings);
+        if fitted != self.settings {
+            ui.small(format!("Too large for this screen: the game will open at {} x {}.", fitted.width, fitted.height));
+        }
         ui.add_space(gap);
         if !compact {
             title(ui, "Controls");
@@ -1938,6 +2040,7 @@ impl Launcher {
             }
         }
         ui.add_space(gap);
+        self.wine_settings(ui, gap);
         ui.horizontal(|ui| {
             let back = theme::button(
                 ui,
@@ -2030,9 +2133,16 @@ impl Launcher {
         ui.add_space(8.0);
         ui.checkbox(
             &mut self.sandbox,
-            "Run the game in a protective sandbox (recommended)",
+            if platform::USES_WINE {
+                "Ask before playing on someone else's server without a sandbox (recommended)"
+            } else {
+                "Run the game in a protective sandbox (recommended)"
+            },
         )
-        .on_hover_text("Keeps the game away from your files and other programs, in case a server is hostile. Turn it off only if the game will not start, and then only play on servers whose host you know.");
+        .on_hover_text(if platform::USES_WINE {
+            "The sandbox that keeps the game away from your files exists only in Windows. In Wine, a hostile server could use a flaw in this old game to reach your files."
+        } else { "Keeps the game away from your files and other programs, in case a server is hostile. Turn it off only if the game will not start, and then only play on servers whose host you know." });
+        self.shared_id.settings(ui, &mut self.age);
         ui.add_space(8.0);
         ui.label(RichText::new("Language and realm updates").font(theme::display(22.0)));
         let locale = theme::text_field(
@@ -2139,14 +2249,21 @@ impl eframe::App for Launcher {
                 ctx.set_zoom_factor(zoom);
             }
         }
+        let native = ctx.input(|i| i.viewport().native_pixels_per_point.unwrap_or(1.0));
+        let screen = ctx.input(|i| {
+            Some(i.viewport().monitor_size? * i.pixels_per_point() / native)
+        });
+        self.room = platform::window_room().or(screen.map(|size| {
+            let room = LaunchSettings::room(size.x, size.y);
+            // Wine's windows on Linux count the screen's real pixels, also on a scaled desktop.
+            let scale = if cfg!(target_os = "linux") { native } else { 1.0 };
+            (room.0 * scale, room.1 * scale)
+        }));
         if self.fit_window
-            && let Some(screen) = ctx.input(|i| {
-                let native = i.viewport().native_pixels_per_point.unwrap_or(1.0);
-                Some(i.viewport().monitor_size? * i.pixels_per_point() / native)
-            })
+            && let Some(room) = self.room
         {
             self.fit_window = false;
-            self.settings = LaunchSettings::for_screen(screen.x, screen.y);
+            self.settings = LaunchSettings::LARGEST.within(room.0, room.1);
         }
         if self.font_client != self.client {
             self.font_client.clone_from(&self.client);
@@ -2189,7 +2306,12 @@ impl eframe::App for Launcher {
                 Ok(found) => self.launcher_update = found.map(|(tag, notes)| LauncherOffer {
                     tag, notes, state: UpdateState::Offered,
                 }),
-                Err(error) => log::warn!("Could not check for launcher updates: {error}"),
+                Err(error) => {
+                    log::warn!("Could not check for launcher updates: {error}");
+                    if error.ends_with(release::NOT_FOR_THIS_COMPUTER) {
+                        self.message = error;
+                    }
+                }
             }
         }
         self.poll_launcher_update(ctx);
@@ -2197,6 +2319,8 @@ impl eframe::App for Launcher {
         self.poll_patch();
         self.poll_server();
         self.poll_client();
+        self.poll_wine();
+        self.poll_characters();
         self.poll_mods(ctx);
         self.poll_report(ctx);
         if let Some(receiver) = &self.pending_local {
@@ -2212,6 +2336,7 @@ impl eframe::App for Launcher {
                                 "Playing on this PC. The local realm stops when the client closes."
                                     .into();
                         }
+                        Err(error) if self.runner.takes(&error) => self.message = "The game was not started.".into(),
                         Err(error) => self.message = error,
                     }
                 }
@@ -2239,6 +2364,7 @@ impl eframe::App for Launcher {
                             self.message = "The game was not started.".into();
                             self.unprotected = Some((realm, error));
                         }
+                        Err(error) if self.runner.takes(&error) => self.message = "The game was not started.".into(),
                         Err(error) => self.message = error,
                     }
                 }
@@ -2250,6 +2376,9 @@ impl eframe::App for Launcher {
                 Err(mpsc::TryRecvError::Empty) => (),
             }
         }
+        if self.stopping.as_ref().is_some_and(std::thread::JoinHandle::is_finished) {
+            self.stopping = None;
+        }
         if let Some((child, _)) = self.child.as_mut() {
             match child.try_wait() {
                 Ok(Some(ending)) => {
@@ -2257,7 +2386,7 @@ impl eframe::App for Launcher {
                     self.stop_announcer();
                     self.child = None;
                     self.staff = admin::Panel::default();
-                    self.local = None;
+                    self.stop_local(ctx);
                     self.message = match ending {
                         Ending::Closed => "The client has closed.",
                         Ending::NeverStarted => {
@@ -2330,6 +2459,10 @@ impl eframe::App for Launcher {
 
 impl Drop for Launcher {
     fn drop(&mut self) {
+        // On Windows the servers end with this process, so they get their time to save here.
+        if let Some(stopping) = self.stopping.take() {
+            let _ = stopping.join();
+        }
         if let Some(job) = &self.patch_job {
             job.cancel.store(true, Ordering::Relaxed);
         }
@@ -2343,7 +2476,12 @@ impl Drop for Launcher {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    platform::keep_files_private();
     let raw_args: Vec<_> = std::env::args_os().skip(1).collect();
+    if raw_args == ["--version"] {
+        println!("{}", env!("CARGO_PKG_VERSION")); // the packages ask which of two launchers is newer
+        return Ok(());
+    }
     if let Some(result) =
         osfr_launcher::key_command(raw_args.iter().map(|arg| arg.to_str().unwrap_or("")))
     {
@@ -2379,6 +2517,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut mods_preview = None;
     let mut report_preview = None;
     let mut listed_preview = false;
+    let mut wine_preview = false;
     let mut window_size = [940.0, 790.0];
     let mut args = raw_args.into_iter();
     while let Some(arg) = args.next() {
@@ -2447,6 +2586,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         } else if arg == "--test-listed" {
             host_page = true;
             listed_preview = true;
+        } else if arg == "--test-wine" {
+            wine_preview = true;
         } else if arg == "--test-join" {
             join_window_preview = true;
         } else if arg == "--test-guide" {
@@ -2489,6 +2630,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "--test-patch-progress requires --screenshot; it performs no downloads.".into(),
         );
     }
+    if wine_preview && screenshot.is_none() {
+        return Err("--test-wine requires --screenshot; it downloads and starts nothing.".into());
+    }
     if join_preview && screenshot.is_none() {
         return Err("--test-join-flow requires --screenshot; it creates no profile or key.".into());
     }
@@ -2510,7 +2654,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .with_min_inner_size([640.0, 480.0])
             // A screenshot run must not take the keyboard from whoever is at the PC.
             .with_active(screenshot.is_none())
-            .with_title("Free Realms Expanded - Launcher"),
+            .with_title("Free Realms Expanded - Launcher")
+            .with_app_id("free-realms-revival"), // the name of the Linux menu entry
         renderer: eframe::Renderer::Glow,
         ..Default::default()
     };
@@ -2535,6 +2680,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 launcher.profiles = saved_profiles();
             }
             launcher.start_release_checks(&cc.egui_ctx);
+            launcher.find_characters();
             launcher.load_prefs();
             launcher.welcome_open = welcome_preview;
             launcher.patch_preview = patch_preview;
@@ -2565,6 +2711,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     region: if owner.is_empty() { "" } else { "EU" }.into(),
                     online: *online,
                     stale: *online == Some(false),
+                    rules: osfr_launcher::rules::Rules::read(&[
+                        serde_json::json!({"cheats": false, "cheats_used": false, "starting_coins": 0, "coin_rate": 100, "xp_rate": 100}),
+                        serde_json::json!({"cheats": true, "cheats_used": true, "starting_coins": 5000, "coin_rate": 200, "xp_rate": 150}),
+                        serde_json::json!(null),
+                        serde_json::json!({"cheats": false, "cheats_used": true, "starting_coins": 1_000_000, "starting_station_cash": 1_000_000, "coin_rate": 999, "xp_rate": 999}),
+                    ][i]),
                     ..Default::default()
                 })
                 .collect();
@@ -2580,6 +2732,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 launcher.book.learn(&launcher.browser);
             }
             launcher.strangers.caution = caution_preview;
+            if wine_preview {
+                launcher.runner = runner::Runner::preview();
+            }
             if let Some(offer) = mods_preview {
                 launcher.preview_mods(offer);
             }
@@ -2719,7 +2874,7 @@ mod tests {
         let bin = dir.join("server").join("bin");
         std::fs::create_dir_all(&bin).unwrap();
         std::fs::create_dir_all(dir.join("server").join("content")).unwrap();
-        for name in ["osfr-gateway.exe", "osfr-login.exe", "osfr-account.exe"] {
+        for name in ["osfr-gateway", "osfr-login", "osfr-account"].map(platform::program) {
             std::fs::write(bin.join(name), b"").unwrap();
         }
         app.launcher_dir = Some(dir.clone());

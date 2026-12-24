@@ -1,8 +1,8 @@
 //! T771: one-click local play. The launcher starts this machine's own realm (osfr-gateway and
 //! osfr-login from a `server/` folder beside it), and PLAY joins it through the ordinary realm
 //! login. The servers are child processes the launcher owns: dropping [`LocalRealm`] stops them.
-//! No shell, no batch file, no Python. The server id is made once and kept, so the local profile
-//! and its enrolled key stay valid across runs.
+//! No shell, no batch file, no Python; on every system they are native programs. The server id is made
+//! once and kept, so the local profile and its enrolled key stay valid across runs.
 
 use std::{
     fs,
@@ -22,6 +22,8 @@ pub const LOGIN_PORT: u16 = 20042;
 pub const LOCAL_HANDLE: &str = "local";
 /// How long a server may take to open its port before PLAY gives up and shows its log.
 const START_TIMEOUT: Duration = Duration::from_secs(45);
+/// (R) How long a server may take to save and end by itself before it is ended.
+const STOP_TIMEOUT: Duration = Duration::from_secs(10);
 /// SHA-256 of the client's 16-byte login protocol key. Every Free Realms client holds the key in
 /// FreeRealms.exe as a NUL-terminated base64 string; the launcher copies it from the player's own
 /// client on first local play, so no release ever ships it.
@@ -166,7 +168,7 @@ pub fn ensure_creator_overlay(client: &Path) -> io::Result<()> {
 /// Every path the local realm needs, explicit so nothing is guessed at launch.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LocalSettings {
-    /// osfr-gateway.exe, osfr-login.exe and osfr-account.exe.
+    /// osfr-gateway, osfr-login and osfr-account (`.exe` in Windows).
     pub bin_dir: PathBuf,
     /// Gameplay content; the gateway builds world entry from its `startup/` folder.
     pub content: PathBuf,
@@ -270,12 +272,26 @@ impl LocalSettings {
             .unwrap_or_default()
     }
 
+    /// One of the server's programs, as this system names it.
+    pub fn program(&self, name: &str) -> PathBuf {
+        self.bin_dir.join(crate::platform::program(name))
+    }
+
+    /// Whether the installed servers know `--stop-with-stdin`. Those for macOS and Linux all do. On Windows
+    /// they do since v0.4.0, the first of our own releases; an older or unknown one would refuse to start
+    /// with it, so it is ended without being asked, as before.
+    fn server_stops_with_stdin(&self) -> bool {
+        let root = self.bin_dir.parent().and_then(Path::parent);
+        cfg!(unix) || root.is_some_and(|root| server_release_at_least(root, (0, 4, 0)))
+    }
+
     /// Required server inputs that do not exist; PLAY refuses while any is missing. The login
     /// key is not one: [`LocalRealm::start`] takes it from the client.
     pub fn missing(&self) -> Vec<PathBuf> {
-        let files = ["osfr-gateway.exe", "osfr-login.exe", "osfr-account.exe"]
-            .map(|name| self.bin_dir.join(name));
-        let mut missing: Vec<PathBuf> = files.into_iter().filter(|path| !path.is_file()).collect();
+        let files = ["osfr-gateway", "osfr-login", "osfr-account"].map(|name| self.program(name));
+        // A server folder from another kind of computer has programs, but none for this one.
+        let foreign = self.bin_dir.parent().is_some_and(crate::release::for_another_computer);
+        let mut missing: Vec<PathBuf> = files.into_iter().filter(|path| foreign || !path.is_file()).collect();
         if !self.content.is_dir() {
             missing.push(self.content.clone());
         }
@@ -594,7 +610,7 @@ pub fn make_admin(settings: &LocalSettings, account_id: u64) -> io::Result<()> {
 }
 
 fn account_tool(settings: &LocalSettings, args: &[String]) -> io::Result<String> {
-    let mut command = Command::new(settings.bin_dir.join("osfr-account.exe"));
+    let mut command = Command::new(settings.program("osfr-account"));
     command.args(args);
     #[cfg(windows)]
     {
@@ -748,11 +764,13 @@ impl LocalRealm {
             log_dir,
             identity,
         };
+        let saves = settings.server_stops_with_stdin();
         let gateway = gateway_args(settings, client, &plan);
         realm.spawn(
-            &settings.bin_dir.join("osfr-gateway.exe"),
+            &settings.program("osfr-gateway"),
             &gateway,
             "gateway",
+            saves,
         )?;
         if gateway.iter().any(|arg| arg == "--admin-port") {
             // UDP binds before the world loads. Keep reading this run's log until the
@@ -776,7 +794,7 @@ impl LocalRealm {
             realm.wait(|| udp_taken(plan.gateway), "gateway")?;
         }
         let login = login_args(settings, client, &plan);
-        realm.spawn(&settings.bin_dir.join("osfr-login.exe"), &login, "login")?;
+        realm.spawn(&settings.program("osfr-login"), &login, "login", saves)?;
         realm.wait(
             || TcpStream::connect_timeout(&reach(plan.broker), Duration::from_millis(200)).is_ok(),
             "login",
@@ -784,7 +802,7 @@ impl LocalRealm {
         Ok(realm)
     }
 
-    fn spawn(&mut self, exe: &Path, args: &[String], name: &str) -> io::Result<()> {
+    fn spawn(&mut self, exe: &Path, args: &[String], name: &str, saves: bool) -> io::Result<()> {
         let mut options = fs::File::options();
         #[cfg(windows)]
         {
@@ -807,6 +825,12 @@ impl LocalRealm {
         {
             use std::os::windows::process::CommandExt;
             command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        }
+        // The server stops when this pipe closes, and the system closes it with the launcher, however
+        // that ends: a crashed launcher otherwise leaves its servers on their ports. The child holds
+        // our end. On Windows a job ends them with the launcher, and the pipe is for the ordinary stop.
+        if saves {
+            command.arg("--stop-with-stdin").stdin(Stdio::piped());
         }
         self.children.push(command.spawn()?);
         #[cfg(windows)]
@@ -869,6 +893,16 @@ fn udp_taken(address: SocketAddr) -> bool {
 impl Drop for LocalRealm {
     fn drop(&mut self) {
         // Only the handles this launcher started; never a process found by name.
+        // A server with a pipe stops by itself when that closes, and saves first: the gateway may
+        // still hold some seconds of a player's way.
+        let asked = self.children.iter_mut().filter_map(|child| child.stdin.take()).count() > 0;
+        let started = Instant::now();
+        while asked
+            && started.elapsed() < STOP_TIMEOUT
+            && self.children.iter_mut().any(|child| matches!(child.try_wait(), Ok(None)))
+        {
+            std::thread::sleep(Duration::from_millis(20));
+        }
         for child in self.children.iter_mut().rev() {
             let _ = child.kill();
             let _ = child.wait();
@@ -892,6 +926,7 @@ mod tests {
         fs::create_dir_all(old.join("client")).unwrap();
         fs::write(old.join(&save), b"characters").unwrap();
         fs::write(old.join("client").join("FreeRealms.exe"), b"exe").unwrap();
+        #[cfg(windows)] // elsewhere a file in use can be moved
         {
             use std::os::windows::fs::OpenOptionsExt;
             let _in_use = fs::OpenOptions::new()
@@ -910,6 +945,33 @@ mod tests {
         assert_eq!(adopt_install(&old, &home), home);
         assert_eq!(adopt_install(&home, &home), home);
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_stopped_server_saves_first_and_one_that_hangs_is_ended() {
+        let dir = std::env::temp_dir().join(format!("osfr-stop-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let exe = dir.join("server");
+        let stop = |ending: &str| {
+            fs::write(&exe, format!("#!/bin/sh\ncat >/dev/null\n{ending}\n")).unwrap();
+            crate::platform::make_runnable(&exe).unwrap();
+            let any = SocketAddr::from(([127, 0, 0, 1], 9));
+            let mut realm = LocalRealm {
+                children: Vec::new(), gateway: any, login: any, broker: any, admin_addr: None,
+                log_dir: dir.clone(), identity: [0; 32],
+            };
+            let _ = fs::remove_file(dir.join("gateway.log"));
+            realm.spawn(&exe, &[], "gateway", true).unwrap();
+            let started = Instant::now();
+            drop(realm);
+            started.elapsed()
+        };
+        let quick = stop(&format!("sleep 1; echo saved >'{}/saved'", dir.display()));
+        assert!(dir.join("saved").is_file() && quick < STOP_TIMEOUT);
+        assert!(stop("exec sleep 60") < STOP_TIMEOUT + Duration::from_secs(5));
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
@@ -949,8 +1011,13 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
 
+    /// A path of the examples, with this system's separators.
+    fn here(windows: &str) -> &'static str {
+        windows.replace('\\', std::path::MAIN_SEPARATOR_STR).leak()
+    }
+
     fn settings() -> LocalSettings {
-        LocalSettings::packaged(Path::new(r"C:\play"))
+        LocalSettings::packaged(Path::new(here(r"C:\play")))
     }
 
     fn plan() -> RunPlan {
@@ -958,16 +1025,16 @@ mod tests {
             gateway: "127.0.0.1:50001".parse().unwrap(),
             login: "127.0.0.1:50002".parse().unwrap(),
             broker: "127.0.0.1:20043".parse().unwrap(),
-            server_id: PathBuf::from(r"C:\realm\server.id"),
-            handoff_key: PathBuf::from(r"C:\realm\handoff.key"),
-            log_dir: PathBuf::from(r"C:\realm\logs"),
+            server_id: PathBuf::from(here(r"C:\realm\server.id")),
+            handoff_key: PathBuf::from(here(r"C:\realm\handoff.key")),
+            log_dir: PathBuf::from(here(r"C:\realm\logs")),
         }
     }
 
     #[test]
     fn a_test_realm_makes_enrolled_players_testers_and_old_logs_are_kept() {
         let mut s = settings();
-        let client = Path::new(r"C:\client");
+        let client = Path::new(here(r"C:\client"));
         let tester = |s: &LocalSettings| {
             login_args(s, client, &plan())
                 .windows(2)
@@ -1005,7 +1072,7 @@ mod tests {
         p.gateway = "0.0.0.0:20041".parse().unwrap();
         p.login = "0.0.0.0:20042".parse().unwrap();
         p.broker = "0.0.0.0:20043".parse().unwrap();
-        let client = Path::new(r"C:\client");
+        let client = Path::new(here(r"C:\client"));
         let gateway = gateway_args(&s, client, &p);
         assert_eq!(gateway[0], "0.0.0.0:20041");
         assert!(gateway.iter().any(|a| a == "--allow-public"));
@@ -1024,9 +1091,9 @@ mod tests {
         let s = settings();
         assert_eq!(
             s.account_store(),
-            PathBuf::from(r"C:\play\server\state\identity.accounts.json")
+            PathBuf::from(here(r"C:\play\server\state\identity.accounts.json"))
         );
-        let client = Path::new(r"C:\client");
+        let client = Path::new(here(r"C:\client"));
         let gateway = gateway_args(&s, client, &plan());
         assert_eq!(gateway[0], "127.0.0.1:50001");
         let pairs: Vec<_> = gateway[1..]
@@ -1034,9 +1101,9 @@ mod tests {
             .map(|p| (p[0].as_str(), p[1].as_str()))
             .collect();
         assert!(pairs.contains(&("--seconds", "0")), "no time limit");
-        assert!(pairs.contains(&("--resources", r"C:\client\Resources")));
-        assert!(pairs.contains(&("--client-locale", r"C:\client\locale")));
-        assert!(pairs.contains(&("--handoff-key-file", r"C:\realm\handoff.key")));
+        assert!(pairs.contains(&("--resources", here(r"C:\client\Resources"))));
+        assert!(pairs.contains(&("--client-locale", here(r"C:\client\locale"))));
+        assert!(pairs.contains(&("--handoff-key-file", here(r"C:\realm\handoff.key"))));
         assert!(!gateway.contains(&"--dev-tools".to_owned()));
         let login = login_args(&s, client, &plan());
         let pairs: Vec<_> = login
@@ -1047,10 +1114,10 @@ mod tests {
             ("--bind", "127.0.0.1:50002"),
             ("--auth-bind", "127.0.0.1:20043"),
             ("--gateway", "127.0.0.1:50001"),
-            ("--server-id-file", r"C:\realm\server.id"),
+            ("--server-id-file", here(r"C:\realm\server.id")),
             (
                 "--account-store",
-                r"C:\play\server\state\identity.accounts.json",
+                here(r"C:\play\server\state\identity.accounts.json"),
             ),
             ("--seconds", "0"),
         ] {
@@ -1061,7 +1128,7 @@ mod tests {
             [
                 "create",
                 "--store",
-                r"C:\play\server\state\identity.accounts.json",
+                here(r"C:\play\server\state\identity.accounts.json"),
                 "--handle",
                 "local",
                 "--public-key",
@@ -1076,7 +1143,7 @@ mod tests {
     fn hosting_opens_the_realm_on_the_lan_unless_a_whitelist_names_the_players() {
         let dir = std::env::temp_dir().join(format!("osfr-host-{}", std::process::id()));
         let mut s = LocalSettings::packaged(&dir);
-        let client = Path::new(r"C:\client");
+        let client = Path::new(here(r"C:\client"));
         let has = |args: &[String], flag: &str| args.iter().any(|arg| arg == flag);
         for args in [
             gateway_args(&s, client, &plan()),
@@ -1126,10 +1193,10 @@ mod tests {
     fn dev_tools_add_the_harness_flags() {
         let mut s = settings();
         s.dev_tools = true;
-        let args = gateway_args(&s, Path::new(r"C:\client"), &plan());
+        let args = gateway_args(&s, Path::new(here(r"C:\client")), &plan());
         assert!(
             args.windows(2)
-                .any(|w| w == ["--client-logs", r"C:\client\Logs"])
+                .any(|w| w == ["--client-logs", here(r"C:\client\Logs")])
         );
     }
 

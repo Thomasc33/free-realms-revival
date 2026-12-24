@@ -1,16 +1,16 @@
 #!/bin/bash
 # Build FreeRealmsRevival.dmg on macOS. Only tools that come with macOS (and python3 for the icon).
-# Usage: packaging/macos/build.sh OSFR-LAUNCHER.EXE VERSION OUTPUT-FOLDER
+# One app for Apple Silicon and Intel, from the two native launchers.
+# Usage: packaging/macos/build.sh ARM64-LAUNCHER X86_64-LAUNCHER VERSION OUTPUT-FOLDER
 # SPDX-License-Identifier: AGPL-3.0-or-later
 set -euo pipefail
 
-if [ $# -ne 3 ] || ! [[ "$2" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    echo "Usage: $0 OSFR-LAUNCHER.EXE VERSION(x.y.z) OUTPUT-FOLDER" >&2
+if [ $# -ne 4 ] || ! [[ "$3" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "Usage: $0 ARM64-LAUNCHER X86_64-LAUNCHER VERSION(x.y.z) OUTPUT-FOLDER" >&2
     exit 2
 fi
-exe="$1"
-version="$2"
-out="$3"
+version="$3"
+out="$4"
 mkdir -p "$out"
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
@@ -18,14 +18,20 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 umask 022
 
-[ "$(head -c 2 "$exe")" = MZ ] || { echo "$exe is not a Windows program" >&2; exit 1; }
+[ "$(lipo -archs "$1")" = arm64 ] || { echo "$1 is not a program for Apple Silicon" >&2; exit 1; }
+[ "$(lipo -archs "$2")" = x86_64 ] || { echo "$2 is not a program for Intel Macs" >&2; exit 1; }
+lipo -create -output "$work/osfr-launcher" "$1" "$2"
+codesign --force --sign - "$work/osfr-launcher" # ad hoc: Apple Silicon starts nothing without a signature
+[ "$("$work/osfr-launcher" --version)" = "$version" ] || { echo "the launcher is not version $version" >&2; exit 1; }
 
 app="$work/image/Free Realms Revival.app"
 resources="$app/Contents/Resources"
 mkdir -p "$app/Contents/MacOS" "$resources"
 install -m 755 "$here/free-realms-revival.sh" "$app/Contents/MacOS/free-realms-revival"
-install -m 644 "$repo/packaging/common/core.sh" "$repo/packaging/common/pins.sh" "$repo/LICENSE" "$repo/NOTICE" "$resources/"
-install -m 644 "$exe" "$resources/osfr-launcher.exe"
+install -m 644 "$repo/packaging/common/start.sh" "$repo/LICENSE" "$repo/NOTICE" "$resources/"
+install -m 644 "$repo/packaging/licenses/THIRD-PARTY-LICENSES-launcher.txt" "$resources/THIRD-PARTY-LICENSES.txt"
+# As data, not to be started in here: a launcher that updated itself in place would break the seal below.
+install -m 644 "$work/osfr-launcher" "$resources/osfr-launcher"
 printf '%s\n' "$version" >"$resources/VERSION"
 sed "s/@VERSION@/$version/g" "$here/Info.plist" >"$app/Contents/Info.plist"
 plutil -lint "$app/Contents/Info.plist"

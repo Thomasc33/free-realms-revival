@@ -145,6 +145,24 @@ with `osfr-account`), then launches your client against it. The servers stop whe
 stay in `server/state`. Logs are in the local profile's `realm/logs` folder under
 `%APPDATA%\FreeRealmsExpanded\profiles`.
 
+### Under 16: your own world only
+
+Players under 16 play their own world on their own computer, with everything in it. Joining other servers, hosting for
+others (friends on a VPN too), listing a realm and the shared ID are for players of 16 and over.
+
+- The launcher asks for the month and year of birth at the first try to do one of those things. It never asks at the
+  start or for your own world. Somebody whose 16th birthday is in the current month counts as younger until the month is over.
+- It saves only the outcome and the day of the answer, in `launcher.json`:
+  `"play_with_others":{"allowed":false,"day":"2026-12-23"}`. The month and year of birth are not saved, logged, sent or
+  put in a problem report.
+- After "own world only" it does not ask again for a year.
+- **Wrong answer?** A parent, or an adult who made a mistake, can reset it: close the launcher, open `launcher.json` in a
+  text editor, change the word `play_with_others` to `reset`, and save. The launcher asks again at the next try. The file is in
+  `%APPDATA%\FreeRealmsExpanded` on Windows, `~/Library/Application Support/FreeRealmsExpanded` on a Mac and
+  `~/.config/FreeRealmsExpanded` on Linux.
+- **What this cannot do.** It is the launcher's own rule and it believes the answer. A server cannot check it, and a
+  changed launcher can skip it.
+
 ### Host for friends
 
 Tick **Host for friends (LAN or VPN)** before **Play locally** to run the realm on this PC's LAN address, or
@@ -208,7 +226,7 @@ lists and nothing else. A release carries one manifest asset, `server-manifest.j
 - **HTTPS only.** The launcher talks to `api.github.com` and `github.com` and follows the redirect to GitHub's
   release storage (`objects.githubusercontent.com` or `release-assets.githubusercontent.com`), re-checking every
   hop. Anything else, and plain HTTP, is refused (literal loopback HTTP exists only for the automated tests).
-  TLS is Windows' own WinHTTP, so there is no extra TLS library in the launcher.
+  TLS is Windows' own WinHTTP there; on macOS and Linux it is `rustls` with Mozilla's certificate list.
 - **Stage, verify, then swap.** Files are downloaded into `server/.update-stage/` and each is checked for size
   and SHA-256 before anything in `server/` changes. Only when all of them pass are the files swapped in, with
   the replaced ones set aside and put back if any step fails. A crash mid-swap is rolled back on the next
@@ -231,6 +249,99 @@ Keep the signer and its private seed outside the repository and the upload direc
 Publish `osfr-launcher.exe`, `launcher-manifest.json`, and `launcher-manifest.json.sig` together
 in a draft GitHub launcher release with the exact printed tag. Add player-facing release notes,
 then publish it as the latest stable release. Never edit the manifest after signing.
+
+## macOS, Linux and Windows on ARM
+
+The launcher and the servers are native programs on macOS (Apple Silicon and Intel), Linux (x64 and ARM) and
+Windows on ARM. Only the game itself is a Windows program and runs in Wine on macOS and Linux.
+**It has run on one Apple Silicon Mac, never on Linux, an Intel Mac or an ARM PC**; see "What was tried" below.
+
+| | Windows | macOS | Linux |
+|---|---|---|---|
+| Game, server, Wine | `%LOCALAPPDATA%\FreeRealmsExpanded` | `~/Library/Application Support/Free Realms Revival` | `$XDG_DATA_HOME` or `~/.local/share`, then `free-realms-revival` |
+| Downloads and hashes | WinHTTP, CNG (`src/patch/windows.rs`) | ureq with rustls, sha2, md-5 (`src/patch/portable.rs`) | the same |
+| Key files | private to the account (ACL) | 0600 in 0700 folders, and only if the player owns them | the same |
+| Game process | sandbox (`src/sandbox.rs`), job | Wine (`src/wine.rs`, `src/game/unix.rs`), no sandbox | the same |
+| Local servers end with the launcher | job; when the game closes, their input closes first and they save (servers since v0.4.0; not yet tried on Windows) | their input closes (`--stop-with-stdin`) | the same |
+
+What differs by system is in `src/platform.rs` and those files.
+
+- **Wine:** the launcher looks for the one chosen in Settings, else `FRR_WINE`, an installed Wine 8 or newer, its own
+  copy, and then CrossOver. When none works it offers the download that `packaging/common/pins.sh` pins (a test
+  compares the two). It makes the Windows folder in `prefix/` and first proves that 32-bit programs run in it. What
+  the game says in Wine goes to `game.log` beside it. The client reaches local servers on 127.0.0.1.
+- **One Wine for one Windows folder:** `prefix/made-by-wine` names the Wine that made it, and no other one opens it. The
+  packages up to v0.5.1 kept the same files by the same rules, so the launcher can use their folder.
+- **What the game sees:** the client's folder, as drive `Y:` if no other drive holds it. A Windows folder that is new has no
+  `Z:` drive for the whole disk and no links to the player's Desktop, Documents and so on. It is marked before Wine fills
+  it (`prefix/closed-by-package`) and closed again at every start. An older folder without the mark, and a CrossOver
+  bottle, stay as they are.
+- **Characters from the packages up to v0.5.1:** those apps keep the player's data inside the Windows folder, this launcher in the
+  folders above. While it has no characters of its own it offers to copy them, with the login keys and the game
+  (`src/bring.rs`). The two are separate after that, and the window says so.
+- **Window size:** the game must fit between the Mac's menu bar and Dock, or macOS shrinks its window and the picture is
+  squeezed. The launcher makes the size fit at every start and says so in Settings.
+- **No sandbox:** Wine does not protect the player's files. For another person's realm the launcher shows the same
+  warning and asks for the same consent as in Windows when the sandbox fails. It never starts the game unprotected by itself.
+- **Apple Silicon:** with macOS 27 or later the launcher asks which Wine to use, as the package does. Mach9 0.8.1, a young
+  third-party project that needs no Rosetta 2, comes first; Wine 11.0 with Rosetta 2 is the other choice. Who has a
+  folder already keeps its Wine. The answer is kept in `which-wine` once it has worked, and Settings asks again. On
+  earlier versions only Wine 11.0 is offered. Scripts and other ARM Wines are refused, for they could damage the folder.
+- **Linux on ARM:** there is no Wine to download. Install one that runs Intel programs (Hangover, or Wine through
+  FEX or box64) and choose it in Settings.
+
+### Releases for each kind of computer
+
+A launcher installs only programs for its own system and processor. Windows x64 keeps `launcher-manifest.json` and
+`server-manifest.json`, unchanged, because the launchers already out refuse any other form. Every other kind has
+`launcher-manifest-KIND.json` and `server-manifest-KIND.json`, where KIND is `windows-arm64`, `macos-arm64`, `macos-x64`,
+`linux-x64` or `linux-arm64`. They are signed in the same way and state `"platform": "KIND"` inside. The launcher refuses
+one that states another kind. When a release has none, it says so and changes nothing.
+`packaging/sign_release.py` writes them from the attested files of the draft.
+
+### Building there
+
+`cargo build --release --locked` in this folder, with Rust and a C compiler. Linux also needs `pkg-config` and
+`libudev-dev` (controllers). For Windows on ARM: target `aarch64-pc-windows-gnullvm`, llvm-mingw's
+`aarch64-w64-mingw32-clang` as the linker and `-C target-feature=+crt-static`.
+
+To test the macOS and Linux download code on Windows, build with `RUSTFLAGS="--cfg osfr_portable"`.
+`--test-wine --screenshot <unused.png>` shows the Wine window and settings as on a Mac; it downloads and starts nothing.
+
+### What was tried (2026-12-23)
+
+On one Mac: M4 Pro, macOS 27.3, a 1920 x 1080 display. The game ran on Mach9 0.8.1, with a home folder
+of its own and a macOS sandbox profile around everything.
+
+| Check | Result |
+|---|---|
+| macOS on Apple Silicon: `cargo build --locked` | Builds, links and runs |
+| macOS on Apple Silicon: `--lib`, `--bins` and `tests/{auth,patch,release,ui}.rs` | Passed: 298 (`broker_endpoints.rs` too). The tests that need a player's client, a network or Windows are skipped or not built |
+| Launcher pages at 640 x 480 to 1280 x 800 (captures) | Looked at; the Wine texts were shortened to fit |
+| PLAY with no Wine, then "Download Wine" (Mach9, 115 MB) | Offered, downloaded, checked and unpacked by the launcher |
+| "Use Mach9" in the question about the two ways, with no Windows folder | Asked before anything ran. The new folder is marked and closed, `Templates` too; the answer was remembered |
+| Leaving in the middle of a walk | The servers saved and ended in 0.13 s. The last steps, not on disk at that moment, were there at the next start |
+| Characters from the packages | Offered, copied with the game in about a second, same character at the same place. The package's folder was a stand-in, filled with this launcher's own realm: not one that the Windows launcher made |
+| Key files in a folder with an inherited access list | The list is taken off new and existing files |
+| Local realm with ARM servers, started by PLAY | Starts; stops when the game closes. After `kill -9` of the launcher both servers saved and were gone within a second; the game window stays open until the player closes it |
+| The game on Mach9 | New character, walked in the world, left by Exit Game, came back to the same character. Three short runs, the longest about two minutes. No fights, minigames, full screen or long sessions; the sound was not listened to |
+| Window size | 1600 x 992 opened as 1600 x 959, squeezed. With the limit the picture and the window are both 1600 x 959 |
+| Server update check on macOS | The release has no Mac server; the launcher says so and keeps the installed one |
+| Intel Mac, Linux x64 | `cargo check` passes; for Linux with stand-ins for the C headers and libudev. Not linked, not run |
+| Linux on ARM | `cargo check --tests` passed on 2026-12-23, before the changes made on the Mac. Not linked, not run |
+| Windows x64: the whole test suite | Passed on a Windows PC before the changes made on the Mac. **Not repeated since**: with those only `cargo check --tests` ran, from the Mac, and passed |
+| `aarch64-pc-windows-gnullvm` | Built and linked with its icon, before those changes. Not run |
+| The pinned Wine downloads | All three match their SHA-256 |
+| The usual Wine 11.0 with Rosetta 2, CrossOver, a Mac without Rosetta 2, joining another person's realm from a Mac, the client download on a Mac | Not tried |
+| The sandbox on Windows on ARM, with the emulated x86 game | Not tried |
+
+### Known gaps
+
+- The workflow jobs that build launchers for these systems (`native-launchers.yml`) have not run yet.
+- An update replaces the launcher's own file, so do not start one that lies inside a Mac `.app` or in a folder you may not write
+  to. The packages start a copy in the player's folder (`packaging/common/start.sh`).
+- A game or a player key inside the Windows folder of the older Wine packages is not found by itself. Choose the game folder in Settings.
+- The launcher does not add DirectX files to Wine. The game brings its own `d3dx9_31.dll`.
 
 ## Building
 

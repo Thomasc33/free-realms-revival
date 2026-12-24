@@ -20,6 +20,11 @@ const LISTING: &str = "\
 - The game is from 2014 and what it sends is not encrypted. Others on the network can see it.
 - An address that was public once cannot be made secret again. If you add it to the list on GitHub, it stays in the public history for good.
 - Not an adult? Ask a parent or guardian before you go on.
+### Terms for listed servers
+- You sell nothing: no access, items, coins, ranks, cosmetics or advertising.
+- Donations only towards real hosting costs, with no benefit in the game, not even a cosmetic one.
+- What your listing says about cheats and rules is true.
+- The full text is behind the link below.
 ### Only playing with friends?
 Do not list your realm. Put your PCs on a VPN such as **Tailscale**, choose **Friends nearby**, and send your friends the join details. Then nobody else sees your address.
 ";
@@ -163,7 +168,7 @@ impl Launcher {
             Caution::ListRealm => (
                 "Wait! This shows your home's internet address",
                 LISTING.to_owned(),
-                "I have read this",
+                "I have read this and accept the terms",
                 "List my realm",
             ),
             Caution::Changed { broker, old, new } => {
@@ -200,7 +205,7 @@ impl Launcher {
                 ui.scope_builder(inner, |ui| {
                     panel_title(ui, title);
                     ui.add_space(6.0);
-                    let height = (ui.available_height() - 96.0).max(60.0);
+                    let height = (ui.available_height() - if caution == Caution::ListRealm { 120.0 } else { 96.0 }).max(60.0);
                     ui.scope(|ui| {
                         themed_scroll(ui);
                         egui::ScrollArea::vertical()
@@ -209,6 +214,9 @@ impl Launcher {
                             .show(ui, |ui| notes_text(ui, &body));
                     });
                     ui.add_space(6.0);
+                    if caution == Caution::ListRealm {
+                        ui.hyperlink_to("Server operator terms", osfr_launcher::directory::TERMS_URL);
+                    }
                     let tick = RichText::new(tick).strong().color(Color32::WHITE);
                     ui.checkbox(&mut self.strangers.read, tick);
                     ui.add_space(8.0);

@@ -35,6 +35,11 @@ Pictures of the game
 - site/assets/game/, site/assets/img/social.png and launcher/assets/ui/flight.mjpg were recorded in the running
   game. They are not covered by this project's license: Free Realms and its art belong to their owners.
 
+Libraries
+
+- The licence texts of the Rust libraries inside the programs are in THIRD-PARTY-LICENSES.txt, which every package holds
+  (packaging/licenses in the source).
+
 Credits
 
 - Sanctuary (Open-Source-Free-Realms) and FreeRealms-Legacy, the community Free Realms server projects: read as

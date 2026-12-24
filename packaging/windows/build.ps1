@@ -1,7 +1,7 @@
 # Builds FreeRealmsRevival-x64.msi and FreeRealmsRevival-Setup-x64.exe from a finished osfr-launcher.exe.
 #   packaging/windows/build.ps1 -Launcher <osfr-launcher.exe> -Version 0.4.0 -Out <folder>
 # -Wix: wix.exe or wix.dll of WiX 6.0.2. -WixUi: WixToolset.UI.wixext.dll of the same version; left out,
-# the extension added with "wix extension add" is used. -Iscc: ISCC.exe of Inno Setup 6.7.
+# the extension added with "wix extension add" is used. -Iscc: ISCC.exe of Inno Setup 6.7.4.
 param(
     [Parameter(Mandatory)][string]$Launcher,
     [Parameter(Mandatory)][string]$Version,

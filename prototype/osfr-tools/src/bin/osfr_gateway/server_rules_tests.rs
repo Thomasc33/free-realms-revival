@@ -1,0 +1,237 @@
+//! The host's rules through the production path, on the L043 rig: a real `Server` in account-store
+//! mode, sessions bound by login tickets and `realm` chat, on this repository's own content (as
+//! `freerealms-server` runs it), so no lab file is needed.
+use super::*;
+use osfr_tools::server_rules::ServerRules;
+use sha2::{Digest, Sha256};
+
+/// The item and the active job of [`with_an_item_and_a_job`].
+const ITEM: i32 = 100;
+const JOB: i32 = 1;
+
+/// This repository's content has neither items nor jobs (both come from a player's own client), so
+/// `give` and `level` need synthetic ones: the smallest files the loaders take.
+fn with_an_item_and_a_job(options: &mut Options) {
+    let Some(content) = &options.content else { return };
+    let out = options.state.with_file_name("content-with-an-item");
+    osfr_tools::mods::build(content, &[], &out).unwrap();
+    let hash = |bytes: &[u8]| format!("{:x}", Sha256::digest(bytes));
+    let hex = |bytes: &[u8]| bytes.iter().map(|byte| format!("{byte:02x}")).collect::<String>();
+    let span = |kind: &str, offset: u32, job: i32| {
+        serde_json::json!({"kind": kind, "offset": offset, "length": 4, "sha256": hash(&[0; 4]), "profile_id": job})
+    };
+    let inventory = serde_json::json!({
+        "schema_version": 1, "player_guid": 1, "definitions": [],
+        "profiles": [{"id": JOB, "allowed_classes": [1], "slots": [3, 4, 5]}],
+        "default_state": {"coins": 0, "items": [], "equipment": []},
+        "spans": [span("coins", 13, 0), span("items", 17, 0), span("equipment", 21, JOB)],
+    });
+    fs::write(out.join("inventory.json"), inventory.to_string()).unwrap();
+    // 201, 189 and 199 are the clothes the rig's characters are made with, each for its own slot.
+    let items = [(ITEM, 0), (201, 5), (189, 4), (199, 3)];
+    test_support::item_catalogue(&out, &items.map(|(id, _)| (id as u32, 64)));
+    let mut catalogue = json(&out.join("item-catalogue.json"));
+    for (row, (_, slot)) in catalogue["definitions"].as_array_mut().unwrap().iter_mut().zip(items) {
+        row["slot"] = slot.into();
+    }
+    fs::write(out.join("item-catalogue.json"), catalogue.to_string()).unwrap();
+    // The jobs of the self data, blank but with the rank where those records hold it: 20 bytes
+    // before the end, in records that are 4 longer than there because `map_key` is left out.
+    let jobs = json(&out.join("startup/self_data.json"))["jobs"]["profiles"].take();
+    let job = |row: &serde_json::Value| {
+        let length = row["opaque_before_equipment_without_key"].as_str().unwrap().len() / 2 + 4;
+        let record = vec![0; length];
+        serde_json::json!({
+            "id": row["map_key"], "offset": 0, "length": length, "sha256": hash(&record), "serialized_hex": hex(&record),
+            "rank_offset": length - 20, "equipment_offset": length, "equipment_length": 0,
+        })
+    };
+    let jobs = serde_json::json!({
+        "schema_version": 1, "active_offset": 0, "active_sha256": hash(&JOB.to_le_bytes()), "starter_items": {},
+        "default_state": {"version": 1, "active": JOB, "unlocked": [JOB], "experience": {}},
+        "profiles": jobs.as_array().unwrap().iter().map(job).collect::<Vec<_>>(),
+    });
+    fs::write(out.join("profiles.json"), jobs.to_string()).unwrap();
+    options.content = Some(out);
+}
+
+fn rig(tag: &str, rules: ServerRules) -> Rig {
+    rig_with(tag, rules, |_| ())
+}
+
+fn rig_with(tag: &str, rules: ServerRules, change: impl FnOnce(&mut Options)) -> Rig {
+    use AccountRole::{Admin, Player};
+    let people = [("Alpha", Admin), ("Bravo", Player), ("Charlie", Player)];
+    let mut rig = Rig::with(tag, &people, true, |options| {
+        options.reference = PathBuf::new();
+        options.content = Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/content"));
+        options.rules = rules;
+        change(options);
+    });
+    for (first, _) in people {
+        rig.login(first, true);
+    }
+    rig
+}
+
+fn game(rig: &Rig, first: &str) -> osfr_tools::gameplay::GameplayState {
+    rig.session(rig.guid(first)).gateway.snapshot().gameplay.unwrap()
+}
+
+fn place(rig: &Rig, first: &str) -> [f32; 3] {
+    rig.session(rig.guid(first)).gateway.state().position
+}
+
+/// What a cheat can change, for "nothing happened to them".
+fn facts(rig: &Rig, first: &str) -> String {
+    let game = game(rig, first);
+    format!("{:?} {:?} {:?} {:?} {}", game.inventory, game.profiles, game.sc_wallet, place(rig, first), game.cheats_used)
+}
+
+const ON: ServerRules =
+    ServerRules { cheats: true, starting_coins: None, starting_station_cash: None, coin_rate: 100, xp_rate: 100 };
+
+#[test]
+fn server_rules_cheats_are_for_admins_only_when_off() {
+    if !test_support::bin_test_target("server_rules") {
+        return;
+    }
+    let mut rig = rig("rules-off", ServerRules::default());
+    let before = facts(&rig, "Bravo");
+    for cheat in ["coins 500", "level 5", "give 5", "goto 1 2 3", "goto Alpha Test", "coins Bravo Test 500"] {
+        let said = rig.realm("Bravo", cheat);
+        assert!(said.iter().any(|line| line.starts_with("Cannot do that")), "{cheat}: {said:?}");
+    }
+    assert_eq!(facts(&rig, "Bravo"), before);
+    // The log batches refusals, at most one row a second.
+    assert!(!rig.audit_rows("dev_command_denial").is_empty(), "refusals are still logged");
+    let said = rig.realm("Alpha", "coins 500");
+    assert!(said.contains(&"Gave 500 coins.".to_owned()), "{said:?}");
+    assert!(game(&rig, "Alpha").cheats_used && !game(&rig, "Bravo").cheats_used);
+}
+
+#[test]
+fn server_rules_a_players_cheats_stay_on_their_own_character() {
+    if !test_support::bin_test_target("server_rules") {
+        return;
+    }
+    let mut rig = rig_with("rules-on", ON, with_an_item_and_a_job);
+    let others = [facts(&rig, "Alpha"), facts(&rig, "Charlie")];
+    let coins = game(&rig, "Bravo").inventory.coins;
+    assert!(rig.realm("Bravo", "coins 500").contains(&"Gave 500 coins.".to_owned()));
+    assert_eq!(game(&rig, "Bravo").inventory.coins, coins + 500);
+    let said = rig.realm("Bravo", &format!("give {ITEM}"));
+    assert!(said.contains(&format!("Gave 1 x item {ITEM}.")), "{said:?}");
+    assert!(game(&rig, "Bravo").inventory.items.iter().any(|owned| owned.definition_id == ITEM));
+    let said = rig.realm("Bravo", "level 7");
+    assert!(said.iter().any(|line| line.ends_with("is now level 7.")), "{said:?}");
+    let [x, y, z] = place(&rig, "Bravo");
+    rig.realm("Bravo", &format!("goto {} {y} {z}", x + 20.0));
+    assert_eq!(place(&rig, "Bravo"), [x + 20.0, y, z]);
+    assert!(rig.realm("Bravo", "goto 1e30 0 0").iter().any(|line| line.contains("outside the world")));
+
+    // Nothing that names someone else, and no staff power, came along.
+    let mine = facts(&rig, "Bravo");
+    for refused in [
+        "coins Charlie Test 500", "coins Alpha Test 500", "give Charlie Test 100", "take Bravo Test 100 all", "take Charlie Test 100 all", "goto Charlie Test",
+        "goto Alpha Test", "bring Charlie Test", "send Charlie Test 1 2 3", "move Charlie Test 1 2 3", "freeze Charlie Test",
+        "spectate Charlie Test", "kick Charlie Test", "ban Charlie Test", "mute Charlie Test", "role Bravo Test admin",
+        "sc 500", "god", "win", "season on winter", "broadcast hello", "reload all", "goto mark base", "mark base",
+    ] {
+        // Past ten commands at once the gateway drops them unread, which would prove nothing.
+        rig.server.world.security.lock().unwrap().budgets = Default::default();
+        let said = rig.realm("Bravo", refused);
+        let no = ["Cannot do that", "This server allows these", "Unknown zone"];
+        assert!(said.iter().any(|line| no.iter().any(|no| line.contains(no))), "{refused}: {said:?}");
+        assert_eq!(facts(&rig, "Bravo"), mine, "{refused}: {said:?}");
+        assert!(rig.keys.contains_key(&rig.guid("Charlie")));
+    }
+    assert_eq!([facts(&rig, "Alpha"), facts(&rig, "Charlie")], others);
+
+    // The mark is in the save, comes back, and only the one who cheated has it.
+    rig.logout("Bravo");
+    rig.logout("Charlie");
+    let saved = |rig: &Rig, first: &str| json(&rig.save_path(first))["gameplay"]["cheats_used"].clone();
+    assert_eq!(saved(&rig, "Bravo"), true);
+    assert!(saved(&rig, "Charlie").is_null());
+    rig.server.options.rules.cheats = false;
+    rig.login("Bravo", true);
+    assert!(game(&rig, "Bravo").cheats_used);
+    assert!(rig.realm("Bravo", "coins 5").iter().any(|line| line.starts_with("Cannot do that")));
+}
+
+#[test]
+fn server_rules_a_held_player_cannot_teleport_away_and_full_coins_are_refused() {
+    if !test_support::bin_test_target("server_rules") {
+        return;
+    }
+    let mut rig = rig("rules-held", ON);
+    let said = rig.realm("Alpha", "freeze Bravo Test");
+    assert!(!said.iter().any(|line| line.starts_with("Cannot")), "{said:?}");
+    rig.drain(rig.guid("Bravo"));
+    let [x, y, z] = place(&rig, "Bravo");
+    let said = rig.realm("Bravo", &format!("goto {} {y} {z}", x + 20.0));
+    assert!(said.iter().any(|line| line.contains("a GM holds you here")), "{said:?}");
+    assert_eq!(place(&rig, "Bravo"), [x, y, z]);
+
+    rig.logout("Charlie");
+    let path = rig.save_path("Charlie");
+    let mut save = json(&path);
+    save["gameplay"]["inventory"]["coins"] = (i32::MAX - 10).into();
+    fs::write(&path, save.to_string()).unwrap();
+    rig.login("Charlie", true);
+    let said = rig.realm("Charlie", "coins 1000000");
+    assert!(said.iter().any(|line| line.starts_with("Could not give coins")), "{said:?}");
+    assert_eq!(i64::from(game(&rig, "Charlie").inventory.coins), i64::from(i32::MAX - 10));
+    assert!(!game(&rig, "Charlie").cheats_used, "a cheat that did nothing leaves no mark");
+}
+
+#[test]
+fn server_rules_the_start_is_given_once() {
+    if !test_support::bin_test_target("server_rules") {
+        return;
+    }
+    let start = ServerRules { starting_coins: Some(500), starting_station_cash: Some(300), ..Default::default() };
+    let mut rig = rig("rules-start", start);
+    let has = |rig: &Rig, first: &str| {
+        let game = game(rig, first);
+        (i64::from(game.inventory.coins), game.sc_wallet.map(|wallet| i64::from(wallet.balance)))
+    };
+    assert_eq!(has(&rig, "Bravo"), (500, Some(300)));
+    // It was on disk before the first command.
+    assert_eq!(json(&rig.save_path("Bravo"))["gameplay"]["inventory"]["coins"], 500);
+    // Nobody plays the template that new characters are drawn from.
+    let template = rig.server.options.state.clone();
+    assert!(!template.exists() || json(&template)["gameplay"].is_null());
+
+    // Relogs, a spent purse and new rules never pay a second time.
+    rig.logout("Bravo");
+    let path = rig.save_path("Bravo");
+    let mut save = json(&path);
+    save["gameplay"]["inventory"]["coins"] = 0.into();
+    save["gameplay"]["sc_wallet"]["balance"] = 0.into();
+    fs::write(&path, save.to_string()).unwrap();
+    rig.server.options.rules.starting_coins = Some(900);
+    for _ in 0..2 {
+        rig.login("Bravo", true);
+        assert_eq!(has(&rig, "Bravo"), (0, Some(0)));
+        rig.logout("Bravo");
+    }
+    assert!(!game(&rig, "Charlie").cheats_used, "a start is not a cheat");
+
+    // Before the change: made but never entered is new; only pets or houses is not.
+    rig.logout("Charlie");
+    let path = rig.save_path("Charlie");
+    let character = json(&path)["character"].take();
+    let pets = serde_json::to_value(osfr_tools::pets::PetRoster::default()).unwrap();
+    for (key, value, coins) in [("housing", serde_json::json!({}), 0), ("pets", pets, 0), ("none", serde_json::Value::Null, 900)] {
+        let mut save = serde_json::json!({"schema_version": 6, "character": character});
+        if !value.is_null() {
+            save[key] = value;
+        }
+        fs::write(&path, save.to_string()).unwrap();
+        rig.login("Charlie", true);
+        assert_eq!(has(&rig, "Charlie").0, coins, "{key}");
+        rig.logout("Charlie");
+    }
+}

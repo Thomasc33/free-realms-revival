@@ -7,6 +7,7 @@
 
 use crate::Result;
 use crate::patch::{Url, fetch_bytes, post_json};
+use crate::rules::Rules;
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use std::net::{IpAddr, SocketAddr};
 use std::sync::atomic::AtomicBool;
@@ -20,6 +21,10 @@ pub const LIST_URL: &str = "https://thomasc33.github.io/free-realms-revival/serv
 /// Where a host adds a server to it.
 pub const ADD_URL: &str =
     "https://github.com/Thomasc33/free-realms-revival/issues/new?template=add-server.yml";
+/// The terms for using either list, and the version a host accepts here (`scripts/servers.py` `TERMS`).
+pub const TERMS_URL: &str =
+    "https://github.com/Thomasc33/free-realms-revival/blob/main/docs/Server-operator-terms.md";
+pub const TERMS: &str = "2026-12-23";
 /// More rows than this from one list are ignored.
 const MAX_ROWS: usize = 500;
 /// The community list is checked every half hour; an older "online" says nothing any more.
@@ -44,6 +49,8 @@ pub struct Listing {
     pub online: Option<bool>,
     /// Offline for two weeks or more.
     pub stale: bool,
+    /// What the host says about cheats, the start and rates; `None` when nothing valid was said.
+    pub rules: Option<Rules>,
 }
 
 /// Both lists together, and what went wrong with either.
@@ -60,6 +67,7 @@ pub struct Announce<'a> {
     pub address: &'a str,
     pub broker: &'a str,
     pub identity: &'a str,
+    pub rules: Rules,
 }
 
 /// Both lists, fetched side by side; one that fails does not hide the other.
@@ -99,6 +107,12 @@ fn merge(live: Vec<Listing>, listed: Vec<Listing>) -> Vec<Listing> {
                 if known.broker == row.broker && row.online == Some(true) {
                     known.online = Some(true);
                     known.stale = false;
+                    // The live words are newer, but a cheats mark on either list stays.
+                    let used = known.rules.is_some_and(|r| r.cheats_used);
+                    if let Some(mut rules) = row.rules {
+                        rules.cheats_used |= used;
+                        known.rules = Some(rules);
+                    }
                 }
             }
             None => rows.push(row),
@@ -182,6 +196,7 @@ fn listing(row: &serde_json::Value) -> Option<Listing> {
         address: address.to_string(),
         broker: broker.to_string(),
         identity: identity.to_owned(),
+        rules: Rules::read(&row["rules"]),
         ..Default::default()
     })
 }
@@ -272,10 +287,10 @@ pub fn prove(broker: &str, identity: &[u8; 32], listing_key: &str) -> Result<()>
     key.verify_strict(&message, &proof).map_err(|_| refused())
 }
 
-/// The four lines a host pastes into the "Add my server" form (`scripts/servers.py` reads them).
-pub fn form_details(address: &str, broker: &str, identity: &str, key: &SigningKey) -> String {
+/// The lines a host pastes into the "Add my server" form (`scripts/servers.py` reads them).
+pub fn form_details(address: &str, broker: &str, identity: &str, key: &SigningKey, rules: &Rules) -> String {
     let key = hex(key.verifying_key().as_bytes());
-    format!("address: {address}\nbroker: {broker}\nidentity: {identity}\nlisting_key: {key}\n")
+    format!("address: {address}\nbroker: {broker}\nidentity: {identity}\nlisting_key: {key}\nrules: {}\n", rules.json())
 }
 
 fn now() -> u64 {
@@ -309,9 +324,11 @@ pub fn announce(base: &str, key: &SigningKey, a: &Announce) -> Result<()> {
     let key_hex = hex(key.verifying_key().as_bytes());
     let time = now();
     let sig = hex(&key.sign(&announce_message(a, &key_hex, time)).to_bytes());
+    let rules_sig = hex(&key.sign(&a.rules.message(a.identity, time)).to_bytes());
     let body = serde_json::json!({
         "name": a.name, "description": a.description, "address": a.address, "broker": a.broker,
         "identity": a.identity, "listing_key": key_hex, "time": time, "sig": sig,
+        "rules": a.rules.json(), "rules_sig": rules_sig,
     });
     send(base, "/v1/announce", &body)
 }
@@ -365,6 +382,7 @@ mod tests {
             address: "203.0.113.7:20042",
             broker: "203.0.113.7:20043",
             identity: "ab",
+            rules: Rules::usual(false),
         };
         assert_eq!(
             announce_message(&a, "cd", 1700000000),
@@ -447,6 +465,30 @@ mod tests {
     }
 
     #[test]
+    fn rules_are_optional_and_bad_ones_never_hide_a_server() {
+        let said = serde_json::json!({"cheats": false, "cheats_used": false, "starting_coins": 500, "coin_rate": 100, "xp_rate": 200});
+        let with = |n: u8, rules: serde_json::Value| {
+            let mut row = row(n);
+            row["rules"] = rules;
+            row
+        };
+        let rows = [row(1), with(2, said.clone()), with(3, serde_json::json!({"cheats": "<b>"}))];
+        for read in [parse_live(&list(&rows)).unwrap(), parse_community(&list(&rows), MADE).unwrap()] {
+            assert_eq!(read.len(), 3);
+            assert_eq!(read.iter().map(|r| r.rules.is_some()).collect::<Vec<_>>(), [false, true, false]);
+        }
+        // The live list is newer, but it does not wash off a mark on the community list.
+        let mut marked = said.clone();
+        marked["cheats_used"] = true.into();
+        let listed = parse_community(&list(&[with(2, marked)]), MADE).unwrap();
+        let mut newer = said;
+        newer["starting_coins"] = 0.into();
+        let merged = merge(parse_live(&list(&[with(2, newer)])).unwrap(), listed);
+        let rules = merged[0].rules.unwrap();
+        assert!(rules.cheats_used && rules.starting_coins == Some(0));
+    }
+
+    #[test]
     fn one_failing_list_does_not_hide_the_other() {
         let good = || parse_live(&list(&[row(1)]));
         let bad = || Err("offline".to_owned());
@@ -516,6 +558,7 @@ mod tests {
             address: "1.1.1.1:20042",
             broker: "1.1.1.1:20043",
             identity: &"ab".repeat(32),
+            rules: Rules::usual(false),
         };
         let refused = announce(DIRECTORY_URL, &key, &a).unwrap_err();
         assert!(refused.contains("did not answer"), "{refused}");

@@ -1,10 +1,11 @@
 # Free Realms Revival server for Linux
 
 Unofficial fan project. For people who host a realm on 64-bit Linux (glibc 2.35 or newer: Ubuntu
-22.04, Debian 12 or later). Players do not need this.
+22.04, Debian 12 or later). Players do not need this. There is one archive for PCs (`x86_64`) and one for 64-bit
+ARM (`aarch64`); `uname -m` says which you have.
 
-**Tested** on Ubuntu 22.04 for every packaging build: install, `setup`, `run`, `status`, `invite`, `stop`,
-and the systemd service, with the real world content. **Not tested:** real players with the real game on a
+**Tested** on a PC with Ubuntu 22.04 for every packaging build: install, `setup`, `run`, `status`, `invite`, `stop`,
+and the systemd service, with the real world content. The same test exists for ARM and has not run yet. **Not tested:** real players with the real game on a
 Linux server. The tests may not have the game, so they use made-up tables in its place.
 
 ## Install
@@ -13,7 +14,7 @@ You need `python3`, `openssl` 3 and a copy of your own game folder (the one with
 from a PC where the launcher installed it). This archive holds no game files.
 
 ```sh
-sudo tar -xzf free-realms-server-linux-x86_64.tar.gz -C /opt --no-same-owner
+sudo tar -xzf "free-realms-server-linux-$(uname -m).tar.gz" -C /opt --no-same-owner
 sudo useradd --system --home-dir /var/lib/free-realms-server --shell /usr/sbin/nologin free-realms
 sudo install -d -m 700 -o free-realms -g free-realms /var/lib/free-realms-server
 

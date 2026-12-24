@@ -19,7 +19,7 @@ impl Launch {
         let mut mods = Vec::new();
         let bind: SocketAddr = args
             .next()
-            .ok_or("usage: osfr-gateway 127.0.0.1:PORT --state FILE [--reference DIR] [--content DIR] [--identity FILE] [--account-store FILE] [--seconds N] [--max-sessions 1..1024] [--portrait-uploads] [--trace FILE] [--tick-stats-seconds N] [--security-log FILE] [--group-invite-ttl-ms N] [--guild-invite-ttl-ms N] [--stop-with-stdin] [--dev-tools] [--admin-port N | --admin-bind IP:PORT] [--admin-web DIR] [--admin-client DIR]")?
+            .ok_or("usage: osfr-gateway 127.0.0.1:PORT --state FILE [--reference DIR] [--content DIR] [--identity FILE] [--account-store FILE] [--seconds N] [--max-sessions 1..1024] [--portrait-uploads] [--trace FILE] [--tick-stats-seconds N] [--security-log FILE] [--group-invite-ttl-ms N] [--guild-invite-ttl-ms N] [--cheats on|off] [--starting-coins N] [--starting-station-cash N] [--coin-rate 100..1000] [--xp-rate 100..1000] [--stop-with-stdin] [--dev-tools] [--admin-port N | --admin-bind IP:PORT] [--admin-web DIR] [--admin-client DIR]")?
             .parse()?;
         let (mut reference, mut state, mut seconds, mut content, mut identity, mut account_store) =
             (None, None, 0, None, None, None);
@@ -36,6 +36,7 @@ impl Launch {
         let mut security_log = None;
         let mut group_invite_ttl_ms = osfr_tools::social_lists::DEFAULT_GROUP_INVITE_TTL_MS;
         let mut guild_invite_ttl_ms = osfr_tools::guilds::DEFAULT_INVITE_WINDOW_MS;
+        let mut rules = osfr_tools::server_rules::ServerRules::default();
         while let Some(key) = args.next() {
             if key == "--portrait-uploads" {
                 if !bind.ip().is_loopback() {
@@ -57,6 +58,10 @@ impl Launch {
                 continue;
             }
             let value = args.next().ok_or("missing option value")?;
+            if let Some(at) = osfr_tools::server_rules::FLAGS.iter().position(|flag| *flag == key) {
+                rules.set(osfr_tools::server_rules::KEYS[at], &value)?;
+                continue;
+            }
             match key.as_str() {
                 "--reference" => reference = Some(PathBuf::from(value)),
                 "--state" => state = Some(PathBuf::from(value)),
@@ -143,6 +148,7 @@ impl Launch {
             security_log,
             group_invite_ttl_ms,
             guild_invite_ttl_ms,
+            rules,
         };
         if !mods.is_empty() && options.content.is_none() {
             return Err("--mod changes the world content, so it needs --content".into());

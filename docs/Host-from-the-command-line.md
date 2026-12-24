@@ -1,23 +1,27 @@
 # Host a server from the command line
 
-`freerealms-server` runs a Free Realms Revival server without the launcher, on Windows or Linux. It is for a
+`freerealms-server` runs a Free Realms Revival server without the launcher, on Windows, Linux or a Mac. It is for a
 computer that stays on, such as a spare PC or a rented server. To play with friends for an evening, use **Host** in
 the launcher: that is easier.
+
+**Never rented a server before?** [Rent a server for your realm](hosting/README.md) goes through it step by step.
 
 This is an unofficial fan project, not affiliated with Daybreak Game Company or Sony.
 
 > This is new. It was tested on Windows, on one computer, without friends on other computers. On Linux automatic tests
-> run it on Ubuntu, but nobody has played on it with the real game yet. The macOS version has only been checked by the
-> compiler, and there is no download for it.
+> run it on Ubuntu, but nobody has played on it with the real game yet. On a Mac it was
+> started and stopped on one computer with Apple Silicon. The same game servers, started there by the launcher, carried
+> one player with the real game for a few minutes. Nobody has joined a Mac server from another computer, and no Intel Mac
+> has run it.
 
 ## What you need
 
 - **The server download** for your system, from our
   [download page](https://thomasc33.github.io/free-realms-revival/download.html). Unpack all of it and keep its files
   together: the programs only work with others from the same version.
-- **Your own copy of the game**, installed by the launcher. The server copies a few things out of it: the
-  `Resources` folder, the English text and a login key. We may not give you these. Your game is never changed.
-- **The world content.** The Windows download has it. On Linux, `prepare.py` in the server download fetches it (about
+- **Your own copy of the game**, installed by the launcher. The server copies a few things out of it: some
+  tables from the `Resources` folder, the English text and a login key. We may not give you these. Your game is never changed.
+- **The world content.** The Windows and Mac downloads have it. On Linux, `prepare.py` in the server download fetches it (about
   650 MB).
 
 ## Windows
@@ -45,6 +49,23 @@ players and settings stay.
 .\freerealms-server stop
 .\freerealms-server setup --yes --content content
 ```
+
+## Mac
+
+The download is `free-realms-server-macos-universal.zip`, for Apple Silicon and Intel, macOS 11 or later. It needs no Wine
+and no Rosetta 2. It is new: v0.5.1 and older versions have no Mac server.
+
+Apple has not checked these programs, so macOS stops them the first time. `READ-ME-FIRST.txt` in the download says how
+to check the file and how to allow the programs. Nobody has tried those steps with a downloaded file yet. In Terminal,
+in the unpacked folder:
+
+```sh
+./freerealms-server setup --game "/path/to/your/game/folder"
+./freerealms-server run
+```
+
+The game folder is the one with `FreeRealms.exe`; `setup` does not find it by itself on a Mac. The land is left out, as
+in the Windows download. A Mac that sleeps stops the realm; `caffeinate -i ./freerealms-server run` keeps it awake.
 
 ## Linux
 
@@ -75,8 +96,8 @@ journalctl -u free-realms-server -f
 
 ## How to type the commands
 
-The examples below are short. On Windows, in PowerShell, put `.\` in front: `.\freerealms-server status`. On Linux,
-with the setup above, run them as the server's own user:
+The examples below are short. On Windows, in PowerShell, put `.\` in front: `.\freerealms-server status`. On a
+Mac, put `./` in front. On Linux, with the setup above, run them as the server's own user:
 
 ```sh
 sudo -u free-realms /opt/free-realms-server/bin/freerealms-server status
@@ -139,6 +160,43 @@ freerealms-server cheat "coins 1000"
 An admin can do everything, so do not give this to people you do not know well. `cheat` works on your own character,
 and only while you are playing.
 
+## Choose the rules
+
+`setup` asks whether you want to change the rules. You can also name single ones, with the server stopped:
+
+```sh
+freerealms-server setup --yes --cheats on --starting-coins 500 --starting-station-cash 100 --xp-rate 200
+```
+
+| In `server.conf` | Flag | What it does |
+|---|---|---|
+| `cheats` | `--cheats on` or `off` | `off` (the start): only admins can cheat. `on`: see below. |
+| `starting_coins` | `--starting-coins N` | Coins of a new character, 0 to 1000000. Empty, or `game`: the usual game (none). |
+| `starting_station_cash` | `--starting-station-cash N` | The same for Station Cash. Empty, or `game`: the usual small welcome. |
+| `coin_rate`, `xp_rate` | `--coin-rate N`, `--xp-rate N` | Coins and XP earned by playing, in percent: 100 is the usual game, 200 is double, 1000 is the most. Trades, sales, refunds and codes stay as they are. |
+
+A character gets its start once, when it first enters the world. That includes a character made before you set the
+numbers that never entered. A character that already played never gets it, also when its old save holds only pets or
+houses, and changing the numbers later changes nothing for it. A player who deletes a
+character and makes a new one gets a new start, so large numbers can be collected that way.
+
+**With cheats on,** every player can type these in the chat, for their own character only:
+
+- `realm level 10` sets the level of the job they are using
+- `realm coins 500` gives coins
+- `realm give 5` or `realm give 5 2` gives an item by its number
+- `realm goto NAME`, `realm goto X Z` or `realm goto X Y Z` moves them within the zone, to a character of the game
+  or a place
+
+They cannot do anything to another player, find or follow one, or use an admin's or moderator's powers. They can
+still trade or give away what they made this way, as with anything they own.
+
+**Cheats leave a mark that stays.** From the first start with cheats on, `status` and your entry in the public list
+say "cheats have been used" about this world, also after you turn them off, restore an older backup or
+import a world. A character that used a cheat is marked too, admins included: see the last column of `players --all`. The marks are
+plain files on your computer. They help an honest host tell players the truth; they are not proof, because anyone
+can change their own server and its files.
+
 ## Mods
 
 Mods change your world, and can give players new pictures and sounds. They go in the `mods` folder of your server
@@ -194,6 +252,7 @@ details are in the `logs` folder.
 | Where | Server folder |
 |---|---|
 | Windows | `%LOCALAPPDATA%\FreeRealmsServer` |
+| Mac | `~/Library/Application Support/FreeRealmsServer` |
 | Linux | `/var/lib/free-realms-server` if you made it there, else `~/.local/share/free-realms-server` |
 
 `server.conf` in that folder holds your settings, in plain text. **Never send anyone the `keys` or `state` folder.**
@@ -202,8 +261,15 @@ details are in the `logs` folder.
 
 Only for public servers. Your address and your GitHub name become public.
 
+First read the [server operator terms](Server-operator-terms.md): you sell nothing, and donations go only towards
+the real hosting costs and bring no benefit in the game. They are a condition of the list, not of the program.
+`--accept-terms` says that you accept them.
+
 ```sh
-freerealms-server registry-entry --owner YOUR-GITHUB-NAME --region EU --description "Everyone is welcome"
+freerealms-server registry-entry --owner YOUR-GITHUB-NAME --region EU --accept-terms --description "Everyone is welcome"
 ```
 
 It prints a file for the `servers` folder of this repository. Add it with a pull request.
+
+The file also says your rules: cheats, the start and the rates. Players see them in the launcher as "The host says".
+When you change the rules, make the file again and send the change.

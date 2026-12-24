@@ -9,6 +9,54 @@ You need `git`, [`gh`](https://cli.github.com) (signed in) and [`uv`](https://do
 `%APPDATA%\FreeRealmsRevival\release-signing-key.hex` (64 hex digits; `--key` names another file). Keep an offline
 copy: launchers accept no other key, so if it is lost, every player must install again by hand.
 
+## What runs where (2026-12-23)
+
+**Tested** means that an automatic test starts it on that kind of machine. **Besides Windows on a PC, the game itself was played on one
+Mac only, for minutes** ([what was seen](macos/README.md)). "New" means a job in the workflows that has **not run yet**.
+
+| For | File | Built | Tested |
+|---|---|---|---|
+| Windows, PC: launcher | `FreeRealmsRevival-Setup-x64.exe`, `-x64.msi` | yes | yes |
+| Windows 11, ARM: launcher | the same x64 files, in Windows' own emulation | yes | no |
+| Windows 11, ARM: ARM launcher | `osfr-launcher-windows-arm64.exe`, without an installer ([more](windows/README.md#windows-on-arm)) | links on a PC; workflow job is new | new |
+| Linux, PC: native launcher | `FreeRealmsRevival-x86_64.AppImage`, `free-realms-revival_amd64.deb` | new | new; the game never |
+| Linux, ARM: native launcher | `-aarch64.AppImage`, `_arm64.deb` ([Wine there](linux/README.md#wine)) | new | new; the game never |
+| Mac, Apple Silicon: native launcher | `FreeRealmsRevival.dmg` | on one Mac; workflow job is new | by hand on that Mac, with the game in Mach9; not in Wine 11.0 |
+| Mac, Intel: native launcher | the same `.dmg` | the same | its page through Rosetta 2 on that Mac; Wine 11.0 hangs on GitHub's virtual Intel Macs |
+| Server: Windows, PC | `free-realms-server-windows-x86_64.zip` | yes | yes |
+| Server: Windows, ARM | `free-realms-server-windows-arm64.zip` | links on a PC; workflow job is new | no |
+| Server: Linux, PC | `free-realms-server-linux-x86_64.tar.gz` | yes | yes, with systemd |
+| Server: Linux, ARM | `free-realms-server-linux-aarch64.tar.gz` | links on a PC (musl); workflow job is new | no |
+| Server: Mac, both kinds | `free-realms-server-macos-universal.zip` | on one Mac; workflow job is new | its own check passed on that Mac, both halves; no player joined |
+
+On Linux `free-realms-server-linux-$(uname -m).tar.gz` names the right file. Change this table when a job has run.
+
+A release needs every one of these files, and the native launcher and server for each kind of computer; without one of them no draft is
+made, and the run names it (`packaging/release_files.py`). `sign_release.py` checks the same list again. Many of these jobs are new: run
+"Packaging checks" first.
+
+## Licences of the libraries
+
+Every package holds `THIRD-PARTY-LICENSES.txt`: the licence texts of the Rust libraries in its programs, from the lock file,
+and of the other parts: the C runtime in the Windows programs, the setup program, and the runtime of the AppImages.
+After every change to a `Cargo.lock`, or to Rust's version, write them again and commit them:
+
+```
+cargo install cargo-about --locked --version 0.9.3   # once
+python3 packaging/licenses.py                         # launcher, server, and the phone app where this checkout has it
+```
+
+The job "licenses" fails when a file is missing or old, and when a library has no licence, has no licence text, or has a
+licence that is not in `packaging/licenses/about.toml`. Add a licence there only if it may be combined with
+AGPL-3.0-or-later. `rust-std.txt` (Rust's own library) and `parts-*.txt` were put together by hand from the official sources, for the versions that
+the releases are built with; the check fails when a workflow or `pins.sh` names another one.
+The sign-in service (`identity/`) uses no library; the same check fails when it does.
+Fonts, pictures, sounds and other files inside a program are listed in `packaging/licenses/embedded.toml`, with the licence text of those
+that are somebody else's. The same check fails for a new file that is not in that list, and for a font without its text.
+The AppImages begin with a small program that is linked with libfuse. Its licence (LGPL-2.1, section 6d) asks for the source at the same place, so
+every release has `AppImage-runtime-source.tar.gz`. Never leave it out while there are AppImages.
+A release also has `THIRD-PARTY-LICENSES.txt` as a file of its own, for the programs that are downloaded without a package.
+
 ## Cut a release
 
 1. Set the new version in `launcher/Cargo.toml` and in `launcher/Cargo.lock` (the `osfr-launcher` entry), commit,
@@ -27,11 +75,11 @@ copy: launchers accept no other key, so if it is lost, every player must install
    gh release edit v0.4.0 -R Thomasc33/free-realms-revival --notes-file notes.md
    ```
 4. Check and sign. This downloads the draft, checks that our workflow built each file from that commit, makes the
-   two manifests and `SHA256SUMS.txt`, signs them, uploads them, and compares what GitHub then holds. It stays a draft.
+   manifests for each kind of computer and `SHA256SUMS.txt`, signs them, uploads them, and compares what GitHub then holds. It stays a draft.
 
    ```
    git fetch origin
-   uv run packaging/sign_release.py publish --tag v0.4.0 --upstream-tag v0.1.52
+   uv run --locked packaging/sign_release.py publish --tag v0.4.0 --upstream-tag v0.1.52
    ```
 
    `--upstream-tag` is the upstream server release that supplies the files we did not change. Use the newest one
@@ -39,12 +87,15 @@ copy: launchers accept no other key, so if it is lost, every player must install
 5. Try the draft's launcher and installers, then publish with the same command and `--yes`:
 
    ```
-   uv run packaging/sign_release.py publish --tag v0.4.0 --upstream-tag v0.1.52 --yes
+   uv run --locked packaging/sign_release.py publish --tag v0.4.0 --upstream-tag v0.1.52 --yes
    ```
 
 The repository must be public to publish: players download without an account, and GitHub keeps build attestations
 only for public repositories. To rehearse steps 2 to 4 while it is private, compare the SHA-256 values that the
-workflow logged with those the tool prints, and add `--allow-unattested`.
+workflow logged with those the tool prints, and add `--allow-unattested`. The tool refuses that option once the repository is public.
+
+If one installer could not be built, `--allow-missing FreeRealmsRevival.dmg` goes on without it. Name every missing one, and say so in the notes.
+The commit of a release must be on `main`.
 
 **If a release is bad**, publish a higher version. Launchers that have it refuse anything older, and a published
 release is never signed again.
@@ -81,7 +132,7 @@ to be shipped as ours.
 ## Tests
 
 ```
-uv run --no-project --with cryptography python packaging/test_sign_release.py
+uv run --no-project --with-requirements packaging/requirements.txt python packaging/test_sign_release.py
 ```
 
 They use throwaway keys and never touch GitHub or the real key. One of them runs the launcher's own verifier over

@@ -240,6 +240,8 @@ fn a_host_sets_up_runs_uses_and_stops_a_server() {
     assert!(host.refused(&["status"]).contains("There is no server in"));
     host.setup();
     assert_eq!(host.call(&["status"]).0, 3);
+    assert!(host.refused(&["setup", "--yes", "--starting-coins", "1000001"]).contains("from 0 to 1000000"));
+    assert!(host.ok(&["setup", "--yes", "--starting-coins", "250"]).contains("starting coins 250"));
     let mut run = host.start();
 
     let status = host.ok(&["status"]);
@@ -276,7 +278,7 @@ fn a_host_sets_up_runs_uses_and_stops_a_server() {
     host.ok(&["kick", "robin tester"]);
     host.until("the bot to be gone", || host.ok(&["players"]).contains("Nobody is playing"));
     host.ok(&["ban", "Robin Tester", "--minutes", "5", "--reason", "test"]);
-    assert!(host.ok(&["players", "--all"]).contains("banned"));
+    assert!(host.ok(&["players", "--all"]).contains("banned, used cheats"));
     host.ok(&["unban", "Robin Tester"]);
     drop(bot);
 
@@ -299,6 +301,24 @@ fn a_host_sets_up_runs_uses_and_stops_a_server() {
     assert_eq!(hex(&fs::read(host.data.join("keys/server.id")).unwrap()), identity);
     assert_eq!(AccountStore::load(&host.data.join("state/identity.accounts.json")).unwrap().characters().count(), 1);
     host.ok(&["doctor"]);
+    // The start came once, before the cheat, and an admin's cheat marks only the character.
+    let save: Value = serde_json::from_slice(&fs::read(host.data.join(format!("state/characters/{guid}.json"))).unwrap()).unwrap();
+    assert_eq!((&save["gameplay"]["inventory"]["coins"], &save["gameplay"]["cheats_used"]), (&json!(1250), &json!(true)));
+    let mark = host.data.join("state/cheats-used.json");
+    assert!(!mark.exists());
+
+    // One run with cheats on marks the world for good: also switched off, and with the old backup.
+    assert!(host.ok(&["setup", "--yes", "--cheats", "on"]).contains("its world stays marked"));
+    let mut run = host.start();
+    assert!(mark.exists());
+    host.ok(&["stop"]);
+    assert!(run.0.wait().unwrap().success());
+    host.ok(&["setup", "--yes", "--cheats", "off"]);
+    host.ok(&["restore", backup.to_str().unwrap(), "--yes"]);
+    assert!(mark.exists(), "an older backup took the mark away");
+    let _run = host.start();
+    let status = host.ok(&["status"]);
+    assert!(status.contains("cheats off") && status.contains("have been used in this world"), "{status}");
 }
 
 #[test]

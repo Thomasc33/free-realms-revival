@@ -1,0 +1,147 @@
+# The launcher as a program for each kind of computer besides Windows x64, which release.yml builds itself. Called
+# by the release workflow and by the packaging checks. Each file has the name that packaging/sign_release.py
+# (NATIVE_LAUNCHERS) knows, and is an artifact "launcher-KIND". The packages are made from these same files.
+name: Native launchers
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: The version the launchers must say they are
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  RUSTUP_TOOLCHAIN: 1.99.0
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  linux:
+    strategy:
+      matrix:
+        include: # the glibc of these (2.35) is the oldest the launcher will run on
+          - { kind: linux-x64, runner: ubuntu-22.04 }
+          - { kind: linux-arm64, runner: ubuntu-22.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      KIND: ${{ matrix.kind }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tools
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
+          sudo apt-get update -q
+          sudo apt-get install -yq pkg-config libudev-dev
+      - name: Build
+        working-directory: launcher
+        run: |
+          cargo build --release --locked
+          mkdir ../dist
+          cp target/release/osfr-launcher "../dist/osfr-launcher-$KIND"
+          [ "$("../dist/osfr-launcher-$KIND" --version)" = "$VERSION" ]
+      - name: The launcher's own tests
+        working-directory: launcher
+        run: cargo test --locked --no-fail-fast --lib --test auth --test patch --test release --test ui
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: launcher-${{ matrix.kind }}
+          path: dist/osfr-launcher-${{ matrix.kind }}
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-15 # Apple Silicon; it can also start the Intel program, through Rosetta 2
+    timeout-minutes: 60
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        working-directory: launcher
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update --target aarch64-apple-darwin --target x86_64-apple-darwin
+          cargo build --release --locked --target aarch64-apple-darwin --target x86_64-apple-darwin
+          mkdir ../dist
+          cp target/aarch64-apple-darwin/release/osfr-launcher ../dist/osfr-launcher-macos-arm64
+          cp target/x86_64-apple-darwin/release/osfr-launcher ../dist/osfr-launcher-macos-x64
+          for program in ../dist/*; do
+            codesign --force --sign - "$program" # ad hoc: Apple Silicon starts nothing without a signature
+            [ "$("$program" --version)" = "$VERSION" ]
+          done
+      - name: The launcher's own tests
+        working-directory: launcher
+        run: cargo test --locked --no-fail-fast --lib --test auth --test patch --test release --test ui
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: launcher-macos-arm64
+          path: dist/osfr-launcher-macos-arm64
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: launcher-macos-x64
+          path: dist/osfr-launcher-macos-x64
+          if-no-files-found: error
+
+  # Built on a PC with the same pinned C toolchain as the release programs, then started on ARM below.
+  windows-arm64:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      TARGET: aarch64-pc-windows-gnullvm
+      LLVM_MINGW: llvm-mingw-20261215-ucrt-x86_64
+      LLVM_MINGW_URL: https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-x86_64.zip
+      LLVM_MINGW_SHA256: 3a8a99a53ba23f48e8f9c41214e3170a97aeb1b0b7d9dd2eb4e2c514669a2797
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust and llvm-mingw
+        run: |
+          rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --target $env:TARGET --no-self-update
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $zip = Join-Path $env:RUNNER_TEMP 'llvm-mingw.zip'
+          Invoke-WebRequest $env:LLVM_MINGW_URL -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:LLVM_MINGW_SHA256) { throw 'llvm-mingw is not the pinned file' }
+          Expand-Archive $zip $env:RUNNER_TEMP
+          $bin = Join-Path $env:RUNNER_TEMP "$env:LLVM_MINGW\bin"
+          @(
+            "LLVM_MINGW_ROOT=$(Split-Path $bin)"
+            "OSFR_WINDRES=$bin\aarch64-w64-mingw32-windres.exe"
+            "CARGO_TARGET_AARCH64_PC_WINDOWS_GNULLVM_LINKER=$bin\aarch64-w64-mingw32-clang.exe"
+            'CARGO_TARGET_AARCH64_PC_WINDOWS_GNULLVM_RUSTFLAGS=-C target-feature=+crt-static'
+          ) | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Build
+        working-directory: launcher
+        run: |
+          cargo build --release --locked --target $env:TARGET
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory ../dist | Out-Null
+          Copy-Item "target/$env:TARGET/release/osfr-launcher.exe" ../dist/osfr-launcher-windows-arm64.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: launcher-windows-arm64
+          path: dist/osfr-launcher-windows-arm64.exe
+          if-no-files-found: error
+
+  windows-arm64-start:
+    needs: windows-arm64
+    runs-on: windows-11-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: launcher-windows-arm64
+          path: dist
+      - name: It starts on ARM and says its version
+        shell: bash
+        run: '[ "$(dist/osfr-launcher-windows-arm64.exe --version | tr -d "\r")" = "$VERSION" ]'

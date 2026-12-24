@@ -42,12 +42,24 @@ details. The launcher downloads the game from the community host, as the origina
 |---|---|
 | `osfr-launcher.exe`, `launcher-manifest.json`, `launcher-manifest.json.sig` | release workflow, then signed |
 | `osfr-gateway.exe`, `osfr-login.exe`, `osfr-account.exe`, `server-manifest.json`, `server-manifest.json.sig` | same |
+| `osfr-launcher-KIND` (`windows-arm64.exe`, `macos-arm64`, `macos-x64`, `linux-x64`, `linux-arm64`): the native launchers. The Mac and Linux packages hold the same ones | release workflow, `native-launchers.yml` |
+| `launcher-manifest-KIND.json`, `server-manifest-KIND.json` and their `.sig`; `osfr-gateway-KIND` and so on: what those launchers update from | signing step, out of the files built above and below |
 | `free-realms-server-windows-x86_64.zip`: the three server programs above, `freerealms-server.exe`, `admin-web`, our world content, licences and the guide | release workflow, `packaging/server_zip.py` |
+| `free-realms-server-windows-arm64.zip`, `free-realms-server-macos-universal.zip`: the same for those computers, with programs of their own | release workflow, `package-server.yml` |
 | `FreeRealmsRevival-Setup-x64.exe`, `FreeRealmsRevival-x64.msi` | `packaging/windows/` |
-| `FreeRealmsRevival-x86_64.AppImage`, `free-realms-revival_amd64.deb`, `free-realms-server-linux-x86_64.tar.gz` | `packaging/linux/` |
-| `FreeRealmsRevival.dmg` | `packaging/macos/` |
+| `FreeRealmsRevival-x86_64.AppImage`, `-aarch64.AppImage`, `free-realms-revival_amd64.deb`, `_arm64.deb`, `free-realms-server-linux-x86_64.tar.gz` | `packaging/linux/` |
+| `free-realms-server-linux-aarch64.tar.gz` | `packaging/linux/`, in `package-server.yml` |
+| `FreeRealmsRevival.dmg`: one app for Apple Silicon and Intel | `packaging/macos/` |
 | `<12 hex digits>_<path>`: server content this project changed, one asset per file | signing step |
 | `SHA256SUMS.txt`, `SHA256SUMS.txt.sig` | signing step |
+
+Every one is needed. If the job of one fails, there is no draft, and the run names the missing file.
+`packaging/release_files.py` holds the list.
+
+**Updates inside the packages.** The Mac app, the `.deb` and the AppImage hold the native launcher as data. Their start script
+(`packaging/common/start.sh`) runs a copy in the player's own folder, and the launcher replaces that copy with the signed one for its
+kind of computer. So an update never changes the package itself. Players of a package up to v0.5.1, which ran the Windows
+launcher in Wine, must download the new package once; the launcher then offers to copy their characters.
 
 `server-manifest.json` lists every server file with its size and SHA-256. Files this project changed are on our
 release. Unchanged content stays on the upstream release: such an entry has `"upstream": "<upstream tag>"` and is
@@ -75,9 +87,17 @@ players. The workflow builds a **draft** release; `packaging/sign_release.py` ch
   "listing_key": "<64 lowercase hex digits: public half of the Ed25519 key that proves the identity>",
   "owner": "<GitHub login>",
   "region": "NA | EU | AS | OC | SA | AF",
-  "website": "https://... (optional)"
+  "website": "https://... (optional)",
+  "terms": "<accepted version of docs/Server-operator-terms.md>",
+  "rules": {"cheats": false, "cheats_used": false, "starting_coins": 0, "starting_station_cash": 0, "coin_rate": 100, "xp_rate": 100}
 }
 ```
+
+`terms` is needed in every new or changed entry; an older entry without it still loads and is published.
+
+`rules` is optional: older entries, launchers and announces lack it, and every reader treats it as not said. It is the
+host's own word. A changed server can lie, so it is shown as "The host says" and nothing depends on it. The live
+directory takes the same object with its own signature, so older directories still accept the announce.
 
 Addresses are public IP literals, the same for both, on ports 20042 and 20043. DNS names are refused: the launcher's
 login takes only an IP, and a name could be pointed at a private address after the check.

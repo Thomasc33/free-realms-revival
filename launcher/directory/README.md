@@ -6,7 +6,13 @@ nothing: listed realms re-announce within a minute.
 
 Trust: an announce is signed by the realm's listing key, and before listing a realm the directory asks its
 login broker (AUTH2 type 3, server v0.1.5+) to sign a fresh nonce with that key. Only public addresses
-are contacted. Tests: `python -m unittest test_directory`.
+are contacted.
+
+A host may add `rules` (cheats, start, rates; the fields of `servers/README.md`) with its own signature,
+`rules_sig`. Rules that are missing, malformed or not signed are left out and the realm is still listed, so older
+launchers and older directories keep working. They are the host's own words, not something the directory checks.
+
+Tests: `python -m unittest test_directory`.
 
 ## Run it anywhere
 

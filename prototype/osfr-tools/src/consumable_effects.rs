@@ -188,6 +188,15 @@ impl Boost {
     pub fn coins(self, amount: u32) -> u32 {
         raise(amount, self.coins)
     }
+
+    /// The boosters on top of a server's rates in percent; 100 changes nothing.
+    pub fn at_rates(self, stars_rate: u32, coins_rate: u32) -> Self {
+        let combine = |percent: u32, rate: u32| {
+            let total = (100 + u64::from(percent)).saturating_mul(u64::from(rate)) / 100;
+            u32::try_from(total.saturating_sub(100)).unwrap_or(u32::MAX)
+        };
+        Self { stars: combine(self.stars, stars_rate), coins: combine(self.coins, coins_rate) }
+    }
 }
 
 fn raise(amount: u32, percent: u32) -> u32 {

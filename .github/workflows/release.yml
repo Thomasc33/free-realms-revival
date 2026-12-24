@@ -99,7 +99,7 @@ jobs:
         run: ./launcher/build.ps1 test -TestArgs "--no-fail-fast"
       - name: Release signing tests (throwaway key, checked by the launcher's own verifier)
         run: |
-          python -m pip install --disable-pip-version-check cryptography==51.0.1
+          python -m pip install --disable-pip-version-check --require-hashes --only-binary :all: -r packaging/requirements.txt
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python packaging/test_sign_release.py
       - name: Build the launcher
@@ -156,9 +156,39 @@ jobs:
           path: server-windows/*
           if-no-files-found: error
 
+  licenses: # of the Rust libraries: every one known, fit for AGPL-3.0-or-later, and in the files the packages hold
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          rustup toolchain install 1.99.0 --profile minimal --no-self-update
+          RUSTUP_TOOLCHAIN=1.99.0 bash packaging/tests/licenses.sh
+          cat packaging/licenses/THIRD-PARTY-LICENSES-{launcher,server}.txt > THIRD-PARTY-LICENSES.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: licenses
+          path: THIRD-PARTY-LICENSES.txt
+          if-no-files-found: error
+
+  native-launchers:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/native-launchers.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+
   # Attesting is a job of its own, so that no build script ever runs beside an identity token.
   attest-programs:
-    needs: build
+    needs: [build, native-launchers, licenses]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -167,7 +197,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: '{launcher,server}-windows'
+          pattern: '{launcher-*,server-windows,licenses}'
           path: programs
           merge-multiple: true
       # GitHub keeps attestations for public repositories only.
@@ -200,8 +230,16 @@ jobs:
     with:
       version: ${{ needs.check.outputs.version }}
 
+  package-server:
+    needs: [check, build]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/package-server.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+
   attest-packages:
-    needs: [package-windows, package-linux, package-macos]
+    needs: [package-windows, package-linux, package-macos, package-server]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -210,7 +248,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: package-{windows,linux,macos}
+          pattern: package-{windows,linux,macos,server-linux-aarch64,server-macos,server-windows-arm64}
           path: packages
           merge-multiple: true
       - if: ${{ !github.event.repository.private }}
@@ -223,6 +261,7 @@ jobs:
             packages/**/*.deb
             packages/**/*.tar.gz
             packages/**/*.dmg
+            packages/**/*.zip
 
   draft:
     needs: [check, attest-programs, attest-packages]
@@ -235,39 +274,20 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: artifacts
       - name: Make the draft release
         run: |
-          shopt -s globstar nullglob
-          # Exactly the files docs/Distribution.md lists, each from the artifact that owns it.
-          mkdir assets
-          for wanted in \
-            launcher-windows/osfr-launcher.exe \
-            server-windows/{osfr-gateway.exe,osfr-login.exe,osfr-account.exe,free-realms-server-windows-x86_64.zip} \
-            package-windows/{FreeRealmsRevival-Setup-x64.exe,FreeRealmsRevival-x64.msi} \
-            package-linux/{FreeRealmsRevival-x86_64.AppImage,free-realms-revival_amd64.deb,free-realms-server-linux-x86_64.tar.gz} \
-            package-macos/FreeRealmsRevival.dmg
-          do
-            found=(artifacts/"${wanted%%/*}"/**/"${wanted##*/}")
-            if [ "${#found[@]}" -ne 1 ]; then
-              echo "::error::artifact ${wanted%%/*} holds ${#found[@]} files named ${wanted##*/}, not one"
-              exit 1
-            fi
-            cp "${found[0]}" assets/
-          done
-          (cd assets && sha256sum -- *)
+          # Stops if one of the files is missing, and names it.
+          python3 packaging/release_files.py artifacts assets notes.md
           if gh release view "$TAG" > /dev/null 2>&1; then
             echo "::error::$TAG exists. If it is an old draft, remove it (gh release delete $TAG) and run this again."
             exit 1
           fi
-          cat > notes.md <<'NOTES'
-          Free Realms Revival is an unofficial fan project. It is not made or endorsed by Daybreak Game Company.
-
-          ## New
-          - Write what changed here before publishing. The first line shows on the launcher's Play page.
-          NOTES
           gh release create "$TAG" assets/* --draft --target "$GITHUB_SHA" \
             --title "Free Realms Revival $TAG" --notes-file notes.md
           echo "Draft $TAG is ready. Sign and publish it with packaging/sign_release.py (packaging/README.md)." >> "$GITHUB_STEP_SUMMARY"

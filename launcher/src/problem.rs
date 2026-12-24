@@ -350,8 +350,8 @@ mod tests {
         app.prepare_report();
         let (_, text) = app.problem.ready.clone().unwrap();
         for line in [
-            &format!("- Launcher: {}", env!("CARGO_PKG_VERSION")),
-            "- System: Windows 1",
+            concat!("- Launcher: ", env!("CARGO_PKG_VERSION")),
+            if cfg!(windows) { "- System: Windows 1" } else { "- System: " },
             "- Graphics card: NVIDIA GeForce RTX 4070/PCIe/SSE2",
             "- The last game ended with: 0xC0000005",
         ] {

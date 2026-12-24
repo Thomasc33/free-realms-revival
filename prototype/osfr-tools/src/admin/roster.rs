@@ -92,6 +92,8 @@ pub struct PlayerRow {
     pub created: Option<u64>,
     pub muted: bool,
     pub banned: bool,
+    /// The character's own mark in its save (`gameplay/own_cheats.rs`).
+    pub cheats_used: bool,
 }
 
 /// How well `name` matches the search `q`, best first: 0 a prefix of the name or of one of its
@@ -156,6 +158,7 @@ pub fn search(
                 created,
                 muted: sanctions.muted(now),
                 banned: sanctions.banned(now),
+                cheats_used: false,
             };
             let keep = query.online.is_none_or(|wanted| wanted == row.online)
                 && query.role.is_none_or(|wanted| wanted == role)
@@ -174,7 +177,10 @@ pub fn search(
     }
     let total = found.len();
     let skip = query.page.max(1).saturating_sub(1).saturating_mul(PAGE);
-    let rows = found.into_iter().skip(skip).take(PAGE).map(|(_, row)| row).collect();
+    let mut rows: Vec<_> = found.into_iter().skip(skip).take(PAGE).map(|(_, row)| row).collect();
+    for row in &mut rows {
+        row.cheats_used = read_save(saves, row.character_id).is_some_and(|save| save["gameplay"]["cheats_used"] == true);
+    }
     (total, rows)
 }
 
@@ -345,6 +351,7 @@ pub fn profile(sources: &Sources, guid: u64, online: Option<&OnlineRow>, now: u6
             "created": created,
             "last_seen": if online.is_some() { Some(now) } else { saved },
             "play_time_s": null,
+            "cheats_used": gameplay["cheats_used"] == true,
         },
         "location": {
             "online": online.is_some(), "zone": zone,

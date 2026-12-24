@@ -1320,6 +1320,15 @@ impl Gateway {
         }
     }
 
+    /// A new character's start, from the host's rules. Whether there is anything to save.
+    pub fn start_with(&mut self, rules: &crate::server_rules::ServerRules) -> std::io::Result<bool> {
+        let wanted = rules.starting_coins.is_some() || rules.starting_station_cash.is_some();
+        match self.gameplay.as_deref_mut() {
+            Some(gameplay) if wanted => gameplay.start_with(rules).map(|()| true),
+            _ => Ok(false),
+        }
+    }
+
     fn saved_character(&self) -> CharacterState {
         // L012, T514: a match, house or fishing hole keeps its own world return.
         self.gameplay
@@ -1775,6 +1784,20 @@ impl Gateway {
                                 continue;
                             }
                             impulse = None;
+                        }
+                        // A player's own `realm goto` does not get them out of a staff hold.
+                        if result.relocation.is_some()
+                            && matches!(crate::chat::request(&inner, state.guid), Ok(Some(_)))
+                            && !staged_game.staff_may_run("goto")
+                            && expected_discontinuity
+                                .as_ref()
+                                .and_then(ExpectedDiscontinuity::staff_motion)
+                                .is_some()
+                        {
+                            outcome.replies.push(wrapped(&crate::chat::system(
+                                "Cannot do that: a GM holds you here.",
+                            )));
+                            continue;
                         }
                         if !result.changed
                             && result.replies.is_empty()

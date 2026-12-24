@@ -53,6 +53,20 @@ FreeRealmsRevival-Setup-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART        
 msiexec /i FreeRealmsRevival-x64.msi /qn                                            # add ADDLOCAL=Launcher for no desktop shortcut
 ```
 
+## Windows on ARM
+
+Take the same x64 files. **Not tested on an ARM PC.** Windows 11 on ARM
+[runs x64 and x86 programs](https://learn.microsoft.com/en-us/windows/arm/overview) in its own emulation, and the game is x86
+in any case. Windows 10 on ARM runs no x64 programs: the setup program refuses to install there.
+
+`osfr-launcher-windows-arm64.exe` is the launcher as an ARM program, for people who want to try it: put it in a folder of its own and open it. It
+updates itself and its servers to ARM ones. It has no installer, because nobody has tried it with the game yet.
+
+The game's sandbox asks Windows for protections (`MITIGATIONS` in `launcher/src/sandbox.rs`) that nobody has tried with an
+emulated x86 game. The checks run the sandbox tests on GitHub's ARM machines, but there the stand-in game is an ARM program.
+
+`free-realms-server-windows-arm64.zip` is the server for people who host on ARM. It needs no launcher.
+
 ## Building
 
 `.github/workflows/package-windows.yml` builds, installs, checks and uninstalls both files on a GitHub runner. By hand:
@@ -66,7 +80,8 @@ packaging\windows\build.ps1 -Launcher osfr-launcher.exe -Version 0.4.0 -Out inst
 - **WiX 6.0.2** (needs the .NET SDK) makes the `.msi`. From version 6, the WiX makers ask for a maintenance fee from those who use
   their binaries to earn money; this project earns none. Version 7 also makes each user accept a licence agreement
   before it builds, so moving to it is the maintainer's decision. WiX 6 gets security fixes until 2027-02-05.
-- **Inno Setup 6.7** makes the `.exe`. It is on GitHub's Windows runners and free to use.
+- **Inno Setup 6.7.4** makes the `.exe`. It is free to use.
+- The workflow takes both from their makers, checks each file against a SHA-256, and uses nothing that the runner has installed.
 - `notice.txt` is the page both wizards show before installing. Keep it plain ASCII.
 - The icon and the wizard pictures come from `packaging/icon/make_icon.py` (`uv run packaging/icon/make_icon.py`). They are
   original drawings, with no game art.

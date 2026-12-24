@@ -143,7 +143,7 @@ fn size(bytes: u64) -> String {
 
 fn open_folder(folder: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(folder)?;
-    std::process::Command::new("explorer.exe").arg(folder).spawn().map(drop)
+    osfr_launcher::platform::open_folder(folder)
 }
 
 fn host(url: &str) -> &str {

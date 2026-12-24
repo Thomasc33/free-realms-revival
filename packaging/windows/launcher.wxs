@@ -39,6 +39,7 @@
         <File Id="LauncherFile" Name="osfr-launcher.exe" Source="$(Launcher)" />
         <File Id="LicenseFile" Name="LICENSE.txt" Source="$(Repo)\LICENSE" />
         <File Id="NoticeFile" Name="NOTICE.txt" Source="$(Repo)\NOTICE" />
+        <File Id="ThirdPartyFile" Name="THIRD-PARTY-LICENSES.txt" Source="$(Repo)\packaging\licenses\THIRD-PARTY-LICENSES-launcher.txt" />
         <!-- What a self-update may leave behind (launcher/src/release.rs, LauncherStage). Named
              files only: anything else in the folder is the player's and stays. -->
         <RemoveFile Id="OldLauncher" Directory="UpdateDir" Name="previous-for-*.exe" On="uninstall" />

@@ -2,7 +2,7 @@
 //! latest-release JSON, a signed manifest asset, and file assets that 302 to a signed-looking URL.
 use ed25519_dalek::{Signer, SigningKey};
 use osfr_launcher::{
-    patch,
+    patch, platform,
     release::{self, Outcome, ReleaseSource},
 };
 use std::{
@@ -22,6 +22,16 @@ use std::{
 static NEXT: AtomicU64 = AtomicU64::new(0);
 /// The test site's release key (the launcher pins the real one).
 const SEED: [u8; 32] = [7; 32];
+const LAUNCHER: &str = if cfg!(windows) { "osfr-launcher.exe" } else { "osfr-launcher" };
+
+/// A manifest as releases carry it for `platform`: only Windows x64 leaves its name out.
+fn manifest_json(platform: &str, tag: &str, files: &serde_json::Value) -> Vec<u8> {
+    let mut manifest = serde_json::json!({"version": 1, "tag": tag, "files": files});
+    if platform != platform::WINDOWS_X64 {
+        manifest["platform"] = platform.into();
+    }
+    serde_json::to_vec(&manifest).unwrap()
+}
 struct Folder(PathBuf);
 impl Folder {
     fn new() -> Self {
@@ -149,27 +159,19 @@ impl Site {
             );
             self.route(&format!("/blob/{tag}/{asset}"), 200, None, served);
         }
-        let manifest = serde_json::json!({"version": 1, "tag": tag, "files": entries});
-        self.manifest(tag, serde_json::to_vec(&manifest).unwrap());
+        self.manifest(tag, manifest_json(platform::NAME, tag, &entries.into()));
     }
     /// Serve `bytes` as `tag`'s manifest with a signature from the test key.
     fn manifest(&self, tag: &str, bytes: Vec<u8>) {
         self.signed_manifest(tag, "server", bytes);
     }
     fn signed_manifest(&self, tag: &str, kind: &str, bytes: Vec<u8>) {
+        self.asset_manifest(tag, &release::manifest_name(kind, platform::NAME), bytes);
+    }
+    fn asset_manifest(&self, tag: &str, name: &str, bytes: Vec<u8>) {
         let signature = SigningKey::from_bytes(&SEED).sign(&bytes).to_bytes();
-        self.route(
-            &format!("/download/{tag}/{kind}-manifest.json.sig"),
-            200,
-            None,
-            signature.to_vec(),
-        );
-        self.route(
-            &format!("/download/{tag}/{kind}-manifest.json"),
-            200,
-            None,
-            bytes,
-        );
+        self.route(&format!("/download/{tag}/{name}.sig"), 200, None, signature.to_vec());
+        self.route(&format!("/download/{tag}/{name}"), 200, None, bytes);
     }
     /// Publish a manifest of arbitrary JSON entries (unsafe paths, huge sizes).
     fn publish_raw(&self, tag: &str, entries: serde_json::Value) {
@@ -179,19 +181,14 @@ impl Site {
             None,
             format!(r#"{{"tag_name":"{tag}"}}"#).into_bytes(),
         );
-        self.manifest(
-            tag,
-            serde_json::to_vec(&serde_json::json!({"version": 1, "tag": tag, "files": entries}))
-                .unwrap(),
-        );
+        self.manifest(tag, manifest_json(platform::NAME, tag, &entries));
     }
     fn launcher_manifest(&self, signed_tag: &str, files: serde_json::Value) {
-        let manifest = serde_json::json!({"version": 1, "tag": signed_tag, "files": files});
-        self.signed_manifest(TAG, "launcher", serde_json::to_vec(&manifest).unwrap());
+        self.signed_manifest(TAG, "launcher", manifest_json(platform::NAME, signed_tag, &files));
     }
     fn publish_launcher(&self, bytes: &[u8]) -> serde_json::Value {
         let entry = serde_json::json!({
-            "path": "osfr-launcher.exe", "asset": "windows-x64.exe",
+            "path": LAUNCHER, "asset": "windows-x64.exe",
             "size": bytes.len(), "sha256": patch::sha256(bytes).unwrap()
         });
         self.launcher_manifest(TAG, serde_json::json!([entry]));
@@ -209,6 +206,7 @@ impl Site {
             download_base: format!("{}/download", self.base),
             upstream_base: format!("{}/upstream", self.base),
             key: SigningKey::from_bytes(&SEED).verifying_key().to_bytes(),
+            platform: platform::NAME,
         }
     }
     fn sync(&self, server: &Path) -> Result<Outcome, String> {
@@ -409,6 +407,11 @@ fn unsafe_manifests_are_refused_before_any_download_or_write() {
     }
 }
 
+/// Where the site has v1's server manifest for this kind of computer.
+fn server_manifest() -> String {
+    format!("/download/v1/{}", release::manifest_name("server", platform::NAME))
+}
+
 #[test]
 fn bad_assets_tags_and_oversized_files_are_refused() {
     let (folder, site) = (Folder::new(), Site::new());
@@ -428,7 +431,7 @@ fn bad_assets_tags_and_oversized_files_are_refused() {
     }
     // A manifest for another tag than the release being installed is refused too.
     site.publish("v1", &V1, None);
-    let other = site.routes.lock().unwrap()["/download/v1/server-manifest.json"].clone();
+    let other = site.routes.lock().unwrap()[&server_manifest()].clone();
     let text = String::from_utf8(other.2)
         .unwrap()
         .replace(r#""tag":"v1""#, r#""tag":"v0""#);
@@ -440,14 +443,14 @@ fn bad_assets_tags_and_oversized_files_are_refused() {
 #[test]
 fn a_manifest_without_a_valid_release_signature_installs_nothing() {
     let (folder, site) = (Folder::new(), Site::new());
-    let sig = "/download/v1/server-manifest.json.sig";
+    let sig = &format!("{}.sig", server_manifest());
     let attempts: [(&str, Box<dyn Fn(&Site)>); 4] = [
         ("missing", Box::new(|s| s.route(sig, 404, None, Vec::new()))),
         ("short", Box::new(|s| s.route(sig, 200, None, vec![0; 63]))),
         (
             "other key",
             Box::new(|s| {
-                let bytes = s.routes.lock().unwrap()["/download/v1/server-manifest.json"]
+                let bytes = s.routes.lock().unwrap()[&server_manifest()]
                     .2
                     .clone();
                 let forged = SigningKey::from_bytes(&[8; 32]).sign(&bytes).to_bytes();
@@ -457,11 +460,11 @@ fn a_manifest_without_a_valid_release_signature_installs_nothing() {
         (
             "edited after signing",
             Box::new(|s| {
-                let mut bytes = s.routes.lock().unwrap()["/download/v1/server-manifest.json"]
+                let mut bytes = s.routes.lock().unwrap()[&server_manifest()]
                     .2
                     .clone();
                 bytes.push(b' ');
-                s.route("/download/v1/server-manifest.json", 200, None, bytes);
+                s.route(&server_manifest(), 200, None, bytes);
             }),
         ),
     ];
@@ -825,7 +828,8 @@ fn launcher_offers_only_strictly_newer_stable_versions_and_their_own_notes() {
         (TAG, true, false, false),
     ] {
         let json = serde_json::json!({
-            "tag_name": tag, "body": "These release notes", "draft": draft, "prerelease": prerelease
+            "tag_name": tag, "body": "These release notes", "draft": draft, "prerelease": prerelease,
+            "assets": [{"name": release::manifest_name("launcher", platform::NAME)}]
         });
         site.route("/repos/x/releases/latest", 200, None, serde_json::to_vec(&json).unwrap());
         let result = release::launcher_offer(&site.source(), CURRENT, &cancel).unwrap();
@@ -851,9 +855,12 @@ fn non_newer_launcher_cannot_be_installed_directly() {
 fn signed_launcher_update_restarts_and_removes_only_its_own_backup() {
     let (folder, site) = (Folder::new(), Site::new());
     let exe = installed_launcher(&folder);
-    // Native Windows utility: with no arguments it exits with a syntax error, without a UI,
-    // network access, or player state. Wait for *our* child before removing its temporary image.
+    // A system utility: with no arguments it exits at once, without a UI, network access, or
+    // player state. Wait for *our* child before removing its temporary image.
+    #[cfg(windows)]
     let utility = PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32/where.exe");
+    #[cfg(unix)]
+    let utility = PathBuf::from("/usr/bin/true");
     let bytes = fs::read(utility).unwrap();
     site.publish_launcher(&bytes);
     let mut child = site.update(&exe).unwrap().restart().unwrap();
@@ -936,6 +943,7 @@ fn wrong_signature_corrupt_download_and_offsite_redirect_preserve_the_launcher()
     assert_eq!(snapshot(&folder.0), before);
 }
 
+#[cfg(windows)]
 #[test]
 fn read_only_or_locked_executable_remains_intact() {
     use std::os::windows::fs::OpenOptionsExt;
@@ -966,7 +974,7 @@ fn staging_hard_links_are_neither_reused_nor_removed() {
     let player = folder.0.join("player-save");
     fs::write(&player, b"untouched").unwrap();
     site.publish_launcher(b"new launcher");
-    for file in ["osfr-launcher.exe", "osfr-launcher.exe.osfr-part"] {
+    for file in [LAUNCHER.to_owned(), format!("{LAUNCHER}.osfr-part")] {
         let link = dir.join(file);
         fs::hard_link(&player, &link).unwrap();
         assert!(site.update(&exe).is_err());
@@ -982,6 +990,7 @@ fn staging_hard_links_are_neither_reused_nor_removed() {
     assert_eq!(fs::read(exe).unwrap(), b"previous launcher");
 }
 
+#[cfg(windows)]
 #[test]
 fn staging_directory_junction_is_not_followed_or_removed() {
     use std::os::windows::process::CommandExt;
@@ -1005,4 +1014,91 @@ fn staging_directory_junction_is_not_followed_or_removed() {
     assert_eq!(fs::read(canary).unwrap(), b"unrelated executable");
     assert_eq!(fs::read(exe).unwrap(), b"previous launcher");
     fs::remove_dir(stage).unwrap(); // only this test's junction, not its target
+}
+
+/// Another kind of computer than the one this test runs on.
+const OTHER: &str = if cfg!(target_os = "macos") { "linux-arm64" } else { "macos-arm64" };
+
+#[test]
+fn an_update_never_takes_a_file_for_another_kind_of_computer() {
+    let (folder, site) = (Folder::new(), Site::new());
+    let exe = installed_launcher(&folder);
+    let before = snapshot(&folder.0);
+    let entry = site.publish_launcher(b"new launcher");
+    let source = ReleaseSource { platform: OTHER, ..site.source() };
+    let cancel = AtomicBool::new(false);
+    let update = || release::update_launcher(&source, TAG, CURRENT, &exe, &cancel, |_| {}).err().unwrap();
+
+    // The release has a launcher, but not for that computer: the offer and the update both say so.
+    let latest = |assets: serde_json::Value| {
+        let json = serde_json::json!({"tag_name": TAG, "body": "Notes", "assets": assets});
+        site.route("/repos/x/releases/latest", 200, None, serde_json::to_vec(&json).unwrap());
+        release::launcher_offer(&source, CURRENT, &cancel)
+    };
+    let theirs = release::manifest_name("launcher", OTHER);
+    let missing = latest(serde_json::json!([{"name": "launcher-manifest.json"}])).unwrap_err();
+    for error in [missing, update()] {
+        assert!(error.contains(OTHER) && error.ends_with(release::NOT_FOR_THIS_COMPUTER), "{error}");
+    }
+    assert!(latest(serde_json::json!([{"name": theirs}])).unwrap().is_some());
+
+    // A genuine signature on another computer's manifest does not help whoever renames it.
+    for signed_for in [platform::WINDOWS_X64, "linux-x64"] {
+        site.asset_manifest(TAG, &theirs, manifest_json(signed_for, TAG, &serde_json::json!([entry])));
+        let error = update();
+        assert!(error.contains("different kind of computer"), "{signed_for}: {error}");
+    }
+    assert_eq!(site.blob_hits(), 0);
+    assert_eq!(snapshot(&folder.0), before);
+}
+
+#[test]
+fn a_server_for_another_kind_of_computer_is_not_installed() {
+    let (folder, site) = (Folder::new(), Site::new());
+    site.publish("v1", &V1, None);
+    let source = ReleaseSource { platform: OTHER, ..site.source() };
+    let sync = || release::sync(&folder.server(), &source, false, &AtomicBool::new(false), |_| {});
+    let error = sync().unwrap_err();
+    assert!(error.contains(OTHER) && !folder.server().exists(), "{error}");
+    let entries = serde_json::json!([{"path": "bin/osfr-gateway", "size": 1, "sha256": "11".repeat(32), "asset": "g"}]);
+    site.asset_manifest("v1", &release::manifest_name("server", OTHER), manifest_json("windows-arm64", "v1", &entries));
+    let error = sync().unwrap_err();
+    assert!(error.contains("different kind of computer") && !folder.server().exists(), "{error}");
+}
+
+#[cfg(unix)]
+#[test]
+fn installed_server_programs_can_be_started_and_data_cannot() {
+    use std::os::unix::fs::PermissionsExt;
+    let (folder, site) = (Folder::new(), Site::new());
+    site.publish("v1", &[("bin/osfr-gateway", b"gateway"), ("content/a.json", b"{}")], None);
+    site.sync(&folder.server()).unwrap();
+    let mode = |path: &str| fs::metadata(folder.server().join(path)).unwrap().permissions().mode() & 0o111;
+    assert_eq!((mode("bin/osfr-gateway"), mode("content/a.json")), (0o100, 0));
+}
+
+#[test]
+fn a_server_for_another_kind_of_computer_is_replaced_at_the_same_version() {
+    let (folder, site) = (Folder::new(), Site::new());
+    let gateway = format!("bin/{}", platform::program("osfr-gateway"));
+    site.publish("v1", &[(gateway.as_str(), b"gateway v1")], None);
+    site.sync(&folder.server()).unwrap();
+    let marker = folder.server().join(".osfr-release.json");
+    let settings = osfr_launcher::local::LocalSettings::packaged(folder.server().parent().unwrap());
+    let program = settings.program("osfr-gateway");
+    assert!(!settings.missing().contains(&program));
+
+    // The folder is moved here from another kind of computer.
+    let mut manifest: serde_json::Value = serde_json::from_slice(&fs::read(&marker).unwrap()).unwrap();
+    manifest["platform"] = OTHER.into();
+    fs::write(&marker, manifest.to_string()).unwrap();
+    assert!(settings.missing().contains(&program), "PLAY must not start it");
+    assert!(site.sync(&folder.server()).unwrap().installed);
+    assert!(!settings.missing().contains(&program));
+    assert!(!site.sync(&folder.server()).unwrap().installed, "once");
+
+    // The signed release of another kind has the same version, and is not this one.
+    let source = ReleaseSource { platform: OTHER, ..site.source() };
+    let error = release::sync(&folder.server(), &source, false, &AtomicBool::new(false), |_| {}).unwrap_err();
+    assert!(error.contains(OTHER), "{error}");
 }

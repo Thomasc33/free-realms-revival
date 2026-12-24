@@ -1,4 +1,4 @@
-# Builds the launcher from this commit, runs its tests in Wine, and builds and tests the packages.
+# Builds the native launchers from this commit and the packages around them, and tests both.
 name: Packaging checks
 
 on:
@@ -8,36 +8,49 @@ on:
   pull_request:
     paths:
       - 'packaging/**'
-      - 'launcher/vendor/**'
+      - 'launcher/**'
+      - 'savesync/**'
+      - '**/Cargo.lock'
       - 'prototype/osfr-tools/src/bin/freerealms*'
       - 'prototype/osfr-tools/src/bin/freerealms_server/**'
       - '.github/workflows/packag*.yml'
+      - '.github/workflows/native-launchers.yml'
+      - '.github/workflows/release.yml'
 
 permissions:
   contents: read
 
 jobs:
-  launcher:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Tools
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -yq mingw-w64
-          rustup toolchain install 1.99.0 --profile minimal --target x86_64-pc-windows-gnu
-      - name: Build
-        working-directory: launcher
-        run: cargo +1.99.0 build --release --locked --target x86_64-pc-windows-gnu
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: launcher-windows
-          path: launcher/target/x86_64-pc-windows-gnu/release/osfr-launcher.exe
-          if-no-files-found: error
+      - id: version
+        run: sed -n 's/^version = "\(.*\)"$/version=\1/p' launcher/Cargo.toml | head -n 1 >> "$GITHUB_OUTPUT"
 
+  licenses: # of the Rust libraries: every one known, fit for AGPL-3.0-or-later, and in the files the packages hold
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          rustup toolchain install 1.99.0 --profile minimal --no-self-update
+          RUSTUP_TOOLCHAIN=1.99.0 bash packaging/tests/licenses.sh
+
+  launchers:
+    needs: version
+    uses: ./.github/workflows/native-launchers.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
+  # Players of the older Mac and Linux packages still run the Windows launcher in Wine, and it updates itself.
   launcher-tests-in-wine:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -52,18 +65,18 @@ jobs:
           rustup toolchain install 1.99.0 --profile minimal --target x86_64-pc-windows-gnu
       - name: The launcher's own tests in the pinned Wine
         run: |
-          DATA="$HOME/frr" PACKAGE=''
-          mkdir -p "$DATA"
+          DATA="$HOME/frr"
+          mkdir -p "$DATA/wine"
           . packaging/common/pins.sh
-          . packaging/common/core.sh
-          download_wine "$WINE_LINUX_URL" "$WINE_LINUX_SHA256" || { cat "$LOG"; exit 1; }
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 -o "$DATA/wine.tar.xz" "$WINE_LINUX_URL"
+          echo "$WINE_LINUX_SHA256  $DATA/wine.tar.xz" | sha256sum -c
+          tar -xJf "$DATA/wine.tar.xz" -C "$DATA/wine" --strip-components=1
           export WINEPREFIX="$DATA/prefix" WINEDEBUG=-all WINEDLLOVERRIDES='mscoree,mshtml='
           export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUNNER="$DATA/wine/bin/wine"
           xvfb-run -a "$DATA/wine/bin/wine" wineboot -i
           cd launcher
           # Left out because the test needs what Wine lacks, not the launcher: tests/auth.rs asks
-          # PowerShell and uses a Unix path as APPDATA (packaging/tests/linux.sh checks the key
-          # files instead), junction_* need mklink, Wine lets a folder in use be renamed, and the
+          # PowerShell and uses a Unix path as APPDATA, junction_* need mklink, Wine lets a folder in use be renamed, and the
           # sandbox (sandbox.rs, and the game.rs tests that start a game in it) needs integrity
           # labels: in Wine the launcher says so and asks before it joins a stranger's realm.
           cargo +1.99.0 test --locked --target x86_64-pc-windows-gnu --no-fail-fast \
@@ -74,17 +87,59 @@ jobs:
               --skip no_other_ending_starts_it_again --skip sandbox::tests::
 
   linux:
-    needs: launcher
+    needs: [version, launchers]
     uses: ./.github/workflows/package-linux.yml
     with:
-      version: 0.4.0
+      version: ${{ needs.version.outputs.version }}
+
+  server:
+    needs: version
+    uses: ./.github/workflows/package-server.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
+  # The launcher's own tests in Windows, on a PC and on ARM: its pages, moving a world to another device, and the sandbox,
+  # which starts real programs with the game's limits. The released programs are built elsewhere (release.yml for PCs,
+  # native-launchers.yml for ARM).
+  launcher-tests-windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-latest, target: x86_64-pc-windows-msvc }
+          - { runner: windows-11-arm, target: aarch64-pc-windows-msvc }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      RUSTUP_TOOLCHAIN: 1.99.0
+      RUSTFLAGS: -C target-feature=+crt-static
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --target $env:TARGET --no-self-update
+      - name: The launcher
+        working-directory: launcher
+        run: |
+          # The tests refuse a shortened temp folder such as C:\Users\RUNNER~1.
+          $env:TEMP = $env:TMP = $env:RUNNER_TEMP
+          cargo test --locked --target $env:TARGET --no-fail-fast
+      - name: Carrying a world to another device (savesync, once that folder is here)
+        if: ${{ !cancelled() && hashFiles('savesync/Cargo.toml') != '' }}
+        working-directory: savesync
+        run: |
+          $env:TEMP = $env:TMP = $env:RUNNER_TEMP
+          cargo test --locked --target $env:TARGET --no-fail-fast
 
   macos:
-    needs: launcher
+    needs: [version, launchers]
     uses: ./.github/workflows/package-macos.yml
     with:
-      version: 0.4.0
-      with-wine: true
+      version: ${{ needs.version.outputs.version }}
 
   macos-newest: # the same disk image on the newest macOS
     needs: macos
@@ -99,13 +154,33 @@ jobs:
           name: package-macos
           path: dist
       - name: Install and open it
-        env:
-          WITH_WINE: '1'
         run: /bin/bash packaging/tests/macos.sh dist results
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
           name: package-macos-newest-test-results
+          path: results
+          retention-days: 7
+
+  macos-without-rosetta: # the native launcher must open there too. Never run yet, so it must not fail the checks
+    needs: macos
+    continue-on-error: true
+    runs-on: xcode-27 # GitHub's name for its macOS 27 machine
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package-macos
+          path: dist
+      - name: Install and open it
+        run: /bin/bash packaging/tests/macos.sh dist results
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: package-macos-without-rosetta-test-results
           path: results
           retention-days: 7
 

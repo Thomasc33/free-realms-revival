@@ -116,6 +116,11 @@ pub struct RulePolicy {
     pub quest_limits: QuestLimits,
     /// Server-provided card-trade flags keyed by opaque dword ids.
     pub card_trade_flags: Vec<TradeAllowedFlag>,
+    /// The host's choices for this server (`server_rules`): players may cheat on themselves, and
+    /// payouts in percent of the game's own.
+    pub cheats: bool,
+    pub coin_rate: u32,
+    pub xp_rate: u32,
 }
 
 impl Default for RulePolicy {
@@ -130,6 +135,9 @@ impl Default for RulePolicy {
             china_environment: false,
             quest_limits: QuestLimits::default(),
             card_trade_flags: Vec::new(),
+            cheats: false,
+            coin_rate: 100,
+            xp_rate: 100,
         }
     }
 }
