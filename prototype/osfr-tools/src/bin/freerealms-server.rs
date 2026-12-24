@@ -246,7 +246,7 @@ fn command(arguments: &[String]) -> Result<u8, String> {
             .into());
     }
     let world = World { data: data_folder(&args)? };
-    if matches!(name, "setup" | "run" | "doctor" | "backup" | "restore" | "admin" | "allow-key") {
+    if matches!(name, "setup" | "run" | "doctor" | "backup" | "restore" | "admin" | "allow-key" | "invite" | "registry-entry") {
         world.finish_restore()?;
     }
     match name {

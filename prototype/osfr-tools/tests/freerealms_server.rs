@@ -437,19 +437,63 @@ fn the_next_command_puts_back_the_world_of_a_killed_restore() {
     assert!(!previous.exists() && backups.any(|kept| kept.path().join("state/identity.json").exists()));
 }
 
-/// The keys come before the world, so an import that stops at them has done nothing yet.
+/// Killed, or stopped by a full disk, after the world came in and before its keys and settings did.
 #[test]
-fn an_import_that_stopped_at_the_keys_can_be_repeated() {
-    let (host, new) = (Host::new("source"), Host::new("again"));
+fn the_next_command_finishes_a_restore_or_import_without_its_keys() {
+    let (source, new, host) = (Host::new("source"), Host::new("again"), Host::new("again-host"));
+    source.setup();
+    source.ok(&["backup"]);
+    let backup = only_backup(&source);
+    let restore = ["restore", backup.to_str().unwrap(), "--yes"];
+    let import = ["setup", "--yes", "--name", "Again", "--import", source.data.to_str().unwrap()];
+    let file = |host: &Host, name: &str| fs::read(host.data.join(name)).ok();
     host.setup();
-    let import = ["setup", "--yes", "--name", "Again", "--import", host.data.to_str().unwrap()];
-    fs::create_dir_all(new.data.join("keys/listing.key/in the way")).unwrap();
-    new.refused(&import);
-    assert!(!new.data.join("state/identity.accounts.json").exists());
-    fs::remove_dir_all(new.data.join("keys/listing.key")).unwrap();
-    assert!(new.refused(&import).contains("Not ready to start yet"));
-    let identity = |host: &Host| fs::read(host.data.join("keys/server.id")).unwrap();
-    assert_eq!(identity(&new), identity(&host));
+    fs::write(host.data.join("state/mine.txt"), "mine").unwrap();
+    let (own_key, own_settings) = (file(&host, "keys/server.id"), file(&host, "server.conf"));
+    for (host, command) in [(&new, &import[..]), (&host, &restore)] {
+        let key = host.data.join("keys/server.id");
+        let _ = fs::remove_file(&key);
+        if host.data.join("server.conf").exists() {
+            // Its own key again, so that the backup has it.
+            fs::write(&key, own_key.as_ref().unwrap()).unwrap();
+        }
+        let blocked = host.data.join("keys/listing.key");
+        let _ = fs::remove_file(&blocked);
+        fs::create_dir_all(blocked.join("in the way")).unwrap();
+        for command in [command, &["setup", "--yes"], &["restore", backup.to_str().unwrap(), "--yes"]] {
+            let text = host.refused(command);
+            assert!(text.contains("not all of its keys") || text.contains("are not yet"), "{text}");
+        }
+        fs::remove_dir_all(&blocked).unwrap();
+        let (_, text) = host.call(&["setup", "--yes"]);
+        assert!(text.contains("It is finished now"), "{text}");
+        assert_eq!(file(host, "keys/server.id"), file(&source, "keys/server.id"));
+        assert!(!host.data.join("state/.arriving").exists());
+    }
+    assert_eq!(file(&host, "server.conf"), file(&source, "server.conf"));
+    let kept = only_backup(&host);
+    assert_eq!(fs::read(kept.join("state/mine.txt")).unwrap(), b"mine");
+    assert!(fs::read(kept.join("keys/server.id")).ok() == own_key && fs::read(kept.join("server.conf")).ok() == own_settings);
+}
+
+/// A program that does not know `state.lock` makes a world in the gap of a restore.
+#[test]
+fn a_world_made_in_the_gap_gives_way_to_the_one_that_was_here() {
+    let host = Host::new("gap");
+    host.setup();
+    let at = |name: &str| host.data.join(name);
+    let mine = fs::read(at("state/identity.accounts.json")).unwrap();
+    fs::rename(at("state"), at("state.previous")).unwrap();
+    fs::create_dir(at("state.new")).unwrap();
+    fs::create_dir_all(at("state/characters")).unwrap();
+    fs::write(at("state/characters/1.json"), "stray").unwrap();
+    let old_gateway = fs::File::create(at("state/characters/.osfr-gateway.lock")).unwrap();
+    old_gateway.try_lock().unwrap();
+    assert!(host.refused(&["doctor"]).contains("is in use"));
+    drop(old_gateway);
+    assert!(host.ok(&["doctor"]).contains("back in its place"));
+    assert_eq!(fs::read(at("state/identity.accounts.json")).unwrap(), mine);
+    assert_eq!(fs::read(only_backup(&host).join("state/characters/1.json")).unwrap(), b"stray");
 }
 
 #[test]

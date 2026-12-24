@@ -4,7 +4,7 @@
 use super::Arguments;
 use super::config::{Access, Config, address, realm_name};
 use super::doctor::{self, Level};
-use super::files::{LOCALE, World, copy_tree, hold_saves, swap_in, waiting};
+use super::files::{LOCALE, World, copy_tree, copy_world, hold_saves, swap_in, waiting};
 use super::game::GameFiles;
 use super::system::write_private;
 use osfr_tools::net_policy::is_private_network;
@@ -377,14 +377,7 @@ fn import(world: &World, source: &str) -> Result<(), String> {
     let _there = hold_saves(&from)?;
     has_accounts()?;
     println!("Copying the world's players ...");
-    let fresh = world.data.join("state.new");
-    let _ = fs::remove_dir_all(&fresh);
-    copy_tree(&from.join("state"), &fresh)?;
-    // As in `restore`: this world's own mark stays, though it has no accounts yet.
-    if server_rules::cheats_used(&world.state()) {
-        server_rules::remember_cheats(&fresh).map_err(|error| format!("Cannot keep the cheats mark: {error}"))?;
-    }
-    let _ = fs::remove_file(fresh.join("identity.accounts.json.lock"));
+    copy_world(&from, world)?;
     // The launcher keeps its realm's identity with its profile; other folders keep it in keys/.
     let profile = std::env::var_os("APPDATA")
         .map(|home| PathBuf::from(home).join("FreeRealmsExpanded").join("profiles").join("local-realm").join("realm"))
@@ -404,10 +397,9 @@ fn import(world: &World, source: &str) -> Result<(), String> {
     // A world of this program brings its console account along.
     let console = fs::read(from.join("keys").join("console.json")).ok();
     keys.extend(console.clone().map(|bytes| ("console.json", bytes)));
-    if let Some(kept) = world.replace_state(&fresh, "before-import", &keys)? {
+    if let Some(kept) = world.replace_state("before-import", &keys, None)? {
         println!("What was here is kept in {}", kept.display());
     }
-    super::system::private_dir(&world.state())?;
     if console.is_some() {
         return Ok(());
     }

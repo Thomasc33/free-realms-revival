@@ -68,6 +68,12 @@ pub fn examine(world: &World, config: &Config, running: bool) -> Vec<Finding> {
             Err(error) => found.push(bad(format!("{error}. Bring them back with: freerealms-server restore FOLDER"))),
         }
     }
+    if world.half_restored() {
+        found.push(bad(
+            "A restore or import is unfinished: its world is here, but not its keys and settings. Stop the program that plays \
+             on it now, then run doctor again: that finishes it.",
+        ));
+    }
     let folders = ["", "state", "keys", "run"].map(|name| world.data.join(name));
     match folders.iter().filter(|dir| dir.exists()).find_map(|dir| check_private(dir).err()) {
         None => found.push(good("Only you can open the server's keys and saves.")),
