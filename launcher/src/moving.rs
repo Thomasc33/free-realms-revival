@@ -952,7 +952,7 @@ mod tests {
         let (answer, player) = mpsc::channel();
         let (_, notes) = mpsc::channel();
         let stop = Arc::new(AtomicBool::new(false));
-        let worker = std::thread::spawn(move || assert!(!player.recv().unwrap_or(false)));
+        let worker = std::thread::spawn(move || assert!(player.recv().is_err()));
         let mut moving = Moving { job: Some(Job { stop: stop.clone(), notes, worker }), screen: Some(Screen::Question(Question::default(), answer)), after_server: None };
         assert!(moving.busy() && moving.open());
         moving.end();
