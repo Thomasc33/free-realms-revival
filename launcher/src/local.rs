@@ -277,6 +277,14 @@ impl LocalSettings {
         self.bin_dir.join(crate::platform::program(name))
     }
 
+    /// Whether the installed servers know `--stop-with-stdin`. Those for macOS and Linux all do. On Windows
+    /// they do since v0.4.0, the first of our own releases; an older or unknown one would refuse to start
+    /// with it, so it is ended without being asked, as before.
+    fn server_stops_with_stdin(&self) -> bool {
+        let root = self.bin_dir.parent().and_then(Path::parent);
+        cfg!(unix) || root.is_some_and(|root| server_release_at_least(root, (0, 4, 0)))
+    }
+
     /// Required server inputs that do not exist; PLAY refuses while any is missing. The login
     /// key is not one: [`LocalRealm::start`] takes it from the client.
     pub fn missing(&self) -> Vec<PathBuf> {
@@ -756,11 +764,13 @@ impl LocalRealm {
             log_dir,
             identity,
         };
+        let saves = settings.server_stops_with_stdin();
         let gateway = gateway_args(settings, client, &plan);
         realm.spawn(
             &settings.program("osfr-gateway"),
             &gateway,
             "gateway",
+            saves,
         )?;
         if gateway.iter().any(|arg| arg == "--admin-port") {
             // UDP binds before the world loads. Keep reading this run's log until the
@@ -784,7 +794,7 @@ impl LocalRealm {
             realm.wait(|| udp_taken(plan.gateway), "gateway")?;
         }
         let login = login_args(settings, client, &plan);
-        realm.spawn(&settings.program("osfr-login"), &login, "login")?;
+        realm.spawn(&settings.program("osfr-login"), &login, "login", saves)?;
         realm.wait(
             || TcpStream::connect_timeout(&reach(plan.broker), Duration::from_millis(200)).is_ok(),
             "login",
@@ -792,7 +802,7 @@ impl LocalRealm {
         Ok(realm)
     }
 
-    fn spawn(&mut self, exe: &Path, args: &[String], name: &str) -> io::Result<()> {
+    fn spawn(&mut self, exe: &Path, args: &[String], name: &str, saves: bool) -> io::Result<()> {
         let mut options = fs::File::options();
         #[cfg(windows)]
         {
@@ -818,9 +828,10 @@ impl LocalRealm {
         }
         // The server stops when this pipe closes, and the system closes it with the launcher, however
         // that ends: a crashed launcher otherwise leaves its servers on their ports. The child holds
-        // our end. (Every server for these systems knows the option; Windows has a job for this.)
-        #[cfg(unix)]
-        command.arg("--stop-with-stdin").stdin(Stdio::piped());
+        // our end. On Windows a job ends them with the launcher, and the pipe is for the ordinary stop.
+        if saves {
+            command.arg("--stop-with-stdin").stdin(Stdio::piped());
+        }
         self.children.push(command.spawn()?);
         #[cfg(windows)]
         if let Some(child) = self.children.last() {
@@ -952,7 +963,7 @@ mod tests {
                 log_dir: dir.clone(), identity: [0; 32],
             };
             let _ = fs::remove_file(dir.join("gateway.log"));
-            realm.spawn(&exe, &[], "gateway").unwrap();
+            realm.spawn(&exe, &[], "gateway", true).unwrap();
             let started = Instant::now();
             drop(realm);
             started.elapsed()

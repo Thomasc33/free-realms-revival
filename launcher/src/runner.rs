@@ -23,6 +23,8 @@ pub(crate) struct Runner {
     /// Characters in the packages' folder, and whether the settings there are of use too.
     characters: Option<(bring::Found, bool)>,
     copy: Option<mpsc::Receiver<Result<serde_json::Value, String>>>,
+    /// The player chose to start without them, and expects a new world at the next PLAY.
+    pub new_world: Arc<AtomicBool>,
     /// Shown in a Windows build for a screenshot.
     preview: bool,
 }
@@ -313,6 +315,7 @@ impl Launcher {
             (&self.runner.characters, self.launcher_dir.clone(), auth::ensure_app_directory(), pressed == COPY)
         else {
             self.runner.characters = None;
+            self.runner.new_world.store(true, Ordering::Relaxed);
             return;
         };
         let (found, ctx) = (found.clone(), ctx.clone());
@@ -339,12 +342,23 @@ impl Launcher {
                 } else if self.needs_client() && let Some(root) = &self.launcher_dir {
                     self.client = root.join("client").display().to_string();
                 }
-                self.profiles = saved_profiles();
-                self.restore_servers(auth::profiles());
                 self.message = "Your characters are here. Press PLAY.".into();
             }
-            // The window stays open, so the player can try again.
-            Err(error) => self.message = error,
+            Err(error) => {
+                self.message = error;
+                let root = self.launcher_dir.as_ref().filter(|root| root.join("server/state").exists());
+                let Some(root) = root.cloned() else {
+                    return; // the window stays open, so the player can try again
+                };
+                // Another launcher window was first: there is nothing to offer any more.
+                self.runner.characters = None;
+                let client = root.join("client").display().to_string();
+                if self.needs_client() && client_folder_ok(&client) {
+                    self.client = client;
+                }
+            }
         }
+        self.profiles = saved_profiles();
+        self.restore_servers(auth::profiles());
     }
 }

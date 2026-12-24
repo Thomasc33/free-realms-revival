@@ -129,7 +129,14 @@ impl Launcher {
         (self.age.month, self.age.year) = (month, year);
         let escape = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
         match (step, pressed) {
-            _ if escape => self.age.close(),
+            (step, pressed) if escape || pressed == Some(LATER) => {
+                self.age.close();
+                // Hosting saved from last time would ask again at every PLAY of the player's own world.
+                if let Step::Question(Next::HostAndPlay) | Step::Check(Next::HostAndPlay, _) = step {
+                    (self.host, self.host_internet) = (false, false);
+                    self.message = "Hosting is off. PLAY starts your own world, for you alone.".into();
+                }
+            }
             (Step::Question(next), Some(NEXT)) => {
                 self.age.step = age::birth_year(month, &self.age.year, today).map(|year| Step::Check(next, year));
             }
@@ -268,6 +275,27 @@ mod tests {
             app.play_locally();
             app.play();
             app.host_for(&ctx, 0);
+            assert_eq!(app.age.step, None);
+        }
+        std::fs::remove_dir_all(client).unwrap();
+    }
+
+    #[test]
+    fn not_now_to_saved_hosting_leaves_the_own_world_playable() {
+        let client = client("later");
+        for escape in [false, true] {
+            let ctx = egui::Context::default();
+            let mut app = launcher(&ctx, &client);
+            (app.host, app.host_internet, app.selected) = (true, true, 0);
+            app.play_locally();
+            if escape {
+                let key = egui::Key::Escape;
+                frame(&ctx, &mut app, vec![egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE }]);
+            } else {
+                press(&mut app, &ctx, "Not now");
+            }
+            assert!(!app.host && !app.host_internet && app.age.answer.is_none());
+            app.play_locally();
             assert_eq!(app.age.step, None);
         }
         std::fs::remove_dir_all(client).unwrap();

@@ -305,26 +305,12 @@ fn client_text(client: &Path, content: &Path) {
     }
 }
 
-/// T771: start the local servers, make and enroll this PC's local profile once (a marker file
-/// records the enrollment, so a failed one is retried), then prepare and launch the client
-/// against the local login port. The returned realm must live as long as the client.
-fn start_local(
-    local: &LocalSettings,
-    client: &Path,
-    locale: Option<&Path>,
-    settings: LaunchSettings,
-    original_files: bool,
-    protection: Protection,
-    looks: modding::Start,
-) -> Result<(Game, Option<Responder>, LocalRealm), String> {
+/// Make and enroll this PC's local profile once. A marker file records the enrollment, so a failed one is
+/// retried. This is also what makes `server/state`, and so the world.
+fn own_login(local: &LocalSettings) -> Result<(), String> {
     let realm_dir = auth::ensure_profile_directory(LOCAL_PROFILE)
         .map_err(auth_error_message)?
         .join("realm");
-    // The stock creator tables fail osfr-login's pin; the overlay goes into the client copy first.
-    osfr_launcher::local::ensure_creator_overlay(client).map_err(|e| e.to_string())?;
-    character_select_names(client);
-    client_text(client, &local.content);
-    osfr_launcher::client_fixes::apply(client, original_files);
     // Enroll before the servers start: in account-store mode osfr-login refuses a missing store
     // and never creates one from network input. The profile keeps only the fixed local broker.
     let broker = format!("127.0.0.1:{}", osfr_launcher::local::BROKER_PORT);
@@ -365,6 +351,28 @@ fn start_local(
         osfr_launcher::local::make_admin(local, id).map_err(|e| e.to_string())?;
         std::fs::write(&admin, b"").map_err(|e| e.to_string())?;
     }
+    Ok(())
+}
+
+/// T771: start the local servers, then prepare and launch the client against the local login port.
+/// The returned realm must live as long as the client.
+fn start_local(
+    local: &LocalSettings,
+    client: &Path,
+    locale: Option<&Path>,
+    settings: LaunchSettings,
+    original_files: bool,
+    protection: Protection,
+    looks: modding::Start,
+) -> Result<(Game, Option<Responder>, LocalRealm), String> {
+    let realm_dir = auth::ensure_profile_directory(LOCAL_PROFILE)
+        .map_err(auth_error_message)?
+        .join("realm");
+    // The stock creator tables fail osfr-login's pin; the overlay goes into the client copy first.
+    osfr_launcher::local::ensure_creator_overlay(client).map_err(|e| e.to_string())?;
+    character_select_names(client);
+    client_text(client, &local.content);
+    osfr_launcher::client_fixes::apply(client, original_files);
     extra_files(std::path::Path::new(&client));
     looks.dress(client);
     let realm = LocalRealm::start(local, client, &realm_dir).map_err(|e| {
@@ -1122,6 +1130,7 @@ impl Launcher {
         let original_files = self.original_files;
         let looks = self.mods_start(Vec::new());
         let stopping = self.stopping.take();
+        let new_world = self.runner.new_world.clone();
         let (sender, receiver) = mpsc::channel();
         self.pending_local = Some(receiver);
         self.message = starting("Starting the local realm...");
@@ -1129,6 +1138,14 @@ impl Launcher {
             // The last servers still hold the ports and the characters.
             stopping.map(std::thread::JoinHandle::join);
             let _ = sender.send(ready_to_run().and_then(|()| {
+                // No other launcher may put characters here while this one makes the world. Only
+                // systems with the packages' app have something to copy.
+                let making = platform::USES_WINE.then(|| osfr_launcher::bring::starting(&root, new_world.load(Ordering::Relaxed)));
+                let made = making.transpose().and_then(|_making| own_login(&local));
+                if root.join("server/state").exists() {
+                    new_world.store(false, Ordering::Relaxed); // made, or the player hears of the other one now
+                }
+                made?;
                 start_local(
                     &local,
                     &client,
@@ -2442,6 +2459,10 @@ impl eframe::App for Launcher {
 
 impl Drop for Launcher {
     fn drop(&mut self) {
+        // On Windows the servers end with this process, so they get their time to save here.
+        if let Some(stopping) = self.stopping.take() {
+            let _ = stopping.join();
+        }
         if let Some(job) = &self.patch_job {
             job.cancel.store(true, Ordering::Relaxed);
         }

@@ -4,7 +4,7 @@
 //! stays as it is, and after the copy the two are separate.
 use crate::{Result, platform, wine};
 use std::{
-    fs,
+    fs::{self, File},
     path::{Path, PathBuf},
     process::Command,
 };
@@ -35,6 +35,32 @@ fn in_prefix(prefix: &Path) -> Option<Found> {
     })
 }
 
+/// Held while this launcher's own world is made, by a copy or by its first start: one launcher at a time.
+pub struct Making(#[allow(dead_code)] Option<File>);
+
+impl Making {
+    fn take(root: &Path) -> Result<Self> {
+        let disk = |error: std::io::Error| format!("Could not make the launcher's folder: {error}");
+        fs::create_dir_all(root).map_err(disk)?;
+        let file = File::options().create(true).append(true).open(root.join("world.lock")).map_err(disk)?;
+        match file.try_lock() {
+            Ok(()) => Ok(Self(Some(file))),
+            Err(fs::TryLockError::WouldBlock) => Err("Another launcher window is copying your characters or starting your world right now. Wait until it is done, then try again.".into()),
+            Err(fs::TryLockError::Error(_)) => Ok(Self(None)), // a disk without locks must not stop the game
+        }
+    }
+}
+
+/// Before our own world starts. `new`: the player chose to start without the characters of the other app, so
+/// a world that is here by now is another launcher's, and the player hears that first.
+pub fn starting(root: &Path, new: bool) -> Result<Making> {
+    let making = Making::take(root)?;
+    if new && root.join("server/state").exists() {
+        return Err("The world was not started. Another launcher window has made one here in the meantime, new or with your copied characters. Press PLAY to play that one.".into());
+    }
+    Ok(making)
+}
+
 /// Whether the Windows launcher, its servers or its game run: they may be writing.
 fn in_use() -> bool {
     #[cfg(unix)]
@@ -47,7 +73,7 @@ fn in_use() -> bool {
 }
 
 /// Copy characters, server identity, keys and, when there is none, the game to `root` and `config`. All or
-/// nothing. Returns the Windows launcher's settings that also make sense here.
+/// nothing, and only while there is no world here. Returns the Windows launcher's settings that also make sense here.
 pub fn copy(found: &Found, root: &Path, config: &Path) -> Result<serde_json::Value> {
     const RUNNING: &str = "Free Realms is running in the other app. Close the game and its launcher first, then try again.";
     if in_use() {
@@ -57,6 +83,13 @@ pub fn copy(found: &Found, root: &Path, config: &Path) -> Result<serde_json::Val
 }
 
 fn copy_then(found: &Found, root: &Path, config: &Path, still_good: impl Fn() -> Result<()>) -> Result<serde_json::Value> {
+    let _making = Making::take(root)?;
+    let state = root.join("server/state");
+    let still_none = || match state.exists() {
+        true => Err("Nothing was copied. Another launcher window has made a world here in the meantime, new or with your copied characters. PLAY starts that one. The other app still has its characters.".to_owned()),
+        false => Ok(()),
+    };
+    still_none()?;
     let own = config.join("profiles").join(LOCAL_PROFILE);
     let mut parts = vec![
         (found.local.join("client"), root.join("client")),
@@ -66,7 +99,7 @@ fn copy_then(found: &Found, root: &Path, config: &Path, still_good: impl Fn() ->
         parts.push((profile.path(), config.join("profiles").join(profile.file_name())));
     }
     // The characters come last: where they are, the copy is complete.
-    parts.push((found.local.join("server/state"), root.join("server/state")));
+    parts.push((found.local.join("server/state"), state.clone()));
     let beside = |to: &Path, ending: &str| {
         let mut name = to.as_os_str().to_owned();
         name.push(ending);
@@ -76,6 +109,11 @@ fn copy_then(found: &Found, root: &Path, config: &Path, still_good: impl Fn() ->
     clear(); // from a copy that was cut off
     let disk = |error: std::io::Error| format!("The copy did not work, and nothing was kept of it: {error}");
     let mut placed: Vec<&Path> = Vec::new();
+    // Where the key goes that was here. One from an earlier copy stays too.
+    let aside = (1..)
+        .map(|n| beside(&own, &if n == 1 { ".before-copy".to_owned() } else { format!(".before-copy-{n}") }))
+        .find(|path| fs::symlink_metadata(path).is_err())
+        .unwrap_or_default();
     let mut run = || -> Result<()> {
         // What is here stays. Only the key of our own realm makes room for the one that the characters
         // belong to: without characters it opens nothing. It is kept beside it.
@@ -85,9 +123,12 @@ fn copy_then(found: &Found, root: &Path, config: &Path, still_good: impl Fn() ->
             tree(&from.canonicalize().map_err(disk)?, &beside(to, ".copying"), to.starts_with(config))?;
         }
         still_good()?;
+        still_none()?;
         for (_, to) in wanted {
-            if to.exists() {
-                fs::rename(to, beside(to, ".before-copy")).map_err(disk)?;
+            if *to == own && to.exists() {
+                fs::rename(to, &aside).map_err(disk)?;
+            } else if to.exists() {
+                continue; // a game downloaded in the meantime
             }
             fs::rename(beside(to, ".copying"), to).map_err(disk)?;
             placed.push(to);
@@ -99,11 +140,12 @@ fn copy_then(found: &Found, root: &Path, config: &Path, still_good: impl Fn() ->
             let _ = fs::remove_dir_all(to); // our own copies
         }
         if !own.exists() {
-            let _ = fs::rename(beside(&own, ".before-copy"), &own);
+            let _ = fs::rename(&aside, &own);
         }
         clear();
         return Err(error);
     }
+    clear();
     let read = fs::read(found.roaming.join("launcher.json")).ok();
     let mut settings: serde_json::Value = read.and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
     if let Some(settings) = settings.as_object_mut() {
@@ -160,6 +202,7 @@ mod tests {
         write(user.join("Roaming/FreeRealmsExpanded/profiles/friend/key.ed25519"), "theirs");
         write(config.join("profiles/local-realm/key.ed25519"), "unused");
         write(config.join("profiles/friend/key.ed25519"), "mine");
+        write(config.join("profiles/local-realm.before-copy/key.ed25519"), "older");
         let found = in_prefix(&top.join("prefix")).unwrap();
         let key = config.join("profiles/local-realm/key.ed25519");
 
@@ -173,6 +216,71 @@ mod tests {
         assert_eq!(fs::read_to_string(&key).unwrap(), "key");
         assert!(root.join("client/FreeRealms.exe").is_file() && user.join("Local/FreeRealmsExpanded/client/FreeRealms.exe").is_file());
         assert_eq!(fs::read_to_string(config.join("profiles/friend/key.ed25519")).unwrap(), "mine");
+        assert_eq!(fs::read_to_string(config.join("profiles/local-realm.before-copy-2/key.ed25519")).unwrap(), "unused");
+        assert_eq!(fs::read_to_string(config.join("profiles/local-realm.before-copy/key.ed25519")).unwrap(), "older");
+        fs::remove_dir_all(&top).unwrap();
+    }
+    /// Two launchers show the offer. Whoever is first makes the world; the other one changes nothing.
+    #[test]
+    fn of_two_launchers_only_one_makes_the_world() {
+        let top = std::env::temp_dir().join(format!("osfr-two-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&top);
+        let write = |path: PathBuf, text: &str| {
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        };
+        let user = top.join("prefix/drive_c/users/me/AppData");
+        write(user.join("Local/FreeRealmsExpanded/server/state/1.json"), "copied");
+        write(user.join("Local/FreeRealmsExpanded/client/FreeRealms.exe"), "game");
+        write(user.join("Roaming/FreeRealmsExpanded/profiles/local-realm/key"), "copied");
+        let found = in_prefix(&top.join("prefix")).unwrap();
+        let read = |path: PathBuf| fs::read_to_string(path).unwrap();
+        let folders = |name: &str| (top.join(name).join("root"), top.join(name).join("config"));
+
+        // Another copy and a first start while a copy runs, and after it.
+        let (root, config) = folders("copy");
+        copy_then(&found, &root, &config, || {
+            assert!(copy_then(&found, &root, &config, || Ok(())).unwrap_err().contains("right now"));
+            assert!(starting(&root, true).is_err_and(|error| error.contains("right now")));
+            Ok(())
+        })
+        .unwrap();
+        assert!(copy_then(&found, &root, &config, || Ok(())).unwrap_err().starts_with("Nothing was copied."));
+        assert!(starting(&root, true).is_err_and(|error| error.starts_with("The world was not started.")));
+        assert!(starting(&root, false).is_ok());
+        assert_eq!((read(root.join("server/state/1.json")), read(config.join("profiles/local-realm/key"))), ("copied".into(), "copied".into()));
+        assert!(root.join("client/FreeRealms.exe").is_file() && !config.join("profiles/local-realm.before-copy").exists());
+
+        // A copy while a world starts for the first time, and after it.
+        let (root, config) = folders("start");
+        let making = starting(&root, true).unwrap();
+        write(config.join("profiles/local-realm/key"), "new");
+        assert!(copy_then(&found, &root, &config, || Ok(())).unwrap_err().contains("right now"));
+        write(root.join("server/state/1.json"), "new");
+        drop(making);
+        assert!(copy_then(&found, &root, &config, || Ok(())).unwrap_err().starts_with("Nothing was copied."));
+        assert_eq!((read(root.join("server/state/1.json")), read(config.join("profiles/local-realm/key"))), ("new".into(), "new".into()));
+
+        // Real threads at once: exactly one of three.
+        let (root, config) = folders("race");
+        let gate = std::sync::Barrier::new(3);
+        let start = || {
+            gate.wait();
+            let _making = starting(&root, true)?;
+            write(config.join("profiles/local-realm/key"), "new");
+            write(root.join("server/state/1.json"), "new");
+            Ok::<_, String>(())
+        };
+        let copy = || {
+            gate.wait();
+            copy_then(&found, &root, &config, || Ok(())).map(drop)
+        };
+        let won = std::thread::scope(|scope| {
+            let all = [scope.spawn(start), scope.spawn(copy), scope.spawn(copy)];
+            all.into_iter().map(|one| one.join().unwrap()).filter(Result::is_ok).count()
+        });
+        assert_eq!(won, 1);
+        assert_eq!(read(root.join("server/state/1.json")), read(config.join("profiles/local-realm/key")));
         fs::remove_dir_all(&top).unwrap();
     }
 }

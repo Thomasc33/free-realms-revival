@@ -247,6 +247,20 @@ mod tests {
     #[ignore = "requires a packaged gateway and isolated APPDATA"]
     fn disposable_admin_realm() {
         use osfr_launcher::local;
+        // In a child process, so that the login made here stays out of the real home on every system.
+        if std::env::var_os("OSFR_ADMIN_TEST_CHILD").is_none() {
+            let scratch = std::env::var_os("APPDATA").unwrap();
+            let run = Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "admin_api::tests::disposable_admin_realm", "--ignored", "--nocapture"])
+                .env("OSFR_ADMIN_TEST_CHILD", "1")
+                .env("HOME", &scratch)
+                .env("XDG_CONFIG_HOME", &scratch)
+                .output()
+                .unwrap();
+            let said = String::from_utf8_lossy(&run.stdout);
+            assert!(run.status.success() && said.contains("1 passed"), "{said}{}", String::from_utf8_lossy(&run.stderr));
+            return;
+        }
         let server = PathBuf::from(std::env::var_os("OSFR_ADMIN_TEST_SERVER").unwrap());
         let scratch = PathBuf::from(std::env::var_os("APPDATA").unwrap());
         assert!(server.is_absolute() && scratch.is_absolute() && scratch.ends_with("osfr-admin-test"));
