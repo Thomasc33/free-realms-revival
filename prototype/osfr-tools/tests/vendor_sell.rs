@@ -45,7 +45,7 @@ use std::{
 // ---------------------------------------------------------------------------------------------
 
 const VENDOR_ID: u64 = 9_500_000_339;
-/// Default-state fixtures from `lab/references/rust-gameplay/inventory.json`.
+/// The three items `seed_bag` puts in the bag of every `Counter`.
 const SELLABLE_INSTANCE: i32 = 14; // definition 75060 (bought for 750), not equipped
 const EQUIPPED_INSTANCE: i32 = 34; // definition 21683, sell price 5, equipped
 /// Definition 60820: no store row, and its client definition sets NoSale, so neither the store
@@ -142,6 +142,30 @@ fn changed_stacks(before: &InventoryState, after: &InventoryState) -> Vec<i32> {
 // Service layer: NpcInteraction + CoinShop
 // ---------------------------------------------------------------------------------------------
 
+/// The same bag on every machine: the default state is a captured character, and it can be empty.
+fn seed_bag(state: &mut InventoryState) {
+    let seeds = [(SELLABLE_INSTANCE, 75060), (EQUIPPED_INSTANCE, 21683), (UNCATALOGUED_INSTANCE, 60820)];
+    let seeded = |id: i32| seeds.iter().any(|(seed, _)| *seed == id);
+    state.items.retain(|item| !seeded(item.id));
+    for entry in state.equipment.iter_mut().filter(|entry| seeded(entry.item_id)) {
+        entry.item_id = 0;
+    }
+    state.items.extend(seeds.map(|(id, definition_id)| InventoryItem {
+        definition_id,
+        tint: 0,
+        id,
+        count: 1,
+        consumed_count: 0,
+        stored_count: 0,
+        last_cast_time: 0,
+        rental: None,
+        ability_count: 0,
+        activate_enabled: false,
+    }));
+    let legs = state.equipment.iter_mut().find(|entry| entry.slot == 4).expect("a job with a legs slot");
+    legs.item_id = EQUIPPED_INSTANCE;
+}
+
 struct Counter {
     service: NpcInteraction,
     shop: CoinShop,
@@ -157,6 +181,7 @@ impl Counter {
             .state()
             .clone();
         state.coins = coins;
+        seed_bag(&mut state);
         tweak(&mut state);
         let inventory = Inventory::load(&directory, Some(state)).expect("test state is valid");
         let catalogue = StoreCatalogue::load(&content_dir().join("stores.json")).unwrap();

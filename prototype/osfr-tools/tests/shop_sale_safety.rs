@@ -169,10 +169,11 @@ fn unbound_pet_definition() -> Vec<u8> {
     bytes
 }
 
-/// Add the fixture-only type-2 row and price it in the fixture's own vendor copy.
+/// Add the fixture-only type-2 row and price it in the fixture's own vendor copy, beside one item
+/// that is for sale: a shop with nothing to sell does not open.
 fn stock_unbound_pet(fixture: &VendorFixture) {
     fixture.define_item(UNBOUND_PET, &unbound_pet_definition());
-    fixture.stock_price_coins(&[(UNBOUND_PET, 10_000)]);
+    fixture.stock_price_coins(&[(UNBOUND_PET, 10_000), (FURNITURE, 200)]);
     let inventory = Inventory::load(fixture.content(), None).expect("fixture inventory loads");
     assert_eq!(
         inventory
