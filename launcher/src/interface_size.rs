@@ -20,7 +20,7 @@ const PROGRAM: Fix = Fix {
     fixed: "9c5b9584e16d0869ceabacb70b6e44c5c02c810480c8c3dd2108c317bfff4a00",
     // Every later patch must list here the `fixed` hash of each one that was released, or players who
     // have that program keep it.
-    previous: &[],
+    previous: &["2900bf37ef9948479f963a651a1ed0819a6435e83506ba55e1caae272524bd99"],
     make: |program| patched(program, include_bytes!("../../tools/client-fixes/interface_scale.patch")),
 };
 
