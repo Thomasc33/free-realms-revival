@@ -88,6 +88,7 @@ fn completed_chapter(
         provisioned: Default::default(),
         treats: None,
         aside: Default::default(),
+        aside_selected: None,
     }
 }
 

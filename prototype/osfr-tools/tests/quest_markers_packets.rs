@@ -149,6 +149,7 @@ fn saved_state(quests: &[(u32, QuestStatus, u32)]) -> QuestState {
         provisioned: Default::default(),
         treats: None,
         aside: Default::default(),
+        aside_selected: None,
     }
 }
 
