@@ -325,6 +325,14 @@ impl Doors {
         battles.iter().filter(|b| !self.replaces(b))
     }
 
+    /// A starter that stands or opens by the viewer's own journal. The shared world must not
+    /// draw it for everybody or answer its clicks.
+    pub(in crate::encounter) fn personal(&self, guid: u64) -> bool {
+        self.table.as_ref().is_some_and(|table| table.entrances.iter().any(|row| {
+            row.guid == guid && (row.quest_gate.is_some() || row.quest_starter.is_some())
+        }))
+    }
+
     /// An actor that never walks (a door).
     pub(in crate::encounter) fn fixed(&self, guid: u64) -> bool {
         self.rows.get(&guid).is_some_and(|door| door.fixed)

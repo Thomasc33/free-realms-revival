@@ -87,6 +87,27 @@ fn chapter_one_ends_with_the_queen_cured_and_geoffrey_gone() {
     }
 }
 
+/// On a live server the shared world draws battle starters for everybody. One that hangs on the
+/// player's own quest must stay a person to talk to until that quest reaches the battle.
+#[test]
+fn a_shared_world_leaves_quest_starters_to_the_player() {
+    const GEOFFREY: u64 = 9_000_000_330;
+    let fixture = battle_fixture().with_bulk_quests();
+    add_battles(&fixture);
+    add_combat_kits(&fixture);
+    let (mut state, _) = shipped().eligible(&fixture.game(None).state(), &[LAST_HOPE]);
+    seed_active_profile(&mut state, 43, &[]);
+    state.npc_quests.as_mut().unwrap().quests.insert(LAST_HOPE,
+        QuestProgress { status: QuestStatus::Active, counts: vec![1, 0, 0, 0, 0, 0] });
+    let (at, _) = shipped().giver(CHARACTER, GEOFFREY).unwrap();
+    let mut client = Client::new(fixture.game(Some(state)), at);
+    let field = client.game.take_shared_fields().unwrap();
+    assert!(field.interest_candidates(false).iter().all(|actor| actor.guid != GEOFFREY));
+    let click = client.send(npc_interact(GEOFFREY)).unwrap();
+    assert!(click.shared_field.is_none());
+    menu_option(&click, TALK_LABEL);
+}
+
 const SECRET_INGREDIENT: u32 = 3_958_158;
 const EYE: u32 = 3_958_528;
 const EGGS: u32 = 3_958_529;
