@@ -321,12 +321,16 @@ fn minigame_busy_rule_rejects_summon_without_mutation() {
     assert_eq!(service.active_pet_id(), None);
 }
 
+/// A file of the analysis lab. Read when the test runs, so the other tests compile without the lab.
+fn lab(file: &str) -> String {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../lab").join(file);
+    std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+}
+
 #[test]
 fn species_catalog_has_field_sources_and_resolved_or_unresolved_item_ids() {
     let content: Value = serde_json::from_str(include_str!("../data/content/pets.json")).unwrap();
-    let startup: Value = serde_json::from_str(include_str!(
-        "../../../../lab/content/startup-snapshot/startup.json"
-    ))
+    let startup: Value = serde_json::from_str(&lab("content/startup-snapshot/startup.json"))
     .unwrap();
     let species = content["species"].as_array().unwrap();
     let item_ids: std::collections::BTreeSet<_> = startup["catalogues"]["item_definitions"]
@@ -432,12 +436,10 @@ fn species_catalog_has_field_sources_and_resolved_or_unresolved_item_ids() {
 #[test]
 fn client_pet_bindings_exist_and_species_ids_are_unique() {
     let content: Value = serde_json::from_str(include_str!("../data/content/pets.json")).unwrap();
-    let startup: Value = serde_json::from_str(include_str!(
-        "../../../../lab/content/startup-snapshot/startup.json"
-    ))
+    let startup: Value = serde_json::from_str(&lab("content/startup-snapshot/startup.json"))
     .unwrap();
     let asset_names: std::collections::BTreeSet<_> =
-        include_str!("../../../../lab/extracted/client-assets/catalog.tsv")
+        lab("extracted/client-assets/catalog.tsv")
             .lines()
             .skip(1)
             .filter_map(|line| line.split('\t').nth(2))

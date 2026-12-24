@@ -72,6 +72,10 @@ const CONSUMERS: [(&str, &[&str], usize, usize); 2] = [
     ("collection_catalogue.json", &["item_definition_id"], 231, 0),
 ];
 
+fn resolved(inventory: &Inventory, wanted: &BTreeSet<i32>) -> usize {
+    wanted.iter().filter(|id| inventory.has_definition(**id)).count()
+}
+
 fn captured_ids() -> BTreeSet<i32> {
     read(&data("release/inventory.json"))["definitions"]
         .as_array()
@@ -138,7 +142,7 @@ fn release_content_alone_resolves_the_shop_vendor_recipe_and_collection_ids() {
         // What stays unresolved is only ids the original table lacks (Legacy-only; the lab keeps them).
         for id in wanted.iter().filter(|id| !after.has_definition(**id)) {
             assert!(
-                reconstruction_only.contains(&i64::from(*id)),
+                exceptions.contains(id),
                 "{file}: item {id} is missing from the table and is not a known reconstruction-only id"
             );
         }
@@ -162,9 +166,10 @@ fn the_captured_rows_alone_resolve_exactly_the_ids_before_the_table() {
     for id in stock_and_recipe_ids() {
         assert_eq!(before.has_definition(id), captured.contains(&id), "captured item {id}");
     }
-    for (file, keys, captured, _) in CONSUMERS {
+    for (file, keys, expected, _) in CONSUMERS {
         let mut wanted = BTreeSet::new();
         ids(&read(&content_dir().join(file)), keys, &mut wanted);
+        assert_eq!(resolved(&before, &wanted), expected, "{file} before the table");
         for id in wanted {
             assert_eq!(before.has_definition(id), captured.contains(&id), "{file}: captured item {id}");
         }

@@ -275,7 +275,7 @@ fn every_character_gets_a_non_zero_account_id() {
 }
 
 /// T813: the lobby bodies, spelled out in the client readers' order: 94 AddGroups (`101583f0`),
-/// 92 Join (`10163b20`), 291 ChangeLobbyDisplay (`1015e5f0`).
+/// 92 Join (`10163b20`). No 291 for the root group: `the_casual_lobby_sits_in_the_root_as_a_group_with_buttons` has it.
 #[test]
 fn the_lobby_bodies_match_the_client_readers() {
     let lobby = osfr_tools::card_game::Lobby {
@@ -284,7 +284,7 @@ fn the_lobby_bodies_match_the_client_readers() {
         role: 2,
         collection: Vec::new(),
     };
-    let [groups, join, display] = card_service::lobby_entry(7, &lobby, "Tester");
+    let [groups, join] = card_service::lobby_entry(7, &lobby, "Tester");
     // 94 v1 (`101583f0`): headers, account, one group (`10158350`), then the `Lobby` (`10155710`):
     // its header (103 v3), five absent property sets, five empty role lists, containing group 0,
     // group, type, no deck, tournament round 0, sub-state 0.
@@ -319,11 +319,6 @@ fn the_lobby_bodies_match_the_client_readers() {
         ]
         .concat()
     );
-    // 291 v1 (`1015e5f0`): headers, account, group.
-    assert_eq!(
-        display,
-        [&headers(&[0x23, 0x12], 1)[..], &[0x07, 0x0C]].concat()
-    );
 }
 
 /// "Play a Game" joins group 2: a group in the root, of the type the lobby screen gives its
@@ -340,6 +335,7 @@ fn the_casual_lobby_sits_in_the_root_as_a_group_with_buttons() {
     // Containing group 1, group 2, type 2, no deck, tournament round 0, sub-state 0.
     assert_eq!(groups[groups.len() - 6..], [0x01, 0x02, 0x02, 0x01, 0x00, 0x00]);
     assert!(join.starts_with(&[&headers(&[0x2C, 0x05], 4)[..], &[0x07, 0x02, 0x01]].concat()));
+    // 291 v1 (`1015e5f0`): headers, account, group.
     assert_eq!(display, [&headers(&[0x23, 0x12], 1)[..], &[0x07, 0x02]].concat());
 }
 
