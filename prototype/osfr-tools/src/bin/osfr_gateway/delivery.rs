@@ -393,7 +393,9 @@ impl Session {
 
 impl SharedWorld {
     /// Relay a heart once per kill, or a weapon effect once per cast or periodic tick.
-    /// The caster already received their share. Save each member before the heal shows.
+    /// The caster already received their share. Save each member before the heal shows. A member
+    /// who cannot be healed, told or saved never costs the caster or the other members anything;
+    /// a failed save ends that member's session.
     pub(super) fn heal_group(
         &self,
         caster: u64,
@@ -401,13 +403,13 @@ impl SharedWorld {
         heal: osfr_tools::encounter::GroupHeal,
         membership: &mut World,
         sessions: &mut SessionMap,
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    ) {
         let Some(group) = self.social.group_of(caster) else {
-            return Ok(());
+            return;
         };
         // (R) One heal per kill per instance: a seeded field reuses kill ids.
         let Some(instance) = membership.claim_group_heal(caster, heal.kill) else {
-            return Ok(());
+            return;
         };
         let members = self.social.group_members(group).unwrap_or_default();
         for &guid in members.iter().filter(|&&g| g != caster) {
@@ -425,16 +427,27 @@ impl SharedWorld {
                 continue;
             }
             let mut staged = session.gateway.clone();
-            let healed = staged.receive_group_heal(&heal)?;
+            let healed = match staged.receive_group_heal(&heal) {
+                Ok(healed) => healed,
+                Err(error) => {
+                    event(json!({"event":"group_heal_refused","character":guid,"reason":error.to_string()}));
+                    continue;
+                }
+            };
             if healed.changed {
-                save(&session.state_path, &staged.snapshot())?;
+                if let Err(error) = save(&session.state_path, &staged.snapshot()) {
+                    session.fail_save(error);
+                    continue;
+                }
                 session.gateway = staged;
             }
             for reply in healed.replies {
-                session.queue_shared_message(&wrap_application(&reply))?;
+                if let Err(error) = session.queue_shared_message(&wrap_application(&reply)) {
+                    Server::refuse_field_delivery(session, error);
+                    break;
+                }
             }
         }
-        Ok(())
     }
 
     /// W162: `packets` for other players in interest range of `session`. Live appearance updates

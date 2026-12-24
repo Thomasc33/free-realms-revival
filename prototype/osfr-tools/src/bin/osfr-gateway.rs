@@ -2239,7 +2239,7 @@ impl Session {
             event(json!({"event":"world_ready","state":self.gateway.state()}));
         }
         if let Some(heal) = outcome.group_heal {
-            world.heal_group(self.character_guid, self.gateway.state().zone_id, heal, membership, sessions)?;
+            world.heal_group(self.character_guid, self.gateway.state().zone_id, heal, membership, sessions);
         }
         Ok(true)
     }
@@ -3157,9 +3157,7 @@ impl Server {
         }
         // Relay only after the tick commits, so staged gateways cannot overwrite a heal.
         for (caster, zone, heal) in heals {
-            if let Err(error) = self.world.heal_group(caster, zone, heal, &mut self.membership, &mut self.sessions) {
-                event(json!({"event":"group_heal_refused","caster":caster,"reason":error.to_string()}));
-            }
+            self.world.heal_group(caster, zone, heal, &mut self.membership, &mut self.sessions);
         }
         Ok(())
     }
