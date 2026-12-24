@@ -416,8 +416,8 @@ fn work(root: &Path, task: Task, stop: &AtomicBool, tell: &dyn Fn(Note)) -> Resu
         }
         Task::Restore(name) => {
             own.room_for_earlier()?;
-            let said = match world.restore(&name) {
-                Ok(_) => {
+            let said = match go_back(&own, &world, &name) {
+                Ok(()) => {
                     changed(&own, &world, tell);
                     let mut said = "You are back in that world. PLAY starts it. The one you had is kept here.".to_owned();
                     if !closed_before && own.local.whitelist().is_file() {
@@ -425,7 +425,7 @@ fn work(root: &Path, task: Task, stop: &AtomicBool, tell: &dyn Fn(Note)) -> Resu
                     }
                     said
                 }
-                Err(_) if own.cut_off() => UNFINISHED.into(),
+                Err(_) if own.unfinished() => UNFINISHED.into(),
                 Err(error) => error.to_string(),
             };
             list(&own, &world, said, tell)
@@ -478,6 +478,8 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
         history: bool,
         /// From the player's yes until all is noted.
         turn: Option<Making>,
+        /// The world that was here at that yes.
+        before: [Option<Vec<u8>>; 2],
         /// Why a yes could not be followed.
         why: Option<String>,
     }
@@ -522,7 +524,7 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
             seen.admin = admin && said == Answer::Admin;
             if yes {
                 match own.turn() {
-                    Ok(turn) => seen.turn = Some(turn),
+                    Ok(turn) => (seen.turn, seen.before) = (Some(turn), own.trace()),
                     Err(why) => {
                         seen.why = Some(why);
                         return false;
@@ -534,11 +536,13 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
             yes
         },
     );
-    let Seen { device, sent, wanted, kept, received, admin, history, turn: _turn, why } = seen.into_inner();
+    let Seen { device, sent, wanted, kept, received, admin, history, turn: _turn, before, why } = seen.into_inner();
     let unchanged = format!("Nothing was changed on this {HERE}.");
     let mut again = false;
     let mut lines = Vec::new();
     let there = format!("Your world is on {device}. You can close this window.");
+    // A move that failed at its very end, or that the phone's next question finished, is one that worked.
+    let received = received || wanted && !own.cut_off() && own.trace() != before;
     if received && history {
         changed(own, world, tell);
         lines.push(there);
@@ -561,10 +565,13 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
         if !closed_before && own.local.whitelist().is_file() {
             lines.push(NOBODY_NEW.into());
         }
-    } else if wanted && own.cut_off() {
+    } else if wanted && own.unfinished() {
         tell(Note::Changed);
         lines.push(UNFINISHED.into());
         lines.extend(own.room_for_earlier().err());
+    } else if wanted && own.keep_waiting() {
+        lines.push(format!("The world from {device} could not be put in place. It is kept under {EARLIER}: you can go to it there."));
+        lines.push(format!("Nothing else was changed on this {HERE}."));
     } else {
         match done {
             // First: a phone that keeps its own world has fetched this one too, as a copy.
@@ -687,6 +694,14 @@ fn access(all: &[Access], here: bool) -> Vec<String> {
     lines
 }
 
+fn go_back(own: &Own, world: &World, name: &str) -> savesync::Result<()> {
+    let _ = world.snapshot(); // notes what was played last, or `restore` would do it and leave another trace
+    let before = own.trace();
+    let done = world.restore(name).map(drop);
+    // One that failed at its very end has worked too.
+    if !own.cut_off() && own.trace() != before { Ok(()) } else { done }
+}
+
 fn list(own: &Own, world: &World, said: String, tell: &dyn Fn(Note)) -> Result<(), String> {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
     let kept = world.backups().map_err(|error| own.explain(&error))?;
@@ -793,6 +808,12 @@ mod tests {
 
     #[cfg(unix)]
     fn bring_as(own: &Own, phone: &Own, answers: impl Fn(&Question) -> Answer) -> Vec<String> {
+        bring_then(own, phone, answers, |_, _| ())
+    }
+
+    /// `then`: what the phone still asks before it hangs up.
+    #[cfg(unix)]
+    fn bring_then(own: &Own, phone: &Own, answers: impl Fn(&Question) -> Answer, then: impl FnOnce(&World, &mut savesync::nearby::Joined) + Send) -> Vec<String> {
         let (world, theirs) = (own.open().unwrap(), phone.open().unwrap());
         let offer = Offer::open(&[std::net::Ipv4Addr::LOCALHOST.into()], LIFE).unwrap();
         let code = offer.code().to_owned();
@@ -803,6 +824,7 @@ mod tests {
                 let seen = savesync::plan(&theirs, &mut there).unwrap();
                 let mine = matches!(seen, savesync::Plan::Choose { .. }).then_some(savesync::Choice::Mine);
                 let _ = savesync::carry_out(&theirs, &mut there, &seen, mine);
+                then(&theirs, &mut there);
             });
             let tell = |note| match note {
                 Note::Ask(question, answer) => answer.send(answers(&question)).unwrap(),
@@ -931,6 +953,73 @@ mod tests {
         let said = bring(&own, &phone, || std::fs::write(here.join("server/bin/osfr-account"), "#!/bin/sh\nexit 1\n").unwrap());
         assert!(said[0].contains("could not be used") && said[1].starts_with("Nothing was changed"), "{said:?}");
         [here, there].into_iter().for_each(|root| std::fs::remove_dir_all(root).unwrap());
+    }
+
+    /// The first step of the last three works, but not its flush: the world here has not moved, and the next
+    /// start would delete the one from the phone.
+    #[cfg(unix)]
+    #[test]
+    fn a_world_that_waits_beside_the_old_one_is_kept_and_not_called_here() {
+        use own_world::tests::played;
+        use std::{fs, os::unix::fs::PermissionsExt};
+        let ((here, own), (there, phone)) = (played("waits", "Kim"), played("waits-phone", "Ari"));
+        let server = here.join("server");
+        let readable = |yes| fs::set_permissions(&server, fs::Permissions::from_mode(if yes { 0o755 } else { 0o333 })).unwrap();
+        let has = |name: &str| fs::read_to_string(own.local.account_store()).unwrap().contains(name);
+        let said = bring(&own, &phone, || readable(false));
+        readable(true);
+        assert!(has("Kim") && said[0].contains("could not be put in place") && said[0].contains(EARLIER), "{said:?}");
+        own.prepare().unwrap();
+        assert!(has("Kim"));
+        let world = own.open().unwrap();
+        world.restore(&world.backups().unwrap()[0].name).unwrap();
+        assert!(has("Ari"));
+        [here, there].into_iter().for_each(|root| fs::remove_dir_all(root).unwrap());
+    }
+
+    /// The last step fails, and the phone's next question lets `savesync` finish it.
+    #[cfg(unix)]
+    #[test]
+    fn a_move_that_was_finished_late_is_told_as_done() {
+        use own_world::tests::played;
+        use std::{fs, os::unix::fs::PermissionsExt};
+        let ((here, own), (there, phone)) = (played("late", "Kim"), played("late-phone", "Ari"));
+        let kept = here.join("server/state-backups");
+        fs::create_dir_all(&kept).unwrap();
+        let writable = |yes| fs::set_permissions(&kept, fs::Permissions::from_mode(if yes { 0o755 } else { 0o555 })).unwrap();
+        let ask = |_: &Question| {
+            writable(false);
+            Answer::Yes
+        };
+        let said = bring_then(&own, &phone, ask, |theirs, there| {
+            writable(true);
+            savesync::plan(theirs, there).unwrap();
+        });
+        assert!(fs::read_to_string(own.local.account_store()).unwrap().contains("Ari") && !own.cut_off());
+        assert!(said[0].contains("now has the progress") && said[1].contains("is kept"), "{said:?}");
+        [here, there].into_iter().for_each(|root| fs::remove_dir_all(root).unwrap());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn going_back_that_was_refused_is_not_told_as_done() {
+        use own_world::tests::played;
+        use std::fs;
+        let ((here, own), (there, phone)) = (played("back", "Kim"), played("back-phone", "Ari"));
+        bring(&own, &phone, || ());
+        let (world, store) = (own.open().unwrap(), own.local.account_store());
+        let name = world.backups().unwrap()[0].name.clone();
+        let played_on = fs::read_to_string(&store).unwrap().replace("Vale", "Dale");
+        fs::write(&store, &played_on).unwrap();
+        let tool = here.join("server/bin/osfr-account");
+        let works = fs::read(&tool).unwrap();
+        fs::write(&tool, "#!/bin/sh\nexit 1\n").unwrap();
+        assert!(go_back(&own, &world, &name).is_err());
+        assert_eq!(fs::read_to_string(&store).unwrap(), played_on);
+        fs::write(&tool, works).unwrap();
+        go_back(&own, &world, &name).unwrap();
+        assert!(fs::read_to_string(&store).unwrap().contains("Kim"));
+        [here, there].into_iter().for_each(|root| fs::remove_dir_all(root).unwrap());
     }
 
     #[cfg(unix)]
