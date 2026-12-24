@@ -94,7 +94,7 @@ fn refuse_foreign_folder(data: &Path) -> Result<(), String> {
             data.display()
         ));
     }
-    let known = ["content", "terrain", "client", "state", "keys", "logs", "backups", "run", "mods", "mod-packs", "modded-content"];
+    let known = ["content", "terrain", "client", "state", "state.lock", "keys", "logs", "backups", "run", "mods", "mod-packs", "modded-content"];
     let Ok(entries) = fs::read_dir(data) else { return Ok(()) };
     for entry in entries.flatten() {
         // `.new` and `.previous` are left by a setup that was interrupted.
@@ -353,7 +353,7 @@ fn import(world: &World, source: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// A gateway holds this lock while it runs on a world (`save_leases` in osfr-gateway).
+/// A gateway holds this lock while it runs on a world (`osfr_tools::save_lease`).
 fn in_use(from: &Path) -> Result<(), String> {
     let lock = from.join("state").join("character.json.gateway.lock");
     match fs::File::open(lock) {

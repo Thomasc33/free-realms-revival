@@ -9,6 +9,7 @@ use osfr_tools::{
     identity::Resources,
     login::{DEFAULT_GATEWAY_TICKET, LoginConfig, LoginService},
     login_auth::login_handle_hash,
+    save_lease,
 };
 use std::{
     fs, io,
@@ -41,7 +42,8 @@ pub struct SoloConfig {
     /// The player's own client files: `Resources/`, `locale/en_us_data.dat` and, until the login
     /// key was taken from it once, `FreeRealms.exe`. Read only.
     pub client: PathBuf,
-    /// The save, laid out as a PC's `server/state`. Move or replace it only while stopped.
+    /// The save, laid out as a PC's `server/state`. Move or replace it only while stopped. The lock
+    /// that says so is a file beside it, `state.lock` if the folder is called `state`.
     pub state: PathBuf,
     /// This device's keys and what staff commands place in the world, for this one `state`. Never
     /// leaves the device.
@@ -55,9 +57,19 @@ pub struct Solo {
     gateway: gateway::control::Handle,
     /// The gateway, until it is stopped.
     world: Option<JoinHandle<Result<(), String>>>,
-    /// The gateway's own locks, kept until the door is shut too: it writes the account store.
-    _leases: [fs::File; 2],
+    /// Kept until the gateway has written everything and the door is shut: it writes the account store.
+    _leases: Leases,
     _only: Only,
+}
+
+/// All of a save's locks: `state.lock` beside the folder, then the two in it that older servers know.
+type Leases = [fs::File; 3];
+
+/// Hold a save, before anything in it or in its place is made.
+fn hold(save: &Path) -> io::Result<Leases> {
+    let held = save_lease::take(save, true)?;
+    // It goes on without the first where it may not write beside the folder.
+    held.try_into().map_err(|_| io::Error::other("no lock can be made beside the save folder"))
 }
 
 /// One solo server per process, always on the same save folder: the server keeps the folder of
@@ -147,23 +159,26 @@ impl Solo {
     /// interface's thread.
     pub fn start(config: &SoloConfig) -> Result<Self, String> {
         let failed = |what: &Path, error: io::Error| format!("{}: {error}", what.display());
-        fs::create_dir_all(&config.state).map_err(|error| failed(&config.state, error))?;
-        fs::create_dir_all(&config.device).map_err(|error| failed(&config.device, error))?;
-        let state = config.state.canonicalize().map_err(|error| failed(&config.state, error))?;
-        let only = Only::claim(&state)?;
-        let device = |name: &str| config.device.join(name);
         let (save, identity) = (config.state.join("character.json"), config.state.join("identity.json"));
+        // Not the folder itself: while a transfer replaces it there is none, and none may be made.
+        let (Some(root), Some(name)) = (config.state.parent(), config.state.file_name()) else {
+            return Err(format!("{} cannot be a save folder", config.state.display()));
+        };
+        fs::create_dir_all(root).map_err(|error| failed(root, error))?;
+        let only = Only::claim(&root.canonicalize().map_err(|error| failed(root, error))?.join(name))?;
 
-        // Before anything is written: another process may be running this save, or starting it.
-        // The gateway takes the same locks over, so there is no moment without them.
-        let leases = gateway::save_leases(&save, true)
-            .map_err(|error| format!("another server is using this save ({error})"))?;
+        // Another process may be running this save, starting it or replacing it. The gateway takes
+        // the same locks over, so there is no moment without them.
+        let leases = hold(&save)
+            .map_err(|error| format!("another program is using this save ({error})"))?;
+        fs::create_dir_all(&config.device).map_err(|error| failed(&config.device, error))?;
+        let device = |name: &str| config.device.join(name);
         let login_key = login_key(&device("client-login-key.bin"), &config.client)?;
         let key = kept(&device("player.key"))?;
         let (server_id, handoff) = (random()?, random()?);
         write_private(&device("handoff.key"), &handoff)?;
         let accounts = config.state.join("identity.accounts.json");
-        enroll(&accounts, &SigningKey::from_bytes(&key).verifying_key().to_bytes())
+        enroll(&leases, &accounts, &SigningKey::from_bytes(&key).verifying_key().to_bytes())
             .map_err(|error| failed(&accounts, error))?;
 
         let path = |path: &Path| path.display().to_string();
@@ -186,8 +201,8 @@ impl Solo {
             args.extend(["--terrain".into(), path(terrain), "--paged-terrain".into()]);
         }
         let (handle, control) = gateway::control::control();
-        let shared = |lease: &fs::File| lease.try_clone().map_err(|error| failed(&save, error));
-        let control = control.holding([shared(&leases[0])?, shared(&leases[1])?]);
+        let shared = leases.iter().map(fs::File::try_clone).collect::<io::Result<_>>();
+        let control = control.holding(shared.map_err(|error| failed(&save, error))?);
         let (world, address) = spawn("solo-gateway", move |ready| {
             gateway::run(&args, Some(control), ready).map_err(|error| error.to_string())
         })?;
@@ -355,11 +370,11 @@ fn write_private(path: &Path, bytes: &[u8]) -> Result<(), String> {
         .map_err(|error| format!("{}: {error}", path.display()))
 }
 
-/// The account store's writer lock, for the holder of the save's leases. No server runs on the save
-/// then, so a lock file is left over from an app that was killed while writing, and would refuse
+/// The account store's writer lock, only for the holder of all the save's locks. No server runs on
+/// the save then and no transfer replaces it, so a lock file is left over from an app that was killed while writing, and would refuse
 /// every login; or another tool is writing, which takes milliseconds. Only a lock that stays the same
 /// for as long as a writer waits is removed.
-fn account_lock(accounts: &Path) -> io::Result<AccountStoreLock> {
+fn account_lock(_held: &Leases, accounts: &Path) -> io::Result<AccountStoreLock> {
     let mut lock = accounts.as_os_str().to_owned();
     lock.push(".lock");
     let seen = || -> Option<(Vec<u8>, SystemTime)> {
@@ -379,8 +394,8 @@ fn account_lock(accounts: &Path) -> io::Result<AccountStoreLock> {
 }
 
 /// Let this device's key into the local account, made if the save has none.
-fn enroll(accounts: &Path, key: &[u8; 32]) -> io::Result<()> {
-    let _lock = account_lock(accounts)?;
+fn enroll(held: &Leases, accounts: &Path, key: &[u8; 32]) -> io::Result<()> {
+    let _lock = account_lock(held, accounts)?;
     let mut store = if accounts.is_file() { AccountStore::load(accounts)? } else { AccountStore::new() };
     let handle = login_handle_hash(HANDLE).map_err(|_| io::Error::other("account name"))?;
     let id = match store.account_id_by_login_hash(&handle) {
@@ -421,20 +436,20 @@ mod tests {
     #[test]
     fn a_save_from_a_pc_lets_this_device_in_and_keeps_the_pc() {
         let dir = std::env::temp_dir().join(format!("freerealms-net-enroll-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
-        let accounts = dir.join("identity.accounts.json");
+        let accounts = dir.join("state/identity.accounts.json");
+        let held = hold(&dir.join("state/character.json")).unwrap();
         let public = |seed: u8| SigningKey::from_bytes(&[seed; 32]).verifying_key().to_bytes();
         for seed in 1..=6 {
-            enroll(&accounts, &public(seed)).unwrap();
-            enroll(&accounts, &public(seed)).unwrap();
+            enroll(&held, &accounts, &public(seed)).unwrap();
+            enroll(&held, &accounts, &public(seed)).unwrap();
         }
         let store = AccountStore::load(&accounts).unwrap();
         assert_eq!(store.account_ids().count(), 1);
         assert_eq!(store.public_keys(1).unwrap(), [public(1), public(2), public(3), public(6)]);
         // A killed app's lock goes; one that somebody works with stays.
-        let lock = dir.join("identity.accounts.json.lock");
+        let lock = dir.join("state/identity.accounts.json.lock");
         fs::write(&lock, "pid=1").unwrap();
-        enroll(&accounts, &public(1)).unwrap();
+        enroll(&held, &accounts, &public(1)).unwrap();
         assert!(!lock.exists());
         fs::write(&lock, "pid=1").unwrap();
         std::thread::scope(|scope| {
@@ -442,7 +457,7 @@ mod tests {
                 std::thread::sleep(Duration::from_millis(200));
                 fs::write(&lock, "pid=2").unwrap();
             });
-            assert!(enroll(&accounts, &public(1)).is_err());
+            assert!(enroll(&held, &accounts, &public(1)).is_err());
         });
         assert_eq!(fs::read(&lock).unwrap(), b"pid=2");
         fs::remove_dir_all(&dir).unwrap();
@@ -459,13 +474,21 @@ mod tests {
             state: dir.join("state"),
             device: dir.join("device"),
         };
-        let running = gateway::save_leases(&config.state.join("character.json"), true).unwrap();
+        // A first transfer has only the lock beside the folder, which is not there yet.
+        fs::create_dir_all(&dir).unwrap();
+        let transfer = fs::File::create(dir.join("state.lock")).unwrap();
+        transfer.lock().unwrap();
+        let refused = Solo::start(&config).err().unwrap();
+        assert!(refused.contains("another program is using this save"), "{refused}");
+        assert!(!config.state.exists() && !config.device.exists(), "nothing in its way");
+        drop(transfer);
+        let running = hold(&config.state.join("character.json")).unwrap();
         let lock = config.state.join("identity.accounts.json.lock");
         fs::write(&lock, "pid=1").unwrap();
         fs::create_dir_all(&config.device).unwrap();
         fs::write(config.device.join("handoff.key"), "the first one's").unwrap();
         let refused = Solo::start(&config).err().unwrap();
-        assert!(refused.contains("another server is using this save"), "{refused}");
+        assert!(refused.contains("another program is using this save"), "{refused}");
         assert_eq!(fs::read(config.device.join("handoff.key")).unwrap(), b"the first one's");
         assert_eq!(fs::read_dir(&config.device).unwrap().count(), 1, "no new key either");
         assert!(lock.exists(), "a live lock stays");

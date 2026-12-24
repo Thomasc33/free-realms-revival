@@ -10,7 +10,7 @@ pub struct Control {
     stop: Arc<AtomicBool>,
     saved: Arc<AtomicBool>,
     jobs: Receiver<Job>,
-    pub(super) leases: Option<[fs::File; 2]>,
+    pub(super) leases: Option<Vec<fs::File>>,
 }
 
 /// The caller's end. Dropping it does not stop the server.
@@ -57,8 +57,8 @@ impl Handle {
 }
 
 impl Control {
-    /// Serve a save the caller holds already ([`save_leases`]), so nobody gets in between.
-    pub fn holding(mut self, leases: [fs::File; 2]) -> Self {
+    /// Serve a save the caller holds already (`osfr_tools::save_lease`), so nobody gets in between.
+    pub fn holding(mut self, leases: Vec<fs::File>) -> Self {
         self.leases = Some(leases);
         self
     }

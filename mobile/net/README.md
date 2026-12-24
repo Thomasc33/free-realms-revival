@@ -166,12 +166,20 @@ no model in the packs.
 - `solo.stop()` ends every session. `Ok` means everything is on disk and `state` is free to be moved
   or replaced; an error means it may not be.
 
-**Locks.** `Solo::start` takes, in this order and before it writes anything,
-`characters/.osfr-gateway.lock` and `character.json.gateway.lock` (the desktop gateway's own two, as
-exclusive file locks) and keeps them until `stop` returns. A second process gets an error and changes
-nothing. Under them it takes
-`identity.accounts.json.lock` to add this device's key. If that file is left over from a killed app,
-it is removed after staying unchanged for half a second. A login that creates a character takes it too.
+**Locks.** `Solo::start` takes the save's locks with `osfr_tools::save_lease::take`, as the desktop
+gateway and `savesync` do, before it writes anything. All are exclusive file locks, kept until `stop`
+returns:
+
+1. `state.lock`, beside the `state` folder;
+2. `state/characters/.osfr-gateway.lock`;
+3. `state/character.json.gateway.lock`.
+
+Whoever comes second, another server or a transfer, gets an error and changes nothing. Only under all
+three it takes `identity.accounts.json.lock`, to add this device's key. If that file is left over from a
+killed app, it is removed after staying unchanged for half a second. A login that creates a character
+takes it too. **Before every `Solo::start`, call `savesync::World::open`** on the folder that holds
+`state`: it finishes a transfer that was cut off. Without it the server would make a new, empty world in
+the gap; the real one stays beside it until the next `World::open`.
 Use one `device` folder for one `state`.
 
 A save from a PC works as it is. This device's key is added to its `local` account (four keys at

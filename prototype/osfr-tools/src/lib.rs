@@ -140,6 +140,7 @@ pub mod recipe_book;
 pub mod recipes;
 pub mod rewards;
 pub mod road_graph;
+pub mod save_lease;
 pub mod secure_channel;
 pub mod security_log;
 pub mod session;
