@@ -1,0 +1,168 @@
+{
+  "schema_version": 1,
+  "id": 14132,
+  "kind": "battle",
+  "title_id": 437953,
+  "description_id": 437144,
+  "icon_id": 39979,
+  "difficulty": 4,
+  "entry": {"starter": {"definition": "gus", "at": [40, 38.95, 1006], "roam": 0}, "quest_ids": [3958707]},
+  "place": {"zone": 1290, "arena": "gl_gloam_invasion", "arrive": [816, 138.95, 466], "heading": [0, 0, -1], "exit_door": [812, 138.35, 469]},
+  "rules": {
+    "knockouts": 5,
+    "group_max": 4,
+    "time_limit_s": 0,
+    "retry": true,
+    "score": {"per_enemy": 300, "per_knockout_left": 25000, "knockout_penalty": 5000, "quick_value": 100000, "quick_loss_per_s": 500}
+  },
+  "kinds": {
+    "obelisk": {
+      "definition_id": 1413201,
+      "name": "Gloam Obelisk",
+      "name_id": 437794,
+      "model_id": 3935,
+      "rank": "tough",
+      "nameplate": "normal",
+      "behaviour": {"mode": "stationary", "stance": {"move": "hold", "attack": null}},
+      "tags": ["gloam"],
+      "max_health": 2500,
+      "death_effect_id": 15984
+    },
+    "gus": {
+      "definition_id": 1413202,
+      "name": "Gus Geargrinder",
+      "name_id": 437262,
+      "model_id": 1639,
+      "rank": "elite",
+      "side": "ally",
+      "nameplate": "normal",
+      "max_health": 9000,
+      "damage": 300
+    },
+    "dorn": {"definition_id": 1413203, "name": "Dorn Geargrinder", "name_id": 437263, "model_id": 1640, "rank": "elite", "side": "ally", "nameplate": "normal", "damage": 250},
+    "golmie": {"definition_id": 1413204, "name": "Golmie Greasebeard", "name_id": 437261, "model_id": 3954, "rank": "object", "side": "ally", "nameplate": "normal"},
+    "cannon": {
+      "definition_id": 1413205,
+      "name": "Mini Cannon",
+      "name_id": 437942,
+      "model_id": 3948,
+      "rank": "object",
+      "side": "ally",
+      "nameplate": "normal",
+      "interact": {"goal": "cannon", "cursor": 17, "single_use": true, "enabled": true}
+    },
+    "wolf": {
+      "definition_id": 1413206,
+      "name": "Corrupted Wolf",
+      "name_id": 437170,
+      "model_id": 177,
+      "rank": "normal",
+      "nameplate": "normal",
+      "behaviour": {"notice": 30, "chase_limit": 60, "move_speed": 5.2, "stance": {"move": "chase", "attack": "melee"}},
+      "tags": ["gloam"]
+    },
+    "construct": {
+      "definition_id": 1413207,
+      "name": "Gloam Construct",
+      "name_id": 437269,
+      "model_id": 3933,
+      "rank": "tough",
+      "nameplate": "normal",
+      "behaviour": {"notice": 30, "chase_limit": 60, "move_speed": 3.8, "stance": {"move": "chase", "attack": "melee"}},
+      "tags": ["gloam"]
+    },
+    "avatar": {
+      "definition_id": 1413208,
+      "name": "Gloam Avatar",
+      "name_id": 437169,
+      "model_id": 3933,
+      "rank": "dungeon_boss",
+      "nameplate": "normal",
+      "behaviour": {
+        "notice": 30,
+        "chase_limit": 60,
+        "move_speed": 4,
+        "stance": {"move": "chase", "attack": "melee"},
+        "rules": [
+          {
+            "id": "geoffrey_dark_burst",
+            "when": {"every": {"ms": 9000, "first_ms": 3000}},
+            "if": [{"target_within": 8}],
+            "do": [{"attack": {"id": "geoffrey_dark_burst"}}]
+          },
+          {"id": "gloam_orb_pulse", "when": {"every": {"ms": 13000, "first_ms": 7000}}, "if": [{"target_within": 16}], "do": [{"attack": {"id": "gloam_orb_pulse"}}]},
+          {"id": "stomp", "when": {"every": {"ms": 16000, "first_ms": 11000}}, "if": [{"target_within": 5}], "do": [{"attack": {"id": "rumble_stomp"}}]}
+        ]
+      },
+      "tags": ["gloam"],
+      "scale": 1.5,
+      "boss": true
+    }
+  },
+  "actors": {
+    "obelisk": {"definition": "obelisk", "at": [818, 138.45, 431], "heading": 0, "tags": ["anchor"], "protection": {"tag": "shield", "damage_percent": 0, "effect": 15523}},
+    "gus": {"definition": "gus", "at": [813, 138.55, 462], "heading": 3.1, "assist": {"target": "gloam", "interval_ms": 2300, "reach": 4, "animation": 1001}},
+    "dorn": {"definition": "dorn", "at": [819, 138.75, 462], "heading": 3.1, "assist": {"target": "gloam", "interval_ms": 2300, "reach": 4, "animation": 1001}},
+    "golmie": {"definition": "golmie", "at": [811, 138.45, 458], "heading": 3.1},
+    "cannon": {"definition": "cannon", "at": [812, 138.45, 455], "heading": 3.1},
+    "wolf_1": {"definition": "wolf", "at": [812, 138.45, 446], "tags": ["gloam", "wolves", "shield"]},
+    "wolf_2": {"definition": "wolf", "at": [816, 138.55, 448], "tags": ["gloam", "wolves", "shield"]},
+    "wolf_3": {"definition": "wolf", "at": [820, 138.35, 446], "tags": ["gloam", "wolves", "shield"]},
+    "wolf_4": {"definition": "wolf", "at": [823, 137.65, 450], "tags": ["gloam", "wolves", "shield"]},
+    "first_1": {"definition": "construct", "at": [813, 138.45, 440], "dormant": true, "tags": ["gloam", "first", "shield"]},
+    "first_2": {"definition": "construct", "at": [818, 138.45, 438], "dormant": true, "tags": ["gloam", "first", "shield"]},
+    "first_3": {"definition": "construct", "at": [823, 137.25, 441], "dormant": true, "tags": ["gloam", "first", "shield"]},
+    "second_1": {"definition": "construct", "at": [812, 138.35, 435], "dormant": true, "tags": ["gloam", "second", "shield"]},
+    "second_2": {"definition": "construct", "at": [822, 137.55, 436], "dormant": true, "tags": ["gloam", "second", "shield"]},
+    "second_3": {"definition": "construct", "at": [825, 135.95, 430], "dormant": true, "tags": ["gloam", "second", "shield"]},
+    "avatar": {"definition": "avatar", "at": [818, 138.45, 437], "heading": 0, "dormant": true, "boss": true, "tags": ["gloam", "shield"]}
+  },
+  "objectives": [
+    {"id": "wolves", "kind": "defeat", "text_id": 437303, "target": {"tag": "wolves"}, "count": 4, "primary": true},
+    {"id": "first", "kind": "defeat", "text_id": 437309, "target": {"tag": "first"}, "count": 3, "primary": true},
+    {"id": "cannon", "kind": "collect", "text_id": 437311, "target": {"pickup": "cannon", "actor": "cannon"}, "count": 1, "primary": true},
+    {"id": "second", "kind": "defeat", "text_id": 437313, "target": {"tag": "second"}, "count": 3, "primary": true},
+    {"id": "avatar", "kind": "defeat", "text_id": 437317, "target": {"actor": "avatar"}, "primary": true},
+    {"id": "obelisk", "kind": "defeat", "text_id": 437299, "target": {"actor": "obelisk"}, "primary": true}
+  ],
+  "script": [
+    {"id": "first", "when": {"objective_done": {"id": "wolves"}}, "once": true, "do": [{"wake": {"tag": "first"}}]},
+    {"id": "load", "when": {"objective_done": {"id": "first"}}, "once": true, "do": [{"on": "actor:golmie", "say": {"text_id": 438197, "how": "white"}}]},
+    {
+      "id": "fire",
+      "when": {"talked": {"tag": "actor:cannon"}},
+      "once": true,
+      "do": [
+        {"on": "actor:obelisk", "effect": {"id": 15984}},
+        {"credit": {"id": "cannon", "n": 1}},
+        {"on": "actor:gus", "say": {"text_id": 438265, "how": "white"}, "wait_ms": 1000},
+        {"on": "actor:golmie", "say": {"text_id": 438266, "how": "white"}, "wait_ms": 2500},
+        {"wake": {"tag": "second"}}
+      ]
+    },
+    {
+      "id": "avatar",
+      "when": {"objective_done": {"id": "second"}},
+      "once": true,
+      "do": [{"wake": {"tag": "actor:avatar"}}, {"on": "actor:avatar", "say": {"text_id": 437211, "how": "red"}, "wait_ms": 800}]
+    },
+    {
+      "id": "last",
+      "when": {"objective_done": {"id": "avatar"}},
+      "once": true,
+      "do": [{"on": "actor:golmie", "say": {"text_id": 438198, "how": "white"}}, {"on": "actor:gus", "say": {"text_id": 438306, "how": "white"}, "wait_ms": 3000}]
+    }
+  ],
+  "rewards": {"coins": 25, "job_xp": 50, "wheel": [], "drops": []},
+  "source": [
+    {
+      "kind": "client",
+      "evidence": "Global.Text 437144, 437211, 437299-437317, 437324-437328, 438197-438198, 438265-438266, 438306: goals in this order, anchors, constructs, avatar and lines; models 3935, 3948."
+    },
+    {"kind": "wiki", "evidence": "Fanbyte Payback."},
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) No footage. The crest is the flat ground above the falls at the other end of the scene. The cannon opens the second wave; the obelisk is safe until its guards fall. The avatar's body is a large construct. Numbers, spots, ranks, moves and rewards are chosen."
+    }
+  ]
+}

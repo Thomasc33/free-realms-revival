@@ -85,6 +85,8 @@ mod quest_battle;
 mod quest_loadout;
 #[path = "enabled_quest_menu_offers/skirmishes.rs"]
 mod skirmishes;
+#[path = "enabled_quest_menu_offers/story_lines.rs"]
+mod story_lines;
 #[path = "support/quest_marker_packets.rs"]
 mod quest_marker_packets;
 #[path = "support/quest_records.rs"]
@@ -1394,6 +1396,14 @@ fn play_route(
                 talk(&mut client.game, &client.at, last, client.now);
                 assert_eq!(counts(&client.game, id)[i], j as u32 + 1, "quest {id} at {npc}");
             }
+            continue;
+        }
+        if objective["kind"] == "interact_actor" && story_lines::LINE.contains(&id) {
+            let actor = objective["actor_guid"].as_u64().unwrap();
+            client.at.position = client.game.npc_table().unwrap().actor_position(actor).unwrap();
+            client.now += 10;
+            npc_quest_chain::interact(&mut client.game, &client.at, actor, client.now);
+            assert_eq!(counts(&client.game, id)[i], 1, "quest {id} at {actor}");
             continue;
         }
         let delivery = (objective["kind"] == "deliver_item").then(|| {

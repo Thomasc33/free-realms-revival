@@ -234,7 +234,7 @@ pub(super) fn route(id: u32) -> Option<&'static [u32]> {
         3160033 => return Some(&[14003]),
         _ => {}
     }
-    [ROUTES, BOSS_ROUTES, CLEARS, CAVE, SAMPLES, HUNTS, FIELD_RUNS, DROPS, world_hunts::ROUTES]
+    [ROUTES, BOSS_ROUTES, CLEARS, CAVE, SAMPLES, HUNTS, FIELD_RUNS, DROPS, world_hunts::ROUTES, story_lines::ROUTES]
         .into_iter().flatten().find(|r| r.0 == id).map(|r| r.1)
 }
 
@@ -1270,7 +1270,16 @@ impl Client {
 
     pub(super) fn fight_waves(&mut self, quest: &RawQuest, i: usize, battle: u32) {
         let id = quest.id;
-        if world_hunts::ROUTES.iter().any(|r| r.0 == id) {
+        if story_lines::ROUTES.iter().any(|r| r.0 == id)
+            && !matches!(battle, story_lines::HUNTER | story_lines::THUG)
+            && !story_lines::GLOAMED.contains(&battle)
+        {
+            return self.story_battle(quest, i, battle);
+        }
+        if story_lines::GLOAMED.contains(&battle) {
+            return self.fight_pack(quest, i);
+        }
+        if world_hunts::ROUTES.iter().chain(story_lines::ROUTES).any(|r| r.0 == id) {
             return self.hunt_world(quest, i, battle);
         }
         let wrong = match id {

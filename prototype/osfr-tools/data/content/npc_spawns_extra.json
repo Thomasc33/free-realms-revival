@@ -78614,7 +78614,8 @@
           "evidence": "(R) T550: Sanctuary-main places this 2014 client prop here; no source is stated upstream. The spawn guid is the Lua capture guid (100000000000 + Npcs.json Id), legacy_npc_id is null because this is a 2014 zone placement, not a Legacy NPC. Position and heading are the Lua line's own values (VerticalOffset is not applied). Decoration only: the row binds no interaction or ability."
         }
       ],
-      "position_w": null
+      "position_w": null,
+      "content_key": 9500006020
     },
     {
       "spawn_guid": 100000036170,
@@ -78644,7 +78645,8 @@
           "evidence": "(R) T550: Sanctuary-main places this 2014 client prop here; no source is stated upstream. The spawn guid is the Lua capture guid (100000000000 + Npcs.json Id), legacy_npc_id is null because this is a 2014 zone placement, not a Legacy NPC. Position and heading are the Lua line's own values (VerticalOffset is not applied). Decoration only: the row binds no interaction or ability."
         }
       ],
-      "position_w": null
+      "position_w": null,
+      "content_key": 9500006021
     },
     {
       "spawn_guid": 9500001020,
@@ -79288,11 +79290,11 @@
       "name": "Gus Geargrinder",
       "name_string_id": 437262,
       "position": [
-        -0.2,
-        40.868,
-        1122.4
+        40,
+        38.95,
+        1006
       ],
-      "heading": 2.52,
+      "heading": 2.1,
       "capture_match": null,
       "source": [
         {
@@ -79305,11 +79307,11 @@
         },
         {
           "kind": "client",
-          "evidence": "npc_name 437262 'Gus Geargrinder' (437518 and 438365 are the same text); card 'the person you need to talk to is Gus Geargrinder'; Models.txt 1639 dwarf_m_biker.adr."
+          "evidence": "gl_gloam_invasion places the bikers' tents and fires at 545-559/234-243, which is (33-47, 1002-1011) in the ordinary Glade."
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) dwarf_m_biker chosen against the Fandom picture and matches his brother Dorn's 1640 dwarf_m_bikerthug; no model carries his name. POSITION IS A JUDGMENT: no source gives his spot. Uses record 9500000687's unanchored position, 10 m from Captain Sunspark (9500000657), who sends the player to him in Trapped and Alone. Jail Break's giver Dorn stands about 785 m away in Sunstone Valley, so that quest's walk is long; moving Dorn is a separate decision. Has a record (npc 9500000687, placement unanchored) with no drawn body. quest_wire's spawned_people() ignores a spawn whose name is already a record, so applying this row also needs content_key 9500000687 (npc_spawns_extra.json)."
+          "evidence": "(R) Body kept: Models.txt 3955, his own, names a file in no client pack. Spot and facing within the camp are chosen."
         }
       ],
       "position_w": null,

@@ -1,0 +1,168 @@
+{
+  "schema_version": 1,
+  "id": 14129,
+  "kind": "battle",
+  "title_id": 437564,
+  "description_id": 437663,
+  "icon_id": 39979,
+  "difficulty": 3,
+  "entry": {"starter": {"definition": "lieutenant", "at": [137, 60.95, 1314], "roam": 0}, "quest_ids": [3958690]},
+  "place": {"zone": 1290, "arena": "gl_gloam_invasion", "arrive": [645, 61.05, 520], "heading": [0, 0, 1], "exit_door": [645, 61.35, 514]},
+  "rules": {
+    "knockouts": 5,
+    "group_max": 4,
+    "time_limit_s": 0,
+    "retry": true,
+    "score": {"per_enemy": 300, "per_knockout_left": 25000, "knockout_penalty": 5000, "quick_value": 100000, "quick_loss_per_s": 500}
+  },
+  "kinds": {
+    "tree": {
+      "definition_id": 1412951,
+      "name": "Barrier Tree",
+      "name_id": 437673,
+      "model_id": 3963,
+      "rank": "normal",
+      "side": "ally",
+      "nameplate": "normal",
+      "max_health": 9000,
+      "scale": 0.35
+    },
+    "young": {"definition_id": 1412952, "name": "Barrier Tree", "name_id": 437673, "model_id": 3949, "rank": "object", "side": "ally", "nameplate": "hidden", "scale": 0.5},
+    "grown": {"definition_id": 1412953, "name": "Barrier Tree", "name_id": 437673, "model_id": 3950, "rank": "object", "side": "ally", "nameplate": "hidden", "scale": 0.75},
+    "full": {"definition_id": 1412954, "name": "Barrier Tree", "name_id": 437673, "model_id": 3951, "rank": "object", "side": "ally", "nameplate": "hidden"},
+    "assistant": {"definition_id": 1412955, "name": "Druid Assistant", "name_id": 437660, "model_id": 3941, "rank": "object", "side": "ally", "nameplate": "normal"},
+    "lieutenant": {
+      "definition_id": 1412956,
+      "name": "Viper Lieutenant",
+      "name_id": 437657,
+      "model_id": 3942,
+      "rank": "elite",
+      "side": "ally",
+      "nameplate": "normal",
+      "max_health": 9000,
+      "damage": 300
+    },
+    "viper": {
+      "definition_id": 1412957,
+      "name": "Corrupted Viper",
+      "name_id": 437670,
+      "model_id": 3958,
+      "rank": "normal",
+      "nameplate": "normal",
+      "behaviour": {"notice": 30, "chase_limit": 60, "move_speed": 4.5, "stance": {"move": "chase", "attack": "melee"}},
+      "tags": ["gloam"]
+    },
+    "raven": {
+      "definition_id": 1412958,
+      "name": "Corrupted Raven",
+      "name_id": 437669,
+      "model_id": 3957,
+      "rank": "normal",
+      "nameplate": "normal",
+      "behaviour": {"notice": 30, "chase_limit": 60, "move_speed": 5.5, "stance": {"move": "chase", "attack": "melee"}},
+      "tags": ["gloam"]
+    },
+    "hound": {
+      "definition_id": 1412959,
+      "name": "Gloam Hound",
+      "name_id": 437671,
+      "model_id": 177,
+      "rank": "normal",
+      "nameplate": "normal",
+      "behaviour": {"notice": 30, "chase_limit": 60, "move_speed": 5.2, "stance": {"move": "chase", "attack": "melee"}},
+      "tags": ["gloam"]
+    },
+    "construct": {
+      "definition_id": 1412960,
+      "name": "Gloam Construct",
+      "name_id": 437672,
+      "model_id": 3933,
+      "rank": "tough",
+      "nameplate": "normal",
+      "behaviour": {"notice": 30, "chase_limit": 60, "move_speed": 3.8, "stance": {"move": "chase", "attack": "melee"}},
+      "tags": ["gloam"]
+    }
+  },
+  "actors": {
+    "tree": {"definition": "tree", "at": [645, 61.25, 533], "heading": 0},
+    "druid_1": {"definition": "assistant", "at": [640, 61.15, 533], "heading": 1.571, "tags": ["druids"]},
+    "druid_2": {"definition": "assistant", "at": [650, 61.15, 533], "heading": -1.571, "tags": ["druids"]},
+    "druid_3": {"definition": "assistant", "at": [645, 61.05, 528], "heading": 0.0, "tags": ["druids"]},
+    "druid_4": {"definition": "assistant", "at": [645, 61.15, 538], "heading": 3.142, "tags": ["druids"]},
+    "lieutenant": {"definition": "lieutenant", "at": [638, 61.25, 540], "heading": 0, "assist": {"target": "gloam", "interval_ms": 2300, "reach": 4, "animation": 1001}},
+    "young": {"definition": "young", "at": [645, 61.15, 534], "dormant": true},
+    "grown": {"definition": "grown", "at": [645, 61.15, 534], "dormant": true},
+    "full": {"definition": "full", "at": [645, 61.15, 534], "dormant": true}
+  },
+  "points": {
+    "gate": [[648, 60.95, 551], [641, 61.55, 551], [656, 60.95, 551], [634, 61.05, 549]],
+    "west": [[608, 62.45, 535], [606, 61.75, 540], [612, 61.15, 530], [604, 61.35, 530]],
+    "east": [[682, 61.25, 530], [680, 59.85, 536], [684, 61.25, 524], [676, 60.15, 540]]
+  },
+  "waves": [
+    {"id": "w1", "when": {"fight_started": {"after_ms": 5000}}, "spawn": [{"definition": "viper", "count": 4, "at": "gate"}]},
+    {"id": "w2", "when": {"wave_left": {"wave": "w1", "left": 0}}, "spawn": [{"definition": "raven", "count": 4, "at": "west"}]},
+    {"id": "w3", "when": {"wave_left": {"wave": "w2", "left": 0}}, "spawn": [{"definition": "hound", "count": 4, "at": "east"}]},
+    {"id": "w4", "when": {"wave_left": {"wave": "w3", "left": 0}}, "spawn": [{"definition": "construct", "count": 3, "at": "gate"}]},
+    {
+      "id": "w5",
+      "when": {"wave_left": {"wave": "w4", "left": 0}},
+      "spawn": [{"definition": "construct", "count": 1, "at": "gate"}, {"definition": "viper", "count": 2, "at": "west"}, {"definition": "hound", "count": 2, "at": "east"}]
+    }
+  ],
+  "objectives": [
+    {
+      "id": "tree",
+      "kind": "defend",
+      "text_id": 437662,
+      "target": {"actor": "tree"},
+      "primary": true,
+      "until": {"defeated": {"tag": "gloam", "count": 20}},
+      "pressure": {"within": 5, "damage": 110, "every_ms": 1000}
+    }
+  ],
+  "script": [
+    {"id": "first", "when": {"fight_started": {"after_ms": 1500}}, "once": true, "do": [{"on": "actor:lieutenant", "say": {"text_id": 438367, "how": "white"}}]},
+    {
+      "id": "grow_1",
+      "when": {"wave_left": {"wave": "w1", "left": 0}},
+      "once": true,
+      "do": [{"on": "actor:tree", "effect": {"id": 16851}}, {"wake": {"tag": "actor:young"}}, {"on": "actor:lieutenant", "say": {"text_id": 438368, "how": "white"}}]
+    },
+    {
+      "id": "grow_2",
+      "when": {"wave_left": {"wave": "w3", "left": 0}},
+      "once": true,
+      "do": [{"on": "actor:tree", "effect": {"id": 16851}}, {"wake": {"tag": "actor:grown"}}, {"on": "actor:young", "leave": {"ms": 300}}]
+    },
+    {
+      "id": "grow_3",
+      "when": {"wave_left": {"wave": "w4", "left": 0}},
+      "once": true,
+      "do": [
+        {"on": "actor:tree", "effect": {"id": 16851}},
+        {"wake": {"tag": "actor:full"}},
+        {"on": "actor:grown", "leave": {"ms": 300}},
+        {"on": "actor:lieutenant", "say": {"text_id": 438369, "how": "white"}}
+      ]
+    },
+    {
+      "id": "won",
+      "when": {"objective_done": {"id": "tree"}},
+      "once": true,
+      "do": [{"on": "actor:tree", "effect": {"id": 16852}}, {"on": "actor:lieutenant", "say": {"text_id": 438366, "how": "white"}}]
+    }
+  ],
+  "rewards": {"coins": 25, "job_xp": 50, "wheel": [], "drops": []},
+  "source": [
+    {
+      "kind": "client",
+      "evidence": "Global.Text 437662-437675, 437692-437715, 437748, 437770-437776: battle, bodies' names, five waves that start with snakes, birds, wolves and constructs, and the tree's growing sizes; 438366-438369 the lines; models 3949-3951 and 3963."
+    },
+    {"kind": "wiki", "evidence": "Fanbyte A Tree for the Ages."},
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) No footage. Fought on the academy side of the broken bridge. The fifth wave mixes the others; the druids only channel. Numbers, spots, ranks, moves and rewards are chosen."
+    }
+  ]
+}

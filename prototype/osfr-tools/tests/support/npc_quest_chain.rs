@@ -710,7 +710,8 @@ pub fn kill_field_enemy(game: &mut Gameplay, position: [f32; 3], guid: u64, now:
         menu.replies
             .iter()
             .any(|packet| has_family(packet, 26, 9, None)),
-        "field enemy {guid} exposes the interaction menu"
+        "field enemy {guid} exposes the interaction menu, not {:?}",
+        menu.replies.iter().map(|reply| String::from_utf8_lossy(reply)).collect::<Vec<_>>()
     );
     // Scaled field leaders can outlast eight swings. Use the same upper bound as quest_battle.
     let attack = npc_select(guid, ATTACK_CHOICE);

@@ -56,10 +56,10 @@ fn sunstone_world_hunts_count_only_ordered_kills_and_pay_once_across_relogin() {
 // A camp takes over existing Legacy bodies; the other targets are individual
 // quest-gated rows. Wait for the shipped respawn, never manufacture a new pack.
 fn sites(kind: u32) -> (Vec<u64>, u64) {
-    if kind == KABOOMER {
+    if matches!(kind, KABOOMER | story_lines::HUNTER) {
         let camps = read_json(&content_dir().join("field_camps.json"));
-        let camp = camps["camps"].as_array().unwrap().iter()
-            .find(|c| c["definition"] == "robgoblin_kaboomer").unwrap();
+        let name = if kind == KABOOMER { "robgoblin_kaboomer" } else { "w58_sandscale_hunter_l3_enemy" };
+        let camp = camps["camps"].as_array().unwrap().iter().find(|c| c["definition"] == name).unwrap();
         let members = camp["members"].as_array().unwrap().iter().map(|m| m.as_u64().unwrap()).collect();
         return (members, camp["respawn_seconds"].as_u64().unwrap() * 1000);
     }
@@ -85,6 +85,8 @@ impl Client {
             AMBUSHER => 20,
             LOYAL => 2,
             AMARAN => 1,
+            story_lines::THUG => 8,
+            story_lines::HUNTER => 20,
             _ => unreachable!(),
         };
         assert_eq!(goal["kind"], "defeat");

@@ -1,0 +1,216 @@
+{
+  "schema_version": 1,
+  "id": 14125,
+  "kind": "battle",
+  "title_id": 438856,
+  "description_id": 438916,
+  "icon_id": 39979,
+  "difficulty": 4,
+  "entry": {"starter": {"definition": "dorn", "at": [479.23, 65.35, 1743.91], "roam": 0}, "quest_ids": [3958674]},
+  "place": {"zone": 1287, "arena": "gw_racetrack_01", "arrive": [480, 71.45, 322], "heading": [-1, 0, -0.1], "exit_door": [484, 70.95, 328]},
+  "rules": {
+    "knockouts": 5,
+    "group_max": 4,
+    "time_limit_s": 300,
+    "retry": true,
+    "score": {"per_enemy": 300, "per_knockout_left": 25000, "knockout_penalty": 5000, "quick_value": 100000, "quick_loss_per_s": 500}
+  },
+  "kinds": {
+    "dorn": {
+      "definition_id": 1412501,
+      "name": "Dorn Geargrinder",
+      "name_id": 438812,
+      "model_id": 4038,
+      "rank": "normal",
+      "side": "ally",
+      "nameplate": "normal",
+      "max_health": 6000
+    },
+    "brock": {"definition_id": 1412502, "name": "Lieutenant Brock", "name_id": 439380, "model_id": 4035, "rank": "object", "side": "ally", "nameplate": "normal"},
+    "golmie": {"definition_id": 1412503, "name": "Golmie Greasebeard", "name_id": 438813, "model_id": 3954, "rank": "object", "side": "ally", "nameplate": "normal"},
+    "speaker": {"definition_id": 1412504, "name": "Announcer", "name_id": 440206, "model_id": 271, "rank": "object", "side": "ally", "nameplate": "hidden"},
+    "thug": {
+      "definition_id": 1412505,
+      "name": "Skullz Thug",
+      "name_id": 439217,
+      "model_id": 4011,
+      "texture_alias": "skullz_mohawkthug",
+      "rank": "normal",
+      "nameplate": "normal",
+      "behaviour": {
+        "notice": 18,
+        "chase_limit": 40,
+        "move_speed": 4.5,
+        "stance": {"move": "chase", "attack": "melee"},
+        "rules": [{"id": "taunt", "when": {"engaged": {}}, "once": true, "if": [{"chance": 0.3}], "do": [{"say": {"text_ids": [439268, 439269, 439271], "how": "bubble"}}]}]
+      }
+    },
+    "commander": {
+      "definition_id": 1412506,
+      "name": "Skullz Commander",
+      "name_id": 439219,
+      "model_id": 4011,
+      "texture_alias": "skullz_skullthug",
+      "rank": "elite",
+      "nameplate": "normal",
+      "behaviour": {
+        "notice": 20,
+        "chase_limit": 40,
+        "move_speed": 4.5,
+        "stance": {"move": "chase", "attack": "melee"},
+        "rules": [{"id": "haymaker", "when": {"every": {"ms": 9000, "first_ms": 4000}}, "if": [{"target_within": 3.5}], "do": [{"attack": {"id": "skullz_haymaker"}}]}]
+      }
+    }
+  },
+  "actors": {
+    "dorn": {"definition": "dorn", "at": [474, 72.45, 317], "heading": -1.5},
+    "brock": {"definition": "brock", "at": [474, 72.65, 323], "heading": -1.5, "flee": {"route": "track", "speed": 3.7, "until": "finish", "animation": 3}},
+    "golmie": {"definition": "golmie", "at": [481, 71.35, 317], "heading": -1.5},
+    "speaker": {"definition": "speaker", "at": [470, 74.65, 328]},
+    "thug_1_1": {"definition": "commander", "at": [330, 101.35, 395], "tags": ["ambush", "ambush_1"]},
+    "thug_1_2": {"definition": "thug", "at": [325, 101.45, 397], "tags": ["ambush", "ambush_1"]},
+    "thug_1_3": {"definition": "thug", "at": [327, 100.85, 391], "tags": ["ambush", "ambush_1"]},
+    "thug_2_1": {"definition": "commander", "at": [472, 104.65, 407], "tags": ["ambush", "ambush_2"]},
+    "thug_2_2": {"definition": "thug", "at": [467, 104.65, 409], "tags": ["ambush", "ambush_2"]},
+    "thug_2_3": {"definition": "thug", "at": [469, 104.15, 403], "tags": ["ambush", "ambush_2"]},
+    "thug_3_1": {"definition": "commander", "at": [349, 101.05, 349], "tags": ["ambush", "ambush_3"]},
+    "thug_3_2": {"definition": "thug", "at": [344, 101.35, 351], "tags": ["ambush", "ambush_3"]},
+    "thug_3_3": {"definition": "thug", "at": [346, 101.65, 345], "tags": ["ambush", "ambush_3"]},
+    "thug_3_4": {"definition": "thug", "at": [348, 101.05, 352], "tags": ["ambush", "ambush_3"]}
+  },
+  "points": {
+    "track": [
+      [473, 72.75, 319],
+      [459, 76.05, 319],
+      [447, 80.25, 311],
+      [434, 83.25, 306],
+      [421, 85.45, 303],
+      [407, 87.85, 303],
+      [395, 89.75, 309],
+      [385, 92.95, 319],
+      [375, 95.85, 329],
+      [365, 99.05, 339],
+      [355, 101.25, 349],
+      [345, 100.85, 359],
+      [335, 100.65, 369],
+      [332, 100.55, 383],
+      [327, 101.25, 395],
+      [321, 102.05, 407],
+      [321, 102.85, 421],
+      [326, 103.55, 433],
+      [338, 103.85, 441],
+      [349, 103.85, 451],
+      [361, 103.85, 457],
+      [373, 103.65, 462],
+      [387, 103.65, 464],
+      [401, 103.45, 466],
+      [415, 101.95, 466],
+      [427, 101.95, 461],
+      [437, 102.95, 451],
+      [447, 103.35, 441],
+      [457, 104.05, 431],
+      [464, 104.65, 419],
+      [469, 104.55, 407],
+      [464, 103.55, 395],
+      [460, 102.25, 382],
+      [452, 101.35, 371],
+      [444, 103.05, 373],
+      [434, 106.45, 383],
+      [427, 111.25, 395],
+      [422, 115.95, 407],
+      [413, 120.25, 418],
+      [407, 121.25, 418],
+      [401, 119.15, 406],
+      [393, 117.15, 395],
+      [385, 114.75, 383],
+      [376, 112.85, 372],
+      [366, 110.85, 362],
+      [358, 104.95, 356],
+      [346, 101.35, 349],
+      [339, 106.95, 339],
+      [336, 112.15, 335],
+      [330, 116.45, 330],
+      [318, 114.35, 337],
+      [307, 110.05, 347],
+      [303, 108.45, 350]
+    ]
+  },
+  "objectives": [
+    {
+      "id": "race",
+      "kind": "escort",
+      "text_id": 438917,
+      "target": {"actor": "dorn"},
+      "primary": true,
+      "route": "track",
+      "speed": 4.1,
+      "follow_m": 2000,
+      "pressure": {"within": 6, "damage": 450, "every_ms": 1000},
+      "stops": {"1": {"signal": "countdown"}}
+    }
+  ],
+  "script": [
+    {
+      "id": "banter",
+      "when": {"fight_started": {"after_ms": 500}},
+      "once": true,
+      "do": [
+        {"on": "actor:speaker", "say": {"text_id": 440376, "how": "green"}},
+        {"on": "actor:brock", "say": {"text_id": 440255, "how": "bubble"}, "wait_ms": 1500},
+        {"on": "actor:dorn", "say": {"text_id": 440254, "how": "bubble"}, "wait_ms": 2500}
+      ]
+    },
+    {
+      "id": "start",
+      "when": {"signal": {"name": "countdown"}},
+      "once": true,
+      "do": [
+        {"on": "actor:speaker", "say": {"text_id": 440460, "how": "green"}, "wait_ms": 3000},
+        {"on": "actor:speaker", "say": {"text_id": 24178, "how": "green"}, "wait_ms": 2500},
+        {"on": "actor:speaker", "say": {"text_id": 24179, "how": "green"}, "wait_ms": 1500},
+        {"on": "actor:speaker", "say": {"text_id": 408197, "how": "green"}, "wait_ms": 1500},
+        {"on": "actor:golmie", "say": {"text_id": 440260, "how": "white"}, "wait_ms": 500}
+      ]
+    },
+    {
+      "id": "first",
+      "when": {"tag_dead": {"tag": "ambush_1", "left": 0}},
+      "once": true,
+      "do": [{"on": "actor:golmie", "say": {"text_id": 440528, "how": "white"}}, {"on": "actor:golmie", "say": {"text_id": 440261, "how": "white"}, "wait_ms": 3000}]
+    },
+    {
+      "id": "second",
+      "when": {"tag_dead": {"tag": "ambush_2", "left": 0}},
+      "once": true,
+      "do": [{"on": "actor:golmie", "say": {"text_id": 440531, "how": "white"}}, {"on": "actor:golmie", "say": {"text_id": 440262, "how": "white"}, "wait_ms": 3000}]
+    },
+    {"id": "third", "when": {"tag_dead": {"tag": "ambush_3", "left": 0}}, "once": true, "do": [{"on": "actor:golmie", "say": {"text_id": 440248, "how": "white"}}]},
+    {"id": "hurt", "when": {"health_below": {"tag": "actor:dorn", "pct": 60}}, "once": true, "do": [{"on": "actor:golmie", "say": {"text_id": 440530, "how": "white"}}]},
+    {
+      "id": "won",
+      "when": {"objective_done": {"id": "race"}},
+      "once": true,
+      "do": [
+        {"signal": {"name": "finish"}},
+        {"on": "actor:speaker", "say": {"text_id": 440374, "how": "green"}},
+        {"on": "actor:brock", "say": {"text_id": 440249, "how": "white"}, "wait_ms": 2500},
+        {"on": "actor:brock", "say": {"text_id": 440250, "how": "white"}, "wait_ms": 3000},
+        {"on": "actor:brock", "say": {"text_id": 440251, "how": "white"}, "wait_ms": 3000},
+        {"on": "actor:golmie", "say": {"text_id": 440253, "how": "white"}, "wait_ms": 3000},
+        {"on": "actor:dorn", "say": {"text_id": 440258, "how": "white"}, "wait_ms": 3000}
+      ]
+    }
+  ],
+  "rewards": {"coins": 25, "job_xp": 50, "wheel": [], "drops": []},
+  "source": [
+    {
+      "kind": "client",
+      "evidence": "Global.Text 440225-440262, 440374-440376, 440460, 440521-440531: announcer, riders, Golmie and the three ambushes; 440260-440262 are the hints used here. gw_racetrack_01 stands ready with a double arch at each end and eleven single arches."
+    },
+    {"kind": "wiki", "evidence": "Fanbyte Race for Dominance: three ambushes, all lines in this order, lost when too slow or Dorn goes down."},
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) Golmie's teleporters are not built: the player runs ahead of Dorn, as the client's own older hints say. The road joins the arches in the only order that climbs without a jump. Countdown lines come from another race. Brock starts early and is passed near the end. Loss lines are not shown. Numbers, spots, ranks, moves and rewards are chosen."
+    }
+  ]
+}

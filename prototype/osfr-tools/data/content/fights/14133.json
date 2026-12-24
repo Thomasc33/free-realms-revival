@@ -1,0 +1,233 @@
+{
+  "schema_version": 1,
+  "id": 14133,
+  "kind": "battle",
+  "title_id": 438259,
+  "description_id": 438260,
+  "icon_id": 39979,
+  "difficulty": 5,
+  "entry": {"starter": {"definition": "sunspark", "at": [3.8, 41.3, 1114.7], "roam": 0}, "quest_ids": [3958709]},
+  "place": {"zone": 1290, "arena": "gl_gloam_invasion", "arrive": [641, 61.05, 546], "heading": [-0.35, 0, -0.9], "exit_door": [646, 61.05, 550]},
+  "rules": {
+    "knockouts": 10,
+    "group_max": 4,
+    "time_limit_s": 0,
+    "retry": true,
+    "score": {"per_enemy": 300, "per_knockout_left": 25000, "knockout_penalty": 5000, "quick_value": 100000, "quick_loss_per_s": 500}
+  },
+  "kinds": {
+    "camellia": {"definition_id": 1413301, "name": "Arch Druid Camellia", "name_id": 437793, "model_id": 459, "rank": "object", "side": "ally", "nameplate": "normal"},
+    "gus": {
+      "definition_id": 1413302,
+      "name": "Gus Geargrinder",
+      "name_id": 437262,
+      "model_id": 1639,
+      "rank": "elite",
+      "side": "ally",
+      "nameplate": "normal",
+      "max_health": 9000,
+      "damage": 300
+    },
+    "dorn": {"definition_id": 1413303, "name": "Dorn Geargrinder", "name_id": 437263, "model_id": 1640, "rank": "elite", "side": "ally", "nameplate": "normal", "damage": 250},
+    "merk": {"definition_id": 1413304, "name": "Headmaster Merk", "name_id": 438961, "model_id": 3952, "rank": "elite", "side": "ally", "nameplate": "normal", "damage": 250},
+    "breinne": {"definition_id": 1413305, "name": "Brienne Ultrafang", "name_id": 719, "model_id": 3937, "rank": "elite", "side": "ally", "nameplate": "normal", "damage": 250},
+    "construct": {
+      "definition_id": 1413306,
+      "name": "Gloam Construct",
+      "name_id": 437672,
+      "model_id": 3933,
+      "rank": "tough",
+      "nameplate": "normal",
+      "behaviour": {"notice": 30, "chase_limit": 60, "move_speed": 3.8, "stance": {"move": "chase", "attack": "melee"}},
+      "tags": ["gloam"]
+    },
+    "hound": {
+      "definition_id": 1413307,
+      "name": "Gloam Hound",
+      "name_id": 437671,
+      "model_id": 177,
+      "rank": "normal",
+      "nameplate": "normal",
+      "behaviour": {"notice": 30, "chase_limit": 60, "move_speed": 5.2, "stance": {"move": "chase", "attack": "melee"}},
+      "tags": ["gloam"]
+    },
+    "gloamtooth": {
+      "definition_id": 1413308,
+      "name": "Gloamtooth",
+      "name_id": 438529,
+      "model_id": 177,
+      "rank": "elite",
+      "nameplate": "normal",
+      "behaviour": {
+        "notice": 30,
+        "chase_limit": 60,
+        "move_speed": 5.4,
+        "stance": {"move": "chase", "attack": "melee"},
+        "rules": [
+          {
+            "id": "geoffrey_dark_burst",
+            "when": {"every": {"ms": 11000, "first_ms": 5000}},
+            "if": [{"target_within": 8}],
+            "do": [{"attack": {"id": "geoffrey_dark_burst"}}]
+          }
+        ]
+      },
+      "tags": ["gloam"],
+      "scale": 1.5
+    },
+    "brickface": {
+      "definition_id": 1413309,
+      "name": "Brickface",
+      "name_id": 438530,
+      "model_id": 3933,
+      "rank": "elite",
+      "nameplate": "normal",
+      "behaviour": {
+        "notice": 30,
+        "chase_limit": 60,
+        "move_speed": 3.8,
+        "stance": {"move": "chase", "attack": "melee"},
+        "rules": [{"id": "stomp", "when": {"every": {"ms": 12000, "first_ms": 5000}}, "if": [{"target_within": 5}], "do": [{"attack": {"id": "rumble_stomp"}}]}]
+      },
+      "tags": ["gloam"],
+      "scale": 1.25
+    },
+    "marius": {
+      "definition_id": 1413310,
+      "name": "Marius Shadetree",
+      "name_id": 438531,
+      "model_id": 3953,
+      "rank": "elite",
+      "nameplate": "normal",
+      "behaviour": {"notice": 30, "chase_limit": 60, "move_speed": 4.5, "stance": {"move": "keep_away", "min": 6, "max": 15, "attack": "geoffrey_dark_bolt"}},
+      "tags": ["gloam"]
+    },
+    "drahk": {
+      "definition_id": 1413311,
+      "name": "General Drahk",
+      "name_id": 437153,
+      "model_id": 3956,
+      "rank": "dungeon_boss",
+      "nameplate": "normal",
+      "behaviour": {
+        "notice": 40,
+        "chase_limit": 60,
+        "move_speed": 4.5,
+        "stance": {"move": "chase", "attack": "melee"},
+        "rules": [
+          {
+            "id": "geoffrey_dark_burst",
+            "when": {"every": {"ms": 9000, "first_ms": 4000}},
+            "if": [{"target_within": 8}],
+            "do": [{"attack": {"id": "geoffrey_dark_burst"}}]
+          },
+          {"id": "gloam_orb_pulse", "when": {"every": {"ms": 12000, "first_ms": 8000}}, "if": [{"target_within": 16}], "do": [{"attack": {"id": "gloam_orb_pulse"}}]},
+          {"id": "stomp", "when": {"every": {"ms": 17000, "first_ms": 12000}}, "if": [{"target_within": 5}], "do": [{"attack": {"id": "rumble_stomp"}}]},
+          {"id": "aid", "when": {"health_below": {"pct": 65}}, "once": true, "do": [{"say": {"text_id": 438292, "how": "red"}}, {"wake": {"tag": "aid_1"}}]},
+          {"id": "more", "when": {"health_below": {"pct": 35}}, "once": true, "do": [{"say": {"text_id": 438293, "how": "red"}}, {"wake": {"tag": "aid_2"}}]}
+        ]
+      },
+      "tags": ["gloam"],
+      "boss": true
+    }
+  },
+  "actors": {
+    "camellia": {"definition": "camellia", "at": [617, 69.05, 475], "heading": 0.5, "pose": {"effect": 16854}},
+    "gus": {"definition": "gus", "at": [638, 61.15, 543], "heading": -2.8, "assist": {"target": "gloam", "interval_ms": 2300, "reach": 4, "animation": 1001}},
+    "dorn": {"definition": "dorn", "at": [643, 61.15, 542], "heading": -2.8, "assist": {"target": "gloam", "interval_ms": 2300, "reach": 4, "animation": 1001}},
+    "merk": {"definition": "merk", "at": [636, 61.05, 547], "heading": -2.8, "assist": {"target": "gloam", "interval_ms": 2300, "reach": 4, "animation": 1001}},
+    "breinne": {"definition": "breinne", "at": [647, 60.95, 546], "heading": -2.8, "assist": {"target": "gloam", "interval_ms": 2300, "reach": 4, "animation": 1001}},
+    "line_1": {
+      "definition": "construct",
+      "at": [630, 61.15, 528],
+      "heading": 0.4,
+      "tags": ["gloam", "line"],
+      "behaviour": {"notice": 11, "chase_limit": 60, "move_speed": 3.8, "stance": {"move": "chase", "attack": "melee"}}
+    },
+    "line_2": {
+      "definition": "hound",
+      "at": [626, 61.15, 530],
+      "heading": 0.4,
+      "tags": ["gloam", "line"],
+      "behaviour": {"notice": 11, "chase_limit": 60, "move_speed": 5.2, "stance": {"move": "chase", "attack": "melee"}}
+    },
+    "line_3": {
+      "definition": "hound",
+      "at": [634, 61.25, 526],
+      "heading": 0.4,
+      "tags": ["gloam", "line"],
+      "behaviour": {"notice": 11, "chase_limit": 60, "move_speed": 5.2, "stance": {"move": "chase", "attack": "melee"}}
+    },
+    "line_4": {
+      "definition": "construct",
+      "at": [622, 63.45, 512],
+      "heading": 0.4,
+      "tags": ["gloam", "line"],
+      "behaviour": {"notice": 11, "chase_limit": 60, "move_speed": 3.8, "stance": {"move": "chase", "attack": "melee"}}
+    },
+    "line_5": {
+      "definition": "hound",
+      "at": [618, 63.55, 512],
+      "heading": 0.4,
+      "tags": ["gloam", "line"],
+      "behaviour": {"notice": 11, "chase_limit": 60, "move_speed": 5.2, "stance": {"move": "chase", "attack": "melee"}}
+    },
+    "gloamtooth": {"definition": "gloamtooth", "at": [612, 69.05, 486], "heading": 0.4, "tags": ["gloam", "captains"]},
+    "brickface": {"definition": "brickface", "at": [624, 69.05, 484], "heading": 0.2, "tags": ["gloam", "captains"]},
+    "marius": {"definition": "marius", "at": [618, 69.25, 481], "heading": 0.3, "tags": ["gloam", "captains"]},
+    "drahk": {"definition": "drahk", "at": [606, 69.05, 462], "heading": 0.6, "dormant": true, "boss": true, "tags": ["gloam"]},
+    "aid_1_1": {"definition": "construct", "at": [598, 69.05, 458], "dormant": true, "tags": ["gloam", "aid_1"]},
+    "aid_1_2": {"definition": "construct", "at": [612, 69.05, 454], "dormant": true, "tags": ["gloam", "aid_1"]},
+    "aid_2_1": {"definition": "construct", "at": [596, 69.05, 470], "dormant": true, "tags": ["gloam", "aid_2"]},
+    "aid_2_2": {"definition": "construct", "at": [622, 69.05, 458], "dormant": true, "tags": ["gloam", "aid_2"]}
+  },
+  "objectives": [
+    {"id": "save", "kind": "defeat", "text_id": 438271, "target": {"tag": "captains"}, "count": 3, "primary": true},
+    {"id": "drahk", "kind": "defeat", "text_id": 438273, "target": {"actor": "drahk"}, "primary": true}
+  ],
+  "script": [
+    {
+      "id": "charge",
+      "when": {"fight_started": {"after_ms": 800}},
+      "once": true,
+      "do": [{"on": "actor:dorn", "say": {"text_id": 438283, "how": "white"}}, {"on": "actor:merk", "say": {"text_id": 437652, "how": "white"}, "wait_ms": 3000}]
+    },
+    {
+      "id": "freed",
+      "when": {"objective_done": {"id": "save"}},
+      "once": true,
+      "do": [
+        {"on": "actor:camellia", "leave": {"ms": 1500}},
+        {"wake": {"tag": "actor:drahk"}, "wait_ms": 1500},
+        {"on": "actor:drahk", "say": {"text_id": 437210, "how": "red"}, "wait_ms": 800},
+        {"on": "actor:breinne", "effect": {"id": 16854}},
+        {"on": "actor:drahk", "say": {"text_id": 438295, "how": "red"}, "wait_ms": 3000},
+        {"on": "actor:breinne", "say": {"text_id": 438296, "how": "white"}, "wait_ms": 1500}
+      ]
+    },
+    {
+      "id": "fall",
+      "when": {"objective_done": {"id": "drahk"}},
+      "once": true,
+      "do": [
+        {"on": "actor:drahk", "say": {"text_id": 438309, "how": "red"}},
+        {"on": "actor:gus", "say": {"text_id": 438306, "how": "white"}, "wait_ms": 2500},
+        {"on": "actor:gus", "effect": {"id": 15984}, "wait_ms": 1500},
+        {"on": "actor:gus", "animation": {"id": 1402}},
+        {"on": "actor:merk", "say": {"text_id": 438294, "how": "white"}, "wait_ms": 3000}
+      ]
+    }
+  ],
+  "rewards": {"coins": 25, "job_xp": 50, "wheel": [], "drops": []},
+  "source": [
+    {
+      "kind": "client",
+      "evidence": "Global.Text 437153, 437210, 437652, 438242-438309, 438529-438531, 438261: goals, three captains, traps, Drahk's calls and last words, Gus's sacrifice; model 3956."
+    },
+    {"kind": "wiki", "evidence": "Fanbyte This Glade is Ours!: Camellia is saved, then Drahk falls, then Camellia is spoken to."},
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) The original was one battle for everyone in the zone at a set time, with captains spread over it; here one group plays it on the academy height. Bodies of the captains and the way Gus falls are chosen; the client only says that he gave himself up. Numbers, spots, ranks, moves and rewards are chosen."
+    }
+  ]
+}

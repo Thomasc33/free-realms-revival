@@ -1,0 +1,202 @@
+{
+  "schema_version": 1,
+  "id": 14131,
+  "kind": "battle",
+  "title_id": 437628,
+  "description_id": 437803,
+  "icon_id": 39979,
+  "difficulty": 4,
+  "entry": {"starter": {"definition": "dorn", "at": [37, 38.95, 1004], "roam": 0}, "quest_ids": [3958702]},
+  "place": {"zone": 1290, "arena": "gl_gloam_invasion", "arrive": [528, 61.05, 434], "heading": [1, 0, 0], "exit_door": [526, 61.05, 438]},
+  "rules": {
+    "knockouts": 5,
+    "group_max": 4,
+    "time_limit_s": 0,
+    "retry": true,
+    "score": {"per_enemy": 300, "per_knockout_left": 25000, "knockout_penalty": 5000, "quick_value": 100000, "quick_loss_per_s": 500}
+  },
+  "kinds": {
+    "cart": {"definition_id": 1413101, "name": "Power Cart", "name_id": 438215, "model_id": 3959, "rank": "elite", "side": "ally", "nameplate": "normal", "max_health": 9000},
+    "dorn": {
+      "definition_id": 1413102,
+      "name": "Dorn Geargrinder",
+      "name_id": 438192,
+      "model_id": 1640,
+      "rank": "elite",
+      "side": "ally",
+      "nameplate": "normal",
+      "max_health": 9000,
+      "damage": 300
+    },
+    "biker": {
+      "definition_id": 1413103,
+      "name": "Freewheeler",
+      "name_id": 438195,
+      "model_id": 1639,
+      "rank": "elite",
+      "side": "ally",
+      "nameplate": "normal",
+      "max_health": 9000,
+      "damage": 300
+    },
+    "raven": {
+      "definition_id": 1413104,
+      "name": "Corrupted Bird",
+      "name_id": 438223,
+      "model_id": 3957,
+      "rank": "normal",
+      "nameplate": "normal",
+      "behaviour": {"notice": 30, "chase_limit": 60, "move_speed": 5.5, "stance": {"move": "chase", "attack": "melee"}},
+      "tags": ["gloam"]
+    },
+    "wolf": {
+      "definition_id": 1413105,
+      "name": "Corrupted Wolf",
+      "name_id": 438234,
+      "model_id": 177,
+      "rank": "normal",
+      "nameplate": "normal",
+      "behaviour": {"notice": 30, "chase_limit": 60, "move_speed": 5.2, "stance": {"move": "chase", "attack": "melee"}},
+      "tags": ["gloam"]
+    },
+    "construct": {
+      "definition_id": 1413106,
+      "name": "Gloam Construct",
+      "name_id": 438264,
+      "model_id": 3933,
+      "rank": "tough",
+      "nameplate": "normal",
+      "behaviour": {"notice": 30, "chase_limit": 60, "move_speed": 3.8, "stance": {"move": "chase", "attack": "melee"}},
+      "tags": ["gloam"]
+    }
+  },
+  "actors": {
+    "cart": {"definition": "cart", "at": [532, 60.85, 430], "heading": 0.7, "tags": ["party"]},
+    "dorn": {"definition": "dorn", "at": [534, 60.75, 433], "heading": 0.7, "assist": {"target": "gloam", "interval_ms": 2300, "reach": 4, "animation": 1001}, "tags": ["party"]},
+    "biker_1": {"definition": "biker", "at": [530, 60.85, 427], "heading": 0.7, "assist": {"target": "gloam", "interval_ms": 2300, "reach": 4, "animation": 1001}, "tags": ["party"]},
+    "biker_2": {"definition": "biker", "at": [529, 61.05, 432], "heading": 0.7, "assist": {"target": "gloam", "interval_ms": 2300, "reach": 4, "animation": 1001}, "tags": ["party"]},
+    "raven_1": {"definition": "raven", "at": [570, 61.65, 470], "dormant": true, "tags": ["gloam", "birds"]},
+    "raven_2": {"definition": "raven", "at": [554, 61.05, 476], "dormant": true, "tags": ["gloam", "birds"]},
+    "raven_3": {"definition": "raven", "at": [562, 61.35, 461], "dormant": true, "tags": ["gloam", "birds"]},
+    "raven_4": {"definition": "raven", "at": [567, 61.15, 478], "dormant": true, "tags": ["gloam", "birds"]},
+    "wolf_1": {"definition": "wolf", "at": [587, 61.05, 519], "dormant": true, "tags": ["gloam", "wolves"]},
+    "wolf_2": {"definition": "wolf", "at": [600, 61.25, 521], "dormant": true, "tags": ["gloam", "wolves"]},
+    "wolf_3": {"definition": "wolf", "at": [584, 61.45, 511], "dormant": true, "tags": ["gloam", "wolves"]},
+    "wolf_4": {"definition": "wolf", "at": [591, 61.05, 523], "dormant": true, "tags": ["gloam", "wolves"]},
+    "construct_1": {"definition": "construct", "at": [639, 61.25, 542], "dormant": true, "tags": ["gloam", "stones"]},
+    "construct_2": {"definition": "construct", "at": [623, 61.65, 548], "dormant": true, "tags": ["gloam", "stones"]},
+    "construct_3": {"definition": "construct", "at": [631, 61.25, 533], "dormant": true, "tags": ["gloam", "stones"]}
+  },
+  "points": {
+    "road_1": [[532, 60.85, 430], [535, 61.95, 439], [542, 61.65, 444], [549, 61.25, 450], [557, 60.95, 453], [560, 61.05, 461], [561, 61.15, 470]],
+    "road_2": [[561, 61.15, 470], [565, 61.05, 478], [569, 61.15, 486], [575, 61.75, 493], [581, 62.55, 500], [587, 62.55, 507], [594, 61.95, 513]],
+    "road_3": [[594, 61.95, 513], [601, 61.35, 520], [608, 61.05, 527], [616, 61.05, 530], [623, 61.05, 536], [630, 61.05, 542], [638, 61.05, 546], [645, 61.15, 550]]
+  },
+  "objectives": [
+    {
+      "id": "leg_1",
+      "kind": "escort",
+      "text_id": 438190,
+      "target": {"tag": "party"},
+      "primary": true,
+      "route": "road_1",
+      "speed": 4.0,
+      "follow_m": 24,
+      "pressure": {"within": 5, "damage": 75, "every_ms": 1000},
+      "heal_percent": 25
+    },
+    {"id": "birds", "kind": "defeat", "text_id": 438228, "target": {"tag": "birds"}, "count": 4, "primary": true},
+    {
+      "id": "leg_2",
+      "kind": "escort",
+      "text_id": 438230,
+      "target": {"tag": "party"},
+      "primary": true,
+      "route": "road_2",
+      "speed": 4.0,
+      "follow_m": 24,
+      "pressure": {"within": 5, "damage": 75, "every_ms": 1000},
+      "heal_percent": 25
+    },
+    {"id": "wolves", "kind": "defeat", "text_id": 438232, "target": {"tag": "wolves"}, "count": 4, "primary": true},
+    {
+      "id": "leg_3",
+      "kind": "escort",
+      "text_id": 438252,
+      "target": {"tag": "party"},
+      "primary": true,
+      "route": "road_3",
+      "speed": 4.0,
+      "follow_m": 24,
+      "pressure": {"within": 5, "damage": 75, "every_ms": 1000},
+      "heal_percent": 25
+    },
+    {"id": "stones", "kind": "defeat", "text_id": 438262, "target": {"tag": "stones"}, "count": 3, "primary": true}
+  ],
+  "script": [
+    {
+      "id": "ready",
+      "when": {"fight_started": {"after_ms": 600}},
+      "once": true,
+      "do": [
+        {"on": "actor:dorn", "say": {"text_id": 438286, "how": "bubble"}},
+        {"on": "actor:biker_1", "say": {"text_id": 438217, "how": "bubble"}, "wait_ms": 2500},
+        {"on": "actor:biker_2", "say": {"text_id": 438218, "how": "bubble"}, "wait_ms": 1500},
+        {"on": "actor:dorn", "say": {"text_id": 438207, "how": "bubble"}, "wait_ms": 2500}
+      ]
+    },
+    {
+      "id": "birds",
+      "when": {"objective_done": {"id": "leg_1"}},
+      "once": true,
+      "do": [
+        {"wake": {"tag": "birds"}},
+        {"on": "actor:dorn", "say": {"text_id": 438224, "how": "bubble"}},
+        {"on": "actor:biker_1", "say": {"text_id": 438226, "how": "bubble"}, "wait_ms": 2500},
+        {"on": "actor:biker_2", "say": {"text_id": 438227, "how": "bubble"}, "wait_ms": 2500}
+      ]
+    },
+    {"id": "on", "when": {"objective_done": {"id": "birds"}}, "once": true, "do": [{"on": "actor:dorn", "say": {"text_id": 438235, "how": "bubble"}}]},
+    {
+      "id": "wolves",
+      "when": {"objective_done": {"id": "leg_2"}},
+      "once": true,
+      "do": [
+        {"on": "actor:biker_1", "say": {"text_id": 438237, "how": "bubble"}},
+        {"wake": {"tag": "wolves"}, "wait_ms": 1500},
+        {"on": "actor:biker_2", "say": {"text_id": 438238, "how": "bubble"}, "wait_ms": 800},
+        {"on": "actor:dorn", "say": {"text_id": 438277, "how": "bubble"}, "wait_ms": 2500},
+        {"on": "actor:biker_1", "say": {"text_id": 438278, "how": "bubble"}, "wait_ms": 2500}
+      ]
+    },
+    {
+      "id": "rest",
+      "when": {"objective_done": {"id": "wolves"}},
+      "once": true,
+      "do": [{"on": "actor:biker_2", "say": {"text_id": 438240, "how": "bubble"}}, {"on": "actor:dorn", "say": {"text_id": 438236, "how": "bubble"}, "wait_ms": 2500}]
+    },
+    {
+      "id": "stones",
+      "when": {"objective_done": {"id": "leg_3"}},
+      "once": true,
+      "do": [
+        {"wake": {"tag": "stones"}},
+        {"on": "actor:dorn", "say": {"text_id": 438281, "how": "bubble"}},
+        {"on": "actor:biker_2", "say": {"text_id": 438279, "how": "bubble"}, "wait_ms": 3000}
+      ]
+    },
+    {"id": "done", "when": {"objective_done": {"id": "stones"}}, "once": true, "do": [{"on": "actor:biker_1", "say": {"text_id": 438241, "how": "bubble"}}]}
+  ],
+  "rewards": {"coins": 25, "job_xp": 50, "wheel": [], "drops": []},
+  "source": [
+    {
+      "kind": "client",
+      "evidence": "Global.Text 437803, 437806, 438186-438190, 438205-438207, 438215-438241, 438252, 438262-438264, 438277-438286: three stretches, then birds, wolves and constructs, every line; model 3959 the cart."
+    },
+    {"kind": "wiki", "evidence": "Fanbyte Building Our Way Home."},
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) No footage. The road runs behind the academy to the broken bridge, as the lines say, and starts above the lower gardens because the garden bridges carry no ground on the server. Who says which line is chosen. Numbers, spots, ranks, moves and rewards are chosen."
+    }
+  ]
+}
