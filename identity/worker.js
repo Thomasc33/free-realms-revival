@@ -87,6 +87,7 @@ function start(request, env) {
     `<h1>Make or use a shared ID</h1>
 <p>This is optional. Servers that ask for a shared ID can then see that you are the same player as last time. Each server
 sees a different number, and never your name, email address or account.</p>
+<p><strong>Go on only if you just pressed the sign-in button in your own launcher.</strong> If somebody sent you this link, close the page.</p>
 <p>We keep a scrambled form of your account's number and the day you joined. You can delete it in the launcher.</p>
 <form method="post" action="/go"><input type="hidden" name="port" value="${port}">
 <input type="hidden" name="challenge" value="${challenge}"><input type="hidden" name="state" value="${state}">
@@ -96,6 +97,9 @@ autocomplete="off" required></label><br><small>We use this once and do not keep 
 }
 
 async function leave(request, env) {
+  // Only our own page may send this form; another website's would skip the page and its question. Not `Origin`: with
+  // our no-referrer rule browsers send "null" there. A browser too old for this header is let through.
+  if ((request.headers.get("Sec-Fetch-Site") ?? "same-origin") !== "same-origin") refuse(403, "Start again from the launcher.");
   const values = new URLSearchParams(await body(request, "application/x-www-form-urlencoded"));
   const { port, challenge, state } = asked(values);
   const [provider, year] = [values.get("provider"), values.get("year") ?? ""];
@@ -205,8 +209,16 @@ async function collect(env, { code, verifier }) {
 
 const ownerOf = (env, { provider, subject }) =>
   env.DB.prepare("SELECT account FROM logins WHERE provider = ? AND subject = ?").bind(provider, subject).first();
+// Both only while the account exists: another request may delete it in between, and a login without an account could
+// never sign in again.
 const addLogin = (env, { provider, subject }, account) =>
-  env.DB.prepare("INSERT INTO logins (provider, subject, account, added) VALUES (?, ?, ?, ?)").bind(provider, subject, account, seconds());
+  env.DB.prepare(
+    "INSERT INTO logins (provider, subject, account, added) SELECT ?1, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM accounts WHERE id = ?3)",
+  ).bind(provider, subject, account, seconds());
+const addSession = (env, hash, account, expires) =>
+  env.DB.prepare(
+    "INSERT INTO sessions (hash, account, expires) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM accounts WHERE id = ?2)",
+  ).bind(hash, account, expires);
 
 const POSTS = {
   /** Signs in, and makes the account the first time. */
@@ -217,7 +229,7 @@ const POSTS = {
       // The same first sign-in always gives the same account, so deleting it is not a way around a server's ban,
       // and nothing has to be remembered about a deleted one.
       account = toHex(await keyed(env.PEPPER, "account-v1", `${login.provider}\n${login.subject}`));
-      // It is still there without this login: removed from the account, or blocked and then deleted.
+      // It is still there without this login: blocked and then deleted.
       if (await env.DB.prepare("SELECT 1 FROM accounts WHERE id = ?").bind(account).first())
         refuse(409, "This sign-in no longer belongs to a shared ID.");
       await env.DB.batch([
@@ -227,38 +239,25 @@ const POSTS = {
     }
     const session = random();
     const expires = seconds() + SESSION_SECONDS;
-    await env.DB.batch([
+    const [, added] = await env.DB.batch([
       env.DB.prepare(
         "DELETE FROM sessions WHERE account = ?1 AND hash NOT IN (SELECT hash FROM sessions WHERE account = ?1 ORDER BY expires DESC LIMIT ?2)",
       ).bind(account, MOST_SESSIONS - 1),
-      env.DB.prepare("INSERT INTO sessions (hash, account, expires) VALUES (?, ?, ?)").bind(await hashed(session), account, expires),
+      addSession(env, await hashed(session), account, expires),
     ]);
+    if (!added.meta.changes) refuse(401, "Sign in again.");
     return { session, expires };
   },
 
-  /** Adds another way to sign in. It takes the session and a fresh sign-in together; nothing is matched by email. */
+  /** Adds another way to sign in. There is no way to take one off: whoever stole a session could use it to lock the
+   *  player out for good. It takes the session and a fresh sign-in together; nothing is matched by email. */
   "/link": async (request, env) => {
     const sent = await fields(request, ["session", "code", "verifier"]);
     const { account } = await signedIn(env, sent.session);
     const login = await collect(env, sent);
     const owner = await ownerOf(env, login);
     if (owner && owner.account !== account) refuse(409, "This sign-in already belongs to another shared ID.");
-    if (!owner) await addLogin(env, login, account).run();
-    return {};
-  },
-
-  "/unlink": async (request, env) => {
-    const { session, provider } = await fields(request, ["session", "provider"]);
-    const { account } = await signedIn(env, session);
-    // One statement, so that two at once cannot take away the last two.
-    const { meta } = await env.DB.prepare(
-      "DELETE FROM logins WHERE account = ?1 AND provider = ?2 AND EXISTS (SELECT 1 FROM logins WHERE account = ?1 AND provider <> ?2)",
-    )
-      .bind(account, provider)
-      .run();
-    if (!meta.changes) refuse(409, "The last way to sign in stays. Delete the shared ID instead.");
-    // Whoever held the removed login may still have a session.
-    await env.DB.prepare("DELETE FROM sessions WHERE account = ? AND hash <> ?").bind(account, await hashed(session)).run();
+    if (!owner && !(await addLogin(env, login, account).run()).meta.changes) refuse(401, "Sign in again.");
     return {};
   },
 
@@ -316,6 +315,15 @@ const POSTS = {
   },
 };
 
+/** Whom the request limit counts. One home or phone gets a whole /64 network with IPv6, so its first four groups,
+ *  written out: "2001:db8::1" and "2001:db8::2" are the same network. */
+export function network(ip) {
+  if (!ip.includes(":")) return ip;
+  const [head, tail] = ip.split("::").map((part) => (part ? part.split(":") : []));
+  const zeros = tail ? Array(Math.max(0, 8 - head.length - tail.length)).fill("0") : [];
+  return [...head, ...zeros, ...(tail ?? [])].slice(0, 4).join(":");
+}
+
 const open = (env) =>
   env.ISSUER_OPEN === "yes" &&
   env.PEPPER?.length >= 32 &&
@@ -332,9 +340,7 @@ async function route(request, env) {
     if (!post && !browser) refuse(404, "There is nothing here.");
     if (request.method !== (post || pathname === "/go" ? "POST" : "GET")) refuse(405, "Wrong method.");
     if (!open(env)) refuse(503, "The shared ID is switched off. You can play without it.");
-    const ip = request.headers.get("CF-Connecting-IP") ?? "";
-    // One home or phone gets a whole /64 network with IPv6.
-    const sender = ip.includes(":") ? ip.split(":").slice(0, 4).join(":") : ip;
+    const sender = network(request.headers.get("CF-Connecting-IP") ?? "");
     if (!(await env.SENDER_LIMIT.limit({ key: sender })).success) refuse(429, "Too many requests. Wait a minute.");
     if (post) return answer(200, await post(request, env));
     if (pathname === "/start") return start(request, env);

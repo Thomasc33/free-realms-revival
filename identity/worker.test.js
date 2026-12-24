@@ -7,7 +7,7 @@ import { beforeEach, test } from "node:test";
 import { fromBase64Url, fromHex, playerId, sign, toBase64Url, toHex } from "./assertion.js";
 import { PROVIDERS } from "./providers.js";
 import vectors from "./vectors.json" with { type: "json" };
-import issuer from "./worker.js";
+import issuer, { network } from "./worker.js";
 
 const HOST = "https://id.example";
 const b64 = (value) => Buffer.from(typeof value === "string" ? value : JSON.stringify(value)).toString("base64url");
@@ -327,17 +327,55 @@ test("two sign-ins become one player only when the player links them", async () 
   assert.equal(await link("n".repeat(43), "google", "new"), 401);
 });
 
-test("a removed login neither gets back in nor makes a second account", async () => {
+test("a stolen session cannot lock the player out for good", async () => {
   const session = await signIn("google", "a");
-  assert.equal((await post("/unlink", { session, provider: "google" })).status, 409, "the last one stays");
-  const { me, code } = await browser("apple", "x");
-  await post("/link", { session, code, verifier: me.verifier });
-  const thief = await signIn("google", "a");
-  assert.equal((await post("/unlink", { session, provider: "google" })).status, 200);
-  assert.equal((await post("/me", { session: thief })).status, 401, "its session is gone");
-  assert.equal((await post("/me", { session })).status, 200);
+  const mine = await player(session);
+  const { me, code } = await browser("discord", "thief");
+  assert.equal((await post("/link", { session, code, verifier: me.verifier })).status, 200);
+  assert.equal((await post("/unlink", { session, provider: "google" })).status, 404, "there is no such thing");
+  assert.equal(await player(await signIn("google", "a")), mine);
+  assert.equal((await post("/delete", { session })).status, 200);
+  assert.equal(await player(await signIn("google", "a")), mine, "deleting is a fresh start for the player");
+  assert.notEqual(await player(await signIn("discord", "thief")), mine, "and the end for the thief");
+});
+
+test("an account deleted in the middle of a request leaves nothing behind", async () => {
+  // The delete lands right after the one-time code is spent.
+  const during = async (act) => {
+    const { prepare } = env.DB;
+    env.DB.prepare = (sql) => {
+      const it = prepare(sql);
+      if (sql.startsWith("SELECT account FROM logins")) {
+        const { first } = it;
+        it.first = async () => {
+          const row = await first();
+          env.DB.db.exec("DELETE FROM logins; DELETE FROM sessions; DELETE FROM accounts");
+          return row;
+        };
+      }
+      return it;
+    };
+    const { status } = await act();
+    env.DB.prepare = prepare;
+    assert.equal(status, 401);
+    for (const table of ["accounts", "logins", "sessions", "codes"]) assert.equal(rows(table).length, 0, table);
+  };
+  const session = await signIn("google", "a");
+  const link = await browser("apple", "x");
+  await during(() => post("/link", { session, code: link.code, verifier: link.me.verifier }));
+  await signIn("google", "a");
   const again = await browser("google", "a");
-  assert.equal((await post("/token", { code: again.code, verifier: again.me.verifier })).status, 409);
+  await during(() => post("/token", { code: again.code, verifier: again.me.verifier }));
+  await signIn("google", "a");
+});
+
+test("another website cannot send the sign-in form", async () => {
+  const values = { ...flow(launcher()), provider: "google", year: adult };
+  for (const site of ["cross-site", "same-site", "none"]) {
+    const reply = await form("/go", values, { "Sec-Fetch-Site": site });
+    assert.deepEqual([reply.status, reply.headers.get("Set-Cookie")], [403, null], site);
+  }
+  assert.equal((await form("/go", values, { "Sec-Fetch-Site": "same-origin", Origin: "null" })).status, 303);
 });
 
 test("a player can see, sign out of and delete everything", async () => {
@@ -417,6 +455,8 @@ test("limits hold for a sender and for an account", async () => {
   env.SENDER_LIMIT = { limit: async ({ key }) => (keys.push(key), { success: false }) };
   for (const ip of ["203.0.113.7", "2001:db8:1:2:3:4:5:6"]) assert.equal((await post("/me", { session }, { "CF-Connecting-IP": ip })).status, 429);
   assert.deepEqual(keys, ["203.0.113.7", "2001:db8:1:2"]);
+  for (const ip of ["2001:db8::1", "2001:db8::7:8:9:a", "2001:db8:0:0:1:2:3:4"]) assert.equal(network(ip), "2001:db8:0:0", ip);
+  assert.deepEqual(["::1", "fe80::", ""].map(network), ["0:0:0:0", "fe80:0:0:0", ""]);
 });
 
 test("without its settings the service is off, and only ready providers are offered", async () => {

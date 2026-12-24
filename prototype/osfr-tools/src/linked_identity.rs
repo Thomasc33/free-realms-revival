@@ -27,7 +27,8 @@ const GRACE: u64 = 7 * 24 * 3600;
 /// Not every login writes the file again.
 const REFRESH: u64 = 3600;
 const MAX_KEYS: usize = 4;
-const MAX_FILE_BYTES: u64 = 1024 * 1024;
+/// About 100 bytes a player, and a host may allow any number of accounts: a file we wrote must never stop a start.
+const MAX_FILE_BYTES: u64 = 16 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Policy {

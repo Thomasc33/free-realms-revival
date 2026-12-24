@@ -183,7 +183,7 @@ fn call(base: &str, path: &str, body: &Value) -> Result<Value> {
         200 => serde_json::from_slice(&reply).map_err(|_| "The shared ID service gave an odd answer.".into()),
         401 => Err("Your shared ID sign-in has ended. Sign in again in Settings.".into()),
         403 => Err("This shared ID is blocked.".into()),
-        409 => Err("This sign-in belongs to another shared ID, or was removed from one.".into()),
+        409 => Err("This sign-in belongs to another shared ID, or to a blocked one.".into()),
         429 => Err("Too many tries. Wait a minute.".into()),
         _ => Err(format!("The shared ID service answered HTTP {status}.")),
     }
