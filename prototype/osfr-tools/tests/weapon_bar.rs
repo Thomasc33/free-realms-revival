@@ -296,6 +296,10 @@ fn a_job_whose_weapon_is_unknown_here_fights_with_a_starter_until_it_is_known() 
     assert_eq!(away.state().inventory.items.len(), count, "one starter is enough");
     assert_eq!(equipped_item(&away, BRAWLER, 7), hammer, "the save still wears its own");
 
+    // Another player who inspects this one sees that starter too.
+    let look = away.public_look().unwrap().items;
+    assert!(look.iter().any(|item| item.slot == 7 && item.definition_id != 900_001));
+
     // Where the weapon is known it is back in the hand.
     let mut home = away.state();
     home.inventory.items.iter_mut().find(|item| item.id == hammer).unwrap().definition_id = known;

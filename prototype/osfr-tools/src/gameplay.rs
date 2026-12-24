@@ -1390,7 +1390,8 @@ impl Gameplay {
     pub fn public_look(&self) -> Option<crate::player_radial::PublicLook> {
         let profiles = self.profiles.as_ref()?;
         let active = profiles.state().active;
-        let state = self.inventory.state();
+        // What waits in the save is not shown; what the player wears on the screen instead is.
+        let state = self.inventory.client_visible_state();
         let items = state
             .equipment
             .iter()
