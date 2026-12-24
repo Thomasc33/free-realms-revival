@@ -4,7 +4,7 @@
 //! ```text
 //! server.conf                     the settings
 //! content/ terrain/               the world
-//! client/Resources client/locale  copied from the player's own game
+//! client/Resources client/locale  copied from the player's own game (`game.rs`)
 //! state/                          accounts, characters, whitelist.txt, admin-audit/,
 //!                                 cheats-used.json (once cheats were on; never removed)
 //! keys/                           server.id (the identity), listing.key, console.json,
@@ -26,7 +26,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// SHA-256 of the login key every client holds (`launcher/src/local.rs` `LOGIN_KEY_SHA256`).
-const LOGIN_KEY_SHA256: &str = "61af8e29bc4e31ee0d642b55aca16c14fe0e25c8996cbab7ee6e558c64fa28f1";
+pub const LOGIN_KEY_SHA256: &str = "61af8e29bc4e31ee0d642b55aca16c14fe0e25c8996cbab7ee6e558c64fa28f1";
 
 /// What osfr-login (`identity::Resources::load`) and the gateway (`style_cards::ClientTables`)
 /// read from the game's `Resources` folder.
@@ -41,7 +41,7 @@ pub const TABLES: [&str; 7] = [
 ];
 /// The tables that limit character looks. osfr-login takes all three with the launcher's versions
 /// of the last two, or none of them.
-const LOOK_TABLES: [&str; 3] = [
+pub const LOOK_TABLES: [&str; 3] = [
     "CharacterCreate/CharacterCreateItemMappings.txt",
     "CharacterCreateCustomizationSkinTone.txt",
     "CharacterCreateCustomizationFaceType.txt",
@@ -305,41 +305,6 @@ impl World {
         self.save_accounts(&store)
     }
 
-    /// Copy what the server reads from the player's own game. Nothing is written to the game.
-    pub fn take_game(&self, game: &Path) -> Result<Vec<String>, String> {
-        let exe = fs::read(game.join("FreeRealms.exe")).map_err(|_| {
-            format!("{} is not a Free Realms folder: it has no FreeRealms.exe.", game.display())
-        })?;
-        let key = find_login_key(&exe, LOGIN_KEY_SHA256)
-            .ok_or("This FreeRealms.exe does not hold the login key. Choose the folder the launcher installed.")?;
-        for table in TABLES {
-            if !game.join("Resources").join(table).is_file() {
-                return Err(format!("The game folder has no Resources/{table}. Repair the game in the launcher, then try again."));
-            }
-        }
-        if !game.join("locale").join(LOCALE).is_file() {
-            return Err(format!("The game folder has no locale/{LOCALE}. Repair the game in the launcher, then try again."));
-        }
-        let mut notes = Vec::new();
-        let fresh = self.data.join("client.new");
-        let _ = fs::remove_dir_all(&fresh);
-        copy_tree(&game.join("Resources"), &fresh.join("Resources"))?;
-        if osfr_tools::identity::Resources::load(&fresh.join("Resources")).is_err() {
-            // A game the launcher has not prepared for hosting holds other versions of these.
-            for table in LOOK_TABLES {
-                let _ = fs::remove_file(fresh.join("Resources").join(table));
-            }
-            osfr_tools::identity::Resources::load(&fresh.join("Resources"))
-                .map_err(|error| format!("The game's character tables cannot be used: {error}"))?;
-            notes.push("This game was not prepared by the launcher, so new characters may pick a few unfinished looks.".into());
-        }
-        fs::create_dir_all(fresh.join("locale"))
-            .and_then(|()| fs::copy(game.join("locale").join(LOCALE), fresh.join("locale").join(LOCALE)))
-            .map_err(|error| format!("Cannot copy the game's text: {error}"))?;
-        swap_in(&fresh, &self.data.join("client"), false)?;
-        write_private(&self.login_key(), &key)?;
-        Ok(notes)
-    }
 }
 
 pub fn random<const N: usize>() -> Result<[u8; N], String> {
@@ -396,7 +361,7 @@ pub fn swap_in(fresh: &Path, place: &Path, keep: bool) -> Result<(), String> {
 }
 
 /// The client keeps its 16-byte login key as base64 between two zero bytes.
-fn find_login_key(exe: &[u8], sha256: &str) -> Option<[u8; 16]> {
+pub fn find_login_key(exe: &[u8], sha256: &str) -> Option<[u8; 16]> {
     exe.windows(26).find_map(|w| {
         if w[0] != 0 || w[25] != 0 || &w[23..25] != b"==" {
             return None;

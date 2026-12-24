@@ -2,10 +2,10 @@
 # Install to /etc/systemd/system/, see README.md. The settings are in server.conf in the data folder.
 [Unit]
 Description=Free Realms Revival server (unofficial fan project)
-After=network-online.target
+After=network-online.target tailscaled.service
 Wants=network-online.target
-StartLimitIntervalSec=300
-StartLimitBurst=5
+# Never give up: with --friends the VPN address can come minutes after a restart of the computer.
+StartLimitIntervalSec=0
 
 [Service]
 User=free-realms
@@ -18,7 +18,7 @@ ExecStart=/opt/free-realms-server/bin/freerealms-server run --data /var/lib/free
 KillMode=mixed
 TimeoutStopSec=90
 Restart=on-failure
-RestartSec=5
+RestartSec=15
 
 # Hardening: no new rights, no devices, a read-only system, no homes, only its own state folder.
 UMask=0077

@@ -5,6 +5,7 @@ use super::Arguments;
 use super::config::{Access, Config, address, realm_name};
 use super::doctor::{self, Level};
 use super::files::{LOCALE, World, copy_tree, swap_in};
+use super::game::GameFiles;
 use super::system::write_private;
 use osfr_tools::net_policy::is_private_network;
 use osfr_tools::server_rules::{self, ServerRules};
@@ -50,8 +51,10 @@ pub fn setup(world: &World, args: &Arguments) -> Result<u8, String> {
     }
     if let Some(game) = game {
         println!("Copying what the server needs from your game ...");
-        for line in world.take_game(&game)? {
-            println!("Note: {line}");
+        let game = GameFiles::read(&game)?;
+        game.install(world)?;
+        if let Some(note) = game.note {
+            println!("Note: {note}");
         }
     }
     content(world, args)?;
@@ -289,8 +292,11 @@ fn launcher_folder(name: &str) -> Option<PathBuf> {
     Some(home.join("FreeRealmsExpanded").join(name)).filter(|dir| home.is_absolute() && dir.is_dir())
 }
 
-fn find_game(input: &mut Input) -> Result<Option<PathBuf>, String> {
-    let is_game = |dir: &Path| dir.join("FreeRealms.exe").is_file() && dir.join("locale").join(LOCALE).is_file();
+pub fn is_game(dir: &Path) -> bool {
+    dir.join("FreeRealms.exe").is_file() && dir.join("locale").join(LOCALE).is_file()
+}
+
+pub fn find_game(input: &mut Input) -> Result<Option<PathBuf>, String> {
     if let Some(dir) = launcher_folder("client").filter(|dir| is_game(dir)) {
         return Ok(Some(dir));
     }

@@ -27,6 +27,7 @@ mkdir -p "$top/bin"
 install -m 755 target/release/freerealms-server target/release/osfr-gateway target/release/osfr-login "$top/bin/"
 strip "$top/bin/"*
 install -m 644 "$here/server/"* "$repo/LICENSE" "$repo/LICENSE-Apache-2.0.txt" "$repo/NOTICE" "$repo/launcher/release-key.pub" "$top/"
+install -m 755 "$repo/packaging/cloud/install.sh" "$top/" # so an installed server also updates its installer
 printf '%s\n' "$version" >"$top/VERSION"
 tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@${SOURCE_DATE_EPOCH:-$(git -C "$repo" log -1 --format=%ct)}" \
     -C "$work" -cf - free-realms-server | gzip -n9 >"$out/free-realms-server-linux-$arch.tar.gz"
