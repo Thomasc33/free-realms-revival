@@ -587,6 +587,8 @@ pub(crate) struct Launcher {
     counting: counting::Counting,
     /// The host has read that listing shows their home address.
     list_warned: bool,
+    /// This host was on the list and has not accepted its present terms. `true`: they were told at a start.
+    unlisted: Option<bool>,
     /// Favorite and recently played servers.
     book: book::Book,
     /// The directory to use; empty = osfr_launcher::directory::DIRECTORY_URL.
@@ -736,6 +738,7 @@ impl Launcher {
             join_proof: None,
             strangers: strangers::Strangers::default(),
             list_warned: false,
+            unlisted: None,
             book: book::Book::default(),
             directory_url: String::new(),
             announcer: None,

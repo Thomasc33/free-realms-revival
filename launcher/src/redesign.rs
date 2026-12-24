@@ -155,7 +155,9 @@ impl Launcher {
             self.welcome_window(ctx);
             self.caution_window(ctx);
             self.offer_window(ctx);
-            if free {
+            if free && self.host_internet && self.unlisted == Some(false) {
+                self.unlisted_window(ctx);
+            } else if free {
                 self.count_window(ctx);
             }
         }
@@ -328,6 +330,7 @@ impl Launcher {
             "host_public": self.host_public.trim(),
             "list_realm": self.list_realm,
             "list_terms": if self.list_warned { osfr_launcher::directory::TERMS } else { "" },
+            "unlisted": self.unlisted,
             "known_servers": self.strangers.known,
             osfr_launcher::age::FIELD: self.age.answer.map(|answer| answer.saved()),
             counting::FIELD: self.counting.asked,
@@ -399,6 +402,9 @@ impl Launcher {
         // A host who ticked this before the warning, or before these terms, reads them first.
         self.list_warned = prefs["list_terms"] == osfr_launcher::directory::TERMS;
         self.list_realm = self.list_warned && prefs["list_realm"].as_bool().unwrap_or(false);
+        // `list_realm` is saved as it is now, so what it was is kept apart.
+        let was_listed = prefs["list_realm"] == true && prefs["host"] == true && prefs["host_internet"] == true;
+        self.unlisted = prefs["unlisted"].as_bool().or(was_listed.then_some(false)).filter(|_| !self.list_warned);
         self.strangers.load(&prefs["known_servers"]);
         self.modding.load(&prefs["server_mods"]);
         self.test_realm = prefs
@@ -1738,6 +1744,7 @@ impl Launcher {
     fn host_setup(&mut self, ui: &mut egui::Ui) {
         panel_title(ui, "Host a realm");
         ui.add_space(8.0);
+        self.unlisted_line(ui);
         let mode = if !self.host {
             0
         } else if self.host_internet {
@@ -2711,6 +2718,47 @@ pub(super) mod update_popup_tests {
         app.list_realm = false;
         app.apply_prefs(&saved);
         assert!(app.list_realm);
+    }
+
+    /// From 0.5.1: told once at a start and on the Host page until they accept, also after a restart.
+    #[test]
+    fn a_host_who_was_listed_is_told_that_the_terms_are_new() {
+        const LINE: &str = "Your server is not on the public list until you accept the new terms.";
+        let ctx = egui::Context::default();
+        let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+        let mut app = Launcher::new(&cc, None, false, Rc::new(Cell::new(false)), false, Some(1.0)).unwrap();
+        app.launcher_update = None;
+        app.age.answer = Some(osfr_launcher::age::Answer { allowed: true, day: (2026, 12, 23) });
+        let look = |app: &mut Launcher| {
+            (0..3).for_each(|_| drop(frame(&ctx, app, vec![])));
+            frame(&ctx, app, vec![])
+        };
+        let press = |app: &mut Launcher, label: &str| {
+            let at = caption(&look(app), label).unwrap_or_else(|| panic!("{label} is not on screen")).center();
+            click(&ctx, app, at);
+        };
+        let restart = |app: &mut Launcher| {
+            let saved = serde_json::from_str(&app.prefs_json()).unwrap();
+            app.host_page = false;
+            app.apply_prefs(&saved);
+        };
+        for (listed, internet) in [(false, true), (true, false)] {
+            app.apply_prefs(&serde_json::json!({"host": true, "host_internet": internet, "list_realm": listed}));
+            assert!(caption(&look(&mut app), LINE).is_none());
+        }
+        app.apply_prefs(&serde_json::json!({"host": true, "host_internet": true, "list_realm": true}));
+        restart(&mut app); // before the player saw it
+        press(&mut app, "Not now");
+        restart(&mut app);
+        assert!(caption(&look(&mut app), LINE).is_none(), "told twice");
+        app.host_page = true;
+        assert!(caption(&look(&mut app), LINE).is_some());
+        press(&mut app, "Read the new terms");
+        press(&mut app, "I have read this and accept the terms");
+        press(&mut app, "List my realm");
+        assert!(app.list_realm && caption(&look(&mut app), LINE).is_none());
+        restart(&mut app);
+        assert!(app.list_realm && app.unlisted.is_none());
     }
 
     #[test]

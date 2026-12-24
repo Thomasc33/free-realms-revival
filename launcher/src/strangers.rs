@@ -29,6 +29,9 @@ const LISTING: &str = "\
 Do not list your realm. Put your computers on a VPN such as **Tailscale**, choose **Friends nearby**, and send your friends the join details. Then nobody else sees your address.
 ";
 
+const UNLISTED: &str = "Your server is not on the public list until you accept the new terms.";
+const TERMS: &str = "Read the new terms";
+
 /// What the player pressed, to go on with once they have read the warning.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Next {
@@ -153,6 +156,44 @@ impl Launcher {
         }
     }
 
+    /// Once, at the first start after the terms changed. The line on the Host page stays.
+    pub(crate) fn unlisted_window(&mut self, ctx: &egui::Context) {
+        if !self.host_internet || self.unlisted != Some(false) {
+            return;
+        }
+        let buttons = [(TERMS, 220.0, true), ("Not now", 150.0, true)];
+        let pressed = self.dialog(ctx, "rd-unlisted", Vec2::new(620.0, 270.0), "The public server list has new terms", &buttons, |ui| {
+            for text in [UNLISTED, "Friends who have your address can still join. You find this on the Host page too."] {
+                ui.label(RichText::new(text).color(Color32::WHITE));
+                ui.add_space(6.0);
+            }
+        });
+        if pressed.is_some() || ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+            self.unlisted = Some(true);
+        }
+        if pressed == Some(TERMS) {
+            self.host_page = true;
+            self.list_my_realm();
+        }
+    }
+
+    pub(crate) fn unlisted_line(&mut self, ui: &mut egui::Ui) {
+        if !self.host_internet || self.unlisted.is_none() {
+            return;
+        }
+        ui.label(RichText::new(UNLISTED).strong().color(Color32::from_rgb(255, 236, 160)));
+        ui.horizontal(|ui| {
+            let mut button = |label, width| theme::button(ui, &self.art, label, Vec2::new(width, 40.0), true, theme::ButtonSkin::Standard).clicked();
+            let (terms, off) = (button(TERMS, 210.0), button("Stay off it", 130.0));
+            if off {
+                self.unlisted = None;
+            } else if terms {
+                self.list_my_realm();
+            }
+        });
+        ui.add_space(8.0);
+    }
+
     /// The warning, over everything else. Escape and "Go back" never connect.
     pub(crate) fn caution_window(&mut self, ctx: &egui::Context) {
         let Some(caution) = self.strangers.caution.clone() else {
@@ -249,6 +290,7 @@ impl Launcher {
                 Caution::ListRealm => {
                     self.list_warned = true;
                     self.list_realm = true;
+                    self.unlisted = None;
                 }
             }
         } else if no {
