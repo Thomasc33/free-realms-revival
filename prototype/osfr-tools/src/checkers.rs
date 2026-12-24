@@ -22,6 +22,7 @@
 //! `VS_AI`, so the client waits for the server's moves instead of choosing them; a side with no
 //! legal move at its turn loses.
 use crate::{
+    board_goals,
     checkers_lobby::{HOSTED_ROW, HostedGame},
     chess::ChessMessage,
     minigame::{
@@ -294,8 +295,8 @@ pub const FIRST_INSTANCE_ID: i32 = 21_000_001;
 // ponytail: a constant; move it to content with any other checkers tuning.
 pub const WIN_COINS: u32 = 10;
 
-/// The Goals panel, from the client's text ids (wiki, `hBXYh5wDFIs_0.00`). Nothing ticks them yet.
-fn goals() -> Vec<Goal> {
+/// The Goals panel, from the client's text ids (wiki, `hBXYh5wDFIs_0.00`); [`Tally`] counts for them.
+pub(crate) fn goals() -> Vec<Goal> {
     let goal = |id, name_id, description_id, category, total| Goal {
         id,
         name_id,
@@ -320,6 +321,42 @@ fn goals() -> Vec<Goal> {
     ]
 }
 
+/// What one side has done so far, for its goals.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Tally {
+    captured: u32,
+    captured_kings: u32,
+    crowned: u32,
+    lost_normal: u32,
+}
+
+impl Tally {
+    /// Count one turn of either side for `me`. Pieces go only in the other side's turn, and kings
+    /// come only in their own.
+    pub(crate) fn turn(&mut self, me: u8, before: &Board, after: &Board) {
+        let kings = |board: &Board, side| board.own(side).filter(|(_, piece)| piece.king).count() as u32;
+        let gone = |side| (before.own(side).count() as u32).saturating_sub(after.own(side).count() as u32);
+        let gone_kings = |side| kings(before, side).saturating_sub(kings(after, side));
+        let foe = 1 - me;
+        self.captured += gone(foe);
+        self.captured_kings += gone_kings(foe);
+        self.crowned += kings(after, me).saturating_sub(kings(before, me));
+        self.lost_normal += gone(me).saturating_sub(gone_kings(me));
+    }
+
+    /// How often the goal's deed was done, by the goal's text.
+    pub(crate) fn of(&self, goal: &Goal) -> u32 {
+        match goal.name_id {
+            47795 => self.captured,
+            93570 => self.crowned,
+            102282 => self.captured_kings,
+            // "Don't lose more than 3 normal checkers."
+            93594 => self.lost_normal.saturating_sub(3),
+            _ => 0,
+        }
+    }
+}
+
 /// What one packet did at the table, for gameplay to apply.
 #[derive(Default)]
 pub struct TableOutcome {
@@ -340,6 +377,15 @@ impl TableOutcome {
             reward_packets: run.reward_packets,
             reward_state: run.reward_state,
         }
+    }
+
+    /// A settled game: its last goals ahead of the result.
+    fn settled(run: RunOutcome, won: bool, tally: &Tally) -> Self {
+        let mut out = Self::from_run(run);
+        if out.accepted {
+            out.replies.splice(0..0, board_goals::ended(&goals(), won, |goal| tally.of(goal)));
+        }
+        out
     }
 }
 
@@ -367,6 +413,7 @@ fn win_grant(player_id: u64) -> RewardGrant {
 pub struct CheckersTable {
     runs: MinigameRuns,
     board: Option<Board>,
+    tally: Tally,
     won: Option<bool>,
     rng: Rng,
     started_ms: u64,
@@ -403,6 +450,7 @@ impl CheckersTable {
         Ok(Self {
             runs: MinigameRuns::new(FIRST_INSTANCE_ID)?,
             board: None,
+            tally: Tally::default(),
             won: None,
             rng,
             started_ms: 0,
@@ -547,6 +595,7 @@ impl CheckersTable {
             let mut out = TableOutcome::from_run(staged.runs.handle_client(packet)?);
             if lifecycle && packet[2] == 5 && out.accepted {
                 staged.board = Some(Board::default());
+                staged.tally = Tally::default();
                 staged.won = None;
                 staged.started_ms = now_ms;
                 let playing = staged.runs.started(instance);
@@ -609,19 +658,21 @@ impl CheckersTable {
                 (false, _) => self.runs.finish(instance, &finish, None)?,
             };
             self.board = None;
-            return Ok(TableOutcome::from_run(run));
+            return Ok(TableOutcome::settled(run, won, &self.tally));
         } else {
             match (parse(&text), self.board.as_mut()) {
                 // INIT rebuilds the client's board at the opening (`ProxyReset`), so a Ready
                 // restarts the server's too and the two never differ.
                 (Some(Request::Ready), Some(board)) if self.won.is_none() => {
                     *board = Board::default();
+                    self.tally = Tally::default();
                     say(&mut out, &message(INIT, &[HUMAN, COMPUTER]))?;
                     say(&mut out, &message(TURN_START, &[HUMAN]))?;
                 }
                 (Some(Request::Move { start, path }), Some(board)) if self.won.is_none() => {
                     // (R) The movie has no MOVE_INVALID handler, so a refused move answers with a
                     // new turn, which re-opens its moves. An honest client never sends one.
+                    let (mut before, was) = (board.clone(), self.tally);
                     let Ok(events) = board.play(HUMAN, start, &path) else {
                         say(&mut out, &message(MOVE_INVALID, &[HUMAN]))?;
                         say(&mut out, &message(TURN_START, &[HUMAN]))?;
@@ -631,14 +682,17 @@ impl CheckersTable {
                         say(&mut out, &event.text())?;
                     }
                     say(&mut out, &message(TURN_END, &[HUMAN]))?;
+                    self.tally.turn(HUMAN, &before, board);
                     if board.can_move(COMPUTER) {
                         say(&mut out, &message(TURN_START, &[COMPUTER]))?;
+                        before = board.clone();
                         let (start, path) = (board.computer_turn(COMPUTER, &mut self.rng))
                             .ok_or_else(|| invalid("the computer has no move"))?;
                         for event in board.play(COMPUTER, start, &path).map_err(invalid)? {
                             say(&mut out, &event.text())?;
                         }
                         say(&mut out, &message(TURN_END, &[COMPUTER]))?;
+                        self.tally.turn(HUMAN, &before, board);
                         if board.can_move(HUMAN) {
                             say(&mut out, &message(TURN_START, &[HUMAN]))?;
                         } else {
@@ -647,6 +701,8 @@ impl CheckersTable {
                     } else {
                         self.won = Some(true);
                     }
+                    let now = self.tally;
+                    out.replies.extend(board_goals::moved(&goals(), |goal| was.of(goal), |goal| now.of(goal)));
                     if let Some(won) = self.won {
                         say(&mut out, if won { "OnGameWonMsg" } else { "OnGameLostMsg" })?;
                     }
@@ -679,6 +735,7 @@ impl CheckersTable {
                 return Ok(out);
             };
             game.release(player);
+            let tally = game.tally(player);
             let elapsed = now_ms.saturating_sub(self.started_ms) / 1000;
             let finish = Finish {
                 won,
@@ -691,7 +748,7 @@ impl CheckersTable {
                 Some(paid) => self.runs.finish_with_wheel(instance, &finish, Some(paid), &wheel)?,
                 None => self.runs.finish(instance, &finish, None)?,
             };
-            return Ok(TableOutcome::from_run(run));
+            return Ok(TableOutcome::settled(run, won, &tally));
         }
         let messages = match parse(text) {
             Some(Request::Ready) => game.ready(player)?,

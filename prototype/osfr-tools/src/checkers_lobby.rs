@@ -9,8 +9,10 @@
 //!
 //! (R) The seat that goes first is the host, and seat 1 is red, as the movie's solo game has it.
 use crate::{
-    checkers::{self, Board, TURN_END, TURN_START},
+    board_goals,
+    checkers::{self, Board, TURN_END, TURN_START, Tally},
     chess::ChessMessage,
+    hosted_table::messages,
 };
 use std::io;
 
@@ -26,6 +28,8 @@ const MOVE_INVALID: u8 = checkers::MOVE_INVALID;
 pub struct HostedGame {
     id: u32,
     board: Board,
+    /// What each seat has done, for its goals.
+    tallies: [Tally; 2],
     /// Each seat's player and run instance, seat 0 first.
     seats: [(u64, i32); 2],
     ready: [bool; 2],
@@ -39,6 +43,7 @@ impl HostedGame {
         Self {
             id,
             board: Board::default(),
+            tallies: Default::default(),
             seats: [first, second],
             ready: [false; 2],
             turn: 0,
@@ -58,6 +63,10 @@ impl HostedGame {
 
     fn seat(&self, player: u64) -> Option<usize> {
         self.seats.iter().position(|seat| seat.0 == player)
+    }
+
+    pub(crate) fn tally(&self, player: u64) -> Tally {
+        self.seat(player).map(|seat| self.tallies[seat]).unwrap_or_default()
     }
 
     pub fn seated(&self, player: u64) -> bool {
@@ -120,6 +129,7 @@ impl HostedGame {
         if self.winner.is_some() || self.ready != [true; 2] {
             return Ok(out);
         }
+        let before = self.board.clone();
         let Ok(events) = self.board.play(seat as u8, start, path) else {
             out.push(self.to(seat, &checkers::message(MOVE_INVALID, &[seat as u8]))?);
             out.push(self.to(seat, &checkers::message(TURN_START, &[seat as u8]))?);
@@ -129,6 +139,13 @@ impl HostedGame {
             self.both(&mut out, &event.text())?;
         }
         self.both(&mut out, &checkers::message(TURN_END, &[seat as u8]))?;
+        for (seat, tally) in self.tallies.iter_mut().enumerate() {
+            let was = *tally;
+            tally.turn(seat as u8, &before, &self.board);
+            let moved = board_goals::moved(&checkers::goals(), |goal| was.of(goal), |goal| tally.of(goal));
+            let player = self.seats[seat].0;
+            out.extend(messages(moved.into_iter().map(|packet| (player, packet)).collect()));
+        }
         let next = 1 - seat;
         if self.board.can_move(next as u8) {
             self.turn = next;

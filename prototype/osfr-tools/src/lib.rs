@@ -34,6 +34,7 @@ pub mod character_store;
 pub mod chat;
 pub mod chess;
 pub mod chess_service;
+mod board_goals;
 pub mod checkers;
 pub mod checkers_lobby;
 pub mod chess_engine;

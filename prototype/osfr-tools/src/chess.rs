@@ -1062,6 +1062,8 @@ pub struct ChessTable {
     white: ChessParticipant,
     black: Option<ChessParticipant>,
     position: Position,
+    /// Every capture so far: the side that took and what it took.
+    taken: Vec<(Side, Kind)>,
     phase: TablePhase,
     connected: HashSet<u64>,
     ready: HashSet<u64>,
@@ -1126,6 +1128,7 @@ impl ChessTable {
             white,
             black,
             position: Position::start(),
+            taken: Vec::new(),
             phase: TablePhase::Waiting,
             connected: HashSet::new(),
             ready: HashSet::new(),
@@ -1162,6 +1165,7 @@ impl ChessTable {
             white,
             black: Some(black),
             position: Position::start(),
+            taken: Vec::new(),
             phase: TablePhase::Waiting,
             connected: HashSet::new(),
             ready: HashSet::new(),
@@ -1184,6 +1188,16 @@ impl ChessTable {
 
     pub fn position(&self) -> &Position {
         &self.position
+    }
+
+    pub fn taken(&self) -> &[(Side, Kind)] {
+        &self.taken
+    }
+
+    /// The people at the table and their sides.
+    pub fn seats(&self) -> Vec<(u64, Side)> {
+        let seat = |side| Some((self.participant_for_side(side)?.player_id, side));
+        [Side::White, Side::Black].into_iter().filter_map(seat).filter(|(player, _)| *player != 0).collect()
     }
 
     pub fn result(&self) -> Option<ChessResult> {
@@ -1559,6 +1573,7 @@ impl ChessTable {
         computer_move: bool,
     ) -> io::Result<ChessOutcome> {
         let captured_at_target = self.position.piece_at(mv.to).is_some();
+        let side = self.position.side_to_move();
         let engine_bytes = self
             .position
             .engine_move_bytes(&mv)
@@ -1567,6 +1582,7 @@ impl ChessTable {
             .position
             .apply(&mv)
             .map_err(|_| invalid("move became illegal before application"))?;
+        self.taken.extend(outcome.captured.map(|kind| (side, kind)));
         let mut out = ChessOutcome {
             accepted: true,
             changed: true,

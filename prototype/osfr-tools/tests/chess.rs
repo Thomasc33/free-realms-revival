@@ -1,7 +1,11 @@
 use chess::{ChessMove, ChessParticipant, ChessTables, Kind, Mode, Side, Status, payload_packet};
 use inventory::Inventory;
-use minigame::{MinigameRuns, RunMode, RunSpec, RunState};
+use minigame::{
+    MinigameRuns, RunMode, RunSpec, RunState, goal_done_packets, goal_failed_packets, goal_progress_packets,
+};
+use osfr_tools::checkers::{Board, CheckersTable, GAME_ID, HUMAN};
 use osfr_tools::chess_service::{ChessContent, ChessRewardLedger, ChessService};
+use osfr_tools::power_ups::Rng;
 use osfr_tools::{
     chess, chess_service, inventory, minigame, profiles, rewards, station_cash::EarnSource,
 };
@@ -18,7 +22,7 @@ use std::{
 
 #[path = "support/chess_bot.rs"]
 mod chess_bot;
-use chess_bot::{EndOfGame, play_line, terminal};
+use chess_bot::{EndOfGame, Human, play_line, terminal};
 
 static NEXT_FIXTURE: AtomicU64 = AtomicU64::new(0);
 
@@ -1290,4 +1294,163 @@ fn a_seat_that_goes_before_the_game_starts_forfeits_it() {
     assert!(!table.all_settled(), "the winner is still owed their result");
     table.release(202);
     assert!(table.all_settled());
+}
+
+/// "Defeat your opponent!" of both games.
+const WON: u32 = 1;
+
+/// The text of a 39/14 packet.
+fn movie_text(packet: &[u8]) -> Option<String> {
+    let text = packet.strip_prefix(&[39, 0, 14])?.get(16..)?.strip_suffix(&[0])?;
+    String::from_utf8(text.to_vec()).ok()
+}
+
+/// How often both packets of a goal's news were sent.
+fn told(sent: &[Vec<u8>], news: [Vec<u8>; 2]) -> usize {
+    let times = |packet: &Vec<u8>| sent.iter().filter(|one| *one == packet).count();
+    assert_eq!(times(&news[0]), times(&news[1]), "the panel and the record hear the same");
+    times(&news[0])
+}
+
+/// The last goals come ahead of the result, once, however often the movie reports its end.
+fn settled(sent: &[Vec<u8>], again: &[Vec<u8>], won: bool) {
+    let news = if won { goal_done_packets(WON) } else { goal_failed_packets(WON) };
+    let goal = sent.iter().position(|packet| *packet == news[1]).expect("the game's own goal");
+    let result = sent.iter().position(|packet| packet.starts_with(&[39, 0, 18])).expect("39/18");
+    assert!(goal < result);
+    assert!(again.is_empty(), "a second end tells and pays nothing");
+}
+
+/// One game of checkers with random legal moves; whether it was won.
+fn checkers(seed: u64) -> bool {
+    let mut table = CheckersTable::new(Rng::seeded(seed)).unwrap();
+    let offer = table.begin().unwrap().unwrap().replies;
+    let id = i32::from_le_bytes(offer[0][3..7].try_into().unwrap());
+    table.route(&request(5, id), 0).unwrap();
+    let mut say = |text: &str| {
+        let mut packet = payload_packet(id, text).unwrap();
+        packet[11..15].copy_from_slice(&GAME_ID.to_le_bytes());
+        table.route(&packet, 0).unwrap().map(|out| out.replies).unwrap_or_default()
+    };
+    for text in ["OnConnectMsg", "OnStartGameMsg\t0", "OnReadyMsg"] {
+        say(text);
+    }
+    let (mut board, mut rng, mut sent) = (Board::default(), Rng::seeded(seed + 1), Vec::new());
+    let (mut captured, mut kings, mut crowned, mut lost) = (0, 0, 0, 0);
+    let won = loop {
+        let (start, path) = board.computer_turn(HUMAN, &mut rng).unwrap();
+        let spots: Vec<_> = path.iter().map(u8::to_string).collect();
+        let replies = say(&format!("OnMoveMsg\t{start}\t{}", spots.join(",")));
+        let (mut turn, mut from, mut way) = (HUMAN, start, Vec::new());
+        let mut normal = !board.piece(start).unwrap().king;
+        let mut end = None;
+        for text in replies.iter().filter_map(|packet| movie_text(packet)) {
+            let words: Vec<_> = text.split('\t').collect();
+            let spot = |at: usize| words[at].parse::<u8>().unwrap();
+            match words[..] {
+                ["OnCheckersEventMsg", "11", _] => {
+                    let king = board.piece(spot(2)).unwrap().king;
+                    if turn == HUMAN {
+                        captured += 1;
+                        kings += u32::from(king);
+                    } else {
+                        lost += u32::from(!king);
+                    }
+                }
+                ["OnCheckersEventMsg", "12", _] if turn == HUMAN => {
+                    crowned += u32::from(std::mem::take(&mut normal));
+                }
+                ["OnCheckersEventMsg", "10", ..] if turn != HUMAN => {
+                    if way.is_empty() {
+                        from = spot(2);
+                    }
+                    way.push(spot(3));
+                }
+                ["OnCheckersEventMsg", "1", "1"] => {
+                    board.play(HUMAN, start, &path).unwrap();
+                    turn = 1;
+                }
+                ["OnGameWonMsg"] => end = Some(true),
+                ["OnGameLostMsg"] => end = Some(false),
+                _ => {}
+            }
+        }
+        sent.extend(replies);
+        if let Some(won) = end {
+            break won;
+        }
+        board.play(1, from, &way).unwrap();
+    };
+    for (goal, total, count) in [(2, 5, captured), (3, 4, crowned), (4, 2, kings)] {
+        for step in 1..=total {
+            // One turn can take several pieces at once, so a step may be skipped, never repeated.
+            assert!(told(&sent, goal_progress_packets(goal, step)) <= usize::from(step <= count));
+        }
+        assert_eq!(told(&sent, goal_progress_packets(goal, count.min(total))), usize::from(count > 0));
+        assert_eq!(told(&sent, goal_done_packets(goal)), usize::from(count >= total), "goal {goal}, {count}");
+    }
+    assert_eq!(told(&sent, goal_failed_packets(5)), usize::from(lost > 3));
+    let end = say("FRServer_GameOver");
+    assert_eq!(told(&end, goal_done_packets(5)), usize::from(won && lost <= 3));
+    settled(&end, &say("FRServer_GameOver"), won);
+    won
+}
+
+/// One game of chess against the computer; how many pawns were taken in it.
+fn chess_goals(seed: u64) -> u32 {
+    let fixture = RewardFixture::new(CHESS_PLAYER);
+    let rewards = fixture.state();
+    let mut service = ChessService::with_seed(service_content(1_000), seed).unwrap();
+    let id = open_service_game(&mut service, &rewards, 0);
+    let (mut human, mut sent, mut taken) = (Human::new(), Vec::new(), Vec::new());
+    let queens = |human: &Human| {
+        let mine = |square| human.position.piece_at(square).filter(|piece| piece.side == Side::White);
+        (0..64).filter_map(mine).filter(|piece| piece.kind == Kind::Queen).count()
+    };
+    let mut lost_queen = false;
+    let (end, last) = loop {
+        let movement = human.choose();
+        let text = human.move_text(&movement);
+        taken.extend(human.position.apply(&movement).unwrap().captured);
+        human.remember();
+        let out = route(&mut service, id, &text, 10, &rewards);
+        let before = queens(&human);
+        let end = human.apply_events(&service_texts(&out));
+        lost_queen |= queens(&human) < before;
+        sent.extend(out.replies.iter().cloned());
+        if let Some(end) = end {
+            break (end, out.replies);
+        }
+    };
+    let count = |kind| taken.iter().filter(|one| **one == kind).count() as u32;
+    let (pawns, bishops, queen) = (count(Kind::Pawn), count(Kind::Bishop), count(Kind::Queen));
+    for (goal, taken) in [(2, pawns), (3, bishops)] {
+        let steps = [1, 2, 3].map(|step| told(&sent, goal_progress_packets(goal, step)));
+        assert_eq!(steps, [usize::from(taken >= 1), usize::from(taken >= 2), 0], "seed {seed}, goal {goal}");
+        assert_eq!(told(&sent, goal_done_packets(goal)), usize::from(taken >= 2));
+    }
+    assert_eq!(told(&sent, goal_done_packets(4)), usize::from(queen >= 1));
+    assert_eq!(told(&sent, goal_failed_packets(5)), usize::from(lost_queen));
+    assert_eq!(told(&sent, goal_done_packets(WON)), 0, "won only when the movie reports its end");
+    let won = end == EndOfGame::Won;
+    let mut over = || route(&mut service, id, "FRServer_GameOver", 20, &rewards).replies;
+    let (mut end, again) = (over(), over());
+    if end.is_empty() {
+        // A draw is over with the move itself, and counts as lost.
+        assert!(!won);
+        end = last;
+    }
+    assert_eq!(told(&end, goal_done_packets(5)), usize::from(won && !lost_queen));
+    settled(&end, &again, won);
+    pawns
+}
+
+/// Checkers and chess tell the Goals panel what a game has reached (families 47 and 45).
+#[test]
+fn both_board_games_tick_their_goals() {
+    let games: Vec<_> = (0..40).map(checkers).collect();
+    assert!(games.contains(&true) && games.contains(&false), "both ends were played");
+
+    let most = (18..=26).map(chess_goals).max().unwrap();
+    assert!(most >= 2, "a game took two pawns");
 }

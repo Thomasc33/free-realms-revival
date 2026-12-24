@@ -115,7 +115,7 @@ pub struct ChessContent {
     /// Provenance note for the content checker; never gameplay input.
     #[serde(default)]
     pub source: Option<String>,
-    /// What the Goals panel lists, on every row. Nothing ticks them yet.
+    /// What the Goals panel lists, on every row; `deeds` counts for them.
     #[serde(default)]
     pub goals: Vec<crate::minigame::Goal>,
     /// "white" or "black". (R) One-player rows say "random order" in the
@@ -593,6 +593,8 @@ impl ChessService {
         if self.hosted.is_some() && self.lent != self.hosted {
             return Ok(Some(ChessActivityOutcome::default()));
         }
+        let seated = |tables: &Option<ChessTables>| tables.as_ref()?.table(table_id).map(|table| table.taken().len());
+        let before = seated(&self.tables).unwrap_or(0);
         let table = self
             .tables
             .as_mut()
@@ -608,6 +610,22 @@ impl ChessService {
             replies: mine.into_iter().map(|message| message.packet).collect(),
             ..Default::default()
         };
+        if let Some(table) = self.tables.as_ref().and_then(|tables| tables.table(table_id)) {
+            let (taken, goals) = (table.taken(), &self.content.goals);
+            for (player, side) in table.seats() {
+                let moved = crate::board_goals::moved(
+                    goals,
+                    |goal| deeds(&taken[..before.min(taken.len())], side, goal),
+                    |goal| deeds(taken, side, goal),
+                );
+                if player == player_id {
+                    out.replies.extend(moved);
+                } else {
+                    let moved = moved.into_iter().map(|packet| (player, packet)).collect();
+                    self.relay.extend(crate::hosted_table::messages(moved));
+                }
+            }
+        }
         if terminal {
             // A decisive result waits for the client's FRServer_GameOver; the
             // table's settle refuses until that acknowledgement. Draws settle
@@ -668,6 +686,10 @@ impl ChessService {
         let drew = result
             .is_some_and(|result| matches!(result.reason, EndReason::Draw | EndReason::Stalemate));
         let plies = table.map_or(0, |table| table.position().plies());
+        let side = table.and_then(|table| table.seats().into_iter().find(|(player, _)| *player == player_id));
+        let ended = side.zip(table).map(|((_, side), table)| {
+            crate::board_goals::ended(&self.content.goals, won, |goal| deeds(table.taken(), side, goal))
+        });
         let elapsed = self
             .started_ms
             .map_or(0, |start| now_ms.saturating_sub(start) / 1000);
@@ -704,6 +726,7 @@ impl ChessService {
         out.accepted |= settled.accepted;
         out.changed |= settled.changed;
         if settled.accepted {
+            out.replies.extend(ended.unwrap_or_default());
             out.completed = Some(EarnSource::ChessGame {
                 won_or_drew: won || drew,
                 plies,
@@ -749,6 +772,18 @@ impl ChessRow {
             },
         }
     }
+}
+
+/// How often `side` did a goal's deed, by the goal's text; for the goal to avoid, how often it failed.
+fn deeds(taken: &[(Side, chess::Kind)], side: Side, goal: &crate::minigame::Goal) -> u32 {
+    let (by, kind) = match goal.name_id {
+        93580 => (side, chess::Kind::Pawn),
+        93586 => (side, chess::Kind::Bishop),
+        93588 => (side, chess::Kind::Queen),
+        47811 => (side.opponent(), chess::Kind::Queen),
+        _ => return 0,
+    };
+    taken.iter().filter(|one| **one == (by, kind)).count() as u32
 }
 
 fn run_spec(row: &ChessRow, goals: &[crate::minigame::Goal]) -> RunSpec {
