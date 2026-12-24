@@ -450,11 +450,11 @@
     "name": "Under-the-Bed Grump",
     "name_string_id": 7070003,
     "position": [
-     62.0,
-     60.4,
-     1195.0
+     52.54,
+     61.49,
+     1236.54
     ],
-    "heading": -0.0,
+    "heading": -0.785,
     "capture_match": null,
     "source": [
      {
@@ -471,9 +471,9 @@
     "name": "Under-the-Bed Grump",
     "name_string_id": 7070003,
     "position": [
-     54.5,
-     60.44,
-     1199.33
+     46.5,
+     61.01,
+     1237.33
     ],
     "heading": -2.094,
     "capture_match": null,
@@ -492,9 +492,9 @@
     "name": "Under-the-Bed Grump",
     "name_string_id": 7070003,
     "position": [
-     54.5,
-     61.14,
-     1190.67
+     46.5,
+     61.0,
+     1228.67
     ],
     "heading": -4.189,
     "capture_match": null,

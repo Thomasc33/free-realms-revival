@@ -118,13 +118,13 @@
        {
         "say": {
          "text_id": 7070027,
-         "how": "red"
+         "how": "bubble"
         }
        }
       ]
      },
      {
-      "id": "yawn",
+      "id": "first_nap",
       "when": {
        "every": {
         "ms": 19000,
@@ -145,6 +145,79 @@
          "n": 1
         }
        },
+       {
+        "signal": {
+         "name": "nap_time"
+        }
+       }
+      ]
+     },
+     {
+      "id": "tired_early",
+      "when": {
+       "health_below": {
+        "pct": 60
+       }
+      },
+      "once": true,
+      "if": [
+       {
+        "phase": 0
+       },
+       {
+        "health_above": 0
+       }
+      ],
+      "do": [
+       {
+        "phase": {
+         "n": 1
+        }
+       },
+       {
+        "signal": {
+         "name": "nap_time"
+        }
+       }
+      ]
+     },
+     {
+      "id": "next_nap",
+      "when": {
+       "every": {
+        "ms": 19000,
+        "first_ms": 8000
+       }
+      },
+      "if": [
+       {
+        "phase": 5
+       },
+       {
+        "health_above": 0
+       }
+      ],
+      "do": [
+       {
+        "phase": {
+         "n": 1
+        }
+       },
+       {
+        "signal": {
+         "name": "nap_time"
+        }
+       }
+      ]
+     },
+     {
+      "id": "yawn",
+      "when": {
+       "signal": {
+        "name": "nap_time"
+       }
+      },
+      "do": [
        {
         "stance": {
          "move": "hold"
@@ -174,7 +247,7 @@
        },
        {
         "signal": {
-         "name": "nap_mid",
+         "name": "nap_turn",
          "wait_ms": 2500
         }
        },
@@ -182,6 +255,26 @@
         "signal": {
          "name": "nap_over",
          "wait_ms": 2500
+        }
+       }
+      ]
+     },
+     {
+      "id": "still_asleep",
+      "when": {
+       "signal": {
+        "name": "nap_turn"
+       }
+      },
+      "if": [
+       {
+        "phase": 2
+       }
+      ],
+      "do": [
+       {
+        "signal": {
+         "name": "nap_mid"
         }
        }
       ]
@@ -212,6 +305,9 @@
       "if": [
        {
         "phase": 2
+       },
+       {
+        "health_above": 0
        }
       ],
       "do": [
@@ -255,7 +351,7 @@
        },
        {
         "phase": {
-         "n": 0
+         "n": 5
         }
        }
       ]
@@ -315,7 +411,7 @@
        },
        {
         "phase": {
-         "n": 0
+         "n": 5
         }
        }
       ]
@@ -725,7 +821,7 @@
  ],
  "rewards": {
   "coins": 25,
-  "job_xp": 60,
+  "job_xp": 50,
   "wheel": [
    {
     "item_id": 3515201,
