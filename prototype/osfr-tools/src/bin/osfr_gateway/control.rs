@@ -1,6 +1,7 @@
 //! Stop and save requests from the program that runs this server on a thread.
 use super::*;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, PoisonError};
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 
 type Job = Box<dyn FnOnce(Result<(), String>) + Send>;
@@ -9,6 +10,7 @@ type Job = Box<dyn FnOnce(Result<(), String>) + Send>;
 pub struct Control {
     stop: Arc<AtomicBool>,
     saved: Arc<AtomicBool>,
+    players: Arc<Mutex<Vec<u64>>>,
     jobs: Receiver<Job>,
     pub(super) leases: Option<Vec<fs::File>>,
     /// Open the card game's port when the content asks for it.
@@ -20,14 +22,16 @@ pub struct Control {
 pub struct Handle {
     stop: Arc<AtomicBool>,
     saved: Arc<AtomicBool>,
+    players: Arc<Mutex<Vec<u64>>>,
     jobs: SyncSender<Job>,
 }
 
 pub fn control() -> (Handle, Control) {
     let (stop, saved) = <(Arc<AtomicBool>, Arc<AtomicBool>)>::default();
+    let players = Arc::<Mutex<Vec<u64>>>::default();
     let (sender, jobs) = sync_channel(4);
-    let handle = Handle { stop: stop.clone(), saved: saved.clone(), jobs: sender };
-    (handle, Control { stop, saved, jobs, leases: None, card_game: true })
+    let handle = Handle { stop: stop.clone(), saved: saved.clone(), players: players.clone(), jobs: sender };
+    (handle, Control { stop, saved, players, jobs, leases: None, card_game: true })
 }
 
 impl Handle {
@@ -39,6 +43,12 @@ impl Handle {
     /// Whether [`run`] ended with every player on disk, also when it ended with an error.
     pub fn saved(&self) -> bool {
         self.saved.load(Ordering::Relaxed)
+    }
+
+    /// Whether this character is in the world. A session can end without a word to its client, such as
+    /// when a save fails.
+    pub fn plays(&self, character: u64) -> bool {
+        self.players.lock().unwrap_or_else(PoisonError::into_inner).contains(&character)
     }
 
     /// Write everything that is not on disk yet, then run `then` with the outcome while the world
@@ -83,6 +93,13 @@ impl Control {
         while let Ok(job) = self.jobs.try_recv() {
             job(server.save_all().map_err(|error| error.to_string()));
         }
+        self.tell_players(server.world.active_sessions.keys().copied());
+    }
+
+    fn tell_players(&self, now: impl Iterator<Item = u64>) {
+        let mut players = self.players.lock().unwrap_or_else(PoisonError::into_inner);
+        players.clear();
+        players.extend(now);
     }
 }
 
@@ -90,6 +107,7 @@ impl Control {
 /// terrains.
 impl Drop for Control {
     fn drop(&mut self) {
+        self.tell_players(std::iter::empty());
         osfr_tools::world::forget_floor();
     }
 }
