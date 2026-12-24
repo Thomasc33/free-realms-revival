@@ -671,6 +671,46 @@ fn loss_on_timer_expiry_is_authoritative_and_quit_only_cancels_before_a_win() {
     assert!(results.replies.iter().any(|p| p[0..3] == [39, 0, 19]));
 }
 
+/// GameClient.GameApplyTick returns while the movie is paused, and the movie's own end needs
+/// that tick: a pause at the end would keep the result away for ever.
+#[test]
+fn a_timed_harvest_ends_with_the_movie_running_and_one_result() {
+    let mut rows = empty_rows();
+    rows[7][0] = -i32::from(ORE);
+    let fixture = Fixture::new(&spec(rows, vec![goal(0, ORE, 1, 1)]));
+    let path = fixture.directory.join("mining.json");
+    let mut content: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    content["timed_harvest"] = json!(true);
+    fs::write(&path, content.to_string()).unwrap();
+    let id = FIRST_INSTANCE;
+    for won in [false, true] {
+        let mut engine = fixture.load(None);
+        enter_playing(&mut engine);
+        if won {
+            let fall = format!("OnLevelEventMsg\t50\t{}\t{}", LEFT, TOP + 7);
+            let fall = engine.handle(&client_payload(id, &fall)).unwrap();
+            assert!(!has_text(&fall, "OnStopLevel"), "a full bin does not end the harvest");
+        } else {
+            engine.handle(&client_payload(id, "FRServer_Pause\ttrue")).unwrap();
+            engine.handle(&client_payload(id, "FRServer_Pause\tfalse")).unwrap();
+        }
+        let end = engine.tick(180_000).unwrap();
+        assert!(has_text(&end, &format!("OnStopLevel\t1\t{won}")));
+        assert!(!has_text(&end, "OnActiveMsg\tfalse") && !has_text(&end, "OnPauseMsg\tfalse"));
+        assert!(!end.completed);
+        let next = engine.handle(&client_payload(id, "OnNextLevelMsg")).unwrap();
+        assert_eq!((next.completed, has_text(&next, "OnGameWonMsg")), (won, won));
+        let result = engine.handle(&client_payload(id, "FRServer_GameOver")).unwrap();
+        let over = result.replies.iter().find(|p| p[0..3] == [39, 0, 18]).unwrap();
+        assert_eq!(over[15], u8::from(won));
+        for again in ["OnNextLevelMsg", "FRServer_GameOver"] {
+            let again = engine.handle(&client_payload(id, again)).unwrap();
+            assert!(!again.completed && again.transaction.is_none() && again.replies.is_empty());
+        }
+        assert_eq!(engine.state().completed, u32::from(won));
+    }
+}
+
 #[test]
 fn ordinary_quit_cancels_only_a_pre_win_active_run() {
     let fixture = Fixture::new(&spec(empty_rows(), vec![goal(0, ORE, 1, 1)]));

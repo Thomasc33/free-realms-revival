@@ -975,15 +975,14 @@ impl Type8Engine {
             } else {
                 Type8Phase::Lost
             };
-            if timed {
-                message(&mut out, run.instance_id, self.game_id, "OnActiveMsg\tfalse")?;
-            } else if cleared {
+            if cleared && !timed {
                 let mut last = (*self.content).clone();
                 last.levels.clear();
                 self.content = Arc::new(last);
             }
             // Whole-movie pause suppresses the native end-stage timers, so a
-            // paused loss resumes the movie before StopLevel.
+            // paused loss resumes the movie before StopLevel, and `OnActiveMsg false`,
+            // which pauses it too, is never sent.
             if run.paused {
                 message(&mut out, run.instance_id, self.game_id, "OnPauseMsg\ttrue")?;
                 run.paused = false;
