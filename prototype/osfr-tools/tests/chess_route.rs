@@ -80,7 +80,11 @@ fn cooking_game() -> (Gameplay, CharacterState, u64) {
             activate_enabled: true,
         });
     }
-    let opening = OpeningEngine::load(&directory, state.opening.clone()).unwrap();
+    let mut opening = OpeningEngine::load(&directory, state.opening.clone()).unwrap();
+    // The game lets the world's own table stand for the tutorial's (`share_world_npcs`).
+    let npcs = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/content");
+    let world = osfr_tools::world::NpcVisibility::load(&npcs).unwrap();
+    osfr_tools::opening_world::share_world_npcs(&mut opening, &world);
     let (stage_id, objective_index) = opening
         .stages()
         .iter()
