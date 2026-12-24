@@ -1,0 +1,109 @@
+{
+ "attacks": {
+  "nap_headbutt": {
+   "kind": "melee",
+   "reach": 3,
+   "hit": 1.2,
+   "interval_ms": 2500,
+   "windup_ms": 350,
+   "animation": 1002,
+   "effect": 5409,
+   "riders": [
+    {
+     "status": "knock_down",
+     "ms": 1000,
+     "knockback": 3
+    }
+   ],
+   "note": "(R) The Big Nap: timing and size chosen by us; the animation and effect are the client's."
+  },
+  "nap_pillow_toss": {
+   "kind": "lob",
+   "range": 14,
+   "radius": 1.6,
+   "hit": 0.8,
+   "interval_ms": 2600,
+   "travel_ms": 700,
+   "animation": 1101,
+   "land_effect": 5236,
+   "note": "(R) The Big Nap: timing and size chosen by us; the animation and effect are the client's."
+  },
+  "nap_owl_dive": {
+   "kind": "burst",
+   "at": "target",
+   "range": 14,
+   "radius": 2.5,
+   "hit": 1.4,
+   "windup_ms": 700,
+   "animation": 1002,
+   "land_effect": 5236,
+   "note": "(R) The Big Nap: timing and size chosen by us; the animation and effect are the client's."
+  },
+  "nap_dust_bunny": {
+   "kind": "lob",
+   "range": 14,
+   "radius": 2,
+   "hit": 0.9,
+   "interval_ms": 2800,
+   "travel_ms": 650,
+   "animation": 1101,
+   "land_effect": 5236,
+   "riders": [
+    {
+     "status": "slow",
+     "ms": 2500
+    }
+   ],
+   "note": "(R) The Big Nap: timing and size chosen by us; the animation and effect are the client's."
+  },
+  "nap_icing": {
+   "kind": "burst",
+   "at": "self",
+   "radius": 5,
+   "hit": 1.3,
+   "windup_ms": 600,
+   "animation": 1011,
+   "land_effect": 5710,
+   "riders": [
+    {
+     "status": "slow",
+     "ms": 3000
+    }
+   ],
+   "note": "(R) The Big Nap: timing and size chosen by us; the animation and effect are the client's."
+  },
+  "nap_bear_roar": {
+   "kind": "burst",
+   "at": "self",
+   "radius": 5.5,
+   "hit": 1.4,
+   "windup_ms": 700,
+   "animation": 1011,
+   "land_effect": 5450,
+   "riders": [
+    {
+     "status": "stun",
+     "ms": 1200
+    }
+   ],
+   "note": "(R) The Big Nap: timing and size chosen by us; the animation and effect are the client's."
+  },
+  "nap_tantrum": {
+   "kind": "burst",
+   "at": "self",
+   "radius": 7,
+   "hit": 1.5,
+   "windup_ms": 500,
+   "animation": 1112,
+   "land_effect": 5450,
+   "riders": [
+    {
+     "status": "knock_down",
+     "ms": 1500,
+     "knockback": 5
+    }
+   ],
+   "note": "(R) The Big Nap: timing and size chosen by us; the animation and effect are the client's."
+  }
+ }
+}

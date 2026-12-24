@@ -1,0 +1,80 @@
+{
+ "schema_version": 1,
+ "records": [
+  {
+   "npc_id": 9790060001,
+   "name": "Nanny Nodwell",
+   "name_string_id": 7070051,
+   "zone": "Snowhill",
+   "zone_id": 13,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 24,
+   "position": [
+    -56,
+    10.6,
+    259
+   ],
+   "heading": 0.5,
+   "scale": 1.0,
+   "placement": "reference_data",
+   "placement_source": "plus-foes",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen by us; on open ground by the server's own terrain files.",
+   "greeting_string_id": 7070052,
+   "quest_ids_given": [
+    4105001,
+    4105002,
+    4105005
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Big Nap: new content by this project, not part of the original game. "
+    }
+   ]
+  },
+  {
+   "npc_id": 9790060002,
+   "name": "Otto Nodwell",
+   "name_string_id": 7070053,
+   "zone": "Snowhill",
+   "zone_id": 13,
+   "roles": [
+    "quest_giver"
+   ],
+   "model_id": 8,
+   "position": [
+    -118,
+    -5.0,
+    286
+   ],
+   "heading": 1.2,
+   "scale": 1.0,
+   "placement": "reference_data",
+   "placement_source": "plus-foes",
+   "placement_confidence": "low",
+   "position_reason": "(R) Chosen by us; on open ground by the server's own terrain files.",
+   "greeting_string_id": 7070054,
+   "quest_ids_given": [
+    4105003,
+    4105004
+   ],
+   "quests_given": [],
+   "quests_accepted": [],
+   "vendor_stock": null,
+   "services": [],
+   "source": [
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The Big Nap: new content by this project, not part of the original game. "
+    }
+   ]
+  }
+ ]
+}
