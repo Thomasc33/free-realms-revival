@@ -1,6 +1,6 @@
 # Project Map
 
-Generated from the code at `514696ff` by `scripts/project_map.py`; rerun it after a merge instead of editing by hand.
+Generated from the code at `d3cfc25a` by `scripts/project_map.py`; rerun it after a merge instead of editing by hand.
 System status (what works in the client) is not here: it lives in the per-game checklist sheets and native runs.
 
 Columns: module, lines, used by the gateway/gameplay hub/a binary, test files naming it, purpose (its first doc line).
@@ -235,7 +235,7 @@ Columns: module, lines, used by the gateway/gameplay hub/a binary, test files na
 | `bin/freerealms_server/system.rs` | 320 | yes | 42 | What differs between Windows and the others: owner-only folders, the stop signals, and running as root. |
 | `bin/osfr-account.rs` | 316 | yes | 3 | (R) Host-only account provisioning. |
 | `bin/osfr-bot.rs` | 1482 | yes | 12 | Headless bot client: speaks the SOE UDP protocol to a local osfr-gateway, logs in like the native client (login, 13 ready, 10 loaded) and plays a scripted flow. |
-| `bin/osfr-gateway.rs` | 4598 | yes | 20 | One local character and zone, using private reference initialization data. |
+| `bin/osfr-gateway.rs` | 4587 | yes | 20 | One local character and zone, using private reference initialization data. |
 | `bin/osfr-login.rs` | 1451 | yes | 9 | Explicitly local native character creation/selection service. |
 | `bin/osfr-splash.rs` | 29 | yes | 0 | Prints the `LoadingScreen.xml` the client reads from its install folder, built from `splash_screens.json` (`osfr_tools::splash_screens`). |
 | `bin/osfr-terrain.rs` | 738 | yes | 0 | Build a zone's ground-height grid and, with `--obstacles`, its placed-object collision mesh from the client's terrain chunks. |
@@ -305,7 +305,7 @@ Columns: module, lines, used by the gateway/gameplay hub/a binary, test files na
 | `bin/osfr_gateway/quick_chat_routing.rs` | 88 | yes | 0 | Return a local action only after authorizing and encoding the native quick-chat row. |
 | `bin/osfr_gateway/report_routing.rs` | 76 | yes | 0 | Player reports (`osfr_tools::player_reports`), on a server started with `--player-reports FILE`. |
 | `bin/osfr_gateway/room_routing.rs` | 470 | yes | 1 | The game lobby in the shared world: `osfr_tools::game_room` holds the rooms, this finds their players. |
-| `bin/osfr_gateway/save_failure.rs` | 75 | yes | 0 | A failed save ends the session. |
+| `bin/osfr_gateway/save_failure.rs` | 86 | yes | 0 | A failed save ends the session. |
 | `bin/osfr_gateway/server_rules_tests.rs` | 396 | yes | 0 | The host's rules through the production path, on the L043 rig: a real `Server` in account-store mode, sessions bound by login tickets and `realm` chat, on this  |
 | `bin/osfr_gateway/shared_field_save_failure.rs` | 158 | yes | 0 | A failed save in the shared-field tick ends only that player's session: three players bring one enemy down, one of the two shared rewards cannot be saved, and t |
 | `bin/osfr_gateway/spine_pins.rs` | 69 | yes | 0 | Bodies of the W127 directed-field and shared combat-budget pins. |
