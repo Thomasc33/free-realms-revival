@@ -218,4 +218,20 @@ fn server_rules_the_start_is_given_once() {
         rig.logout("Bravo");
     }
     assert!(!game(&rig, "Charlie").cheats_used, "a start is not a cheat");
+
+    // Before the change: made but never entered is new; only pets or houses is not.
+    rig.logout("Charlie");
+    let path = rig.save_path("Charlie");
+    let character = json(&path)["character"].take();
+    let pets = serde_json::to_value(osfr_tools::pets::PetRoster::default()).unwrap();
+    for (key, value, coins) in [("housing", serde_json::json!({}), 0), ("pets", pets, 0), ("none", serde_json::Value::Null, 900)] {
+        let mut save = serde_json::json!({"schema_version": 6, "character": character});
+        if !value.is_null() {
+            save[key] = value;
+        }
+        fs::write(&path, save.to_string()).unwrap();
+        rig.login("Charlie", true);
+        assert_eq!(has(&rig, "Charlie").0, coins, "{key}");
+        rig.logout("Charlie");
+    }
 }

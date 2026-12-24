@@ -952,8 +952,10 @@ fn load_gateway_from(
     if snapshot.character.guid != initial.guid {
         return Err("character save belongs to another character".into());
     }
-    // Never played; the account store's own template is nobody's character.
+    // Never played: an old save can hold only pets or houses. The store's template is nobody's.
     let fresh = snapshot.gameplay.is_none()
+        && snapshot.pets.is_none()
+        && osfr_tools::game_store::load_housing_state::<serde_json::Value>(state_path)?.is_none()
         && !(options.account_store.is_some() && state_path == options.state);
     let pets = snapshot.pets.take(); // S17: before the partial moves below.
     let gateway = if let Some(content) = &options.content {
