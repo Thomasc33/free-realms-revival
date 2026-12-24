@@ -9,7 +9,7 @@ use osfr_tools::{
     login_auth::login_handle_hash,
 };
 use savesync::{
-    Access, Check, Error, Plan, Replace, Snapshot, Transport, World, carry_out,
+    Access, Check, Error, Plan, Replace, Snapshot, Times, Transport, World, carry_out,
     nearby::{Event, Incoming, Offer, join},
     plan,
 };
@@ -158,6 +158,7 @@ struct Asked {
     levels: Vec<u32>,
     before: Option<Vec<u32>>,
     only_history: bool,
+    times: [Times; 2],
 }
 
 fn question(pc: &World, sent: &[u8]) -> Result<Asked, Error> {
@@ -174,12 +175,27 @@ fn question(pc: &World, sent: &[u8]) -> Result<Asked, Error> {
                 levels: levels(&incoming.characters),
                 before: incoming.present.as_ref().map(levels),
                 only_history: incoming.only_history,
+                times: [incoming.times, incoming.present_times],
             };
             false
         };
         assert!(matches!(offer.serve(pc, &AtomicBool::new(false), &mut |_| (), accept), Err(Error::Declined)));
     });
     Ok(asked)
+}
+
+#[test]
+fn a_time_that_nobody_knows_stays_unknown() {
+    let scratch = Scratch::new();
+    let (pc, phone) = pc_and_phone(&scratch);
+    phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+    play(&scratch.join("phone"), 1);
+    let (here, there) = (snapshot(&pc), snapshot(&phone));
+    let times = |played, saved| Times { last_played: played, saved_at: saved };
+    let both = |header: &savesync::Header| times(Some(header.last_played), Some(header.saved_at));
+    assert_eq!(question(&pc, &there.encode().unwrap()).unwrap().times, [both(there.header()), both(here.header())]);
+    let made_up = forge(&there, |header| (header.last_played, header.saved_at) = (0, u64::MAX));
+    assert_eq!(question(&pc, &made_up).unwrap().times[0], times(None, None));
 }
 
 /// Whoever saw the code can write any header, and seal it correctly.

@@ -118,10 +118,31 @@ impl Drop for Held {
     }
 }
 
+/// When a world was played and saved, in Unix seconds, as its header says. `None` is unknown, also for a
+/// time that has not come yet: say so, and never show another in its place.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Times {
+    /// The last change to a save file.
+    pub last_played: Option<u64>,
+    /// When its device made this revision of it, at the first look after the last game.
+    pub saved_at: Option<u64>,
+}
+
+impl Times {
+    fn of(header: &Header) -> Self {
+        // (R) A day for clocks that differ.
+        let latest = now().saturating_add(24 * 60 * 60);
+        let known = |time: u64| Some(time).filter(|time| (1..=latest).contains(time));
+        Self { last_played: known(header.last_played), saved_at: known(header.saved_at) }
+    }
+}
+
 /// See [`World::incoming`].
 pub(crate) struct Change {
     pub present: Option<Vec<Sheet>>,
     pub unreadable: Option<String>,
+    pub times: Times,
+    pub present_times: Times,
     pub characters: Vec<Sheet>,
     pub access: Vec<Access>,
     pub only_history: bool,
@@ -483,6 +504,8 @@ impl World {
         Ok(Some(Change {
             present: mine.as_ref().map(|mine| self.characters(&mine.header)).or(unreadable.as_ref().map(|_| Vec::new())),
             unreadable,
+            times: Times::of(&theirs.header),
+            present_times: mine.as_ref().map(|mine| Times::of(&mine.header)).unwrap_or_default(),
             characters: self.characters(&theirs.header),
             access: theirs.accounts()?.access_since(before.as_ref()),
             only_history: mine.is_some_and(|mine| mine.header.files == theirs.header.files),

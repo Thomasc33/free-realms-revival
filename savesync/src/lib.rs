@@ -21,7 +21,7 @@ pub use error::{Error, Result};
 pub use snapshot::{Character, Header, Id, Snapshot, Version};
 pub use stats::Sheet;
 pub use sync::{Choice, Done, Plan, Transport, carry_out, plan};
-pub use world::{Backup, Check, Device, Imported, Replace, World};
+pub use world::{Backup, Check, Device, Imported, Replace, Times, World};
 
 use sha2::{Digest, Sha256};
 

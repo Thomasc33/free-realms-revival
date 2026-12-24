@@ -8,7 +8,7 @@
 //! A session ends when the PC says so or its time is up, and brings the PC at most one world, which
 //! its player accepts first.
 use crate::{
-    Access, Error, Header, Id, Replace, Result, Sheet, Snapshot, Transport, World, hex, random, shown,
+    Access, Error, Header, Id, Replace, Result, Sheet, Snapshot, Times, Transport, World, hex, random, shown,
     snapshot::{MAX_BYTES, MAX_HEADER}, unhex,
 };
 use snow::{Builder, HandshakeState, TransportState};
@@ -90,8 +90,8 @@ pub enum Event {
     Received,
 }
 
-/// A world the phone wants to put in place of the PC's. All but the name is worked out here, from
-/// the files that would be used.
+/// A world the phone wants to put in place of the PC's. All but the name and `times` is worked out
+/// here, from the files that would be used.
 #[derive(Debug)]
 pub struct Incoming<'a> {
     /// The phone's own word for itself.
@@ -103,6 +103,11 @@ pub struct Incoming<'a> {
     /// Why the world that is here now cannot be read. Show it before the player gives that world up:
     /// one start of the game may repair it.
     pub unreadable: Option<String>,
+    /// When the phone's world was played and saved. Only the phone says so and no file can confirm it:
+    /// show it as the phone's word, never as the reason to choose.
+    pub times: Times,
+    /// The same for the world that is here now, from this device.
+    pub present_times: Times,
     /// Everyone who could do more or less in that world, the player included. Show it: whoever saw
     /// the code may have added themselves.
     pub access: Vec<Access>,
@@ -260,7 +265,8 @@ fn take(world: &World, wire: &Wire, body: &[u8], accept: &mut dyn FnMut(&Incomin
         let (characters, present, access) = (change.characters, change.present, change.access);
         broken = change.unreadable.is_some();
         let (unreadable, only_history) = (change.unreadable, change.only_history);
-        if !accept(&Incoming { device: &wire.device, characters, present, unreadable, access, only_history }) {
+        let (times, present_times) = (change.times, change.present_times);
+        if !accept(&Incoming { device: &wire.device, characters, present, unreadable, times, present_times, access, only_history }) {
             return Err(Error::Declined);
         }
     }

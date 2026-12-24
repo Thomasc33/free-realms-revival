@@ -79,6 +79,8 @@ Moving a *hosted* server is another job, with `freerealms-server backup` and `re
 | an ancestor | newer | receive; the old one goes to `state-backups/` |
 | the same revision | the same | nothing to do |
 | a world that cannot be read | any | `Plan::Choose` without `mine`: the player may take the other one, and this one goes to `state-backups/`. With nothing there, the error |
+| a world | a PC whose world cannot be read | send; the PC's player decides, and `Incoming::unreadable` says why |
+| a world saved by a newer app | any | "Update this device first": once replaced, it could not come back before that either |
 | both have something the other lacks, or unrelated worlds | | `Plan::Choose`: nothing happens without a choice |
 
 Worlds are never merged. `carry_out` works the plan out again and stops with `Changed` if anything moved since the
@@ -87,7 +89,12 @@ player looked. Playing is noticed by content, not by clock, so a wrong clock can
 **Import**, in order: check format, checksums, names, sizes and JSON; check the server version; compare revisions; write
 all to `state.incoming/` and flush it; let the app's `Check` load it with the server's own loaders; rename to
 `state.ready/`; move the old `state/` aside; move the new one in; file the old one under `state-backups/`. Until the old
-world moves, any failure leaves everything as it was; whether `state-backups/` can be written to is tried before that. After a crash in between, `World::open` finishes the import; if the
+world moves, any failure leaves everything as it was. What the last steps need is tried before that: whether
+`state-backups/` can be written to, and the folders that something moves out of, `state/` itself included. Folders of the
+player that are read-only are made writable; one of another user refuses the import by its name. If a later step fails all the
+same, the old world comes back by itself and the call says why. After a crash `World::open` finishes the import. If the crash
+came just before the old world moved aside, that one stays, since it may have been played after it, and the new one is found
+under the earlier worlds. If the
 power went before all of it was on the disk, its checksums show that and the old world comes back. **The apps must call
 `World::open` before they start the local server**: until it has finished the import, the server refuses to start with "a
 world is still being moved in" (`save_lease::Unfinished`). A server from before that rule could make a new, empty world in
@@ -178,8 +185,9 @@ FRW1/192.168.1.20:51234-100.101.1.2:51235/<public key, 64 hex digits>/<secret, 6
 - One code brings the PC at most one world, and only after the PC's player said yes to it. All that the question shows is
   worked out on the PC from the files it would use: the characters with job and level, those of the present world beside
   them, and everyone whose account, login keys, role, mute or ban would differ, the player's own account included. Only the
-  device's name is the sender's word. **The time played and last played are not shown there**: no save file holds them, so
-  they could be made up.
+  device's name and `times` are the sender's word. `times` says when that world was last played and saved. No save file holds
+  that, so it can be made up: show it as what the phone says. `None` is *unknown*, also for a time that has not come yet.
+  The time played is not handed over.
 - The question also comes when the files are the same and only the history is new (`only_history`), as after a choice made
   on the phone. History decides later which world replaces which.
 - Both sides use only home network, VPN and loopback addresses. A code that points to the internet is refused.
@@ -438,6 +446,9 @@ For each entry of `Incoming::access` add a line, and do not preselect a button. 
 join: Kim Reed (admin).* `after` is `None`: *No longer in this world: Kim Reed.* Otherwise what differs: *Kim Reed: admin, was
 player.* / *Kim Reed can log in with another key.* / *A mute or ban of Kim Reed changes.* With `you`: *You would be player, not
 admin.* An account without a character is *a player without a character*. End with: *If you do not know them, keep yours.*
+
+If `unreadable` is set, there is a world but none of its characters can be named. Say instead of *Here now*: *The world on this
+PC cannot be read:* and the reason. It may ask for one start of the game, which repairs the world, so [Keep mine] comes first.
 
 If `only_history` is set, say instead: *Anna's phone goes on with the world of this PC. Your progress stays as it is.* No
 characters at all, on any screen: *Saves without a player.*
