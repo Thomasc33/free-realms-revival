@@ -3,14 +3,70 @@
 //! `freerealms-server` runs it), so no lab file is needed.
 use super::*;
 use osfr_tools::server_rules::ServerRules;
+use sha2::{Digest, Sha256};
+
+/// The item and the active job of [`with_an_item_and_a_job`].
+const ITEM: i32 = 100;
+const JOB: i32 = 1;
+
+/// This repository's content has neither items nor jobs (both come from a player's own client), so
+/// `give` and `level` need synthetic ones: the smallest files the loaders take.
+fn with_an_item_and_a_job(options: &mut Options) {
+    let Some(content) = &options.content else { return };
+    let out = options.state.with_file_name("content-with-an-item");
+    osfr_tools::mods::build(content, &[], &out).unwrap();
+    let hash = |bytes: &[u8]| format!("{:x}", Sha256::digest(bytes));
+    let hex = |bytes: &[u8]| bytes.iter().map(|byte| format!("{byte:02x}")).collect::<String>();
+    let span = |kind: &str, offset: u32, job: i32| {
+        serde_json::json!({"kind": kind, "offset": offset, "length": 4, "sha256": hash(&[0; 4]), "profile_id": job})
+    };
+    let inventory = serde_json::json!({
+        "schema_version": 1, "player_guid": 1, "definitions": [],
+        "profiles": [{"id": JOB, "allowed_classes": [1], "slots": [3, 4, 5]}],
+        "default_state": {"coins": 0, "items": [], "equipment": []},
+        "spans": [span("coins", 13, 0), span("items", 17, 0), span("equipment", 21, JOB)],
+    });
+    fs::write(out.join("inventory.json"), inventory.to_string()).unwrap();
+    // 201, 189 and 199 are the clothes the rig's characters are made with, each for its own slot.
+    let items = [(ITEM, 0), (201, 5), (189, 4), (199, 3)];
+    test_support::item_catalogue(&out, &items.map(|(id, _)| (id as u32, 64)));
+    let mut catalogue = json(&out.join("item-catalogue.json"));
+    for (row, (_, slot)) in catalogue["definitions"].as_array_mut().unwrap().iter_mut().zip(items) {
+        row["slot"] = slot.into();
+    }
+    fs::write(out.join("item-catalogue.json"), catalogue.to_string()).unwrap();
+    // The jobs of the self data, blank but with the rank where those records hold it: 20 bytes
+    // before the end, in records that are 4 longer than there because `map_key` is left out.
+    let jobs = json(&out.join("startup/self_data.json"))["jobs"]["profiles"].take();
+    let job = |row: &serde_json::Value| {
+        let length = row["opaque_before_equipment_without_key"].as_str().unwrap().len() / 2 + 4;
+        let record = vec![0; length];
+        serde_json::json!({
+            "id": row["map_key"], "offset": 0, "length": length, "sha256": hash(&record), "serialized_hex": hex(&record),
+            "rank_offset": length - 20, "equipment_offset": length, "equipment_length": 0,
+        })
+    };
+    let jobs = serde_json::json!({
+        "schema_version": 1, "active_offset": 0, "active_sha256": hash(&JOB.to_le_bytes()), "starter_items": {},
+        "default_state": {"version": 1, "active": JOB, "unlocked": [JOB], "experience": {}},
+        "profiles": jobs.as_array().unwrap().iter().map(job).collect::<Vec<_>>(),
+    });
+    fs::write(out.join("profiles.json"), jobs.to_string()).unwrap();
+    options.content = Some(out);
+}
 
 fn rig(tag: &str, rules: ServerRules) -> Rig {
+    rig_with(tag, rules, |_| ())
+}
+
+fn rig_with(tag: &str, rules: ServerRules, change: impl FnOnce(&mut Options)) -> Rig {
     use AccountRole::{Admin, Player};
     let people = [("Alpha", Admin), ("Bravo", Player), ("Charlie", Player)];
     let mut rig = Rig::with(tag, &people, true, |options| {
         options.reference = PathBuf::new();
         options.content = Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/content"));
         options.rules = rules;
+        change(options);
     });
     for (first, _) in people {
         rig.login(first, true);
@@ -59,17 +115,14 @@ fn server_rules_a_players_cheats_stay_on_their_own_character() {
     if !test_support::bin_test_target("server_rules") {
         return;
     }
-    let mut rig = rig("rules-on", ON);
+    let mut rig = rig_with("rules-on", ON, with_an_item_and_a_job);
     let others = [facts(&rig, "Alpha"), facts(&rig, "Charlie")];
     let coins = game(&rig, "Bravo").inventory.coins;
     assert!(rig.realm("Bravo", "coins 500").contains(&"Gave 500 coins.".to_owned()));
     assert_eq!(game(&rig, "Bravo").inventory.coins, coins + 500);
-    // Any item this content knows.
-    let known = rig.session(rig.guid("Bravo")).gateway.gameplay().unwrap().panel_item_rows(|_| None);
-    let item: i32 = known[0].iter().find_map(|cell| cell.parse().ok()).unwrap();
-    let said = rig.realm("Bravo", &format!("give {item}"));
-    assert!(said.contains(&format!("Gave 1 x item {item}.")), "{said:?}");
-    assert!(game(&rig, "Bravo").inventory.items.iter().any(|owned| owned.definition_id == item));
+    let said = rig.realm("Bravo", &format!("give {ITEM}"));
+    assert!(said.contains(&format!("Gave 1 x item {ITEM}.")), "{said:?}");
+    assert!(game(&rig, "Bravo").inventory.items.iter().any(|owned| owned.definition_id == ITEM));
     let said = rig.realm("Bravo", "level 7");
     assert!(said.iter().any(|line| line.ends_with("is now level 7.")), "{said:?}");
     let [x, y, z] = place(&rig, "Bravo");
@@ -80,13 +133,16 @@ fn server_rules_a_players_cheats_stay_on_their_own_character() {
     // Nothing that names someone else, and no staff power, came along.
     let mine = facts(&rig, "Bravo");
     for refused in [
-        "coins Charlie Test 500", "coins Alpha Test 500", "give Charlie Test 5", "take Charlie Test 5 all", "goto Charlie Test",
+        "coins Charlie Test 500", "coins Alpha Test 500", "give Charlie Test 100", "take Bravo Test 100 all", "take Charlie Test 100 all", "goto Charlie Test",
         "goto Alpha Test", "bring Charlie Test", "send Charlie Test 1 2 3", "move Charlie Test 1 2 3", "freeze Charlie Test",
         "spectate Charlie Test", "kick Charlie Test", "ban Charlie Test", "mute Charlie Test", "role Bravo Test admin",
         "sc 500", "god", "win", "season on winter", "broadcast hello", "reload all", "goto mark base", "mark base",
     ] {
+        // Past ten commands at once the gateway drops them unread, which would prove nothing.
+        rig.server.world.security.lock().unwrap().budgets = Default::default();
         let said = rig.realm("Bravo", refused);
-        assert!(!said.is_empty(), "{refused} got no answer");
+        let no = ["Cannot do that", "This server allows these", "Unknown zone"];
+        assert!(said.iter().any(|line| no.iter().any(|no| line.contains(no))), "{refused}: {said:?}");
         assert_eq!(facts(&rig, "Bravo"), mine, "{refused}: {said:?}");
         assert!(rig.keys.contains_key(&rig.guid("Charlie")));
     }
