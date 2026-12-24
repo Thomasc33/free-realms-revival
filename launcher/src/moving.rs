@@ -705,7 +705,7 @@ fn go_back(own: &Own, world: &World, name: &str) -> savesync::Result<()> {
 fn list(own: &Own, world: &World, said: String, tell: &dyn Fn(Note)) -> Result<(), String> {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
     let kept = world.backups().map_err(|error| own.explain(&error))?;
-    let kept = kept.into_iter().map(|one| Kept { lines: kept_lines(world, &one, now), name: one.name }).collect();
+    let kept = kept.into_iter().filter(|one| one.name != own_world::TRY).map(|one| Kept { lines: kept_lines(world, &one, now), name: one.name }).collect();
     tell(Note::Earlier(kept, said));
     Ok(())
 }
@@ -1020,6 +1020,20 @@ mod tests {
         go_back(&own, &world, &name).unwrap();
         assert!(fs::read_to_string(&store).unwrap().contains("Kim"));
         [here, there].into_iter().for_each(|root| fs::remove_dir_all(root).unwrap());
+    }
+
+    /// The launcher was ended while it tried whether earlier worlds can be kept.
+    #[cfg(unix)]
+    #[test]
+    fn what_a_try_left_is_no_earlier_world() {
+        let (here, own) = own_world::tests::played("try", "Kim");
+        let left = here.join("server/state-backups/.try");
+        std::fs::create_dir_all(&left).unwrap();
+        let world = own.open().unwrap();
+        assert!(!left.exists());
+        std::fs::create_dir_all(&left).unwrap();
+        list(&own, &world, String::new(), &|note| assert!(matches!(note, Note::Earlier(kept, _) if kept.is_empty()))).unwrap();
+        std::fs::remove_dir_all(here).unwrap();
     }
 
     #[cfg(unix)]

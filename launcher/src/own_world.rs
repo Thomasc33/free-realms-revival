@@ -20,6 +20,9 @@ pub(crate) fn start(root: &Path, new: bool) -> Result<(), String> {
     Own::of(root)?.prepare()
 }
 
+/// In `state-backups`, to try whether it can be written to. It was a folder once, and one that is left is no world.
+pub(crate) const TRY: &str = ".try";
+
 fn drop_empty(file: &Path) {
     if fs::symlink_metadata(file).is_ok_and(|found| found.is_file() && found.len() == 0) {
         let _ = fs::remove_file(file);
@@ -97,6 +100,7 @@ impl Own {
             platform::make_writable(&self.server.join(lock));
         }
         let world = World::open(&self.server, device, Some(Box::new(check)))?;
+        let _ = fs::remove_dir(self.server.join("state-backups").join(TRY)); // only an empty one
         // A damaged account file must not stop the start: the server may still repair it.
         if let Err(error) = self.mark(&world, false) {
             log::warn!("the account of the own world: {error}");
@@ -107,9 +111,13 @@ impl Own {
     /// `savesync` puts the new world in first and the present one away last, so that must be possible.
     pub fn room_for_earlier(&self) -> Result<(), String> {
         let folder = self.server.join("state-backups");
-        let probe = folder.join(".try");
+        let probe = folder.join(TRY);
         let _ = fs::remove_dir(&probe);
-        let done = fs::create_dir_all(&probe).and_then(|()| fs::remove_dir(&probe));
+        // A file, which is no world if the launcher ends here. Another window may have removed it already.
+        let done = fs::create_dir_all(&folder).and_then(|()| fs::write(&probe, b"")).and_then(|()| match fs::remove_file(&probe) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            done => done,
+        });
         done.map_err(|error| {
             format!("Earlier worlds are kept in this folder, but the launcher cannot write there: {} ({error}). Allow it, then try again.", folder.display())
         })
