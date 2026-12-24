@@ -208,7 +208,7 @@ lists and nothing else. A release carries one manifest asset, `server-manifest.j
 - **HTTPS only.** The launcher talks to `api.github.com` and `github.com` and follows the redirect to GitHub's
   release storage (`objects.githubusercontent.com` or `release-assets.githubusercontent.com`), re-checking every
   hop. Anything else, and plain HTTP, is refused (literal loopback HTTP exists only for the automated tests).
-  TLS is Windows' own WinHTTP, so there is no extra TLS library in the launcher.
+  TLS is Windows' own WinHTTP there; on macOS and Linux it is `rustls` with Mozilla's certificate list.
 - **Stage, verify, then swap.** Files are downloaded into `server/.update-stage/` and each is checked for size
   and SHA-256 before anything in `server/` changes. Only when all of them pass are the files swapped in, with
   the replaced ones set aside and put back if any step fails. A crash mid-swap is rolled back on the next
@@ -231,6 +231,77 @@ Keep the signer and its private seed outside the repository and the upload direc
 Publish `osfr-launcher.exe`, `launcher-manifest.json`, and `launcher-manifest.json.sig` together
 in a draft GitHub launcher release with the exact printed tag. Add player-facing release notes,
 then publish it as the latest stable release. Never edit the manifest after signing.
+
+## macOS, Linux and Windows on ARM
+
+The launcher and the servers are native programs on macOS (Apple Silicon and Intel), Linux (x64 and ARM) and
+Windows on ARM. Only the game itself is a Windows program and runs in Wine on macOS and Linux.
+**Nobody has run this on macOS, Linux or an ARM PC yet**; see "What was tried" below.
+
+| | Windows | macOS | Linux |
+|---|---|---|---|
+| Game, server, Wine | `%LOCALAPPDATA%\FreeRealmsExpanded` | `~/Library/Application Support/Free Realms Revival` | `$XDG_DATA_HOME` or `~/.local/share`, then `free-realms-revival` |
+| Downloads and hashes | WinHTTP, CNG (`src/patch/windows.rs`) | ureq with rustls, sha2, md-5 (`src/patch/portable.rs`) | the same |
+| Key files | private to the account (ACL) | 0600 in 0700 folders, and only if the player owns them | the same |
+| Game process | sandbox (`src/sandbox.rs`), job | Wine (`src/wine.rs`, `src/game/unix.rs`), no sandbox | the same |
+| Local servers end with the launcher | job | their input closes (`--stop-with-stdin`) | the same |
+
+What differs by system is in `src/platform.rs` and those files.
+
+- **Wine:** the launcher looks for the one chosen in Settings, else `FRR_WINE`, an installed Wine 8 or newer,
+  CrossOver, and then its own copy. When none works it offers the download that `packaging/common/pins.sh` pins (a test
+  compares the two). It makes the Windows folder in `prefix/` and first proves that 32-bit programs run in it. What
+  the game says in Wine goes to `game.log` beside it. The client reaches local servers on 127.0.0.1.
+- **No sandbox:** Wine does not protect the player's files. For another person's realm the launcher shows the same
+  warning and asks for the same consent as in Windows when the sandbox fails. It never starts the game unprotected by itself.
+- **Apple Silicon:** the usual Wine needs Rosetta 2, and the launcher says so. A Wine made for Apple Silicon can be chosen in
+  Settings; it gets a Windows folder of its own (`prefix-arm64`). `FRR_ARM64_WINE=1` offers the experimental Mach9 build
+  of the packages, in the packages' own folder for it. It is never the default.
+- **Linux on ARM:** there is no Wine to download. Install one that runs Intel programs (Hangover, or Wine through
+  FEX or box64) and choose it in Settings.
+
+### Releases for each kind of computer
+
+A launcher installs only programs for its own system and processor. Windows x64 keeps `launcher-manifest.json` and
+`server-manifest.json`, unchanged, because the launchers already out refuse any other form. Every other kind has
+`launcher-manifest-KIND.json` and `server-manifest-KIND.json`, where KIND is `windows-arm64`, `macos-arm64`, `macos-x64`,
+`linux-x64` or `linux-arm64`. They are signed in the same way and state `"platform": "KIND"` inside. The launcher refuses
+one that states another kind. When a release has none, it says so and changes nothing.
+`packaging/sign_release.py` writes them from the attested files of the draft.
+
+### Building there
+
+`cargo build --release --locked` in this folder, with Rust and a C compiler. Linux also needs `pkg-config` and
+`libudev-dev` (controllers). For Windows on ARM: target `aarch64-pc-windows-gnullvm`, llvm-mingw's
+`aarch64-w64-mingw32-clang` as the linker and `-C target-feature=+crt-static`.
+
+To test the macOS and Linux download code on Windows, build with `RUSTFLAGS="--cfg osfr_portable"`.
+`--test-wine --screenshot <unused.png>` shows the Wine window and settings as on a Mac; it downloads and starts nothing.
+
+### What was tried (2026-12-23, on a Windows x64 PC)
+
+| Check | Result |
+|---|---|
+| Windows x64: the whole test suite | Passed. The sandbox tests now use the 32-bit `cmd.exe`, as the game is 32-bit |
+| `tests/patch.rs`, `tests/release.rs` with the macOS and Linux download code, on Windows | Passed |
+| `aarch64-pc-windows-gnullvm` | Builds and links, with its icon. Not run |
+| `aarch64-apple-darwin`, `aarch64-unknown-linux-gnu` | `cargo check --tests` passes, with stand-ins for the C headers and libudev. Not linked, not run |
+| Intel Mac, Linux x64 | Not checked: the same code, but those targets were not installed |
+| The pinned Wine downloads | All three match their SHA-256 |
+| Wine, CrossOver, the game or a server started by the launcher on macOS or Linux | Not tried |
+| The sandbox on Windows on ARM, with the emulated x86 game | Not tried |
+
+### Known gaps
+
+- The release workflow builds no launchers for these systems, so there is nothing yet to update to. The Linux server
+  archives lack `osfr-account`, which the launcher needs, so `sign_release.py` writes no Linux server manifest until
+  `packaging/linux/build-server.sh` builds it.
+- An update replaces the launcher's own file. That fails where the player may not write (a `.deb`, an AppImage), and
+  inside a Mac `.app` it breaks the app's signature. Packages need to run a copy from the data folder, as the
+  Windows-in-Wine packages do.
+- A game or a player key inside the Windows folder of the older Wine packages is not found by itself. Choose the game folder in Settings.
+- The launcher does not add DirectX files to Wine; the packages do that with winetricks.
+- Some guide texts still speak of the Windows firewall.
 
 ## Building
 

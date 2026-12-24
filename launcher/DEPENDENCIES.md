@@ -25,9 +25,21 @@ serde/serde_json licences were also read from the private registry's cached
 Cargo.toml files. This workspace already uses the serde/serde_json family; these
 exact versions are present in its private Cargo cache.
 
+## macOS and Linux (2026-12-23)
+
+None of these is in the Windows builds, which keep WinHTTP and CNG.
+
+| Dependency | Version | Declared licence | Reason |
+|---|---|---|---|
+| ureq | 2.12 | MIT OR Apache-2.0 | HTTPS downloads. Brings rustls (Apache-2.0 OR ISC OR MIT), ring (Apache-2.0 AND ISC) and webpki-roots (CDLA-Permissive-2.0): Mozilla's certificates, not the system's |
+| sha2, md-5 | 0.10 | MIT OR Apache-2.0 | Hashes that CNG makes in Windows |
+| libc | 0.2 | MIT OR Apache-2.0 | umask, user id, computer name and kind, opening files without following links |
+
+On Linux eframe also gets its x11 and wayland features, and gilrs needs the system's libudev.
+
 The client-preparation core uses std and one documented Kernel32 function.
 W100 adds authentication below; there is no regex
-crate, HTTP client crate, async runtime, Python runtime or game-content dependency.
+crate, HTTP client crate in Windows, async runtime, Python runtime or game-content dependency.
 
 ## Game sandbox (2026-12-21)
 
@@ -52,7 +64,7 @@ Primary API references: [WinHTTP option flags](https://learn.microsoft.com/en-us
 Local ABI declarations/constants were checked against the installed pinned
 llvm-mingw `include/winhttp.h` and actual local-server integration tests.
 W121 introduces a Windows-only patch module, consistent with this launcher's
-existing Windows build target; cross-platform patching is not claimed.
+existing Windows build target. (Since 2026-12-23 macOS and Linux have `src/patch/portable.rs`.)
 
 Before distribution, retain the full lockfile; collect the licences
 of the actual Windows dependency closure and bundled default fonts (their font
