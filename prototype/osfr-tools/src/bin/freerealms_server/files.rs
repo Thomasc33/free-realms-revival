@@ -9,6 +9,7 @@
 //!                                 cheats-used.json (once cheats were on; never removed)
 //! keys/                           server.id (the identity), listing.key, console.json,
 //!                                 client-login-key.bin (from FreeRealms.exe), handoff.key
+//! reports/                        what players reported; in no backup and no copy of the world
 //! logs/ backups/ run/             what the servers said, copies, and the running server's notes
 //! ```
 use super::api::{hex, unhex32};
@@ -132,6 +133,10 @@ impl World {
     pub fn logs(&self) -> PathBuf {
         self.data.join("logs")
     }
+    /// What players reported, by the server itself. Not in `state`, so no backup or import copies it.
+    pub fn reports(&self) -> PathBuf {
+        self.data.join("reports").join("player-reports.jsonl")
+    }
     pub fn backups(&self) -> PathBuf {
         self.data.join("backups")
     }
@@ -162,7 +167,7 @@ impl World {
             // Perhaps a transfer was cut off just here. A folder made now would take its world's place.
             drop(hold_saves(&self.data)?);
         }
-        for name in ["state", "keys", "logs", "backups", "run"] {
+        for name in ["state", "keys", "logs", "backups", "run", "reports"] {
             private_dir(&self.data.join(name))?;
         }
         Ok(())

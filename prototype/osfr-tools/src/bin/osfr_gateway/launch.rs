@@ -9,6 +9,8 @@ pub(super) struct Launch {
     pub stop_with_stdin: bool,
     /// `--mod`, once per world mod folder, in order (`osfr_tools::mods`).
     pub mods: Vec<PathBuf>,
+    /// The host's file of player reports; without it this server takes none.
+    pub player_reports: Option<PathBuf>,
 }
 
 impl Launch {
@@ -17,9 +19,10 @@ impl Launch {
         let mut portrait_uploads = false;
         let mut stop_with_stdin = false;
         let mut mods = Vec::new();
+        let mut player_reports = None;
         let bind: SocketAddr = args
             .next()
-            .ok_or("usage: osfr-gateway 127.0.0.1:PORT --state FILE [--reference DIR] [--content DIR] [--identity FILE] [--account-store FILE] [--seconds N] [--max-sessions 1..1024] [--portrait-uploads] [--trace FILE] [--tick-stats-seconds N] [--terrain DIR [--paged-terrain]] [--security-log FILE] [--group-invite-ttl-ms N] [--guild-invite-ttl-ms N] [--cheats on|off] [--starting-coins N] [--starting-station-cash N] [--coin-rate 100..1000] [--xp-rate 100..1000] [--stop-with-stdin] [--dev-tools] [--admin-port N | --admin-bind IP:PORT] [--admin-web DIR] [--admin-client DIR]")?
+            .ok_or("usage: osfr-gateway 127.0.0.1:PORT --state FILE [--reference DIR] [--content DIR] [--identity FILE] [--account-store FILE] [--seconds N] [--max-sessions 1..1024] [--portrait-uploads] [--trace FILE] [--tick-stats-seconds N] [--terrain DIR [--paged-terrain]] [--security-log FILE] [--player-reports FILE] [--group-invite-ttl-ms N] [--guild-invite-ttl-ms N] [--cheats on|off] [--starting-coins N] [--starting-station-cash N] [--coin-rate 100..1000] [--xp-rate 100..1000] [--stop-with-stdin] [--dev-tools] [--admin-port N | --admin-bind IP:PORT] [--admin-web DIR] [--admin-client DIR]")?
             .parse()?;
         let (mut reference, mut state, mut seconds, mut content, mut identity, mut account_store) =
             (None, None, 0, None, None, None);
@@ -71,6 +74,7 @@ impl Launch {
                 "--reference" => reference = Some(PathBuf::from(value)),
                 "--state" => state = Some(PathBuf::from(value)),
                 "--content" => content = Some(PathBuf::from(value)),
+                "--player-reports" => player_reports = Some(PathBuf::from(value)),
                 "--mod" => mods.push(PathBuf::from(value)),
                 "--identity" => identity = Some(PathBuf::from(value)),
                 "--account-store" => account_store = Some(PathBuf::from(value)),
@@ -162,7 +166,7 @@ impl Launch {
         if !mods.is_empty() && options.content.is_none() {
             return Err("--mod changes the world content, so it needs --content".into());
         }
-        Ok(Self { options, max_sessions, portrait_uploads, stop_with_stdin, mods })
+        Ok(Self { options, max_sessions, portrait_uploads, stop_with_stdin, mods, player_reports })
     }
 
     /// Play from a copy of the content with the mods laid over it. What builders place in the

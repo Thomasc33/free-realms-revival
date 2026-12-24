@@ -308,6 +308,15 @@ impl AccountStore {
         Ok(id)
     }
 
+    /// Give no new account a number up to this one. False if none would have got it.
+    pub fn skip_account_ids(&mut self, last: u64) -> bool {
+        let skips = self.data.next_account_id <= last;
+        if skips {
+            self.data.next_account_id = last.saturating_add(1);
+        }
+        skips
+    }
+
     pub fn account(&self, id: u64) -> Option<&Account> {
         self.data.accounts.get(&id)
     }

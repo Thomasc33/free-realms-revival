@@ -2,6 +2,15 @@
   "schema_version": 1,
   "source": "reconstructed (R): L042 brief; OSFR #138 (4f028dc) takes any number of minutes, this server caps a timed mute or ban at one year",
   "max_minutes": 525600,
+  "reports": {
+    "keep_days": 90,
+    "per_hour": 5,
+    "most_bytes": 8388608,
+    "heard_minutes": 60,
+    "lines": 30,
+    "speakers": 64,
+    "source": "chosen for this server (R): player reports; per_hour counts one account; heard_minutes is how long the server remembers chat for them: per listener up to `speakers` people, and of each the last `lines` private ones and as many others"
+  },
   "jail": {
     "zone_id": 0,
     "position": [-260.0, 14.3, 680.0],

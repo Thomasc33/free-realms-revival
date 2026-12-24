@@ -214,6 +214,47 @@ doubled letters make no difference, nor do spaces between single letters. The fi
 Names and texts that are already saved stay as they are. The words that are always there are in
 `prototype/osfr-tools/data/name_filter.txt`.
 
+## Player reports
+
+A player can report another one: in the old game with a click on the name in the chat, or with `/report NAME`. The phone
+app has a page for it. The player is told whether the report was kept. The other one is not told, and nobody is punished
+by a report: you decide.
+
+```sh
+freerealms-server reports
+freerealms-server reports --all
+```
+
+It shows who reported whom, when and why, and the last lines that person wrote to the reporter lately: up to 30 private
+ones and 30 others, as they were written, without stars. The lines come from the server, not from the reporter, so
+nobody can make them up. What a player wrote always stands behind a `>`, and `[...]` in it means that the middle of a
+line of more than 500 characters is left out. "The server remembers no lines" does not mean that nothing was written: it
+forgets them an hour after the last one, and when it restarts.
+
+To keep somebody out, use the account number from the report. It stays right when the character was deleted or renamed; a
+name may belong to somebody else by now.
+
+```sh
+freerealms-server ban --account 12
+```
+
+`mute`, `kick`, `unban` and `unmute` take `--account` too. A number in a report is never given to somebody else, also when
+you restore an old backup. An account made after that backup is gone then, and so is a ban on it.
+
+- Look now and then: the server does not tell you about a new report.
+- Each account can send five reports an hour.
+- A report is deleted after 90 days while the server runs, or earlier when there are very many: then the oldest of whoever
+  sent the most. A clock that jumps ahead deletes nothing at once.
+- "Reports cannot be read" means that lines in the file are damaged or from a newer version. They stay in the file, also
+  after 90 days, until you repair or delete them. If they fill the file (8 MB), new reports are lost; the list says so.
+- To delete all reports, stop the server and delete everything in the `reports` folder in your server folder.
+- **Keep them to yourself.** They hold private messages, perhaps of children, and account numbers. They are in no backup,
+  no log and not in the public list.
+- If somebody asks a child for pictures, an address or a meeting, keep a copy of the report and tell the police.
+
+A server that you host with the launcher takes reports too. Read them on its **Host** page: the button there says how many
+there are, also while your realm does not run.
+
 ## Mods
 
 Mods change your world, and can give players new pictures and sounds. They go in the `mods` folder of your server
@@ -276,7 +317,7 @@ details are in the `logs` folder.
 | Mac | `~/Library/Application Support/FreeRealmsServer` |
 | Linux | `/var/lib/free-realms-server` if you made it there, else `~/.local/share/free-realms-server` |
 
-`server.conf` in that folder holds your settings, in plain text. **Never send anyone the `keys` or `state` folder.**
+`server.conf` in that folder holds your settings, in plain text. **Never send anyone the `keys`, `state` or `reports` folder.**
 
 ## Get on the public list
 

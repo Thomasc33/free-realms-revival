@@ -103,7 +103,7 @@ fn refuse_foreign_folder(data: &Path) -> Result<(), String> {
             data.display()
         ));
     }
-    let known = ["content", "terrain", "client", "state", "state.lock", "state.accounts.lock", "keys", "logs", "backups", "run", "mods", "mod-packs", "modded-content"];
+    let known = ["content", "terrain", "client", "state", "state.lock", "state.accounts.lock", "keys", "logs", "backups", "run", "reports", "mods", "mod-packs", "modded-content"];
     let Ok(entries) = fs::read_dir(data) else { return Ok(()) };
     for entry in entries.flatten() {
         // `.new` and `.previous` are left by a setup that was interrupted.

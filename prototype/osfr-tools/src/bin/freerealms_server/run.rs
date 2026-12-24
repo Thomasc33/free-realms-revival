@@ -389,6 +389,8 @@ fn gateway_arguments(world: &World, config: &Config, mods: &[PathBuf]) -> Vec<St
         path(world.key("handoff.key")),
         "--security-log".into(),
         path(world.logs().join("security.jsonl")),
+        "--player-reports".into(),
+        path(world.reports()),
         "--max-sessions".into(),
         config.max_players.to_string(),
         "--seconds".into(),
@@ -487,6 +489,9 @@ fn readable(line: &str, event: &Value) -> Option<String> {
         "account_enrolled" => Some(format!("a new account was made (number {})", event["account_id"])),
         "admission_refused" => Some(format!("turned away {} connection attempts{reason}", event["count"])),
         "card_unavailable" => Some("the card game is off, because another program uses its port".into()),
+        "player_reports_numbers_unchecked" => Some(format!(
+            "the account numbers in the player reports could not be checked{reason}: after an old backup, look at the characters before you ban by number"
+        )),
         "trade_recovery_pending" => Some("a trade that was cut short waits to be repaired".into()),
         "trade_journal_recovered" => Some("a trade that was cut short was repaired".into()),
         "session_ended" | "message_refused" | "auth_refused" => None,
