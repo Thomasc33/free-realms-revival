@@ -281,6 +281,12 @@ fn the_four_stops_complete_and_pay_once() {
     let mut expected = before_payout.clone();
     expected.sc_wallet = wallet_after_quest(expected.sc_wallet.clone(), QUEST);
     expected.inventory.coins = coins_before.checked_add(50).unwrap();
+    // The finished quest also counts for the achievements; titles and claims stay.
+    let extras = game.state().progression_extras.unwrap();
+    let extras_before = expected.progression_extras.clone().unwrap_or_default();
+    assert_eq!(extras.titles, extras_before.titles);
+    assert_eq!(extras.claimed_ids, extras_before.claimed_ids);
+    expected.progression_extras = Some(extras);
     expected
         .profiles
         .as_mut()
