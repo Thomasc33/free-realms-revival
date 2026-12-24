@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build the AppImage and the .deb on Linux (x86-64).
 # Usage: packaging/linux/build.sh OSFR-LAUNCHER.EXE VERSION OUTPUT-FOLDER
+# FRR_ARM64=1 also makes the experimental free-realms-revival_arm64.deb (README.md).
 # Needs: dpkg-deb, curl, python3, file, desktop-file-utils. SPDX-License-Identifier: AGPL-3.0-or-later
 set -euo pipefail
 
@@ -89,6 +90,13 @@ Description: fan revival of Free Realms (unofficial), run through Wine
  Not connected with or endorsed by the game's former publishers.
 EOF
 dpkg-deb --root-owner-group --build -Zxz "$deb" "$out/free-realms-revival_amd64.deb"
+
+# EXPERIMENTAL: the same files for 64-bit ARM. They hold no program of the PC's kind: Wine there emulates the launcher
+# and the game, and the player has to install such a Wine first.
+if [ -n "${FRR_ARM64:-}" ]; then
+    sed -i -e 's/^Architecture: amd64$/Architecture: arm64/' -e 's/^Suggests: wine, /Suggests: hangover-wine, /' "$deb/DEBIAN/control"
+    dpkg-deb --root-owner-group --build -Zxz "$deb" "$out/free-realms-revival_arm64.deb"
+fi
 
 # --- AppImage ----------------------------------------------------------------------------------
 app="$work/AppDir"

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Test of the built .dmg, for a throwaway Mac such as a CI runner.
 # Usage: packaging/tests/macos.sh PACKAGE-FOLDER RESULTS-FOLDER
+# WITH_WINE=1 also downloads Wine and opens the launcher. FRR_ARM64_WINE=1 tests the way without Rosetta 2 (macOS 27).
 set -euo pipefail
 image="$1/FreeRealmsRevival.dmg"
 mkdir -p "$2"
@@ -8,7 +9,8 @@ results="$(cd "$2" && pwd)"
 mount="$(mktemp -d)"
 apps="$(mktemp -d)/My Applications"
 mkdir "$apps"
-data="$HOME/Library/Application Support/Free Realms Revival"
+data="$HOME/Library/Application Support/Free Realms Revival${FRR_ARM64_WINE:+ arm64}"
+open_app() { if [ -n "${FRR_ARM64_WINE:-}" ]; then open --env FRR_ARM64_WINE=1 "$app"; else open "$app"; fi; }
 say() { printf '\n== %s\n' "$*"; }
 
 say 'the image mounts and holds what it should'
@@ -39,7 +41,7 @@ cat "$results/gatekeeper.txt"
 xattr -d com.apple.quarantine "$app"
 
 say 'opened like from the Finder: the first dialog appears, and closing it changes nothing'
-open "$app"
+open_app
 for _ in $(seq 20); do
     if pgrep -x osascript >/dev/null; then break; fi
     sleep 1
@@ -61,6 +63,7 @@ for left in wine prefix lock; do [ ! -e "$data/$left" ]; done
 
 if [ -n "${WITH_WINE:-}" ]; then
     wine="$data/wine/Contents/Resources/wine/bin/wine"
+    [ -z "${FRR_ARM64_WINE:-}" ] || wine="$data/wine/bin/wine"
     save_logs() { cp "$data"/*.log "$results/" 2>/dev/null || true; }
     trap 'save_logs; tail -n 40 "$results"/*.log; hdiutil detach "$mount" -force >/dev/null || true' EXIT
 
@@ -82,7 +85,7 @@ if [ -n "${WITH_WINE:-}" ]; then
     file "$results/launcher.png" | tee /dev/stderr | grep -q 'PNG image data'
 
     say 'opened like from the Finder: the launcher window'
-    open "$app"
+    open_app
     sleep 45
     screencapture -x "$results/window.png"
     pgrep -f osfr-launcher.exe

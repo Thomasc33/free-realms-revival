@@ -1,0 +1,34 @@
+FREE REALMS REVIVAL SERVER FOR MAC
+Unofficial fan project, not connected with or endorsed by the game's former publishers.
+
+For people who host a realm on a Mac. Players do not need this. One download for Apple Silicon and
+Intel Macs, macOS 11 or later. The programs are Mac programs: no Wine, no Rosetta 2.
+
+NOT TESTED WITH REAL PLAYERS. Only automatic tests on GitHub's Macs start it.
+
+INSTALL
+Apple has not checked these programs, because the project has no Apple developer account. macOS
+blocks them when a browser downloaded them. Download the zip in Terminal instead:
+
+    curl -fLO https://github.com/Thomasc33/free-realms-revival/releases/latest/download/free-realms-server-macos-universal.zip
+    shasum -a 256 free-realms-server-macos-universal.zip
+
+The letters and digits must be those in SHA256SUMS.txt on the releases page. Only then:
+
+    unzip free-realms-server-macos-universal.zip
+    cd free-realms-server
+    ./freerealms-server setup --game "/path/to/your/game/folder"
+    ./freerealms-server run
+
+The game folder is the one with FreeRealms.exe, copied from a PC where the launcher installed it.
+The Mac app keeps it in Library/Application Support/Free Realms Revival/prefix/drive_c.
+The world content is in this folder already. The shape of the land is not (570 MB): without it
+creatures may walk through hills.
+
+Your players and settings are in Library/Application Support/FreeRealmsServer in your home folder.
+Everything else is in Host-from-the-command-line.md. Type the commands as in the Windows examples,
+with ./ in front instead of .\
+
+A Mac that sleeps stops the realm. To keep it awake while the server runs:
+
+    caffeinate -i ./freerealms-server run

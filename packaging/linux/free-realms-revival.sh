@@ -140,6 +140,10 @@ ui_busy() { # TEXT COMMAND...: run COMMAND behind a "please wait" window; its ex
 
 # --- Wine --------------------------------------------------------------------------------------
 wine_command() ( # what installs Wine with 32-bit support on this distribution
+    if [ "$(uname -m)" = aarch64 ]; then # a plain Wine for ARM runs no PC programs
+        echo 'https://github.com/AndreRH/hangover#packages'
+        return
+    fi
     ID='' ID_LIKE=''
     # shellcheck disable=SC1090,SC1091 # the distribution's own file
     [ -r "${FRR_OS_RELEASE:-/etc/os-release}" ] && . "${FRR_OS_RELEASE:-/etc/os-release}"

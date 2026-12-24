@@ -37,10 +37,15 @@ LAUNCHER = "osfr-launcher.exe"
 PROGRAMS = ("osfr-gateway.exe", "osfr-login.exe", "osfr-account.exe")
 ZIP_PROGRAMS = ("freerealms-server.exe", *PROGRAMS)
 SERVER_ZIP = "free-realms-server-windows-x86_64.zip"
+# The same server for other computers: {zip: ending of its program names}. No launcher installs these, so no
+# manifest names their programs. The build attestation and SHA256SUMS.txt cover them.
+OTHER_SERVER_ZIPS = {"free-realms-server-windows-arm64.zip": ".exe", "free-realms-server-macos-universal.zip": ""}
+MAC_GUIDE = "READ-ME-FIRST.txt"
 PACKAGES = (
     "FreeRealmsRevival-Setup-x64.exe", "FreeRealmsRevival-x64.msi",
     "FreeRealmsRevival-x86_64.AppImage", "free-realms-revival_amd64.deb",
-    "free-realms-server-linux-x86_64.tar.gz", "FreeRealmsRevival.dmg",
+    "free-realms-server-linux-x86_64.tar.gz", "free-realms-server-linux-aarch64.tar.gz", "FreeRealmsRevival.dmg",
+    *OTHER_SERVER_ZIPS,
 )
 BUILT = (LAUNCHER, *PROGRAMS, SERVER_ZIP, *PACKAGES)
 LAUNCHER_MANIFEST, SERVER_MANIFEST, SUMS = "launcher-manifest.json", "server-manifest.json", "SHA256SUMS.txt"
@@ -232,20 +237,27 @@ def write_manifests(tag, upstream, commit, launcher, server, out):
 
 def check_server_zip(path, programs, entries):
     """The server zip holds only what this release signs: the very programs that launchers get, from
-    one build, and the content of the manifest. So no game file, key or stray file can be in it."""
+    one build, and the content of the manifest. So no game file, key or stray file can be in it.
+    In a zip for another computer the programs are its own; the rest must still be the manifest's."""
+    name = Path(path).name
     top = "free-realms-server/"
     ours = {e["path"].removeprefix("bin/"): e["sha256"] for e in entries if not e["path"].startswith("terrain/")}
-    ours |= {name: sha256(Path(programs, name).read_bytes()) for name in PROGRAMS}
-    free = {"freerealms-server.exe", "Host-from-the-command-line.md", "VERSION"}
+    free = {"Host-from-the-command-line.md", "VERSION"}
+    if name in OTHER_SERVER_ZIPS:
+        free |= {program.removesuffix(".exe") + OTHER_SERVER_ZIPS[name] for program in ZIP_PROGRAMS}
+        free |= {MAC_GUIDE} if "macos" in name else set()
+    else:
+        free |= {"freerealms-server.exe"}
+        ours |= {program: sha256(Path(programs, program).read_bytes()) for program in PROGRAMS}
     with zipfile.ZipFile(path) as archive:
-        found = {name.removeprefix(top): sha256(archive.read(name)) for name in archive.namelist() if name.startswith(top)}
-        odd = [name for name in archive.namelist() if not name.startswith(top)]
-    odd += [name for name, digest in found.items() if name not in free and ours.get(name) != digest]
+        found = {file.removeprefix(top): sha256(archive.read(file)) for file in archive.namelist() if file.startswith(top)}
+        odd = [file for file in archive.namelist() if not file.startswith(top)]
+    odd += [file for file, digest in found.items() if file not in free and ours.get(file) != digest]
     if odd:
-        raise Refused(f"{SERVER_ZIP} holds files that this release does not sign: {', '.join(sorted(odd)[:10])}")
-    lacks = sorted(name for name in ours.keys() | free if name not in found)
+        raise Refused(f"{name} holds files that this release does not sign: {', '.join(sorted(odd)[:10])}")
+    lacks = sorted(file for file in ours.keys() | free if file not in found)
     if lacks:
-        raise Refused(f"{SERVER_ZIP} lacks {', '.join(lacks[:10])}")
+        raise Refused(f"{name} lacks {', '.join(lacks[:10])}")
 
 
 # --- publish ------------------------------------------------------------------------------------
@@ -326,7 +338,10 @@ def publish(args):
               else "Every built file is attested by our release workflow at this commit.")
 
         made = write_manifests(args.tag, upstream, commit, out / LAUNCHER, out, out)
-        check_server_zip(out / SERVER_ZIP, out, json.loads((out / SERVER_MANIFEST).read_bytes())["files"])
+        entries = json.loads((out / SERVER_MANIFEST).read_bytes())["files"]
+        for name in present:
+            if name == SERVER_ZIP or name in OTHER_SERVER_ZIPS:
+                check_server_zip(out / name, out, entries)
         made += [sign_file(key, out / name).name for name in (LAUNCHER_MANIFEST, SERVER_MANIFEST)]
         listed = sorted(present + made)
         sums = "".join(f"{sha256((out / name).read_bytes())}  {name}\n" for name in listed)

@@ -90,6 +90,12 @@ class SignRelease(unittest.TestCase):
                 Path(temp, name).write_bytes(cls.built[name])
             server_zip.pack(TAG[1:], temp, Path(temp, tool.SERVER_ZIP))
             cls.built[tool.SERVER_ZIP] = Path(temp, tool.SERVER_ZIP).read_bytes()
+            for name in tool.ZIP_PROGRAMS:  # other computers have programs of their own
+                Path(temp, name).write_bytes(b"MZ arm64 " + name.encode())
+                Path(temp, name.removesuffix(".exe")).write_bytes(bytes.fromhex("cafebabe00000002") + name.encode())
+            for name in tool.OTHER_SERVER_ZIPS:
+                server_zip.pack(TAG[1:], temp, Path(temp, name))
+                cls.built[name] = Path(temp, name).read_bytes()
         del cls.built["freerealms-server.exe"]  # only inside the zip
 
     def setUp(self):
@@ -245,6 +251,26 @@ class SignRelease(unittest.TestCase):
         for name in ("freerealms-server.exe", "content/quests.json", "admin-web/index.html", "NOTICE"):
             with self.assertRaisesRegex(tool.Refused, "lacks " + name):
                 check(lambda files: files.pop(name))
+
+    def test_the_server_zips_for_other_computers_hold_only_their_programs_and_signed_content(self):
+        entries = [tool.entry_for(p, d, "x") for p, d in self.repository.items()]
+        for name, ending in tool.OTHER_SERVER_ZIPS.items():
+            tool.check_server_zip(self.temp / name, self.temp, entries)
+            program = "osfr-gateway" + ending
+            with zipfile.ZipFile(self.temp / name) as archive:
+                mode = archive.getinfo(server_zip.TOP + program).external_attr >> 16
+                self.assertEqual(mode, 0 if ending else 0o100755, "a Mac must see a program")
+            for file, says in (("keys/server.id", "does not sign: keys/server.id"),
+                               ("osfr-gateway" + ("" if ending else ".exe"), "does not sign: osfr-gateway")):
+                shutil.copy(self.temp / name, self.temp / "good.zip")
+                with zipfile.ZipFile(self.temp / name, "a") as archive:
+                    archive.writestr(server_zip.TOP + file, b"other")
+                with self.assertRaisesRegex(tool.Refused, says):
+                    tool.check_server_zip(self.temp / name, self.temp, entries)
+                shutil.copy(self.temp / "good.zip", self.temp / name)
+        with self.assertRaisesRegex(tool.Refused, "both Intel and Apple Silicon"):
+            (self.temp / "freerealms-server").write_bytes(b"\xcf\xfa\xed\xfe one kind only")
+            server_zip.pack(TAG[1:], self.temp, self.temp / "free-realms-server-macos-universal.zip")
 
     def test_the_launcher_accepts_these_signatures(self):
         launcher = tool.ROOT / "launcher"

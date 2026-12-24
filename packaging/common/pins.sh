@@ -12,6 +12,17 @@ WINE_MACOS_URL='https://github.com/Gcenx/macOS_Wine_builds/releases/download/11.
 WINE_MACOS_SHA256='b50dc50ec7f41d58b115a6b685d4d1315ba3c797bd3aa0f49213f2703cb82388'
 WINE_MACOS_MB=185
 
+# EXPERIMENTAL, only with FRR_ARM64_WINE=1: Mach9 0.8.1, a Wine for Apple Silicon that needs no Rosetta 2. It
+# brings the FEX x86 emulator and mtld3d (Direct3D 9 on Metal). Needs macOS 27. Sources of its parts:
+# share/licenses/SOURCES.md inside.
+WINE_MACOS_ARM64_URL='https://github.com/athei/mach9/releases/download/v0.8.1/wine-v0.8.1-macos-arm64.tar.xz'
+WINE_MACOS_ARM64_SHA256='8919bf14223fe977c82be975122d651f3c5d4e9508d28d2f9ad1a7598b933a25'
+WINE_MACOS_ARM64_MB=115
+
+# EXPERIMENTAL, tests only (packaging/tests/linux-arm64.sh): Hangover 11.16, Wine with x86 emulators for Linux on ARM.
+HANGOVER_NOBLE_URL='https://github.com/AndreRH/hangover/releases/download/hangover-11.16/hangover_11.16_ubuntu2404_noble_arm64.tar'
+HANGOVER_NOBLE_SHA256='94611dad2b23978d35825a018c81b3947caaec174aa04c052849d37bc6a39e72'
+
 # winetricks 20260125. It checks the SHA-256 of what it downloads from Microsoft itself.
 WINETRICKS_URL='https://raw.githubusercontent.com/Winetricks/winetricks/20260125/src/winetricks'
 WINETRICKS_SHA256='431f82fc74000e6c864409f1d8fb495d696c03928808e3e8acffc45179312a7b'

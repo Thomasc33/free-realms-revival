@@ -200,8 +200,16 @@ jobs:
     with:
       version: ${{ needs.check.outputs.version }}
 
+  package-server:
+    needs: [check, build]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/package-server.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+
   attest-packages:
-    needs: [package-windows, package-linux, package-macos]
+    needs: [package-windows, package-linux, package-macos, package-server]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -210,7 +218,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: package-{windows,linux,macos}
+          pattern: package-{windows,linux,macos,server-macos,server-windows-arm64}
           path: packages
           merge-multiple: true
       - if: ${{ !github.event.repository.private }}
@@ -223,6 +231,7 @@ jobs:
             packages/**/*.deb
             packages/**/*.tar.gz
             packages/**/*.dmg
+            packages/**/*.zip
 
   draft:
     needs: [check, attest-programs, attest-packages]
@@ -247,8 +256,10 @@ jobs:
             launcher-windows/osfr-launcher.exe \
             server-windows/{osfr-gateway.exe,osfr-login.exe,osfr-account.exe,free-realms-server-windows-x86_64.zip} \
             package-windows/{FreeRealmsRevival-Setup-x64.exe,FreeRealmsRevival-x64.msi} \
-            package-linux/{FreeRealmsRevival-x86_64.AppImage,free-realms-revival_amd64.deb,free-realms-server-linux-x86_64.tar.gz} \
-            package-macos/FreeRealmsRevival.dmg
+            package-linux/{FreeRealmsRevival-x86_64.AppImage,free-realms-revival_amd64.deb,free-realms-server-linux-{x86_64,aarch64}.tar.gz} \
+            package-macos/FreeRealmsRevival.dmg \
+            package-server-macos/free-realms-server-macos-universal.zip \
+            package-server-windows-arm64/free-realms-server-windows-arm64.zip
           do
             found=(artifacts/"${wanted%%/*}"/**/"${wanted##*/}")
             if [ "${#found[@]}" -ne 1 ]; then

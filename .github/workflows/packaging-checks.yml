@@ -78,6 +78,68 @@ jobs:
     uses: ./.github/workflows/package-linux.yml
     with:
       version: 0.4.0
+      arm64-desktop: true
+
+  linux-arm64: # an experiment: it must not fail the checks
+    needs: linux
+    continue-on-error: true
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-arm64-experiment
+          path: dist
+      - name: Open the launcher in Hangover
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb zenity
+          bash packaging/tests/linux-arm64.sh dist results
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: linux-arm64-test-results
+          path: results
+          retention-days: 7
+
+  server:
+    uses: ./.github/workflows/package-server.yml
+    with:
+      version: 0.4.0
+
+  # The launcher for Windows on ARM. Not in a release until it can update itself to its own kind
+  # (packaging/windows/README.md). The sandbox tests start real programs with the game's limits.
+  launcher-windows-arm64:
+    runs-on: windows-11-arm
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: launcher
+    env:
+      RUSTUP_TOOLCHAIN: 1.99.0
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --target aarch64-pc-windows-msvc --no-self-update
+      - name: Build
+        run: cargo build --release --locked --target aarch64-pc-windows-msvc
+      - name: Its tests
+        run: |
+          # The tests refuse a shortened temp folder such as C:\Users\RUNNER~1.
+          $env:TEMP = $env:TMP = $env:RUNNER_TEMP
+          cargo test --locked --target aarch64-pc-windows-msvc --no-fail-fast
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: launcher-windows-arm64
+          path: launcher/target/aarch64-pc-windows-msvc/release/osfr-launcher.exe
+          if-no-files-found: error
+          retention-days: 7
 
   macos:
     needs: launcher
@@ -106,6 +168,31 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: package-macos-newest-test-results
+          path: results
+          retention-days: 7
+
+  macos-without-rosetta: # an experiment (FRR_ARM64_WINE in packaging/macos): it must not fail the checks
+    needs: macos
+    continue-on-error: true
+    runs-on: xcode-27 # GitHub's name for its macOS 27 machine; Mach9's Wine needs macOS 27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package-macos
+          path: dist
+      - name: Install and open it
+        env:
+          WITH_WINE: '1'
+          FRR_ARM64_WINE: '1'
+        run: /bin/bash packaging/tests/macos.sh dist results
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: package-macos-without-rosetta-test-results
           path: results
           retention-days: 7
 

@@ -7,6 +7,9 @@ contents="$(cd "$(dirname "$0")/.." && pwd)" || exit 1
 # shellcheck disable=SC2034 # used by core.sh
 PACKAGE="$contents/Resources"
 DATA="$HOME/Library/Application Support/Free Realms Revival"
+# Experimental: FRR_ARM64_WINE=1 uses a Wine that needs no Rosetta 2, with a Windows folder of its own (README.md).
+without_rosetta="${FRR_ARM64_WINE:-}"
+[ -z "$without_rosetta" ] || DATA="$DATA arm64"
 TITLE='Free Realms Revival'
 umask 077
 mkdir -p "$DATA" || exit 1
@@ -29,6 +32,17 @@ WINE_WHAT='Wine is the free program that runs Windows programs on a Mac, and thi
 . "$PACKAGE/pins.sh"
 # shellcheck source=packaging/common/core.sh
 . "$PACKAGE/core.sh"
+wine_name='Wine 11.0'
+wine_origin="It is the community build that Homebrew's wine-stable used, checked against a fixed SHA-256."
+wine_signed='Apple has not checked or notarised this Wine build, so macOS cannot vouch for it. Only continue if you accept that.'
+if [ -n "$without_rosetta" ]; then
+    WINE_CANDIDATES=(/nonexistent) # another Wine would need Rosetta 2, or could not open this Windows folder
+    PRIVATE_WINE_BIN="$DATA/wine/bin/wine"
+    WINE_MACOS_URL="$WINE_MACOS_ARM64_URL" WINE_MACOS_SHA256="$WINE_MACOS_ARM64_SHA256" WINE_MACOS_MB="$WINE_MACOS_ARM64_MB"
+    wine_name='the Wine of Mach9 0.8.1'
+    wine_origin='It is a community build for Apple Silicon, checked against a fixed SHA-256.'
+    wine_signed='This is an experiment. Nobody has reported yet whether the game runs with it.'
+fi
 
 # --- dialogs: AppleScript, or the terminal with FRR_UI=terminal --------------------------------
 ui="${FRR_UI:-mac}"
@@ -91,9 +105,9 @@ ui_busy() { # TEXT COMMAND...: run COMMAND behind a "please wait" window; its ex
 offer_wine() { # REASON
     if ! ui_ask "$1
 
-This app can download Wine 11.0 for you ($WINE_MACOS_MB MB, about 1 GB unpacked). It is the community build that Homebrew's wine-stable used, checked against a fixed SHA-256. It stays in this app's own folder and needs no password.
+This app can download $wine_name for you ($WINE_MACOS_MB MB, about 1 GB unpacked). $wine_origin It stays in this app's own folder and needs no password.
 
-Apple has not checked or notarised this Wine build, so macOS cannot vouch for it. Only continue if you accept that." 'Download Wine' 'Not now'; then
+$wine_signed" 'Download Wine' 'Not now'; then
         ui_info 'Other ways to get Wine are in the file "Read me first" on the disk image. When Wine is installed, open Free Realms Revival again.'
         rm -f "$DATA/wine-refused"
         return 1
@@ -119,6 +133,14 @@ softwareupdate --install-rosetta'
     return 1
 }
 
+ready_without_rosetta() {
+    local major
+    major="$(sw_vers -productVersion)"
+    if [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ] && [ "${major%%.*}" -ge 27 ]; then return 0; fi
+    ui_error 'The experiment without Rosetta 2 needs a Mac with Apple Silicon and macOS 27 or later. Start the app without FRR_ARM64_WINE.'
+    return 1
+}
+
 # --- start -------------------------------------------------------------------------------------
 if ! shlock -f "$DATA/lock" -p $$; then
     ui_info 'Free Realms Revival is already being set up in another window.'
@@ -138,7 +160,11 @@ Please know: this is a preview. The launcher opens in our tests on Apple Silicon
     : >"$DATA/welcomed"
 fi
 
-ready_rosetta || exit 1
+if [ -n "$without_rosetta" ]; then
+    ready_without_rosetta || exit 1
+else
+    ready_rosetta || exit 1
+fi
 ready_wine || exit 1
 if ! sync_launcher; then
     ui_error "The launcher could not be copied to $LAUNCHER_DIR. Is the disk full? Details: $LOG"
