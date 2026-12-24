@@ -296,6 +296,31 @@ fn halloween_old_turnins_survive_but_a_lone_talk_is_not_ten_claims() {
 }
 
 #[test]
+fn a_running_trick_or_treat_that_is_unknown_or_switched_off_never_keeps_the_player_out() {
+    let id = 3_957_217;
+    let mut quest = definition(id, 2);
+    quest.objectives[0].kind = ObjectiveKind::TrickOrTreat;
+    quest.objectives[0].required = 10;
+    let mut saved = state(id, vec![2, 0], QuestStatus::Active);
+    let run = serde_json::json!({"selected": 1023, "scared": 7, "claimed": 3, "issued": 3});
+    saved.treats = Some(serde_json::from_value(run).unwrap());
+    let load = |quest: QuestDefinition, saved: &QuestState| {
+        QuestEngine::new(1, vec![quest], eligibility(1), Some(saved.clone())).unwrap().state().clone()
+    };
+    // Unknown here: the visited neighbours wait with the quest, and come back with it.
+    let away = load(definition(1, 1), &saved);
+    assert_eq!((away.quests.len(), &away.treats), (0, &saved.treats));
+    assert_eq!(load(quest.clone(), &away), saved);
+    // Changed: its count starts again, and so do the claims. The candy is not given twice.
+    quest.objectives.pop();
+    let again = load(quest.clone(), &saved);
+    assert_eq!(again.quests[&id].counts, [0]);
+    let run = serde_json::to_value(&again.treats).unwrap();
+    assert_eq!((&run["claimed"], &run["issued"]), (&0.into(), &3.into()));
+    assert_eq!(load(quest, &again), again);
+}
+
+#[test]
 fn artifact_orders_preserve_an_open_handin_without_promoting_new_partial_progress() {
     use osfr_tools::content::ArtifactCount;
     for (counter, target) in [
