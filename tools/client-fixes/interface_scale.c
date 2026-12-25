@@ -125,6 +125,27 @@ static void redirect(char *at, unsigned char disp, const void *pointer) {
     protect(at, 6, old, &old);
 }
 
+/* the view on very wide windows */
+
+// Ordinary play asks for a fixed angle from side to side, and the program takes the height from the window's shape: the
+// wider the window, the lower the picture. Beyond 16:9 the height stays that of 16:9 and the sides grow. Nothing else has to
+// know: drawing, culling, clicks and name plates all go by the view made here. 0x244 and 0x248 are its size.
+// The near plane, 0.5 away, widens with the view. The camera keeps off walls with balls 0.05 thick, 0.3 to its left and right:
+// the plane reaches 0.32 to each side at 16:9 but 0.64 at 32:9, through the wall. So it comes nearer as the view widens.
+static void __thiscall wide_view(char *view, float degrees) {     // 00b01315
+    int width = *(int *)(view + 0x244), height = *(int *)(view + 0x248);
+    float *near_plane = (float *)0x01b2efd0, usual = *near_plane;
+    if (height > 0 && width * 9 > height * 16) {
+        const float half = 0.008726646f, whole = 114.59156f;      // degrees to half the angle in radians, and back
+        float wider = width * 9 / (height * 16.0f);
+        __asm__("fmuls %1\n fptan\n fmulp\n fmuls %2\n fld1\n fpatan\n fmuls %3"
+                : "+t"(degrees) : "m"(half), "m"(wider), "m"(whole) : "st(1)", "st(2)");
+        *near_plane = usual / wider;
+    }
+    ((void (__thiscall *)(char *, float))0x007935a0)(view, degrees);
+    *near_plane = usual;                                          // the other views read it too
+}
+
 /* places in the program that come here */
 
 static void __thiscall init(void *gui, float one) {          // 008a684d, was SetUiScale(1)
@@ -136,9 +157,8 @@ static void __thiscall init(void *gui, float one) {          // 008a684d, was Se
     }
     update();
 }
-static void __cdecl card_follow(void);
-__attribute__((naked)) static void resized(void) {           // 00917226, after the device's reset, before the scripts' HUD:onResize
-    __asm__("pushal\n call %P0\n call %P1\n popal\n movl $0x9797a0, %%eax\n jmp *%%eax" :: "i"(update), "i"(card_follow));
+__attribute__((naked)) static void resized(void) {           // 00917226, before the scripts' HUD:onResize
+    __asm__("pushal\n call %P0\n popal\n movl $0x9797a0, %%eax\n jmp *%%eax" :: "i"(update));
 }
 static void *__thiscall set_x(void *window, int x, int y, int w, int h, int flags) { return MOVE(window, (int)(x * SCALE), y, w, h, flags); }
 static void *__thiscall set_y(void *window, int x, int y, int w, int h, int flags) { return MOVE(window, x, (int)(y * SCALE), w, h, flags); }
@@ -239,24 +259,12 @@ static float card_scale(int w, int h) {
     if (h > 2160 * scale) scale = h / 2160.0f;
     return scale;
 }
-// The game's place for the cards, in screen pixels.
+// The game's place for the cards, in screen pixels. It stays as it is when the window changes during a duel, and so does the picture.
 static int card_place[2];
 static void __thiscall card_size(void *cards, int w, int h) {     // 00ad408d at the start, 010ce171 and 010ce1cd when the place changes
     float scale = card_scale(w, h);
     card_place[0] = w, card_place[1] = h;
     ((void (__thiscall *)(void *, int, int))0x010d08f0)(cards, (int)(w / scale), (int)(h / scale));
-}
-// The program gives the cards the window's size when they open and never again, so in a smaller window the hand and END were
-// cut off. Their control passes a new size on by itself (010ce140), to card_size above.
-static void __cdecl card_follow(void) {
-    void *found = 0;
-    RECT r;
-    DWORD name = ((DWORD (__cdecl *)(const char *))0x00705bc0)(EXE(const char *, 0x01b55514));    // "TcgMainWindow"
-    if (!((char (__thiscall *)(void *, DWORD, void **))0x00819650)(GUI, name, &found) || !found) return;
-    void *control = ((void *(__cdecl *)(void *, int, DWORD, DWORD, int))0x00d8d382)(found, 0, 0x01b349c0, 0x01b552e0, 0);
-    char *window = EXE(char *, 0x01be11d0);
-    if (!control || !window || !EXE(int (WINAPI *)(HANDLE, RECT *), 0x017514d0)(*(HANDLE *)(window + 0x34), &r) || r.right <= 0 || r.bottom <= 0) return;
-    if (r.right != card_place[0] || r.bottom != card_place[1]) MOVE(control, 0, 0, r.right, r.bottom, 5);
 }
 // By the sizes there are, not by the scale: Qt has a smallest size.
 static void __cdecl card_point(int *at) {
@@ -394,6 +402,7 @@ __attribute__((used, section(".hooks"))) static const struct { int kind, at, was
     { CALL, 0x00915ffc, 0x00910880, read_size },
     { CALL, 0x00917abf, 0x009109c0, write_size },
     { CALL, 0x00917add, 0x009109c0, write_size },
+    { CALL, 0x00b01315, 0x007935a0, wide_view },
     { CALL, 0x0082058c, 0x004072e2, set_x },
     { CALL, 0x008205dc, 0x004072e2, set_y },
     { CALL, 0x00a387c9, 0x00976630, popup_place },

@@ -663,6 +663,8 @@ pub(crate) struct Launcher {
     approved: Option<String>,
     /// Settings: run the game in the sandbox (`sandbox.rs`). On unless the player turns it off.
     sandbox: bool,
+    /// The realm the last start was for. Another one can be chosen while it is prepared.
+    starting: String,
     /// The realm whose sandbox could not be set up, and why: the player is asked what to do.
     unprotected: Option<(String, String)>,
     runner: runner::Runner,
@@ -836,6 +838,7 @@ impl Launcher {
             directx_missing: false,
             approved: None,
             sandbox: true,
+            starting: String::new(),
             unprotected: None,
             runner: runner::Runner::default(),
             moving: moving::Moving::default(),
@@ -876,6 +879,15 @@ impl Launcher {
                 ));
                 ctx.request_repaint();
             });
+        }
+    }
+
+    /// The PLAY button: the realm of this PC runs the bundled server, any other one only the client.
+    fn play_selected(&mut self) {
+        if self.servers.get(self.selected).is_some_and(Server::is_local) && self.launcher_dir.is_some() {
+            self.play_locally();
+        } else {
+            self.play();
         }
     }
 
@@ -968,8 +980,11 @@ impl Launcher {
             if !self.strangers.may_connect(peer, identity, strangers::Next::Play) {
                 return;
             }
+            let mods = self.launcher_dir.clone().unwrap_or_default().join("mods");
             let agreed = self.modding.agreed(&profile.broker_endpoint, |broker, sender| {
-                std::thread::spawn(move || sender.send(osfr_launcher::mods::offered(&broker)));
+                std::thread::spawn(move || {
+                    sender.send(osfr_launcher::mods::offered(&broker).map(|offer| offer.without_own(&mods)))
+                });
             });
             let Some(agreed) = agreed else {
                 self.message = "Asking the server which mods it uses...".into();
@@ -977,6 +992,7 @@ impl Launcher {
             };
             offer = agreed;
         }
+        self.packs.server_has(&offer.things, self.launcher_dir.as_deref());
         let looks = self.mods_start(offer);
         let settings = self.fitted(self.settings);
         let on_this_pc = address
@@ -994,6 +1010,7 @@ impl Launcher {
             .map(|root| LocalSettings::packaged(root).content);
         let (sender, receiver) = mpsc::channel();
         self.pending = Some(receiver);
+        self.starting = address.clone();
         self.message = starting("Preparing client files and backups...");
         // One bounded preparation job; keep the window responsive during locale I/O.
         std::thread::spawn(move || {
@@ -1127,6 +1144,7 @@ impl Launcher {
         let new_world = self.runner.new_world.clone();
         let (sender, receiver) = mpsc::channel();
         self.pending_local = Some(receiver);
+        self.starting = self.servers.iter().find(|s| s.is_local()).map(|s| s.address.clone()).unwrap_or_default();
         self.message = starting("Starting the local realm...");
         std::thread::spawn(move || {
             // The last servers still hold the ports and the characters.
@@ -1509,7 +1527,7 @@ impl Launcher {
         if profile.broker_endpoint != broker && osfr_launcher::validate_endpoint(broker).is_ok() {
             // The host moved: same server, new address.
             profile.broker_endpoint = broker.to_owned();
-            if let Err(error) = auth::save_profile(&profile) {
+            if let Err(error) = auth::move_broker(&profile.id, broker) {
                 self.message = auth_error_message(error);
                 return false;
             }
@@ -2425,7 +2443,7 @@ impl eframe::App for Launcher {
                                     .into();
                             self.tell_size_trouble();
                         }
-                        Err(error) if self.runner.takes(&error) => self.message = "The game was not started.".into(),
+                        Err(error) if self.runner.takes(&error, &self.starting) => self.message = "The game was not started.".into(),
                         Err(error) => self.message = error,
                     }
                 }
@@ -2447,15 +2465,18 @@ impl eframe::App for Launcher {
                             self.child = Some(child);
                             self.note_played();
                             self.count_start();
-                            self.message = "Client started. Keep the launcher open while you play. Backups are in its .friend-launcher-backups folder.".into();
+                            self.message = match self.packs.hint() {
+                                Some(hint) => format!("Client started. Keep the launcher open while you play. {hint}"),
+                                None => "Client started. Keep the launcher open while you play. Backups are in its .friend-launcher-backups folder.".into(),
+                            };
                             self.tell_size_trouble();
                         }
                         Err(error) if error.starts_with(UNPROTECTED) => {
-                            let realm = self.servers[self.selected].address.clone();
+                            let realm = self.starting.clone();
                             self.message = "The game was not started.".into();
                             self.unprotected = Some((realm, error));
                         }
-                        Err(error) if self.runner.takes(&error) => self.message = "The game was not started.".into(),
+                        Err(error) if self.runner.takes(&error, &self.starting) => self.message = "The game was not started.".into(),
                         Err(error) => self.message = error,
                     }
                 }

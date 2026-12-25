@@ -10,6 +10,8 @@ pub(crate) struct Packs {
     job: Option<Job>,
     /// The pack that did not come, and why.
     trouble: Option<(String, Trouble)>,
+    /// Those that the server of the last PLAY uses and this player does not.
+    missing: Vec<String>,
 }
 
 struct Job {
@@ -21,7 +23,25 @@ struct Job {
 
 impl Default for Packs {
     fn default() -> Self {
-        Self { list: mods::ours(), job: None, trouble: None }
+        Self { list: mods::ours(), job: None, trouble: None, missing: Vec::new() }
+    }
+}
+
+impl Packs {
+    /// PLAY on a server with these new things in its world.
+    pub(crate) fn server_has(&mut self, things: &mods::basics::Things, root: Option<&Path>) {
+        let missing = root.filter(|_| !things.is_empty()).map(|root| mods::missing(&self.list, things, &mods::list(&root.join("mods"))));
+        self.missing = missing.into_iter().flatten().map(|pack| pack.id.clone()).collect();
+    }
+
+    /// For whoever plays there without them: the game shows other things in their place, and says nothing.
+    pub(crate) fn hint(&self) -> Option<String> {
+        let what = match self.missing.as_slice() {
+            [] => return None,
+            [id] => self.list.iter().find(|pack| pack.id == *id)?.name.clone(),
+            more => format!("{} packs of this project", more.len()),
+        };
+        Some(format!("This server uses {what}, which you do not use yet. The Mods page has it, for the next time."))
     }
 }
 
@@ -77,6 +97,10 @@ impl Launcher {
             let updates = old.is_some_and(|old| pack.updates(old));
             ui.label(RichText::new(&pack.name).size(18.0).strong().color(Color32::WHITE));
             ui.indent(("pack", &pack.id), |ui| {
+                if self.packs.missing.contains(&pack.id) {
+                    let why = "The server you played on last uses this pack. Without it you see the game's own things in place of the new ones, and new places stay closed.";
+                    ui.label(small(why.into(), Color32::from_rgb(255, 236, 160)));
+                }
                 if old.is_some() && !updates {
                     ui.label(small("You have it. Its switch is in the list above.".into(), soft));
                     return;

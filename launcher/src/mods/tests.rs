@@ -56,6 +56,10 @@ fn format_2(id: &str) -> Vec<u8> {
     String::from_utf8(manifest(id)).unwrap().replace("\"format\":1", "\"format\":2").into_bytes()
 }
 
+fn format_3(id: &str) -> Vec<u8> {
+    String::from_utf8(manifest(id)).unwrap().replace("\"format\":1", "\"format\":3").into_bytes()
+}
+
 fn png(side: u32) -> Vec<u8> {
     let mut out = Vec::new();
     image::RgbaImage::from_pixel(side, side, image::Rgba([10, 20, 30, 255]))
@@ -195,6 +199,48 @@ fn a_zip_adds_one_mod_and_nothing_outside_it() {
     assert!(add(&[("client/bell.mp3", b"ID3xx")]).unwrap_err().contains("no mod.json"));
     assert_eq!(fs::read_dir(scratch.mods()).unwrap().count(), 1, "nothing half added");
     assert!(!scratch.0.join("evil.mp3").exists());
+}
+
+#[test]
+fn a_model_goes_with_the_part_it_needs() {
+    let scratch = Scratch::new("parts");
+    let names = ["a.adr", "b.dme", "c.dds", "whole.adr"].map(str::to_owned);
+    let mut put: BTreeMap<String, String> = names.iter().map(|name| (name.clone(), "Mod".to_owned())).collect();
+    let needs = [("a.adr", vec!["game.dds", "b.dme"]), ("b.dme", vec!["c.dds", "gone.dds"]), ("whole.adr", vec!["c.dds"])]
+        .map(|(name, more)| (name.to_owned(), more.into_iter().map(str::to_owned).collect()));
+    let known = HashMap::from([("game.dds".to_owned(), "game.dds".to_owned())]);
+    let mut notes = Vec::new();
+    drop_unfinished(&scratch.0, &known, needs.into(), &mut put, &mut notes);
+    assert!(put.keys().eq(["c.dds", "whole.adr"]));
+    assert!(notes.len() == 2 && notes[0].contains("needs gone.dds") && notes[1].contains("needs b.dme"), "{notes:?}");
+}
+
+#[test]
+fn a_model_that_older_launchers_refuse_needs_format_3() {
+    let scratch = Scratch::new("sounds");
+    let sound = fr_models::actor::Sound {
+        name: "hum".into(),
+        files: vec!["snail_hum.ogg".into()],
+        lasting: true,
+        always: true,
+        volume: 0.5,
+        reach: 20.0,
+        starts: Vec::new(),
+    };
+    let actor = fr_models::actor::Actor { mesh: "snail.dme".into(), materials: "snail.dma".into(), sounds: vec![sound], ..Default::default() };
+    // Two materials, of which the first has two groups of triangles.
+    use fr_models::mesh::{Draw, Material, Mesh, Part, Use, Vertex};
+    let corner = |x, y| Vertex { position: [x, y, 0.0], normal: [0.0, 0.0, 1.0], uv: [x, y], color: [128; 4], weights: [1.0, 0.0, 0.0], bones: [0; 4] };
+    let draw = Draw { vertices: vec![corner(0.0, 0.0), corner(1.0, 0.0), corner(0.0, 1.0)], indices: vec![0, 1, 2], ..Default::default() };
+    let material = |name| Material::new(name, "SimpleRigid", vec![(Use::Diffuse, "snail_a.dds".into())]).unwrap();
+    let mesh = Mesh { materials: vec![material("shell"), material("skin")], parts: vec![Part { draws: vec![draw.clone(); 2] }, Part { draws: vec![draw] }], bones: Vec::new() };
+    for (id, name, bytes) in [("snail", "client/snail_a.adr", actor.write().unwrap()), ("snail-2", "client/snail_2_a.dme", mesh.write().unwrap())] {
+        let from = scratch.0.join("snail.zip");
+        fs::write(&from, zip(&[(MANIFEST, &format_2(id)), (name, &bytes)])).unwrap();
+        assert!(add_zip(&from, &scratch.mods()).unwrap_err().contains("needs \"format\": 3"));
+        fs::write(&from, zip(&[(MANIFEST, &format_3(id)), (name, &bytes)])).unwrap();
+        add_zip(&from, &scratch.mods()).unwrap();
+    }
 }
 
 #[test]
@@ -558,6 +604,27 @@ fn new_things_go_in_and_whoever_lacks_the_files_sees_the_games_own() {
     let made = fs::read(client.join(DRESSED).join("shirt.adr")).unwrap();
     assert!(has(&made, b"new-shirt\0\x05\x08own.dds\0") && !has(&made, b"new_shirt.dds"));
 
+    // Clothes with a model of their own. This one lacks its mesh: its own player sees the game's too, and
+    // the pack is not named. A name of the game is never taken, whatever a server says.
+    let model = fr_models::actor::Actor { mesh: "cape_a.dme".into(), materials: "cape_a.dma".into(), ..Default::default() };
+    let rows = br#"{"models": [{"file": "cape_<race>_<gender>.adr", "like": "Shirt.adr", "textures": ["red-cape", "plain"]}]}"#;
+    let cape = scratch.make("cape", &[("client/clothing.json", rows), ("client/cape_human_m.adr", &model.write().unwrap())]);
+    fs::write(cape.join(MANIFEST), format_2("cape")).unwrap();
+    assert!(dress(&client, std::slice::from_ref(&cape), Default::default()).unwrap().notes[0].contains("needs \"format\": 3"));
+    fs::write(cape.join(MANIFEST), format_3("cape")).unwrap();
+    let mut things = Manifest::parse(&format_3("cape")).unwrap().things(&cape).unwrap();
+    let theirs = basics::Wear { file: "shirt.adr".into(), like: "shirt.adr".into(), textures: vec!["bad".into()] };
+    things.wear.push(theirs);
+    for folders in [&[][..], std::slice::from_ref(&cape)] {
+        let done = dress(&client, folders, things.clone()).unwrap();
+        assert!(done.packs.is_empty() && done.notes.len() == folders.len(), "{:?}", done.notes);
+        for name in ["cape_human_m.adr", "cape_human_f.adr", "cape_fairy_m.adr", "cape_fairy_f.adr"] {
+            let made = fs::read(client.join(DRESSED).join(name)).unwrap();
+            assert!(has(&made, b"red-cape\0\x05\x08own.dds\0"), "the game's clothes under the new name");
+        }
+        assert!(!client.join(DRESSED).join("shirt.adr").exists());
+    }
+
     // Two mods add to one list of the game, in any order, and either goes alone. No mod takes a name of the game.
     let more = |alias: &str| {
         let looks = format!(
@@ -582,13 +649,23 @@ fn new_things_go_in_and_whoever_lacks_the_files_sees_the_games_own() {
     dress(&client, &[], Default::default()).unwrap();
     assert!(tables.iter().all(|(name, text)| read(name) == *text) && !client.join(DRESSED).exists());
     // A server that names looks without end does not hold up the start.
-    let look = |alias: String, model: &str, times| basics::Look { models: vec![model.to_owned(); times], texture_alias: alias, ..basics::parse_looks(clothing).unwrap().remove(0) };
+    let look = |alias: String, model: &str, times| basics::Look { models: vec![model.to_owned(); times], texture_alias: alias, ..basics::parse_clothing(clothing).unwrap().0.remove(0) };
     let mut looks = vec![look("early".into(), "shirt.adr", 1)];
     looks.extend((0..MAX_WORN / 16).map(|i| look(format!("many-{i}"), "no_such.adr", 16)));
     looks.push(look("late".into(), "shirt.adr", 1));
     dress(&client, &[], basics::Things { looks, ..Default::default() }).unwrap();
     let made = fs::read(client.join(DRESSED).join("shirt.adr")).unwrap();
     assert!(has(&made, b"early\0") && !has(&made, b"late\0"));
+    // Nor does one that names new clothes without end fill the disk, alone or with a pack that says more.
+    let wear = |start: &str, count: usize| {
+        let new = |i| basics::Wear { file: format!("{start}{i}_<race>_<gender>.adr"), like: "shirt.adr".into(), textures: Vec::new() };
+        basics::Things { wear: (0..count).map(new).collect(), ..Default::default() }
+    };
+    let done = dress(&client, &[], wear("q", basics::MAX_WORLD_WEAR)).unwrap();
+    assert_eq!((fs::read_dir(client.join(DRESSED)).unwrap().count(), done.notes.len()), (MAX_MADE, 1), "{:?}", done.notes);
+    let mut notes = Vec::new();
+    let both = [("a", wear("a", basics::MAX_WORLD_WEAR - 1)), ("b", wear("b", 3))].map(|(title, things)| (title.to_owned(), things));
+    assert_eq!((tables::join(both.into(), &mut notes).wear.len(), notes.len()), (basics::MAX_WORLD_WEAR, 1));
 }
 
 /// A stand-in release: every file whole, or from where an earlier try stopped.
@@ -660,6 +737,41 @@ fn our_own_pack_comes_from_the_release_and_a_wrong_one_leaves_nothing() {
     assert!(bell("sky.off").unwrap() == b"ID3 new" && bell("sky").is_none() && hidden() == 1 && !left());
     assert!(!first.updates(&list(&scratch.mods())[0]), "never back");
     let about = scratch.mods().join("sky.off").join(MANIFEST);
-    fs::write(&about, fs::read_to_string(&about).unwrap().replace("\"format\":1", "\"format\":3")).unwrap();
+    fs::write(&about, fs::read_to_string(&about).unwrap().replace("\"format\":1", &format!("\"format\":{}", FORMAT + 1))).unwrap();
     assert!(!newer.updates(&list(&scratch.mods())[0]), "nor over one for a newer launcher");
+}
+
+#[test]
+fn a_friend_is_told_which_of_our_packs_a_server_uses() {
+    let model = |file: &str| basics::Model { id: 7_000_001, file: file.into(), like: 1, scale: None };
+    let things = basics::Things {
+        models: vec![model("plus_home_open_door_clock.adr"), model("somebody_elses_hat.adr")],
+        ..Default::default()
+    };
+    let ours = ours();
+    let ids = |found: &[Found]| missing(&ours, &things, found).iter().map(|pack| pack.id.clone()).collect::<Vec<_>>();
+    assert_eq!(ids(&[]), ["plus-home-open-door"]);
+    let scratch = std::env::temp_dir().join(format!("friend-packs-{}", std::process::id()));
+    let folder = scratch.join("plus-home-open-door");
+    fs::create_dir_all(&folder).unwrap();
+    let made = ours.iter().find(|pack| pack.id == "plus-home-open-door").unwrap();
+    let about = serde_json::json!({"format": 2, "id": made.id, "name": made.name, "version": made.version});
+    fs::write(folder.join(MANIFEST), about.to_string()).unwrap();
+    assert!(ids(&list(&scratch)).is_empty(), "has it");
+    turn(&list(&scratch)[0], false).unwrap();
+    assert_eq!(ids(&list(&scratch)), ["plus-home-open-door"], "switched off");
+    // A pack the server links itself is not asked about when the same file is on already.
+    turn(&list(&scratch)[0], true).unwrap();
+    let pack = |version: &str, sha256: &str| {
+        let row = serde_json::json!({"id": "plus-home-open-door", "name": "Open Door Days", "version": version, "size": 5,
+            "url": "https://example.com/a.zip", "sha256": sha256});
+        serde_json::from_value::<Pack>(row).unwrap()
+    };
+    let changed = "a".repeat(64);
+    let others = [pack(&made.version, &changed), pack("99", &made.sha256)];
+    let mut packs = others.to_vec();
+    packs.push(pack(&made.version, &made.sha256));
+    let offer = Offer { packs, ..Offer::default() };
+    assert_eq!(offer.without_own(&scratch).packs, others, "a changed pack is asked about again");
+    fs::remove_dir_all(&scratch).unwrap();
 }

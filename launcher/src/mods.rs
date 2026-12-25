@@ -28,7 +28,7 @@ mod scene_files;
 mod tables;
 mod turn;
 mod zip;
-pub use ours::{Ours, Trouble, ours};
+pub use ours::{Ours, Trouble, missing, ours};
 pub use pictures::{MOST as MOST_PICTURES, take_out};
 pub use tables::undress;
 pub use turn::Turn;
@@ -38,6 +38,8 @@ use zip::unzip;
 const DRESSED: &str = "osfr-mods";
 const MANIFEST: &str = "mod.json";
 const TOO_NEW: &str = "This mod needs a newer launcher. Open the launcher again: it offers its own update when it starts.";
+/// The newest format; the server has the same (`osfr_tools::mods::FORMAT`), and says there what needs it.
+pub const FORMAT: u32 = 3;
 const LIST: &str = "Assets_manifest.txt";
 const MAX_MANIFEST: u64 = 64 * 1024;
 const MAX_FILE: u64 = 64 * 1024 * 1024;
@@ -55,6 +57,10 @@ const MAX_NOTE: usize = 400;
 /// (R) How often a new look is put on a model of the game in one start, all mods and the server
 /// together. A server names looks without asking the player, and each one takes a moment.
 const MAX_WORN: usize = 4_000;
+/// (R) Files and bytes that one start makes out of the game's own models, for looks and for new
+/// clothes. A server names both without asking the player.
+const MAX_MADE: usize = 4_000;
+const MAX_MADE_BYTES: usize = 32 * 1024 * 1024;
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 pub struct Manifest {
@@ -92,13 +98,30 @@ impl Manifest {
         if self.format < 2 && !things.is_empty() {
             return Err("New things need \"format\": 2 in mod.json.".into());
         }
+        if self.format < 3 && !things.wear.is_empty() {
+            return Err("\"models\" in clothing.json needs \"format\": 3 in mod.json.".into());
+        }
         Ok(things)
+    }
+
+    /// One file for the client, checked (`Kind::check`). A release that is out calls a model with
+    /// sounds or some with several materials damaged, and has the sentence for a format that is too new.
+    fn check(&self, kind: Kind, name: &str, bytes: &[u8]) -> Result<Vec<String>> {
+        let needs = kind.check(name, bytes)?;
+        let sound = |file: &String| matches!(Kind::of(Path::new(file)), Some(Kind::Mp3 | Kind::Ogg | Kind::Wav));
+        if self.format < 3 && needs.iter().any(sound) {
+            return Err(format!("{name}: a model with sounds needs \"format\": 3 in mod.json."));
+        }
+        if self.format < 3 && kind == Kind::Model && fr_models::is_newer(name, bytes) {
+            return Err(format!("{name}: a model like this, with several materials, needs \"format\": 3 in mod.json."));
+        }
+        Ok(needs)
     }
 
     fn parse(bytes: &[u8]) -> Result<Self> {
         let mut manifest: Self =
             serde_json::from_slice(bytes).map_err(|error| format!("{MANIFEST}: {error}"))?;
-        if !(1..=2).contains(&manifest.format) {
+        if !(1..=FORMAT).contains(&manifest.format) {
             return Err(TOO_NEW.into());
         }
         if !valid_id(&manifest.id) {
@@ -164,7 +187,7 @@ pub fn list(mods: &Path) -> Vec<Found> {
                 manifest: read.ok(),
                 looks: looks.map_or(0, |files| files.len()),
                 text: things.text.len(),
-                things: things.models.len() + things.images.len() + things.looks.len(),
+                things: things.models.len() + things.images.len() + things.looks.len() + things.wear.len(),
                 world: folder.join("server").is_dir(),
                 problem,
                 beaten: None,
@@ -474,7 +497,7 @@ pub fn dress(client: &Path, turn: &Turn, folders: &[PathBuf], server: basics::Th
                 done.notes.push(format!("{title}: {name} is left out, names that begin with {start} belong to another mod."));
                 continue;
             }
-            match one(client, &target, &path, own.as_deref(), &known, &originals) {
+            match one(client, &target, &path, &manifest, &known, &originals) {
                 Ok((name, more)) => {
                     let lower = name.to_ascii_lowercase();
                     whole.iter_mut().for_each(|other| other.lose(&lower));
@@ -506,7 +529,12 @@ pub fn dress(client: &Path, turn: &Turn, folders: &[PathBuf], server: basics::Th
     drop_unfinished(&target, &known, needs, &mut put, &mut done.notes);
     let things = tables::join(new, &mut done.notes);
     let mut have: BTreeSet<String> = put.keys().cloned().collect();
-    let not_worn = dye(client, &target, &things.looks, &originals, &mut have, &mut done.notes);
+    let mut room = Room::default();
+    let not_worn = dye(client, &target, &things.looks, &originals, &mut have, &mut room, &mut done.notes);
+    stand_in(client, &target, &things.wear, &originals, &mut have, &mut room, &mut done.notes);
+    if room.over > 0 {
+        done.notes.push(format!("{} looks and models of new clothes are more than one start takes, so they are left out.", room.over));
+    }
     done.files = put.len();
     match tables::add(client, turn, &things, &have, &mut done.notes) {
         Ok(added) => {
@@ -552,19 +580,46 @@ impl Whole {
 fn drop_unfinished(
     target: &Path,
     known: &HashMap<String, String>,
-    mut needs: Vec<(String, Vec<String>)>,
+    needs: Vec<(String, Vec<String>)>,
     put: &mut BTreeMap<String, String>,
     notes: &mut Vec<String>,
 ) {
-    loop {
-        let lacks = |more: &Vec<String>| more.iter().find(|n| !put.contains_key(*n) && !known.contains_key(*n)).cloned();
-        let Some((at, missing)) = needs.iter().enumerate().find_map(|(at, (_, more))| Some((at, lacks(more)?))) else {
-            return;
+    let mut users: HashMap<&str, Vec<&str>> = HashMap::new();
+    let mut out: Vec<(&str, &str)> = Vec::new();
+    for (name, more) in &needs {
+        for file in more.iter().filter(|file| !known.contains_key(*file)) {
+            users.entry(file).or_default().push(name);
+        }
+        let missing = more.iter().find(|file| !put.contains_key(*file) && !known.contains_key(*file));
+        out.extend(missing.map(|missing| (name.as_str(), missing.as_str())));
+    }
+    while let Some((name, missing)) = out.pop() {
+        let Some(title) = put.remove(name) else {
+            continue;
         };
-        let (name, _) = needs.swap_remove(at);
-        let title = put.remove(&name).unwrap_or_default();
-        let _ = fs::remove_file(target.join(&name));
+        let _ = fs::remove_file(target.join(name));
         notes.push(format!("{title}: {name} needs {missing}, which is not there, so it is left out."));
+        out.extend(users.get(name).into_iter().flatten().map(|user| (*user, name)));
+    }
+}
+
+/// What [`dye`] and [`stand_in`] have written, and how much was left out.
+#[derive(Default)]
+struct Room {
+    files: usize,
+    bytes: usize,
+    full: bool,
+    over: usize,
+}
+
+impl Room {
+    /// Whether a file of this size may still be written. After the first that may not, none may.
+    fn takes(&mut self, bytes: usize) -> bool {
+        self.files += 1;
+        self.bytes += bytes;
+        self.full |= self.files > MAX_MADE || self.bytes > MAX_MADE_BYTES;
+        self.over += usize::from(self.full);
+        !self.full
     }
 }
 
@@ -576,6 +631,7 @@ fn dye(
     all: &[basics::Look],
     originals: &pictures::Originals,
     have: &mut BTreeSet<String>,
+    room: &mut Room,
     notes: &mut Vec<String>,
 ) -> BTreeSet<String> {
     let mut actors: BTreeMap<String, Vec<u8>> = BTreeMap::new();
@@ -593,7 +649,7 @@ fn dye(
             worn += 1;
             if worn > MAX_WORN {
                 missed.insert(look.texture_alias.clone());
-                wrong.push("there are too many of them.".to_owned());
+                room.over += 1;
                 continue;
             }
             let name = name.to_ascii_lowercase();
@@ -609,11 +665,15 @@ fn dye(
         }
     }
     for (name, bytes) in actors {
+        let on_it = |look: &&basics::Look| look.models.iter().any(|model| model.eq_ignore_ascii_case(&name));
+        if !room.takes(bytes.len()) {
+            missed.extend(all.iter().filter(on_it).map(|look| look.texture_alias.clone()));
+            continue;
+        }
         let loose = ["custom", ""].iter().any(|dir| client.join(dir).join(&name).is_file());
         match if loose { Err("it is changed already.".to_owned()) } else { fs::write(target.join(&name), bytes).map_err(io_error) } {
             Ok(()) => drop(have.insert(name)),
             Err(error) => {
-                let on_it = |look: &&basics::Look| look.models.iter().any(|model| model.eq_ignore_ascii_case(&name));
                 missed.extend(all.iter().filter(on_it).map(|look| look.texture_alias.clone()));
                 wrong.push(format!("{name}: {error}"));
             }
@@ -625,16 +685,61 @@ fn dye(
     missed
 }
 
-/// Put one file of a mod in. `own` is how the names of its new files begin. Gives the name it has
-/// there and the files it needs.
+/// New clothes whose model is not here get the game's own under their name, with its usual look.
+/// Never under a name that the game has: `all` may come from anybody's server.
+fn stand_in(
+    client: &Path,
+    target: &Path,
+    all: &[basics::Wear],
+    originals: &pictures::Originals,
+    have: &mut BTreeSet<String>,
+    room: &mut Room,
+    notes: &mut Vec<String>,
+) {
+    let mut wrong = Vec::new();
+    for new in all {
+        for (name, like) in basics::bodies(&new.file).into_iter().zip(basics::bodies(&new.like)) {
+            if room.full {
+                room.over += 1;
+                continue;
+            }
+            let loose = ["custom", ""].iter().any(|dir| client.join(dir).join(&name).is_file());
+            if !valid_path(&name) || have.contains(&name) || loose || originals.file(client, &name).is_some() {
+                continue;
+            }
+            let Some(mut actor) = originals.file(client, &like) else {
+                wrong.push(format!("the game has no {like}"));
+                continue;
+            };
+            for alias in &new.textures {
+                // A look the game's clothes have already needs nothing.
+                actor = looks::add(&actor, &looks::New { alias, wears: None }).unwrap_or(actor);
+            }
+            if !room.takes(actor.len()) {
+                continue;
+            }
+            match fs::write(target.join(&name), actor) {
+                Ok(()) => drop(have.insert(name)),
+                Err(error) => wrong.push(format!("{name}: {}", io_error(error))),
+            }
+        }
+    }
+    if let Some(one) = wrong.first() {
+        notes.push(format!("{} new clothes have nothing to show for players without their files: {one}", wrong.len()));
+    }
+}
+
+/// Put one file of the mod `manifest` in. Gives the name it has there and the files it needs.
 fn one(
     client: &Path,
     target: &Path,
     path: &Path,
-    own: Option<&str>,
+    manifest: &Manifest,
     known: &HashMap<String, String>,
     originals: &pictures::Originals,
 ) -> Result<(String, Vec<String>)> {
+    let own = manifest.own_start();
+    let own = own.as_deref();
     let name = path.file_name().and_then(|n| n.to_str()).ok_or("a file name is not readable")?;
     let kind = Kind::of(path).ok_or_else(|| format!("{name} is not a kind of file a mod can bring."))?;
     let mut bytes = bounded_read(path, MAX_FILE).map_err(|error| format!("{name}: {error}"))?;
@@ -664,7 +769,7 @@ fn one(
         return Err(format!("the game has nothing called {name}.{new}"));
     };
     let kind = Kind::of(Path::new(&wanted)).ok_or_else(|| format!("{name} is not a kind of file a mod can bring."))?;
-    let needs = kind.check(&wanted, &bytes)?;
+    let needs = manifest.check(kind, &wanted, &bytes)?;
     // The client takes one loose file per name; ours in custom/ would stand in the way.
     if ["custom", ""].iter().any(|dir| client.join(dir).join(&wanted).is_file()) {
         return Err(format!("{name} is one of the few files a mod cannot change."));
@@ -721,6 +826,24 @@ pub fn offered(broker: &str) -> Result<Offer> {
         basics::Things::default()
     });
     Ok(Offer { packs: parse_offer(&bytes).unwrap_or_default(), things })
+}
+
+impl Offer {
+    /// Without the packs of ours the player has switched on already, in the same version: nothing to
+    /// ask. A host may have changed a pack and kept its version, so the file must be the one we made.
+    pub fn without_own(mut self, mods: &Path) -> Self {
+        if !self.packs.is_empty() {
+            let (found, ours) = (list(mods), ours());
+            self.packs.retain(|pack| {
+                let made = |o: &Ours| o.id == pack.id && o.version == pack.version && o.sha256.eq_ignore_ascii_case(&pack.sha256);
+                !ours.iter().any(made) || !found.iter().any(|own| {
+                    let same = own.manifest.as_ref().is_some_and(|m| m.id == pack.id && m.version == pack.version);
+                    same && own.on && own.problem.is_none()
+                })
+            });
+        }
+        self
+    }
 }
 
 fn parse_offer(bytes: &[u8]) -> Result<Vec<Pack>> {
@@ -787,7 +910,7 @@ const SOURCE: &str = "source/";
 
 fn unpack(files: &[(String, Vec<u8>)], to: &Path) -> Result<()> {
     let manifest = files.iter().find(|(name, _)| name == MANIFEST).ok_or("there is no mod.json in it.")?;
-    Manifest::parse(&manifest.1)?;
+    let about = Manifest::parse(&manifest.1)?;
     for (name, bytes) in files.iter().filter(|(name, _)| name != MANIFEST && !name.starts_with(SOURCE)) {
         if is_table(name, bytes)? {
             keep(to, name, bytes)?;
@@ -798,7 +921,7 @@ fn unpack(files: &[(String, Vec<u8>)], to: &Path) -> Result<()> {
             return Err(format!("{} does not belong in a look pack.", plain(name, 100)));
         }
         let kind = Kind::of(Path::new(name)).ok_or_else(|| format!("{} does not belong in a look pack.", plain(name, 100)))?;
-        kind.check(name, bytes)?;
+        about.check(kind, name, bytes)?;
         keep(to, name, bytes)?;
     }
     fs::write(to.join(MANIFEST), &manifest.1).map_err(io_error)
@@ -816,7 +939,7 @@ fn is_table(name: &str, bytes: &[u8]) -> Result<bool> {
     let (most, checked) = match name {
         "tables/models.json" => (basics::MAX_TABLE_FILE, basics::parse_models(bytes).map(drop)),
         "tables/images.json" => (basics::MAX_TABLE_FILE, basics::parse_images(bytes).map(drop)),
-        "client/clothing.json" => (basics::MAX_TABLE_FILE, basics::parse_looks(bytes).map(drop)),
+        "client/clothing.json" => (basics::MAX_TABLE_FILE, basics::parse_clothing(bytes).map(drop)),
         _ if name.strip_prefix("text/").is_some_and(basics::is_text_file) => {
             (basics::MAX_TEXT_FILE, basics::parse_text(bytes).map(drop))
         }
@@ -862,7 +985,8 @@ fn add(zip: &[u8], mods: &Path, old: Option<&Found>) -> Result<Manifest> {
         fs::create_dir_all(&half).map_err(io_error)?;
         for (name, bytes) in files.iter().filter(|(name, _)| !name.starts_with(SOURCE)) {
             let world = name.starts_with("server/") && name.to_ascii_lowercase().ends_with(".json");
-            let look = name.starts_with("client/") && Kind::of(Path::new(name)).is_some_and(|kind| kind.check(name, bytes).is_ok());
+            let kind = Kind::of(Path::new(name)).filter(|_| name.starts_with("client/"));
+            let look = kind.map(|kind| manifest.check(kind, name, bytes)).transpose().map_err(|error| format!("{error} Nothing was added."))?.is_some();
             let words = !name.contains('/') && matches!(name.rsplit('.').next(), Some("json" | "txt" | "md"));
             if !valid_path(name) || !(world || look || words || is_table(name, bytes)?) {
                 return Err(format!("{} does not belong in a mod, so nothing was added.", plain(name, 100)));

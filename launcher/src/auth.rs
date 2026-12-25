@@ -354,6 +354,24 @@ pub fn save_profile(profile: &Profile) -> Result<(), AuthError> {
     write_private(&directory.join("profile.json"), &bytes)
 }
 
+/// The server moved: its login answers at another address. Key, pinned identity and account stay.
+pub fn move_broker(id: &str, broker: &str) -> Result<(), AuthError> {
+    let mut profile = load_profile(id)?;
+    if profile.broker_endpoint == broker {
+        return Ok(());
+    }
+    profile.broker_endpoint = broker.to_owned();
+    profile.validate()?;
+    let path = directory(id)?.join("profile.json");
+    let bytes = serde_json::to_vec(&profile).map_err(|_| AuthError::InvalidProfile)?;
+    let new = crate::platform::beside_new(&path).map_err(|_| AuthError::KeyStorage)?;
+    write_private(&new, &bytes)?;
+    fs::rename(&new, &path).map_err(|_| {
+        let _ = fs::remove_file(&new);
+        AuthError::KeyStorage
+    })
+}
+
 pub fn load_profile(id: &str) -> Result<Profile, AuthError> {
     let path = directory(id)?.join("profile.json");
     regular_private(&path)?;

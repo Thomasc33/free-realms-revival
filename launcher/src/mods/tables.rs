@@ -159,15 +159,18 @@ pub(super) fn things(folder: &Path, own: &str) -> Result<Things> {
         no_link(&file)?;
         parse(&bounded_read(&file, most)?).map_err(|error| format!("{name}: {error}"))
     }
+    let (looks, wear) = part(folder, "client/clothing.json", basics::MAX_TABLE_FILE, basics::parse_clothing)?;
     let things = Things {
         text: part(folder, "text/en_us.json", basics::MAX_TEXT_FILE, basics::parse_text)?,
         models: part(folder, "tables/models.json", basics::MAX_TABLE_FILE, basics::parse_models)?,
         images: part(folder, "tables/images.json", basics::MAX_TABLE_FILE, basics::parse_images)?,
-        looks: part(folder, "client/clothing.json", basics::MAX_TABLE_FILE, basics::parse_looks)?,
+        looks,
+        wear,
     };
     let pictures = things.images.iter().flat_map(|image| image.file.iter().chain(image.files.values()));
     let worn = things.looks.iter().flat_map(|look| [&look.picture].into_iter().chain(&look.tint_mask));
-    let mut names = things.models.iter().map(|model| &model.file).chain(pictures).chain(worn);
+    let actors = things.models.iter().map(|model| &model.file).chain(things.wear.iter().map(|new| &new.file));
+    let mut names = actors.chain(pictures).chain(worn);
     let foreign = names.find(|name| !name.starts_with(own)).cloned();
     drop(names);
     match foreign {
@@ -180,8 +183,9 @@ pub(super) fn things(folder: &Path, own: &str) -> Result<Things> {
 /// number has it: a server's come before the player's own.
 pub(super) fn join(mods: Vec<(String, Things)>, notes: &mut Vec<String>) -> Things {
     let mut all = Things::default();
+    let mut worn = BTreeSet::new();
     for (title, more) in mods {
-        let mut lost = 0;
+        let (mut lost, mut over) = (0, 0);
         for (number, words) in more.text {
             match all.text.get(&number) {
                 None => drop(all.text.insert(number, words)),
@@ -205,6 +209,21 @@ pub(super) fn join(mods: Vec<(String, Things)>, notes: &mut Vec<String>) -> Thin
                 None => all.looks.push(look),
                 Some(other) => lost += usize::from(*other != look),
             }
+        }
+        // By the files, since two rows may stand for one. A pack and its server say the same.
+        for new in more.wear.into_iter().filter(|new| !all.wear.contains(new)).collect::<Vec<_>>() {
+            let files: BTreeSet<String> = basics::bodies(&new.file).into();
+            if all.wear.len() == basics::MAX_WORLD_WEAR {
+                over += 1;
+            } else if files.is_disjoint(&worn) {
+                worn.extend(files);
+                all.wear.push(new);
+            } else {
+                lost += 1;
+            }
+        }
+        if over > 0 {
+            notes.push(format!("{title}: {over} of its new clothes are left out, all mods together have at most {}.", basics::MAX_WORLD_WEAR));
         }
         if lost > 0 {
             notes.push(format!("{title}: {lost} of its new things have a number that another mod uses, so they are left out."));

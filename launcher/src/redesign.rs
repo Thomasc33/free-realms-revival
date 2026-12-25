@@ -575,6 +575,9 @@ impl Launcher {
             return;
         }
         let screen = ctx.content_rect();
+        // Only a server on ports of its own needs the account address.
+        let own_ports = own_ports(&self.join_address, &self.join_broker);
+        let height = if own_ports { 484.0 } else { 430.0 };
         // Escape on the warning above this window closes only the warning.
         let mut close = self.strangers.caution.is_none()
             && ctx.input(|i| i.key_pressed(egui::Key::Escape));
@@ -590,7 +593,7 @@ impl Launcher {
                     screen.center(),
                     Vec2::new(
                         (screen.width() - 80.0).min(640.0),
-                        (screen.height() - 60.0).min(430.0),
+                        (screen.height() - 60.0).min(height),
                     ),
                 );
                 ui.allocate_rect(panel, egui::Sense::click());
@@ -617,7 +620,20 @@ impl Launcher {
                         );
                         self.record_focus(FocusTarget::AddAddress, &address);
                         if address.changed() {
-                            split_join_details(&mut self.join_address, &mut self.join_identity);
+                            match split_join_details(&mut self.join_address, &mut self.join_identity) {
+                                Pasted::Account(broker) => {
+                                    self.join_broker = broker;
+                                    self.join_broker_edited = true;
+                                }
+                                // Whole details without that line: the usual port, whatever stood here before.
+                                Pasted::Details => self.join_broker_edited = false,
+                                // Another computer's address: the account address before it is of no use.
+                                Pasted::Address => {
+                                    let other = self.join_address.trim().parse::<std::net::SocketAddr>().is_ok()
+                                        && !same_host(&self.join_address, &self.join_broker);
+                                    self.join_broker_edited &= !other;
+                                }
+                            }
                             if !self.join_broker_edited {
                                 self.join_broker = default_broker(&self.join_address);
                             }
@@ -649,6 +665,20 @@ impl Launcher {
                             Vec2::new(width, 42.0),
                             32,
                         );
+                        if own_ports {
+                            ui.add_space(6.0);
+                            let broker = theme::text_field(
+                                ui,
+                                &self.art,
+                                &mut self.join_broker,
+                                "Account address (your host sees it with the join details)",
+                                Vec2::new(width, 42.0),
+                                261,
+                            );
+                            if broker.changed() {
+                                self.join_broker_edited = !self.join_broker.trim().is_empty();
+                            }
+                        }
                         ui.add_space(12.0);
                         ui.horizontal(|ui| {
                             ui.add_space(((ui.available_width() - 160.0 - 12.0 - 130.0) / 2.0).max(0.0));
@@ -693,6 +723,11 @@ impl Launcher {
         if !self.age.allows(age_gate::Next::Join) {
             return false;
         }
+        // Pasted details may name any account address: only the realm's own host may see the login.
+        if !same_host(&self.join_address, &self.join_broker) {
+            self.message = "The account address must be on the same computer as the realm address. Ask your host for the join details again.".into();
+            return false;
+        }
         let next = strangers::Next::Join;
         let pasted = parse_server_identity(&self.join_identity);
         if !self.strangers.may_connect(&self.join_broker, pasted, next) {
@@ -725,6 +760,14 @@ impl Launcher {
         });
         if let Some(index) = known {
             self.selected = index;
+            // The details may name a new account address. One that was only guessed changes nothing:
+            // the saved one may lead through a tunnel.
+            let broker = self.join_broker.trim();
+            let moved = self.join_broker_edited.then(|| auth::move_broker(&self.servers[index].profile_id, broker));
+            if let Some(Err(error)) = moved {
+                self.message = auth_error_message(error);
+                return false;
+            }
         } else {
             self.servers
                 .retain(|s| !(s.profile_id.is_empty() && s.address == address));
@@ -1548,16 +1591,7 @@ impl Launcher {
             self.focus_play_requested = true;
         }
         if play.clicked() {
-            // The local realm (this PC) runs the bundled server; any other realm launches the client at it.
-            let local = self
-                .servers
-                .get(self.selected)
-                .is_some_and(Server::is_local);
-            if local && self.launcher_dir.is_some() {
-                self.play_locally();
-            } else {
-                self.play();
-            }
+            self.play_selected();
         }
         ui.add_space(GAP);
         let news = self
@@ -2288,32 +2322,59 @@ The launcher scales to any window. A controller moves between the tabs, PLAY NOW
 Click any news card for its full release notes, or open the launcher's GitHub page for guides and bug reports.
 ";
 
+/// Whether a realm listens on ports of its own, so that its account address cannot be guessed.
+fn own_ports(address: &str, broker: &str) -> bool {
+    address
+        .trim()
+        .parse::<std::net::SocketAddr>()
+        .is_ok_and(|realm| realm.port() != 20042 || broker.trim() != default_broker(address))
+}
+
+/// Whether the account address is on the realm's own computer. Only the port may differ.
+fn same_host(address: &str, broker: &str) -> bool {
+    let host = |text: &str| text.trim().parse::<std::net::SocketAddr>().ok().map(|a| a.ip());
+    // An address that cannot be read is refused later with its own message; its broker is this PC.
+    host(address).map_or_else(|| strangers::on_this_pc(broker), |ip| host(broker) == Some(ip))
+}
+
+/// What stood in the address field.
+#[derive(Debug, PartialEq)]
+enum Pasted {
+    /// An address, or a part of one.
+    Address,
+    /// The host's join details.
+    Details,
+    /// Join details that name the account address too.
+    Account(String),
+}
+
 /// The host's Copy join details text ("Realm address: A" then "Server identity: H", on two lines or
 /// run together when a single-line field drops the newline) pasted into the address field: split it.
-fn split_join_details(address: &mut String, identity: &mut String) {
+/// A server on ports of its own adds "Account address: B" (`freerealms-server invite`).
+fn split_join_details(address: &mut String, identity: &mut String) -> Pasted {
     let text = address.clone();
-    let Some(at) = text.find("Server identity:") else {
+    let Some((head, tail)) = text.split_once("Server identity:") else {
         if let Some(rest) = text.trim().strip_prefix("Realm address:") {
             *address = rest.trim().to_owned();
         }
-        return;
+        return Pasted::Address;
     };
-    let (head, tail) = text.split_at(at);
-    *identity = tail["Server identity:".len()..]
-        .chars()
-        .filter(|c| c.is_ascii_hexdigit())
-        .take(64)
-        .collect();
+    let (key, account) = match tail.split_once("Account address:") {
+        Some((key, rest)) => (key, rest.split_whitespace().next()),
+        None => (tail, None),
+    };
+    *identity = key.chars().filter(|c| c.is_ascii_hexdigit()).take(64).collect();
     *address = head
         .trim()
         .trim_start_matches("Realm address:")
         .trim()
         .to_owned();
+    account.map_or(Pasted::Details, |broker| Pasted::Account(broker.to_owned()))
 }
 
 #[cfg(test)]
 mod join_tests {
-    use super::split_join_details;
+    use super::{Pasted, own_ports, split_join_details};
 
     #[test]
     fn pasted_join_details_fill_address_and_identity() {
@@ -2323,12 +2384,24 @@ mod join_tests {
             format!("Realm address: 203.0.113.7:20042Server identity: {hex}"),
         ] {
             let (mut address, mut identity) = (pasted, String::new());
-            split_join_details(&mut address, &mut identity);
+            assert_eq!(split_join_details(&mut address, &mut identity), Pasted::Details);
             assert_eq!(address, "203.0.113.7:20042");
             assert_eq!(identity, hex);
+            assert!(!own_ports(&address, "203.0.113.7:20043"));
+        }
+        // A server on ports of its own, as `freerealms-server invite` prints it.
+        for line in ["\n", ""] {
+            let (mut address, mut identity) = (
+                format!("Realm address: 203.0.113.7:30042{line}Server identity: {hex}{line}Account address: 203.0.113.7:30043{line}"),
+                String::new(),
+            );
+            let account = split_join_details(&mut address, &mut identity);
+            assert_eq!(account, Pasted::Account("203.0.113.7:30043".into()));
+            assert_eq!((address.as_str(), &identity), ("203.0.113.7:30042", &hex));
+            assert!(own_ports(&address, "203.0.113.7:30043"));
         }
         let (mut address, mut identity) = ("198.51.100.2:20042".to_owned(), String::new());
-        split_join_details(&mut address, &mut identity);
+        assert_eq!(split_join_details(&mut address, &mut identity), Pasted::Address);
         assert_eq!(
             (address.as_str(), identity.as_str()),
             ("198.51.100.2:20042", "")
@@ -2676,6 +2749,11 @@ pub(super) mod update_popup_tests {
         app.join_address = "192.0.2.1:20042".into();
         app.join_broker = "192.0.2.1:20043".into();
         let began = Instant::now();
+        // Pasted details that send the login to another computer are refused outright.
+        app.join_broker = "198.51.100.9:20043".into();
+        assert!(!app.join_realm() && app.strangers.caution.is_none());
+        assert!(app.message.contains("same computer"));
+        app.join_broker = "192.0.2.1:20043".into();
         assert!(!app.join_realm());
         app.ask_identity();
         assert!(began.elapsed() < Duration::from_millis(500), "nothing was contacted");
@@ -2706,6 +2784,44 @@ pub(super) mod update_popup_tests {
         click(&ctx, &mut app, caption(&view, "Go back").unwrap().center());
         assert!(app.strangers.caution.is_none());
         assert!(!app.join_realm(), "going back does not forget the old identity");
+    }
+
+    /// The login folder is the process's own, so this runs in a child process with a home of its own.
+    #[test]
+    fn new_join_details_repair_the_account_address_of_a_saved_server() {
+        if std::env::var_os("JOIN_AGAIN_CHILD").is_none() {
+            let root = std::env::temp_dir().join(format!("osfr-join-again-{}", std::process::id()));
+            std::fs::create_dir_all(&root).unwrap();
+            let name = std::thread::current().name().unwrap().to_owned();
+            let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+            child.args(["--exact", &name, "--nocapture"]).env("JOIN_AGAIN_CHILD", "1");
+            let run = child.env("APPDATA", &root).env("HOME", &root).env("XDG_CONFIG_HOME", &root).output().unwrap();
+            std::fs::remove_dir_all(&root).unwrap();
+            assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+            assert!(String::from_utf8_lossy(&run.stdout).contains("1 passed"));
+            return;
+        }
+        let cc = eframe::CreationContext::_new_kittest(egui::Context::default());
+        let mut app = Launcher::new(&cc, Some("preview.png".into()), false, Rc::new(Cell::new(false)), false, Some(1.0)).unwrap();
+        app.age.answer = Some(osfr_launcher::age::Answer { allowed: true, day: (2026, 12, 23) });
+        auth::save_profile(&auth::Profile::new("realm-9", "Test", "203.0.113.7:20043", [7; 32], "acct_001").unwrap()).unwrap();
+        let key = auth::print_public_key("realm-9").unwrap();
+        let address = "203.0.113.7:30042".to_owned();
+        app.servers.push(Server { name: "Test".into(), address: address.clone(), profile_id: "realm-9".into(), patch: PatchSource::default() });
+        (app.join_address, app.join_identity) = (address, "07".repeat(32));
+        let broker = || auth::load_profile("realm-9").unwrap().broker_endpoint;
+        let mut join = |account: &str, edited: bool| {
+            (app.join_broker, app.join_broker_edited) = (account.into(), edited);
+            app.strangers.known.insert(account.into(), "07".repeat(32));
+            let went = app.join_realm();
+            assert!(went, "{}", app.message);
+        };
+        join("203.0.113.7:30043", true);
+        assert_eq!(broker(), "203.0.113.7:30043");
+        assert_eq!(auth::print_public_key("realm-9").unwrap(), key, "the same character");
+        auth::move_broker("realm-9", "127.0.0.1:20043").unwrap();
+        join("203.0.113.7:20043", false);
+        assert_eq!(broker(), "127.0.0.1:20043", "a tunnel stays when the account address is only a guess");
     }
 
     #[test]

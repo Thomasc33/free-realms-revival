@@ -200,8 +200,13 @@ impl Launcher {
         if !osfr_launcher::local::server_release_at_least(root, WORLD_MODS_SINCE) {
             return Vec::new();
         }
-        let new_things = osfr_launcher::local::server_release_at_least(root, osfr_launcher::local::NEW_THINGS_SINCE);
-        mods::world_folders(&root.join("mods"), if new_things { 2 } else { 1 })
+        let since = |release| osfr_launcher::local::server_release_at_least(root, release);
+        let format = match () {
+            () if since(osfr_launcher::local::FORMAT_3_SINCE) => mods::FORMAT,
+            () if since(osfr_launcher::local::NEW_THINGS_SINCE) => 2,
+            () => 1,
+        };
+        mods::world_folders(&root.join("mods"), format)
     }
 
     pub(crate) fn poll_mods(&mut self, ctx: &egui::Context) {
@@ -379,10 +384,10 @@ impl Launcher {
             return;
         };
         let mut body = String::from(
-            "This server has its own pictures and sounds. They can only be pictures and sounds, never programs, and the launcher checks every file. The people who made this launcher have not looked at them, so they may show things you do not like.\n\
+            "This server has its own pictures, sounds, models or clothes. A pack never holds programs, and the launcher checks every file. The people who made this launcher have not looked at them, so they may show things you do not like.\n\
              - They are used only when you play on a server that offers them.\n\
              - The download comes from the website named below, which then sees your internet address.\n\
-             - You can play without them.\n",
+             - You can play without them. You then see the game's own things in their place, and new places of this server may stay closed.\n",
         );
         for pack in &offer.packs {
             let by = if pack.author.is_empty() { String::new() } else { format!(" by {}", pack.author) };

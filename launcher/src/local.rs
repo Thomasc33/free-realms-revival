@@ -471,6 +471,8 @@ const REPORTS_SINCE: (u32, u32, u32) = (0, 5, 2);
 
 /// The first server release that knows format 2 mods. (R) The next one after 0.5.
 pub const NEW_THINGS_SINCE: (u32, u32, u32) = (0, 6, 0);
+/// And format 3. (R) The next one after 0.6.0; one that does not know it starts without those mods.
+pub const FORMAT_3_SINCE: (u32, u32, u32) = (0, 6, 1);
 
 /// The login command line in key-pair mode: the launcher's own profile key is the credential.
 pub fn login_args(settings: &LocalSettings, client: &Path, plan: &RunPlan) -> Vec<String> {

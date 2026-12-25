@@ -19,6 +19,8 @@ pub(crate) struct Runner {
     pub choice: String,
     /// The question, and why the game did not start if that is the reason for it.
     asking: Option<(Ask, String)>,
+    /// The realm whose PLAY had to stop for want of a Wine: the answer goes on with it.
+    resume: Option<String>,
     download: Option<mpsc::Receiver<Result<(), String>>>,
     /// Characters in the packages' folder, and whether the settings there are of use too.
     characters: Option<(bring::Found, bool)>,
@@ -47,12 +49,18 @@ impl Runner {
         self.characters.is_some()
     }
     /// A failed start: true when it was for want of a Wine, which the player is then asked about.
-    pub fn takes(&mut self, error: &str) -> bool {
+    pub fn takes(&mut self, error: &str, realm: &str) -> bool {
         let ours = error.starts_with(NO_WINE);
         if ours {
+            self.resume = Some(realm.to_owned());
             self.ask(error.to_owned());
         }
         ours
+    }
+    /// Whether PLAY goes on by itself, once, now that there is a Wine: not when the question came from
+    /// Settings, or when another realm has been chosen since.
+    fn resumes(&mut self, realm: &str) -> bool {
+        self.resume.take().is_some_and(|waiting| waiting == realm)
     }
     fn ask(&mut self, why: String) {
         let ask = match wine::kind() {
@@ -152,10 +160,21 @@ impl Launcher {
             Err(mpsc::TryRecvError::Disconnected) => Err("The Wine download stopped.".into()),
         };
         self.runner.download = None;
-        self.message = match result {
-            Ok(()) => "Wine is ready. Press PLAY; the first start prepares it and takes a minute or two.".into(),
-            Err(error) => error,
-        };
+        match result {
+            Ok(()) => self.play_in_wine("Wine is ready. Press PLAY; the first start prepares it and takes a minute or two."),
+            Err(error) => {
+                self.runner.resume = None;
+                self.message = error;
+            }
+        }
+    }
+
+    /// Goes on with the PLAY that asked for a Wine, or says that it can be pressed now.
+    fn play_in_wine(&mut self, ready: &str) {
+        self.message = ready.into();
+        if self.runner.resumes(&self.servers[self.selected].address) {
+            self.play_selected();
+        }
     }
 
     /// The part of Settings about Wine.
@@ -190,6 +209,7 @@ impl Launcher {
                     // The same questions as at PLAY: nothing is downloaded before the player agrees.
                     let ask = if choose { Ask::Which } else { Ask::Download(Kind::Normal) };
                     self.runner.asking = Some((ask, String::new()));
+                    self.runner.resume = None;
                 }
             }
         });
@@ -269,8 +289,12 @@ impl Launcher {
         let Some(pressed) = self.question(ctx, title, &text, &buttons) else { return };
         self.runner.asking = None;
         let kind = match pressed {
-            LATER => return,
+            LATER => {
+                self.runner.resume = None;
+                return;
+            }
             SETTINGS => {
+                self.runner.resume = None;
                 self.settings_page = true;
                 return;
             }
@@ -287,10 +311,11 @@ impl Launcher {
         // Remembered on disk only once it has worked (`wine::ready`).
         wine::pick(kind);
         if wine::present(kind) {
-            self.message = "Press PLAY to start the game with it.".into();
+            self.play_in_wine("Press PLAY to start the game with it.");
         } else if kind == Kind::Mach9 {
             self.download_wine(ctx, kind); // the window has said what it is and where it is from
         } else if wine::needs_rosetta() {
+            self.runner.resume = None;
             self.message = wine::GET_ROSETTA.into();
         } else {
             self.runner.asking = Some((Ask::Download(kind), String::new()));
@@ -369,5 +394,20 @@ impl Launcher {
         }
         self.profiles = saved_profiles();
         self.restore_servers(auth::profiles());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_play_that_waited_for_wine_goes_on_once_and_only_for_its_realm() {
+        let mut runner = Runner::default();
+        assert!(!runner.resumes("a"), "a question from Settings starts no game");
+        assert!(runner.takes(NO_WINE, "a"));
+        assert!(runner.resumes("a") && !runner.resumes("a"));
+        assert!(runner.takes(NO_WINE, "a") && !runner.resumes("b"));
+        assert!(!runner.takes("another fault", "a") && !runner.resumes("a"));
     }
 }

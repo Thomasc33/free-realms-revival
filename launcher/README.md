@@ -207,6 +207,11 @@ size, not enlarged, and the world keeps the full resolution. It changes `FreeRea
 original, and keeps the original beside it; *Original* puts it back (`src/interface_size.rs`,
 `../tools/client-fixes/interface_scale.c`). If it cannot be changed, the game starts all the same and the launcher says why.
 
+The same change widens the view in windows wider than 16:9: the original keeps the angle from side to side and loses
+height, so people lose their heads and legs. The view now keeps the height of 16:9 and shows more at the sides. *Original*
+has the original view too. Known limit: camera scenes set their own angle and still lose height on very wide windows.
+Character creation was not opened in such a window; from the code it probably does the same.
+
 **Fill the screen**, under Window size, opens the game maximised: all but the taskbar, or the Mac's menu bar and Dock. It is
 the first choice of a new install on a screen of more than 1920 x 1080 pixels. A size that was chosen before stays. The
 width and height beside it are the window's when the player makes it smaller in the game.

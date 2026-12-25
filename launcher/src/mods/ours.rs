@@ -1,6 +1,6 @@
 //! The packs of this project (packaging/packs.py): the launcher has the list, with every SHA-256, and gets one from
 //! the release of its own version when the player asks. Afterwards it is a mod like any other.
-use super::{Found, MAX_PACK, TOO_NEW, add, list, valid_id};
+use super::{Found, basics, MAX_PACK, TOO_NEW, add, list, valid_id};
 use crate::{
     Result, bounded_read, io_error,
     patch::{self, Entry, Url},
@@ -70,6 +70,22 @@ pub(super) fn read(json: &[u8]) -> Result<Vec<Ours>> {
             && patch::valid_path(&pack.asset) && !pack.asset.contains('/')
     });
     Ok(all)
+}
+
+/// Which of `ours` a server's world uses, that the player does not have or has switched off. The
+/// new files of a pack begin with its name (`basics::own_start`).
+pub fn missing<'a>(ours: &'a [Ours], things: &basics::Things, found: &[Found]) -> Vec<&'a Ours> {
+    let images = things.images.iter().flat_map(|image| image.file.iter().chain(image.files.values()));
+    let files = (things.models.iter().map(|model| &model.file)).chain(images);
+    let files = files.chain(things.looks.iter().map(|look| &look.picture)).chain(things.wear.iter().map(|wear| &wear.file));
+    let mut used: Vec<&str> = Vec::new();
+    for file in files {
+        let of = ours.iter().filter(|pack| file.starts_with(&basics::own_start(&pack.id)));
+        // `plus_area_x.dds` is of `plus-area` if that is one of ours too, not of `plus`.
+        used.extend(of.max_by_key(|pack| pack.id.len()).map(|pack| pack.id.as_str()));
+    }
+    let on = |pack: &Ours| pack.installed(found).is_some_and(|own| own.on && own.problem.is_none());
+    ours.iter().filter(|pack| used.contains(&pack.id.as_str()) && !on(pack)).collect()
 }
 
 impl Ours {
