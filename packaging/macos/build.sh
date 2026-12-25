@@ -21,6 +21,7 @@ umask 022
 [ "$(lipo -archs "$1")" = arm64 ] || { echo "$1 is not a program for Apple Silicon" >&2; exit 1; }
 [ "$(lipo -archs "$2")" = x86_64 ] || { echo "$2 is not a program for Intel Macs" >&2; exit 1; }
 lipo -create -output "$work/osfr-launcher" "$1" "$2"
+chmod 755 "$work/osfr-launcher" # files that come from another job on GitHub have lost it
 codesign --force --sign - "$work/osfr-launcher" # ad hoc: Apple Silicon starts nothing without a signature
 [ "$("$work/osfr-launcher" --version)" = "$version" ] || { echo "the launcher is not version $version" >&2; exit 1; }
 
