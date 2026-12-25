@@ -57,7 +57,7 @@ files = ["launcher/directory/*", "launcher/vendor/*"]
 
 [[server]]
 what = "Game text and data, and tables of community projects (NOTICE)"
-files = ["prototype/osfr-tools/data/*", "identity/*"]
+files = ["prototype/osfr-tools/data/*", "prototype/osfr-tools/src/mods/more_clothes.txt", "identity/*"]
 
 [[server]]
 what = "This project's own pages"
