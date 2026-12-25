@@ -98,13 +98,14 @@ class FakeGitHub:
         self.version = TAG[1:]
         self.tamper = None
         self.on_main = True
+        self.notes = "## New\n- A feature\n"
 
     def run(self, *command, binary=False, stdin=None):
         self.calls.append(command)
         text = " ".join(map(str, command))
         flag = lambda name: command[command.index(name) + 1]
         if text.startswith("gh release view"):
-            return json.dumps({"tagName": TAG, "isDraft": self.draft, "targetCommitish": "a" * 40, "assets": [
+            return json.dumps({"tagName": TAG, "isDraft": self.draft, "targetCommitish": "a" * 40, "body": self.notes, "assets": [
                 {"name": n, "digest": "sha256:" + tool.sha256(b)} for n, b in self.assets.items()]})
         if text.startswith("gh release download"):
             for at, word in enumerate(command):
@@ -345,6 +346,7 @@ class SignRelease(unittest.TestCase):
             return made
         attempts = {
             "No proof": hub(unattested={"osfr-gateway.exe"}),
+            "<< RESULT, how it ran": hub(notes="## New\n<< RESULT, how it ran\n"),
             "is not version 0.4.0": hub(version="0.4.1"),
             "is not newer": hub(published=["v0.10.0"]),
             "other bytes than were signed": hub(tamper="osfr-login.exe"),

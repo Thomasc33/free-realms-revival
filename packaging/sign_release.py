@@ -483,7 +483,7 @@ def is_private():
 
 
 def release_info(tag):
-    fields = "tagName,isDraft,targetCommitish,assets"
+    fields = "tagName,isDraft,targetCommitish,assets,body"
     return json.loads(run("gh", "release", "view", tag, "-R", REPO, "--json", fields))
 
 
@@ -543,6 +543,9 @@ def publish(args):
     info = release_info(args.tag)
     if not info["isDraft"]:
         raise Refused(f"{args.tag} is already published. A published release is never changed; make a new version.")
+    open_places = [line for line in info["body"].splitlines() if "<<" in line or ">>" in line]
+    if open_places:
+        raise Refused("The notes still hold places to be filled in (<< or >>):\n" + "\n".join(open_places))
     commit = release_commit(args.tag, info)
     check_source(args.tag, commit)
     check_newer(args.tag)
