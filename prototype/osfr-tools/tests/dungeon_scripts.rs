@@ -236,9 +236,17 @@ fn hooligan_club_packs_are_present_together_and_cages_are_optional() {
         assert_eq!(run.life(cage), Some(director::Life::Gone));
         assert_eq!(run.life(actor(&fight, "open_1").0), Some(director::Life::Alive));
     }
-    for (guid, _, _) in enemies {
-        assert!(!engine.fight_run().unwrap().exit_is_open());
-        warrior_kill(&mut engine, guid, &mut now);
+    // The packs come one after another: the cages', the path's, then the fire's.
+    let shielded = |engine: &EncounterEngine| engine.standing_enemies().iter().filter(|e| e.2).count();
+    for (pack, size, waiting) in [("north", 11, 14), ("path", 9, 5), ("fire", 5, 0)] {
+        assert_eq!(shielded(&engine), waiting, "{pack} is up");
+        let guids: Vec<_> = (0..fight.roster.len()).filter(|&i| fight.roster[i].tags.iter().any(|t| t == pack))
+            .map(|i| fight.guid(Some(i))).collect();
+        assert_eq!(guids.len(), size);
+        for guid in guids {
+            assert!(!engine.fight_run().unwrap().exit_is_open());
+            warrior_kill(&mut engine, guid, &mut now);
+        }
     }
     assert!(engine.fight_run().unwrap().exit_is_open(), "three cages can be left untouched");
     assert_eq!(engine.handle(&click(fight.guid(None)), 77, fight.exit_spot(), WARRIOR, now + 500)
