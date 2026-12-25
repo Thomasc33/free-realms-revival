@@ -656,6 +656,15 @@ impl Gameplay {
             );
             let result = crate::quest_journal::handle(engine, request, &self.breadcrumb_quests);
             let refused = breadcrumb && result.denial.is_some() && result.outbound.is_empty();
+            // A chapter page of the Hero's Journal selects the quest it shows, held or not, and
+            // the client's panel and map then follow an id it has no quest for. A refused
+            // selection hands the tracked quest back. Only the field is set: the panel reads it
+            // when the journal closes, and the page being read stays as it is
+            // (`QuestHelper.lua` `setHelperCurrentQuest`, `HUD.lua` `showMain`).
+            let tracked = (matches!(request, crate::quest_journal::JournalRequest::Select { .. })
+                && result.denial.is_some())
+                .then(|| engine.state().selected_quest_id)
+                .flatten();
             npc_event(serde_json::json!({
                 "event": "quest_journal",
                 "request": format!("{request:?}"),
@@ -669,6 +678,12 @@ impl Gameplay {
             }));
             let mut out = Outcome::default();
             self.append_npc_quest_outcome(result, &mut out)?;
+            if let Some(id) = tracked.and_then(|id| i32::try_from(id).ok()) {
+                out.replies.push(crate::base_ui::execute_script(
+                    "QuestHelper.setHelperCurrentQuest",
+                    &[id],
+                )?);
+            }
             if refused {
                 out.replies
                     .push(chat::system(crate::quest_journal::BREADCRUMB_REFUSED));

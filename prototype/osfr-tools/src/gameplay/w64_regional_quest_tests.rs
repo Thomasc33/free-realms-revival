@@ -596,12 +596,18 @@ fn journal_requests_route_through_the_npc_quest_engine() {
     assert!(out.changed);
     assert_eq!(state(&game).selected_quest_id, Some(INTRODUCE_YOURSELF_ID));
 
-    // A forged id changes nothing and answers nothing; a malformed one is an error.
+    // An id the player does not hold changes nothing and gets the tracked quest back (the
+    // journal asks for the chapter quest it shows); a malformed one is an error.
     let before = state(&game);
     let mut forged = vec![47, 0, 12];
     forged.extend(999_999i32.to_le_bytes());
     let out = game.handle_in_world(&forged, &character, 1_007).unwrap();
-    assert!(!out.changed && out.replies.is_empty());
+    let back = crate::base_ui::execute_script(
+        "QuestHelper.setHelperCurrentQuest",
+        &[INTRODUCE_YOURSELF_ID as i32],
+    );
+    assert!(!out.changed);
+    assert_eq!(out.replies, [back.unwrap()]);
     assert_eq!(state(&game), before);
     assert!(
         game.handle_in_world(&[47, 0, 12, 1, 0, 0], &character, 1_008)
