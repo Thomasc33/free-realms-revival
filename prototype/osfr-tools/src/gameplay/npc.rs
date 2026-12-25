@@ -833,6 +833,7 @@ impl Gameplay {
                 // A denied reward must leave the hand-in items and the original bag intact.
                 out.replies.clear();
             }
+            let level = self.profiles.as_ref().map_or(1, |p| p.rank(p.active()));
             if let Some(profiles) = next_profiles {
                 self.profiles = Some(profiles);
             }
@@ -840,6 +841,7 @@ impl Gameplay {
             // The accepted turn-in is the one-shot completion record. A replayed 49/14 is denied
             // (no pending turn-in), and the job-gate release sets `changed` with a denial.
             self.append_npc_quest_outcome(quest, &mut out)?;
+            self.settle_new_job_level(level, &mut out)?;
             // T361: a quest's own job XP can raise the level that another active
             // job-level goal watches, so the turn-in notifies like every level path.
             self.sync_job_level_objectives(&mut out)?;

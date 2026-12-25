@@ -24,6 +24,24 @@ impl Gameplay {
         self.sync_weapon();
     }
 
+    /// After the active job was paid XP: when that moved its level from `before`, the ability bar
+    /// shows what the level opened and the fight engine takes the level over. The level packets
+    /// themselves (38/18, 38/14) are the payer's. Returns whether the level moved.
+    pub(super) fn settle_new_job_level(&mut self, before: u32, out: &mut Outcome) -> io::Result<bool> {
+        let Some(profile) = self.profiles.as_ref().map(Profiles::active) else {
+            return Ok(false);
+        };
+        let after = self.job_level(profile);
+        if after == before {
+            return Ok(false);
+        }
+        if self.abilities.as_ref().is_some_and(|a| a.unlocks_between(profile, before, after)) {
+            out.replies.extend(self.ability_activation_for(profile)?);
+        }
+        self.sync_player_level(out);
+        Ok(true)
+    }
+
     /// The encounter's (current, max) health once `sync_player_level` has run. Before the first
     /// world init the engine still holds its level-1 default, so this is `None` and the gateway
     /// keeps the captured pair.

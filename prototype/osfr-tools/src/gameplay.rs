@@ -4469,16 +4469,7 @@ impl Gameplay {
             .unwrap_or(0);
         out.changed |= profiles.add_experience(amount)?;
         out.replies.extend(profiles.experience_packets(previous_xp));
-        let after = self.job_level(profile);
-        if self
-            .abilities
-            .as_ref()
-            .is_some_and(|a| a.unlocks_between(profile, before, after))
-        {
-            out.replies.extend(self.ability_activation_for(profile)?);
-        }
-        if after != before {
-            self.sync_player_level(out);
+        if self.settle_new_job_level(before, out)? {
             // T361: only a rank change can satisfy an open job-level goal.
             self.sync_job_level_objectives(out)?;
         }

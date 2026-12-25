@@ -30,7 +30,7 @@ use npc_quest_chain::{
     Fixture, accept, active_job, assert_no_offer, assert_packet_changes_nothing,
     character_at_for as character_in_zone, coins, content_dir, copy_tree, counts, finish_quest,
     interact, menu_option, npc_interact, npc_select, offer, pending_turnin, profile_xp,
-    quest_abandon, quest_end_reply, quest_reply, quest_status, saved, seed_active_profile,
+    quest_abandon, quest_end_reply, quest_reply, quest_status, realm_level, saved, seed_active_profile,
     seed_quest, select_job, send, talk, talk_step,
 };
 use osfr_tools::{
@@ -454,6 +454,46 @@ fn brazenfist_referral_pays_brawler_after_relogging_as_an_adventurer() {
     finish_quest(&mut game, &carlos, REFERRAL, BRAWLER, 6, 25, 1_040);
     assert_eq!(active_job(&game), ADVENTURER);
     assert_eq!(profile_xp(&game, ADVENTURER), before);
+}
+
+/// A quest reward that lifts the job being played over a level counts at once, as a battle's XP
+/// does: the fight engine's health follows and the bar shows what the level opened. One XP less
+/// is no new level and sends neither.
+#[test]
+fn a_level_from_a_quest_reward_reaches_the_fight_engine_and_the_bar() {
+    const REFERRAL: u32 = 3_030_004;
+    const SAMANTHA: u64 = 9_000_000_189;
+    const CARLOS: u64 = 9_000_000_042;
+    let fixture = Fixture::for_character(CHARACTER);
+    fixture.copy_content("weapon_kits.json");
+    fixture.copy_content("status_effects.json");
+    let (samantha, carlos) = (character_at(SAMANTHA), character_at(CARLOS));
+    let mut game = seeded(&fixture, BRAWLER, &[ADVENTURER, NINJA, BRAWLER]);
+    // Level 4 opens the second weapon tier, so the bar changes with it.
+    realm_level(&mut game, &samantha, 4, 990);
+    let level_four = profile_xp(&game, BRAWLER);
+    offer(&mut game, &samantha, SAMANTHA, REFERRAL, 1_000);
+    accept(&mut game, &samantha, REFERRAL, 1_010);
+    let accepted = game.state();
+    for (short, levels) in [(25, 1), (26, 0)] {
+        let mut state = accepted.clone();
+        seed_active_profile(&mut state, NINJA, &[]);
+        state.profiles.as_mut().unwrap().experience.insert(BRAWLER, level_four - short);
+        let mut game = fixture.game(Some(state));
+        // The switch tells the engine level 3.
+        switch_job(&mut game, &carlos, BRAWLER, 1_015);
+        let three = game.startup_health().expect("the engine knows the job").1;
+        talk_step(&mut game, &carlos, CARLOS, 1_020, "Talk to Carlos");
+        release_end_screen(&mut game, &carlos, REFERRAL, CARLOS, 140_533, 25, 1_030);
+        let paid = finish_quest(&mut game, &carlos, REFERRAL, BRAWLER, 6, 25, 1_040);
+        let sent = |head: [u8; 4]| paid.replies.iter().filter(|p| p.starts_with(&head)).count();
+        let healthier = game.startup_health().unwrap().1 > three;
+        assert_eq!(
+            (sent([38, 0, 18, 0]), sent([38, 0, 14, 0]), sent([36, 0, 5, 0]), healthier),
+            (levels, 1, levels, levels == 1),
+            "level packets, progress packets, bars, more health than at level 3 ({three})"
+        );
+    }
 }
 
 #[test]
