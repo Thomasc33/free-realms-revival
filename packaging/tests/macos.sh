@@ -71,9 +71,19 @@ say 'opened like from the Finder: the launcher window'
 open -n -g --env "HOME=$HOME" "$app"
 sleep 20
 [ -z "${CI:-}" ] || screencapture -x "$results/window.png" || true # never a picture of somebody's own screen
-# macOS knows which process it started for this very app folder (it leaves out /private).
-pid="$(lsappinfo list | awk -v app="${app#/private}\"" 'index($0, app) { found = 1 } found && $1 == "pid" { print $3; exit }')"
-ours || { echo "the app did not become the launcher, it may show a dialog and is not closed: $(ps -p "${pid:-0}" -o comm=)" >&2; exit 1; }
+# macOS knows which process it started for this very app folder (it leaves out /private). The number must stand in that
+# app's own entry: on a busy machine the entry can still be without one, and the next number belongs to another program.
+for _ in $(seq 20); do
+    apps_open="$(lsappinfo list)"
+    pid="$(awk -v app="${app#/private}\"" '/^ *[0-9]+\) "/ { found = 0 } index($0, app) { found = 1 } found && $1 == "pid" { print $3; exit }' <<<"$apps_open")"
+    if ours; then break; fi
+    sleep 2
+done
+ours || {
+    echo "the app did not become the launcher, it may show a dialog and is not closed: ${pid:-no process}" >&2
+    grep -B 3 -A 8 -F "${app#/private}" <<<"$apps_open" >&2 || echo 'macOS lists no such app' >&2
+    exit 1
+}
 end_launcher
 
 say 'the app is as it was'
