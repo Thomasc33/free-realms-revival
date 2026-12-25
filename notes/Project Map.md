@@ -1,6 +1,6 @@
 # Project Map
 
-Generated from the code at `4862ac20` by `scripts/project_map.py`; rerun it after a merge instead of editing by hand.
+Generated from the code at `3e050c8d` by `scripts/project_map.py`; rerun it after a merge instead of editing by hand.
 System status (what works in the client) is not here: it lives in the per-game checklist sheets and native runs.
 
 Columns: module, lines, used by the gateway/gameplay hub/a binary, test files naming it, purpose (its first doc line).
@@ -37,7 +37,7 @@ Columns: module, lines, used by the gateway/gameplay hub/a binary, test files na
 | `content.rs` | 1875 | yes | 484 | Versioned offline content records. |
 | `content_cache.rs` | 192 | yes | 0 | Parsed content that logins share. |
 | `cooking.rs` | 1278 | yes | 65 | Original Cooking GFx protocol with reconstructed phase tuning. |
-| `daily_wheel.rs` | 868 | yes | 1 | The daily wheels ("Spin For The Win!"): offer the spins, open the movie, answer the movie's messages, draw and pay the prize, and keep each character's spins. |
+| `daily_wheel.rs` | 872 | yes | 1 | The daily wheels ("Spin For The Win!"): offer the spins, open the movie, answer the movie's messages, draw and pay the prize, and keep each character's spins. |
 | `derby.rs` | 3922 |  | 35 | Native Demo Derby packets and a bounded server-authoritative bout candidate. |
 | `derby_gateway.rs` | 1266 | yes | 12 | Optional ordinary-entry binding for the native demolition derby. |
 | `dev_teleport.rs` | 828 | yes | 7 | Developer-only `realm goto` relocation to a named actor in the world zone. |
@@ -47,7 +47,7 @@ Columns: module, lines, used by the gateway/gameplay hub/a binary, test files na
 | `enemies.rs` | 854 |  | 109 | Instance-scoped enemies. |
 | `event_calendar.rs` | 791 |  | 15 | The event calendar: which events exist, what each brings, and when each runs. |
 | `fishing.rs` | 920 |  | 23 | Free Realms fishing (`BaseFishingPacket`, opcode 138): wire codec and session tracker. |
-| `fishing_service.rs` | 2180 | yes | 8 | Server-authoritative fishing service for native minigame type 21. |
+| `fishing_service.rs` | 2186 | yes | 8 | Server-authoritative fishing service for native minigame type 21. |
 | `forging.rs` | 1780 | yes | 27 | Forging139 drives the original match-three movie with a server-owned board. |
 | `fotomat.rs` | 247 | yes | 2 | Fotomat portraits: the client's 156/2 `PacketPortraitDataRequest` and the 156/3 `PacketPlayerImageData` reply, plus the quiet 115 portrait CRC. |
 | `game_clock.rs` | 209 | yes | 2 | T469: the game clock in the opcode 52 time-sync reply, so the client's sky runs. |
@@ -100,7 +100,7 @@ Columns: module, lines, used by the gateway/gameplay hub/a binary, test files na
 | `mail_sorting.rs` | 65 | yes | 5 | L103: Mail Sorting, the Postman's minigame, on the shared Type8 engine. |
 | `main.rs` | 307 |  | 34 |  |
 | `matchmaking.rs` | 1659 |  | 3 | Reconstructed transport-free queue and match coordination. |
-| `minigame.rs` | 1743 | yes | 81 | Shared, persistent lifecycle for one player's active minigame run. |
+| `minigame.rs` | 1729 | yes | 81 | Shared, persistent lifecycle for one player's active minigame run. |
 | `mining.rs` | 3577 | yes | 61 | Mining18 (TYPE8) shared match-three engine for the original `game_mining.gfx` movie. |
 | `mining_lifecycle.rs` | 510 |  | 0 | Mining adapter for the shared minigame run lifecycle. |
 | `moderation.rs` | 320 | yes | 4 | L042 staff moderation: mute, kick and ban, stored per account in the account store as unix seconds (ids only, never names). |
@@ -384,7 +384,7 @@ Columns: module, lines, used by the gateway/gameplay hub/a binary, test files na
 | `encounter/combat_scale.rs` | 561 |  | 32 | The combat scale: how hard players hit, how tough they are, which levels open each weapon tier, and how enemy rows follow. |
 | `encounter/director/bind.rs` | 2120 |  | 63 | The engine side of a fight: loading the files, turning a roster into engine rows, and carrying out what a run asks for (spawns, the exit door, goal rows, the sc |
 | `encounter/director/entrances.rs` | 770 |  | 24 | The actors a player clicks to open a dungeon or a battle (`entrances.json`): a dungeon's door at its point of interest, a wandering battle's starter creature, a |
-| `encounter/director/fight.rs` | 2316 | yes | 80 | One fight file (`data/content/fights/<id>.json`, combat design section 10): its shape, the load-time checks and the roster every run of it uses. |
+| `encounter/director/fight.rs` | 2316 | yes | 81 | One fight file (`data/content/fights/<id>.json`, combat design section 10): its shape, the load-time checks and the roster every run of it uses. |
 | `encounter/director/grexan.rs` | 190 | yes | 0 | Fanbyte FR_Place_Grexan_s_Camp_7403b385: Buttercup's rescued pet fights and can die. |
 | `encounter/director/rehearsal.rs` | 345 |  | 1 | Studio runs the edited roster in a private arena. |
 | `encounter/director/run.rs` | 1252 | yes | 271 | One fight in progress, as a pure state machine (combat design sections 10 and 11): it reads facts (`on_fact`) and the clock (`tick`) and answers with what the e |
@@ -469,7 +469,7 @@ Columns: module, lines, used by the gateway/gameplay hub/a binary, test files na
 | `gameplay/npc/dressing.rs` | 162 | yes | 6 | rc-0136 F4: world dressing that answers a click. |
 | `gameplay/npc/mailbox.rs` | 194 | yes | 3 | Mail's gameplay side (gm-panel G2). |
 | `gameplay/npc/sc_display.rs` | 98 | yes | 0 | F3 (rc-0136, owner: "sellable sc mounts and pets aren't clickable to open the shop menu in the overworld"): the Station Cash ride and pet displays that stand in |
-| `gameplay/npc.rs` | 2610 | yes | 183 | NPC interaction router: the 26/x, 45/7, 49/x, 165/x and 66/x families, NPC visibility, and the dialogue, merchant and quest-offer packet builders. |
+| `gameplay/npc.rs` | 2613 | yes | 183 | NPC interaction router: the 26/x, 45/7, 49/x, 165/x and 66/x families, NPC visibility, and the dialogue, merchant and quest-offer packet builders. |
 | `gameplay/npc_quests.rs` | 860 | yes | 79 | NPC quest glue: catalogue binding, breadcrumbs, eligibility and quest events for NPC interactions. |
 | `gameplay/npc_turnin.rs` | 57 | yes | 0 | Saved turn-in replay: a pending 49/13 end screen is re-sent only in a batch that also carries its opener's 35/2 AddNpc, on both the per-session and shared-field |
 | `gameplay/occupation.rs` | 425 | yes | 10 | What a player is doing right now, and what each activity blocks. |
@@ -493,18 +493,18 @@ Columns: module, lines, used by the gateway/gameplay hub/a binary, test files na
 | `gameplay/quest_pickups.rs` | 737 | yes | 0 | T503: quest-only pickup nodes. |
 | `gameplay/quest_use.rs` | 54 | yes | 0 | T789: accepted ability and item uses feed the quest engine. |
 | `gameplay/redeem.rs` | 121 | yes | 6 | L081: `realm redeem [code]` for every player and `realm code ...` for admins: the GM panel's `!redeem` and `!code` (Sanctuary PR #163 protocol). |
-| `gameplay/reward_adoption.rs` | 224 | yes | 0 | D004: minigame reward adoption regressions. |
+| `gameplay/reward_adoption.rs` | 267 | yes | 0 | D004: minigame reward adoption regressions. |
 | `gameplay/rides/pet_earn.rs` | 255 | yes | 0 | Earned pets in `Gameplay`: the verified facts that move a pet's earn counters, and the tick step that hands over the pets they earn. |
 | `gameplay/rides/pet_treasure.rs` | 113 | yes | 0 | T533: the owner's pet treasure chest in `Gameplay`: the world tick of the hunt and the click (26/8) that opens the chest. |
 | `gameplay/rides.rs` | 845 | yes | 22 | Ride and pet glue for `Gameplay`; the rules live in `crate::mounts` and `crate::pets`. |
 | `gameplay/s15_npc_transactions.rs` | 914 | yes | 0 | T254 / restructure S15 step 0: one 26/10 NPC menu choice is one transaction. |
 | `gameplay/s6_characterization.rs` | 803 | yes | 1 | Private fixture checks that need server-internal movie clocks or private appliers. |
-| `gameplay/sc_earnings.rs` | 190 | yes | 0 | T229: Station Cash earned by server-verified completions. |
+| `gameplay/sc_earnings.rs` | 198 | yes | 0 | T229: Station Cash earned by server-verified completions. |
 | `gameplay/seeds.rs` | 39 | yes | 19 | (R) Deterministic seams for tests and offline fixtures. |
 | `gameplay/shared_content.rs` | 230 | yes | 1 | The big parts of a content folder every login shares (`content_cache`), built once in the order one session's load needs them. |
 | `gameplay/soccer_session.rs` | 166 | yes | 0 | Starting a soccer match: the Games window row, a soccer gate, or the row an open quest names (L932). |
 | `gameplay/spot_table.rs` | 92 | yes | 0 | Spot the Difference's glue for `Gameplay`: Play on a Games window row or a telescope offers that game, and its lifecycle and movie packets route to it. |
-| `gameplay/startup_health.rs` | 34 | yes | 0 | The active job's level sets the encounter's max health, and a world reload's startup stream (index 33, 38/1) reports that health instead of the captured 400/400 |
+| `gameplay/startup_health.rs` | 57 | yes | 1 | The active job's level sets the encounter's max health, and a world reload's startup stream (index 33, 38/1) reports that health instead of the captured 400/400 |
 | `gameplay/style_card_use.rs` | 175 | yes | 2 | Style cards: 42/10 UseStyleCard and 42/12 UseStyleCardByItemRecord change the character's look, consume one card, and tell the player and everyone nearby (35/39 |
 | `gameplay/style_card_use_tests.rs` | 492 | yes | 0 | T478: 42/10 and 42/12 through `Gameplay::handle_in_world`, the router the gateway calls, on both content shapes: the open world (`Gameplay::handle`) and the ope |
 | `gameplay/sword_table.rs` | 97 | yes | 0 | Hack 'n' Slash's glue for `Gameplay`: Play on the Games window row offers the game, and its lifecycle and movie packets route to it. |
@@ -631,7 +631,7 @@ Columns: module, lines, used by the gateway/gameplay hub/a binary, test files na
 
 | Module | Lines | Hub | Tests | Purpose |
 |---|---:|---|---:|---|
-| `ship_combat/battle.rs` | 302 |  | 94 | Cannon fire between ships: the guns a ship carries, the balls in the air and the hulls they strike. |
+| `ship_combat/battle.rs` | 302 |  | 95 | Cannon fire between ships: the guns a ship carries, the balls in the air and the hulls they strike. |
 | `ship_combat/captains.rs` | 582 |  | 2 | The AI captains: the ships the server sails beside the player. |
 | `ship_combat/fleet.rs` | 629 |  | 3 | A Pirate's Plunder match shared by its players: the round (`Plunder`), the match's states on one clock, and each player's own way in and out. |
 | `ship_combat/navigation.rs` | 109 |  | 2 | The gateway's own per-zone GCNK heights and placed-object meshes. |
