@@ -263,7 +263,7 @@ impl Gameplay {
         }
         match self.blocker(|gates| gates.warp) {
             None => Presence::Free,
-            Some(O::Housing | O::Wheel | O::Garage) => Presence::Away,
+            Some(O::Housing | O::Area | O::Wheel | O::Garage) => Presence::Away,
             Some(_) => Presence::Minigame,
         }
     }
@@ -460,6 +460,9 @@ impl Gameplay {
             return Ok(out);
         }
         let mut out = Outcome::default();
+        if self.leave_area(&mut out)? {
+            return Ok(out);
+        }
         // A won battle with its results sent is over: safety is the world, not the arena's
         // start. The client may have no results card left to close.
         if let Some(home) = self.encounter.as_mut().and_then(EncounterEngine::leave_won_run) {

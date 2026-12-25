@@ -57,6 +57,8 @@ occupations!(
     FieldEngaged,
     // Lead housing slice 1: inside a house lot (a separate scene).
     Housing,
+    // Inside an area of the content (`gameplay/areas.rs`).
+    Area,
     // T488: a pet grooming session (53/20 kind 3 until kind 4), a timed activity.
     Groom,
     // T560: the daily wheel's movie is open (Flash window over the world).
@@ -119,6 +121,7 @@ impl Occupation {
             Soccer => "a soccer match",
             Kart => "a kart race",
             Housing => "a house visit",
+            Area => "a visit away from home",
             Groom => "grooming",
             Wheel => "the prize wheel",
             Challenge => "a challenge",
@@ -141,6 +144,8 @@ impl Occupation {
             // `Housing.isInInstance`) and 2014 video shows riders on lots and inside a cave house.
             // Edit mode alone refuses them (`Gameplay::ride_restrictions`).
             Housing => (true, true, false, false, true),
+            // (R) An area is a scene like a lot, but the player walks it as they walk the world.
+            Area => (true, true, false, false, false),
             // T488: a groom session closes the start gate, so no craft, gather, fight or minigame
             // begins mid-session. It keeps the pets gate open (its own 53/22 strokes are pet
             // packets, and a dismissed or wet pet already ends it with kind 4) and travel, riding
@@ -163,7 +168,7 @@ impl Occupation {
             pets,
             location,
             // (R) the owner/lead 2026-10-25: a card works inside the player's own lot.
-            style_card: start && !matches!(self, Housing),
+            style_card: start && !matches!(self, Housing | Area),
         }
     }
 }
@@ -208,6 +213,7 @@ impl Gameplay {
             Occupation::Kart => self.kart_entry.as_ref().is_some_and(|k| k.active()),
             Occupation::FieldEngaged => self.field_engaged,
             Occupation::Housing => self.housing.as_ref().is_some_and(|h| h.in_house()),
+            Occupation::Area => self.area_scene().is_some(),
             Occupation::Groom => self.pets.is_grooming(),
             Occupation::Wheel => self.daily_wheel.is_active(),
             Occupation::Challenge => self.world_challenge.is_active(),
@@ -242,12 +248,15 @@ impl Gameplay {
         self.blocks(|gates| gates.start)
     }
 
-    /// P-housing: `activity_busy` with the Housing variant alone exempted. Being inside a lot
+    /// P-housing: `activity_busy` with the Housing and Area variants exempted. Being inside a lot
     /// is an occupation that closes `start`, yet the lot's own NPC and a second lot must stay
     /// reachable from it; every other start-closing activity (a groom on the farm, a fight)
     /// still refuses, exactly as in the continent.
     pub(super) fn busy_outside_housing(&self) -> bool {
-        self.busy_except(Occupation::Housing)
+        use Occupation::{Area, Housing};
+        Occupation::ALL.iter().any(|o| {
+            !matches!(o, Housing | Area) && o.gates().start && self.is_occupied(*o)
+        })
     }
 
     pub(super) fn busy_except(&self, allowed: Occupation) -> bool {
@@ -298,6 +307,7 @@ mod tests {
                 Soccer,
                 Kart,
                 Housing,
+                Area,
                 Groom,
                 Wheel,
                 Challenge
@@ -328,6 +338,7 @@ mod tests {
                 Soccer,
                 Kart,
                 Housing,
+                Area,
                 Wheel,
                 Challenge
             ]

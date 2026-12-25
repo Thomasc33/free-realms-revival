@@ -564,11 +564,11 @@ fn a_loss_credits_nothing_and_the_free_revive_restores_the_player() {
     assert!(health_before > 0, "the player enters the arena standing");
 
     // Stand on the first roster enemy's authored spawn and run the production
-    // 20 Hz tick until its melee knocks the player out. The arena damage and the
+    // 20 Hz tick until its melee has used up the battle's knockouts. The arena damage and the
     // loss are server-driven; no client packet reports either.
     at.position = position(&row["enemies"][0]["position"]);
     let mut knock_out = None;
-    for _ in 0..60 {
+    for _ in 0..4_000 {
         now += 1_000;
         let ticked = game.tick(&at, now).expect("the arena tick runs");
         let lost = game

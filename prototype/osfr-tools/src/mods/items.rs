@@ -216,7 +216,9 @@ pub(super) fn add(bytes: &[u8], id: &str, out: &Path, new: &mut BTreeMap<i32, St
             return Err(wrong(format!("no item of the game has the \"{name}\" {}, take the one of an item like yours", row.1[*at])));
         }
         let worn = game.is_some() && WORN.contains(&row.1[7]) && !row.2.is_empty();
-        if worn && !models.contains(&row.2.to_ascii_lowercase()) {
+        // One of the mod's own needs its row in client/clothing.json (`check_clothes`).
+        let model = row.2.to_ascii_lowercase();
+        if worn && !models.contains(&model) && !model.starts_with(&super::basics::own_start(id)) {
             return Err(wrong(format!("the game has no clothes with the model {}, take the one of an item of the game", row.2)));
         }
         rows.push(json!(row));
@@ -224,6 +226,39 @@ pub(super) fn add(bytes: &[u8], id: &str, out: &Path, new: &mut BTreeMap<i32, St
         new.insert(number, id.to_owned());
     }
     crate::character_store::replace_bytes(&out.join(TABLE), &serde_json::to_vec(&table_json)?)
+}
+
+/// What is worn with a model of the mod's own needs clothes of the game for whoever has no file of it.
+pub(super) fn check_clothes(out: &Path, new: &BTreeMap<i32, String>, wear: &[super::basics::Wear]) -> io::Result<()> {
+    if let Some(wear) = wear.iter().find(|wear| crate::inventory::missing_models::is_missing(&wear.like)) {
+        let why = "has no files for some of the four bodies, take another one";
+        return Err(bad(format!("client/clothing.json: the model {} (\"like\") {why}", wear.like)));
+    }
+    // Without the game's whole table nobody can tell.
+    let (Some(added), Some(game)) = (table(out, TABLE)?, table(out, GAME_TABLE)?) else { return Ok(()) };
+    let rows = |table: &Value| table["rows"].as_array().cloned().unwrap_or_default();
+    let id = |row: &Value| row[0].as_i64().and_then(|id| i32::try_from(id).ok()).unwrap_or(0);
+    let model = |row: &Value| row[2].as_str().unwrap_or_default().to_ascii_lowercase();
+    let (added, game) = (rows(&added), rows(&game));
+    let of_game: BTreeSet<String> =
+        game.iter().chain(&added).filter(|row| !NEW_IDS.contains(&id(row))).map(model).collect();
+    if let Some(wear) = wear.iter().find(|wear| !of_game.contains(&wear.like.to_ascii_lowercase())) {
+        return Err(bad(format!("client/clothing.json: no item of the game has the model {} (\"like\")", wear.like)));
+    }
+    for row in &added {
+        let worn = row[1][7].as_i64().and_then(|slot| i32::try_from(slot).ok()).is_some_and(|slot| WORN.contains(&slot));
+        let (model, texture) = (model(row), row[3].as_str().unwrap_or_default());
+        let own = |of: &&String| worn && model.starts_with(&super::basics::own_start(of));
+        let Some(of) = new.get(&id(row)).filter(own) else { continue };
+        let shown = |wear: &super::basics::Wear| wear.file == model && (texture.is_empty() || wear.textures.iter().any(|own| own == texture));
+        if !wear.iter().any(shown) {
+            return Err(bad(format!(
+                "{of}: {FILE}: item {}: \"models\" in client/clothing.json needs a row with the file {model} and the texture {texture:?}, for players without your files",
+                id(row)
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// An icon with a new number needs the picture that has it.

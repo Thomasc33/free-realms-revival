@@ -181,6 +181,6 @@ fn reach(config: &Config, found: &mut Vec<Finding>) {
         ))),
     }
     if config.access != Access::Private && config.ports[1..] != PORTS[1..] {
-        found.push(note("Friends' launchers expect ports 20042 and 20043. With other ports they must type the account address too, and the public list refuses the server."));
+        found.push(note("Friends' launchers expect ports 20042 and 20043. With other ports, send them the details `invite` prints (a launcher older than this server needs the account address typed in Settings), and the public list refuses the server."));
     }
 }

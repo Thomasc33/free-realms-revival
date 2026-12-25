@@ -23,6 +23,8 @@ const MAX_PENDING: usize = 32;
 pub(in crate::gameplay) struct Ledger {
     pending: Vec<QuestEvent>,
     receiving: bool,
+    /// What this player did since the host's last tick, for the realm's boards and goals.
+    deeds: Vec<crate::realm_events::Done>,
     /// One private roll per dead actor in this run, even after collection.
     bag_rolls: BTreeSet<u64>,
 }
@@ -65,9 +67,28 @@ pub(in crate::gameplay) fn credit(
 }
 
 impl Gameplay {
+    /// Keep `event` for the realm's boards and goals (`crate::realm_events`), if they count it.
+    pub(in crate::gameplay) fn note_deed(&mut self, event: &QuestEvent) {
+        if let Some(done) = crate::realm_events::Done::of(event) {
+            let ledger = self.group_credit.get_or_insert_with(Box::default);
+            if ledger.deeds.len() < MAX_PENDING {
+                ledger.deeds.push(done);
+            }
+        }
+    }
+
+    pub fn take_deeds(&mut self) -> Vec<crate::realm_events::Done> {
+        (self.group_credit.as_mut()).map_or_else(Vec::new, |l| std::mem::take(&mut l.deeds))
+    }
+
     /// PB2: the shared credits this player earned since the last call, emptied (the host's tick).
     pub fn take_group_credits(&mut self) -> Vec<QuestEvent> {
         (self.group_credit.as_mut()).map_or_else(Vec::new, |l| std::mem::take(&mut l.pending))
+    }
+
+    /// The job a kill or a rescue counts for: this player's active one, 0 for none.
+    pub(in crate::gameplay) fn credited_job(&self) -> u32 {
+        self.active_profile().and_then(|p| u32::try_from(p).ok()).unwrap_or(0)
     }
 
     /// PB2: another member's credit, counted by this player's own quests as if earned here. A
@@ -87,9 +108,7 @@ impl Gameplay {
         let result = match event {
             QuestEvent::Kill { mut fact } => {
                 fact.solo = false;
-                fact.job = (self.active_profile())
-                    .and_then(|p| u32::try_from(p).ok())
-                    .unwrap_or(0);
+                fact.job = self.credited_job();
                 (fact.ability, fact.item) = (None, None);
                 if let (Some(arena), Some(engine), Some(ledger)) =
                     (arena, &mut self.encounter, &mut self.group_credit)
@@ -105,6 +124,10 @@ impl Gameplay {
                 let result = self.credit_kill(fact, arena, &mut out);
                 out.changed |= self.pets.earn_count("kill") != before;
                 result
+            }
+            QuestEvent::Freed { actor_kind_id, guid, .. } => {
+                let job = self.credited_job();
+                self.npc_quest_event(QuestEvent::Freed { actor_kind_id, guid, job }, &mut out)
             }
             other => self.npc_quest_event(other, &mut out),
         };
@@ -268,6 +291,24 @@ mod tests {
             assert!(member.take_group_credits().is_empty(), "{key}");
             assert!(!member.receive_group_credit(event, None).unwrap().changed, "{key}");
             assert_eq!(count(&member), 1, "a party event cannot bypass {key}");
+        }
+    }
+
+    #[test]
+    fn a_shared_rescue_counts_with_the_members_own_job() {
+        let own = game().credited_job();
+        let rescuer = own + 1;
+        for (needed, counted) in [(own, 1), (rescuer, 0)] {
+            let mut member = game();
+            let step = ObjectiveKind::FreeCaptive {
+                guid: 0,
+                actor_kind_id: Some(TROLL),
+                job: Some(needed),
+            };
+            install(&mut member, step, 2);
+            let freed = QuestEvent::Freed { actor_kind_id: TROLL, guid: 5, job: rescuer };
+            member.receive_group_credit(freed, None).unwrap();
+            assert_eq!(count(&member), counted, "the step asks for job {needed}");
         }
     }
 

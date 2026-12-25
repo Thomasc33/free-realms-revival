@@ -45,9 +45,15 @@ The server needs a few files from your own copy of the game. We may not give the
    .\freerealms-server export-game
    ```
 
-This makes `game-files.frgame` (about 3 MB). Your game is not changed. The file is for your own server: do not pass it on.
+This makes `game-files.frgame` (about 5 MB). Your game is not changed. The file is for your own server: do not pass it on.
 
 If the game is not found, add its folder: `--game "D:\Games\Free Realms"`.
+
+**Card duels between two players** need the card scripts of your game, and `game-files.frgame` brings them. If yours was
+made by an older version, players are told that card duels are not open on this realm yet, and the server's log says why
+once at the start (`card_rules_unavailable`). Make the file again and install it as before. You can also copy the folder
+`tcg/data/archetypes` from your game (six files, under 2 MB) to any place the server may read, and name that place in the
+server's environment: `FREEREALMS_CARD_SCRIPTS=/path/to/archetypes`.
 
 ## 3. Make your key
 

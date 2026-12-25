@@ -1,0 +1,426 @@
+{
+  "schema_version": 1,
+  "id": 14135,
+  "kind": "battle",
+  "title_id": 93271,
+  "description_id": 102129,
+  "icon_id": 669,
+  "difficulty": 3,
+  "entry": {
+    "min_combat_level": 5,
+    "starter": {
+      "definition": "alpha_wolf",
+      "at": [
+        -606.1,
+        0.8,
+        1142.5
+      ],
+      "roam": 5
+    }
+  },
+  "place": {
+    "zone": 1244,
+    "arena": "sg_random_encounter_treefort",
+    "arrive": [
+      139.11,
+      1.17,
+      136.02
+    ],
+    "exit_door": [
+      133.87,
+      1.05,
+      147.05
+    ]
+  },
+  "rules": {
+    "knockouts": 10,
+    "group_max": 4,
+    "time_limit_s": 0,
+    "retry": true,
+    "score": {
+      "per_enemy": 300,
+      "per_knockout_left": 25000,
+      "knockout_penalty": 5000,
+      "quick_value": 100000,
+      "quick_loss_per_s": 500
+    }
+  },
+  "kinds": {
+    "famished_wolf": {
+      "definition_id": 1413501,
+      "name": "Famished Wolf",
+      "name_id": 102142,
+      "model_id": 3284,
+      "rank": "normal",
+      "behaviour": {
+        "notice": 18,
+        "move_speed": 5,
+        "stance": {
+          "move": "chase",
+          "attack": "bite"
+        },
+        "rules": [
+          {
+            "id": "answer",
+            "when": {
+              "signal": {
+                "name": "howl"
+              }
+            },
+            "do": [
+              {
+                "set": {
+                  "speed": 7
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "alpha_wolf": {
+      "definition_id": 930050,
+      "name": "Alpha Wolf",
+      "name_id": 102128,
+      "model_id": 3284,
+      "rank": "boss",
+      "boss": true,
+      "scale": 1.45,
+      "target_radius": 1.2,
+      "behaviour": {
+        "notice": 30,
+        "move_speed": 5.5,
+        "stance": {
+          "move": "chase",
+          "attack": "bite"
+        },
+        "rules": [
+          {
+            "id": "howl",
+            "when": {
+              "every": {
+                "ms": 12000,
+                "first_ms": 4000
+              }
+            },
+            "do": [
+              {
+                "signal": {
+                  "name": "howl"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "chugawug": {
+      "definition_id": 1413502,
+      "name": "Chugawug",
+      "name_id": 0,
+      "model_id": 65,
+      "rank": "minion",
+      "side": "ally",
+      "nameplate": "hidden"
+    },
+    "chugawug_friend": {
+      "definition_id": 1413503,
+      "name": "Chugawug",
+      "name_id": 0,
+      "model_id": 64,
+      "rank": "minion",
+      "side": "ally",
+      "nameplate": "hidden"
+    }
+  },
+  "actors": {
+    "owner": {
+      "definition": "chugawug",
+      "at": [
+        142.2,
+        1.1,
+        137.6
+      ],
+      "heading": -2.0,
+      "interact": {
+        "enabled": false
+      }
+    },
+    "friend": {
+      "definition": "chugawug_friend",
+      "at": [
+        140.9,
+        1.1,
+        139.2
+      ],
+      "heading": -2.5,
+      "interact": {
+        "enabled": false
+      }
+    },
+    "boss": {
+      "definition": "alpha_wolf",
+      "at": [
+        136.79,
+        -1.66,
+        181.8
+      ],
+      "heading": -2.91,
+      "boss": true,
+      "dormant": true
+    }
+  },
+  "points": {
+    "w1": [
+      [
+        129.05,
+        0.0,
+        101.56
+      ],
+      [
+        135.92,
+        0.0,
+        102.36
+      ],
+      [
+        144.41,
+        -0.48,
+        173.58
+      ],
+      [
+        136.26,
+        -0.77,
+        169.22
+      ],
+      [
+        118.04,
+        0.35,
+        160.06
+      ]
+    ],
+    "w2": [
+      [
+        153.95,
+        -1.25,
+        179.7
+      ],
+      [
+        162.13,
+        -0.37,
+        172.09
+      ],
+      [
+        164.41,
+        0.22,
+        176.68
+      ],
+      [
+        152.51,
+        -0.33,
+        173.67
+      ]
+    ],
+    "pack": [
+      [
+        119.22,
+        0.04,
+        167.48
+      ],
+      [
+        136.26,
+        -0.77,
+        169.22
+      ],
+      [
+        144.41,
+        -0.48,
+        173.58
+      ]
+    ]
+  },
+  "waves": [
+    {
+      "id": "w1",
+      "when": {
+        "fight_started": {
+          "after_ms": 7000
+        }
+      },
+      "spawn": [
+        {
+          "definition": "famished_wolf",
+          "count": 5,
+          "at": "w1"
+        }
+      ]
+    },
+    {
+      "id": "w2",
+      "when": {
+        "wave_left": {
+          "wave": "w1",
+          "left": 0
+        }
+      },
+      "spawn": [
+        {
+          "definition": "famished_wolf",
+          "count": 4,
+          "at": "w2"
+        }
+      ]
+    },
+    {
+      "id": "w3",
+      "when": {
+        "wave_left": {
+          "wave": "w2",
+          "left": 0
+        }
+      },
+      "spawn": [
+        {
+          "definition": "famished_wolf",
+          "count": 5,
+          "at": "w1"
+        }
+      ]
+    },
+    {
+      "id": "w4",
+      "when": {
+        "wave_left": {
+          "wave": "w3",
+          "left": 0
+        }
+      },
+      "spawn": [
+        {
+          "definition": "famished_wolf",
+          "count": 4,
+          "at": "w2"
+        }
+      ]
+    },
+    {
+      "id": "pack",
+      "when": {
+        "wave_left": {
+          "wave": "w4",
+          "left": 0
+        }
+      },
+      "spawn": [
+        {
+          "definition": "famished_wolf",
+          "count": 3,
+          "at": "pack"
+        }
+      ]
+    }
+  ],
+  "objectives": [
+    {
+      "id": "wolves",
+      "kind": "defeat",
+      "text_id": 102131,
+      "target": {
+        "actor": "boss",
+        "waves": [
+          "w1",
+          "w2",
+          "w3",
+          "w4",
+          "pack"
+        ]
+      },
+      "primary": true
+    }
+  ],
+  "script": [
+    {
+      "id": "warning",
+      "when": {
+        "fight_started": {
+          "after_ms": 1500
+        }
+      },
+      "once": true,
+      "do": [
+        {
+          "on": "actor:owner",
+          "say": {
+            "text_id": 102134,
+            "how": "bubble"
+          }
+        },
+        {
+          "on": "actor:friend",
+          "say": {
+            "text_id": 102135,
+            "how": "bubble"
+          },
+          "wait_ms": 3000
+        },
+        {
+          "on": "actor:owner",
+          "leave": {},
+          "wait_ms": 3000
+        },
+        {
+          "on": "actor:friend",
+          "leave": {}
+        }
+      ]
+    },
+    {
+      "id": "wake_alpha",
+      "when": {
+        "wave_left": {
+          "wave": "w4",
+          "left": 0
+        }
+      },
+      "once": true,
+      "do": [
+        {
+          "wake": {
+            "tag": "actor:boss"
+          }
+        }
+      ]
+    }
+  ],
+  "rewards": {
+    "coins": 25,
+    "job_xp": 50,
+    "wheel": [],
+    "drops": []
+  },
+  "source": [
+    {
+      "kind": "client",
+      "evidence": "Global.Text 93271 'Alpha Wolf!' (title), 102129 (card), 102131 'Defeat the wolves that have taken over this tree fort.' (goal), 102137 'hidden objective for defeating 5 wolves', 102128 'Alpha Wolf', 102142 'Famished Wolf', 102134 and 102135 (the two Chugawugs at the start), 102155 (a howl that strengthens the pack). The tree fort is sg_random_encounter_treefort."
+    },
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) Texts 102128 to 102155 and 93271 are read as one battle by their numbers and by the wolves and the tree fort they name; no guide page or recording of it is known."
+    },
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) Difficulty 3 and level 5: no source gives either; the battles around the starter are 1 (Treasure of the Bone Shaman) and 4 (Hidden Troll Fort)."
+    },
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) The first wave is the five wolves of 102137; the three waves after it, the Alpha Wolf who comes last with three more, their spots (fights/14108.json's, same scene), speeds, sizes, the howl that only makes the pack faster, knockouts, score, coins and XP are local balance: tune them here. Icon 669 is Hidden Troll Fort's, the same scene."
+    },
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) No source gives this battle's prize wheel, so the wheel is empty and the card shows none."
+    },
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) One goal: text 102131 means every opponent, so it counts the boss too and is met only when the boss is down."
+    }
+  ]
+}

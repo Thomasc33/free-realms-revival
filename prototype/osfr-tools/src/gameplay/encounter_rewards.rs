@@ -116,6 +116,7 @@ impl Gameplay {
             return Ok(None);
         }
         self.grant_reward(coins, &reward.items, out)?;
+        self.inventory.note_earned_coins(coins);
         if let Some((pile, collector)) = reward.coin_pickup {
             if let Some(engine) = self.encounter.as_mut() {
                 engine.record_paid_coins(coins, 0);

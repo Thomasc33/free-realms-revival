@@ -49,7 +49,7 @@ impl Inventory {
         let id = self.weapon_in_hand(&self.state, profile);
         let item = self.state.items.iter().find(|item| item.id == id);
         let item = item.ok_or_else(|| invalid("no weapon to use meanwhile"))?;
-        let definition = &self.content.definitions[&item.definition_id];
+        let definition = self.sent(item.definition_id).ok_or_else(|| invalid("no weapon to use meanwhile"))?;
         given.replies.extend(worn_packets(self.content.player_guid, item, definition, profile));
         Ok(given)
     }

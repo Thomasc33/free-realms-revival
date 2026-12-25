@@ -7,6 +7,8 @@
 //! The rows are the shipped Games-window rows: activity 499 is "Poe's Tournament Deck" (MiniGameData
 //! 507, the id the shipped quest 3040011 asks for) and activity 491 "Poe's Trick Deck" (504).
 
+#[path = "support/achievement_packets.rs"]
+mod achievement_packets;
 #[path = "support/card_duelist.rs"]
 mod card_duelist;
 #[path = "support/card_packets.rs"]
@@ -142,7 +144,10 @@ fn a_won_duel_reports_the_win_when_the_window_closes() {
     let replies = closing_packets(WIN);
     let result = replies.iter().find(|p| p.starts_with(&[39, 0, 18])).expect("the win's result");
     assert_eq!(result[15], 1, "won");
-    assert!(replies.last().unwrap().starts_with(&[39, 0, 19]), "the run still ends");
+    // The win counts for the card and coin achievements, whose news follows the run's end.
+    let run = achievement_packets::before_achievements(&replies);
+    assert!(run.last().unwrap().starts_with(&[39, 0, 19]), "the run still ends");
+    assert!(run.iter().any(|p| p == result), "the result comes before the end");
 }
 
 #[test]

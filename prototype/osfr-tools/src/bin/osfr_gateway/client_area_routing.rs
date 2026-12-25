@@ -544,6 +544,8 @@ mod tests {
         assert!(banner_at(&mut world, &mut sessions, player_key, 2_499).is_empty());
         let entered = banner_at(&mut world, &mut sessions, player_key, 2_500);
         assert_eq!(entered, announced(here.1, here.0));
+        let session = sessions[&player_key].id;
+        assert_eq!(world.client_areas.banners.chat_area(session.0), Some(here.1 as i32));
         for now in [2_550, 9_000] {
             assert!(banner_at(&mut world, &mut sessions, player_key, now).is_empty());
         }

@@ -36,6 +36,30 @@ pub(super) fn recv_datagram(socket: &UdpSocket, buffer: &mut [u8], wait: bool) -
     }
 }
 
+#[cfg(test)]
+impl super::Server {
+    /// Serve everything the test has just sent. macOS queues a datagram for the other socket a
+    /// little after `send_to` returns (about 20 us). `step` reads without waiting when a tick is
+    /// due, as in the first step, and after its first datagram, so it can miss that one; the
+    /// server's loop then reads it on the next pass. On a busy computer it is later still, now and
+    /// then by more than 2 ms: this waits for the first one, then steps until 2 ms bring no more.
+    pub fn test_step_after_send(&mut self) -> Result<(), Box<dyn std::error::Error>> {
+        let usual = self.socket.read_timeout()?;
+        let give_up = Instant::now() + Duration::from_millis(500);
+        let (mut arrived, mut quiet) = (false, false);
+        while !quiet || (!arrived && Instant::now() < give_up) {
+            self.socket.set_read_timeout(Some(Duration::from_millis(2)))?;
+            self.step_receiving(|socket, buffer, _| {
+                let read = recv_datagram(socket, buffer, true);
+                quiet = matches!(read, Ok(None));
+                arrived |= matches!(read, Ok(Some(_)));
+                read
+            })?;
+        }
+        Ok(self.socket.set_read_timeout(usual)?)
+    }
+}
+
 /// (R) Expected rates, used only to size the buffers: an idle step waits at most 10 ms on the
 /// socket (100 a second), doubled for traffic; the simulation ticks every 50 ms.
 const STEPS_PER_SECOND: u64 = 200;

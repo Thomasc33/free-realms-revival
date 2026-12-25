@@ -42,7 +42,9 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+mod achievement_events;
 mod admin_move;
+mod areas;
 pub use admin_move::{AdminMove, MoveTarget};
 mod card_launch;
 mod checkers_table;
@@ -430,6 +432,8 @@ pub struct Gameplay {
     collections: Option<Arc<collection_pickup::CollectionWorld>>,
     /// Player housing (`gameplay/housing.rs`); `None` when the content has no `houses.json`.
     housing: Option<housing::HousingSession>,
+    areas: Arc<crate::areas::Areas>,
+    area_visit: Option<Box<areas::Visit>>,
     /// T514: the fishing hole the player is in (`gameplay/fishing_scene.rs`). Session-only.
     fishing_hole: Option<fishing_scene::FishingHole>,
     /// T852: the save's state for every module this content set skips; `state()` writes it back.
@@ -1268,6 +1272,8 @@ impl Gameplay {
             housing,
             dormant: Arc::new(dormant),
             presence: Arc::new(presence),
+            areas: areas::load(directory, npc_content)?,
+            area_visit: None,
             fishing_hole: None,
             style_cards: style_card_use::StyleCards::saved(saved_look),
             inventory,
@@ -1402,10 +1408,7 @@ impl Gameplay {
                     slot: worn.slot,
                     definition_id: item.definition_id,
                     tint: item.tint,
-                    definition_record: self
-                        .inventory
-                        .definition_record(item.definition_id)?
-                        .to_vec(),
+                    definition_record: self.inventory.record_as_it_is(item.definition_id)?.to_vec(),
                 })
             })
             .collect();
@@ -1513,7 +1516,8 @@ impl Gameplay {
             .is_some_and(|(active, target)| active != target);
         let packet = (changed && target_profile.is_some() && !inactive)
             .then(|| item_requests::item_change_packet(inner, guid, replies))
-            .flatten();
+            .flatten()
+            .map(|packet| self.inventory.change_as_it_is(packet));
         (inactive, packet)
     }
 
@@ -2036,9 +2040,11 @@ impl Gameplay {
         self.tick_live_placements(now_ms, &mut out); // world visibility only, never saved
         self.tick_live_coin_edits(now_ms, &mut out); // T525 coin overlay; never saved
         self.tick_consumable_effects(character.guid, now_ms, &mut out);
+        self.tick_area(character, now_ms, &mut out);
         out.replies.splice(0..0, fishing.replies);
         out.scene_zoning = fishing.scene_zoning.or(out.scene_zoning.take());
         out.changed |= fishing.changed; // a match's pay on the clock must save now
+        self.raise_achievement_events(character, &mut out);
         self.settle_achievement_counters(&counters_before, &mut out)?;
         Ok(out)
     }
@@ -2205,6 +2211,7 @@ impl Gameplay {
         self.sync_tracked_target(character, &mut out);
         self.sync_client_objectives(&mut out);
         self.append_quest_markers(&mut out.replies);
+        self.raise_achievement_events(character, &mut out);
         self.settle_achievement_counters(&counters_before, &mut out)?;
         Ok(out)
     }
@@ -2430,9 +2437,6 @@ impl Gameplay {
                         );
                     }
                     staged.grant_reward(0, &supplies, &mut out)?;
-                    if id == 910015 {
-                        out.replies.push(chat::system("Local reinforcement supplies are reconstructed; the original repeat-quest material grant was not recovered."));
-                    }
                 }
             }
         }
@@ -2519,8 +2523,12 @@ impl Gameplay {
             .and_then(|e| e.state().active.as_ref())
             .map(|run| &run.material_nodes);
         let released = self.npc_quests.as_ref().map_or(&[][..], |q| q.state().rescues.as_slice());
+        let job = self.profiles.as_ref().map(Profiles::active);
         let changes = self.gathering_nodes.as_mut()
-            .map(|nodes| nodes.sync_with_spent(now_ms, busy, spent, released))
+            .map(|nodes| {
+                nodes.set_job(job);
+                nodes.sync_with_spent(now_ms, busy, spent, released)
+            })
             .unwrap_or_default();
         if !visibility.regrow_plants(now_ms) && changes.is_empty() {
             return Ok(());
@@ -2677,6 +2685,10 @@ impl Gameplay {
                 if let Ok(update) = self.fishing.update_fisherman_level(character.guid, level) {
                     out.replies.extend(update.replies);
                 }
+            }
+            // With the pay, not after the display: a new cast or leaving cuts that short.
+            if let Some(caught) = change.caught {
+                self.record_catch(caught, character.guid, &mut out)?;
             }
         }
         for event in minigame_events {
@@ -2953,6 +2965,7 @@ impl Gameplay {
             ["rehearsal", args @ ..] => self.developer_rehearsal(args, character, out),
             ["win"] => self.developer_win(now_ms, out)?,
             ["pirates", rest @ ..] => self.developer_pirates(rest, character, out)?,
+            ["area", rest @ ..] => self.developer_area(rest, character, out)?,
             ["garage"] => self.begin_garage(character, out)?,
             ["duel", rest @ ..] => {
                 let id = match rest {
@@ -4333,6 +4346,7 @@ impl Gameplay {
                 zone
             });
         }
+        self.count_earned_coins(out);
         if let Some(counters_before) = counters_before {
             self.settle_achievement_counters(&counters_before, out)?;
         }

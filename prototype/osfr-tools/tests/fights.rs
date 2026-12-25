@@ -1101,6 +1101,23 @@ fn the_shipped_fights_load() {
     assert!(ids[1..ids.len() - 1].iter().all(|(_, enabled)| *enabled));
     for fight in &fights {
         assert!(fight.roster.len() <= director::fight::MAX_ACTORS);
+        // A goal without a text shows no row: the row above it would be ticked with the boss still
+        // up. The original texts of 14100 and 14104 name one side only, so theirs stay as they are.
+        let hidden = (fight.objectives.iter())
+            .find(|o| o.primary && o.text_id == 0 && o.target.actor.is_some());
+        assert!(
+            hidden.is_none() || [14100, 14104].contains(&fight.id),
+            "fight {}: no row shows the goal {:?}",
+            fight.id,
+            hidden.map(|o| &o.id)
+        );
+        // Texts that say all: opponents, robgoblins, hooligans, Thugawug Bandits. Their bosses are
+        // of the same side, so the row may not be ticked while one stands.
+        for goal in fight.objectives.iter().filter(|o| [76355, 42068, 75441, 101373].contains(&o.text_id)) {
+            let counted = fight.targets(&goal.target);
+            let left_out = (fight.roster.iter().enumerate()).find(|(i, slot)| slot.boss && !counted.contains(i));
+            assert!(left_out.is_none(), "fight {}: goal {} leaves out {:?}", fight.id, goal.id, left_out.map(|(_, s)| &s.key));
+        }
         // A fight that takes over a battle row has that row.
         if fight.entry.battle_row {
             let battles: Value = serde_json::from_slice(
@@ -1499,10 +1516,19 @@ fn a_battle_row_without_a_fight_file_plays_as_before() {
         won.replies.iter().any(|r| r.starts_with(&[39, 0, 47])),
         "the old results card"
     );
-    // The first knockout still loses such a battle.
+    // Ten knockouts are allowed, as in a fight file (wiki combat guide); the next one loses it.
     engine.exit().unwrap();
     enter(&mut engine, 96, 3_000);
-    engine.receive_arena_damage(u32::MAX, 4_000);
+    let mut now = 4_000;
+    for taken in 1..=10 {
+        let down = engine.receive_arena_damage(u32::MAX, now);
+        assert_eq!(engine.run_phase(), Some(EncounterPhase::Fighting), "knockout {taken}");
+        assert!(down.replies.iter().any(|r| r.starts_with(&[41, 0, 125])), "the knockout window");
+        engine.tick([0.0; 3], 43, now + 12_000).unwrap();
+        assert!(engine.state().player_health > 0, "back up after knockout {taken}");
+        now += 80_000; // past any fight grace
+    }
+    engine.receive_arena_damage(u32::MAX, now);
     assert_eq!(engine.run_phase(), Some(EncounterPhase::Lost));
     let _ = std::fs::remove_dir_all(dir);
 }

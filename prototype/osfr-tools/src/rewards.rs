@@ -253,6 +253,7 @@ pub fn apply_grant(
             .map_err(|_| GrantFailure::WireRange)?
             .replies,
     );
+    next.inventory.note_earned_coins(grant.coins);
     for (&profile_id, &amount) in &grant.job_xp {
         if amount == 0 {
             continue;

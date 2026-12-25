@@ -1473,7 +1473,9 @@ fn native_save_samantha_uses_localized_quest_offer_and_reply_state() {
             .iter()
             .any(|packet| packet.starts_with(&[49, 0, 4, 0]))
     );
-    assert_eq!(completed.replies.last(), Some(&vec![26, 0, 4, 0]));
+    // The coins it paid count towards an achievement; that packet closes no window.
+    let last = completed.replies.iter().rfind(|packet| !packet.starts_with(&[150, 0, 7, 0]));
+    assert_eq!(last, Some(&vec![26, 0, 4, 0]));
     assert_eq!(
         game.state().npc_quests.unwrap().quests[&INTRODUCE_YOURSELF_ID].status,
         crate::quest_engine::QuestStatus::Completed

@@ -431,6 +431,32 @@ fn l043_online_move_relocates_saves_and_audits() {
     assert_eq!(rig.audit_rows("admin_move").len(), 1);
 }
 
+/// The moved player's save fails: the admin is told, and that player's session ends, not the admin's.
+#[test]
+fn l043_a_move_that_cannot_be_saved_ends_the_moved_players_session() {
+    if !test_support::bin_test_target("l043") {
+        return;
+    }
+    let people = [("Alpha", AccountRole::Admin), ("Bravo", AccountRole::Player)];
+    let mut rig = Rig::new("l043-unsaved", &people, true);
+    rig.login("Bravo", true);
+    rig.login("Alpha", true);
+    let good = rig.save_path("Bravo");
+    let before = json(&good);
+    let [alpha, bravo] = ["Alpha", "Bravo"].map(|first| rig.keys[&rig.guid(first)]);
+    let moved = rig.server.sessions.get_mut(&bravo).unwrap();
+    moved.state_path = good.join("blocked.json");
+
+    let replies = rig.realm("Alpha", "move Bravo Test cobblestone village");
+    assert!(replies.iter().any(|line| line.contains("not saved")), "{replies:?}");
+    // The step's clock must not be behind the packets above.
+    rig.server.start = Instant::now() - Duration::from_millis(2_000);
+    test_support::step(&mut rig.server).unwrap();
+    assert!(!rig.server.sessions.contains_key(&bravo), "the moved player leaves");
+    assert!(rig.server.sessions.contains_key(&alpha), "the admin stays");
+    assert_eq!(json(&good), before, "the save is the old place");
+}
+
 /// A selected but not yet loaded character is refused with its save, its live state and the
 /// audit log untouched.
 #[test]

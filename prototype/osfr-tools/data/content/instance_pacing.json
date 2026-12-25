@@ -184,6 +184,7 @@
       },
       "source": "(R) rc-0136 pacing for Tormented Spirits!: tuned so a solo Brawler at its recommended level wins it in 60-150 s in the simulator (tests/instance_pacing.rs); every value is local balance; L1198: the owner kept the natural enemy curve (2026-11-13: 'Remove the damage and 2x hp'), so this fight's 60-150 s solo pace comes from 5 waves 15 s apart"
     },
+    "14026": {"waves": 5, "wave_gap_ms": 15000, "attack_ms": 2300, "heals": {"chance": 0.8, "budget_pct": 400, "cooldown_ms": 3000}, "source": "(R) Grave Danger!: its 3 own waves cycle to 5, 15 s apart; 60-150 s solo at its level in the simulator (tests/instance_pacing.rs). Every value is local balance."},
     "14028": {
       "wave_gap_ms": 8500,
       "attack_ms": 2300,
@@ -770,6 +771,19 @@
       "attack_ms": 2300,
       "heals": {"chance": 0.8, "budget_pct": 400, "cooldown_ms": 3000},
       "source": "(R) No repeat waves; the shared swing rhythm and the existing solo recovery budget."
+    },
+    "14134": {
+      "waves": 5,
+      "wave_gap_ms": 15000,
+      "attack_ms": 2300,
+      "heals": {"chance": 0.8, "budget_pct": 400, "cooldown_ms": 3000},
+      "source": "(R) Mushroom Mania!: its 3 own waves cycle to 5, 15 s apart; 60-150 s solo at its level in the simulator (tests/instance_pacing.rs). Every value is local balance."
+    },
+    "14135": {
+      "wave_gap_ms": 15000,
+      "attack_ms": 2300,
+      "heals": {"chance": 0.8, "budget_pct": 400, "cooldown_ms": 3000},
+      "source": "(R) Alpha Wolf!: no added waves, so the Alpha and its pack come last; 15 s between waves; 60-150 s solo at its level in the simulator (tests/instance_pacing.rs). Every value is local balance."
     }
   }
 }

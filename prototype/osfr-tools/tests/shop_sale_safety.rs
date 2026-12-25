@@ -588,7 +588,7 @@ fn rides_and_house_lots_are_refused_while_furniture_is_sold() {
 #[test]
 fn every_shipped_vendor_item_is_sellable_or_reviewed_unsellable() {
     let data = data_content();
-    let inventory_content = round70_content::source();
+    let inventory_content = round70_content::with_released_items();
     let inventory = Inventory::load(&inventory_content, None).expect("inventory catalogue loads");
     let catalogue =
         StoreCatalogue::load(&data.join("stores.json")).expect("the shipped store catalogue loads");

@@ -49,8 +49,12 @@ mod admin_move;
 mod ambient;
 #[path = "osfr_gateway/delivery.rs"]
 mod delivery;
+#[path = "osfr_gateway/shared_field_tick.rs"]
+mod shared_field_tick;
 #[path = "osfr_gateway/save_failure.rs"]
 mod save_failure;
+#[path = "osfr_gateway/silent_runner.rs"]
+mod silent_runner;
 use save_failure::{retry_placement, save};
 #[path = "osfr_gateway/direct_packets.rs"]
 mod direct_packets;
@@ -78,6 +82,8 @@ mod boombox_routing;
 mod cake_routing;
 #[path = "osfr_gateway/card_listener.rs"]
 mod card_listener;
+#[path = "osfr_gateway/card_matches.rs"]
+mod card_matches;
 #[path = "osfr_gateway/portrait_http.rs"]
 mod portrait_http;
 #[path = "osfr_gateway/gm_panel_routing.rs"]
@@ -488,8 +494,8 @@ struct Session {
     bundle_budget: BundleBudget,
     /// L042: a moderator's kick or ban; `Server::step` ends the session through `end_session`.
     kicked: bool,
-    /// A save of this character failed outside its own turn (`fail_save`); ended like `kicked`.
-    save_error: Option<io::Error>,
+    /// Why this session must end, found outside its own turn (`Session::fail`); ended like `kicked`.
+    fault: Option<io::Error>,
     /// L1177 (security): the CRC-32 this session's client announced in its 115 just before a
     /// portrait upload (`00b4fd60`). `portrait_http` takes an upload only when it matches.
     portrait_crc: Option<u32>,
@@ -539,6 +545,8 @@ struct SharedWorld {
     security: Arc<Mutex<Security>>,
     /// T458: live world-event runs; changed only after a commit and by the 20 Hz tick.
     world_events: osfr_tools::world_events::WorldEvents,
+    /// Realm events, boards and goals; every staged clone shares them, only the tick runs them.
+    realm: world_event_routing::realm_routing::Shared,
     /// The game lobby's rooms. Session-only: a restart ends every open game.
     rooms: osfr_tools::game_room::Rooms,
     /// Each running lobby game's table, by room id.
@@ -649,6 +657,7 @@ impl SharedWorld {
             client_areas: Default::default(),
             security: Arc::new(Mutex::new(Security::with_limit(max_sessions))),
             world_events: Default::default(),
+            realm: Default::default(),
             rooms: Default::default(),
             tables: BTreeMap::new(),
             table_moved: BTreeMap::new(),
@@ -884,8 +893,8 @@ impl SharedWorld {
             name: member.name.clone(),
             zone_id: player.zone.zone_id,
             position: player.position,
-            // (R) Area is not tracked; guild membership comes from T006's server-wide store.
-            chat_area_id: None,
+            chat_area_id: self.client_areas.banners.chat_area(session_id.0),
+            // Guild membership comes from T006's server-wide store.
             group_id: self.social.group_of(player.character_guid).map(u64::from),
             guild_id: self.guilds.store().guild_guid_for(player.character_guid),
             is_member: member.is_member,
@@ -1165,7 +1174,7 @@ impl Session {
             trace,
             bundle_budget: BundleBudget::outside(),
             kicked: false,
-            save_error: None,
+            fault: None,
             portrait_crc: None,
         })
     }
@@ -1624,7 +1633,7 @@ impl Session {
         sessions: &mut SessionMap,
         transport: Option<(u16, Option<u16>, &'static str, bool)>,
     ) -> Result<(), Box<dyn std::error::Error>> {
-        if self.kicked || self.save_error.is_some() {
+        if self.kicked || self.fault.is_some() {
             return Ok(()); // L042: dropped unread until `step` ends the session.
         }
         // One reply budget for the whole client message: `commit_outcome` charges the replies it
@@ -1860,9 +1869,11 @@ impl Session {
         let mut staged_field = None;
         let mut field_packets = Vec::new();
         if let Some(action) = outcome.shared_field.take() {
+            let player = (self.character_guid, staged_gateway.state().zone_id);
+            let frozen = shared_field_tick::answer_frozen(membership, player, &action, &mut outcome);
             if let Some((instance, field)) = membership
-                .field_for_player(self.character_guid, staged_gateway.state().zone_id)
-                .filter(|_| staged_gateway.is_world_loaded())
+                .field_for_player(player.0, player.1)
+                .filter(|_| staged_gateway.is_world_loaded() && !frozen)
             {
                 let target = action.target();
                 // A kit group heal can be aimed at a party member, not just an NPC.
@@ -1940,7 +1951,7 @@ impl Session {
                     staged_gateway.is_world_loaded(),
                 );
                 // T872: entering a lot joins that house's one instance (owner and visitors).
-                Some(match (target, staged_gateway.visiting_house()) {
+                Some(match (target, staged_gateway.shared_scene()) {
                     (None, Some(house)) => membership
                         .prepare_house_membership(guid, zone, house, pose, loaded, now_ms)?,
                     _ => membership.prepare_membership(guid, zone, target, pose, loaded, now_ms)?,
@@ -2076,7 +2087,7 @@ impl Session {
                         deliveries.extend(chat);
                         if let Some(phrase) = action
                             && owns_character && !transfer && pending.is_none()
-                            && staged_gateway.is_world_loaded() && staged_gateway.visiting_house().is_none()
+                            && staged_gateway.is_world_loaded()
                             && let Some(game) = staged_gateway.gameplay_mut()
                         {
                             let result = game.on_local_emote(&current, phrase)?;
@@ -2101,7 +2112,7 @@ impl Session {
                                 && !transfer
                                 && pending.is_none()
                                 && staged_gateway.is_world_loaded()
-                                && staged_gateway.visiting_house().is_none())
+                                && staged_gateway.shared_scene().is_none())
                             .then_some(instance)
                         },
                     ) {
@@ -2206,7 +2217,7 @@ impl Session {
                 self.note_packet("out", &reply);
             }
             self.note_heard(&reply);
-            self.sender.queue_message(&reply)?;
+            self.queue(&reply)?;
         }
         for delivery in deliveries {
             if let Some(trace) = &self.trace {
@@ -2363,58 +2374,6 @@ impl Session {
             .collect()
     }
 
-    fn route_typed_chat(&mut self, inner: &[u8], world: &mut SharedWorld) -> Vec<Delivery> {
-        let request = match social_chat::parse_client_chat(inner) {
-            Ok(request) => request,
-            Err(error) => return chat_error_delivery(error, self.id),
-        };
-        if self
-            .chat_permissions
-            .authorize_free_text(&request.message)
-            .is_err()
-            || !self.spam_gate.allow(
-                self.session_start.elapsed().as_millis() as u64,
-                &request.message,
-            )
-        {
-            return Vec::new();
-        }
-        let sessions = world.chat_candidates(self.id, request.channel);
-        let ignores = world.social.chat_ignore_lists();
-        let recipients =
-            match social_chat::resolve_recipients(&request, self.id.0, &sessions, &ignores) {
-                Ok(recipients) => recipients,
-                Err(error) => return chat_error_delivery(error, self.id),
-            };
-        let Some(sender) = world.chat_session(self.id) else {
-            return Vec::new();
-        };
-        // W173: drop listeners that switched this channel off (never the sender's echo).
-        let recipients =
-            world
-                .chat_settings
-                .listeners(request.channel, self.id.0, &sessions, recipients);
-        let target = recipients
-            .first()
-            .and_then(|id| sessions.iter().find(|session| session.session_id == *id));
-        let Ok(mut packet) = social_chat::server_chat_message(&request, &sender, target) else {
-            return Vec::new();
-        };
-        report_routing::heard(world, self.account_guid, &sender, request.channel, &request.message, &recipients);
-        // Everyone gets it starred; a report keeps what was written.
-        packet.message = osfr_tools::name_filter::star(&packet.message);
-        let Ok(bytes) = social_chat::encode_packet_chat(&packet) else {
-            return Vec::new();
-        };
-        recipients
-            .into_iter()
-            .map(|id| Delivery {
-                recipient: SessionId(id),
-                bytes: wrap_application(&bytes),
-            })
-            .collect()
-    }
-
     fn flush(&mut self, socket: &UdpSocket, now_ms: u64) -> Result<(), Box<dyn std::error::Error>> {
         for wire in self.sender.poll(now_ms)? {
             self.send(socket, &wire)?;
@@ -2430,7 +2389,7 @@ impl Session {
             self.note_packet("out", message);
         }
         self.note_heard(message);
-        self.sender.queue_message(message)?;
+        self.queue(message)?;
         Ok(())
     }
 
@@ -2930,8 +2889,6 @@ pub struct Server {
     world: SharedWorld,
     // (R) Single writer, deliberately outside SharedWorld staging.
     membership: World,
-    /// Shared fields whose tick faulted: frozen until the instance empties and is collected.
-    faulted_fields: BTreeSet<i32>,
     /// Shared fields with nobody in them that already settled: not ticked until someone enters.
     dormant_fields: BTreeSet<i32>,
     /// (T507) Start of the last ambient pass: the next window is `(npc_ambient_ms, now]`.
@@ -2949,346 +2906,6 @@ pub struct Server {
 }
 
 impl Server {
-    /// A field whose tick panics or errors is frozen (logged once) until it empties and is
-    /// collected; the server and every other field keep running.
-    ///
-    /// Dormant by default: a field nobody is in (at any readiness) ticks once more, which drops
-    /// departed casters' DoTs and expired kill credits, then sleeps until someone enters. Its
-    /// clocks are absolute and motion clamps the first elapsed step, so waking needs no catch-up.
-    fn tick_shared_fields(&mut self, now_ms: u64) {
-        let instances = self.membership.field_instances();
-        self.faulted_fields
-            .retain(|instance| instances.contains(instance));
-        self.dormant_fields
-            .retain(|instance| instances.contains(instance));
-        for instance in instances {
-            if self.faulted_fields.contains(&instance) {
-                continue;
-            }
-            let occupied = self.sessions.values().any(|session| {
-                self.membership
-                    .player_location(session.character_guid)
-                    .is_some_and(|l| l.instance_id == instance)
-            });
-            if occupied {
-                self.dormant_fields.remove(&instance);
-            } else if !self.dormant_fields.insert(instance) {
-                // Already settled; drop stale deltas so a later arrival never replays them.
-                self.membership.take_field_packets(instance);
-                continue;
-            }
-            if let Err(error) = contain(|| self.tick_shared_instance(instance, now_ms)) {
-                self.faulted_fields.insert(instance);
-                event(
-                    json!({"event":"field_faulted","instance":instance,"reason":error.to_string()}),
-                );
-            }
-        }
-        // (T507) One ambient window per tick, shared by every instance's viewers.
-        self.npc_ambient_ms = now_ms;
-    }
-
-    fn tick_shared_instance(
-        &mut self,
-        instance: i32,
-        now_ms: u64,
-    ) -> Result<(), Box<dyn std::error::Error>> {
-        let Some(mut field) = self.membership.field(instance).cloned() else {
-            return Ok(());
-        };
-        let mut active = Vec::new();
-        let mut quests = BTreeSet::new();
-        for (key, session) in &self.sessions {
-            if self
-                .membership
-                .player_location(session.character_guid)
-                .is_some_and(|l| l.instance_id == instance && l.ready)
-                && session.gateway.is_world_loaded()
-            {
-                if let Some(player) = session.gateway.field_participant() {
-                    if let Some(game) = session.gateway.gameplay() {
-                        quests.extend(game.active_field_quests());
-                    }
-                    active.push((*key, player));
-                }
-            }
-        }
-        field.retain_casters(&active.iter().map(|(_, p)| p.guid).collect(), now_ms);
-        field.set_active_quests(&quests, &client_area_routing::running_events(&self.world));
-        // (R) Current poses/caps first. Hold only already-known corpses through
-        // lethal HP delivery, then remove once. New observers get current HP,
-        // never a replay of action deltas committed before their AddNpc.
-        let previous: BTreeMap<_, _> = self
-            .sessions
-            .values()
-            .map(|s| (s.id, s.known_npcs.clone()))
-            .collect();
-        self.sync_field_views(instance, &field, true, now_ms)?;
-        for (key, player) in &mut active {
-            player.known_npcs = Some(self.sessions[key].known_npcs.clone());
-        }
-        let committed = self.membership.take_field_packets(instance);
-        // (R) Only a lethal committed HP update needs the held corpse removed.
-        // Idle ticks already reconciled poses/readiness above; do not rank the
-        // entire passive population twice when simulation changes nothing.
-        let mut resync = committed.iter().any(|packet| {
-            // 35/5: the actor, percent, max, current (`encounter::wire::enemy_hp`).
-            packet.starts_with(&[35, 0, 5, 0])
-                && packet.get(20..24) == Some(0_u32.to_le_bytes().as_slice())
-        });
-        let deliveries = self
-            .sessions
-            .values()
-            .flat_map(|recipient| {
-                let retained = recipient
-                    .known_npcs
-                    .intersection(&previous[&recipient.id])
-                    .copied()
-                    .collect();
-                field_packets_for(
-                    recipient,
-                    &self.membership,
-                    &self.world.players,
-                    instance,
-                    &committed,
-                    &retained,
-                )
-            })
-            .collect::<Vec<_>>();
-        self.queue_field_deliveries(deliveries);
-        let Some(elapsed) = field.due(now_ms) else {
-            self.membership.install_field(instance, field.clone());
-            if resync {
-                self.sync_field_views(instance, &field, false, now_ms)?;
-            }
-            return Ok(());
-        };
-        let mut staged = BTreeMap::new();
-        let mut changed = BTreeSet::new();
-        let mut private = BTreeMap::<SessionKey, Vec<Vec<u8>>>::new();
-        let mut packets = Vec::new();
-        let mut heals = Vec::new();
-        for (key, player) in &active {
-            let mut gateway = self.sessions[key].gateway.clone();
-            let out = gateway.tick_shared_effects(&mut field, now_ms)?;
-            if let Some(heal) = out.group_heal {
-                heals.push((player.guid, gateway.state().zone_id, heal));
-            }
-            resync |= out.changed;
-            if out.changed {
-                changed.insert(*key);
-            }
-            for reply in out.replies {
-                if field_packet(&reply) {
-                    packets.push(reply);
-                } else {
-                    private.entry(*key).or_default().push(reply);
-                }
-            }
-            staged.insert(*key, gateway);
-        }
-        if let Some((driver, _)) = active.first() {
-            let players = active.iter().map(|(_, p)| p.clone()).collect::<Vec<_>>();
-            let (out, hits) = staged
-                .get_mut(driver)
-                .unwrap()
-                .tick_shared_motion(&mut field, &players, now_ms, elapsed)?;
-            resync |= out.changed;
-            packets.extend(out.replies.into_iter().filter(|p| field_packet(p)));
-            for (key, player) in &active {
-                let damage = hits
-                    .iter()
-                    .filter(|(guid, _)| *guid == player.guid)
-                    .map(|(_, damage)| *damage)
-                    .fold(0_u32, u32::saturating_add);
-                let engaged = field.enemies_targeting(player.guid);
-                let gateway = staged.get_mut(key).unwrap();
-                let damage = gateway.receive_field_damage(damage, now_ms, engaged)?;
-                // Evaluate the personal escort against this frame's canonical enemies,
-                // after the owner has taken damage. Neither actor nor progress is shared.
-                let escort = gateway.tick_harley_shared(&field, now_ms)?;
-                if damage.changed || escort.changed {
-                    changed.insert(*key);
-                }
-                let replies = private.entry(*key).or_default();
-                replies.extend(damage.replies);
-                replies.extend(escort.replies);
-            }
-        }
-        // NPC/resource changes and packets publish only after affected saves. A player whose save
-        // fails keeps the state on disk, gets nothing of this tick and leaves; the field goes on.
-        for key in &changed {
-            let Some(session) = self.sessions.get_mut(key) else { continue };
-            if let Err(error) = save(&session.state_path, &staged[key].snapshot()) {
-                session.fail_save(error);
-                staged.remove(key);
-                private.remove(key);
-                heals.retain(|(caster, ..)| *caster != session.character_guid);
-            }
-        }
-        for (key, gateway) in staged {
-            self.sessions.get_mut(&key).unwrap().gateway = gateway;
-        }
-        self.membership.install_field(instance, field.clone());
-        for (key, replies) in private {
-            let Some(session) = self.sessions.get_mut(&key) else {
-                continue;
-            };
-            for reply in replies {
-                if let Err(error) = session.queue_shared_message(&wrap_application(&reply)) {
-                    Self::refuse_field_delivery(session, error);
-                    break;
-                }
-            }
-        }
-        let deliveries = self
-            .sessions
-            .values()
-            .flat_map(|recipient| {
-                field_packets_for(
-                    recipient,
-                    &self.membership,
-                    &self.world.players,
-                    instance,
-                    &packets,
-                    &recipient.known_npcs,
-                )
-            })
-            .collect::<Vec<_>>();
-        self.queue_field_deliveries(deliveries);
-        if resync {
-            self.sync_field_views(instance, &field, false, now_ms)?;
-        }
-        // Relay only after the tick commits, so staged gateways cannot overwrite a heal.
-        for (caster, zone, heal) in heals {
-            self.world.heal_group(caster, zone, heal, &mut self.membership, &mut self.sessions);
-        }
-        Ok(())
-    }
-
-    fn sync_field_views(
-        &mut self,
-        instance: i32,
-        field: &osfr_tools::encounter::SharedFieldState,
-        hold_deaths: bool,
-        now_ms: u64,
-    ) -> Result<(), Box<dyn std::error::Error>> {
-        let candidates = field.interest_candidates(hold_deaths);
-        let Some(row) = self.membership.instance(instance) else {
-            return Ok(());
-        };
-        let zone = ZoneInstance::from_world(row.zone_id, instance)?;
-        // Reuse W96's grid for candidates, never the capped PC observer sets.
-        let nearby: BTreeSet<_> = candidates
-            .iter()
-            .flat_map(|npc| self.world.players.nearby_sessions(zone, npc.position))
-            .collect();
-        let ambient_from = self.npc_ambient_ms;
-        let ambient_world = (&self.world.players, &self.membership, zone, instance);
-        for session in self.sessions.values_mut() {
-            let Some((location_instance, ready)) = self
-                .membership
-                .player_location(session.character_guid)
-                .map(|l| (l.instance_id, l.ready))
-            else {
-                continue;
-            };
-            if location_instance != instance {
-                continue;
-            }
-            // Same tested predicate as field delivery: readiness and a loaded
-            // world must both hold before this viewer may keep actors.
-            let valid = field_recipient_matches(
-                session.gateway.is_world_loaded(),
-                Some((location_instance, ready)),
-                instance,
-            );
-            // (T507) Ambient before the unchanged-view skip so idle NPCs animate
-            // every tick. `hold_deaths` marks the first pass of this instance;
-            // later resync passes in the same tick must not repeat the window.
-            if valid && hold_deaths {
-                ambient::queue_due(session, ambient_world, ambient_from, now_ms);
-            }
-            let fields: Vec<_> = candidates
-                .iter()
-                .copied()
-                .filter(|npc| {
-                    nearby.contains(&session.id)
-                        && (field.health(npc.guid) != Some(0)
-                            || session.known_npcs.contains(&npc.guid))
-                })
-                .collect();
-            let revision = session
-                .gateway
-                .gameplay()
-                .map_or(0, |game| game.npc_visibility_revision());
-            let quest_revision = session
-                .gateway
-                .gameplay()
-                .map_or(0, |game| game.quest_marker_revision());
-            if valid
-                && session.npc_visibility_revision == Some(revision)
-                && session.quest_marker_revision == quest_revision
-                && session.npc_view_position == Some(session.gateway.state().position)
-                && session.npc_view_fields == fields
-            {
-                continue;
-            }
-            // A session that loses readiness or its loaded world remains in this
-            // instance until re-entry. Remove actors it still knows through the
-            // original 35/3 path (client dispatcher 0x00930714, reader 0x008d69f0).
-            // Sessions in another instance keep their own view and are reconciled
-            // by that instance.
-            let game = session.gateway.gameplay().filter(|_| valid);
-            let state = session.gateway.state();
-            let zone_id = state.zone_id;
-            let (known, mut outgoing) = match game.and_then(Gameplay::npc_table) {
-                Some(table) if session.npc_visibility_revision != Some(revision) => {
-                    session
-                        .passive_draws
-                        .reconcile(table, zone_id, &session.known_npcs)
-                }
-                _ => (std::borrow::Cow::Borrowed(&session.known_npcs), Vec::new()),
-            };
-            let wanted = if let Some(game) = game {
-                let (wanted, packets) = game.shared_npc_view(state, &fields, &known)?;
-                outgoing.extend(packets);
-                if session.quest_marker_revision != quest_revision {
-                    let kept = known.intersection(&wanted).copied().collect();
-                    outgoing.extend(game.quest_marker_packets(&kept));
-                }
-                wanted
-            } else {
-                let (wanted, packets) = NpcVisibility::hidden_view(&known);
-                outgoing.extend(packets);
-                wanted
-            };
-            let added: Vec<_> = wanted.difference(&known).copied().collect();
-            for &guid in &added {
-                if !session.known_npcs.contains(&guid) {
-                    outgoing.extend(field.initialization(guid)?);
-                }
-            }
-            if let Err(error) = outgoing
-                .iter()
-                .try_for_each(|reply| session.queue_shared_message(&wrap_application(reply)))
-            {
-                Self::refuse_field_delivery(session, error);
-                continue;
-            }
-            if !added.is_empty() || wanted.len() != session.known_npcs.len() {
-                let table = session.gateway.gameplay().and_then(Gameplay::npc_table);
-                session.passive_draws.commit(table, zone_id, &wanted, &added);
-            }
-            session.npc_visibility_revision = Some(revision);
-            session.quest_marker_revision = quest_revision;
-            session.known_npcs = wanted;
-            session.npc_view_position = valid.then_some(session.gateway.state().position);
-            session.npc_view_fields = fields;
-        }
-        Ok(())
-    }
-
     pub fn new(options: Options) -> Result<Self, Box<dyn std::error::Error>> {
         Self::with_limit(options, MAX_SESSIONS)
     }
@@ -3342,7 +2959,7 @@ impl Server {
         let studio = (options.dev_tools && options.studio_port != 0)
             .then(|| admin_http::bind_logged(studio_at, "studio", true))
             .flatten();
-        let card = if card_game { card_listener::open(&options)? } else { None };
+        let card = if card_game { card_listener::open(&options, max_sessions)? } else { None };
         world
             .social
             .set_group_invite_ttl(options.group_invite_ttl_ms)?;
@@ -3389,7 +3006,6 @@ impl Server {
             portraits: None,
             admin: None,
             studio_assets: BTreeMap::new(),
-            faulted_fields: BTreeSet::new(),
             dormant_fields: BTreeSet::new(),
             npc_ambient_ms: 0,
             handshakes: IpLimiter::new(HANDSHAKES_PER_IP.0, HANDSHAKES_PER_IP.1, 1024),
@@ -3601,6 +3217,7 @@ impl Server {
             let unix_ms = osfr_tools::client_areas::unix_now_ms();
             client_area_routing::season_tick(&mut self.world, &mut self.sessions, unix_ms);
             client_area_routing::banner_tick(&mut self.world, &mut self.sessions, now_ms);
+            world_event_routing::realm_routing::tick(self, now_ms, unix_ms);
             world_event_routing::tick(&mut self.world, &mut self.sessions, now_ms, unix_ms);
             boombox_routing::tick(&mut self.world, &mut self.sessions, now_ms);
             cake_routing::tick(&mut self.world, &mut self.sessions, now_ms);
@@ -3613,7 +3230,7 @@ impl Server {
                 continue;
             };
             let result = contain(|| {
-                if let Some(error) = current.save_error.take() {
+                if let Some(error) = current.fault.take() {
                     return Err(error.into());
                 }
                 if tick_due {
@@ -3624,6 +3241,7 @@ impl Server {
                         &mut self.membership,
                         &mut self.sessions,
                     )?;
+                    silent_runner::halt(&mut current, &mut self.world, &mut self.sessions);
                 }
                 current.flush(&self.socket, peer_ms)
             });
@@ -4343,7 +3961,7 @@ impl Server {
                 let snapshot = session.gateway.snapshot();
                 if let Err(error) = save(&session.state_path, &snapshot) {
                     failed_pose = Some(snapshot.character);
-                    session.save_error.get_or_insert(error.kind().into());
+                    session.fault = Some(save_failure::marked(error.kind().into()));
                     return Err(error.into());
                 }
                 Ok(())
@@ -4393,8 +4011,8 @@ impl Server {
                 fault("delivery");
             }
         }
-        if let Some(error) = &session.save_error {
-            event(save_failure::lost_changes(&session, error.kind()));
+        if let Some(lost) = save_failure::lost_changes(&session) {
+            event(lost);
         }
         event(json!({"event":"session_ended","reason":reason}));
         if let Some(trace) = &session.trace

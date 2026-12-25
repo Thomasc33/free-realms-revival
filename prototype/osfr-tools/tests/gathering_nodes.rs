@@ -42,6 +42,7 @@ use osfr_tools::{
 };
 use serde_json::{Value, json};
 use std::{
+    collections::{BTreeMap, BTreeSet},
     fs,
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
@@ -1862,6 +1863,15 @@ fn every_placed_plant_and_node_is_clickable_and_answers() {
                 *z == u64::from(zone) && (p[0] as f32 - at[0]).abs() < 1e-3 && (p[1] as f32 - at[2]).abs() < 1e-3
             })
     };
+    // A find for one job stands only for that job: its spots, with the job that sees them.
+    let for_one_job: Vec<(i32, [f64; 2])> = list("spawns")
+        .filter_map(|spawn| {
+            let pool = list("pools").find(|pool| pool["key"] == spawn["pool_key"]).unwrap();
+            let kind = list("node_types").find(|kind| kind["key"] == pool["node_type"]).unwrap();
+            let at = |i: usize| spawn["position"][i].as_f64().unwrap();
+            Some((kind["only_job"].as_i64()? as i32, [at(0), at(2)]))
+        })
+        .collect();
     let mut rows: Vec<_> = nodes
         .actors()
         .filter(|actor| !is_seasonal(actor.position))
@@ -1887,10 +1897,32 @@ fn every_placed_plant_and_node_is_clickable_and_answers() {
     let mut base = base;
     base.bind_npc_quest_catalogue(&dir, 1).unwrap();
     let (steps, worlds) = pickup_worlds(&dir, &base);
+    let as_job: BTreeMap<i32, Gameplay> = for_one_job
+        .iter()
+        .map(|(job, _)| *job)
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .map(|job| {
+            let mut state = base.state();
+            let profiles = state.profiles.as_mut().expect("the shipped world has jobs");
+            profiles.unlocked.insert(job);
+            profiles.active = job;
+            profiles.experience.entry(job).or_insert(0);
+            let mut game = Gameplay::load(&dir, Some(state)).unwrap();
+            game.bind_npc_quest_catalogue(&dir, 1).unwrap();
+            // The next tick lays out what the new job sees.
+            let who = CharacterState { guid: 1, zone_id: 0, position: [0.0; 3], rotation: [1.0, 0.0, 0.0] };
+            game.tick(&who, 1_000).unwrap();
+            (job, game)
+        })
+        .collect();
     let mut faults = Vec::new();
     for (guid, at, name, wild, zone) in &rows {
         let step = nodes.pickup_kind(*guid).map(|key| steps[key]);
-        let mut game = step.flatten().map_or(&base, |i| &worlds[i]).clone();
+        let job = (for_one_job.iter())
+            .find(|(_, p)| !wild && (p[0] as f32 - at[0]).abs() < 1e-3 && (p[1] as f32 - at[2]).abs() < 1e-3)
+            .map(|(job, _)| &as_job[job]);
+        let mut game = job.unwrap_or_else(|| step.flatten().map_or(&base, |i| &worlds[i])).clone();
         let who = CharacterState {
             guid: 1,
             zone_id: *zone,

@@ -143,7 +143,7 @@ pub(crate) fn eligible(
 
 /// One member's share: counted on a staged copy, saved, then installed. A refusal changes nothing
 /// for that member; a failed save ends that member's session.
-fn give(server: &mut Server, key: SessionKey, credit: QuestEvent, now_ms: u64) {
+pub(crate) fn give(server: &mut Server, key: SessionKey, credit: QuestEvent, now_ms: u64) {
     let Some(session) = server.sessions.get_mut(&key) else {
         return;
     };
@@ -163,7 +163,7 @@ fn give(server: &mut Server, key: SessionKey, credit: QuestEvent, now_ms: u64) {
     };
     if out.changed {
         if let Err(error) = save(&session.state_path, &staged.snapshot()) {
-            return session.fail_save(error);
+            return session.fail(error);
         }
         session.gateway = staged;
     }

@@ -233,8 +233,9 @@
     {
       "id": "waves",
       "kind": "defeat",
-      "text_id": 417401,
+      "text_id": 42068,
       "target": {
+        "actor": "boss",
         "waves": [
           "w1",
           "w2",
@@ -246,7 +247,7 @@
     {
       "id": "boss",
       "kind": "defeat",
-      "text_id": 0,
+      "text_id": 417401,
       "target": {
         "actor": "boss"
       },
@@ -497,6 +498,10 @@
     {
       "kind": "reconstructed",
       "evidence": "(R) rc-0137 prize wheel (2026-11-12): 'Robgoblin Geomancer!' has no wheel of its own on the wiki; the wiki's item pages put its prize wheel with 'Mugwort's Hollow' (Ninja's Jagged Scythe of Flame Wave; Wizard's Jewel Wand of Tsunami; Warrior’s Double Axe of Warcry; Medic's Megasaw of Immunization), so it spins that wheel, from fandom 'Mugwort's Hollow' (revision 49142), one per combat job, and 97 coins. Conflict: its own row says difficulty 2 (the fork's), while 'Mugwort's Hollow' is difficulty 4; the fight keeps its difficulty. The same pages also name Oasis of Peril!, mugwort_s_hollow, oasis_of_peril. Medic: the wiki's 'Pressure Wave Medic Pants' is 'Pressure Wave Medic Fatigues' in our record dungeons/mugwort_s_hollow.json; Warrior: the wiki's 'Threat Range Warrior Greaves' is 'Threat Range Warrior Breeches' in our record dungeons/mugwort_s_hollow.json."
+    },
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) Goals: text 417401 names the boss, so it is the boss's goal. The waves before the boss show the client's own line 42068 'Defeat all robgoblins.'; which line the original showed for them, if any, is not known. (R) The line says all, so its goal counts the boss too and is ticked only when the last opponent is down."
     }
   ]
 }

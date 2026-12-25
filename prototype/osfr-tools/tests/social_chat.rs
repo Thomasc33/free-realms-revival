@@ -326,6 +326,27 @@ fn ignored_senders_stay_filtered_across_typed_and_quick_channels_and_reconnects(
 }
 
 #[test]
+fn area_chat_reaches_the_senders_own_area_whatever_the_request_claims() {
+    let mut sessions = [
+        session(1, 101, ("Alice", "One"), 1, 0.0, None, None),
+        session(2, 202, ("Bob", "Two"), 1, 900.0, None, None),
+        session(3, 303, ("Carol", "Three"), 1, 1.0, None, None),
+        session(4, 404, ("Dave", "Four"), 2, 1.0, None, None),
+        session(5, 505, ("Erin", "Five"), 2, 2.0, None, None),
+    ];
+    for (session, area) in sessions.iter_mut().zip([Some(20), Some(20), Some(7), None, None]) {
+        session.chat_area_id = area;
+    }
+    // The request still names area 7, which Alice has just left.
+    let typed = request(ChatChannel::Area, None);
+    let heard = |sender| resolve_recipients(&typed, sender, &sessions, &IgnoreLists::default()).unwrap();
+    assert_eq!(heard(1), [1, 2]);
+    assert_eq!(heard(4), [4, 5], "an instance is one area");
+    let line = server_chat_message(&typed, &sessions[0], None).unwrap();
+    assert_eq!(line.area_id, Some(20));
+}
+
+#[test]
 fn offline_tell_returns_the_clients_family_22_failure_packet() {
     let sessions = [session(1, 101, ("fixture-sender", ""), 1, 0.0, None, None)];
     let request = request(ChatChannel::Tell, Some(fixture_name("fixture-target", "")));

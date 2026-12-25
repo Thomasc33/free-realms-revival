@@ -173,6 +173,32 @@ pub fn item_reward(
     icon_id: i32,
     name_id: i32,
 ) -> io::Result<Vec<u8>> {
+    let look = [tint, icon_tint, icon_id, name_id];
+    item_bundle(REWARD_KIND_MYSTERY_CHEST, source_guid, player_guid, item_id, definition_id, quantity, look)
+}
+
+/// The same bundle with the ordinary reward kind: the client writes "You receive 1 Bow String"
+/// (`RewardPatternOne`) and opens no panel (`0x00b899f0` does that for kind 16 only).
+pub fn item_received(
+    player_guid: u64,
+    item: &crate::inventory::InventoryItem,
+    quantity: u32,
+    look: &crate::inventory::ItemPresentation,
+) -> io::Result<Vec<u8>> {
+    let look = [item.tint, look.icon_tint, look.icon_id, look.name_id];
+    let kind = crate::kart_rewards::REWARD_KIND_CURRENCY;
+    item_bundle(kind, player_guid, player_guid, item.id, item.definition_id, quantity, look)
+}
+
+fn item_bundle(
+    kind: i32,
+    source_guid: u64,
+    player_guid: u64,
+    item_id: i32,
+    definition_id: i32,
+    quantity: u32,
+    [tint, icon_tint, icon_id, name_id]: [i32; 4],
+) -> io::Result<Vec<u8>> {
     if item_id <= 0 {
         return Err(invalid("reward item instance id must be positive"));
     }
@@ -191,7 +217,7 @@ pub fn item_reward(
     bytes.extend_from_slice(&0i32.to_le_bytes()); // coin award
     bytes.extend_from_slice(&0i32.to_le_bytes()); // XP award
     bytes.extend_from_slice(&0i32.to_le_bytes()); // unresolved, zero
-    bytes.extend_from_slice(&REWARD_KIND_MYSTERY_CHEST.to_le_bytes());
+    bytes.extend_from_slice(&kind.to_le_bytes());
     bytes.extend_from_slice(&0i32.to_le_bytes()); // unresolved, zero
     bytes.extend_from_slice(&0i32.to_le_bytes()); // unresolved, zero
     bytes.extend_from_slice(&1.0f32.to_le_bytes()); // multiplier

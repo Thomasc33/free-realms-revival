@@ -114,6 +114,8 @@ impl EncounterEngine {
             // Hunters' Macannis, whom no player can hurt).
             let captive = e.fight_run().and_then(|run| run.freeable().into_iter().next());
             let exit = e.open_exit();
+            // One that takes no hit yet may be waiting for the player to come near.
+            let waiting = e.standing_enemies().into_iter().find(|e| e.2).map(|e| e.1);
             let mut enemies = e.standing_enemies().into_iter().filter(|e| !e.2);
             // Keep the selected enemy until it falls or becomes shielded.
             // Two circling attackers can swap nearest every tick, leaving
@@ -155,7 +157,8 @@ impl EncounterEngine {
                     clear_of_door = true;
                     (me, 0.0)
                 }
-                (None, None, None) => captive.map_or((me, 0.0), |(_, at)| (at, 1.5)),
+                (None, None, None) => captive.map(|(_, at)| at).or(waiting)
+                    .map_or((me, 0.0), |at| (at, 1.5)),
             };
             let arrived = if walk {
                 !down && approach(&mut me, &mut heading, destination, stop)

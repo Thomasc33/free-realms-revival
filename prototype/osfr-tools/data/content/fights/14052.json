@@ -293,8 +293,9 @@
     {
       "id": "waves",
       "kind": "defeat",
-      "text_id": 130377,
+      "text_id": 101373,
       "target": {
+        "actor": "boss",
         "waves": [
           "w1",
           "w2",
@@ -306,7 +307,7 @@
     {
       "id": "boss",
       "kind": "defeat",
-      "text_id": 0,
+      "text_id": 130377,
       "target": {
         "actor": "boss"
       },
@@ -549,6 +550,10 @@
     {
       "kind": "reconstructed",
       "evidence": "(R) rc-0137 prize wheel (2026-11-12): 'Brugo's Fishing Spot' has no wheel of its own on the wiki; the wiki's item pages put its prize wheel with 'Frostfang Caverns' (Ninja's Jagged Scythe of Shuriken Storm; Wizard's Jewel Wand of Firestorm; Warrior’s Double Axe of Earthquake; Medic's Megasaw of Alarm), so it spins that wheel, from fandom 'Frostfang Caverns' (revision 49145), one per combat job, and 97 coins. The same pages also name Prince of Low Tide!, frostfang_caverns, prince_of_low_tide."
+    },
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) Goals: text 130377 names the boss, so it is the boss's goal. The waves before the boss show the client's own line 101373 'Defeat all the Thugawug Bandits.'; which line the original showed for them, if any, is not known. (R) The line says all, so its goal counts the boss too and is ticked only when the last opponent is down."
     }
   ]
 }

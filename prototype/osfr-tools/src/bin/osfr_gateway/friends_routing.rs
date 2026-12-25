@@ -241,7 +241,7 @@ pub(super) fn public_session<'a>(
         && target.gateway.is_world_loaded()
         && target.gateway.state().guid == guid
         && target.gateway.state().zone_id == viewer.zone_id
-        && target.gateway.visiting_house().is_none())
+        && target.gateway.shared_scene().is_none())
     .then_some((player, target))
 }
 

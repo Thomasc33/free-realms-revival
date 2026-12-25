@@ -61,9 +61,9 @@ impl EncounterEngine {
             Act::Stance(stance) => self.memory(guid, field).set_stance(stance.clone()),
             Act::Phase(n) => self.memory(guid, field).set_phase(*n),
             Act::Attack(id) => self.memory(guid, field).ordered = Some(id.clone()),
-            Act::Say(line) => out.replies.push(wire::say(guid, &line.pick(guid, now_ms))),
+            Act::Say(line) => out.replies.push(self.said(guid, &line.pick(guid, now_ms))),
             Act::Telegraph { say, ms, attack } => {
-                out.replies.push(wire::say(guid, say));
+                out.replies.push(self.said(guid, say));
                 self.memory(guid, field).defer(
                     now_ms.saturating_add(u64::from(*ms)),
                     Act::Attack(attack.clone()),
@@ -144,6 +144,17 @@ impl EncounterEngine {
             }
         }
         out.changed = true;
+    }
+
+    /// `wire::say`, but a `speak` line is the actor's own chat: only here is its name known.
+    fn said(&self, guid: u64, line: &wire::Line) -> Vec<u8> {
+        (line.text.as_deref())
+            .filter(|_| line.how == wire::How::Speak)
+            .zip(self.enemy(guid))
+            .and_then(|(text, (actor, state))| {
+                crate::social_chat::actor_line(guid, &actor.name, text, state.position)
+            })
+            .unwrap_or_else(|| wire::say(guid, line))
     }
 
     /// Compile authored attacks before a direct engine user can install a battle roster.

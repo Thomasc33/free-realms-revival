@@ -1,0 +1,229 @@
+{
+  "schema_version": 1,
+  "id": 14026,
+  "kind": "battle",
+  "title_id": 141037,
+  "description_id": 418770,
+  "icon_id": 11413,
+  "difficulty": 3,
+  "entry": {
+    "min_combat_level": 5,
+    "starter": {
+      "definition": "grave_elemental",
+      "at": [
+        -2337.7,
+        -32.4,
+        1253.7
+      ],
+      "roam": 5
+    }
+  },
+  "place": {
+    "zone": 1249,
+    "arena": "bs_random_encounter_01",
+    "arrive": [
+      143.66,
+      2.9,
+      135.52
+    ],
+    "exit_door": [
+      145.43,
+      3.78,
+      143.75
+    ]
+  },
+  "rules": {
+    "knockouts": 10,
+    "group_max": 4,
+    "time_limit_s": 0,
+    "retry": true,
+    "score": {
+      "per_enemy": 300,
+      "per_knockout_left": 25000,
+      "knockout_penalty": 5000,
+      "quick_value": 100000,
+      "quick_loss_per_s": 500
+    }
+  },
+  "kinds": {
+    "grave_elemental": {
+      "definition_id": 930011,
+      "name": "Grave Elemental",
+      "name_id": 115851,
+      "model_id": 767,
+      "rank": "normal"
+    },
+    "lesser_grave_elemental": {
+      "definition_id": 950041,
+      "name": "Lesser Grave Elemental",
+      "name_id": 115850,
+      "model_id": 767,
+      "rank": "normal",
+      "scale": 0.85
+    }
+  },
+  "actors": {},
+  "points": {
+    "w1": [
+      [
+        120.6,
+        3.26,
+        130.26
+      ],
+      [
+        117.31,
+        2.87,
+        133.89
+      ],
+      [
+        118.64,
+        3.04,
+        127.44
+      ]
+    ],
+    "w2_grave": [
+      [
+        118.66,
+        3.31,
+        160.17
+      ],
+      [
+        116.16,
+        1.92,
+        142.21
+      ]
+    ],
+    "w2_lesser": [
+      [
+        124.13,
+        3.36,
+        150.81
+      ],
+      [
+        141.15,
+        2.78,
+        177.67
+      ]
+    ],
+    "w3": [
+      [
+        148.18,
+        4.03,
+        160.29
+      ],
+      [
+        155.19,
+        4.1,
+        150.67
+      ],
+      [
+        166.77,
+        4.89,
+        134.0
+      ],
+      [
+        152.18,
+        2.14,
+        168.11
+      ]
+    ]
+  },
+  "waves": [
+    {
+      "id": "w1",
+      "when": {
+        "fight_started": {
+          "after_ms": 1500
+        }
+      },
+      "spawn": [
+        {
+          "definition": "lesser_grave_elemental",
+          "count": 3,
+          "at": "w1"
+        }
+      ]
+    },
+    {
+      "id": "w2",
+      "when": {
+        "wave_left": {
+          "wave": "w1",
+          "left": 0
+        }
+      },
+      "spawn": [
+        {
+          "definition": "grave_elemental",
+          "count": 2,
+          "at": "w2_grave"
+        },
+        {
+          "definition": "lesser_grave_elemental",
+          "count": 2,
+          "at": "w2_lesser"
+        }
+      ]
+    },
+    {
+      "id": "w3",
+      "when": {
+        "wave_left": {
+          "wave": "w2",
+          "left": 0
+        }
+      },
+      "spawn": [
+        {
+          "definition": "grave_elemental",
+          "count": 4,
+          "at": "w3"
+        }
+      ]
+    }
+  ],
+  "objectives": [
+    {
+      "id": "waves",
+      "kind": "defeat",
+      "text_id": 418774,
+      "target": {
+        "waves": [
+          "w1",
+          "w2",
+          "w3"
+        ]
+      },
+      "primary": true
+    }
+  ],
+  "script": [],
+  "rewards": {
+    "coins": 25,
+    "job_xp": 50,
+    "wheel": [],
+    "drops": []
+  },
+  "source": [
+    {
+      "kind": "client",
+      "evidence": "Global.Text 141037 'Grave Danger!' (title), 418770 'Grave Elementals have claimed the sunken graveyard in Blackspore as their territory...' (card), 418774 'Defeat Grave Elementals' (goal), 115851 'Grave Elemental', 115850 'Lesser Grave Elemental'; Models.txt 767 graveelemental_m_skullwgraves.adr."
+    },
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) Texts 418770 and 418774 stand together with 418773 'Defeat a group of Grave Elementals in the wilds of Blackspore.' and may belong to a quest; the client has no other card or goal line for this battle."
+    },
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) The arena, its entry and exit and every spot are Tormented Spirits!' (fights/14025.json), the battle beside it in the same graveyard. Icon 11413 is that battle's too."
+    },
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) Difficulty 3 and level 5: the catalogue's Grave Elemental is level 5 (enemies.json). The three waves, sizes, knockouts, score, coins and XP are local balance: tune them here."
+    },
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) No source at hand gives this battle's prize wheel, so the wheel is empty and the card shows none."
+    }
+  ]
+}

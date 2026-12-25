@@ -304,8 +304,9 @@ struct Client {
 impl Client {
     fn connect(server: &mut Server, connection_id: u32) -> Self {
         let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+        // The handshake has one answer; a busy computer may take its time over it.
         socket
-            .set_read_timeout(Some(Duration::from_millis(20)))
+            .set_read_timeout(Some(Duration::from_secs(2)))
             .unwrap();
         let mut request = vec![0, 1];
         request.extend_from_slice(&3u32.to_be_bytes());
@@ -315,10 +316,13 @@ impl Client {
         socket
             .send_to(&request, server.local_addr().unwrap())
             .unwrap();
-        server.step().unwrap();
+        server.test_step_after_send().unwrap();
         let mut response = [0; 64];
         let (length, _) = socket.recv_from(&mut response).unwrap();
         assert!(length >= 10);
+        socket
+            .set_read_timeout(Some(Duration::from_millis(20)))
+            .unwrap();
         assert_eq!(&response[..2], &[0, 2]);
         let seed = u32::from_be_bytes(response[6..10].try_into().unwrap());
         let codec = Codec::new(seed, 3, true, MAX_MESSAGE).unwrap();
@@ -352,7 +356,7 @@ impl Client {
         self.clock_ms += 1;
         for wire in self.sender.poll(self.clock_ms).unwrap() {
             self.socket.send_to(&wire, self.server).unwrap();
-            server.step().unwrap();
+            server.test_step_after_send().unwrap();
         }
         self.drain(server)
     }
@@ -383,17 +387,17 @@ impl Client {
                         // the partial batch below.
                         pending_acks += 1;
                         if pending_acks == 32 {
-                            server.step().unwrap();
+                            server.test_step_after_send().unwrap();
                             pending_acks = 0;
                         }
                     } else {
-                        server.step().unwrap();
+                        server.test_step_after_send().unwrap();
                     }
                 }
             }
         }
         if self.batch_acks && pending_acks > 0 {
-            server.step().unwrap();
+            server.test_step_after_send().unwrap();
         }
         messages
     }
@@ -588,7 +592,7 @@ fn disconnect(client: &Client, server: &mut Server) {
     fields.extend_from_slice(&[0, 0]);
     let wire = client.codec.encode(5, &fields).unwrap();
     client.socket.send_to(&wire, client.server).unwrap();
-    server.step().unwrap();
+    server.test_step_after_send().unwrap();
 }
 
 fn move_player(client: &mut Client, server: &mut Server, guid: u64, x: f32) {
@@ -1022,7 +1026,7 @@ fn the_seventeenth_connection_is_refused() {
     socket
         .send_to(&request, server.local_addr().unwrap())
         .unwrap();
-    server.step().unwrap();
+    server.test_step_after_send().unwrap();
     assert!(
         socket.recv_from(&mut [0; 64]).is_err(),
         "no handshake reply past the cap"
@@ -1236,7 +1240,7 @@ fn two_clients_share_world_routing_but_keep_their_sessions_and_saves() {
     disconnect.extend_from_slice(&[0, 0]);
     let wire = first.codec.encode(5, &disconnect).unwrap();
     first.socket.send_to(&wire, first.server).unwrap();
-    server.step().unwrap();
+    server.test_step_after_send().unwrap();
     let disconnected = second.drain(&mut server);
     assert!(disconnected.iter().any(|message| is_family(message, 35, 3)));
     assert!(
@@ -2174,14 +2178,14 @@ fn has_text(messages: &[Vec<u8>], needle: &str) -> bool {
 }
 
 /// The group id snapshot's member GUIDs in roster order (40/8 reader
-/// `0093daf0` case 8 -> `0092aed0`: two i16, count, member rows).
+/// `0093daf0` case 8 -> `0092aed0`: header, count, member rows).
 fn group_snapshot_guids(messages: &[Vec<u8>]) -> Vec<Vec<u64>> {
     messages
         .iter()
         .filter_map(|message| {
             let body = family_body(message, 40, 8)?;
-            let count = i32::from_le_bytes(body.get(8..12)?.try_into().ok()?);
-            let mut at = 12;
+            let count = i32::from_le_bytes(body.get(4..8)?.try_into().ok()?);
+            let mut at = 8;
             let mut guids = Vec::new();
             for _ in 0..count {
                 guids.push(u64::from_le_bytes(body.get(at..at + 8)?.try_into().ok()?));
@@ -3083,7 +3087,7 @@ fn two_players_keep_their_own_wield_type() {
     assert_eq!(wields(3), [MEDIC_WIELD]);
 }
 
-/// The accessor behind AddPc fails to 0: an empty weapon slot, a default-state
+/// The accessor behind AddPc fails to 0: an empty weapon slot, a held
 /// weapon whose definition the catalogue lacks (the load keeps that link, R),
 /// and a negative content value. Inventory owns the lookup, so its content is
 /// what this edits.
@@ -3114,15 +3118,27 @@ fn no_weapon_unknown_definition_and_negative_values_are_zero() {
     }
     assert_eq!(load(&catalogue).equipped_wield_type(T335_BRAWLER), 0);
 
-    // The default state's Brawler weapon is item 4235 (definition 13658).
-    catalogue["initial_state"] = serde_json::Value::Null;
+    // A character with two weapons, of which the catalogue lacks the Brawler's.
+    let mut character = catalogue["default_state"].clone();
+    for (profile, item, definition) in [(T335_BRAWLER, 4235, 13_658), (2, 4236, 4824)] {
+        let slot = character["equipment"].as_array_mut().unwrap().iter_mut()
+            .find(|entry| entry["profile_id"] == json!(profile) && entry["slot"] == json!(7)).unwrap();
+        slot["item_id"] = json!(item);
+        let items = character["items"].as_array_mut().unwrap();
+        items.retain(|held| held["id"] != json!(item));
+        items.push(json!({
+            "id": item, "definition_id": definition, "tint": 0, "count": 1, "consumed_count": 0,
+            "last_cast_time": i32::MAX, "rental": null, "ability_count": 0, "activate_enabled": false
+        }));
+    }
+    catalogue["initial_state"] = character;
     catalogue["definitions"]
         .as_array_mut()
         .unwrap()
         .retain(|row| row["id"] != json!(13_658));
-    let defaults = load(&catalogue);
+    let held = load(&catalogue);
     assert_eq!(
-        defaults
+        held
             .state()
             .equipment
             .iter()
@@ -3130,9 +3146,9 @@ fn no_weapon_unknown_definition_and_negative_values_are_zero() {
             .map(|entry| entry.item_id),
         Some(4235)
     );
-    assert_eq!(defaults.equipped_wield_type(T335_BRAWLER), 0);
+    assert_eq!(held.equipped_wield_type(T335_BRAWLER), 0);
     assert_eq!(
-        defaults.equipped_wield_type(2),
+        held.equipped_wield_type(2),
         9,
         "a known weapon still reads"
     );

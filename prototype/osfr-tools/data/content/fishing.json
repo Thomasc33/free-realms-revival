@@ -109,6 +109,7 @@
     {
       "key": "sacred_grove_shallows",
       "name": "Sacred Grove Shallows",
+      "collection_id": 302,
       "fish": [
         "flutterfish",
         "slugmud_skipper",
@@ -166,6 +167,7 @@
     {
       "key": "bramblebacks_bayou",
       "name": "Brambleback's Bayou",
+      "collection_id": 304,
       "fish": [
         "creeping_cod",
         "bitter_betta",
@@ -220,6 +222,7 @@
     {
       "key": "darklit_lagoon",
       "name": "Darklit Lagoon",
+      "collection_id": 303,
       "fish": [
         "creeping_cod",
         "ink_cod",
@@ -273,6 +276,7 @@
     {
       "key": "rainbow_lake",
       "name": "Rainbow Lake",
+      "collection_id": 301,
       "fish": [
         "flutterfish",
         "finless_fish",
@@ -328,6 +332,7 @@
     {
       "key": "wintery_basin",
       "name": "Wintery Basin",
+      "collection_id": 299,
       "fish": [
         "winter_piranha",
         "frostgill_smelt",
@@ -382,6 +387,7 @@
     {
       "key": "frostbitten_banks",
       "name": "Frostbitten Banks",
+      "collection_id": 300,
       "fish": [
         "winter_piranha",
         "chilly_grouper",

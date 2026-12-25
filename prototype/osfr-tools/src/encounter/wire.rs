@@ -604,6 +604,8 @@ pub enum How {
     Green,
     Red,
     System,
+    /// Literal text said by the actor itself, over its head and in chat.
+    Speak,
     /// Speakerless, localized system notifications rather than actor dialogue.
     NoticeRed,
     NoticeGreen,
@@ -831,7 +833,7 @@ pub fn say(guid: u64, line: &Line) -> Vec<u8> {
                 How::White => Some(0), // 00b14cd9: 0180123c, 0xFFFFFF
                 How::Red => Some(1),
                 How::Green => Some(3),
-                How::Bubble | How::System => None,
+                How::Bubble | How::System | How::Speak => None,
             };
             crate::chat::actor_say(guid, id, colour)
         }

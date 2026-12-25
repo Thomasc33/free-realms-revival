@@ -76,18 +76,19 @@
     "named_video_stock_claims_without_item_id": 0,
     "named_content_stock_claims": 11,
     "item_names_considered": 1145,
-    "items_resolved": 2404,
-    "items_ambiguous": 20,
+    "items_resolved": 2502,
+    "items_ambiguous": 18,
     "items_unmatched": 82,
     "unique_name_id_matches_missing_from_startup": 0,
     "no_exact_name_id_match": 81,
     "member_only_flags_recovered": 0,
-    "items_with_stores_price": 2404,
+    "items_with_stores_price": 2502,
     "mapped_items_without_stores_price": 0,
     "vendors_with_runtime_item_ids": 175,
     "t797_pet_kit_rows": 326,
     "reconstructed_vendors": 69,
-    "reconstructed_stock_rows": 411
+    "reconstructed_stock_rows": 411,
+    "shop_item_rows_stocked": 98
   },
   "vendors": [
     {
@@ -4399,10 +4400,18 @@
           "sell_price_coins": null,
           "member_only": null,
           "price_basis": "Client Cost and the 100-coin quest quote (M33).",
-          "source_tags": ["client", "wiki", "stores"],
+          "source_tags": [
+            "client",
+            "wiki",
+            "stores"
+          ],
           "stock_source": {
             "kind": "client",
-            "string_ids": [76283, 76285, 93621],
+            "string_ids": [
+              76283,
+              76285,
+              93621
+            ],
             "claim": "Buy the diploma through Doctor Callahan's merchant option during Medic: Paying Your Student Debts."
           },
           "item_source": {
@@ -4420,7 +4429,9 @@
           "runtime_eligible": true
         }
       ],
-      "item_ids": [77],
+      "item_ids": [
+        77
+      ],
       "stock_completeness": "partial_evidence_reference"
     },
     {
@@ -4440,10 +4451,17 @@
           "sell_price_coins": null,
           "member_only": null,
           "price_basis": "Client Cost and the 6000-coin quest quote (W21).",
-          "source_tags": ["client", "wiki", "stores"],
+          "source_tags": [
+            "client",
+            "wiki",
+            "stores"
+          ],
           "stock_source": {
             "kind": "client",
-            "string_ids": [94100, 938],
+            "string_ids": [
+              94100,
+              938
+            ],
             "claim": "Buy a Blue Singing Crystal from Therin. Requires Warrior: Hero in the Making."
           },
           "item_source": {
@@ -4470,10 +4488,17 @@
           "sell_price_coins": null,
           "member_only": null,
           "price_basis": "Client Cost and the 6000-coin quest quote (W21).",
-          "source_tags": ["client", "wiki", "stores"],
+          "source_tags": [
+            "client",
+            "wiki",
+            "stores"
+          ],
           "stock_source": {
             "kind": "client",
-            "string_ids": [130603, 938],
+            "string_ids": [
+              130603,
+              938
+            ],
             "claim": "Buy a Red Singing Crystal from Therin. Requires Warrior: Hero in the Making."
           },
           "item_source": {
@@ -4491,7 +4516,10 @@
           "runtime_eligible": true
         }
       ],
-      "item_ids": [45090, 45091],
+      "item_ids": [
+        45090,
+        45091
+      ],
       "stock_completeness": "partial_evidence_reference"
     },
     {
@@ -8078,7 +8106,6 @@
           },
           "runtime_eligible": true
         },
-
         {
           "item_id": 75579,
           "item_name": "Blacksmith's Tongs of Timing IV",
@@ -8285,7 +8312,6 @@
           },
           "runtime_eligible": true
         },
-
         {
           "item_id": 75644,
           "item_name": "Blacksmith's Flair Shard of Tempests",
@@ -14443,7 +14469,7 @@
       "npc_id": 9500000128,
       "npc_name": "Falemicent",
       "npc_content_file": "briarwood.json",
-      "vendor_stock_description": "Adept Wizard set; Ornate Wands of Transmutation, Energy, Arcane Fire, Lightning, Vortex, Glaciers. Added 15 Oct 2013.",
+      "vendor_stock_description": "Adept Wizard set; Ornate Wands of Transmutation, Energy, Arcane Fire, Lightning, Vortex, Glaciers. Added 15 Oct 2013. (R) Also, with their colour copies: Adept Wizard Hat.",
       "wiki_stock_page": {
         "title": "Falemicent",
         "url": "https://freerealms.fandom.com/wiki/Falemicent",
@@ -15177,6 +15203,135 @@
           "variant_sibling_item_ids": [
             76443
           ]
+        },
+        {
+          "item_id": 76446,
+          "item_name": "Adept Wizard Hat",
+          "source_stock_name": "Adept Wizard Hat",
+          "item_name_id": 133454,
+          "purchase_price_coins": 1076,
+          "member_price_coins": 968,
+          "sell_price_coins": 107,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Falemicent",
+            "url": "https://freerealms.fandom.com/wiki/Falemicent",
+            "revision_timestamp": "2025-03-26T23:11:35Z",
+            "section": "Sells",
+            "listed_as": "Adept Wizard Hat",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table.json",
+            "name_id": 133454,
+            "english_text": "Adept Wizard Hat",
+            "class": 8,
+            "min_profile_rank": 16,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 76446,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79151,
+          "item_name": "Adept Wizard Hat",
+          "source_stock_name": "Adept Wizard Hat",
+          "item_name_id": 133454,
+          "purchase_price_coins": 1076,
+          "member_price_coins": 968,
+          "sell_price_coins": 107,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Falemicent",
+            "url": "https://freerealms.fandom.com/wiki/Falemicent",
+            "revision_timestamp": "2025-03-26T23:11:35Z",
+            "section": "Sells",
+            "listed_as": "Adept Wizard Hat",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 133454,
+            "english_text": "Adept Wizard Hat",
+            "class": 8,
+            "min_profile_rank": 16,
+            "item_type": 80002,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79151,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79152,
+          "item_name": "Adept Wizard Hat",
+          "source_stock_name": "Adept Wizard Hat",
+          "item_name_id": 133454,
+          "purchase_price_coins": 1076,
+          "member_price_coins": 968,
+          "sell_price_coins": 107,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Falemicent",
+            "url": "https://freerealms.fandom.com/wiki/Falemicent",
+            "revision_timestamp": "2025-03-26T23:11:35Z",
+            "section": "Sells",
+            "listed_as": "Adept Wizard Hat",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 133454,
+            "english_text": "Adept Wizard Hat",
+            "class": 8,
+            "min_profile_rank": 16,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79152,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
         }
       ],
       "item_ids": [
@@ -15196,7 +15351,10 @@
         76448,
         76449,
         76443,
-        76444
+        76444,
+        76446,
+        79151,
+        79152
       ],
       "stock_completeness": "partial_evidence_reference"
     },
@@ -61422,7 +61580,7 @@
       "npc_id": 9500000966,
       "npc_name": "Bev",
       "npc_content_file": "wugachug.json",
-      "vendor_stock_description": "Antibiotic Medic Backpack, Pants, Cap, Gloves, Boots, Shirt; Medic's Power Shard of Regeneration II, Ring of Energy II, Necklace of Bark Skin II; Medic's Scalpel of Alarm and of Triage.",
+      "vendor_stock_description": "Antibiotic Medic Backpack, Pants, Cap, Gloves, Boots, Shirt; Medic's Power Shard of Regeneration II, Ring of Energy II, Necklace of Bark Skin II; Medic's Scalpel of Alarm and of Triage. (R) Also, with their colour copies: Antibiotic Medic Cap.",
       "stock_completeness": "partial_evidence_reference",
       "item_ids": [
         75062,
@@ -61434,7 +61592,10 @@
         76091,
         76092,
         76094,
-        76095
+        76095,
+        76093,
+        79154,
+        79155
       ],
       "wiki_stock_page": {
         "title": "Bev",
@@ -61860,6 +62021,135 @@
           "price_source": {
             "kind": "stores.json",
             "item_id": 76095,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 76093,
+          "item_name": "Antibiotic Medic Cap",
+          "source_stock_name": "Antibiotic Medic Cap",
+          "item_name_id": 133101,
+          "purchase_price_coins": 453,
+          "member_price_coins": 407,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Bev",
+            "url": "https://freerealms.fandom.com/wiki/Bev",
+            "revision_timestamp": "2023-05-28T15:14:58Z",
+            "section": "Sells",
+            "listed_as": "Antibiotic Medic Cap",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table.json",
+            "name_id": 133101,
+            "english_text": "Antibiotic Medic Cap",
+            "class": 7,
+            "min_profile_rank": 6,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 76093,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79154,
+          "item_name": "Antibiotic Medic Cap",
+          "source_stock_name": "Antibiotic Medic Cap",
+          "item_name_id": 133101,
+          "purchase_price_coins": 453,
+          "member_price_coins": 407,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Bev",
+            "url": "https://freerealms.fandom.com/wiki/Bev",
+            "revision_timestamp": "2023-05-28T15:14:58Z",
+            "section": "Sells",
+            "listed_as": "Antibiotic Medic Cap",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 133101,
+            "english_text": "Antibiotic Medic Cap",
+            "class": 7,
+            "min_profile_rank": 6,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79154,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79155,
+          "item_name": "Antibiotic Medic Cap",
+          "source_stock_name": "Antibiotic Medic Cap",
+          "item_name_id": 133101,
+          "purchase_price_coins": 453,
+          "member_price_coins": 407,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Bev",
+            "url": "https://freerealms.fandom.com/wiki/Bev",
+            "revision_timestamp": "2023-05-28T15:14:58Z",
+            "section": "Sells",
+            "listed_as": "Antibiotic Medic Cap",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 133101,
+            "english_text": "Antibiotic Medic Cap",
+            "class": 7,
+            "min_profile_rank": 6,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79155,
             "scope": "(R) reference price, not captured NPC quote"
           },
           "runtime_eligible": true
@@ -63920,7 +64210,7 @@
       "npc_id": 9500000569,
       "npc_name": "Cragara",
       "npc_content_file": "seaside.json",
-      "vendor_stock_description": "Rides moved to the Station Cash Marketplace (T230); this vendor keeps no ride stock. (R) Cragara's rare-colour stall at Seaside (rank 4-6 zone): the Elite Pink and Elite Black weapon variants of rank 4-6.",
+      "vendor_stock_description": "Rides moved to the Station Cash Marketplace (T230); this vendor keeps no ride stock. (R) Cragara's rare-colour stall at Seaside (rank 4-6 zone): the Elite Pink and Elite Black weapon variants of rank 4-6. (R) Also, with their colour copies: Hood of the Viper Druid, Glove of the Viper Druid, Tunic of the Viper Druid, Boots of the Viper Druid, Pants of the Viper Druid.",
       "stock_completeness": "reconstructed_by_analogy",
       "item_ids": [
         4113,
@@ -63931,7 +64221,22 @@
         6936,
         7180,
         8087,
-        8088
+        8088,
+        79328,
+        79329,
+        79330,
+        79331,
+        79332,
+        79333,
+        79334,
+        79335,
+        79336,
+        79337,
+        79338,
+        79339,
+        79340,
+        79341,
+        79342
       ],
       "items": [
         {
@@ -64263,6 +64568,636 @@
           "price_source": {
             "kind": "stores.json",
             "item_id": 8088,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79328,
+          "item_name": "Hood of the Viper Druid",
+          "source_stock_name": "Hood of the Viper Druid",
+          "item_name_id": 3841,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Hood of the Viper Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3841,
+            "english_text": "Hood of the Viper Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79328,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79329,
+          "item_name": "Hood of the Viper Druid",
+          "source_stock_name": "Hood of the Viper Druid",
+          "item_name_id": 3841,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Hood of the Viper Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3841,
+            "english_text": "Hood of the Viper Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79329,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79330,
+          "item_name": "Hood of the Viper Druid",
+          "source_stock_name": "Hood of the Viper Druid",
+          "item_name_id": 3841,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Hood of the Viper Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3841,
+            "english_text": "Hood of the Viper Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79330,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79331,
+          "item_name": "Glove of the Viper Druid",
+          "source_stock_name": "Glove of the Viper Druid",
+          "item_name_id": 3843,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Glove of the Viper Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3843,
+            "english_text": "Glove of the Viper Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79331,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79332,
+          "item_name": "Glove of the Viper Druid",
+          "source_stock_name": "Glove of the Viper Druid",
+          "item_name_id": 3843,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Glove of the Viper Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3843,
+            "english_text": "Glove of the Viper Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79332,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79333,
+          "item_name": "Glove of the Viper Druid",
+          "source_stock_name": "Glove of the Viper Druid",
+          "item_name_id": 3843,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Glove of the Viper Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3843,
+            "english_text": "Glove of the Viper Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79333,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79334,
+          "item_name": "Tunic of the Viper Druid",
+          "source_stock_name": "Tunic of the Viper Druid",
+          "item_name_id": 3845,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Tunic of the Viper Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3845,
+            "english_text": "Tunic of the Viper Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79334,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79335,
+          "item_name": "Tunic of the Viper Druid",
+          "source_stock_name": "Tunic of the Viper Druid",
+          "item_name_id": 3845,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Tunic of the Viper Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3845,
+            "english_text": "Tunic of the Viper Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79335,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79336,
+          "item_name": "Tunic of the Viper Druid",
+          "source_stock_name": "Tunic of the Viper Druid",
+          "item_name_id": 3845,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Tunic of the Viper Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3845,
+            "english_text": "Tunic of the Viper Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79336,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79337,
+          "item_name": "Boots of the Viper Druid",
+          "source_stock_name": "Boots of the Viper Druid",
+          "item_name_id": 3847,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Boots of the Viper Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3847,
+            "english_text": "Boots of the Viper Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79337,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79338,
+          "item_name": "Boots of the Viper Druid",
+          "source_stock_name": "Boots of the Viper Druid",
+          "item_name_id": 3847,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Boots of the Viper Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3847,
+            "english_text": "Boots of the Viper Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79338,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79339,
+          "item_name": "Boots of the Viper Druid",
+          "source_stock_name": "Boots of the Viper Druid",
+          "item_name_id": 3847,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Boots of the Viper Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3847,
+            "english_text": "Boots of the Viper Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79339,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79340,
+          "item_name": "Pants of the Viper Druid",
+          "source_stock_name": "Pants of the Viper Druid",
+          "item_name_id": 3849,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Pants of the Viper Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3849,
+            "english_text": "Pants of the Viper Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79340,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79341,
+          "item_name": "Pants of the Viper Druid",
+          "source_stock_name": "Pants of the Viper Druid",
+          "item_name_id": 3849,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Pants of the Viper Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3849,
+            "english_text": "Pants of the Viper Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79341,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79342,
+          "item_name": "Pants of the Viper Druid",
+          "source_stock_name": "Pants of the Viper Druid",
+          "item_name_id": 3849,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Pants of the Viper Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3849,
+            "english_text": "Pants of the Viper Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79342,
             "scope": "(R) reference price, not captured NPC quote"
           },
           "runtime_eligible": true
@@ -65052,8 +65987,8 @@
       "items": [
         {
           "item_id": 2197,
-          "item_name": "Taka Derby Wheeler Decal\ufffd\ufffd",
-          "source_stock_name": "Taka Derby Wheeler Decal\ufffd\ufffd",
+          "item_name": "Taka Derby Wheeler Decal��",
+          "source_stock_name": "Taka Derby Wheeler Decal��",
           "item_name_id": 6257,
           "purchase_price_coins": 10,
           "member_price_coins": 10,
@@ -65072,7 +66007,7 @@
           "item_source": {
             "kind": "client_item_definitions",
             "name_id": 6257,
-            "english_text": "Taka Derby Wheeler Decal\u00a0"
+            "english_text": "Taka Derby Wheeler Decal "
           },
           "price_source": {
             "kind": "stores.json",
@@ -65083,8 +66018,8 @@
         },
         {
           "item_id": 2198,
-          "item_name": "Torch Derby Wheeler Decal\ufffd\ufffd",
-          "source_stock_name": "Torch Derby Wheeler Decal\ufffd\ufffd",
+          "item_name": "Torch Derby Wheeler Decal��",
+          "source_stock_name": "Torch Derby Wheeler Decal��",
           "item_name_id": 6258,
           "purchase_price_coins": 10,
           "member_price_coins": 10,
@@ -65103,7 +66038,7 @@
           "item_source": {
             "kind": "client_item_definitions",
             "name_id": 6258,
-            "english_text": "Torch Derby Wheeler Decal\u00a0"
+            "english_text": "Torch Derby Wheeler Decal "
           },
           "price_source": {
             "kind": "stores.json",
@@ -65114,8 +66049,8 @@
         },
         {
           "item_id": 2199,
-          "item_name": "Taka Racing Wheeler Decal\ufffd\ufffd",
-          "source_stock_name": "Taka Racing Wheeler Decal\ufffd\ufffd",
+          "item_name": "Taka Racing Wheeler Decal��",
+          "source_stock_name": "Taka Racing Wheeler Decal��",
           "item_name_id": 6259,
           "purchase_price_coins": 10,
           "member_price_coins": 10,
@@ -65134,7 +66069,7 @@
           "item_source": {
             "kind": "client_item_definitions",
             "name_id": 6259,
-            "english_text": "Taka Racing Wheeler Decal\u00a0"
+            "english_text": "Taka Racing Wheeler Decal "
           },
           "price_source": {
             "kind": "stores.json",
@@ -65145,8 +66080,8 @@
         },
         {
           "item_id": 2200,
-          "item_name": "Torch Racing Wheeler Decal\ufffd\ufffd",
-          "source_stock_name": "Torch Racing Wheeler Decal\ufffd\ufffd",
+          "item_name": "Torch Racing Wheeler Decal��",
+          "source_stock_name": "Torch Racing Wheeler Decal��",
           "item_name_id": 6260,
           "purchase_price_coins": 10,
           "member_price_coins": 10,
@@ -65165,7 +66100,7 @@
           "item_source": {
             "kind": "client_item_definitions",
             "name_id": 6260,
-            "english_text": "Torch Racing Wheeler Decal\u00a0"
+            "english_text": "Torch Racing Wheeler Decal "
           },
           "price_source": {
             "kind": "stores.json",
@@ -70574,8 +71509,8 @@
       "items": [
         {
           "item_id": 2197,
-          "item_name": "Taka Derby Wheeler Decal\ufffd\ufffd",
-          "source_stock_name": "Taka Derby Wheeler Decal\ufffd\ufffd",
+          "item_name": "Taka Derby Wheeler Decal��",
+          "source_stock_name": "Taka Derby Wheeler Decal��",
           "item_name_id": 6257,
           "purchase_price_coins": 10,
           "member_price_coins": 10,
@@ -70594,7 +71529,7 @@
           "item_source": {
             "kind": "client_item_definitions",
             "name_id": 6257,
-            "english_text": "Taka Derby Wheeler Decal\u00a0"
+            "english_text": "Taka Derby Wheeler Decal "
           },
           "price_source": {
             "kind": "stores.json",
@@ -70605,8 +71540,8 @@
         },
         {
           "item_id": 2198,
-          "item_name": "Torch Derby Wheeler Decal\ufffd\ufffd",
-          "source_stock_name": "Torch Derby Wheeler Decal\ufffd\ufffd",
+          "item_name": "Torch Derby Wheeler Decal��",
+          "source_stock_name": "Torch Derby Wheeler Decal��",
           "item_name_id": 6258,
           "purchase_price_coins": 10,
           "member_price_coins": 10,
@@ -70625,7 +71560,7 @@
           "item_source": {
             "kind": "client_item_definitions",
             "name_id": 6258,
-            "english_text": "Torch Derby Wheeler Decal\u00a0"
+            "english_text": "Torch Derby Wheeler Decal "
           },
           "price_source": {
             "kind": "stores.json",
@@ -70636,8 +71571,8 @@
         },
         {
           "item_id": 2199,
-          "item_name": "Taka Racing Wheeler Decal\ufffd\ufffd",
-          "source_stock_name": "Taka Racing Wheeler Decal\ufffd\ufffd",
+          "item_name": "Taka Racing Wheeler Decal��",
+          "source_stock_name": "Taka Racing Wheeler Decal��",
           "item_name_id": 6259,
           "purchase_price_coins": 10,
           "member_price_coins": 10,
@@ -70656,7 +71591,7 @@
           "item_source": {
             "kind": "client_item_definitions",
             "name_id": 6259,
-            "english_text": "Taka Racing Wheeler Decal\u00a0"
+            "english_text": "Taka Racing Wheeler Decal "
           },
           "price_source": {
             "kind": "stores.json",
@@ -70667,8 +71602,8 @@
         },
         {
           "item_id": 2200,
-          "item_name": "Torch Racing Wheeler Decal\ufffd\ufffd",
-          "source_stock_name": "Torch Racing Wheeler Decal\ufffd\ufffd",
+          "item_name": "Torch Racing Wheeler Decal��",
+          "source_stock_name": "Torch Racing Wheeler Decal��",
           "item_name_id": 6260,
           "purchase_price_coins": 10,
           "member_price_coins": 10,
@@ -70687,7 +71622,7 @@
           "item_source": {
             "kind": "client_item_definitions",
             "name_id": 6260,
-            "english_text": "Torch Racing Wheeler Decal\u00a0"
+            "english_text": "Torch Racing Wheeler Decal "
           },
           "price_source": {
             "kind": "stores.json",
@@ -77109,7 +78044,7 @@
       "npc_id": 9500000074,
       "npc_name": "Trent Gingertuft",
       "npc_content_file": "blackspore_swamp.json",
-      "vendor_stock_description": "(R) Brawler's Mallet of Sweeps and of Rumbling (level 1 weapons); the Knockdown Brawler set (level 20 clothing).",
+      "vendor_stock_description": "(R) Brawler's Mallet of Sweeps and of Rumbling (level 1 weapons); the Knockdown Brawler set (level 20 clothing). (R) Also, with their colour copies: Knockdown Brawler Jersey, Knockdown Brawler Leg Pads, Knockdown Brawler Arm Pads, Knockdown Brawler Pants, Knockdown Brawler Shoulderpads.",
       "stock_completeness": "reconstructed_by_analogy",
       "reconstruction": {
         "kind": "reconstructed",
@@ -77126,7 +78061,12 @@
         75909,
         75910,
         75911,
-        75912
+        75912,
+        900019,
+        900020,
+        900021,
+        900022,
+        900023
       ],
       "items": [
         {
@@ -77424,6 +78364,191 @@
             "scope": "(R) reference price, not captured NPC quote"
           },
           "runtime_eligible": true
+        },
+        {
+          "item_id": 900019,
+          "item_name": "Knockdown Brawler Jersey",
+          "source_stock_name": "Knockdown Brawler Jersey",
+          "item_name_id": 132915,
+          "purchase_price_coins": 1500,
+          "member_price_coins": 1350,
+          "sell_price_coins": 150,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) A further colour of clothes this vendor already stocks: same client name, model and price."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 132915,
+            "english_text": "Knockdown Brawler Jersey",
+            "class": 25,
+            "min_profile_rank": 20,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 900019,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 900020,
+          "item_name": "Knockdown Brawler Leg Pads",
+          "source_stock_name": "Knockdown Brawler Leg Pads",
+          "item_name_id": 132916,
+          "purchase_price_coins": 1500,
+          "member_price_coins": 1350,
+          "sell_price_coins": 150,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) A further colour of clothes this vendor already stocks: same client name, model and price."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 132916,
+            "english_text": "Knockdown Brawler Leg Pads",
+            "class": 25,
+            "min_profile_rank": 20,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 900020,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 900021,
+          "item_name": "Knockdown Brawler Arm Pads",
+          "source_stock_name": "Knockdown Brawler Arm Pads",
+          "item_name_id": 132917,
+          "purchase_price_coins": 1500,
+          "member_price_coins": 1350,
+          "sell_price_coins": 150,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) A further colour of clothes this vendor already stocks: same client name, model and price."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 132917,
+            "english_text": "Knockdown Brawler Arm Pads",
+            "class": 25,
+            "min_profile_rank": 20,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 900021,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 900022,
+          "item_name": "Knockdown Brawler Pants",
+          "source_stock_name": "Knockdown Brawler Pants",
+          "item_name_id": 132919,
+          "purchase_price_coins": 1500,
+          "member_price_coins": 1350,
+          "sell_price_coins": 150,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) A further colour of clothes this vendor already stocks: same client name, model and price."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 132919,
+            "english_text": "Knockdown Brawler Pants",
+            "class": 25,
+            "min_profile_rank": 20,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 900022,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 900023,
+          "item_name": "Knockdown Brawler Shoulderpads",
+          "source_stock_name": "Knockdown Brawler Shoulderpads",
+          "item_name_id": 132920,
+          "purchase_price_coins": 1500,
+          "member_price_coins": 1350,
+          "sell_price_coins": 150,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) A further colour of clothes this vendor already stocks: same client name, model and price."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 132920,
+            "english_text": "Knockdown Brawler Shoulderpads",
+            "class": 25,
+            "min_profile_rank": 20,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 900023,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
         }
       ]
     },
@@ -77695,7 +78820,7 @@
       "npc_id": 9500000376,
       "npc_name": "Cragara",
       "npc_content_file": "merry_vale.json",
-      "vendor_stock_description": "(R) Cragara's rare-colour stall at Merry Vale (rank 1-4 zone): the Elite Pink and Elite Black weapon variants of rank 1-1.",
+      "vendor_stock_description": "(R) Cragara's rare-colour stall at Merry Vale (rank 1-4 zone): the Elite Pink and Elite Black weapon variants of rank 1-1. (R) Also, with their colour copies: Greaser Biker Backpack, Greaser Biker Goggles, Greaser Biker Gloves, Greaser Biker Jacket, Greaser Biker Boots, Greaser Biker Pants.",
       "stock_completeness": "reconstructed_by_analogy",
       "reconstruction": {
         "kind": "reconstructed",
@@ -77716,7 +78841,25 @@
         7005,
         7006,
         8122,
-        8123
+        8123,
+        79289,
+        79290,
+        79291,
+        79292,
+        79293,
+        79294,
+        79295,
+        79296,
+        79297,
+        79298,
+        79299,
+        79300,
+        79301,
+        79302,
+        79303,
+        79304,
+        79305,
+        79306
       ],
       "items": [
         {
@@ -78162,6 +79305,717 @@
             "scope": "(R) reference price, not captured NPC quote"
           },
           "runtime_eligible": true
+        },
+        {
+          "item_id": 79289,
+          "item_name": "Greaser Biker Backpack",
+          "source_stock_name": "Greaser Biker Backpack",
+          "item_name_id": 797,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Greaser Biker Backpack",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 797,
+            "english_text": "Greaser Biker Backpack",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79289,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79290,
+          "item_name": "Greaser Biker Backpack",
+          "source_stock_name": "Greaser Biker Backpack",
+          "item_name_id": 797,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Greaser Biker Backpack",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 797,
+            "english_text": "Greaser Biker Backpack",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79290,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79291,
+          "item_name": "Greaser Biker Backpack",
+          "source_stock_name": "Greaser Biker Backpack",
+          "item_name_id": 797,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Greaser Biker Backpack",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 797,
+            "english_text": "Greaser Biker Backpack",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79291,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79292,
+          "item_name": "Greaser Biker Goggles",
+          "source_stock_name": "Greaser Biker Goggles",
+          "item_name_id": 19020,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) The wiki lists other pieces of this set at Cragara; this piece follows its set."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19020,
+            "english_text": "Greaser Biker Goggles",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79292,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79293,
+          "item_name": "Greaser Biker Goggles",
+          "source_stock_name": "Greaser Biker Goggles",
+          "item_name_id": 19020,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) The wiki lists other pieces of this set at Cragara; this piece follows its set."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19020,
+            "english_text": "Greaser Biker Goggles",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79293,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79294,
+          "item_name": "Greaser Biker Goggles",
+          "source_stock_name": "Greaser Biker Goggles",
+          "item_name_id": 19020,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) The wiki lists other pieces of this set at Cragara; this piece follows its set."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19020,
+            "english_text": "Greaser Biker Goggles",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79294,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79295,
+          "item_name": "Greaser Biker Gloves",
+          "source_stock_name": "Greaser Biker Gloves",
+          "item_name_id": 19022,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Greaser Biker Gloves",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19022,
+            "english_text": "Greaser Biker Gloves",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79295,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79296,
+          "item_name": "Greaser Biker Gloves",
+          "source_stock_name": "Greaser Biker Gloves",
+          "item_name_id": 19022,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Greaser Biker Gloves",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19022,
+            "english_text": "Greaser Biker Gloves",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79296,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79297,
+          "item_name": "Greaser Biker Gloves",
+          "source_stock_name": "Greaser Biker Gloves",
+          "item_name_id": 19022,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Greaser Biker Gloves",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19022,
+            "english_text": "Greaser Biker Gloves",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79297,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79298,
+          "item_name": "Greaser Biker Jacket",
+          "source_stock_name": "Greaser Biker Jacket",
+          "item_name_id": 19024,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) The wiki lists other pieces of this set at Cragara; this piece follows its set."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19024,
+            "english_text": "Greaser Biker Jacket",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79298,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79299,
+          "item_name": "Greaser Biker Jacket",
+          "source_stock_name": "Greaser Biker Jacket",
+          "item_name_id": 19024,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) The wiki lists other pieces of this set at Cragara; this piece follows its set."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19024,
+            "english_text": "Greaser Biker Jacket",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79299,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79300,
+          "item_name": "Greaser Biker Jacket",
+          "source_stock_name": "Greaser Biker Jacket",
+          "item_name_id": 19024,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) The wiki lists other pieces of this set at Cragara; this piece follows its set."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19024,
+            "english_text": "Greaser Biker Jacket",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79300,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79301,
+          "item_name": "Greaser Biker Boots",
+          "source_stock_name": "Greaser Biker Boots",
+          "item_name_id": 19026,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) The wiki lists other pieces of this set at Cragara; this piece follows its set."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19026,
+            "english_text": "Greaser Biker Boots",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79301,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79302,
+          "item_name": "Greaser Biker Boots",
+          "source_stock_name": "Greaser Biker Boots",
+          "item_name_id": 19026,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) The wiki lists other pieces of this set at Cragara; this piece follows its set."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19026,
+            "english_text": "Greaser Biker Boots",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79302,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79303,
+          "item_name": "Greaser Biker Boots",
+          "source_stock_name": "Greaser Biker Boots",
+          "item_name_id": 19026,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) The wiki lists other pieces of this set at Cragara; this piece follows its set."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19026,
+            "english_text": "Greaser Biker Boots",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79303,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79304,
+          "item_name": "Greaser Biker Pants",
+          "source_stock_name": "Greaser Biker Pants",
+          "item_name_id": 19028,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Greaser Biker Pants",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19028,
+            "english_text": "Greaser Biker Pants",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79304,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79305,
+          "item_name": "Greaser Biker Pants",
+          "source_stock_name": "Greaser Biker Pants",
+          "item_name_id": 19028,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Greaser Biker Pants",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19028,
+            "english_text": "Greaser Biker Pants",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79305,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79306,
+          "item_name": "Greaser Biker Pants",
+          "source_stock_name": "Greaser Biker Pants",
+          "item_name_id": 19028,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Greaser Biker Pants",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19028,
+            "english_text": "Greaser Biker Pants",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79306,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
         }
       ]
     },
@@ -78169,7 +80023,7 @@
       "npc_id": 9500000739,
       "npc_name": "Cragara",
       "npc_content_file": "snowhill.json",
-      "vendor_stock_description": "(R) Cragara's rare-colour stall at Snowhill (rank 8-10 zone): the Elite Pink and Elite Black weapon variants of rank 8-11.",
+      "vendor_stock_description": "(R) Cragara's rare-colour stall at Snowhill (rank 8-10 zone): the Elite Pink and Elite Black weapon variants of rank 8-11. (R) Also, with their colour copies: Fluffy Gloves.",
       "stock_completeness": "reconstructed_by_analogy",
       "reconstruction": {
         "kind": "reconstructed",
@@ -78186,7 +80040,10 @@
         7215,
         7216,
         7982,
-        7983
+        7983,
+        79382,
+        79383,
+        79384
       ],
       "items": [
         {
@@ -78481,6 +80338,132 @@
           "price_source": {
             "kind": "stores.json",
             "item_id": 7983,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79382,
+          "item_name": "Fluffy Gloves",
+          "source_stock_name": "Fluffy Gloves",
+          "item_name_id": 8820,
+          "purchase_price_coins": 350,
+          "member_price_coins": 315,
+          "sell_price_coins": 35,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Fluffy Gloves",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 8820,
+            "english_text": "Fluffy Gloves",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79382,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79383,
+          "item_name": "Fluffy Gloves",
+          "source_stock_name": "Fluffy Gloves",
+          "item_name_id": 8820,
+          "purchase_price_coins": 350,
+          "member_price_coins": 315,
+          "sell_price_coins": 35,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Fluffy Gloves",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 8820,
+            "english_text": "Fluffy Gloves",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79383,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79384,
+          "item_name": "Fluffy Gloves",
+          "source_stock_name": "Fluffy Gloves",
+          "item_name_id": 8820,
+          "purchase_price_coins": 350,
+          "member_price_coins": 315,
+          "sell_price_coins": 35,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Fluffy Gloves",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 8820,
+            "english_text": "Fluffy Gloves",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79384,
             "scope": "(R) reference price, not captured NPC quote"
           },
           "runtime_eligible": true
@@ -78889,7 +80872,7 @@
       "npc_id": 9500000113,
       "npc_name": "Cragara",
       "npc_content_file": "briarwood.json",
-      "vendor_stock_description": "(R) Cragara's rare-colour stall at Briarwood (rank 12-16 zone): the Elite Pink and Elite Black weapon variants of rank 15-16.",
+      "vendor_stock_description": "(R) Cragara's rare-colour stall at Briarwood (rank 12-16 zone): the Elite Pink and Elite Black weapon variants of rank 15-16. (R) Also, with their colour copies: Hood of the Branch Druid, Glove of the Branch Druid, Tunic of the Branch Druid, Pants of the Branch Druid, Boots of the Branch Druid.",
       "stock_completeness": "reconstructed_by_analogy",
       "reconstruction": {
         "kind": "reconstructed",
@@ -78908,7 +80891,22 @@
         7110,
         7111,
         7352,
-        7353
+        7353,
+        79310,
+        79311,
+        79312,
+        79313,
+        79314,
+        79315,
+        79316,
+        79317,
+        79318,
+        79319,
+        79320,
+        79321,
+        79322,
+        79323,
+        79324
       ],
       "items": [
         {
@@ -79280,6 +81278,636 @@
             "scope": "(R) reference price, not captured NPC quote"
           },
           "runtime_eligible": true
+        },
+        {
+          "item_id": 79310,
+          "item_name": "Hood of the Branch Druid",
+          "source_stock_name": "Hood of the Branch Druid",
+          "item_name_id": 3831,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Hood of the Branch Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3831,
+            "english_text": "Hood of the Branch Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79310,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79311,
+          "item_name": "Hood of the Branch Druid",
+          "source_stock_name": "Hood of the Branch Druid",
+          "item_name_id": 3831,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Hood of the Branch Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3831,
+            "english_text": "Hood of the Branch Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79311,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79312,
+          "item_name": "Hood of the Branch Druid",
+          "source_stock_name": "Hood of the Branch Druid",
+          "item_name_id": 3831,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Hood of the Branch Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3831,
+            "english_text": "Hood of the Branch Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79312,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79313,
+          "item_name": "Glove of the Branch Druid",
+          "source_stock_name": "Glove of the Branch Druid",
+          "item_name_id": 3833,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Glove of the Branch Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3833,
+            "english_text": "Glove of the Branch Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79313,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79314,
+          "item_name": "Glove of the Branch Druid",
+          "source_stock_name": "Glove of the Branch Druid",
+          "item_name_id": 3833,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Glove of the Branch Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3833,
+            "english_text": "Glove of the Branch Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79314,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79315,
+          "item_name": "Glove of the Branch Druid",
+          "source_stock_name": "Glove of the Branch Druid",
+          "item_name_id": 3833,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Glove of the Branch Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3833,
+            "english_text": "Glove of the Branch Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79315,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79316,
+          "item_name": "Tunic of the Branch Druid",
+          "source_stock_name": "Tunic of the Branch Druid",
+          "item_name_id": 3835,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Tunic of the Branch Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3835,
+            "english_text": "Tunic of the Branch Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79316,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79317,
+          "item_name": "Tunic of the Branch Druid",
+          "source_stock_name": "Tunic of the Branch Druid",
+          "item_name_id": 3835,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Tunic of the Branch Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3835,
+            "english_text": "Tunic of the Branch Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79317,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79318,
+          "item_name": "Tunic of the Branch Druid",
+          "source_stock_name": "Tunic of the Branch Druid",
+          "item_name_id": 3835,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Tunic of the Branch Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3835,
+            "english_text": "Tunic of the Branch Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79318,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79319,
+          "item_name": "Pants of the Branch Druid",
+          "source_stock_name": "Pants of the Branch Druid",
+          "item_name_id": 3839,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Pants of the Branch Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3839,
+            "english_text": "Pants of the Branch Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79319,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79320,
+          "item_name": "Pants of the Branch Druid",
+          "source_stock_name": "Pants of the Branch Druid",
+          "item_name_id": 3839,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Pants of the Branch Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3839,
+            "english_text": "Pants of the Branch Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79320,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79321,
+          "item_name": "Pants of the Branch Druid",
+          "source_stock_name": "Pants of the Branch Druid",
+          "item_name_id": 3839,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Pants of the Branch Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3839,
+            "english_text": "Pants of the Branch Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79321,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79322,
+          "item_name": "Boots of the Branch Druid",
+          "source_stock_name": "Boots of the Branch Druid",
+          "item_name_id": 3837,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Boots of the Branch Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3837,
+            "english_text": "Boots of the Branch Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79322,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79323,
+          "item_name": "Boots of the Branch Druid",
+          "source_stock_name": "Boots of the Branch Druid",
+          "item_name_id": 3837,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Boots of the Branch Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3837,
+            "english_text": "Boots of the Branch Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79323,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79324,
+          "item_name": "Boots of the Branch Druid",
+          "source_stock_name": "Boots of the Branch Druid",
+          "item_name_id": 3837,
+          "purchase_price_coins": 450,
+          "member_price_coins": 405,
+          "sell_price_coins": 45,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Boots of the Branch Druid",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 3837,
+            "english_text": "Boots of the Branch Druid",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79324,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
         }
       ]
     },
@@ -79287,7 +81915,7 @@
       "npc_id": 9500000811,
       "npc_name": "Cragara",
       "npc_content_file": "sunstone_valley.json",
-      "vendor_stock_description": "(R) Cragara's rare-colour stall at Sunstone Valley (rank 16-20 zone): the Elite Pink and Elite Black weapon variants of rank 19-20.",
+      "vendor_stock_description": "(R) Cragara's rare-colour stall at Sunstone Valley (rank 16-20 zone): the Elite Pink and Elite Black weapon variants of rank 19-20. (R) Also, with their colour copies: Freewheeler Biker Goggles, Freewheeler Biker Gloves, Freewheeler Biker Jacket, Freewheeler Biker Boots, Freewheeler Biker Pants.",
       "stock_completeness": "reconstructed_by_analogy",
       "reconstruction": {
         "kind": "reconstructed",
@@ -79304,7 +81932,22 @@
         7040,
         7041,
         8017,
-        8018
+        8018,
+        79346,
+        79347,
+        79348,
+        79349,
+        79350,
+        79351,
+        79352,
+        79353,
+        79354,
+        79355,
+        79356,
+        79357,
+        79358,
+        79359,
+        79360
       ],
       "items": [
         {
@@ -79599,6 +82242,636 @@
           "price_source": {
             "kind": "stores.json",
             "item_id": 8018,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79346,
+          "item_name": "Freewheeler Biker Goggles",
+          "source_stock_name": "Freewheeler Biker Goggles",
+          "item_name_id": 19030,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Freewheeler Biker Goggles",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19030,
+            "english_text": "Freewheeler Biker Goggles",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79346,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79347,
+          "item_name": "Freewheeler Biker Goggles",
+          "source_stock_name": "Freewheeler Biker Goggles",
+          "item_name_id": 19030,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Freewheeler Biker Goggles",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19030,
+            "english_text": "Freewheeler Biker Goggles",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79347,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79348,
+          "item_name": "Freewheeler Biker Goggles",
+          "source_stock_name": "Freewheeler Biker Goggles",
+          "item_name_id": 19030,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Freewheeler Biker Goggles",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19030,
+            "english_text": "Freewheeler Biker Goggles",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79348,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79349,
+          "item_name": "Freewheeler Biker Gloves",
+          "source_stock_name": "Freewheeler Biker Gloves",
+          "item_name_id": 19032,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Freewheeler Biker Gloves",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19032,
+            "english_text": "Freewheeler Biker Gloves",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79349,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79350,
+          "item_name": "Freewheeler Biker Gloves",
+          "source_stock_name": "Freewheeler Biker Gloves",
+          "item_name_id": 19032,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Freewheeler Biker Gloves",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19032,
+            "english_text": "Freewheeler Biker Gloves",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79350,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79351,
+          "item_name": "Freewheeler Biker Gloves",
+          "source_stock_name": "Freewheeler Biker Gloves",
+          "item_name_id": 19032,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Freewheeler Biker Gloves",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19032,
+            "english_text": "Freewheeler Biker Gloves",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79351,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79352,
+          "item_name": "Freewheeler Biker Jacket",
+          "source_stock_name": "Freewheeler Biker Jacket",
+          "item_name_id": 19034,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Freewheeler Biker Jacket",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19034,
+            "english_text": "Freewheeler Biker Jacket",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79352,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79353,
+          "item_name": "Freewheeler Biker Jacket",
+          "source_stock_name": "Freewheeler Biker Jacket",
+          "item_name_id": 19034,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Freewheeler Biker Jacket",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19034,
+            "english_text": "Freewheeler Biker Jacket",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79353,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79354,
+          "item_name": "Freewheeler Biker Jacket",
+          "source_stock_name": "Freewheeler Biker Jacket",
+          "item_name_id": 19034,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Freewheeler Biker Jacket",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19034,
+            "english_text": "Freewheeler Biker Jacket",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79354,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79355,
+          "item_name": "Freewheeler Biker Boots",
+          "source_stock_name": "Freewheeler Biker Boots",
+          "item_name_id": 19036,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Freewheeler Biker Boots",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19036,
+            "english_text": "Freewheeler Biker Boots",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79355,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79356,
+          "item_name": "Freewheeler Biker Boots",
+          "source_stock_name": "Freewheeler Biker Boots",
+          "item_name_id": 19036,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Freewheeler Biker Boots",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19036,
+            "english_text": "Freewheeler Biker Boots",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79356,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79357,
+          "item_name": "Freewheeler Biker Boots",
+          "source_stock_name": "Freewheeler Biker Boots",
+          "item_name_id": 19036,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Freewheeler Biker Boots",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19036,
+            "english_text": "Freewheeler Biker Boots",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79357,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79358,
+          "item_name": "Freewheeler Biker Pants",
+          "source_stock_name": "Freewheeler Biker Pants",
+          "item_name_id": 19038,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Freewheeler Biker Pants",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19038,
+            "english_text": "Freewheeler Biker Pants",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79358,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79359,
+          "item_name": "Freewheeler Biker Pants",
+          "source_stock_name": "Freewheeler Biker Pants",
+          "item_name_id": 19038,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Freewheeler Biker Pants",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19038,
+            "english_text": "Freewheeler Biker Pants",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79359,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 79360,
+          "item_name": "Freewheeler Biker Pants",
+          "source_stock_name": "Freewheeler Biker Pants",
+          "item_name_id": 19038,
+          "purchase_price_coins": 500,
+          "member_price_coins": 450,
+          "sell_price_coins": 50,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "wiki",
+            "catalogue",
+            "stores"
+          ],
+          "stock_source": {
+            "kind": "wiki",
+            "page": "Cragara",
+            "url": "https://freerealms.fandom.com/wiki/Cragara",
+            "section": "Items Cragara sells",
+            "listed_as": "Freewheeler Biker Pants",
+            "license": "CC BY-SA",
+            "variant_basis": "(R) Every colour of the listed name; which of her six towns shows it is a guess, the original changed her stock at each visit."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 19038,
+            "english_text": "Freewheeler Biker Pants",
+            "class": 173,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 79360,
             "scope": "(R) reference price, not captured NPC quote"
           },
           "runtime_eligible": true
@@ -83757,7 +87030,7 @@
       "npc_id": 9500000350,
       "npc_name": "Lacy Trembletoes",
       "npc_content_file": "lakeshore.json",
-      "vendor_stock_description": "(R) Level 19 Brawler weapons: Crystal Hammers (three tints, Elite Pink, Elite Black) and the Glistening Hammer; the Knockdown Brawler set (level 20 clothing).",
+      "vendor_stock_description": "(R) Level 19 Brawler weapons: Crystal Hammers (three tints, Elite Pink, Elite Black) and the Glistening Hammer; the Knockdown Brawler set (level 20 clothing). (R) Also, with their colour copies: Knockdown Brawler Jersey, Knockdown Brawler Leg Pads, Knockdown Brawler Arm Pads, Knockdown Brawler Pants, Knockdown Brawler Shoulderpads.",
       "stock_completeness": "reconstructed_by_analogy",
       "reconstruction": {
         "kind": "reconstructed",
@@ -83778,7 +87051,12 @@
         75909,
         75910,
         75911,
-        75912
+        75912,
+        900019,
+        900020,
+        900021,
+        900022,
+        900023
       ],
       "items": [
         {
@@ -84221,6 +87499,191 @@
           "price_source": {
             "kind": "stores.json",
             "item_id": 75912,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 900019,
+          "item_name": "Knockdown Brawler Jersey",
+          "source_stock_name": "Knockdown Brawler Jersey",
+          "item_name_id": 132915,
+          "purchase_price_coins": 1500,
+          "member_price_coins": 1350,
+          "sell_price_coins": 150,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) A further colour of clothes this vendor already stocks: same client name, model and price."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 132915,
+            "english_text": "Knockdown Brawler Jersey",
+            "class": 25,
+            "min_profile_rank": 20,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 900019,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 900020,
+          "item_name": "Knockdown Brawler Leg Pads",
+          "source_stock_name": "Knockdown Brawler Leg Pads",
+          "item_name_id": 132916,
+          "purchase_price_coins": 1500,
+          "member_price_coins": 1350,
+          "sell_price_coins": 150,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) A further colour of clothes this vendor already stocks: same client name, model and price."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 132916,
+            "english_text": "Knockdown Brawler Leg Pads",
+            "class": 25,
+            "min_profile_rank": 20,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 900020,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 900021,
+          "item_name": "Knockdown Brawler Arm Pads",
+          "source_stock_name": "Knockdown Brawler Arm Pads",
+          "item_name_id": 132917,
+          "purchase_price_coins": 1500,
+          "member_price_coins": 1350,
+          "sell_price_coins": 150,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) A further colour of clothes this vendor already stocks: same client name, model and price."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 132917,
+            "english_text": "Knockdown Brawler Arm Pads",
+            "class": 25,
+            "min_profile_rank": 20,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 900021,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 900022,
+          "item_name": "Knockdown Brawler Pants",
+          "source_stock_name": "Knockdown Brawler Pants",
+          "item_name_id": 132919,
+          "purchase_price_coins": 1500,
+          "member_price_coins": 1350,
+          "sell_price_coins": 150,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) A further colour of clothes this vendor already stocks: same client name, model and price."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 132919,
+            "english_text": "Knockdown Brawler Pants",
+            "class": 25,
+            "min_profile_rank": 20,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 900022,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 900023,
+          "item_name": "Knockdown Brawler Shoulderpads",
+          "source_stock_name": "Knockdown Brawler Shoulderpads",
+          "item_name_id": 132920,
+          "purchase_price_coins": 1500,
+          "member_price_coins": 1350,
+          "sell_price_coins": 150,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) A further colour of clothes this vendor already stocks: same client name, model and price."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 132920,
+            "english_text": "Knockdown Brawler Shoulderpads",
+            "class": 25,
+            "min_profile_rank": 20,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 900023,
             "scope": "(R) reference price, not captured NPC quote"
           },
           "runtime_eligible": true
@@ -86237,7 +89700,7 @@
       "npc_id": 9500000455,
       "npc_name": "Bruce",
       "npc_content_file": "sanctuary.json",
-      "vendor_stock_description": "(R) Rockstar wear: Rocker Vest, Sneakers, Hat and Pants, Star Sunglasses, the Rocker Guitar and the Mohawk hair card.",
+      "vendor_stock_description": "(R) Rockstar wear: Rocker Vest, Sneakers, Hat and Pants, Star Sunglasses, the Rocker Guitar and the Mohawk hair card. (R) Also, with their colour copies: Rocker Hat, Rocker Sneakers.",
       "stock_completeness": "reconstructed_by_analogy",
       "reconstruction": {
         "kind": "reconstructed",
@@ -86254,7 +89717,11 @@
         2919,
         9026,
         6843,
-        35939
+        35939,
+        900050,
+        900051,
+        900052,
+        900053
       ],
       "items": [
         {
@@ -86549,6 +90016,154 @@
           "price_source": {
             "kind": "stores.json",
             "item_id": 35939,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 900050,
+          "item_name": "Rocker Hat",
+          "source_stock_name": "Rocker Hat",
+          "item_name_id": 7857,
+          "purchase_price_coins": 270,
+          "member_price_coins": 243,
+          "sell_price_coins": 27,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) A further colour of clothes this vendor already stocks: same client name, model and price."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 7857,
+            "english_text": "Rocker Hat",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 900050,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 900051,
+          "item_name": "Rocker Hat",
+          "source_stock_name": "Rocker Hat",
+          "item_name_id": 7857,
+          "purchase_price_coins": 270,
+          "member_price_coins": 243,
+          "sell_price_coins": 27,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) A further colour of clothes this vendor already stocks: same client name, model and price."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 7857,
+            "english_text": "Rocker Hat",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 900051,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 900052,
+          "item_name": "Rocker Sneakers",
+          "source_stock_name": "Rocker Sneakers",
+          "item_name_id": 7853,
+          "purchase_price_coins": 270,
+          "member_price_coins": 243,
+          "sell_price_coins": 27,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) A further colour of clothes this vendor already stocks: same client name, model and price."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 7853,
+            "english_text": "Rocker Sneakers",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 900052,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 900053,
+          "item_name": "Rocker Sneakers",
+          "source_stock_name": "Rocker Sneakers",
+          "item_name_id": 7853,
+          "purchase_price_coins": 270,
+          "member_price_coins": 243,
+          "sell_price_coins": 27,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) A further colour of clothes this vendor already stocks: same client name, model and price."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 7853,
+            "english_text": "Rocker Sneakers",
+            "class": 1,
+            "min_profile_rank": 1,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 900053,
             "scope": "(R) reference price, not captured NPC quote"
           },
           "runtime_eligible": true
@@ -91149,7 +94764,7 @@
       "npc_id": 9500000609,
       "npc_name": "Munchi Elwood",
       "npc_content_file": "seaside.json",
-      "vendor_stock_description": "(R) Level 20 Medic weapons and clothing: the Stopping Power Medic set, Emergency Aid Shockrod, Grumblero's Toxic Shock, Magical Essence Shockrod.",
+      "vendor_stock_description": "(R) Level 20 Medic weapons and clothing: the Stopping Power Medic set, Emergency Aid Shockrod, Grumblero's Toxic Shock, Magical Essence Shockrod. (R) Also, with their colour copies: Stopping Power Medic Jacket, Stopping Power Medic Boots, Stopping Power Medic Gloves, Stopping Power Medic Helmet, Stopping Power Medic Fatigues, Stopping Power Medic Backpack.",
       "stock_completeness": "reconstructed_by_analogy",
       "reconstruction": {
         "kind": "reconstructed",
@@ -91167,7 +94782,13 @@
         76137,
         37979,
         37984,
-        55816
+        55816,
+        900007,
+        900008,
+        900009,
+        900010,
+        900011,
+        900012
       ],
       "items": [
         {
@@ -91499,6 +95120,228 @@
           "price_source": {
             "kind": "stores.json",
             "item_id": 55816,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 900007,
+          "item_name": "Stopping Power Medic Jacket",
+          "source_stock_name": "Stopping Power Medic Jacket",
+          "item_name_id": 133140,
+          "purchase_price_coins": 1500,
+          "member_price_coins": 1350,
+          "sell_price_coins": 150,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) A further colour of clothes this vendor already stocks: same client name, model and price."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 133140,
+            "english_text": "Stopping Power Medic Jacket",
+            "class": 7,
+            "min_profile_rank": 20,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 900007,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 900008,
+          "item_name": "Stopping Power Medic Boots",
+          "source_stock_name": "Stopping Power Medic Boots",
+          "item_name_id": 133141,
+          "purchase_price_coins": 1500,
+          "member_price_coins": 1350,
+          "sell_price_coins": 150,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) A further colour of clothes this vendor already stocks: same client name, model and price."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 133141,
+            "english_text": "Stopping Power Medic Boots",
+            "class": 7,
+            "min_profile_rank": 20,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 900008,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 900009,
+          "item_name": "Stopping Power Medic Gloves",
+          "source_stock_name": "Stopping Power Medic Gloves",
+          "item_name_id": 133142,
+          "purchase_price_coins": 1500,
+          "member_price_coins": 1350,
+          "sell_price_coins": 150,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) A further colour of clothes this vendor already stocks: same client name, model and price."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 133142,
+            "english_text": "Stopping Power Medic Gloves",
+            "class": 7,
+            "min_profile_rank": 20,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 900009,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 900010,
+          "item_name": "Stopping Power Medic Helmet",
+          "source_stock_name": "Stopping Power Medic Helmet",
+          "item_name_id": 133143,
+          "purchase_price_coins": 1500,
+          "member_price_coins": 1350,
+          "sell_price_coins": 150,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) A further colour of clothes this vendor already stocks: same client name, model and price."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 133143,
+            "english_text": "Stopping Power Medic Helmet",
+            "class": 7,
+            "min_profile_rank": 20,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 900010,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 900011,
+          "item_name": "Stopping Power Medic Fatigues",
+          "source_stock_name": "Stopping Power Medic Fatigues",
+          "item_name_id": 133144,
+          "purchase_price_coins": 1500,
+          "member_price_coins": 1350,
+          "sell_price_coins": 150,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) A further colour of clothes this vendor already stocks: same client name, model and price."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 133144,
+            "english_text": "Stopping Power Medic Fatigues",
+            "class": 7,
+            "min_profile_rank": 20,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 900011,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 900012,
+          "item_name": "Stopping Power Medic Backpack",
+          "source_stock_name": "Stopping Power Medic Backpack",
+          "item_name_id": 133145,
+          "purchase_price_coins": 1500,
+          "member_price_coins": 1350,
+          "sell_price_coins": 150,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) A further colour of clothes this vendor already stocks: same client name, model and price."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 133145,
+            "english_text": "Stopping Power Medic Backpack",
+            "class": 7,
+            "min_profile_rank": 20,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 900012,
             "scope": "(R) reference price, not captured NPC quote"
           },
           "runtime_eligible": true
@@ -96337,7 +100180,7 @@
       "npc_id": 9500000924,
       "npc_name": "Nightshade",
       "npc_content_file": "wilds.json",
-      "vendor_stock_description": "(R) Level 5 Ninja weapons: the Ninja's Blades of Dragonstrike, 1000 Storms, Shuriken Storm and Flame Wave, the Elite Pink and Black Twisted Blades; the Jonin Ninja set (level 20 armor).",
+      "vendor_stock_description": "(R) Level 5 Ninja weapons: the Ninja's Blades of Dragonstrike, 1000 Storms, Shuriken Storm and Flame Wave, the Elite Pink and Black Twisted Blades; the Jonin Ninja set (level 20 armor). (R) Also, with their colour copies: Jonin Ninja Gi, Jonin Ninja Tabi Boots, Jonin Ninja Wristguards, Jonin Ninja Cowl, Jonin Ninja Hakama, Jonin Ninja Shoulderguard.",
       "stock_completeness": "reconstructed_by_analogy",
       "reconstruction": {
         "kind": "reconstructed",
@@ -96358,7 +100201,13 @@
         76264,
         76265,
         76266,
-        76267
+        76267,
+        900001,
+        900002,
+        900003,
+        900004,
+        900005,
+        900006
       ],
       "items": [
         {
@@ -96801,6 +100650,228 @@
           "price_source": {
             "kind": "stores.json",
             "item_id": 76267,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 900001,
+          "item_name": "Jonin Ninja Gi",
+          "source_stock_name": "Jonin Ninja Gi",
+          "item_name_id": 133270,
+          "purchase_price_coins": 1500,
+          "member_price_coins": 1350,
+          "sell_price_coins": 150,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) A further colour of clothes this vendor already stocks: same client name, model and price."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 133270,
+            "english_text": "Jonin Ninja Gi",
+            "class": 2,
+            "min_profile_rank": 20,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 900001,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 900002,
+          "item_name": "Jonin Ninja Tabi Boots",
+          "source_stock_name": "Jonin Ninja Tabi Boots",
+          "item_name_id": 133271,
+          "purchase_price_coins": 1500,
+          "member_price_coins": 1350,
+          "sell_price_coins": 150,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) A further colour of clothes this vendor already stocks: same client name, model and price."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 133271,
+            "english_text": "Jonin Ninja Tabi Boots",
+            "class": 2,
+            "min_profile_rank": 20,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 900002,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 900003,
+          "item_name": "Jonin Ninja Wristguards",
+          "source_stock_name": "Jonin Ninja Wristguards",
+          "item_name_id": 133272,
+          "purchase_price_coins": 1500,
+          "member_price_coins": 1350,
+          "sell_price_coins": 150,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) A further colour of clothes this vendor already stocks: same client name, model and price."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 133272,
+            "english_text": "Jonin Ninja Wristguards",
+            "class": 2,
+            "min_profile_rank": 20,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 900003,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 900004,
+          "item_name": "Jonin Ninja Cowl",
+          "source_stock_name": "Jonin Ninja Cowl",
+          "item_name_id": 133273,
+          "purchase_price_coins": 1500,
+          "member_price_coins": 1350,
+          "sell_price_coins": 150,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) A further colour of clothes this vendor already stocks: same client name, model and price."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 133273,
+            "english_text": "Jonin Ninja Cowl",
+            "class": 2,
+            "min_profile_rank": 20,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 900004,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 900005,
+          "item_name": "Jonin Ninja Hakama",
+          "source_stock_name": "Jonin Ninja Hakama",
+          "item_name_id": 133274,
+          "purchase_price_coins": 1500,
+          "member_price_coins": 1350,
+          "sell_price_coins": 150,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) A further colour of clothes this vendor already stocks: same client name, model and price."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 133274,
+            "english_text": "Jonin Ninja Hakama",
+            "class": 2,
+            "min_profile_rank": 20,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 900005,
+            "scope": "(R) reference price, not captured NPC quote"
+          },
+          "runtime_eligible": true
+        },
+        {
+          "item_id": 900006,
+          "item_name": "Jonin Ninja Shoulderguard",
+          "source_stock_name": "Jonin Ninja Shoulderguard",
+          "item_name_id": 133275,
+          "purchase_price_coins": 1500,
+          "member_price_coins": 1350,
+          "sell_price_coins": 150,
+          "member_only": null,
+          "price_basis": "(R) stores.json reference price; no captured retail NPC quote.",
+          "source_tags": [
+            "client",
+            "catalogue",
+            "stores",
+            "reconstructed"
+          ],
+          "stock_source": {
+            "kind": "reconstructed",
+            "claim": "(R) A further colour of clothes this vendor already stocks: same client name, model and price."
+          },
+          "item_source": {
+            "kind": "item_table",
+            "path": "data/release/item-table-supplement.json",
+            "name_id": 133275,
+            "english_text": "Jonin Ninja Shoulderguard",
+            "class": 2,
+            "min_profile_rank": 20,
+            "item_type": 1,
+            "mapping_policy": "(R) the client item table row by id."
+          },
+          "price_source": {
+            "kind": "stores.json",
+            "item_id": 900006,
             "scope": "(R) reference price, not captured NPC quote"
           },
           "runtime_eligible": true
@@ -97786,14 +101857,12 @@
       "npc_content_file": "seaside.json",
       "reason": "(R) Kelpy sells his oceanfront home; house deeds are Type 16 rows the coin store refuses (housing preview soft-lock)."
     },
-
     {
       "npc_id": 9500000601,
       "npc_name": "Merchant stubs with no quest or stock list: Aimee , Amai , Cierci , Kenny , Michelle Oceanflutter , Mystic Glint , Panoply Flakywings , Paul Powers , Pinky Punchytoes , Raith , Selma , Winnie",
       "npc_content_file": "seaside.json",
       "reason": "(R) An aggregate record for twelve wiki merchant stubs; no single NPC name."
     },
-
     {
       "npc_id": 9500000748,
       "npc_name": "Foreman Hetfield",

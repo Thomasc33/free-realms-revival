@@ -76,7 +76,8 @@ pub fn command(world: &World, args: &Arguments) -> Result<u8, String> {
             let dir = world.mods().join(id);
             let made = fs::create_dir_all(dir.join("server")).and_then(|()| fs::create_dir_all(dir.join("client"))).and_then(|()| {
                 let manifest = Manifest {
-                    format: mods::FORMAT,
+                    // Enough for most, and what the releases that are out can read.
+                    format: 2,
                     id: id.to_owned(),
                     name: id.replace('-', " "),
                     version: "0.1.0".into(),

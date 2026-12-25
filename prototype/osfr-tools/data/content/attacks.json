@@ -309,6 +309,29 @@
       "animation": 1112,
       "riders": [{"status": "stun", "ms": 3000}]
     },
+    "necro_gloamfire": {
+      "kind": "burst", "at": "target", "range": 18, "radius": 2.5, "hit": 1, "interval_ms": 2600, "windup_ms": 780,
+      "animation": 1002, "land_effect": 16981, "riders": [{"status": "burn", "ms": 3000}],
+      "note": "Global.Text 5100693\u20136 Necrotic Gloamfire: burns the target and whoever stands near. necronomicus_m.adr com_h2h_attack_02 lands at 0.78 s. (R) Range, radius, rhythm, burn time and the purple arena fire."
+    },
+    "necro_smack": {
+      "kind": "melee", "reach": 3.5, "hit": 1, "interval_ms": 2300, "animation": 1003, "effect": 5409,
+      "note": "Global.Text 5100995 Phase 3 basic attack. (R) com_h2h_attack_03, the usual melee rhythm."
+    },
+    "necro_ground_pound": {
+      "kind": "burst", "at": "self", "radius": 7, "hit": 1.5, "windup_ms": 1460, "animation": 1111, "land_effect": 16976,
+      "riders": [{"status": "knock_down", "ms": 1500}],
+      "note": "Global.Text 5100996\u20137 Ground Pound; com_cast_01 strikes at 1.20 to 1.46 s; effect necronomicus_ground_shake. (R) Radius, damage and knock-down."
+    },
+    "necro_cave_in": {
+      "kind": "burst", "at": "target", "range": 40, "radius": 3, "hit": 1, "windup_ms": 1500, "land_effect": 16980,
+      "note": "Global.Text 5101015\u20136 Cave-in, triggered from the Ground Pound; effect stalactites_fall. (R) One spot under the target, 1.5 s to step away."
+    },
+    "necro_chest_fire": {
+      "kind": "burst", "at": "target", "range": 16, "radius": 3.5, "hit": 2, "windup_ms": 3100, "animation": 1113, "land_effect": 16982,
+      "riders": [{"status": "burn", "ms": 3000}],
+      "note": "Global.Text: the great skeleton's chest opens and rains gloamfire. com_cast_03 fires at 3.10 s. (R) Radius, damage and burn time; the spot is locked when the chest opens."
+    },
     "hildegarde_bolt": {
       "kind": "lob",
       "range": 12.0,

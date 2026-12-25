@@ -123,6 +123,18 @@ fn loaded_engine(fixture: &Fixture) -> EncounterEngine {
     engine
 }
 
+/// How far from the arriving player the engine sets a battle's pack, when the content it loaded
+/// paces the battle and no fight file runs it.
+fn pack_radius(fixture: &Fixture, id: u32) -> Option<f32> {
+    let table = fixture.content.join("instance_pacing.json");
+    if !table.is_file() || fixture.content.join(format!("fights/{id}.json")).is_file() {
+        return None;
+    }
+    let table = read_json(&table);
+    table["fights"].get(id.to_string())?;
+    table["groups"]["radius_m"].as_f64().map(|radius| radius as f32)
+}
+
 fn number(value: &Value, field: &str) -> i64 {
     value[field].as_i64().unwrap_or(0)
 }
@@ -674,6 +686,12 @@ fn every_battle_has_a_valid_non_empty_roster() {
         "shipped field battle rosters violate the catalogue rules:\n{}",
         violations.join("\n")
     );
+    let catalogue = fixture.content.join("enemies.json");
+    let catalogue = if catalogue.is_file() { read_json(&catalogue) } else { Value::Null };
+    let ranked: BTreeSet<i64> = (catalogue["definitions"].as_array().into_iter().flatten())
+        .filter(|kind| kind["rank"].is_string())
+        .map(|kind| number(kind, "definition_id"))
+        .collect();
     for row in &rows {
         let id = unsigned(row, "id");
         let enemies = row["enemies"].as_array().unwrap();
@@ -727,21 +745,37 @@ fn every_battle_has_a_valid_non_empty_roster() {
                 ));
             }
             assert_eq!(state.guid, guid, "battle {id}: roster order changed");
-            assert_eq!(
-                state.position,
-                position(&authored["position"]),
-                "battle {id}: enemy {} loaded at the wrong position",
-                index + 1
-            );
+            let listed = position(&authored["position"]);
+            let summoned = !authored["summon_below_percent"].is_null();
+            match pack_radius(&fixture, id) {
+                // `encounter/pacing.rs`: a paced battle's own enemies stand on an arc before the
+                // arriving player; its boss and the ones it calls keep their listed place.
+                Some(radius) if authored["boss"] != true && !summoned => {
+                    let [x, _, z] = zone.position;
+                    let away = (state.position[0] - x).hypot(state.position[2] - z);
+                    assert!(
+                        (away - radius).abs() < 0.01,
+                        "battle {id}: enemy {} stands {away} m from the arrival, not {radius}",
+                        index + 1
+                    );
+                }
+                _ => assert_eq!(
+                    state.position,
+                    listed,
+                    "battle {id}: enemy {} loaded at the wrong position",
+                    index + 1
+                ),
+            }
             assert_eq!(
                 state.dormant,
                 !authored["summon_below_percent"].is_null(),
                 "battle {id}: enemy {} summon/dormant disagreement",
                 index + 1
             );
-            if authored["rank"].is_string() {
-                // rc-0136: a row that names its own rank takes the rank's numbers at the
-                // battle's tier instead (battle 96; `rc0136_combat` checks them).
+            if authored["rank"].is_string() || ranked.contains(&number(authored, "definition_id")) {
+                // rc-0136: a row that names its own rank, or whose kind the enemy catalogue
+                // ranks, takes the rank's numbers at the battle's tier instead (battle 96;
+                // `rc0136_combat` checks them).
                 continue;
             }
             let authored_health = u32_field(authored, "max_health");
@@ -1137,7 +1171,7 @@ fn fight_summoner(gateway: &mut Gateway, now_ms: &mut u64, row: &Value) -> Vec<V
         .map(|enemy| u64_field(enemy, "guid"))
         .collect();
     let mut replies = Vec::new();
-    for _ in 0..400 {
+    for _ in 0..2_000 {
         let Some(active) = arena_active(gateway) else {
             break;
         };
@@ -1155,7 +1189,10 @@ fn fight_summoner(gateway: &mut Gateway, now_ms: &mut u64, row: &Value) -> Vec<V
             .copied()
             .or_else(|| standing.first().copied())
         else {
-            break;
+            // Between a paced battle's rounds nobody stands; the next one comes by itself.
+            *now_ms += 500;
+            replies.extend(gateway.tick_at(*now_ms).unwrap().replies);
+            continue;
         };
         walk(
             gateway,

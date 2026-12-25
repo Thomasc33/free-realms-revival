@@ -199,6 +199,10 @@ pub(super) fn relocate(
         Ok(true) => Ok((before, arrived)),
         // A queue error after the install cannot undo the move or its save.
         Err(_) if session.gateway.state() == &arrived => Ok((before, arrived)),
-        _ => Err("the move was not saved".to_owned()),
+        Err(error) => {
+            session.fail_unsaved(error);
+            Err("the move was not saved".to_owned())
+        }
+        Ok(false) => Err("the move was not saved".to_owned()),
     }
 }

@@ -1265,7 +1265,7 @@ fn announce_now(server: &mut Server, audience: &Audience, text: &str) -> usize {
             Audience::Zone(wanted) => zone == Some(*wanted),
             Audience::Role(role) => session.gateway.role() == *role,
         };
-        if wanted && session.sender.queue_message(&delivery.bytes).is_ok() {
+        if wanted && session.queue(&delivery.bytes).is_ok() {
             delivered += 1;
         }
     }

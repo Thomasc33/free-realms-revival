@@ -3410,6 +3410,280 @@
       "description_string_id": 412438,
       "enabled": true,
       "end_text_string_id": 416261
+    },
+    {
+      "id": 3958711,
+      "title_string_id": 78909,
+      "intro_text_string_id": 78908,
+      "description_string_id": 78910,
+      "end_text_string_id": 78911,
+      "giver_npc_id": 9000000223,
+      "prerequisite_quest_ids": [
+        3110024
+      ],
+      "objectives": [
+        {
+          "kind": "defeat",
+          "id": 1,
+          "text_string_id": 91490,
+          "model_id": 1400115,
+          "in_fight": 14001,
+          "count": 1,
+          "with": {
+            "job": 2
+          },
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 91490: Defeat Sarah."
+            },
+            {
+              "kind": "client",
+              "evidence": "Global.Text 130709: Sarah the Traitor; Global.Text 101550: Defeat the traitor Sarah in Danger Peaks and recover Ty's signet ring.."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Sarah takes the place of the second Shadow Talon Master in fight 14001, with that master's strength."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 90526,
+          "npc_id": 9000000223,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 90526: Return to Ty."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The ring goes back to Ty, whose closing words are 78911."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 0,
+          "items": [
+            {
+              "definition_id": 19822,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Fanbyte 'Ninja: Gathered Shadows', reward list."
+                },
+                {
+                  "kind": "client",
+                  "evidence": "Release item-table.json definition 19822."
+                }
+              ]
+            },
+            {
+              "definition_id": 10831,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Fanbyte 'Ninja: Gathered Shadows', reward list."
+                },
+                {
+                  "kind": "client",
+                  "evidence": "Release item-table.json definition 10831."
+                }
+              ]
+            }
+          ],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No page names a sum, so none is paid."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte quest page 'Ninja: Gathered Shadows' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Follows Achieve Level 20 (3110024), whose text sends the player to Ty."
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 78909: Ninja: Gathered Shadows."
+        }
+      ],
+      "enabled": true,
+      "job": 2
+    },
+    {
+      "id": 3958712,
+      "title_string_id": 78913,
+      "intro_text_string_id": 78912,
+      "description_string_id": 78914,
+      "end_text_string_id": 78915,
+      "giver_npc_id": 9000000223,
+      "prerequisite_quest_ids": [
+        3958711
+      ],
+      "objectives": [
+        {
+          "kind": "defeat",
+          "id": 1,
+          "text_string_id": 91507,
+          "model_id": 930045,
+          "in_fight": 14008,
+          "count": 1,
+          "with": {
+            "job": 2
+          },
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 91507: Defeat the Troll Queen."
+            },
+            {
+              "kind": "client",
+              "evidence": "Global.Text 101609: As a Ninja, enter the Forest Troll Fort and defeat the Troll Queen to end the threat to La."
+            },
+            {
+              "kind": "client",
+              "evidence": "Fight 14008's boss is Queen Verda, definition 930045."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 90526,
+          "npc_id": 9000000223,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 90526: Return to Ty."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Closing words 78915 are Ty's."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 0,
+          "items": [
+            {
+              "definition_id": 19557,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Fanbyte 'Ninja: Stilling the Waters', reward list."
+                },
+                {
+                  "kind": "client",
+                  "evidence": "Release item-table.json definition 19557."
+                }
+              ]
+            },
+            {
+              "definition_id": 10834,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Fanbyte 'Ninja: Stilling the Waters', reward list."
+                },
+                {
+                  "kind": "client",
+                  "evidence": "Release item-table.json definition 10834."
+                }
+              ]
+            }
+          ],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No page names a sum, so none is paid."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte quest page 'Ninja: Stilling the Waters' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 78913: Ninja: Stilling the Waters."
+        }
+      ],
+      "enabled": true,
+      "job": 2
+    },
+    {
+      "id": 3958713,
+      "title_string_id": 78917,
+      "intro_text_string_id": 78916,
+      "description_string_id": 78918,
+      "end_text_string_id": 78919,
+      "giver_npc_id": 9000000223,
+      "prerequisite_quest_ids": [
+        3958712
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 91531,
+          "npc_id": 9500000592,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 91531: Speak to Kai."
+            },
+            {
+              "kind": "client",
+              "evidence": "Global.Text 91532: Seek out master Kai, the founder of the Flying Dragon Clan and let him know what has trans."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 5,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Five coins, as errands here pay when no page names a sum."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) No fan page; the client's own block follows Stilling the Waters."
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 78917: Ninja: Restoring Honor."
+        }
+      ],
+      "enabled": true,
+      "job": 2
     }
   ]
 }

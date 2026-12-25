@@ -36,7 +36,7 @@ impl Gameplay {
         character: &CharacterState,
     ) -> io::Result<Vec<Vec<u8>>> {
         // The shared field writer does not draw personal actors in an instance.
-        let private_scene = self.visiting_house().is_some()
+        let private_scene = self.shared_scene().is_some()
             || self.encounter.as_ref().is_some_and(EncounterEngine::active);
         let mut packets = self
             .npc_visibility
@@ -320,6 +320,9 @@ impl Gameplay {
         if let Some(out) = self.station_interaction_26_8(inner, character)? {
             return Ok(Some(out));
         }
+        if let Some(out) = self.area_door_26_8(inner, character)? {
+            return Ok(Some(out));
+        }
         // A warpstone has no content key: every stone opens the Atlas here (`travel.rs`).
         if let Some(out) = self.warpstone_click_26_8(inner, character)? {
             return Ok(Some(out));
@@ -334,6 +337,9 @@ impl Gameplay {
             return Ok(Some(out));
         }
         if let Some(out) = self.dressing_click_26_8(inner, character, now_ms)? {
+            return Ok(Some(out));
+        }
+        if let Some(out) = self.one_shot_click(inner, character, now_ms)? {
             return Ok(Some(out));
         }
         if let Some(out) = self.npc_interact_26_8(inner, character)? {
@@ -1562,6 +1568,7 @@ impl Gameplay {
                 granted_items: outcome.granted,
                 ..Outcome::default()
             };
+            self.note_marketplace(inner, &mut out);
             if at_offer && out.changed {
                 self.use_bought_boosts(inner, character, now_ms, &mut out)?;
             }

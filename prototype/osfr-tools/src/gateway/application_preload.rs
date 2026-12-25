@@ -50,10 +50,11 @@ impl Gateway {
     /// reply: another guid, a bad provider, or no appearance yet. After Loaded the in-world
     /// route answers, where it can also see other players' presentations.
     pub(super) fn fotomat_loading_reply(&self, inner: &[u8], own_guid: u64) -> Option<Vec<u8>> {
-        loading_reply(inner, own_guid, || {
+        let reply = loading_reply(inner, own_guid, || {
             self.current_look(self.gameplay.as_deref())?;
             self.player_presentation(false).ok()
-        })
+        })?;
+        Some(self.as_seen(&reply).unwrap_or(reply))
     }
 }
 

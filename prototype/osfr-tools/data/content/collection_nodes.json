@@ -570,6 +570,141 @@
         }
       },
       "source_tag": "client:Models.txt sg_collection_node_{ninja,medic,wizard,warrior,archer,fighter}_rare_01.agr and Global.Text job names; (R) Ninja preview, one job variant at runtime, common static prompt reach and rare sparkle/cursor."
+    },
+    {
+      "key": "kart-materials",
+      "name": "Kart Driver Materials",
+      "name_id": 76718,
+      "model_id": 714,
+      "scale": 1,
+      "composite_effect_id": 5742,
+      "interact_range": 12,
+      "cursor_id": 18,
+      "placement_y_offset": -0.05,
+      "only_job": 48,
+      "source_tag": "wiki:Fanbyte 'Collection:Kart Race Tires': only around the outside of a racetrack, only as a Kart Driver",
+      "source_tags": {
+        "model_id": "client_Models_txt_verified",
+        "name_id": "client_locale_verified",
+        "composite_effect_id": "client_ActorCompositeEffectDefinitions_xml_verified",
+        "cursor_id": "client_Cursors_txt_verified",
+        "scale": "community_policy_R",
+        "interact_range": "community_policy_R",
+        "placement_y_offset": "community_policy_R"
+      }
+    },
+    {
+      "key": "rare-kart-materials",
+      "name": "Kart Driver Materials",
+      "name_id": 76718,
+      "model_id": 715,
+      "scale": 1,
+      "composite_effect_id": 5740,
+      "interact_range": 12,
+      "cursor_id": 18,
+      "placement_y_offset": -0.05,
+      "sub_text_name_id": -2118222202,
+      "only_job": 48,
+      "source_tag": "(R) as its common sort: the fuel set follows the tires, whose reward is its first fuel",
+      "source_tags": {
+        "model_id": "client_Models_txt_verified",
+        "name_id": "client_locale_verified",
+        "composite_effect_id": "client_ActorCompositeEffectDefinitions_xml_verified",
+        "cursor_id": "client_Cursors_txt_verified",
+        "scale": "community_policy_R",
+        "interact_range": "community_policy_R",
+        "placement_y_offset": "community_policy_R"
+      }
+    },
+    {
+      "key": "rare-derby-materials",
+      "name": "Derby Driver Materials",
+      "name_id": 76719,
+      "model_id": 703,
+      "scale": 1,
+      "composite_effect_id": 5740,
+      "interact_range": 12,
+      "cursor_id": 18,
+      "placement_y_offset": -0.05,
+      "sub_text_name_id": -2118222202,
+      "only_job": 49,
+      "source_tag": "wiki:Fanbyte 'Collection:Derby Kart Fuel': rare, only around the outside of a racetrack, only as a Demo Derby Driver",
+      "source_tags": {
+        "model_id": "client_Models_txt_verified",
+        "name_id": "client_locale_verified",
+        "composite_effect_id": "client_ActorCompositeEffectDefinitions_xml_verified",
+        "cursor_id": "client_Cursors_txt_verified",
+        "scale": "community_policy_R",
+        "interact_range": "community_policy_R",
+        "placement_y_offset": "community_policy_R"
+      }
+    },
+    {
+      "key": "soccer-materials",
+      "name": "Soccer Star Materials",
+      "name_id": 410172,
+      "model_id": 1625,
+      "scale": 1,
+      "composite_effect_id": 5742,
+      "interact_range": 12,
+      "cursor_id": 18,
+      "placement_y_offset": -0.05,
+      "only_job": 52,
+      "source_tag": "wiki:Fanbyte 'Collection:Soccer Cleats': only outside soccer fields, only as a Soccer Star",
+      "source_tags": {
+        "model_id": "client_Models_txt_verified",
+        "name_id": "client_locale_verified",
+        "composite_effect_id": "client_ActorCompositeEffectDefinitions_xml_verified",
+        "cursor_id": "client_Cursors_txt_verified",
+        "scale": "community_policy_R",
+        "interact_range": "community_policy_R",
+        "placement_y_offset": "community_policy_R"
+      }
+    },
+    {
+      "key": "mail-supplies",
+      "name": "Mail Supplies",
+      "name_id": 76701,
+      "model_id": 712,
+      "scale": 1,
+      "composite_effect_id": 5742,
+      "interact_range": 12,
+      "cursor_id": 18,
+      "placement_y_offset": -0.05,
+      "only_job": 4,
+      "source_tag": "wiki:Fanbyte 'Collection:Postman Packages and Envelopes': only as a Postman, around post offices",
+      "source_tags": {
+        "model_id": "client_Models_txt_verified",
+        "name_id": "client_locale_verified",
+        "composite_effect_id": "client_ActorCompositeEffectDefinitions_xml_verified",
+        "cursor_id": "client_Cursors_txt_verified",
+        "scale": "community_policy_R",
+        "interact_range": "community_policy_R",
+        "placement_y_offset": "community_policy_R"
+      }
+    },
+    {
+      "key": "rare-mail-supplies",
+      "name": "Mail Supplies",
+      "name_id": 76701,
+      "model_id": 713,
+      "scale": 1,
+      "composite_effect_id": 5740,
+      "interact_range": 12,
+      "cursor_id": 18,
+      "placement_y_offset": -0.05,
+      "sub_text_name_id": -2118222202,
+      "only_job": 4,
+      "source_tag": "wiki:Fanbyte 'Collection:Postman Stamps': rare, only as a Postman, by the mailboxes of Snowhill and Seaside",
+      "source_tags": {
+        "model_id": "client_Models_txt_verified",
+        "name_id": "client_locale_verified",
+        "composite_effect_id": "client_ActorCompositeEffectDefinitions_xml_verified",
+        "cursor_id": "client_Cursors_txt_verified",
+        "scale": "community_policy_R",
+        "interact_range": "community_policy_R",
+        "placement_y_offset": "community_policy_R"
+      }
     }
   ],
   "pools": [
@@ -19100,7 +19235,7 @@
       "max_active_nodes": 2,
       "respawn_seconds": 0,
       "drop_table": [],
-      "source_tag": "ipMnRrc3xbI 394–396 Ninja Materials → Ninja Story pg. 4; CnUr3X24d_M 104 Archer Materials. (R) Two separate sightings; coexistence and odds not shown."
+      "source_tag": "video:ipMnRrc3xbI 394–396 Ninja Materials → Ninja Story pg. 4; CnUr3X24d_M 104 Archer Materials. (R) Two separate sightings; coexistence and odds not shown."
     },
     {
       "key": "floren-forest-materials",
@@ -19120,7 +19255,7 @@
       "max_active_nodes": 1,
       "respawn_seconds": 0,
       "drop_table": [],
-      "source_tag": "l9KGu6gpmC4: (R) Same one crate pile on approach 28.6 and return 50.6/51.3. Ninja Materials 76703; no Rare Collection subtitle visible. Common model 710, shared job-specific pool, heading estimated. Projected crate dimensions suggest ~0.5 raw scale; existing common-materials scale 1, do not change other places. Not collected: still there 51.62 before flag obscures it. No specific roll observable. collection_nodes.json:384-403 draws 1 from 23571–78 Ninja Story pg. 1–8 or 23580–86 Sword Comfort Grip, Refined Metal, Sword Collar, Sword Guard, Pommel, Scabbard, Sword Sharpener. 23579 Sword Handle and 23587 Sword Essence of Fire are collection completion rewards. Rare 711 yields 23588–90 Wind/Water/Earth, not supported here. Croaking Vale ipMnRrc3xbI 394–396 common -> Ninja Story pg. 4; Snowy Canyon gRREic6P_0k 190–192 explicitly rare -> Sword Essence of Earth. Neither proves this roll."
+      "source_tag": "video:l9KGu6gpmC4: (R) Same one crate pile on approach 28.6 and return 50.6/51.3. Ninja Materials 76703; no Rare Collection subtitle visible. Common model 710, shared job-specific pool, heading estimated. Projected crate dimensions suggest ~0.5 raw scale; existing common-materials scale 1, do not change other places. Not collected: still there 51.62 before flag obscures it. No specific roll observable. collection_nodes.json:384-403 draws 1 from 23571–78 Ninja Story pg. 1–8 or 23580–86 Sword Comfort Grip, Refined Metal, Sword Collar, Sword Guard, Pommel, Scabbard, Sword Sharpener. 23579 Sword Handle and 23587 Sword Essence of Fire are collection completion rewards. Rare 711 yields 23588–90 Wind/Water/Earth, not supported here. Croaking Vale ipMnRrc3xbI 394–396 common -> Ninja Story pg. 4; Snowy Canyon gRREic6P_0k 190–192 explicitly rare -> Sword Essence of Earth. Neither proves this roll."
     },
     {
       "key": "tanglewood-fort-materials",
@@ -19130,7 +19265,7 @@
       "max_active_nodes": 1,
       "respawn_seconds": 0,
       "drop_table": [],
-      "source_tag": "kzQwygvZGos 144–156s: Archer Materials beside the upper camp ramp yields Wood Carving Tool, separate from the 3/5 lookout count. (R) One visible site; persistence and odds not shown."
+      "source_tag": "video:kzQwygvZGos 144–156s: Archer Materials beside the upper camp ramp yields Wood Carving Tool, separate from the 3/5 lookout count. (R) One visible site; persistence and odds not shown."
     },
     {
       "key": "arachnias-lair-materials",
@@ -19141,6 +19276,497 @@
       "respawn_seconds": 0,
       "drop_table": [],
       "source_tag": "video:xvWj10Yav6o 222-224 Warrior Materials, Axe Essence of Earth."
+    },
+    {
+      "key": "race-tracks-kart",
+      "zone_definition_id": 1,
+      "node_type": "kart-materials",
+      "max_active_nodes": 5,
+      "respawn_seconds": 60,
+      "drop_table": [
+        {
+          "item_definition_id": 23755,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 23756,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 23757,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 23758,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 23759,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 23760,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 23761,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 23762,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        }
+      ],
+      "source_tag": "wiki:Fanbyte 'Collection:Kart Race Tires': only around the outside of a racetrack, only as a Kart Driver",
+      "source_tags": {
+        "max_active_nodes": "community_policy_R",
+        "respawn_seconds": "community_policy_R"
+      }
+    },
+    {
+      "key": "race-tracks-kart-rare",
+      "zone_definition_id": 1,
+      "node_type": "rare-kart-materials",
+      "max_active_nodes": 5,
+      "respawn_seconds": 300,
+      "drop_table": [
+        {
+          "item_definition_id": 23764,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 23765,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 23766,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 23767,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 23768,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 23769,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 23770,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        }
+      ],
+      "source_tag": "(R) as its common sort: the fuel set follows the tires, whose reward is its first fuel",
+      "source_tags": {
+        "max_active_nodes": "community_policy_R",
+        "respawn_seconds": "community_policy_R"
+      }
+    },
+    {
+      "key": "race-tracks-derby-rare",
+      "zone_definition_id": 1,
+      "node_type": "rare-derby-materials",
+      "max_active_nodes": 5,
+      "respawn_seconds": 300,
+      "drop_table": [
+        {
+          "item_definition_id": 23787,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 23788,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 23789,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 23790,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 23791,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 23792,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 23793,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 23794,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "(R) the reward of Derby Junkyard Kart Parts, a set no source gives us",
+            "weight": "community_policy_R"
+          }
+        }
+      ],
+      "source_tag": "wiki:Fanbyte 'Collection:Derby Kart Fuel': rare, only around the outside of a racetrack, only as a Demo Derby Driver",
+      "source_tags": {
+        "max_active_nodes": "community_policy_R",
+        "respawn_seconds": "community_policy_R"
+      }
+    },
+    {
+      "key": "soccer-field",
+      "zone_definition_id": 1,
+      "node_type": "soccer-materials",
+      "max_active_nodes": 3,
+      "respawn_seconds": 60,
+      "drop_table": [
+        {
+          "item_definition_id": 68176,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 68177,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 68178,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 68179,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 68180,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 68181,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 68182,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 68183,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        }
+      ],
+      "source_tag": "wiki:Fanbyte 'Collection:Soccer Cleats': only outside soccer fields, only as a Soccer Star",
+      "source_tags": {
+        "max_active_nodes": "community_policy_R",
+        "respawn_seconds": "community_policy_R"
+      }
+    },
+    {
+      "key": "post-offices",
+      "zone_definition_id": 1,
+      "node_type": "mail-supplies",
+      "max_active_nodes": 5,
+      "respawn_seconds": 60,
+      "drop_table": [
+        {
+          "item_definition_id": 3759,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 3760,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 3761,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 3762,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 3763,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 3764,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 3765,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 3766,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 3754,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 0,
+          "collection_entry_id": 687,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 0,
+          "collection_entry_id": 689,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 3758,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        }
+      ],
+      "source_tag": "wiki:Fanbyte 'Collection:Postman Packages and Envelopes': only as a Postman, around post offices",
+      "source_tags": {
+        "max_active_nodes": "community_policy_R",
+        "respawn_seconds": "community_policy_R"
+      }
+    },
+    {
+      "key": "mailboxes-rare",
+      "zone_definition_id": 1,
+      "node_type": "rare-mail-supplies",
+      "max_active_nodes": 6,
+      "respawn_seconds": 300,
+      "drop_table": [
+        {
+          "item_definition_id": 3746,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 0,
+          "collection_entry_id": 679,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 0,
+          "collection_entry_id": 680,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 3750,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 0,
+          "collection_entry_id": 683,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 0,
+          "collection_entry_id": 684,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        },
+        {
+          "item_definition_id": 0,
+          "collection_entry_id": 685,
+          "weight": 100,
+          "source_tags": {
+            "item_definition_id": "collection_catalogue",
+            "weight": "community_policy_R"
+          }
+        }
+      ],
+      "source_tag": "wiki:Fanbyte 'Collection:Postman Stamps': rare, only as a Postman, by the mailboxes of Snowhill and Seaside",
+      "source_tags": {
+        "max_active_nodes": "community_policy_R",
+        "respawn_seconds": "community_policy_R"
+      }
     }
   ],
   "spawns": [
@@ -33803,6 +34429,470 @@
       "heading": 0,
       "source_tag": "video:xvWj10Yav6o 222-224",
       "source_tags": {"position": "(R) By the two nests below bw_spiderweb_03 at 191.3, -9.7, 268.8.", "heading": "(R) Default facing."}
+    },
+    {
+      "id": 1406001,
+      "pool_key": "race-tracks-kart",
+      "zone_definition_id": 1,
+      "position": [
+        -2250.5,
+        -16.3,
+        568.33
+      ],
+      "heading": 0,
+      "source_tag": "wiki:Fanbyte 'Collection:Kart Race Tires': only around the outside of a racetrack, only as a Kart Driver",
+      "source_tags": {
+        "position": "(R) free ground by the Sanctuary raceway",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406002,
+      "pool_key": "race-tracks-kart",
+      "zone_definition_id": 1,
+      "position": [
+        -241.0,
+        1.1,
+        -58.0
+      ],
+      "heading": 0,
+      "source_tag": "wiki:Fanbyte 'Collection:Kart Race Tires': only around the outside of a racetrack, only as a Kart Driver",
+      "source_tags": {
+        "position": "(R) free ground by the Frost Ridge Speedway",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406003,
+      "pool_key": "race-tracks-kart",
+      "zone_definition_id": 1,
+      "position": [
+        19.0,
+        -14.85,
+        -1195.0
+      ],
+      "heading": 0,
+      "source_tag": "wiki:Fanbyte 'Collection:Kart Race Tires': only around the outside of a racetrack, only as a Kart Driver",
+      "source_tags": {
+        "position": "(R) free ground by the Sandstorm Speedway",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406004,
+      "pool_key": "race-tracks-kart",
+      "zone_definition_id": 1,
+      "position": [
+        -272.0,
+        -58.9,
+        1959.0
+      ],
+      "heading": 0,
+      "source_tag": "wiki:Fanbyte 'Collection:Kart Race Tires': only around the outside of a racetrack, only as a Kart Driver",
+      "source_tags": {
+        "position": "(R) free ground by the Tangletrack Speedway",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406005,
+      "pool_key": "race-tracks-kart",
+      "zone_definition_id": 1,
+      "position": [
+        -1.0,
+        101.85,
+        478.0
+      ],
+      "heading": 0,
+      "source_tag": "wiki:Fanbyte 'Collection:Kart Race Tires': only around the outside of a racetrack, only as a Kart Driver",
+      "source_tags": {
+        "position": "(R) free ground by the Diamondback Raceway",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406006,
+      "pool_key": "race-tracks-kart-rare",
+      "zone_definition_id": 1,
+      "position": [
+        -2251.706,
+        -15.241,
+        559.17
+      ],
+      "heading": 0,
+      "source_tag": "(R) as its common sort: the fuel set follows the tires, whose reward is its first fuel",
+      "source_tags": {
+        "position": "(R) free ground by the Sanctuary raceway",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406007,
+      "pool_key": "race-tracks-kart-rare",
+      "zone_definition_id": 1,
+      "position": [
+        -236.67,
+        1.117,
+        -65.5
+      ],
+      "heading": 0,
+      "source_tag": "(R) as its common sort: the fuel set follows the tires, whose reward is its first fuel",
+      "source_tags": {
+        "position": "(R) free ground by the Frost Ridge Speedway",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406008,
+      "pool_key": "race-tracks-kart-rare",
+      "zone_definition_id": 1,
+      "position": [
+        23.33,
+        -15.1,
+        -1202.5
+      ],
+      "heading": 0,
+      "source_tag": "(R) as its common sort: the fuel set follows the tires, whose reward is its first fuel",
+      "source_tags": {
+        "position": "(R) free ground by the Sandstorm Speedway",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406009,
+      "pool_key": "race-tracks-kart-rare",
+      "zone_definition_id": 1,
+      "position": [
+        -272.0,
+        -58.8,
+        1949.0
+      ],
+      "heading": 0,
+      "source_tag": "(R) as its common sort: the fuel set follows the tires, whose reward is its first fuel",
+      "source_tags": {
+        "position": "(R) free ground by the Tangletrack Speedway",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406010,
+      "pool_key": "race-tracks-kart-rare",
+      "zone_definition_id": 1,
+      "position": [
+        -2.294,
+        102.6,
+        468.17
+      ],
+      "heading": 0,
+      "source_tag": "(R) as its common sort: the fuel set follows the tires, whose reward is its first fuel",
+      "source_tags": {
+        "position": "(R) free ground by the Diamondback Raceway",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406011,
+      "pool_key": "race-tracks-derby-rare",
+      "zone_definition_id": 1,
+      "position": [
+        -2259.0,
+        -16.15,
+        564.0
+      ],
+      "heading": 0,
+      "source_tag": "wiki:Fanbyte 'Collection:Derby Kart Fuel': rare, only around the outside of a racetrack, only as a Demo Derby Driver",
+      "source_tags": {
+        "position": "(R) free ground by the Sanctuary raceway",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406012,
+      "pool_key": "race-tracks-derby-rare",
+      "zone_definition_id": 1,
+      "position": [
+        -245.33,
+        1.1,
+        -65.5
+      ],
+      "heading": 0,
+      "source_tag": "wiki:Fanbyte 'Collection:Derby Kart Fuel': rare, only around the outside of a racetrack, only as a Demo Derby Driver",
+      "source_tags": {
+        "position": "(R) free ground by the Frost Ridge Speedway",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406013,
+      "pool_key": "race-tracks-derby-rare",
+      "zone_definition_id": 1,
+      "position": [
+        14.67,
+        -15.358,
+        -1202.5
+      ],
+      "heading": 0,
+      "source_tag": "wiki:Fanbyte 'Collection:Derby Kart Fuel': rare, only around the outside of a racetrack, only as a Demo Derby Driver",
+      "source_tags": {
+        "position": "(R) free ground by the Sandstorm Speedway",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406014,
+      "pool_key": "race-tracks-derby-rare",
+      "zone_definition_id": 1,
+      "position": [
+        -279.0,
+        -59.1,
+        1954.0
+      ],
+      "heading": 0,
+      "source_tag": "wiki:Fanbyte 'Collection:Derby Kart Fuel': rare, only around the outside of a racetrack, only as a Demo Derby Driver",
+      "source_tags": {
+        "position": "(R) free ground by the Tangletrack Speedway",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406015,
+      "pool_key": "race-tracks-derby-rare",
+      "zone_definition_id": 1,
+      "position": [
+        -8.778,
+        102.6,
+        480.778
+      ],
+      "heading": 0,
+      "source_tag": "wiki:Fanbyte 'Collection:Derby Kart Fuel': rare, only around the outside of a racetrack, only as a Demo Derby Driver",
+      "source_tags": {
+        "position": "(R) free ground by the Diamondback Raceway",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406016,
+      "pool_key": "soccer-field",
+      "zone_definition_id": 1,
+      "position": [
+        -167.0,
+        -5.825,
+        257.0
+      ],
+      "heading": 0,
+      "source_tag": "wiki:Fanbyte 'Collection:Soccer Cleats': only outside soccer fields, only as a Soccer Star",
+      "source_tags": {
+        "position": "(R) free ground by the Snowhill soccer field",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406017,
+      "pool_key": "soccer-field",
+      "zone_definition_id": 1,
+      "position": [
+        -144.0,
+        -6.0,
+        260.0
+      ],
+      "heading": 0,
+      "source_tag": "wiki:Fanbyte 'Collection:Soccer Cleats': only outside soccer fields, only as a Soccer Star",
+      "source_tags": {
+        "position": "(R) free ground by the Snowhill soccer field",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406018,
+      "pool_key": "soccer-field",
+      "zone_definition_id": 1,
+      "position": [
+        -68.0,
+        11.0,
+        232.0
+      ],
+      "heading": 0,
+      "source_tag": "wiki:Fanbyte 'Collection:Soccer Cleats': only outside soccer fields, only as a Soccer Star",
+      "source_tags": {
+        "position": "(R) free ground by the Snowhill soccer field",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406019,
+      "pool_key": "post-offices",
+      "zone_definition_id": 1,
+      "position": [
+        -1096.67,
+        5.136,
+        225.9
+      ],
+      "heading": 0,
+      "source_tag": "wiki:Fanbyte 'Collection:Postman Packages and Envelopes': only as a Postman, around post offices",
+      "source_tags": {
+        "position": "(R) free ground by the Sanctuary post boxes",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406020,
+      "pool_key": "post-offices",
+      "zone_definition_id": 1,
+      "position": [
+        -372.47,
+        10.75,
+        -1121.3
+      ],
+      "heading": 0,
+      "source_tag": "wiki:Fanbyte 'Collection:Postman Packages and Envelopes': only as a Postman, around post offices",
+      "source_tags": {
+        "position": "(R) free ground by the Seaside post boxes",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406021,
+      "pool_key": "post-offices",
+      "zone_definition_id": 1,
+      "position": [
+        223.33,
+        27.912,
+        441.3
+      ],
+      "heading": 0,
+      "source_tag": "wiki:Fanbyte 'Collection:Postman Packages and Envelopes': only as a Postman, around post offices",
+      "source_tags": {
+        "position": "(R) free ground by the Snowhill post boxes",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406022,
+      "pool_key": "post-offices",
+      "zone_definition_id": 1,
+      "position": [
+        73.5,
+        60.635,
+        1181.4
+      ],
+      "heading": 0,
+      "source_tag": "wiki:Fanbyte 'Collection:Postman Packages and Envelopes': only as a Postman, around post offices",
+      "source_tags": {
+        "position": "(R) free ground by the Shrouded Glade post boxes",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406023,
+      "pool_key": "post-offices",
+      "zone_definition_id": 1,
+      "position": [
+        -1104.97,
+        -40.25,
+        -396.706
+      ],
+      "heading": 0,
+      "source_tag": "wiki:Fanbyte 'Collection:Postman Packages and Envelopes': only as a Postman, around post offices",
+      "source_tags": {
+        "position": "(R) free ground by the Merry Vale post boxes",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406024,
+      "pool_key": "mailboxes-rare",
+      "zone_definition_id": 1,
+      "position": [
+        283.464,
+        23.6,
+        338.464
+      ],
+      "heading": 0,
+      "source_tag": "wiki:Fanbyte 'Collection:Postman Stamps': rare, only as a Postman, by the mailboxes of Snowhill and Seaside",
+      "source_tags": {
+        "position": "(R) free ground by the Snowhill mailbox, 1 Way Back Way",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406025,
+      "pool_key": "mailboxes-rare",
+      "zone_definition_id": 1,
+      "position": [
+        219.0,
+        27.89,
+        433.8
+      ],
+      "heading": 0,
+      "source_tag": "wiki:Fanbyte 'Collection:Postman Stamps': rare, only as a Postman, by the mailboxes of Snowhill and Seaside",
+      "source_tags": {
+        "position": "(R) free ground by the Snowhill post boxes",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406026,
+      "pool_key": "mailboxes-rare",
+      "zone_definition_id": 1,
+      "position": [
+        198.0,
+        28.05,
+        415.0
+      ],
+      "heading": 0,
+      "source_tag": "wiki:Fanbyte 'Collection:Postman Stamps': rare, only as a Postman, by the mailboxes of Snowhill and Seaside",
+      "source_tags": {
+        "position": "(R) free ground by the Snowhill houses",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406027,
+      "pool_key": "mailboxes-rare",
+      "zone_definition_id": 1,
+      "position": [
+        -376.8,
+        10.676,
+        -1128.8
+      ],
+      "heading": 0,
+      "source_tag": "wiki:Fanbyte 'Collection:Postman Stamps': rare, only as a Postman, by the mailboxes of Snowhill and Seaside",
+      "source_tags": {
+        "position": "(R) free ground by the Seaside post boxes",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406028,
+      "pool_key": "mailboxes-rare",
+      "zone_definition_id": 1,
+      "position": [
+        -253.67,
+        -30.59,
+        -1186.1
+      ],
+      "heading": 0,
+      "source_tag": "wiki:Fanbyte 'Collection:Postman Stamps': rare, only as a Postman, by the mailboxes of Snowhill and Seaside",
+      "source_tags": {
+        "position": "(R) free ground by the Seaside fishermen's shanties",
+        "heading": "community_policy_R"
+      }
+    },
+    {
+      "id": 1406029,
+      "pool_key": "mailboxes-rare",
+      "zone_definition_id": 1,
+      "position": [
+        -492.2,
+        -31.168,
+        -1259.2
+      ],
+      "heading": 0,
+      "source_tag": "wiki:Fanbyte 'Collection:Postman Stamps': rare, only as a Postman, by the mailboxes of Snowhill and Seaside",
+      "source_tags": {
+        "position": "(R) free ground by the Seaside boardwalk",
+        "heading": "community_policy_R"
+      }
     }
   ],
   "gaps": {

@@ -1744,6 +1744,8 @@ fn configured_job_xp_and_job_gates_match_the_task_table() {
             let dungeon_job = match (file, id) {
                 ("brawler.json", 3_030_041 | 3_030_043 | 3_958_573) => Some(43),
                 ("ninja.json", 3_958_601..=3_958_608 | 3_958_610..=3_958_618) => Some(2),
+                // Ty's three "Ninja: ..." quests go on from Ninja: Achieve Level 20 (3110024).
+                ("ninja.json", 3_958_711..=3_958_713) => Some(2),
                 _ => None,
             };
             if let Some(job) = dungeon_job {

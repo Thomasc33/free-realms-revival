@@ -315,6 +315,7 @@ pub fn claim_race_reward(
             .grant_coins(coins)
             .map_err(|error| RewardError::Inventory(error.kind()))?;
         replies.extend(outcome.replies);
+        staged_inventory.note_earned_coins(coins);
     }
     if xp > 0 {
         previous_xp

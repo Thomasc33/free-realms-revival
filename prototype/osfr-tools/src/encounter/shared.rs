@@ -38,6 +38,8 @@ pub(super) struct FieldSim {
     /// of shared credit; the host sets both each tick (`SharedFieldState::set_parties`).
     pub(super) parties: BTreeMap<u64, (u32, [f32; 3])>,
     pub(super) party_reach_m: f32,
+    /// The enemies of realm events (`field_realm.rs`); empty without a pack that brings some.
+    pub(super) realm: super::field::field_realm::RealmField,
     /// `realm goto` rows for the enemies this session handed to the shared field, where
     /// each stood then (its camp), quest-gated ones too: the session no longer holds them
     /// (rc-0137: `realm goto list kaboomer` found nothing).
@@ -344,6 +346,11 @@ impl SharedFieldState {
             }))
             .collect()
     }
+    /// Every actor this field can show, dead ones and closed battles too.
+    pub fn actors(&self) -> BTreeSet<u64> {
+        let enemies = self.field_sim.enemies.iter().map(|f| f.actor.guid);
+        enemies.chain(self.battles.iter().map(|b| b.spawner.guid)).collect()
+    }
     pub fn initialization(&self, guid: u64) -> io::Result<Vec<Vec<u8>>> {
         if let Some(f) = self
             .field_sim
@@ -433,6 +440,7 @@ impl EncounterEngine {
             field_sim: FieldSim {
                 enemies: std::mem::take(&mut self.field_sim.enemies),
                 wander: std::mem::take(&mut self.field_sim.wander),
+                realm: std::mem::take(&mut self.field_sim.realm),
                 ..FieldSim::default()
             },
             dots: BTreeMap::new(),

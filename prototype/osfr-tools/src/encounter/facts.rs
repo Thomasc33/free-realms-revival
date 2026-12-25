@@ -66,6 +66,10 @@ pub enum FightFact {
     Cleared {
         fight: u32,
     },
+    /// The same clear by a full group, beside its `Cleared`.
+    GroupCleared {
+        fight: u32,
+    },
     Won {
         fight: u32,
     },

@@ -3,9 +3,10 @@
 //! on the home PC, for a rented server that has no game.
 //!
 //! That file is a mark, then a zlib stream: the login key, then each file of `names` in that order
-//! as a length (u32, little endian, one too high; 0 is "not there") and its bytes. It holds no names, so it
-//! cannot say where anything goes. It may come from anywhere: it is read within a size limit, and
-//! nothing is installed before the key's hash and the tables have been checked.
+//! as a length (u32, little endian, one too high; 0 is "not there") and its bytes. Files of the first
+//! version end before the card scripts. It holds no names, so it cannot say where anything goes. It
+//! may come from anywhere: it is read within a size limit, and nothing is installed before the key's
+//! hash and the tables have been checked.
 use super::Arguments;
 use super::api::hex;
 use super::files::{LOCALE, LOGIN_KEY_SHA256, LOOK_TABLES, TABLES, World, find_login_key, swap_in};
@@ -13,20 +14,21 @@ use super::setup::{find_game, is_game};
 use super::system::write_private;
 use miniz_oxide::deflate::compress_to_vec_zlib;
 use miniz_oxide::inflate::decompress_to_vec_zlib_with_limit;
-use osfr_tools::identity::Resources;
+use osfr_tools::{card_rules::script, identity::Resources};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
-const MARK: &[u8] = b"free-realms-game-files 1\n";
+const MARK: &[u8] = b"free-realms-game-files 2\n";
+const FIRST_MARK: &[u8] = b"free-realms-game-files 1\n";
 /// A 2014 game has 7.5 MB of these.
 const LIMIT: usize = 64 * 1024 * 1024;
 const UNPREPARED: &str = "This game was not prepared by the launcher, so new characters may pick a few unfinished looks.";
 
 pub struct GameFiles {
     key: [u8; 16],
-    /// Beside `names`; only the look tables may be missing.
+    /// Beside `names`; only the look tables and the card scripts may be missing.
     files: Vec<Option<Vec<u8>>>,
     pub note: Option<&'static str>,
 }
@@ -35,10 +37,18 @@ pub struct GameFiles {
 /// the export format: a change needs a new `MARK`.
 fn names() -> impl Iterator<Item = String> {
     TABLES.iter().chain(&LOOK_TABLES).map(|table| format!("Resources/{table}")).chain([format!("locale/{LOCALE}")])
+        .chain(script::FILES.iter().map(|file| format!("{}/{file}", script::FOLDER)))
+}
+
+/// Without the card scripts players cannot play cards against each other, and all else works.
+const FIRST_SCRIPT: usize = TABLES.len() + LOOK_TABLES.len() + 1;
+
+fn look(at: usize) -> bool {
+    (TABLES.len()..TABLES.len() + LOOK_TABLES.len()).contains(&at)
 }
 
 fn optional(at: usize) -> bool {
-    (TABLES.len()..TABLES.len() + LOOK_TABLES.len()).contains(&at)
+    look(at) || at >= FIRST_SCRIPT
 }
 
 impl GameFiles {
@@ -57,7 +67,7 @@ impl GameFiles {
         let mut files = Vec::new();
         for (at, name) in names().enumerate() {
             match fs::read(game.join(&name)) {
-                Ok(_) if optional(at) && !prepared => files.push(None),
+                Ok(_) if look(at) && !prepared => files.push(None),
                 Ok(bytes) => files.push(Some(bytes)),
                 Err(_) if optional(at) => files.push(None),
                 Err(_) => return Err(format!("The game folder has no {name}. Repair the game in the launcher, then try again.")),
@@ -80,7 +90,8 @@ impl GameFiles {
 
     fn unpack(bytes: &[u8], key_sha256: &str) -> Result<Self, String> {
         let damaged = || "This file of game data is damaged. Copy it to the server again.".to_owned();
-        let packed = bytes.strip_prefix(MARK).ok_or(
+        let first = bytes.strip_prefix(FIRST_MARK);
+        let packed = first.or(bytes.strip_prefix(MARK)).ok_or(
             "This is not a file made by: freerealms-server export-game (or it was made by a version that does not fit this one).",
         )?;
         let plain = decompress_to_vec_zlib_with_limit(packed, LIMIT).map_err(|_| damaged())?;
@@ -89,7 +100,8 @@ impl GameFiles {
             return Err("This file does not hold the game's login key. Make it again with: freerealms-server export-game".into());
         }
         let mut files = Vec::new();
-        for (at, _) in names().enumerate() {
+        let count = if first.is_some() { FIRST_SCRIPT } else { names().count() };
+        for at in 0..count {
             let (length, rest) = left.split_first_chunk::<4>().ok_or_else(damaged)?;
             left = rest;
             files.push(match u32::from_le_bytes(*length).checked_sub(1) {
@@ -176,6 +188,10 @@ mod tests {
         let packed = game.pack();
         let back = GameFiles::unpack(&packed, &pin).unwrap();
         assert_eq!((back.key, &back.files), (game.key, &game.files));
+        let mut before = sample().0;
+        before.files.truncate(FIRST_SCRIPT);
+        let old = [FIRST_MARK, &before.pack()[MARK.len()..]].concat();
+        assert_eq!(GameFiles::unpack(&old, &pin).unwrap().files, before.files, "made before the card scripts");
         assert!(GameFiles::unpack(&packed, LOGIN_KEY_SHA256).is_err(), "another key");
         for end in 0..packed.len() {
             assert!(GameFiles::unpack(&packed[..end], &pin).is_err(), "cut at {end}");

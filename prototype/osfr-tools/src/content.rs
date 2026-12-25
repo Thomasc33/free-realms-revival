@@ -441,14 +441,18 @@ pub(crate) fn validate_interact_actor(goal: &ContentGoal) -> Result<(), &'static
         actor_kind_id,
         count,
         guarded,
+        job,
         ..
     } = goal
     else {
         return Ok(());
     };
+    if *job == Some(0) {
+        return Err("interact_actor job must be positive");
+    }
     if !*guarded {
-        return if *actor_guid == 0 || actor_kind_id.is_some() || count.is_some() {
-            Err("interact_actor needs a positive actor_guid; actor_kind_id and count need guarded")
+        return if *actor_guid == 0 || actor_kind_id.is_some() || count.is_some() || job.is_some() {
+            Err("interact_actor needs a positive actor_guid; actor_kind_id, count and job need guarded")
         } else {
             Ok(())
         };
@@ -677,6 +681,9 @@ pub enum ContentGoal {
         count: Option<u32>,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         guarded: bool,
+        /// (R) The job the rescuer must play ("As a warrior, rescue"); needs `guarded`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        job: Option<u32>,
         source: Vec<SourceTag>,
     },
     /// (R) The authoritative terminal win of one encounter or field battle.

@@ -26,6 +26,7 @@
 use super::*;
 use osfr_tools::card_service::{self, CardWindow};
 use serde_json::Value;
+use std::collections::VecDeque;
 use std::io::{ErrorKind, Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpStream};
 
@@ -54,9 +55,12 @@ const DECK_LOG_BYTES: usize = 160;
 /// that a client looping them cannot keep the realm writing its save.
 const MAX_DECK_COMMANDS: u32 = 128;
 
-/// (R) The gateway's own player ceilings: a stranger cannot hold more sockets than players.
-const MAX_CONNECTIONS: usize = 16;
-const MAX_PER_ADDRESS: usize = 4;
+/// (R) More than the longest match sends; a peer that leaves more than this unread is closed.
+const MAX_UNSENT: usize = 4 << 20;
+/// (R) The same for all lines together: past it, the one that leaves the most unread is closed.
+const MAX_UNSENT_IN_ALL: usize = 64 << 20;
+/// (R) A window's own connection, and the one it asked the way with or lost just before.
+const PER_PLAYER: usize = 2;
 /// (R) A connection that has not logged in this long after opening is closed.
 const LOGIN_DEADLINE_MS: u64 = 30_000;
 /// (R) A logged-in window pings every 10 s: this long silent, its PC is gone. Without it a dead
@@ -64,6 +68,13 @@ const LOGIN_DEADLINE_MS: u64 = 30_000;
 const IDLE_DEADLINE_MS: u64 = 120_000;
 /// (R) A game sends two records, and each costs a staged session, so one poll takes this many.
 const MAX_RECORDS_PER_POLL: usize = 8;
+/// (R) Match commands that wait for their turn. A line with this many is not read further, so what
+/// follows waits in the network and nothing is lost: a window that comes back says a whole match again.
+const MAX_MATCH_COMMANDS: usize = 32;
+/// (R) A few names and numbers; the client's own stay far below.
+const MAX_MATCH_COMMAND: usize = 4 << 10;
+/// The longest frame and its length: a connection with this much unanswered is not read further.
+const INBOX: usize = card_service::MAX_FRAME + 4;
 /// (R) Unhandled commands, and answered 414/411/ping requests, logged per connection (each count
 /// apart), so a chatty client cannot fill the log.
 const LOGGED_PER_KIND: u32 = 16;
@@ -73,6 +84,10 @@ pub(super) struct CardListener {
     host: String,
     port: u16,
     connections: Vec<Connection>,
+    /// Connections it holds at most.
+    room: usize,
+    /// Whose match command is next.
+    turn: usize,
     /// The event lines of the polls since the last drain.
     events: Vec<Value>,
     /// L935: the single-player records of logged-in connections since the last drain, with the
@@ -82,6 +97,8 @@ pub(super) struct CardListener {
     decks: Vec<(CardWindow, osfr_tools::card_game::DeckChange)>,
     /// T813: the lobby a login enters, from the launch block (none: the login stops there).
     lobby: Option<osfr_tools::card_game::Lobby>,
+    /// The matches between two players (`Server::poll_card_matches`).
+    pub(super) matches: super::card_matches::CardMatches,
 }
 
 /// T825: where a connection's collection sync stands; each client Update advances it.
@@ -94,8 +111,38 @@ enum SyncStep {
     Done,
 }
 
-struct Connection {
+/// A nonblocking line that keeps what the peer cannot take yet: a match taken up again is sent in
+/// one go.
+struct Line {
     stream: TcpStream,
+    unsent: Vec<u8>,
+}
+
+impl Line {
+    fn write_all(&mut self, bytes: &[u8]) -> io::Result<()> {
+        if self.unsent.len() + bytes.len() > MAX_UNSENT {
+            return Err(ErrorKind::WouldBlock.into());
+        }
+        self.unsent.extend_from_slice(bytes);
+        self.flush()
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        while !self.unsent.is_empty() {
+            match self.stream.write(&self.unsent) {
+                Ok(0) => return Err(ErrorKind::WriteZero.into()),
+                Ok(sent) => drop(self.unsent.drain(..sent)),
+                Err(error) if error.kind() == ErrorKind::WouldBlock => break,
+                Err(error) if error.kind() == ErrorKind::Interrupted => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(())
+    }
+}
+
+struct Connection {
+    stream: Line,
     peer: SocketAddr,
     inbox: Vec<u8>,
     opened_ms: u64,
@@ -112,6 +159,10 @@ struct Connection {
     avatar_requests: u32,
     unhandled: u32,
     answered: Answered,
+    /// Commands about matches that have not had their turn yet.
+    match_commands: VecDeque<Vec<u8>>,
+    /// The window went from the root group, which its login put it in, to a lobby or a match.
+    away: bool,
 }
 
 /// The answered-event counters, one budget each (T782 review): a client retrying 414 or pinging
@@ -167,14 +218,19 @@ fn launch_settings(
 }
 
 /// The listener the card content asks for, on the gateway's own address (loopback, or the
-/// private address `--allow-lan` admits). A port that cannot be bound is logged, not fatal.
-pub(super) fn open(options: &Options) -> io::Result<Option<CardListener>> {
+/// private address `--allow-lan` admits), with room for `players`. A port that cannot be bound is
+/// logged, not fatal.
+pub(super) fn open(options: &Options, players: usize) -> io::Result<Option<CardListener>> {
     let Some((port, lobby)) = launch_settings(options)? else {
         return Ok(None);
     };
     Ok(match CardListener::bind(options.bind.ip(), port) {
         Ok(mut card) => {
             println!("{}", json!({"event":"card_listening","port":card.port}));
+            card.room = players * PER_PLAYER;
+            if let Some(lobby) = &lobby {
+                card.matches = super::card_matches::CardMatches::new(lobby);
+            }
             card.lobby = lobby;
             Some(card)
         }
@@ -198,10 +254,13 @@ impl CardListener {
             host: local.ip().to_string(),
             port: local.port(),
             connections: Vec::new(),
+            room: MAX_SESSIONS * PER_PLAYER,
+            turn: 0,
             events: Vec::new(),
             records: Vec::new(),
             decks: Vec::new(),
             lobby: None,
+            matches: Default::default(),
         })
     }
 
@@ -216,18 +275,10 @@ impl CardListener {
             let Ok((stream, peer)) = self.listener.accept() else {
                 break;
             };
-            let from_peer = self
-                .connections
-                .iter()
-                .filter(|c| c.peer.ip() == peer.ip())
-                .count();
             // Dropping a refused stream closes it.
-            if self.connections.len() < MAX_CONNECTIONS
-                && from_peer < MAX_PER_ADDRESS
-                && stream.set_nonblocking(true).is_ok()
-            {
+            if self.has_room(peer.ip()) && stream.set_nonblocking(true).is_ok() {
                 self.connections.push(Connection {
-                    stream,
+                    stream: Line { stream, unsent: Vec::new() },
                     peer,
                     inbox: Vec::new(),
                     opened_ms: now_ms,
@@ -241,11 +292,14 @@ impl CardListener {
                     avatar_requests: 0,
                     unhandled: 0,
                     answered: Answered::default(),
+                    match_commands: VecDeque::new(),
+                    away: false,
                 });
                 self.events
                     .push(json!({"event":"card_connected","peer":peer.to_string()}));
             }
         }
+        self.close_the_fullest();
         let (host, port) = (self.host.clone(), self.port);
         let (events, records, decks) = (&mut self.events, &mut self.records, &mut self.decks);
         let lobby = self.lobby.as_ref();
@@ -255,17 +309,97 @@ impl CardListener {
             else {
                 return true;
             };
-            events.push(json!({
-                "event":"card_closed","peer":c.peer.to_string(),"reason":reason,"character":c.character()
-            }));
+            events.push(c.closed(reason));
             false
         });
+    }
+
+    /// The logged-in windows.
+    pub(super) fn windows(&self) -> Vec<CardWindow> {
+        self.connections.iter().filter_map(|c| c.window).collect()
+    }
+
+    /// Whether one more connection from `ip` fits. An address gets what the game server gives it
+    /// in players, so a family behind one address can play; as there, this computer itself is not
+    /// held to that.
+    fn has_room(&self, ip: IpAddr) -> bool {
+        let from_there = self.connections.iter().filter(|c| c.peer.ip() == ip).count();
+        self.connections.len() < self.room
+            && (ip.is_loopback() || from_there < MAX_SESSIONS_PER_IP * PER_PLAYER)
+    }
+
+    /// Keeps what waits to be sent within bounds, however many windows there are.
+    fn close_the_fullest(&mut self) {
+        let waiting = |c: &Connection| c.stream.unsent.len();
+        while self.connections.iter().map(waiting).sum::<usize>() > MAX_UNSENT_IN_ALL {
+            let fullest = self.connections.iter().enumerate().max_by_key(|(_, c)| waiting(c));
+            let Some(at) = fullest.map(|(at, _)| at) else {
+                return;
+            };
+            let gone = self.connections.remove(at);
+            self.events.push(gone.closed("too_much_unread"));
+        }
+    }
+
+    /// The next match command. The windows take turns, one command each.
+    pub(super) fn next_match_command(&mut self) -> Option<(CardWindow, Vec<u8>)> {
+        let count = self.connections.len();
+        for step in 0..count {
+            let at = (self.turn + step) % count;
+            let c = &mut self.connections[at];
+            if let (Some(window), Some(body)) = (c.window, c.match_commands.pop_front()) {
+                self.turn = at + 1;
+                return Some((window, body));
+            }
+        }
+        None
+    }
+
+    /// Closes a window's line, after what was sent to it.
+    pub(super) fn close(&mut self, window: CardWindow, reason: &str) {
+        let events = &mut self.events;
+        self.connections.retain(|c| {
+            let stays = c.window != Some(window);
+            if !stays {
+                events.push(c.closed(reason));
+            }
+            stays
+        });
+    }
+
+    /// Sends one body to a window. A line that does not take it is closed: a frame may be cut.
+    pub(super) fn send(&mut self, window: CardWindow, body: &[u8]) {
+        let events = &mut self.events;
+        self.connections.retain_mut(|c| {
+            if c.window != Some(window)
+                || c.stream.write_all(&card_service::server_frame(body)).is_ok()
+            {
+                return true;
+            }
+            events.push(c.closed("write_failed"));
+            false
+        });
+    }
+
+    pub(super) fn starter(&self) -> &[osfr_tools::card_game::StarterCard] {
+        self.lobby.as_ref().map(|lobby| lobby.collection.as_slice()).unwrap_or_default()
     }
 }
 
 impl Connection {
     fn character(&self) -> Option<u64> {
         self.window.map(|window| window.character)
+    }
+
+    fn closed(&self, reason: &str) -> Value {
+        json!({
+            "event":"card_closed","peer":self.peer.to_string(),"reason":reason,"character":self.character()
+        })
+    }
+
+    /// Its match commands have to wait, and all that comes after them.
+    fn is_full(&self) -> bool {
+        self.match_commands.len() >= MAX_MATCH_COMMANDS
     }
 
     /// Read what arrived and answer each whole frame; `Some(reason)` closes the connection.
@@ -285,11 +419,19 @@ impl Connection {
         if now_ms.saturating_sub(self.heard_ms.max(self.opened_ms)) > IDLE_DEADLINE_MS {
             return Some("idle");
         }
-        // At most 64 KiB per poll, so the inbox stays near one frame (`client_frame` refuses
-        // longer ones).
+        if self.stream.flush().is_err() {
+            return Some("write_failed");
+        }
         let mut chunk = [0; 4096];
-        for _ in 0..16 {
-            match self.stream.read(&mut chunk) {
+        if self.is_full() {
+            // It may well be talking; nobody listens now.
+            self.heard_ms = now_ms;
+            return None;
+        }
+        // No more than the longest frame: what is there may still wait for its turn, and the rest
+        // waits in the network. `client_frame` refuses a longer one, so this never stands still.
+        while self.inbox.len() < INBOX {
+            match self.stream.stream.read(&mut chunk) {
                 Ok(0) => return Some("eof"),
                 Ok(n) => {
                     self.heard_ms = now_ms;
@@ -300,6 +442,9 @@ impl Connection {
             }
         }
         loop {
+            if self.is_full() {
+                return None;
+            }
             let body = match card_service::client_frame(&self.inbox) {
                 Ok(Some((used, frame))) => {
                     let body = frame.body.to_vec();
@@ -309,6 +454,14 @@ impl Connection {
                 Ok(None) => return None,
                 Err(_) => return Some("bad_frame"),
             };
+            if self.window.is_some() && osfr_tools::card_match::is_about_a_match(&body) {
+                if body.len() > MAX_MATCH_COMMAND {
+                    return Some("bad_message");
+                }
+                self.away = true;
+                self.match_commands.push_back(body);
+                continue;
+            }
             match self.lobby_command(&body, lobby, events, (&mut *records, &mut *decks)) {
                 Some(Ok(reply)) if reply.is_empty() || self.stream.write_all(&reply).is_ok() => {
                     continue;
@@ -339,8 +492,8 @@ impl Connection {
             });
             match reply {
                 // F824 (T813 review): frames stay small (the largest is the 92 carrying the
-                // player's own 411 name, itself bounded by the 64 KiB frame limit), so a
-                // nonblocking write_all is used directly. A peer that cannot take a frame is
+                // player's own 411 name, itself bounded by the 64 KiB frame limit), and
+                // what the peer cannot take yet waits in its line. One that never takes it is
                 // closed as `write_failed` and must reconnect.
                 Ok(Some(frame)) => {
                     let redeemed = login.as_ref().map(|(redeemed, ..)| *redeemed);
@@ -442,9 +595,9 @@ impl Connection {
     /// T825: the client's lobby and collection commands once logged in: the server frames to
     /// write (none for a command answered by silence), or `None` for anything else.
     /// - 137 status: echoed for this connection's account (`card_service::change_status`).
-    /// - 92 Join request: logged, not answered. The server knows one group, the root group 1,
-    ///   whose membership it pushed at login; a server Join for it sends the client to its hub
-    ///   screen 2 (event 5, `10371cd0`), away from the lobby it is in.
+    /// - 92 Join request: the one for the root group at login is not answered, as the login pushed
+    ///   that membership. Later ones are: a window that leaves a match or a lobby waits for the
+    ///   server's Join, which opens its hub screen 2 (event 5, `10371cd0`).
     /// - 503 avatar picture: answered by silence (`card_service::UPLOAD_AVATAR_IMAGE`).
     /// - 87 Update: the next sync step (StartInstances, SendInstances, Complete); 86 Complete
     ///   from the client: its cached collection matched the Start, nothing to send.
@@ -465,10 +618,18 @@ impl Connection {
             card_service::CHANGE_STATUS => card_service::change_status(account, body),
             card_service::JOIN => card_service::join_request(body).and_then(|(group, _)| {
                 self.log_answer(body, None, "", 0, events);
+                if let Some(root) = lobby.filter(|root| self.away && group == root.group_id) {
+                    self.away = false;
+                    let join = card_service::member_join(account, group, root.role, &self.name);
+                    self.stream.write_all(&card_service::server_frame(&join))?;
+                }
                 if let Some(root) = lobby.filter(|_| group == card_service::CASUAL_GROUP) {
+                    self.away = true;
                     for frame in card_service::casual_lobby(account, root, &self.name) {
                         self.stream.write_all(&card_service::server_frame(&frame))?;
                     }
+                    // The matches in this lobby follow it.
+                    self.match_commands.push_back(body.to_vec());
                 }
                 Ok(Vec::new())
             }),
@@ -651,6 +812,18 @@ impl Server {
         let Some(mut card) = self.card.take() else {
             return;
         };
+        // A fault here must not take the card service along, or the game server.
+        let served = contain(|| {
+            self.serve_card(&mut card, now_ms);
+            Ok(())
+        });
+        if let Err(error) = served {
+            println!("{}", json!({"event":"card_fault","reason":error.to_string()}));
+        }
+        self.card = Some(card);
+    }
+
+    fn serve_card(&mut self, card: &mut CardListener, now_ms: u64) {
         card.poll(now_ms, |ticket, character| {
             self.redeem_card_ticket(ticket, character, now_ms)
         });
@@ -665,11 +838,11 @@ impl Server {
         for (window, change) in card.decks.drain(..) {
             self.change_card_deck(window, change);
         }
-        self.card = Some(card);
+        self.poll_card_matches(card, now_ms);
     }
 
     /// Match the particular login, not just a character (or an unbound template guid).
-    fn card_session(&mut self, window: CardWindow) -> Option<&mut Session> {
+    pub(super) fn card_session(&mut self, window: CardWindow) -> Option<&mut Session> {
         let local = self.options.account_store.is_none();
         self.sessions.values_mut().find(|session| {
             session.plays(window.character, local)
@@ -1066,7 +1239,7 @@ pub(super) mod tests {
                 serde_json::to_vec(&cards).unwrap(),
             )
             .unwrap();
-            if let Some(card) = open(&options).unwrap() {
+            if let Some(card) = open(&options, MAX_SESSIONS).unwrap() {
                 return card;
             }
         }
@@ -1196,6 +1369,7 @@ pub(super) mod tests {
             lobby_type: 1,
             role: 1,
             collection: starter.clone(),
+            matches: Default::default(),
         });
         // Both saved the same list; only the first still owns its fortieth card.
         let deck = BuiltDeck {
@@ -1278,6 +1452,7 @@ pub(super) mod tests {
             lobby_type: 1,
             role: 1,
             collection: cards.clone(),
+            matches: Default::default(),
         };
         card.lobby = Some(lobby);
         let guid = 5041u64;
@@ -1375,6 +1550,11 @@ pub(super) mod tests {
         let bodies: Vec<_> = (0..3).map(|_| answer(&mut card, &mut player, 3)).collect();
         assert!(bodies[0].ends_with(&[1, 2, 2, 1, 0, 0]), "{:?}", bodies[0]);
         assert!(!waiting(&player));
+        // Back out of it, the window waits for the Join of the root group, once.
+        player.write_all(&frame(Some(ROUTING), &join)).unwrap();
+        assert_eq!(answer(&mut card, &mut player, 3), card_service::member_join(account, 1, 1, "Tester"));
+        send(&mut card, &mut player, &join);
+        assert!(!waiting(&player));
         assert!(
             !card
                 .events
@@ -1402,6 +1582,7 @@ pub(super) mod tests {
             lobby_type: 1,
             role: 1,
             collection: cards,
+            matches: Default::default(),
         });
         let mut player = client(&card);
         log_in(&mut card, &mut player, "", "78", Ok(5041));
@@ -1448,18 +1629,74 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn one_address_holds_at_most_four_connections() {
+    fn a_world_holds_two_connections_for_each_player() {
         if !test_support::bin_test_target("card") {
             return;
         }
         let mut card = listener();
-        let clients: Vec<_> = (0..6).map(|_| client(&card)).collect();
+        card.room = 2 * PER_PLAYER;
+        let mut clients: Vec<_> = (0..6).map(|_| client(&card)).collect();
         for _ in 0..50 {
             card.poll(1, refuse);
             std::thread::sleep(Duration::from_millis(5));
         }
-        assert_eq!(card.connections.len(), MAX_PER_ADDRESS);
+        assert_eq!(card.connections.len(), card.room);
+        // Another address gets no more than a family's share of a larger room.
+        card.room = 100;
+        let home: IpAddr = [192, 0, 2, 7].into();
+        for c in &mut card.connections {
+            c.peer.set_ip(home);
+        }
+        assert!(card.has_room(home));
+        for _ in 0..MAX_SESSIONS_PER_IP * PER_PLAYER - 4 {
+            clients.push(client(&card));
+            let before = card.connections.len();
+            while card.connections.len() == before {
+                card.poll(1, refuse);
+            }
+            card.connections[before].peer.set_ip(home);
+        }
+        assert!(!card.has_room(home) && card.has_room([192, 0, 2, 8].into()));
         drop(clients);
+    }
+
+    /// A window that takes its match up again says all its choices at once. One that is lost would
+    /// be waited for, and the player's next move like it taken for it.
+    #[test]
+    fn a_burst_of_match_commands_waits_and_nothing_is_lost() {
+        if !test_support::bin_test_target("card") {
+            return;
+        }
+        let mut card = listener();
+        let (mut busy, mut other) = (client(&card), client(&card));
+        assert!(log_in(&mut card, &mut busy, "", "a", Ok(7)).0);
+        assert!(log_in(&mut card, &mut other, "", "b", Ok(8)).0);
+        let ready = |id| osfr_tools::card_match::wire::set_ready(1, id, true);
+        let count = 8000;
+        let burst: Vec<u8> = (0..count).flat_map(|id| frame(Some(ROUTING), &ready(id))).collect();
+        assert!(burst.len() > 2 * INBOX);
+        let sender = std::thread::spawn(move || busy.write_all(&burst).map(|()| busy));
+        other.write_all(&frame(Some(ROUTING), &ready(1))).unwrap();
+        let (mut taken, mut order) = (Vec::new(), Vec::new());
+        for _ in 0..20_000 {
+            card.poll(3, refuse);
+            assert!(card.connections.iter().all(|c| c.inbox.len() < INBOX + 4096));
+            assert!(card.connections.iter().all(|c| c.match_commands.len() <= MAX_MATCH_COMMANDS));
+            // As many as a slow computer manages in one poll.
+            for (window, body) in (0..7).map_while(|_| card.next_match_command()) {
+                order.push(window.character);
+                if window.character == 7 {
+                    taken.push(body);
+                }
+            }
+            if taken.len() == count as usize && order.contains(&8) {
+                break;
+            }
+            std::thread::sleep(Duration::from_micros(100));
+        }
+        sender.join().unwrap().unwrap();
+        assert_eq!(taken, (0..count).map(ready).collect::<Vec<_>>());
+        assert!(order.iter().position(|who| *who == 8).unwrap() < MAX_MATCH_COMMANDS, "{order:?}");
     }
 
     #[test]
@@ -1475,8 +1712,10 @@ pub(super) mod tests {
         for _ in 0..200 {
             card.poll(1, refuse);
             std::thread::sleep(Duration::from_millis(5));
-            if card.connections.is_empty() {
+            // Not `connections.is_empty()`: the client may not have been taken in yet.
+            if !closed(&card).is_empty() {
                 assert_eq!(closed(&card), ["bad_frame"]);
+                assert!(card.connections.is_empty());
                 return;
             }
         }
@@ -1522,7 +1761,8 @@ pub(super) mod tests {
                 group_id: 1,
                 lobby_type: 5,
                 role: 2,
-                collection: Vec::new()
+                collection: Vec::new(),
+                matches: Default::default(),
             }),
             "the listener gets the content's lobby, not a default"
         );

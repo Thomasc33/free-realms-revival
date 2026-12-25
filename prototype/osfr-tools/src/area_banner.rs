@@ -110,6 +110,12 @@ impl AreaBanners {
             .poll(table, zone, position, now_ms)
     }
 
+    /// The name id of the area the client was last told about by 15/2: its chat area.
+    pub fn chat_area(&self, session: u64) -> Option<i32> {
+        let (_, name) = self.0.get(&session)?.announced?;
+        i32::try_from(name).ok()
+    }
+
     /// Drops the state of sessions that no longer exist (they were never told to leave).
     /// Runs the scan only when more sessions hold state than `sessions` exist.
     pub fn prune(&mut self, sessions: usize, live: impl Fn(u64) -> bool) {

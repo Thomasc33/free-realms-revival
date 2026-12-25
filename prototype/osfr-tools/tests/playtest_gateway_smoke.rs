@@ -286,8 +286,9 @@ struct Client {
 impl Client {
     fn connect(server: &mut Server, connection_id: u32) -> Self {
         let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+        // The handshake has one answer; a busy computer may take its time over it.
         socket
-            .set_read_timeout(Some(Duration::from_millis(20)))
+            .set_read_timeout(Some(Duration::from_secs(2)))
             .unwrap();
         let mut request = vec![0, 1];
         request.extend_from_slice(&3u32.to_be_bytes());
@@ -297,10 +298,13 @@ impl Client {
         socket
             .send_to(&request, server.local_addr().unwrap())
             .unwrap();
-        server.step().unwrap();
+        server.test_step_after_send().unwrap();
         let mut response = [0; 64];
         let (length, _) = socket.recv_from(&mut response).unwrap();
         assert!(length >= 10);
+        socket
+            .set_read_timeout(Some(Duration::from_millis(20)))
+            .unwrap();
         assert_eq!(&response[..2], &[0, 2]);
         let seed = u32::from_be_bytes(response[6..10].try_into().unwrap());
         let codec = Codec::new(seed, 3, true, MAX_MESSAGE).unwrap();
@@ -339,7 +343,7 @@ impl Client {
             for wire in self.sender.poll(self.clock_ms).unwrap() {
                 self.socket.send_to(&wire, self.server).unwrap();
             }
-            server.step().unwrap();
+            server.test_step_after_send().unwrap();
             messages.extend(self.drain(server));
             if self.sender.is_idle() {
                 return messages;
@@ -360,7 +364,7 @@ impl Client {
         self.clock_ms += 1;
         for wire in self.sender.poll(self.clock_ms).unwrap() {
             self.socket.send_to(&wire, self.server).unwrap();
-            server.step().unwrap();
+            server.test_step_after_send().unwrap();
         }
         server.step().unwrap();
         self.drain(server)
@@ -390,7 +394,7 @@ impl Client {
                     // timeout is not paid per acknowledged packet.
                     pending_acks += 1;
                     if pending_acks == 32 {
-                        server.step().unwrap();
+                        server.test_step_after_send().unwrap();
                         pending_acks = 0;
                     }
                 }
@@ -464,7 +468,7 @@ fn disconnect(client: &Client, server: &mut Server) {
     fields.extend_from_slice(&[0, 0]);
     let wire = client.codec.encode(5, &fields).unwrap();
     client.socket.send_to(&wire, client.server).unwrap();
-    server.step().unwrap();
+    server.test_step_after_send().unwrap();
 }
 
 /// The tunneled application opcode at offset 7 (the `[5, 0, 1]` prefix plus the
@@ -731,7 +735,7 @@ fn placement_leases_fence_shared_saves_not_independent_loopback_hosts() {
         config.security_log = None;
         Server::new(config)
     };
-    let _realm = start_server(&realm, &reference, &store, false);
+    let hosted = start_server(&realm, &reference, &store, false);
     let _other = start_server(&separate, &reference, &other_store, false);
     let legacy = realm.0.join("gateway-state.json");
     let character = realm.0.join("characters/2.json");
@@ -739,7 +743,10 @@ fn placement_leases_fence_shared_saves_not_independent_loopback_hosts() {
     assert!(solo(character.clone()).is_err());
     assert!(!legacy.exists() && !character.exists(), "a competing host created a save");
 
+    // A realm holds the whole folder of saves, so that nothing replaces it meanwhile.
     let path = realm.0.join("independent.json");
+    assert!(solo(path.clone()).is_err());
+    drop(hosted);
     let owner = solo(path.clone()).unwrap();
     let _neighbor = solo(realm.0.join("neighbor.json")).unwrap();
     assert!(solo(path.clone()).is_err());

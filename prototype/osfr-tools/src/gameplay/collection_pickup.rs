@@ -62,6 +62,9 @@ pub(super) struct CollectionWorld {
     /// `Gameplay` field: every staged copy of `Gameplay` sits on the stack, and the gateway's
     /// deepest test path is within a few KB of its 2 MiB stack.
     visit: std::sync::Mutex<CollectionVisit>,
+    /// Quests that pay an entry's own item, with that entry ("The item reward for this quest,
+    /// Wolves Tamed, is used in the Snowhill Protector collection", wiki). Built once.
+    medals: std::sync::OnceLock<Vec<(u32, i32)>>,
 }
 
 /// One exploration spot: walking within `radius` of `position` records `entry_id` (R).
@@ -79,7 +82,7 @@ struct Place {
 struct CollectionVisit {
     /// Spots: forgotten when the player leaves the spot.
     spots: BTreeSet<i32>,
-    /// Chained entries a finished set owes: kept until relog.
+    /// Entries a finished set or quest owes: kept until relog.
     chains: BTreeSet<i32>,
 }
 
@@ -121,6 +124,14 @@ impl CollectionWorld {
         &self.coins
     }
 
+    fn medals(&self, quests: &crate::quest_engine::QuestEngine) -> &[(u32, i32)] {
+        self.medals.get_or_init(|| {
+            (quests.reward_items())
+                .filter_map(|(quest, item)| Some((quest, self.catalogue.entry_for_item(item)?)))
+                .collect()
+        })
+    }
+
     /// A copy with `edits` merged over the shipped bindings.
     pub(super) fn with_edits(&self, edits: Vec<CoinEdit>) -> io::Result<Self> {
         let coins = CollectionCoins::merge(self.content.clone(), &self.catalogue, edits)?;
@@ -130,6 +141,7 @@ impl CollectionWorld {
             coins,
             places: self.places.clone(),
             visit: Default::default(),
+            medals: Default::default(),
         })
     }
 }
@@ -186,6 +198,7 @@ pub(super) fn load(
     let world = CollectionWorld {
         places,
         visit: Default::default(),
+        medals: Default::default(),
         catalogue,
         coins: content.clone(),
         content,
@@ -368,8 +381,14 @@ impl Gameplay {
         let owed = (world.catalogue.collections().iter())
             .filter(|collection| ledger.is_completed(collection.id))
             .flat_map(|collection| world.catalogue.chain_entries(collection.id))
-            .find(|entry| !ledger.is_collected(**entry) && !held.chains.contains(*entry))
-            .map(|entry| (*entry, false));
+            .copied()
+            .chain(self.npc_quests.iter().flat_map(|quests| {
+                (world.medals(quests).iter())
+                    .filter(|(quest, _)| quests.has_completed(*quest))
+                    .map(|(_, entry)| *entry)
+            }))
+            .find(|entry| !ledger.is_collected(*entry) && !held.chains.contains(entry))
+            .map(|entry| (entry, false));
         let spot = || {
             (world.places.iter())
                 .find(|place| {
@@ -389,10 +408,7 @@ impl Gameplay {
         self.record_visit(&world, entry_id, is_spot, character.guid, out)
     }
 
-    /// The hit of [`Self::visit_collection_places`]. Kept out of line: the staged copy of the
-    /// whole session would otherwise sit in the frame of every movement packet, and the
-    /// gateway's deep test paths run on 2 MB stacks.
-    #[inline(never)]
+    /// The hit of [`Self::visit_collection_places`].
     fn record_visit(
         &mut self,
         world: &CollectionWorld,
@@ -401,6 +417,31 @@ impl Gameplay {
         player_guid: u64,
         out: &mut Outcome,
     ) -> io::Result<()> {
+        if !self.record_find(world, entry_id, player_guid, "come back", out)? {
+            let mut held =
+                (world.visit.lock()).unwrap_or_else(std::sync::PoisonError::into_inner);
+            if is_spot {
+                held.spots.insert(entry_id);
+            } else {
+                held.chains.insert(entry_id);
+            }
+        }
+        Ok(())
+    }
+
+    /// Record an entry the player found without a click, all or nothing. `false`: the bag has no
+    /// room for a finished set's reward; nothing changed and the player is told to do `again`.
+    /// Kept out of line: the staged copy of the whole session would otherwise sit in the frame of
+    /// every movement packet, and the gateway's deep test paths run on 2 MB stacks.
+    #[inline(never)]
+    pub(super) fn record_find(
+        &mut self,
+        world: &CollectionWorld,
+        entry_id: i32,
+        player_guid: u64,
+        again: &str,
+        out: &mut Outcome,
+    ) -> io::Result<bool> {
         let mut staged = Box::new(self.clone());
         let mut staged_out = Outcome::default();
         match staged.record_collection_entry(world, entry_id, player_guid, &mut staged_out) {
@@ -408,20 +449,13 @@ impl Gameplay {
                 *self = *staged;
                 out.replies.extend(staged_out.replies);
                 out.changed = true;
-                Ok(())
+                Ok(true)
             }
             Err(error) if error.get_ref().is_some_and(|e| e.is::<GrantFailure>()) => {
-                let mut held =
-                    (world.visit.lock()).unwrap_or_else(std::sync::PoisonError::into_inner);
-                if is_spot {
-                    held.spots.insert(entry_id);
-                } else {
-                    held.chains.insert(entry_id);
-                }
-                out.replies.push(chat::system(
-                    "Your bag is full. Make room, then come back to add this to your collection.",
-                ));
-                Ok(())
+                out.replies.push(chat::system(&format!(
+                    "Your bag is full. Make room, then {again} to add this to your collection.",
+                )));
+                Ok(false)
             }
             Err(error) => Err(error),
         }
@@ -553,6 +587,13 @@ impl Gameplay {
             }
             staged.record_collection_entry(&world, entry, character.guid, &mut staged_out)
         });
+        // The bag alone says nothing: the client writes "You receive ..." for this one.
+        if let Some(item) = item
+            && let Some(owned) = staged.inventory.state().items.iter().rev().find(|owned| owned.definition_id == item)
+            && let Ok(look) = staged.inventory.presentation(item)
+        {
+            staged_out.replies.push(crate::mystery_chest::item_received(character.guid, owned, 1, &look)?);
+        }
         if let Err(error) = staged_result {
             let failure = error
                 .get_ref()

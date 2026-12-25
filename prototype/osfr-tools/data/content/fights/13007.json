@@ -20,6 +20,7 @@
     "knockouts": 5,
     "group_max": 4,
     "time_limit_s": 0,
+    "alone_damage_percent": 75,
     "retry": true,
     "score": {"per_enemy": 300, "per_knockout_left": 25000, "knockout_penalty": 5000, "quick_value": 100000, "quick_loss_per_s": 500},
     "wire": {"lives": true}
@@ -218,6 +219,7 @@
     "drops": []
   },
   "source": [
+    {"kind": "reconstructed", "evidence": "(R) alone_damage_percent 75: quest 3000041 sends every job here from level 5, and a simulated Brawler or Warrior alone, with the weapon of that level, its quest stones and five small potions, lost most tries at 100 and wins them all at 75. A shared run keeps the full damage. Local balance."},
     {"kind": "client", "evidence": "Start panel: Images.txt 681 (icon_ui_combatstart_panelgraphic_vinegrotto.dds); CombatPanels activity 36, not the Games thumbnail or marker."},
     {"kind": "video", "evidence": "TrPEXI-fkiU 0–20 s: five lives, Amaranthus above the 0/4 bonus, red mushroom-headed Vilebloom, unlabelled pink plants and vine beasts, heart beside the grove, 1/4 by 18 s and Coin Drop at 20 s. Hcgd19OT6Pk 44–66 s: the same approach, 1/4 before the last bears fall, coin prompt at 58 s."},
     {"kind": "video", "evidence": "TrPEXI-fkiU 42–66 s: packs ahead of the player, named tree with raised weapon and dust. 68–82 s: second Vilebloom, 2/4 by 78 s, more beasts beyond. 86–116 s: two more Arboreants and scattered packs. 128–138 s: third Vilebloom with pink plants and wolves, 3/4 and Coin Drop. 154–168 s: wolves on the descent; recording stops before the last grove and boss."},

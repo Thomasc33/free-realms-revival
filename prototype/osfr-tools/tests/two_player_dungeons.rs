@@ -242,7 +242,7 @@ fn knock_out(gateway: &mut Gateway, now: &mut u64) -> Vec<Vec<u8>> {
     let player = gateway.state().guid;
     let (_, at, _) = active_enemy(gateway).expect("a standing arena actor");
     walk(gateway, player, [at[0] + 1.0, at[1], at[2] + 1.0], now);
-    for _ in 0..400 {
+    for _ in 0..4_000 {
         *now += 1_000;
         let tick = gateway.tick_at(*now).expect("the arena tick runs");
         if phase(gateway) == Some(EncounterPhase::Lost) {

@@ -158,6 +158,10 @@ struct StoreItem {
     /// the in-season Marketplace view.
     #[serde(default)]
     live_event: Option<String>,
+    /// An item of the original coin store that neither the login lists nor a shopkeeper offer: a
+    /// row the server adds to the Coin Shop window.
+    #[serde(default)]
+    coin_shop: bool,
     /// B2: units one run of `live_event` sells to everyone, shared by the row's `stock_group`.
     #[serde(default)]
     stock_per_event: Option<u32>,
@@ -846,7 +850,7 @@ impl CoinShop {
                 (id, words, [u8::from(first != 0 && !stocks(id)), second, third])
             },
         ));
-        records.extend(self.window_event_rows().filter(|record| !owned(record.0)));
+        records.extend(self.window_extra_rows().filter(|record| !owned(record.0)));
         let known: BTreeSet<i32> = records.iter().map(|record| record.0).collect();
         let fresh = |id: &&i32| !lists.static_ids.contains(id) && !known.contains(id) && self.in_season(**id);
         let extra: BTreeSet<i32> = self.open_stock.iter().filter(fresh).copied().collect();
@@ -884,7 +888,8 @@ impl CoinShop {
         if !self.listed_definitions_sent.load(Ordering::Relaxed) {
             let lists = &self.store_lists;
             let shown = lists.dynamic.iter().filter(|(id, _, flags)| flags[2] == 0 && self.in_season(*id));
-            let listed = lists.static_ids.iter().copied().chain(shown.map(|row| row.0));
+            let listed = lists.static_ids.iter().copied().chain(shown.map(|row| row.0))
+                .chain(self.window_extra_rows().map(|row| row.0));
             ids.extend(listed.filter(|&id| !self.inventory.definition_was_captured(id)));
         }
         let records = ids.into_iter().filter_map(|id| Some((id, self.inventory.definition_record(id)?)));
@@ -895,15 +900,16 @@ impl CoinShop {
     }
 
     /// C1: in-season event stock (`live_event`) with a coin price that the login lists lack, as
-    /// window rows: words (item, category, 0) like the shipped 165/1 rows, every flag clear. The
+    /// window rows: words (item, category, palette) like the shipped 165/1 rows, every flag clear. The
     /// gamedock Coin Shop asks for the dynamic list when it opens (`CoinStoreHandler:Init` ->
     /// `CoinStoreScreen.OnCoinStoreOpened` `00c003c0` -> 165/8 `00c76d20`), and every 165/9
     /// rebuilds the window's rows (`00c76100` -> `RefreshCoinStoreFilteredRows` `00cf2120`) from
     /// the store nodes whose third flag (`+0xe`) is clear (`RebuildFilteredNodeList` `00cf1ac0`).
     /// So these rows are listed only while their event runs; the 21 L1172 priced in coins were
     /// in no list and at no vendor. (R) A shop no calendar drives (a bare fixture) lists none:
-    /// only the session's calendar can say an event runs.
-    fn window_event_rows(&self) -> impl Iterator<Item = (i32, [u32; 3], [u8; 3])> + '_ {
+    /// only the session's calendar can say an event runs. The rows marked `coin_shop` are listed
+    /// all year.
+    fn window_extra_rows(&self) -> impl Iterator<Item = (i32, [u32; 3], [u8; 3])> + '_ {
         let lists = &self.store_lists;
         let listed = |id: i32| {
             lists.static_ids.contains(&id) || lists.dynamic.iter().any(|record| record.0 == id)
@@ -911,15 +917,14 @@ impl CoinShop {
         let driven = self.open_events.is_some();
         (self.catalogue.items.iter())
             .filter(move |item| {
-                driven
-                    && self.catalogue.seasonal.contains_key(&item.item_id)
+                (item.coin_shop || driven && self.catalogue.seasonal.contains_key(&item.item_id))
                     && self.never_sells(item).is_none()
                     && self.in_season(item.item_id)
                     && !listed(item.item_id)
             })
             .map(|item| {
                 let id = item.item_id;
-                (id, [id.cast_unsigned(), item.category_id.unwrap_or(0), 0], [0, 0, 0])
+                (id, [id.cast_unsigned(), item.category_id.unwrap_or(0), item.tint_group_id.unwrap_or(0)], [0, 0, 0])
             })
     }
 
@@ -940,7 +945,7 @@ impl CoinShop {
         if quest_stock(item_id) || !self.in_season(item_id) {
             return false;
         }
-        self.listed_at_login(item_id) || self.window_event_rows().any(|record| record.0 == item_id)
+        self.listed_at_login(item_id) || self.window_extra_rows().any(|record| record.0 == item_id)
     }
 
     /// Build the session's shop when the NPC package provides one. A saved Station Cash wallet
@@ -1375,7 +1380,7 @@ impl CoinShop {
         };
         let mut next_state = self.inventory.state().clone();
         next_state.coins = coins;
-        let mut staged = self.inventory.reloaded(&self.inventory_content, next_state)?;
+        let mut staged = self.inventory.reload(&self.inventory_content, next_state)?;
         let record = self.merchant_grant_record(item_id)?;
         let granted = match staged.grant_with_record(0, item_id, quantity, tint, record, None) {
             Ok(granted) => granted,
@@ -1720,7 +1725,7 @@ impl CoinShop {
         if sale_state.next_instance_id.is_none() {
             sale_state.next_instance_id = sale_state.items.iter().map(|row| i64::from(row.id) + 1).max();
         }
-        let mut staged = self.inventory.reloaded(&self.inventory_content, sale_state)?;
+        let mut staged = self.inventory.reload(&self.inventory_content, sale_state)?;
         let removed = match staged.consume(item_instance_id, quantity) {
             Ok(removed) => removed,
             Err(_) => {
@@ -1830,7 +1835,7 @@ impl CoinShop {
         };
         let mut next_state = self.inventory.state().clone();
         next_state.coins = coins;
-        let mut staged = self.inventory.reloaded(&self.inventory_content, next_state)?;
+        let mut staged = self.inventory.reload(&self.inventory_content, next_state)?;
         let record = self.merchant_grant_record(sale.item_id)?;
         let restored = match staged.grant_with_record(
             0, sale.item_id, wanted, sale.tint, record, Some(sale.instance_id),

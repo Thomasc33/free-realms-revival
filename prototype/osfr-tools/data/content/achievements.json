@@ -2651,7 +2651,7 @@
       "name": "Blast Off!",
       "description": "Launch a Rocket Ship inside a house.",
       "threshold": 1,
-      "counter_key": "waiting:rocket_launched",
+      "counter_key": "rocket_launched",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Bronze Trophy - 5 Points",
@@ -2967,7 +2967,7 @@
       "name": "Don't Be Tippin'",
       "description": "Tip 10 Cows.",
       "threshold": 10,
-      "counter_key": "waiting:cow_tipped",
+      "counter_key": "cow_tipped",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Bronze Trophy - 5 Points",
@@ -3903,7 +3903,7 @@
       "name": "Group: Bixie Hive",
       "description": "Complete the Bixie Hive encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:bixie_hive",
+      "counter_key": "group_clear:bixie_hive",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -3927,7 +3927,7 @@
       "name": "Group: Cracked Claw Caverns",
       "description": "Complete the Cracked Claw Caverns encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:cracked_claw_caverns",
+      "counter_key": "group_clear:cracked_claw_caverns",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -3951,7 +3951,7 @@
       "name": "Group: Hot Springs Haven",
       "description": "Complete the Hot Springs Haven encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:hot_springs_haven",
+      "counter_key": "group_clear:hot_springs_haven",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -3975,7 +3975,7 @@
       "name": "Group: Sheep Watch",
       "description": "Complete the Sheep Watch encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:sheep_watch",
+      "counter_key": "group_clear:sheep_watch",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -3999,7 +3999,7 @@
       "name": "Group: Tavern Cellar",
       "description": "Complete the Tavern Cellar encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:tavern_cellar",
+      "counter_key": "group_clear:tavern_cellar",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4023,7 +4023,7 @@
       "name": "Group: Arachnia's Lair",
       "description": "Complete the Arachnia's Lair encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:arachnia_s_lair",
+      "counter_key": "group_clear:arachnia_s_lair",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4047,7 +4047,7 @@
       "name": "Group: Danger Peaks",
       "description": "Complete the Danger Peaks encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:danger_peaks",
+      "counter_key": "group_clear:danger_peaks",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4071,7 +4071,7 @@
       "name": "Group: Den of Secrets",
       "description": "Complete the Den of Secrets encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:den_of_secrets",
+      "counter_key": "group_clear:den_of_secrets",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4095,7 +4095,7 @@
       "name": "Group: Highroad Hijinx",
       "description": "Complete the Highroad Hijinx encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:highroad_hijinx",
+      "counter_key": "group_clear:highroad_hijinx",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4119,7 +4119,7 @@
       "name": "Group: Robgoblin Treasure Trove",
       "description": "Complete the Robgoblin Treasure Trove encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:robgoblin_treasure_trove",
+      "counter_key": "group_clear:robgoblin_treasure_trove",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4143,7 +4143,7 @@
       "name": "Group: Sweetwater Climb",
       "description": "Complete the Sweetwater Climb encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:sweetwater_climb",
+      "counter_key": "group_clear:sweetwater_climb",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4167,7 +4167,7 @@
       "name": "Group: The Bat Cave!",
       "description": "Complete the The Bat Cave! encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:the_bat_cave",
+      "counter_key": "group_clear:the_bat_cave",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4191,7 +4191,7 @@
       "name": "Group: Bone Bog Cemetery",
       "description": "Complete the Bone Bog Cemetery encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:bone_bog_cemetery",
+      "counter_key": "group_clear:bone_bog_cemetery",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4215,7 +4215,7 @@
       "name": "Group: Bristlewood Glade",
       "description": "Complete the Bristlewood Glade encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:bristlewood_glade",
+      "counter_key": "group_clear:bristlewood_glade",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4239,7 +4239,7 @@
       "name": "Group: Deep Mines",
       "description": "Complete the Deep Mines encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:deep_mines",
+      "counter_key": "group_clear:deep_mines",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4263,7 +4263,7 @@
       "name": "Group: Floren Forest",
       "description": "Complete the Floren Forest encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:floren_forest",
+      "counter_key": "group_clear:floren_forest",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4287,7 +4287,7 @@
       "name": "Group: Forgotten Caves",
       "description": "Complete the Forgotten Caves encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:forgotten_caves",
+      "counter_key": "group_clear:forgotten_caves",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4311,7 +4311,7 @@
       "name": "Group: Howling Hills",
       "description": "Complete the Howling Hills encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:howling_hills",
+      "counter_key": "group_clear:howling_hills",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4335,7 +4335,7 @@
       "name": "Group: Misty Mountain",
       "description": "Complete the Misty Mountain  encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:misty_mountain",
+      "counter_key": "group_clear:misty_mountain",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4359,7 +4359,7 @@
       "name": "Group: Mushroom Cavern",
       "description": "Complete the Mushroom Cavern encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:mushroom_cavern",
+      "counter_key": "group_clear:mushroom_cavern",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4383,7 +4383,7 @@
       "name": "Group: The Snarling Hedges",
       "description": "Complete the The Snarling Hedges encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:the_snarling_hedges",
+      "counter_key": "group_clear:the_snarling_hedges",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4407,7 +4407,7 @@
       "name": "Group: Bandit Hideout!",
       "description": "Complete the Bandit Hideout! encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:bandit_hideout",
+      "counter_key": "group_clear:bandit_hideout",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4431,7 +4431,7 @@
       "name": "Group: Briar Patch",
       "description": "Complete the Briar Patch encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:briar_patch",
+      "counter_key": "group_clear:briar_patch",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4455,7 +4455,7 @@
       "name": "Group: Croaking Vale",
       "description": "Complete the Croaking Vale encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:croaking_vale",
+      "counter_key": "group_clear:croaking_vale",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4479,7 +4479,7 @@
       "name": "Group: Darvon's Descent",
       "description": "Complete the Darvon's Descent encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:darvon_s_descent",
+      "counter_key": "group_clear:darvon_s_descent",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4503,7 +4503,7 @@
       "name": "Group: Frostfang Caverns",
       "description": "Complete the Frostfang Caverns encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:frostfang_caverns",
+      "counter_key": "group_clear:frostfang_caverns",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4527,7 +4527,7 @@
       "name": "Group: Grexan's Camp",
       "description": "Complete the Grexan's Camp encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:grexan_s_camp",
+      "counter_key": "group_clear:grexan_s_camp",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4551,7 +4551,7 @@
       "name": "Group: Mugwort's Hollow",
       "description": "Complete the Mugwort's Hollow encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:mugwort_s_hollow",
+      "counter_key": "group_clear:mugwort_s_hollow",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4575,7 +4575,7 @@
       "name": "Group: Treeleaf's Retreat",
       "description": "Complete the Treeleaf's Retreat encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:treeleaf_s_retreat",
+      "counter_key": "group_clear:treeleaf_s_retreat",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4599,7 +4599,7 @@
       "name": "Group: Vale of the Ancients",
       "description": "Complete the Vale of the Ancients encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:vale_of_the_ancients",
+      "counter_key": "group_clear:vale_of_the_ancients",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4623,7 +4623,7 @@
       "name": "Group: Briarheart Caverns",
       "description": "Complete the Briarheart Caverns encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:briarheart_caverns",
+      "counter_key": "group_clear:briarheart_caverns",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4647,7 +4647,7 @@
       "name": "Group: Cray Caves",
       "description": "Complete the Cray Caves encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:cray_caves",
+      "counter_key": "group_clear:cray_caves",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4671,7 +4671,7 @@
       "name": "Group: Dark Spore Depths",
       "description": "Complete the Dark spore Depths encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:dark_spore_depths",
+      "counter_key": "group_clear:dark_spore_depths",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4695,7 +4695,7 @@
       "name": "Group: Forest Troll Fort",
       "description": "Complete the Forest Troll Fort encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:forest_troll_fort",
+      "counter_key": "group_clear:forest_troll_fort",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4719,7 +4719,7 @@
       "name": "Group: Haunted Mines",
       "description": "Complete the Haunted Mines encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:haunted_mines",
+      "counter_key": "group_clear:haunted_mines",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -4743,7 +4743,7 @@
       "name": "Group: Snowy Canyon",
       "description": "Complete the Snowy Canyon encounter with a full group.",
       "threshold": 1,
-      "counter_key": "waiting:group_clear:snowy_canyon",
+      "counter_key": "group_clear:snowy_canyon",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -5759,7 +5759,7 @@
       "name": "Master Smith",
       "description": "Complete the Blacksmith Questline.",
       "threshold": 1,
-      "counter_key": "waiting:quest_title:Blacksmith: Helping the Hospital",
+      "counter_key": "quest_done:3958710",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Gold Trophy - 15 Points; Title: Master Smith",
@@ -5915,7 +5915,7 @@
       "name": "Ninja: Shadow Master",
       "description": "Complete the Ninja Questline.",
       "threshold": 1,
-      "counter_key": "waiting:quest_title:Ninja: Stilling the Waters",
+      "counter_key": "quest_done:3958713",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Gold Trophy - 15 Points; Title: Flying Dragon",
@@ -6045,7 +6045,7 @@
       "name": "Warlord",
       "description": "Complete the Warrior Questline.",
       "threshold": 1,
-      "counter_key": "waiting:quest_title:Warrior: Rescue and Reclaim",
+      "counter_key": "quest_done:3958715",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Gold Trophy - 15 Points; Title: Warlord",
@@ -6485,7 +6485,7 @@
       "name": "Cash Cow",
       "description": "Earn 500,000 coins through rewards.",
       "threshold": 500000,
-      "counter_key": "waiting:coins_rewarded",
+      "counter_key": "coins_rewarded",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -6509,7 +6509,7 @@
       "name": "Loaded",
       "description": "Earn 1,000,000 coins through rewards.",
       "threshold": 1000000,
-      "counter_key": "waiting:coins_rewarded",
+      "counter_key": "coins_rewarded",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Gold Trophy - 15 Points",
@@ -6533,7 +6533,7 @@
       "name": "Filthy Rich",
       "description": "Earn 5,000,000 coins through rewards.",
       "threshold": 5000000,
-      "counter_key": "waiting:coins_rewarded",
+      "counter_key": "coins_rewarded",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Platinum Trophy - 25 Points; Title: Millionaire",
@@ -6727,7 +6727,7 @@
       "name": "Window Shopper",
       "description": "Visit the Marketplace.",
       "threshold": 1,
-      "counter_key": "waiting:marketplace_visited",
+      "counter_key": "marketplace_visited",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Bronze Trophy - 5 Points",
@@ -7831,7 +7831,7 @@
       "name": "Costume Shopper",
       "description": "Visit the Dress Up! costume shop in Sanctuary during the Super Spooktacular",
       "threshold": 1,
-      "counter_key": "waiting:costume_shop_visited",
+      "counter_key": "costume_shop_visited",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Bronze Trophy - 5 Points",
@@ -7951,7 +7951,7 @@
       "name": "O, Gifting Tree...",
       "description": "Save the Snowhill Gifting Tree and receive its thank you gift.",
       "threshold": 1,
-      "counter_key": "waiting:gifting_tree_saved",
+      "counter_key": "quest_done:3958718",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Gold Trophy - 15 Points; Mini Holiday Tree",
@@ -7975,7 +7975,7 @@
       "name": "Santa's Little Helper",
       "description": "Complete each Snow Days daily quest at least once.",
       "threshold": 1,
-      "counter_key": "waiting:snow_days_dailies",
+      "counter_key": "event_repeats_each:snow_days",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Silver Trophy - 10 Points",
@@ -7999,7 +7999,7 @@
       "name": "Snowballer",
       "description": "Defend Snowhill from the Abominable Snowman and retrieve your reward.",
       "threshold": 1,
-      "counter_key": "waiting:snowball_fighting_win",
+      "counter_key": "quest_done:3958522",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Gold Trophy - 15 Points; Green Santa Hat",
@@ -8455,7 +8455,7 @@
       "name": "Matchmaker",
       "description": "Reunite the separated lovers.",
       "threshold": 1,
-      "counter_key": "waiting:quest_title:reunite_the_separated_lovers",
+      "counter_key": "quest_done:3958722",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": null,
@@ -10858,13 +10858,18 @@
     "provenance": "(R) Mapping of wiki text onto the server events and saved state that already exist. Counter keys are data bindings, not recovered original server bindings.",
     "retired_rows": 5,
     "retired_reason": "Pet Trainer was removed 2009-12-14 (fandom Pet_Trainer; fanbyte Obsolete Jobs); its five rank rows have no trigger on purpose (A-V check).",
-    "live_rows": 215,
-    "waiting_rows": 111,
+    "live_rows": 275,
+    "waiting_rows": 51,
     "counter_classes": {
+      "coins_rewarded": 3,
       "completed_of": 11,
       "consumable_use": 1,
-      "dungeon_clear": 32,
+      "costume_shop_visited": 1,
+      "cow_tipped": 1,
+      "dungeon_clear": 36,
       "event_repeat_completions": 1,
+      "event_repeats_each": 1,
+      "group_clear": 36,
       "house_customized": 1,
       "house_items_max": 4,
       "house_visited": 1,
@@ -10873,6 +10878,7 @@
       "job_rank_max": 1,
       "join_dance_team": 2,
       "kill": 36,
+      "marketplace_visited": 1,
       "minigame_win": 7,
       "mounts_owned": 1,
       "mounts_owned_of": 1,
@@ -10880,16 +10886,17 @@
       "pet_trick": 3,
       "pets_owned": 1,
       "quest_completed_count": 5,
-      "quest_done": 11,
+      "quest_done": 23,
       "quest_repeat_completions": 4,
       "recipes_all": 1,
       "retired": 5,
+      "rocket_launched": 1,
       "style_card_equipped": 1,
       "tcg_win": 4,
       "tcg_win_under": 4,
-      "waiting": 111
+      "waiting": 51
     },
-    "counter_vocabulary": "job_rank:<job>, quest_completed_count, dungeon_clear:<dungeon> (needs a fight in the dungeon record), kill:<region>:<enemy name part> (region 0 = anywhere; names from enemies.json and the fight files), minigame_win:<id>|<id> (a winning settle: MinigameResult, or the id-only win of a song/cooking run), pet_trick, consumable_use, tcg_win, tcg_win_under:<s>, join_dance_team:<team>, quest_done:<id> (an enabled quest), completed_of:<nnn>|<nnn> (a sum of other rows), job_rank_max, opening_complete, pets_owned, mounts_owned, mounts_owned_of:<mount id>|<mount id>, recipes_all:blacksmith:lt100; waiting:<event> is raised by a game or hook that does not exist yet (reason table in tests/progression_extras.rs); retired:<reason> has no trigger on purpose.",
+    "counter_vocabulary": "job_rank:<job>, quest_completed_count, dungeon_clear:<dungeon> (needs a fight in the dungeon record), kill:<region>:<enemy name part> (region 0 = anywhere; names from enemies.json and the fight files), minigame_win:<id>|<id> (a winning settle: MinigameResult, or the id-only win of a song/cooking run), pet_trick, consumable_use, tcg_win, tcg_win_under:<s>, join_dance_team:<team>, quest_done:<id> (an enabled quest), completed_of:<nnn>|<nnn> (a sum of other rows), job_rank_max, opening_complete, pets_owned, mounts_owned, mounts_owned_of:<mount id>|<mount id>, recipes_all:blacksmith:lt100; group_clear:<dungeon> (the same clear by a full group, counted when the last goal falls), coins_rewarded (coins paid by quests, battles, minigames and prizes; a sale or a staff gift is not a reward, and an old save starts at zero), marketplace_visited (the store screen's own opening request 66/38), costume_shop_visited (standing at the Dress Up! sign while Halloween runs), cow_tipped, rocket_launched, event_repeats_each:<live_event> (1 when every repeatable quest of the event was finished once), waiting:<event> is raised by a game or hook that does not exist yet (reason table in tests/progression_extras.rs); retired:<reason> has no trigger on purpose.",
     "observed_counters": "quest_repeat_completions:<id> and event_repeat_completions:<live_event> count completed repeatable turn-ins, not accepts. style_card_equipped needs a committed look; item_equipped:<item id> needs an owned worn instance (Spectral Spectacles: quest 3957541). house_visited needs foreign lot entry; house_customized a saved wall or floor; house_items_max counts fixtures in one owned lot.",
     "event_notes": "Event counters add amounts. Rows that mean a maximum (tcg_battle_margin, tcg_game_turns, tcg_point_margin) must be raised by a later hook as a value to compare, not as increments. Every group member gets +1 for each battle kill, the same as quest credit (R): in a group of four the 500-kill rows fill four times as fast.",
     "item_rewards": {

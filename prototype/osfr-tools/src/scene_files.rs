@@ -21,7 +21,7 @@ type Check<T> = Result<T, &'static str>;
 /// Whether `name` is a kind of scene file this module knows.
 pub fn is_scene_file(name: &str) -> bool {
     let name = name.to_ascii_lowercase();
-    [".gzne", ".gcnk", "_tileinfo.txt", "areas.xml"].iter().any(|end| name.ends_with(end))
+    [".gzne", ".gcnk", ".gck2", "_tileinfo.txt", "areas.xml"].iter().any(|end| name.ends_with(end))
 }
 
 /// Refuses a scene file that is not exactly what the scene writer writes.
@@ -34,6 +34,8 @@ pub fn check(name: &str, bytes: &[u8]) -> Result<(), &'static str> {
         zone(bytes)
     } else if name.ends_with(".gcnk") {
         chunk(bytes)
+    } else if name.ends_with(".gck2") {
+        flat_picture(bytes)
     } else if name.ends_with("_tileinfo.txt") {
         tile_list(plain(bytes)?)
     } else if name.ends_with("areas.xml") {
@@ -123,6 +125,24 @@ fn unpack(r: &mut Reader) -> Check<Vec<u8>> {
     let out = miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(r.take(packed)?, long)
         .map_err(|_| "does not unpack")?;
     if out.len() == long { Ok(out) } else { Err("does not unpack to its size") }
+}
+
+/// A chunk's ground as one DXT1 picture of 1024 x 1024 points, for clients with simple ground.
+fn flat_picture(bytes: &[u8]) -> Check<()> {
+    const POINTS: u32 = 1024 * 512;
+    let mut r = Reader(bytes);
+    if r.take(4)? != b"GCK2" {
+        return Err("is not a ground picture");
+    }
+    r.exactly(&[1, 1024])?;
+    let picture = unpack(&mut r)?;
+    r.done()?;
+    let mut r = Reader(&picture);
+    r.exactly(&[u32::from_le_bytes(*b"DDS "), 124, 0x81007, 1024, 1024, POINTS])?;
+    r.exactly(&[0; 13])?;
+    r.exactly(&[32, 4, u32::from_le_bytes(*b"DXT1"), 0, 0, 0, 0, 0, 0x1000, 0, 0, 0, 0])?;
+    r.take(POINTS as usize)?;
+    r.done()
 }
 
 fn chunk(bytes: &[u8]) -> Check<()> {
@@ -365,8 +385,8 @@ mod tests {
             }
             seen += 1;
         }
-        assert_eq!(seen, 7);
-        let ground = std::fs::read(folder.join("plus_area_bare_hill_0_0.gcnk")).unwrap();
+        assert_eq!(seen, 11);
+        let ground = std::fs::read(folder.join("plus_area_bare_hill_isle_0_0.gcnk")).unwrap();
         let mut r = Reader(&ground[8..]);
         let (ground, solid) = (unpack(&mut r).unwrap(), unpack(&mut r).unwrap());
         let count = triangles(&ground).unwrap();

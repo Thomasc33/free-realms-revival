@@ -263,6 +263,11 @@ fn the_roster_rides_in_every_document_save_and_a_refusal_writes_nothing() {
     scene
         .send(&options, &movement, 10_000)
         .expect("the pose commits");
+    // Two collection places overlap here and a step records one: find both before the check.
+    let movement = pose(&scene.session);
+    scene
+        .send(&options, &movement, 10_500)
+        .expect("the second place is found");
 
     let adopt = pet_wire::summon_by_item(ADOPTION_ITEM as u32, 0);
     scene

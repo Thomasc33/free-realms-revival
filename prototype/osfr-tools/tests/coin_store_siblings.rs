@@ -36,6 +36,8 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
+#[path = "support/achievement_packets.rs"]
+mod achievement_packets;
 #[path = "common/gateway_packets.rs"]
 #[allow(dead_code)]
 mod gateway_packets;
@@ -1450,13 +1452,22 @@ fn store_screen_opening_gets_the_item_requirements_reply() {
     let mut expected = vec![66, 0, 39, 0, 1, 0, 0, 0];
     expected.extend((SC_RIDE_ITEM as u32).to_le_bytes());
     expected.push(1);
-    assert_eq!(inner_packets(&outcome), vec![expected]);
+    // The first visit also completes the Window Shopper achievement, and only that is saved.
+    let first = inner_packets(&outcome);
+    assert_eq!(achievement_packets::before_achievements(&first), [expected.clone()]);
     assert_eq!(outcome.trace.last().unwrap().handler, "merchant");
+    let visited = gateway.snapshot();
+    let mut without_the_visit = visited.clone();
+    without_the_visit.gameplay.as_mut().unwrap().progression_extras =
+        before.gameplay.as_ref().unwrap().progression_extras.clone();
+    assert_eq!(without_the_visit, before);
+    let outcome = deliver(&mut gateway, &marketplace(38));
+    assert_eq!(inner_packets(&outcome), vec![expected]);
     assert!(!outcome.state_changed && !outcome.gameplay_changed);
     let refused = deliver(&mut gateway, &[marketplace(38), vec![0]].concat());
     assert!(refused.replies.is_empty());
     assert_eq!(refused.trace.last().unwrap().outcome, "rejected");
-    assert_eq!(gateway.snapshot(), before);
+    assert_eq!(gateway.snapshot(), visited);
 }
 
 /// T484: the shop is built with the login-time inventory, so the NPC route hands it the live bag
@@ -1471,9 +1482,11 @@ fn a_ride_given_in_the_session_is_owned_at_the_next_store_open() {
         ..Wallet::default()
     });
     let mut gateway = fixture.connect(state);
+    // The first visit's Window Shopper achievement may follow the reply.
     let flag = |packets: &[Vec<u8>]| {
-        assert_eq!(packets.len(), 1);
-        *packets[0].last().unwrap()
+        let reply = achievement_packets::before_achievements(packets);
+        assert_eq!(reply.len(), 1);
+        *reply[0].last().unwrap()
     };
     assert_eq!(flag(&send(&mut gateway, &marketplace(38))), 1);
     gateway.set_dev_tools(true);

@@ -305,6 +305,40 @@ fn tournament_pairs_return_together_but_the_fan_faire_ride_is_never_sold() {
     assert_eq!(shop.sc_wallet().balance, before);
 }
 
+/// Items of the original coin store that no shopkeeper stocks stand in the window all year, with
+/// their definitions, at a price no resale can beat. Copies of chest and quest prizes do not.
+#[test]
+fn unshelved_coin_store_items_are_in_the_window_at_a_safe_price() {
+    const SHOOSHBOOM_JACKET: i32 = 79_205;
+    const ALPINE_HAT: i32 = 79_219;
+    const SKATER_BEANIE: i32 = 79_493;
+    let added: Vec<_> = rows().into_values().filter(|row| row["coin_shop"] == true).collect();
+    assert_eq!(added.len(), 83);
+    let mut shop = shop_from(&stores(), 1_000, 0);
+    let window = shop.handle(&[165, 0, 8, 0]).unwrap().replies;
+    let list = window.iter().find(|p| p.starts_with(&[165, 0, 9, 0])).unwrap();
+    for row in &added {
+        let number = |key: &str| row[key].as_u64().unwrap_or(0) as u32;
+        let id = number("item_id") as i32;
+        let words = [number("item_id"), number("item_id"), number("category_id"), number("tint_group_id")];
+        let record = [words.map(u32::to_le_bytes).concat(), vec![0; 3]].concat();
+        assert!(list.windows(record.len()).any(|bytes| bytes == record), "{id} is not listed");
+        assert!(shop.window_lists(id) && shop.sale_block(id).is_none(), "{id}");
+        assert!(number("member_price_coins") > 0 && number("purchase_price_coins") > 0, "{id}");
+        assert!(shop.sell_unit_price(id).unwrap_or(0) <= number("member_price_coins"), "{id}");
+        let definition = shop.inventory().definition_record(id).unwrap();
+        assert!(window.iter().any(|p| p.starts_with(&[35, 0, 37, 0])
+            && p.windows(definition.len()).any(|bytes| bytes == definition)), "{id} has no definition");
+    }
+    for prize in [SHOOSHBOOM_JACKET, ALPINE_HAT] {
+        assert!(!shop.window_lists(prize), "{prize}");
+    }
+    assert!(shop.handle(&coin_buy(SKATER_BEANIE, 1)).unwrap().changed);
+    assert!((1_000 - 270..=1_000 - 243).contains(&shop.inventory().state().coins));
+    let again = shop.handle(&[165, 0, 8, 0]).unwrap().replies;
+    assert!(again.iter().any(|p| p == list), "still listed when the window opens again");
+}
+
 #[test]
 fn retired_cosmetics_and_holiday_supplies_follow_only_their_own_event() {
     let mut shop = shop_from(&stores(), 10_000, 500);

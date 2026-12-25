@@ -96,6 +96,7 @@ impl Launch {
                     let dat = Path::new(&value).join("en_us_data.dat");
                     stock_text = Some(Arc::new(osfr_tools::world_text::stock_hashes(&dat)?));
                     client_text = Some(dat);
+                    osfr_tools::card_rules::script::find_beside(Path::new(&value));
                 }
                 "--terrain" => terrain = Some(PathBuf::from(value)),
                 "--resources" => {
@@ -180,6 +181,8 @@ impl Launch {
             let (id, version) = (done.manifest.id, done.manifest.version);
             event(json!({"event":"mod_loaded","id":id,"version":version,"files":done.files}));
         }
+        // A mistake in the items ends the start, not the login of every player.
+        osfr_tools::inventory::Inventory::load(&out, None)?;
         self.options.world.get_or_insert(content);
         self.options.content = Some(out);
         Ok(())

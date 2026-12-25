@@ -268,16 +268,8 @@
       "kind": "defeat",
       "text_id": 76355,
       "target": {
+        "actor": "boss",
         "tag": "snowmen"
-      },
-      "primary": true
-    },
-    {
-      "id": "boss",
-      "kind": "defeat",
-      "text_id": 0,
-      "target": {
-        "actor": "boss"
       },
       "primary": true
     }
@@ -607,6 +599,10 @@
     {
       "kind": "reconstructed",
       "evidence": "(R) A75, 2026-11-30: fourteen snowmen (snowman.adr, the starter's own body; the quest's count) stand round the clearing at the fork's spawn spots, in three bands (six, then four and four as each is beaten), and hold until the trap springs: a player within 18 m of the yeti makes him shout 77861 and every snowman gives chase, and they close in on their own after 30 s. They stand rather than circle (the arena walks no route yet). The yeti says 77862 and leaves below a fifth of his health. The fork's yeti waves are gone: no source has them. Not proven in the client: this scene needs one native load, and the starter of `entry` is drawn by the entrances row, not by this file."
+    },
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) One goal: text 76355 means every opponent, so it counts the boss too and is met only when the boss is down."
     }
   ]
 }

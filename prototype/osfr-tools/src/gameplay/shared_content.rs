@@ -36,6 +36,7 @@ pub(super) fn campaign(directory: &Path, npc_content: &Path) -> io::Result<Arc<C
         if path.is_file() {
             engine.load_field_enemies(&path)?;
             engine.load_field_camps(npc_content)?;
+            engine.load_realm_enemies(npc_content)?;
         }
         // W158: combat power-up drop tables (slice 1 data, slice 2 drops).
         let power_ups = npc_content.join("power_ups.json");

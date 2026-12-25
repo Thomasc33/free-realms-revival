@@ -200,20 +200,12 @@
       "kind": "defeat",
       "text_id": 74757,
       "target": {
+        "actor": "boss",
         "waves": [
           "w1",
           "w2",
           "w3"
         ]
-      },
-      "primary": true
-    },
-    {
-      "id": "boss",
-      "kind": "defeat",
-      "text_id": 0,
-      "target": {
-        "actor": "boss"
       },
       "primary": true
     }
@@ -320,6 +312,10 @@
       "kind": "reconstructed",
       "evidence": "(R) rc-0137 (owner: the hooligans 'say no lines' and 'don't all come at the player'): each bully, archer and the Scrapper says one of its own lines when it engages and now and then while it fights (L1189, owner 2026-11-12: 'the hooligans saying they could bench you'): Global.Text 37156-37170, the brawler-initiation block of the client locale; bullies 37156-37160/37164, the Scrapper 37162/37163/37165/37166 ('I can bench ten of you!'), archers 37167-37170. The chase is the engine's battle rule (no notice radius in a paced fight, as the captured Frostfang wave wolves); the melee default's 40 m had left the far wave points idle (w1 spawns 35 to 41 m from the arrival)."
     },
-    {"kind": "wiki", "evidence": "L1194 (owner 2026-11-12: the end-of-battle prize wheel depends on the player's class): the wheel is this battle's own fanbyte page 'Hooligan Bullies! (FR Battle)' (Prize Wheel Rewards, one list per class plus its General Purpose part; cached lab/references/fanbyte-battles-20261112/Hooligan_Bullies_FR_Battle.html). Each class's wheel holds its own items and the shared items; the coins are the page's. It replaces every earlier note in this record about the prize wheel or its prizes."}
+    {"kind": "wiki", "evidence": "L1194 (owner 2026-11-12: the end-of-battle prize wheel depends on the player's class): the wheel is this battle's own fanbyte page 'Hooligan Bullies! (FR Battle)' (Prize Wheel Rewards, one list per class plus its General Purpose part; cached lab/references/fanbyte-battles-20261112/Hooligan_Bullies_FR_Battle.html). Each class's wheel holds its own items and the shared items; the coins are the page's. It replaces every earlier note in this record about the prize wheel or its prizes."},
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) One goal: text 74757 means every opponent, so it counts the boss too and is met only when the boss is down."
+    }
   ]
 }

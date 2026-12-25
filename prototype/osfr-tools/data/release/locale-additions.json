@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "locale": "en_US",
- "notice": "Text our server shows that the stock client locale lacks (opening objective labels; the town mailbox's Read mail, text id 6100101). The launcher adds these rows to the player's own locale; row hash = Jenkins lookup2 of \"Global.Text.<id>\"; rc-0136 quest offer lines the stock locale lacks, from the wiki (R), text ids 6200001 and up).",
+ "notice": "Text our server shows that the stock client locale lacks (opening objective labels; the town mailbox's Read mail, text id 6100101). The launcher adds these rows to the player's own locale; row hash = Jenkins lookup2 of \"Global.Text.<id>\"; rc-0136 quest offer lines the stock locale lacks, from the wiki (R), text ids 6200001 and up); the words of the admin's wheel, text ids 7900000 to 7900015 (player_gm_menu.rs).",
  "rows": [
   {
    "hash": 1639127,
@@ -684,6 +684,11 @@
    "text": "Creeeak. The wind asks me questions, and I answer very, very slowly."
   },
   {
+   "hash": 348043673,
+   "tag": "ugdt",
+   "text": "Player"
+  },
+  {
    "hash": 349228348,
    "tag": "ucdt",
    "text": "Gather Rainleaf bundles at the farm while playing as Chef."
@@ -817,6 +822,11 @@
    "hash": 404721180,
    "tag": "ucdt",
    "text": "Treasure hunters, that's Camp Robbie! We also do crafts. Shiny crafts."
+  },
+  {
+   "hash": 405534799,
+   "tag": "ugdt",
+   "text": "1,000"
   },
   {
    "hash": 410113442,
@@ -2974,6 +2984,11 @@
    "text": "A wand with a pearl tip always finds water. Handy, as it's right there."
   },
   {
+   "hash": 1377345131,
+   "tag": "ugdt",
+   "text": "Forever"
+  },
+  {
    "hash": 1381189599,
    "tag": "ucdt",
    "text": "The mist hides you from the target. It also hides the target from you."
@@ -3097,6 +3112,11 @@
    "hash": 1423363315,
    "tag": "ucdt",
    "text": "Dasher picked the trousers. I picked everything that matches."
+  },
+  {
+   "hash": 1424669017,
+   "tag": "ugdt",
+   "text": "100,000"
   },
   {
    "hash": 1426565555,
@@ -3664,6 +3684,11 @@
    "text": "My great-grandfather feared nothing. I seem to have inherited everything else."
   },
   {
+   "hash": 1671248950,
+   "tag": "ugdt",
+   "text": "Role"
+  },
+  {
    "hash": 1678249193,
    "tag": "ucdt",
    "text": "Hi-YA! See? See how quiet that was?"
@@ -3757,6 +3782,11 @@
    "hash": 1709308021,
    "tag": "ucdt",
    "text": "It wasn't me. And if it was me, it was funny."
+  },
+  {
+   "hash": 1710594426,
+   "tag": "ugdt",
+   "text": "Ban"
   },
   {
    "hash": 1712027553,
@@ -3867,6 +3897,11 @@
    "hash": 1759178066,
    "tag": "ucdt",
    "text": "A dish must have a beginning, a middle, and a second helping."
+  },
+  {
+   "hash": 1759291211,
+   "tag": "ugdt",
+   "text": "1,000,000"
   },
   {
    "hash": 1763703259,
@@ -4634,6 +4669,11 @@
    "text": "A little shade, a little business, and then I am gone again."
   },
   {
+   "hash": 2067480873,
+   "tag": "ugdt",
+   "text": "10 minutes"
+  },
+  {
    "hash": 2068136371,
    "tag": "ucdt",
    "text": "*nudges your pocket* You smell like apples. Tell me you've got apples."
@@ -4762,6 +4802,11 @@
    "hash": 2108816251,
    "tag": "ucdt",
    "text": "Cook it twice as long and season it like you mean it. This is Blackspore."
+  },
+  {
+   "hash": 2110538189,
+   "tag": "ugdt",
+   "text": "1 day"
   },
   {
    "hash": 2111560920,
@@ -6154,6 +6199,11 @@
    "text": "If anyone asks, I was looking east the whole time."
   },
   {
+   "hash": 2830477292,
+   "tag": "ugdt",
+   "text": "Moderator"
+  },
+  {
    "hash": 2831048348,
    "tag": "ucdt",
    "text": "Hrrrm. You there, sprout. You're standing on my cousin."
@@ -7064,6 +7114,11 @@
    "text": "Few find me twice in the same wood. Slow is not the same as easy to catch."
   },
   {
+   "hash": 3248606210,
+   "tag": "ugdt",
+   "text": "Summon"
+  },
+  {
    "hash": 3253120898,
    "tag": "ucdt",
    "text": "I buried it right here. Or there. Or it was a different beach."
@@ -7904,6 +7959,11 @@
    "text": "My lantern's frozen lit. Best mistake I ever made."
   },
   {
+   "hash": 3618269453,
+   "tag": "ugdt",
+   "text": "10,000"
+  },
+  {
    "hash": 3621804231,
    "tag": "ucdt",
    "text": "I haven't left this counter in years. The shop would miss me!"
@@ -8027,6 +8087,11 @@
    "hash": 3660676902,
    "tag": "ucdt",
    "text": "I'd have won that last game if I'd had different cards. And a different plan."
+  },
+  {
+   "hash": 3666499499,
+   "tag": "ugdt",
+   "text": "100"
   },
   {
    "hash": 3672695350,
@@ -8287,6 +8352,11 @@
    "hash": 3787143101,
    "tag": "ucdt",
    "text": "Snowdrip Lane is the quietest street in town. Except on laundry day."
+  },
+  {
+   "hash": 3787333677,
+   "tag": "ugdt",
+   "text": "Tester"
   },
   {
    "hash": 3789049887,
@@ -9494,6 +9564,11 @@
    "text": "When I was a sprout, this whole nursery was one pot and a rumor."
   },
   {
+   "hash": 4247915929,
+   "tag": "ugdt",
+   "text": "1 hour"
+  },
+  {
    "hash": 4251071823,
    "tag": "ucdt",
    "text": "You look fabulous, [*player*]! I wish everything was as easy as casting you as our stunt double. Sadly, our movie set is still incomplete.<BR>The director wants an exact replica of the Thunder Falls arena but our crew misplaced a bunch of our props. You'll be an angel and help out, right?"
@@ -9532,6 +9607,11 @@
    "hash": 4257618168,
    "tag": "ucdt",
    "text": "Ferry's quiet these days. Just me, the dog, and the fog."
+  },
+  {
+   "hash": 4259856422,
+   "tag": "ugdt",
+   "text": "GM"
   },
   {
    "hash": 4267534952,

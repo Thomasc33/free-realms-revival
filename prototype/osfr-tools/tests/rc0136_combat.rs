@@ -277,7 +277,8 @@ fn the_results_card_is_the_runs_own() {
     let bonus = 100_000 - 500 * (seconds - 1).max(0);
     assert_eq!(row("scoreEnemiesDefeated"), [-1, 0, kills, -1, kills * 300]);
     assert_eq!(row("scoreTimeBonus"), [-1, 2, seconds, -1, bonus]);
-    assert_eq!(row("scorePlayerKnockouts"), [-1, 1, 1, 1, 25_000]);
+    // A field battle has ten knockouts, shared by the group, and none was used.
+    assert_eq!(row("scorePlayerKnockouts"), [-1, 1, 10, 10, 25_000]);
     assert!(rows.iter().all(|(name, _)| name != "scoreObjectives"), "client adds the goal row");
     let total = kills * 300 + bonus + 25_000 + 5_000;
     assert_eq!(row("scoreTotalScore"), [-1, 4, -1, -1, total]);

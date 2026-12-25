@@ -14737,8 +14737,8 @@
       "owner": "misty_mountain",
       "kind": "item",
       "target_name": "Archer's Composite Bow of Stunning",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75010,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -14750,8 +14750,8 @@
       "owner": "misty_mountain",
       "kind": "item",
       "target_name": "Archer's Necklace of Bark Skin III",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75187,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -14763,8 +14763,8 @@
       "owner": "misty_mountain",
       "kind": "item",
       "target_name": "Archer's Power Shard of Regeneration III",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75215,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -14776,8 +14776,8 @@
       "owner": "misty_mountain",
       "kind": "item",
       "target_name": "Battle Item Mystery Pack",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 10482,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -14789,8 +14789,8 @@
       "owner": "misty_mountain",
       "kind": "item",
       "target_name": "Brawler's Anvil Hammer of Cheapshot",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75040,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -14802,8 +14802,8 @@
       "owner": "misty_mountain",
       "kind": "item",
       "target_name": "Brawler's Necklace of Bark Skin III",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75252,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -14815,8 +14815,8 @@
       "owner": "misty_mountain",
       "kind": "item",
       "target_name": "Brawler's Power Shard of Regeneration III",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75280,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -14828,8 +14828,8 @@
       "owner": "misty_mountain",
       "kind": "item",
       "target_name": "Charge Attack Warrior Gauntlets",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 76344,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -14841,8 +14841,8 @@
       "owner": "misty_mountain",
       "kind": "item",
       "target_name": "Cross Wind Archer Gloves",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75758,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -14854,8 +14854,8 @@
       "owner": "misty_mountain",
       "kind": "item",
       "target_name": "Medic's Bonesaw of Vitamins",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75070,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -14867,8 +14867,8 @@
       "owner": "misty_mountain",
       "kind": "item",
       "target_name": "Medic's Necklace of Bark Skin III",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75317,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -14880,8 +14880,8 @@
       "owner": "misty_mountain",
       "kind": "item",
       "target_name": "Medic's Power Shard of Regeneration III",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75345,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -14893,8 +14893,8 @@
       "owner": "misty_mountain",
       "kind": "item",
       "target_name": "Ninja's Necklace of Bark Skin III",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75382,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -14906,8 +14906,8 @@
       "owner": "misty_mountain",
       "kind": "item",
       "target_name": "Ninja's Power Shard of Regeneration III",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75410,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -14919,8 +14919,8 @@
       "owner": "misty_mountain",
       "kind": "item",
       "target_name": "Ninja's Scythe of Shadow Armies",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75100,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -14932,8 +14932,8 @@
       "owner": "misty_mountain",
       "kind": "item",
       "target_name": "Practitioner Wizard Gloves",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 76421,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -14945,8 +14945,8 @@
       "owner": "misty_mountain",
       "kind": "item",
       "target_name": "Rubber Match Brawler Gloves",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75879,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -14957,9 +14957,9 @@
     {
       "owner": "misty_mountain",
       "kind": "item",
-      "target_name": "Shinobi Ninja Gloves (wiki: \"Shinobi Ninja Wristguard\"",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_name": "Shinobi Ninja Gloves",
+      "target_id": 76234,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -14971,8 +14971,8 @@
       "owner": "misty_mountain",
       "kind": "item",
       "target_name": "Trauma Care Medic Gloves",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 76104,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -14984,8 +14984,8 @@
       "owner": "misty_mountain",
       "kind": "item",
       "target_name": "Warrior's Battle Hammer of Whirlwind",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75130,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -14997,8 +14997,8 @@
       "owner": "misty_mountain",
       "kind": "item",
       "target_name": "Warrior's Necklace of Bark Skin III",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75447,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -15010,8 +15010,8 @@
       "owner": "misty_mountain",
       "kind": "item",
       "target_name": "Warrior's Power Shard of Regeneration III",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75475,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -15023,8 +15023,8 @@
       "owner": "misty_mountain",
       "kind": "item",
       "target_name": "Wizard's Bone Wand of Vortex",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75160,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -15036,8 +15036,8 @@
       "owner": "misty_mountain",
       "kind": "item",
       "target_name": "Wizard's Necklace of Bark Skin III",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75512,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -15049,25 +15049,12 @@
       "owner": "misty_mountain",
       "kind": "item",
       "target_name": "Wizard's Power Shard of Regeneration III",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75540,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
           "evidence": "notes/Build Guides/Content/Dungeons/Misty Mountain.md > Rewards > Prize wheel by job > Wizard; cited guide source index"
-        }
-      ]
-    },
-    {
-      "owner": "misty_mountain",
-      "kind": "item",
-      "target_name": "not in the client; see Conflicts)",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
-      "source": [
-        {
-          "kind": "wiki",
-          "evidence": "notes/Build Guides/Content/Dungeons/Misty Mountain.md > Rewards > Prize wheel by job > Ninja; cited guide source index"
         }
       ]
     },
@@ -26838,19 +26825,6 @@
     {
       "owner": "trail_of_betrayal",
       "kind": "npc",
-      "target_name": "Brutus the Brute",
-      "target_id": null,
-      "reason": "Guide names an enemy/NPC but does not map it to NpcSpawn.actor_id.",
-      "source": [
-        {
-          "kind": "client",
-          "evidence": "notes/Build Guides/Content/Dungeons/Trail of Betrayal.md > Enemies and boss > Not the boss; cited [client]"
-        }
-      ]
-    },
-    {
-      "owner": "trail_of_betrayal",
-      "kind": "npc",
       "target_name": "Troll Sergeants",
       "target_id": null,
       "reason": "Guide names an enemy/NPC but does not map it to NpcSpawn.actor_id.",
@@ -27124,8 +27098,8 @@
       "owner": "treeleaf_s_retreat",
       "kind": "item",
       "target_name": "Adherent Wizard Long Cloak",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 76426,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -27137,8 +27111,8 @@
       "owner": "treeleaf_s_retreat",
       "kind": "item",
       "target_name": "Archer's Power Shard of Vitality IV",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75227,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -27150,8 +27124,8 @@
       "owner": "treeleaf_s_retreat",
       "kind": "item",
       "target_name": "Archer's Recurve Bow of Lightning",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75018,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -27163,8 +27137,8 @@
       "owner": "treeleaf_s_retreat",
       "kind": "item",
       "target_name": "Archer's Ring of Energy IV",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75198,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -27176,8 +27150,8 @@
       "owner": "treeleaf_s_retreat",
       "kind": "item",
       "target_name": "Barnburner Brawler Jacket",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75883,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -27189,8 +27163,8 @@
       "owner": "treeleaf_s_retreat",
       "kind": "item",
       "target_name": "Battle Item Mystery Pack",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 10482,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -27202,8 +27176,8 @@
       "owner": "treeleaf_s_retreat",
       "kind": "item",
       "target_name": "Bobtailed Archer Hoodie",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75762,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -27215,8 +27189,8 @@
       "owner": "treeleaf_s_retreat",
       "kind": "item",
       "target_name": "Brawler's Drill Hammer of Slammage",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75048,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -27228,8 +27202,8 @@
       "owner": "treeleaf_s_retreat",
       "kind": "item",
       "target_name": "Brawler's Power Shard of Vitality IV",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75292,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -27241,8 +27215,8 @@
       "owner": "treeleaf_s_retreat",
       "kind": "item",
       "target_name": "Brawler's Ring of Energy IV",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75263,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -27254,8 +27228,8 @@
       "owner": "treeleaf_s_retreat",
       "kind": "item",
       "target_name": "High Initiative Warrior Tunic",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 76348,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -27267,8 +27241,8 @@
       "owner": "treeleaf_s_retreat",
       "kind": "item",
       "target_name": "Hydrostatic Medic Jacket",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 76108,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -27280,8 +27254,8 @@
       "owner": "treeleaf_s_retreat",
       "kind": "item",
       "target_name": "Kanja Ninja Gi",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 76238,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -27293,8 +27267,8 @@
       "owner": "treeleaf_s_retreat",
       "kind": "item",
       "target_name": "Medic's Megasaw of Reflexes",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75078,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -27306,8 +27280,8 @@
       "owner": "treeleaf_s_retreat",
       "kind": "item",
       "target_name": "Medic's Power Shard of Vitality IV",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75357,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -27319,8 +27293,8 @@
       "owner": "treeleaf_s_retreat",
       "kind": "item",
       "target_name": "Medic's Ring of Energy IV",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75328,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -27332,8 +27306,8 @@
       "owner": "treeleaf_s_retreat",
       "kind": "item",
       "target_name": "Ninja's Jagged Scythe of Dragon Breath",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75108,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -27345,8 +27319,8 @@
       "owner": "treeleaf_s_retreat",
       "kind": "item",
       "target_name": "Ninja's Power Shard of Vitality IV",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75422,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -27358,8 +27332,8 @@
       "owner": "treeleaf_s_retreat",
       "kind": "item",
       "target_name": "Ninja's Ring of Energy IV",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75393,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -27371,8 +27345,8 @@
       "owner": "treeleaf_s_retreat",
       "kind": "item",
       "target_name": "Warrior's Double Axe of Berserking",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75138,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -27384,8 +27358,8 @@
       "owner": "treeleaf_s_retreat",
       "kind": "item",
       "target_name": "Warrior's Power Shard of Vitality IV",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75487,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -27397,8 +27371,8 @@
       "owner": "treeleaf_s_retreat",
       "kind": "item",
       "target_name": "Warrior's Ring of Energy IV",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75458,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -27410,8 +27384,8 @@
       "owner": "treeleaf_s_retreat",
       "kind": "item",
       "target_name": "Wizard's Jewel Wand of Arcane Fire",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75168,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -27423,8 +27397,8 @@
       "owner": "treeleaf_s_retreat",
       "kind": "item",
       "target_name": "Wizard's Power Shard of Vitality IV",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75552,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -27436,8 +27410,8 @@
       "owner": "treeleaf_s_retreat",
       "kind": "item",
       "target_name": "Wizard's Ring of Energy IV",
-      "target_id": null,
-      "reason": "Prize wheel item is named but no item definition ID is supplied.",
+      "target_id": 75523,
+      "reason": "The definition is in release/item-table.json, not in the shared item catalogue.",
       "source": [
         {
           "kind": "wiki",
@@ -27464,10 +27438,10 @@
     },
     {
       "owner": "treeleaf_s_retreat",
-      "kind": "npc",
+      "kind": "object",
       "target_name": "Treeleaf's Retreat",
       "target_id": null,
-      "reason": "Guide names an entrance NPC but gives no NpcSpawn.actor_id mapping.",
+      "reason": "The guide names the entrance, not the placed object that opens it.",
       "source": [
         {
           "kind": "wiki",

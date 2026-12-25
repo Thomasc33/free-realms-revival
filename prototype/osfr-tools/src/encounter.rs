@@ -63,6 +63,7 @@ use self::card::{Prize, details_packet, prize_bundle, wheel_rows};
 use self::field_marker::MarkerSetting;
 use self::shared::FieldSim;
 pub use self::load::EncounterTemplate;
+pub use self::field::field_realm::RealmStaging;
 pub use self::shared::{SharedFieldAction, SharedFieldState};
 use self::skills::{SkillBuff, SkillDot, SkillEffects};
 pub use self::wire::{animation, zone_begin_packet};

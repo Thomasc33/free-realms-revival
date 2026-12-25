@@ -74,6 +74,10 @@ pub const MAX_TABLE_FILE: u64 = 1024 * 1024;
 /// (R) Rows of each kind that one mod adds, and that a whole world adds.
 const MAX_ROWS: usize = 2_000;
 const MAX_WORLD_ROWS: usize = 8_000;
+/// (R) The same for new clothes, of which each row is up to four files that the launcher writes.
+const MAX_WEAR: usize = 500;
+pub const MAX_WORLD_WEAR: usize = 2_000;
+const MAX_TEXTURES: usize = 16;
 const MAX_NAME: usize = 64;
 const PICTURES: [&str; 3] = [".dds", ".png", ".jpg"];
 
@@ -117,6 +121,19 @@ pub struct Look {
     pub hides: String,
 }
 
+/// New clothes with a model of their own (format 3), for whoever has no file of them: they see the
+/// game's clothes `like` these. `<race>` and `<gender>` stand for human or fairy and m or f, as in an
+/// item.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Wear {
+    pub file: String,
+    pub like: String,
+    /// The "texture" of each item with this model.
+    #[serde(default)]
+    pub textures: Vec<String>,
+}
+
 /// What a mod, or a whole world, adds to the lists of a player's client.
 #[derive(Clone, Debug, Default, Serialize, PartialEq)]
 pub struct Things {
@@ -124,6 +141,7 @@ pub struct Things {
     pub models: Vec<Model>,
     pub images: Vec<Image>,
     pub looks: Vec<Look>,
+    pub wear: Vec<Wear>,
 }
 
 pub fn parse_models(bytes: &[u8]) -> Result<Vec<Model>, String> {
@@ -148,15 +166,18 @@ pub fn parse_images(bytes: &[u8]) -> Result<Vec<Image>, String> {
     Ok(file.images)
 }
 
-pub fn parse_looks(bytes: &[u8]) -> Result<Vec<Look>, String> {
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
+/// `clothing.json`: new looks for clothes of the game, and new clothes.
+pub fn parse_clothing(bytes: &[u8]) -> Result<(Vec<Look>, Vec<Wear>), String> {
+    #[derive(Default, Deserialize)]
+    #[serde(default, deny_unknown_fields)]
     struct File {
         looks: Vec<Look>,
+        models: Vec<Wear>,
     }
     let file: File = serde_json::from_slice(bytes).map_err(|error| error.to_string())?;
     check_looks(&file.looks, MAX_ROWS)?;
-    Ok(file.looks)
+    check_wear(&file.models, MAX_WEAR)?;
+    Ok((file.looks, file.models))
 }
 
 /// The name of a file as a new one has to be: small letters, digits and `_`, with one of `ends`.
@@ -164,8 +185,15 @@ pub fn plain_name(name: &str, ends: &[&str]) -> bool {
     let stem = ends.iter().find_map(|end| name.strip_suffix(end));
     name.len() <= MAX_NAME
         && stem.is_some_and(|stem| {
-            !stem.is_empty() && stem.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+            !stem.is_empty() && !is_device(stem) && stem.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
         })
+}
+
+/// Whether Windows takes a file of this name for a device, whatever its ending is.
+pub fn is_device(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or_default().trim_end().to_ascii_lowercase();
+    let numbered = |port| stem.strip_prefix(port).is_some_and(|n| n.len() == 1 && n.as_bytes()[0].is_ascii_digit());
+    ["con", "prn", "aux", "nul"].contains(&stem.as_str()) || numbered("com") || numbered("lpt")
 }
 
 /// What the names of all new files of the mod `id` begin with, so that two mods never meet.
@@ -234,6 +262,40 @@ fn check_images(images: &[Image], most: usize) -> Result<(), String> {
     Ok(())
 }
 
+fn is_alias(alias: &str) -> bool {
+    let word = |b: u8| b.is_ascii_alphanumeric() || b == b'-' || b == b'_';
+    (1..=MAX_NAME).contains(&alias.len()) && alias.bytes().all(word)
+}
+
+/// The files that a name with `<race>` and `<gender>` stands for, always in the same order.
+pub fn bodies(name: &str) -> [String; 4] {
+    [("human", "m"), ("human", "f"), ("fairy", "m"), ("fairy", "f")]
+        .map(|(race, gender)| name.replace("<race>", race).replace("<gender>", gender))
+}
+
+pub fn check_wear(wear: &[Wear], most: usize) -> Result<(), String> {
+    if wear.len() > most {
+        return Err(format!("there are more than {most} models of clothes"));
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    for new in wear {
+        let wrong = |text: &str| Err(format!("model {:?}: {text}", new.file));
+        let actor = |name: &str| name.len() <= 2 * MAX_NAME && bodies(name).iter().all(|name| plain_name(name, &[".adr"]));
+        if !actor(&new.file) || !actor(&new.like.to_ascii_lowercase()) {
+            return wrong("\"file\" and \"like\" take an .adr name of small letters, digits and _, with <race> and <gender>");
+        }
+        if new.textures.len() > MAX_TEXTURES || !new.textures.iter().all(|alias| is_alias(alias)) {
+            return wrong("\"textures\" takes up to 16 names of letters, digits, - and _");
+        }
+        // Without <race> or <gender> some of the four are one file.
+        let own: std::collections::BTreeSet<String> = bodies(&new.file).into();
+        if own.into_iter().any(|name| !seen.insert(name)) {
+            return wrong("it is there twice");
+        }
+    }
+    Ok(())
+}
+
 fn check_looks(looks: &[Look], most: usize) -> Result<(), String> {
     if looks.len() > most {
         return Err(format!("there are more than {most} rows"));
@@ -241,8 +303,7 @@ fn check_looks(looks: &[Look], most: usize) -> Result<(), String> {
     for look in looks {
         let alias = &look.texture_alias;
         let wrong = |text: &str| Err(format!("look {alias:?}: {text}"));
-        let word = |b: u8| b.is_ascii_alphanumeric() || b == b'-' || b == b'_';
-        if !(1..=MAX_NAME).contains(&alias.len()) || !alias.bytes().all(word) {
+        if !is_alias(alias) {
             return wrong("\"texture_alias\" takes letters, digits, - and _");
         }
         let actor = |name: &String| plain_name(&name.to_ascii_lowercase(), &[".adr"]);
@@ -272,7 +333,7 @@ impl Look {
 
 impl Things {
     pub fn is_empty(&self) -> bool {
-        self.text.is_empty() && self.models.is_empty() && self.images.is_empty() && self.looks.is_empty()
+        self.text.is_empty() && self.models.is_empty() && self.images.is_empty() && self.looks.is_empty() && self.wear.is_empty()
     }
 }
 
@@ -291,6 +352,10 @@ pub fn send(things: &Things) -> Result<Vec<u8>, String> {
 }
 
 /// The other side: checked like the files of a mod, since the server may be anybody's.
+///
+/// For later versions: a launcher that is out already refuses everything here when a row has a field
+/// it does not know, and passes over a list it does not know. So something new is a list of its own
+/// in `Sent`, never a new field of [`Model`], [`Image`], [`Look`] or [`Wear`].
 pub fn receive(sent: &[u8]) -> Result<Things, String> {
     #[derive(Default, Deserialize)]
     #[serde(default)]
@@ -299,17 +364,19 @@ pub fn receive(sent: &[u8]) -> Result<Things, String> {
         models: Vec<Model>,
         images: Vec<Image>,
         looks: Vec<Look>,
+        wear: Vec<Wear>,
     }
     if sent.is_empty() {
         return Ok(Things::default());
     }
     let open = (sent.len() <= MAX_SENT).then(|| miniz_oxide::inflate::decompress_to_vec_with_limit(sent, MAX_SENT_OPEN).ok());
     let open = open.flatten().ok_or("it is damaged or too large")?;
-    let Sent { text, models, images, looks } = serde_json::from_slice(&open).map_err(|error| error.to_string())?;
+    let Sent { text, models, images, looks, wear } = serde_json::from_slice(&open).map_err(|error| error.to_string())?;
     check_models(&models, MAX_WORLD_ROWS)?;
     check_images(&images, MAX_WORLD_ROWS)?;
     check_looks(&looks, MAX_WORLD_ROWS)?;
-    Ok(Things { text: check_text(text)?, models, images, looks })
+    check_wear(&wear, MAX_WORLD_WEAR)?;
+    Ok(Things { text: check_text(text)?, models, images, looks, wear })
 }
 
 /// (R) Packs a player names when they log in: the client part of each, by id and version.

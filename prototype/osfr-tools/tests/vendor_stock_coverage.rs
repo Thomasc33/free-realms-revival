@@ -163,12 +163,8 @@ fn content_dir() -> PathBuf {
 }
 
 fn inventory_content_dir() -> PathBuf {
-    std::env::var_os("OSFR_VENDOR_CONTENT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("../../../lab/reports/round70-native-20261016T061000Z/content")
-        })
+    // The shipped item table: the lab package predates the newer shop rows.
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/release")
 }
 
 fn read_json(path: &Path) -> Value {

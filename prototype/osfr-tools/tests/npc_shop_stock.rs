@@ -221,9 +221,9 @@ fn every_vendor_shop_the_menu_offers_lists_its_priced_stock() {
         assert_eq!(priced_stock(&vendors, &prices, id), BTreeSet::from([70455, 70456, 70457]));
     }
     let mut service = service();
-    let inventory = Inventory::load(&round70_content::source(), None)
+    let inventory = Inventory::load(&round70_content::with_released_items(), None)
         .expect("the runtime item catalogue loads");
-    let source = round70_content::source();
+    let source = round70_content::with_released_items();
     let state = qualified(&source);
     let mut game = Gameplay::load(&source, Some(state)).unwrap();
     game.set_game_rules(GameRuleSet::default());
@@ -819,7 +819,7 @@ fn therin_sells_only_the_missing_crystals_and_fastvi_takes_both_once() {
 
 #[test]
 fn a_visit_expires_at_midnight_even_before_the_next_poll() {
-    let source = round70_content::source();
+    let source = round70_content::with_released_items();
     let mut game = Gameplay::load(&source, Some(qualified(&source))).unwrap();
     let mut service = service();
     let id = TRAVELLER[5];
@@ -861,7 +861,7 @@ fn a_visit_expires_at_midnight_even_before_the_next_poll() {
 #[test]
 fn a_visit_ends_for_both_players_without_retiring_an_ordinary_shop() {
     let mut service = service();
-    let source = round70_content::source();
+    let source = round70_content::with_released_items();
     let mut first = Gameplay::load(&source, Some(qualified(&source))).unwrap();
     let mut second = first.clone();
     let mut now = NOW;
@@ -935,7 +935,7 @@ fn a_visit_ends_for_both_players_without_retiring_an_ordinary_shop() {
 fn the_gateway_offers_mr_twinkle_no_empty_shop_and_keeps_his_dialogue() {
     let content = content_dir();
     let reference = round70_content::reference();
-    let gameplay = round70_content::source();
+    let gameplay = round70_content::with_released_items();
     let position = npc_position(&npc_record(MR_TWINKLE_FILE, MR_TWINKLE), MR_TWINKLE);
     let state = Gameplay::load(&gameplay, None)
         .expect("the prepared gameplay content loads")

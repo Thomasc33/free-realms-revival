@@ -127,6 +127,7 @@ impl EncounterEngine {
         active.enemies.clone_from(&arena.enemies);
         self.arena = ArenaSim {
             acting: Some(member),
+            party: arena.members.len(),
             ..arena.sim.clone()
         };
         self.skills.stuns.clone_from(&arena.stuns);
@@ -364,6 +365,10 @@ impl EncounterEngine {
         now_ms: u64,
         out: &mut EncounterOutcome,
     ) {
+        if self.arena.acting.is_none() && let Some(run) = self.fight_run() {
+            let share = u64::from(run.def.rules.alone_damage_percent);
+            total_damage = (u64::from(total_damage) * share).div_ceil(100) as u32;
+        }
         // Owner 2026-11-13: a few seconds of invincibility after standing up from a knockout.
         if total_damage > 0 && now_ms < self.fight_state.guarded_until {
             total_damage = 0;
@@ -922,27 +927,35 @@ mod tests {
         let _ = fs::remove_dir_all(dir);
     }
 
-    /// A knockout is personal: that member's results show, the arena's stuns survive, and the
-    /// other member keeps fighting.
+    /// A knockout is personal: the arena's stuns survive and the other member keeps fighting. The
+    /// group shares its ten knockouts; the eleventh loses the battle for both.
     #[test]
     fn a_knockout_is_personal_and_keeps_the_arena_effects() {
-        let (dir, mut a, b, mut arena) = run_of_two();
+        let (dir, mut a, mut b, mut arena) = run_of_two();
         arena.stuns.insert(SUMMONER, u64::MAX);
-        let out = act(&mut a, &mut arena, 1, |e| {
-            e.receive_arena_damage(u32::MAX, 5_000)
-        });
+        let mut now = 5_000;
+        for taken in 1..=11 {
+            let down = if taken % 2 == 1 { &mut a } else { &mut b };
+            let out = act(down, &mut arena, 1, |e| e.receive_arena_damage(u32::MAX, now));
+            assert_eq!(arena.run.run.as_ref().unwrap().knockouts, taken, "one more for the group");
+            assert_eq!(arena.stuns.get(&SUMMONER), Some(&u64::MAX), "a knockout keeps the stun");
+            let game_over = out.replies.iter().any(|r| r.starts_with(&[39, 0, 18]));
+            assert_eq!(game_over, taken == 11, "knockout {taken}");
+            if taken <= 10 {
+                assert_eq!([a.down_in_fight(), b.down_in_fight()], [taken % 2 == 1, taken % 2 == 0]);
+                assert_eq!(b.run_phase(), Some(EncounterPhase::Fighting));
+                // Up again, and past the grace that follows.
+                now += 60_000;
+                let up = if taken % 2 == 1 { &mut a } else { &mut b };
+                act(up, &mut arena, 1, |e| e.tick([0.; 3], 0, now).unwrap());
+                assert!(!a.down_in_fight() && !b.down_in_fight());
+                now += 60_000;
+            }
+            assert!(!arena.won());
+        }
         assert_eq!(a.run_phase(), Some(EncounterPhase::Lost));
-        assert!(
-            out.replies.iter().any(|r| r.starts_with(&[39, 0, 18])),
-            "game over, lost"
-        );
-        assert_eq!(b.run_phase(), Some(EncounterPhase::Fighting));
-        assert_eq!(
-            arena.stuns.get(&SUMMONER),
-            Some(&u64::MAX),
-            "a member's knockout keeps the stun"
-        );
-        assert!(!arena.won() && !arena.lost());
+        act(&mut b, &mut arena, 2, |e| e.tick([0.; 3], 0, now).unwrap());
+        assert_eq!(b.run_phase(), Some(EncounterPhase::Lost), "the group's last one is used up");
         let _ = fs::remove_dir_all(dir);
     }
 

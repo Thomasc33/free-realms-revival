@@ -5,7 +5,7 @@
 //! the piece is never sent as part of a figure; it cannot be put on, by staff either, and is not sold.
 //! The bag still lists it and the save keeps it.
 
-use super::Inventory;
+use super::{Definition, Inventory};
 
 /// The client's `Models.txt`.
 const HUMAN_BOY: i32 = 1;
@@ -26,17 +26,25 @@ const MISSING: [(&str, &[i32]); 3] = [
 /// What a player reads who tries to wear or buy such a piece.
 pub(crate) const MESSAGE: &str = "That item does not fit your character.";
 
+/// Whether some body has no files of this model, so it can stand in for no other.
+pub(crate) fn is_missing(model: &str) -> bool {
+    MISSING.iter().any(|(missing, _)| model.eq_ignore_ascii_case(missing))
+}
+
 impl Inventory {
     /// The player model that wears these clothes; until it is known (0) everything fits.
     pub fn set_body(&mut self, model: i32) {
         self.body = model;
     }
 
-    /// Whether the game has no model of `definition_id` for this player's body.
+    /// Whether the game has no model of `definition_id` for this player's body, neither of the item
+    /// itself nor of what this player's client is sent for it (`stand_ins`).
     pub(crate) fn lacks_model(&self, definition_id: i32) -> bool {
-        self.content.definitions.get(&definition_id).is_some_and(|item| {
+        let missing = |item: &Definition| {
             let mut rows = MISSING.iter();
             rows.any(|(model, bodies)| bodies.contains(&self.body) && item.model.eq_ignore_ascii_case(model))
-        })
+        };
+        self.content.definitions.get(&definition_id).is_some_and(missing)
+            || self.sent(definition_id).is_some_and(missing)
     }
 }

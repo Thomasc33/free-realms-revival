@@ -358,6 +358,14 @@ impl CollectionCatalogueContent {
                         .map(|entry| entry.id),
                 );
             }
+            // The same, for two paid items whose names several items share, so that the entry
+            // links none: Sanctuary Postcard and Penguin Stamp (wiki, both sets' pages).
+            next.extend(
+                [(97, 688), (96, 681)]
+                    .into_iter()
+                    .filter(|(set, entry)| *set == collection.id && entries.contains_key(entry))
+                    .map(|(_, entry)| entry),
+            );
             next.sort_unstable();
             next.dedup();
             if !next.is_empty() {

@@ -781,6 +781,13 @@ pub fn encode_play_composite_effect(
     encode_delayed_composite_effect(guid, composite_effect_id, position, 0)
 }
 
+/// The same, ended by the client after `lifetime_ms`: an effect without a lifetime of its own would stay.
+pub(crate) fn encode_brief_composite_effect(guid: u64, composite_effect_id: i32, position: [f32; 3], lifetime_ms: u32) -> Vec<u8> {
+    let mut bytes = encode_play_composite_effect(guid, composite_effect_id, position);
+    bytes[28..32].copy_from_slice(&lifetime_ms.to_le_bytes());
+    bytes
+}
+
 pub(crate) fn encode_delayed_composite_effect(
     guid: u64,
     composite_effect_id: i32,

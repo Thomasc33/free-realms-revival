@@ -1,3 +1,7 @@
+#[path = "common/round70_content.rs"]
+#[allow(dead_code)] // Only the package itself is read here.
+mod round70_content;
+
 use osfr_tools::npc_interaction::{self, NpcInteraction};
 use osfr_tools::inventory::Inventory;
 use serde_json::Value;
@@ -9,15 +13,6 @@ use std::{
 
 fn content_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/content")
-}
-
-fn inventory_content_dir() -> PathBuf {
-    std::env::var_os("OSFR_VENDOR_CONTENT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("../../../lab/reports/round70-native-20261016T061000Z/content")
-        })
 }
 
 fn read_json(path: &Path) -> Value {
@@ -87,7 +82,7 @@ fn vendor_stock_is_loadable_and_supported_by_content_evidence() {
     let vendor_rows = vendor_data["vendors"]
         .as_array()
         .expect("resolved vendors are an array");
-    let inventory = Inventory::load(&inventory_content_dir(), None)
+    let inventory = Inventory::load(&round70_content::with_released_items(), None)
         .expect("active package and item catalogue load");
     let mut vendor_keys = BTreeSet::new();
     let mut item_rows = 0usize;

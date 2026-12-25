@@ -326,8 +326,6 @@ fn an_open_entrance_zones_into_its_scene_and_a_closed_one_never_starts() {
 fn doors_stand_still_and_only_open_entrances_carry_the_marker() {
     let (table, mut engine) = (table(), engine());
     let marked: BTreeSet<u64> = engine.battle_markers().iter().map(|m| m.0).collect();
-    let closed = (table.entrances.iter()).filter(|row| !engine.entrance(row.guid).unwrap().1);
-    assert!(closed.count() > 0, "a closed entrance to check");
     for row in &table.entrances {
         assert!(marked.contains(&row.guid), "{} has no marker", row.id);
     }
@@ -964,9 +962,19 @@ fn a_battle_starter_enters_its_scene_and_a_closed_one_refuses() {
         "the yetis stand in the arena"
     );
 
-    // "Mushroom Mania" has no fight: its starter stands closed.
+    // Every shipped entrance has its fight; a full content folder of its own closes one starter.
     let pest = row(&table, "mushroom_mania");
-    assert_eq!(pest.fight, None);
+    let mut fixture = Fixture::new();
+    let content = fixture.root.join("content");
+    content_copy::copy_with_fights(&fixture.content, &content);
+    content_copy::copy_tree(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/content"), &content);
+    fixture.content = content;
+    let file = fixture.content.join("entrances.json");
+    let mut rows: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    (rows["entrances"].as_array_mut().unwrap().iter_mut())
+        .find(|r| r["id"] == "mushroom_mania")
+        .unwrap()["fight"] = Value::Null;
+    fs::write(&file, rows.to_string()).unwrap();
     let (mut gateway, loaded) = fixture.session(pest.at, 2903);
     assert!(
         (packets(&loaded.replies, [35, 0, 2, 0]).iter())
@@ -1977,7 +1985,7 @@ fn the_old_petty_yetis_marker_runs_in_snow_hill_with_its_yetis_apart() {
 
 /// rc-0137 recheck: in Hooligan Bullies the owner saw no Goals panel and no count; the trace
 /// has only the record's total (45/1 `2d000105240100 09000000`, key 74757, 9). The panel row and
-/// every knockout reach the Goals panel too now.
+/// every knockout reach the Goals panel too now. The Scrapper counts since the goal means everybody.
 #[test]
 fn the_hooligan_goal_shows_on_the_side_panel_with_its_count() {
     if !available() {
@@ -1992,14 +2000,14 @@ fn the_hooligan_goal_shows_on_the_side_panel_with_its_count() {
     let card = details(&send(&mut gateway, &interact(hut.guid), 400))
         .expect("the click opens 41/114")
         .to_vec();
-    assert_eq!(encounter_card::read_card(&card).goals[0].counters, [0, 0, 9, 0]);
+    assert_eq!(encounter_card::read_card(&card).goals[0].counters, [0, 0, 10, 0]);
     assert!(send(&mut gateway, &client_go(&card), 500).began_zoning);
     let ready = arena_spawned(&mut gateway, 600);
     let panel = rows(&ready.replies, 47, 1);
     assert_eq!(panel.len(), 1, "one goal row on the panel");
     assert_eq!(
         (i32_at(panel[0], 3), i32_at(panel[0], 11), i32_at(panel[0], 22)),
-        (74757, 74757, 9),
+        (74757, 74757, 10), // nine hooligans and their Scrapper
         "its key, its name and how many to defeat"
     );
     assert_eq!(panel_twins(&ready.replies), 2, "the row and its count, on both lists");
@@ -2087,7 +2095,7 @@ fn every_games_window_battle_row_starts_its_doors_fight() {
 
 /// PB2: a party enters an entrance's run together (T440/T441). The leader's Go opens the hive;
 /// a member who is not in a combat job is still invited and joins the leader's run in their best
-/// combat job, as their own Go would switch them. A battle marker keeps its old gate.
+/// combat job, as their own Go would switch them. A battle marker does the same.
 #[test]
 fn pb2_a_member_in_any_job_joins_the_leaders_entrance_run() {
     if !available() {

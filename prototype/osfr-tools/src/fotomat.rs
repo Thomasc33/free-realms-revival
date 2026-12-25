@@ -205,6 +205,29 @@ fn encode_reply(
     Some(out)
 }
 
+/// Where the picture of a 156/3 begins; what is before it says how the character looks.
+pub(crate) fn picture_at(reply: &[u8]) -> Option<usize> {
+    let text = |at: &mut usize| {
+        let length = read_u32(reply, at)? as usize;
+        *at = at.checked_add(length)?;
+        Some(())
+    };
+    let mut at = 12;
+    text(&mut at)?;
+    at += 1 + 4 + 4 + 8 + 4; // compressed, two unknown, the guid, the model
+    for _ in 0..read_u32(reply, &mut at)? {
+        (0..3).try_for_each(|_| text(&mut at))?; // model, texture, tint alias
+        at += 12; // tint, effect, slot
+    }
+    (0..2).try_for_each(|_| text(&mut at))?; // head, hair
+    at += 8; // the colours of hair and eyes
+    (0..3).try_for_each(|_| text(&mut at))?; // skin tone, face paint, customization
+    at += 16; // the four mapping ids
+    text(&mut at)?;
+    let length = read_u32(reply, &mut at)? as usize;
+    (at.checked_add(length)? == reply.len()).then_some(at)
+}
+
 fn read_u16(bytes: &[u8], at: &mut usize) -> Option<u16> {
     let end = at.checked_add(2)?;
     let value = u16::from_le_bytes(bytes.get(*at..end)?.try_into().ok()?);

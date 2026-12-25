@@ -265,6 +265,8 @@ fn visiting_another_wilds_farm_does_not_replace_the_owned_farm_on_reconnect() {
     game.handle_in_world(&enter(away.instance_guid), &on_farm, 5_000).unwrap();
     game.initialize_world(&on_farm, 6_000).unwrap();
     assert_eq!(game.visiting_house(), Some(away.instance_guid));
+    game.on_local_emote(&on_farm, 145).unwrap();
+    assert_eq!(game.take_deeds().len(), 1, "a realm event on the lots counts the guest's cheer");
     let denied = game.handle_in_world(&edit, &on_farm, 7_000).unwrap();
     assert!(!denied.changed && !has(&denied.replies, 127, 44), "the guest cannot decorate");
     assert_eq!(game.state().housing, owned, "a mid-visit save keeps only our lots");

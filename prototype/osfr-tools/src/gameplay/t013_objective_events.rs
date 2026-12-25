@@ -1514,6 +1514,36 @@ fn fishing_pays_both_objectives_twice_and_replay_changes_nothing() {
     );
 }
 
+/// A `visit_zone` goal counts in the open world (13 is Snowhill in `zones.json`) and in an area
+/// of the content, whose id is its zone id.
+#[test]
+fn a_visit_zone_goal_counts_where_the_player_walks() {
+    const SANCTUARY: [f32; 3] = [-1280., -14., 376.];
+    for (area_id, zone_id, near, inside) in
+        [(13, 0, SANCTUARY, Some("snowhill")), (3_507_001, 3_507_001, SANCTUARY, None)]
+    {
+        let mut game = game();
+        install(&mut game, ObjectiveKind::EnterArea { area_id }, 1);
+        let mut character =
+            CharacterState { guid: 1, zone_id: 0, position: near, rotation: [0., 0., 1.] };
+        game.on_location(&character, 1_000).unwrap();
+        count(&game, 0);
+        if let Some(name) = inside {
+            let table = game.region_table().expect("regions");
+            let spot = (-4000..4000).step_by(40).flat_map(|x| {
+                (-4000..4000).step_by(40).map(move |z| (x as f32, z as f32))
+            });
+            let (x, z) = (spot.into_iter())
+                .find(|(x, z)| table.place_at(0, *x, *z).is_some_and(|p| p.id == name))
+                .expect("a spot in Snowhill");
+            character.position = [x, 0., z];
+        }
+        character.zone_id = zone_id;
+        game.on_location(&character, 2_000).unwrap();
+        count(&game, 1);
+    }
+}
+
 #[test]
 fn scene_entry_advances_the_active_area_objective() {
     let mut game = game();
@@ -2050,15 +2080,9 @@ fn start_tutorial_craft_stamps_forging_only_after_begin() {
         out.replies
             .first()
             .is_some_and(|reply| reply.starts_with(&[39, 0, 16])),
-        "the recipe start packet must precede the note"
+        "the recipe start packet comes first"
     );
-    assert_eq!(
-        chat_texts(&out.replies),
-        vec![
-            "Original Spunky Scrapper Hammer controls; board tuning, consumption and tint choice are reconstructed."
-                .to_owned()
-        ]
-    );
+    assert!(chat_texts(&out.replies).is_empty(), "the game starts without a word");
 }
 
 #[test]
@@ -2256,8 +2280,8 @@ fn the_opening_event_order_is_unchanged() {
             .unwrap();
         let gather = &stage.objectives[gather_index];
         let cosmetic = &stage.objectives[cosmetic_index];
-        let gather_text = format!("{}: 1/{}.", gather.description, gather.required);
-        let equipment_text = format!("{}: 1/{}.", cosmetic.description, cosmetic.required);
+        let gather_text = crate::opening::goal_line(gather, 1);
+        let equipment_text = crate::opening::goal_line(cosmetic, 1);
         let actor = opening
             .actors()
             .iter()
@@ -2658,4 +2682,59 @@ fn a_bag_stack_that_comes_or_goes_moves_its_recipe_component_key() {
     let gone = game.recipe_key_updates(&before);
     let cleared = crate::recipes::encode_component_update(recipe_id, index, 0);
     assert!(gone.contains(&cleared), "a spent stack names nothing: {gone:?}");
+}
+
+#[test]
+fn a_paid_fish_keeps_its_collection_entry_whatever_cuts_its_display_short() {
+    let release = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data/release");
+    let mut game = game();
+    let shipped = Gameplay::load(&release, None).unwrap();
+    game.collections = shipped.collections;
+    game.progression_extras = shipped.progression_extras;
+    let content: serde_json::Value =
+        serde_json::from_str(crate::fishing_service::FishingService::content_json()).unwrap();
+    let area = content["areas"].as_array().unwrap().iter()
+        .find(|area| area["key"] == "sacred_grove_shallows").unwrap();
+    // Its fish only: a boot, which bites once it has an item, is in no set.
+    for fish in area["fish"].as_array().unwrap() {
+        for grade in 1..=4 {
+            game.fishing.bind_item_definition(fish.as_str().unwrap(), grade, 2884).unwrap();
+        }
+    }
+    let rewards = crate::rewards::RewardState::new(
+        game.inventory.clone(),
+        game.profiles.as_ref().unwrap().state().clone(),
+        100,
+    );
+    let at = crate::fishing::Vec4 { x: 0.0, y: 0.0, z: 0.0, w: 1.0 };
+    game.fishing.begin(1, 595, 9001, "sacred_grove_shallows", 1, at, rewards).unwrap();
+    let mut start = vec![39, 0, 5];
+    start.extend(game.fishing.instance_id(1).unwrap().to_le_bytes());
+    start.extend([0xff; 8]);
+    let character =
+        CharacterState { guid: 1, zone_id: 0, position: [0.; 3], rotation: [0., 0., 1.] };
+    send(&mut game, &character, &start, FISHING_T0);
+    send(&mut game, &character, &fishing_register(), FISHING_T0 + 1);
+    let world = game.collections.clone().unwrap();
+    let lake = world.catalogue().collection(302).unwrap();
+    let found = |game: &Gameplay| {
+        let ledger = game.progression_extras.collections();
+        lake.entries.iter().filter(|entry| ledger.is_collected(entry.id)).count()
+    };
+    let (bite, hook) = crate::fishing_service::FishingService::bite_and_hook_ms();
+    // A Tickled Trout bites here too and is in no set, so cast until a fish of the set is reeled in.
+    let landed = (1..=12u64).find_map(|n| {
+        let at = FISHING_T0 + n * 10_000;
+        send(&mut game, &character, &fishing_cast(), at);
+        game.tick(&character, at + bite).unwrap();
+        game.tick(&character, at + hook).unwrap();
+        assert_eq!(found(&game), 0, "nothing enters outside the reel");
+        assert!(send(&mut game, &character, &fishing_reel(), at + hook + 10).changed);
+        (found(&game) == 1).then_some(at + hook + 10)
+    });
+    let landed = landed.expect("entered with the pay, so a lost line keeps it");
+    // The next cast, while the fish is still shown.
+    send(&mut game, &character, &fishing_cast(), landed + 100);
+    game.tick(&character, landed + 10_000).unwrap();
+    assert_eq!(found(&game), 1, "kept, and not entered twice");
 }

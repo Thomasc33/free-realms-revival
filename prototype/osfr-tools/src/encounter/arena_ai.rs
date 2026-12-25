@@ -43,6 +43,8 @@ pub(super) struct ArenaSim {
     /// The member whose action holds a shared run's sim; `None` for a solo run (and so for
     /// `ArenaSim::default()` after every `reset_session`, which also detaches a member).
     pub(super) acting: Option<u64>,
+    /// Members in the shared run during this action, a knocked-out one included.
+    pub(super) party: usize,
     /// What each enemy's brain remembers.
     pub(super) brains: BTreeMap<u64, Memory>,
     /// Acts the tick's decisions left for the engine (`apply_act`), in order.
@@ -1567,8 +1569,12 @@ impl EncounterEngine {
 
     /// An enemy takes no damage: a rule made it invulnerable or untargetable, it gave up,
     /// or an actor with its shield tag stands (the old summoner behind its minions; The
-    /// owner: "you kill those, then keep attacking the summoner") (R).
+    /// owner: "you kill those, then keep attacking the summoner") (R). So does a realm event's
+    /// enemy that only minds noise.
     pub(super) fn shielded(&self, guid: u64) -> bool {
+        if self.field_sim.realm.bodies.get(&guid).is_some_and(|body| body.only_noise) {
+            return true;
+        }
         if let Some(run) = self.fight_run() {
             if run.held_back(guid) {
                 return true;

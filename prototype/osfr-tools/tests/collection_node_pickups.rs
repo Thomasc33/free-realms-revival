@@ -410,6 +410,9 @@ fn dungeon_materials_follow_the_active_job_and_cannot_be_replayed() {
             assert!(reply.changed && removed(&reply.replies, node.guid));
             assert_eq!(entry_packet(&reply), Some(&add_entry(1615)));
             assert_eq!(state_delta(&before, &hunter.state()), [(45094, 1)]);
+            // "You receive 1 Bow String": the reward line, not the chest's panel (kind 16).
+            let line = reply.replies.iter().find(|packet| packet.starts_with(&[50, 0, 1, 1])).unwrap();
+            assert_eq!(line[16..20], [0; 4]);
             assert_eq!(hunter.inventory_state().coins, before.inventory.coins);
             assert_eq!(npc_quest_chain::counts(&hunter, 3010032), [6, 1, 0]);
             let paid = hunter.state();

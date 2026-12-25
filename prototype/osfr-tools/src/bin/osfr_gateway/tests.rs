@@ -1858,6 +1858,11 @@ mod quest_reward_save_failure;
 #[cfg(test)]
 #[path = "shared_field_save_failure.rs"]
 mod shared_field_save_failure;
+#[cfg(test)]
+#[path = "shared_field_fault.rs"]
+mod shared_field_fault;
+#[path = "shared_field_realm.rs"]
+mod shared_field_realm;
 
 /// F276: a refused field replay through the real session writes no character save.
 #[cfg(test)]

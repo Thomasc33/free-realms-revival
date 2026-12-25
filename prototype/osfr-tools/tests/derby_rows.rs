@@ -1299,6 +1299,8 @@ fn arena_rows_play_in_their_own_arena_with_their_roster() {
 }
 
 const WEAR_AND_TEAR: i32 = 607;
+/// The name of the find that only Demo Derby Drivers see.
+const DERBY_FIND: i32 = 76_719;
 
 fn play(row: u32) -> Vec<u8> {
     let mut inner = vec![167, 0, 1, 2];
@@ -1352,6 +1354,20 @@ fn driven_row_finishes_on_the_clock_and_credits_its_own_id() {
     );
     let (key, _) = start_and_ready(&mut gateway, instance, WEAR_AND_TEAR, NOW);
 
+    // The derby made Demo Derby Driver the job, so one tick puts that job's own finds in the world
+    // and saves; it has nothing to do with the cars. Only those finds are new.
+    let drawn = |gateway: &Gateway| -> std::collections::BTreeMap<u64, i32> {
+        let table = gateway.gameplay().unwrap().npc_table().unwrap();
+        table.drawn_spawns().map(|(_, spawn)| (spawn.actor_id, spawn.name_string_id)).collect()
+    };
+    let (world, before) = (drawn(&gateway), json!(gateway.snapshot()));
+    let step = gateway.tick_at(NOW + 2_050).unwrap();
+    assert!(step.replies.iter().all(|packet| packet[7..].starts_with(&[34, 0, 5])), "only the cars are sent");
+    assert_eq!(json!(gateway.snapshot()), before, "the save holds nothing new");
+    let mut after = drawn(&gateway);
+    assert!(world.keys().all(|guid| after.contains_key(guid)), "nothing left the world");
+    after.retain(|guid, name| world.get(guid) != Some(name));
+    assert!(after.len() == 5 && after.values().all(|name| *name == DERBY_FIND), "{after:?}");
     gateway_send(&mut gateway, &pose(key), NOW + 2_100);
     // L931: the arena's cars start on their own slots (the 34/10 create) and broadcast as they
     // drive; every one moves within the first steps.

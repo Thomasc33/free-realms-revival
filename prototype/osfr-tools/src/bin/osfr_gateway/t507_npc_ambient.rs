@@ -273,7 +273,7 @@ fn t507_ambient_animations_follow_the_model_table_for_every_viewer() {
         "a refused ambient packet changes no saved state"
     );
     assert!(
-        server.faulted_fields.is_empty(),
+        server.membership.frozen_field(0).is_none(),
         "one full queue must not fault the shared field"
     );
     assert!(
@@ -329,7 +329,7 @@ fn t507_ambient_animations_follow_the_model_table_for_every_viewer() {
     server.npc_ambient_ms = resync_firing - 1;
     server.tick_shared_fields(resync_firing);
     assert!(
-        !server.faulted_fields.contains(&0),
+        server.membership.frozen_field(0).is_none(),
         "the resync tick must finish, or its second view pass never runs"
     );
     let seen = bodies(&mut server, keys[0], resync_firing);

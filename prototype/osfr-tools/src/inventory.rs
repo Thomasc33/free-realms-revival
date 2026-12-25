@@ -25,6 +25,8 @@ use sha2::{Digest, Sha256};
 mod item_table;
 #[path = "inventory_missing_models.rs"]
 pub(crate) mod missing_models;
+#[path = "inventory_stand_ins.rs"]
+mod stand_ins;
 #[path = "inventory_v2_fixes.rs"]
 mod v2_fixes;
 #[path = "inventory_waiting.rs"]
@@ -265,7 +267,7 @@ pub struct EquipContext {
     pub rental_now: Option<i64>,
 }
 
-#[derive(Deserialize, PartialEq)]
+#[derive(Clone, Deserialize, PartialEq)]
 struct Definition {
     id: i32,
     slot: i32,
@@ -454,6 +456,9 @@ struct Content {
     profiles: BTreeMap<i32, Profile>,
     spans: Vec<Span>,
     definitions: BTreeMap<i32, Definition>,
+    /// What a player without the files of a pack is sent for its clothes.
+    stand_ins: stand_ins::StandIns,
+    seen: stand_ins::Seen,
     captured_definition_ids: BTreeSet<i32>,
     initial_state: Option<InventoryState>,
     /// L1243: each weapon (slot 7) class's client wield type, from the definitions.
@@ -471,6 +476,8 @@ impl Content {
             profiles: BTreeMap::new(),
             spans: Vec::new(),
             definitions: BTreeMap::new(),
+            stand_ins: BTreeMap::new(),
+            seen: Default::default(),
             captured_definition_ids: BTreeSet::new(),
             initial_state: None,
             weapon_wield: BTreeMap::new(),
@@ -499,19 +506,19 @@ pub struct ItemLook {
 pub struct Inventory {
     content: Arc<Content>,
     state: InventoryState,
+    /// The packs that this player's client has (`stand_ins`). Never saved.
+    packs: Option<Arc<BTreeSet<String>>>,
     /// The wearer's player model (`missing_models`), 0 until an identity is applied. Never saved.
     body: i32,
+    /// Coins earned through rewards since `take_earned_coins`; sales and staff gifts are not
+    /// rewards. Never saved.
+    earned: u32,
 }
 
 impl Inventory {
     /// The same item catalogue with nobody's bag.
     pub(crate) fn emptied(&self) -> Self {
-        Self { content: Arc::clone(&self.content), state: empty_state(), body: 0 }
-    }
-
-    /// The same player with another `state`, checked against the content of `directory`.
-    pub(crate) fn reloaded(&self, directory: &Path, state: InventoryState) -> io::Result<Self> {
-        Ok(Self { body: self.body, ..Self::load(directory, Some(state))? })
+        Self { content: Arc::clone(&self.content), state: empty_state(), packs: None, body: 0, earned: 0 }
     }
 }
 
@@ -520,7 +527,7 @@ impl Inventory {
 /// or per purchase cost seconds and ~50 MiB each. The key includes each file's
 /// size and modification time, so edited content is parsed again.
 fn shared_content(directory: &Path) -> io::Result<Arc<Content>> {
-    type Key = (PathBuf, Option<[u8; 32]>, Option<[u8; 32]>, [Option<(u64, SystemTime)>; 6]);
+    type Key = (PathBuf, Option<[u8; 32]>, Option<[u8; 32]>, [Option<(u64, SystemTime)>; 7]);
     static CACHE: OnceLock<Mutex<HashMap<Key, Arc<Content>>>> = OnceLock::new();
     // inventory.json (~2 MB) is keyed by its content: a same-size rewrite inside
     // one timestamp tick must not return the old definitions. The ~50 MB
@@ -558,6 +565,7 @@ fn shared_content(directory: &Path) -> io::Result<Arc<Content>> {
             stamp("opening-abilities.json"),
             stamp("weapon_kits.json"),
             if shop_enabled { stamp("stores.json") } else { None },
+            stamp(crate::mods::STAND_INS),
         ],
     );
     let cache = CACHE.get_or_init(Default::default);
@@ -579,7 +587,7 @@ impl Inventory {
         let state = state
             .or_else(|| content.initial_state.clone())
             .unwrap_or_else(|| content.default_state.clone());
-        let result = Self { content, state, body: 0 };
+        let result = Self { content, state, packs: None, body: 0, earned: 0 };
         result.validate_content_state()?;
         result.warn_undefined_items();
         Ok(result)
@@ -593,7 +601,9 @@ impl Inventory {
         Self {
             content: Arc::new(Content::empty()),
             state: state.unwrap_or_else(empty_state),
+            packs: None,
             body: 0,
+            earned: 0,
         }
     }
 
@@ -737,6 +747,7 @@ impl Inventory {
             &weapon_wield,
             &manifest.weapon_appearance_sources,
         )?;
+        let stand_ins = stand_ins::load(directory, &definitions)?;
         let content = Arc::new(Content {
             player_guid: manifest.player_guid,
             default_state: manifest.default_state,
@@ -744,6 +755,8 @@ impl Inventory {
             profiles,
             spans: manifest.spans,
             definitions,
+            stand_ins,
+            seen: Default::default(),
             captured_definition_ids,
             initial_state,
             weapon_wield,
@@ -890,7 +903,7 @@ impl Inventory {
             .items
             .iter()
             .find(|item| item.id == item_instance_id && item.count > 0)?;
-        let definition = self.content.definitions.get(&item.definition_id)?;
+        let definition = self.sent(item.definition_id)?;
         Some(attachment_row(definition, item.tint, slot))
     }
 
@@ -937,10 +950,7 @@ impl Inventory {
 
     /// The serialized `ClientItemDefinition` row, the same bytes a 35/37 batch carries.
     pub fn definition_record(&self, definition_id: i32) -> Option<&[u8]> {
-        self.content
-            .definitions
-            .get(&definition_id)
-            .map(|definition| definition.bytes.as_slice())
+        self.sent(definition_id).map(|definition| definition.bytes.as_slice())
     }
 
     /// Type 5 cards carry the recipe id in Param1 (`Unknown36`, the word after ResellValue
@@ -1137,7 +1147,7 @@ impl Inventory {
         ids.extend(visible_owned_ids.iter().copied());
         let definitions: Vec<_> = ids
             .iter()
-            .filter_map(|id| self.content.definitions.get(id))
+            .filter_map(|id| self.sent(*id))
             .map(|definition| definition.bytes.clone())
             .collect();
         // `client_visible_state` applies the fail-closed (R) policy to the
@@ -1291,9 +1301,7 @@ impl Inventory {
                 .find(|i| i.id == entry.item_id)
                 .ok_or_else(|| invalid("equipment item is missing"))?;
             let definition = self
-                .content
-                .definitions
-                .get(&item.definition_id)
+                .sent(item.definition_id)
                 .ok_or_else(|| invalid("equipment definition is missing"))?;
             write_attachment(&mut attachments, definition, item.tint, entry.slot);
             count += 1;
@@ -1310,7 +1318,7 @@ impl Inventory {
         let mut rows = Vec::new();
         let mut slots = BTreeSet::new();
         for id in definitions {
-            let definition = self.content.definitions.get(id)?;
+            let definition = self.sent(*id)?;
             write_attachment(&mut rows, definition, 0, definition.slot);
             slots.insert(definition.slot);
         }
@@ -1581,6 +1589,15 @@ impl Inventory {
         })
     }
 
+    /// Coins just granted were a payout for playing (Cash Cow, Loaded, Filthy Rich).
+    pub(crate) fn note_earned_coins(&mut self, amount: u32) {
+        self.earned = self.earned.saturating_add(amount);
+    }
+
+    pub(crate) fn take_earned_coins(&mut self) -> u32 {
+        std::mem::take(&mut self.earned)
+    }
+
     /// Take `amount` coins for a server-priced service; a wallet below it is an
     /// error and changes nothing. Answers with the 38/19 balance.
     pub fn spend_coins(&mut self, amount: u32) -> io::Result<InventoryOutcome> {
@@ -1628,9 +1645,7 @@ impl Inventory {
                 Some(_) => replies.push(item_update(item)),
                 None => {
                     let definition = staged
-                        .content
-                        .definitions
-                        .get(&item.definition_id)
+                        .sent(item.definition_id)
                         .ok_or_else(|| invalid("unknown traded definition"))?;
                     if !staged
                         .content
@@ -1725,7 +1740,7 @@ impl Inventory {
         if !definition.fits_one_stack(quantity) {
             return Err(invalid("reward exceeds maximum stack"));
         }
-        let bytes = record.as_ref().unwrap_or(&definition.bytes);
+        let bytes = &record.clone().unwrap_or_else(|| self.sent(definition_id).unwrap_or(definition).bytes.clone());
         if record.is_some() || !self.content.captured_definition_ids.contains(&definition_id) {
             // The same definition must precede a stack update and accompany a new item.
             outcome.replies.push(
@@ -1919,7 +1934,7 @@ impl Inventory {
         if id <= 0 {
             return Err(invalid("invalid item definition ID"));
         }
-        let Some(definition) = self.content.definitions.get(&id) else {
+        let Some(definition) = self.sent(id) else {
             return Ok(Vec::new());
         };
         let mut reply = header(35, 34);
@@ -2043,7 +2058,7 @@ impl Inventory {
         Some((slot, fitting.map(|profile| profile.id).collect()))
     }
 
-    fn equip(
+    pub(crate) fn equip(
         &mut self,
         id: i32,
         profile_id: i32,
@@ -2076,6 +2091,8 @@ impl Inventory {
         if self.lacks_model(definition.id) {
             return Ok(refused(missing_models::MESSAGE));
         }
+        let sent = self.sent(item.definition_id).unwrap_or(definition);
+        let replies = worn_packets(self.content.player_guid, item, sent, profile_id);
         // A save made from the captured rows has none for a later slot; `profile.slots` allows it.
         let has_row = |entry: &EquippedItem| entry.profile_id == profile_id && entry.slot == slot;
         if !self.state.equipment.iter().any(has_row) {
@@ -2093,7 +2110,6 @@ impl Inventory {
             .find(|entry| has_row(entry))
             .ok_or_else(|| invalid("unknown equipment slot"))?;
         let changed = entry.item_id != id;
-        let replies = worn_packets(self.content.player_guid, item, definition, profile_id);
         entry.item_id = id;
         entry.category = slot;
         Ok(InventoryOutcome {

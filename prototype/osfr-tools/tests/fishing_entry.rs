@@ -318,9 +318,9 @@ impl Round {
         let mut caught = self.send(&reel(), at + 20 + hook_ms()).unwrap().unwrap();
         // L950: paid at the reel-in; shown after the fish's fight (result 4) and reel-up (result 5).
         for later in [at + 20 + hook_ms() + fight_ms(), at + 20 + hook_ms() + landed_ms()] {
-            caught
-                .replies
-                .extend(self.service.tick(PLAYER, later).unwrap().replies);
+            let shown = self.service.tick(PLAYER, later).unwrap();
+            assert_eq!((caught.caught.is_some(), shown.caught.is_some()), (caught.paid, false), "told once, with the pay");
+            caught.replies.extend(shown.replies);
         }
         caught
     }
@@ -666,6 +666,8 @@ fn every_hole_pays_the_fish_shown_and_credits_the_right_game() {
         .as_array().unwrap().iter()
         .map(|fish| (fish["name_id"].as_u64().unwrap() as u32, fish))
         .collect();
+    let sets: Value =
+        serde_json::from_str(include_str!("../data/content/collection_catalogue.json")).unwrap();
 
     for (npc, name, _, spawn, ..) in SCENES {
         let spot = catalog["spots"].as_array().unwrap().iter()
@@ -675,6 +677,11 @@ fn every_hole_pays_the_fish_shown_and_credits_the_right_game() {
         let roster: BTreeSet<_> = ["fish", "junk"].into_iter()
             .flat_map(|kind| area[kind].as_array().unwrap())
             .map(|key| key.as_str().unwrap()).collect();
+        // The lake's own collection: every entry is a species that lands here.
+        let set = sets["collections"].as_array().unwrap().iter()
+            .find(|set| set["id"] == area["collection_id"]).unwrap();
+        let mut entries: BTreeSet<_> = set["entries"].as_array().unwrap().iter()
+            .map(|entry| entry["name_id"].as_u64().unwrap() as u32).collect();
         let mut missing = roster.clone();
         let mut round = Round::new(true);
         round.spots = spots();
@@ -701,12 +708,17 @@ fn every_hole_pays_the_fish_shown_and_credits_the_right_game() {
                 QuestEvent::FinishMinigame { minigame_id },
             ] if *item_id == item && spot["game_id"] == *minigame_id), "{name}: {key}");
             assert!(round.inventory.state().items.iter().any(|i| i.definition_id == item));
+            let caught = catch.caught.unwrap();
+            assert_eq!((caught.name_id, caught.item_id), (card.at_20, item), "{name}: {key}");
+            assert_eq!(area["collection_id"], caught.collection_id);
+            entries.remove(&caught.name_id);
             missing.remove(key);
             if missing.is_empty() {
                 break;
             }
         }
         assert!(missing.is_empty(), "{name}: never caught {missing:?}");
+        assert!(entries.is_empty(), "{name}: not in this lake {entries:?}");
     }
 }
 

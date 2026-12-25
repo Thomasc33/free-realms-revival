@@ -10,6 +10,7 @@
 //! | `FightFact::Goal` | `QuestEvent::FightGoal` |
 //! | `FightFact::Freed` | `QuestEvent::Freed` |
 //! | `FightFact::Cleared` | the dungeon's first-clear achievement and per-run member coins |
+//! | `FightFact::GroupCleared` | the dungeon's full-group achievement |
 //! | `FightFact::Won` | `QuestEvent::CompleteDungeon` and the clear's earnings |
 //! | `FightFact::Lost` | no quest credit; restore the normal combat bar after training |
 //!
@@ -87,6 +88,7 @@ impl Gameplay {
                             QuestEvent::Freed {
                                 actor_kind_id: kind,
                                 guid,
+                                job: self.credited_job(),
                             },
                             out,
                         )?;
@@ -108,6 +110,12 @@ impl Gameplay {
                         encounter_id: fight,
                     });
                     self.apply_achievement_events(events, out);
+                }
+                FightFact::GroupCleared { fight } => {
+                    let dungeon = self.achievement_bindings.dungeon_for_fight(fight);
+                    if let Some(key) = dungeon.map(|name| format!("group_clear:{name}")) {
+                        self.achievement_event(&key, 1, out);
+                    }
                 }
                 FightFact::Won { fight } => {
                     self.npc_quest_event(
@@ -573,6 +581,7 @@ mod tests {
             ObjectiveKind::FreeCaptive {
                 guid: CAPTIVE,
                 actor_kind_id: None,
+                job: None,
             },
             1,
         );
@@ -604,6 +613,7 @@ mod tests {
             ObjectiveKind::FreeCaptive {
                 guid: 0,
                 actor_kind_id: Some(TROLL),
+                job: None,
             },
             2,
         );
@@ -613,6 +623,17 @@ mod tests {
             credit(&mut game, vec![], vec![freed(TROLL, 5), freed(TROLL, 6)]),
             2
         );
+        // "As a warrior, rescue": the rescuer's job counts, not only the captive.
+        let playing = game.credited_job();
+        for (job, counted) in [(playing + 1, 0), (playing, 1)] {
+            let rescue = ObjectiveKind::FreeCaptive {
+                guid: 0,
+                actor_kind_id: Some(TROLL),
+                job: Some(job),
+            };
+            install(&mut game, rescue, 2);
+            assert_eq!(credit(&mut game, vec![], vec![freed(TROLL, 5)]), counted, "job {job}");
+        }
     }
 
     #[test]

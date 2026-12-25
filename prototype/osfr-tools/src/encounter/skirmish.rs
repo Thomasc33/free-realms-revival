@@ -123,7 +123,8 @@ impl EncounterEngine {
         for f in self.field_sim.enemies.iter_mut() {
             let [x, _, z] = f.actor.position;
             let region = policy.regions.as_ref().and_then(|r| r.region_at(content.world.zone_id, x, z));
-            if region == Some(rules.open_combat_region) {
+            // A realm event's enemy fights where it stands, wherever its place is.
+            if region == Some(rules.open_combat_region) || self.field_sim.realm.bodies.contains_key(&f.actor.guid) {
                 f.starter = None;
                 continue;
             }
@@ -144,5 +145,29 @@ impl EncounterEngine {
             Arc::make_mut(&mut self.battles).push(b);
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::encounter::shared::tests::{TEST_ENEMY, engine};
+
+    /// The Big Quiet stood still and a click offered a private fight that could never open.
+    #[test]
+    fn an_enemy_of_a_realm_event_fights_where_it_stands() {
+        let (dir, mut engine) = engine();
+        let rules: Rules = serde_json::from_value(serde_json::json!({
+            "open_combat_region": 1, "patrols": {}, "positions": [[0, 0, 0]], "objective_id": 14, "count": 1,
+            "zone": {"zone_id": 412, "name": "0", "sky": "", "geometry_id": 214, "position": [0, 0, 0],
+                "rotation": [0, 0, 1], "tutorial": false},
+        })).unwrap();
+        engine.skirmishes = Some(rules.load(&dir).unwrap());
+        engine.bind_skirmishes().unwrap();
+        assert!(engine.field_sim.enemies[0].is_starter());
+        engine.field_sim.realm.bodies.insert(TEST_ENEMY, Default::default());
+        engine.bind_skirmishes().unwrap();
+        assert!(!engine.field_sim.enemies[0].is_starter());
+        fs::remove_dir_all(dir).unwrap();
     }
 }

@@ -244,7 +244,8 @@ impl Gameplay {
         // back. Going from one lot to another stays open; any other activity inside a lot still
         // refuses (`busy_outside_housing`).
         let request = decode_request(inner);
-        if matches!(request, Ok(Request::Enter { .. })) && self.busy_outside_housing() {
+        if matches!(request, Ok(Request::Enter { .. }))
+            && self.busy_except(occupation::Occupation::Housing) {
             return Ok(Some(Outcome {
                 replies: vec![chat::system(
                     "Finish the active activity before entering a house.",

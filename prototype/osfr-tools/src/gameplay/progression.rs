@@ -18,6 +18,7 @@
 //! * events: `npc_quest_event` is the one funnel every kill, dungeon win, minigame result, pet
 //!   trick and item use already passes through, so `achievement_events_for` turns the same
 //!   event into counter increments there;
+//!   Coins, the store screen, cows and rockets have their own hooks (`achievement_events`);
 //! * `waiting:<event>`: raised by a game or hook that does not exist yet; nothing fires them.
 use super::*;
 
@@ -31,6 +32,10 @@ pub(super) struct AchievementSession {
     /// Read owned lots once on entry, then use the committed edit's snapshot.
     house_items_max: u32,
     house_customized: bool,
+    /// Dress Up! was visited in this session.
+    pub(super) dressed_up: bool,
+    /// When this player can tip the next cow or launch the next rocket.
+    pub(super) one_shot_after: u64,
     /// Where `region` was classified, so a player standing still costs one comparison.
     at: Option<[f32; 2]>,
 }
@@ -127,6 +132,16 @@ impl Gameplay {
                         .map(|(id, _)| quests.state().completions(id))
                         .fold(0u32, u32::saturating_add),
                 )
+            }
+            "event_repeats_each" => {
+                // Every daily of the event, each finished at least once.
+                let quests = self.npc_quests.as_ref()?;
+                let mut dailies = quests
+                    .event_quests()
+                    .filter(|&(id, event)| event == arg && quests.repeat_hours(id).is_some())
+                    .map(|(id, _)| quests.state().completions(id) > 0)
+                    .peekable();
+                Some(u32::from(dailies.peek().is_some() && dailies.all(|done| done)))
             }
             "style_card_equipped" => Some(u32::from(self.style_cards.has_saved_look())),
             "item_equipped" => {

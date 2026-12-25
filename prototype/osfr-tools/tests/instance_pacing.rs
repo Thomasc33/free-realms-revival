@@ -193,6 +193,22 @@ fn pixie_hunters_keeps_its_solo_clear_budget_with_independent_attackers() {
     }
 }
 
+/// Bristlewood Glade goes easier on a player alone, never on a group (`alone_damage_percent`).
+#[test]
+fn a_battle_is_eased_for_a_player_alone_only() {
+    let mut fight = engine();
+    fight.set_player_job(BRAWLER, 5);
+    fight.begin(13007, home(), BRAWLER).unwrap();
+    fight.on_zone_ready(BRAWLER, 0).unwrap();
+    let full = fight.player_health().0;
+    fight.receive_arena_damage(100, 100);
+    assert_eq!(fight.player_health().0, full - 75, "alone");
+    let arena = fight.open_arena(1).unwrap();
+    assert!(fight.enter_arena(&arena, 1));
+    fight.receive_arena_damage(100, 200);
+    assert_eq!(fight.player_health().0, full - 175, "in a group");
+}
+
 #[test]
 fn birthday_eaters_finish_their_meals_unless_pulled_from_the_table() {
     for (id, level, actor, status, table) in [

@@ -264,7 +264,7 @@ impl Server {
                     .session_keys
                     .get(recipient)
                     .and_then(|key| self.sessions.get_mut(key))
-                    && let Err(error) = session.sender.queue_message(&message)
+                    && let Err(error) = session.queue(&message)
                 {
                     eprintln!("portrait delivery: {error}");
                 }

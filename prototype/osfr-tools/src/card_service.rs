@@ -514,9 +514,15 @@ fn group_entry(account: i32, place: [i32; 3], role: i32, name: &str) -> [Vec<u8>
     for value in lobby_object.into_iter().chain(ids) {
         put_int(&mut groups, value);
     }
-    let mut join = level(JOIN, 4);
-    put_int(&mut join, group_id);
-    put_int(&mut join, role);
+    let join = member_join(account, group_id, role, name);
+    let mut display = level(CHANGE_LOBBY_DISPLAY, 1);
+    put_int(&mut display, group_id);
+    [groups, join, display]
+}
+
+/// 92: `account` is now in the group, under `role` and `name` (see [`lobby_entry`]).
+pub fn member_join(account: i32, group_id: i32, role: i32, name: &str) -> Vec<u8> {
+    let mut join = sync_command(JOIN, 4, [account, group_id, role]);
     put_string(&mut join, "");
     put_int(&mut join, 0);
     put_string(&mut join, name);
@@ -524,9 +530,7 @@ fn group_entry(account: i32, place: [i32; 3], role: i32, name: &str) -> [Vec<u8>
     for value in [0, 23, 1, 0, 0] {
         put_int(&mut join, value);
     }
-    let mut display = level(CHANGE_LOBBY_DISPLAY, 1);
-    put_int(&mut display, group_id);
-    [groups, join, display]
+    join
 }
 
 /// `MatchCommand_InitiateChallenge`: the client plays one of its own `MMOScenario_N` scripts.
@@ -576,15 +580,23 @@ pub fn online_decks(
         .filter(|deck| deck.playable() && deck.name != STARTER_DECK)
         .collect();
     let mut body = sync_command(POPULATE_ONLINE_DECKS, 1, [built.len() as i32 + 1]);
-    let starter: Vec<i32> = cards
-        .iter()
-        .flat_map(|card| std::iter::repeat_n(card.archetype_id, card.copies.max(0) as usize))
-        .collect();
-    put_deck(&mut body, STARTER_DECK, &starter);
+    put_deck(&mut body, STARTER_DECK, &starter_deck(cards).cards);
     for deck in built {
         put_deck(&mut body, &deck.name, &deck.cards);
     }
     body
+}
+
+/// The deck every player has: the whole starter collection.
+pub fn starter_deck(cards: &[crate::card_game::StarterCard]) -> crate::card_game::BuiltDeck {
+    let copies = |card: &crate::card_game::StarterCard| {
+        std::iter::repeat_n(card.archetype_id, card.copies.max(0) as usize)
+    };
+    crate::card_game::BuiltDeck {
+        id: STARTER_DECK.to_owned(),
+        name: STARTER_DECK.to_owned(),
+        cards: cards.iter().flat_map(copies).collect(),
+    }
 }
 
 fn put_deck(body: &mut Vec<u8>, name: &str, cards: &[i32]) {
@@ -740,7 +752,7 @@ pub fn join_request(body: &[u8]) -> io::Result<(i32, i32)> {
 /// instance numbers 0.. per archetype, as the client's own `default.cln` numbers them, so the
 /// same cards always have the same ids and only the earned counts are saved. The LobbyCommand level is the
 /// same shape (reader `10156340`, writer `10156390`): its one value is the account.
-fn sync_command(id: i32, version: i32, values: impl IntoIterator<Item = i32>) -> Vec<u8> {
+pub(crate) fn sync_command(id: i32, version: i32, values: impl IntoIterator<Item = i32>) -> Vec<u8> {
     let mut body = Vec::new();
     put_headers(&mut body, id, version);
     for value in values {
@@ -965,11 +977,15 @@ fn draw_ticket(
     Err(invalid("no usable random card launch ticket"))
 }
 
-fn random_ticket() -> io::Result<u64> {
-    let mut bytes = [0; 8];
-    getrandom::getrandom(&mut bytes)
-        .map_err(|_| invalid("no OS randomness for a card launch ticket"))?;
-    Ok(u64::from_le_bytes(bytes))
+/// Eight bytes of the system's randomness.
+pub fn random_ticket() -> io::Result<u64> {
+    random_bytes().map(u64::from_le_bytes)
+}
+
+pub fn random_bytes<const N: usize>() -> io::Result<[u8; N]> {
+    let mut bytes = [0; N];
+    getrandom::getrandom(&mut bytes).map_err(|_| invalid("no OS randomness for the card game"))?;
+    Ok(bytes)
 }
 
 /// A strict unsigned decimal: digits only, no sign, spaces or overflow.

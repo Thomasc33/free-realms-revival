@@ -28,11 +28,16 @@ mod quest_records;
 use npc_quest_chain::{
     ADVENTURER, CHARACTER, Fixture, TALK_LABEL, ZoneQuest, ZoneQuests, assert_no_offer,
     assert_packet_changes_nothing, coins, content_dir, content_position, counts, finish_quest,
-    has_family, interact, menu_option, npc_select, pending_offer, pending_turnin, profile_xp,
+    interact, menu_option, npc_select, pending_offer, pending_turnin, profile_xp,
     quest_end_reply, quest_reply, quest_status, read_json, release_end_screen, saved, send, talk,
     zone_player,
 };
-use osfr_tools::{quest_engine::QuestStatus, startup_world::parse_add_npc, world::NpcVisibility};
+use osfr_tools::{
+    gameplay::{Gameplay, Outcome},
+    quest_engine::QuestStatus,
+    startup_world::parse_add_npc,
+    world::NpcVisibility,
+};
 use quest_records::read_quests;
 
 const PETAL: u64 = 9_500_000_613;
@@ -233,45 +238,81 @@ fn a_kart_driver_accept_without_an_offer_changes_nothing() {
     assert_eq!(pending_turnin(&game), None);
 }
 
+/// Accept the sponsorship, open Petal's menu and pick the quest's own row, or its Talk option.
+/// Returns the row's option and what the pick answered.
+fn pick_on_petals_menu(game: &mut Gameplay, quest: &ZoneQuest, label: u32) -> (i32, Outcome) {
+    let petal = MAP.at(CHARACTER, PETAL);
+    let mut now = 1_000;
+    MAP.accept(game, CHARACTER, quest, &mut now);
+    assert_packet_changes_nothing(game, &petal, &quest_end_reply(QUEST), now, "a 49/14 before the talk");
+    let menu = interact(game, &petal, PETAL, now);
+    let row = menu_option(&menu, label);
+    (row, send(game, &petal, &npc_select(PETAL, row), now + 1))
+}
+
 #[test]
 fn a_turn_in_menu_option_cannot_skip_the_talk_objective() {
-    // The row's `quests_accepted` binding (the explicit hand-in) puts a 26/9
-    // TurnInQuest option, labelled with the quest title, on Petal's menu while the
-    // quest is active. Selecting it before the Talk objective is complete must be
-    // refused, leave the save untouched, and keep the open menu usable.
+    // The row's `quests_accepted` binding puts a 26/9 TurnInQuest option, labelled with the
+    // quest title, on Petal's menu while the quest is active. Before the goals are done it is
+    // the Talk option under another name: same answer, same save. It pays nothing by itself.
+    let quest = sponsorship();
+    let (fixture, twin) = (Fixture::new(), Fixture::new());
+    let mut game = zone_player(&fixture, CHARACTER, KART_DRIVER);
+    let mut talker = zone_player(&twin, CHARACTER, KART_DRIVER);
+    let petal = MAP.at(CHARACTER, PETAL);
+    let paid = |game: &Gameplay| (coins(game), profile_xp(game, KART_DRIVER));
+    let before = paid(&game);
+
+    let (row, picked) = pick_on_petals_menu(&mut game, &quest, CARD[0]);
+    let (_, talked) = pick_on_petals_menu(&mut talker, &quest, TALK_LABEL);
+    assert!(picked.changed, "the quest's row talks to Petal");
+    assert_eq!(picked.replies, talked.replies, "the row answers what Talk answers");
+    assert_eq!(saved(&game), saved(&talker), "the row changes what Talk changes");
+    assert_eq!(counts(&game, QUEST), [1]);
+    assert_eq!(quest_status(&game, QUEST), QuestStatus::Active);
+    assert_eq!(pending_turnin(&game), Some(QUEST));
+    assert_eq!(paid(&game), before, "the row paid without the end screen's 49/14");
+
+    // Once more on the same menu: nothing counts twice and nothing is paid.
+    assert_packet_changes_nothing(&mut game, &petal, &npc_select(PETAL, row), 1_100, "the row again");
+    assert_eq!(pending_turnin(&game), Some(QUEST));
+
+    // The 49/14 pays once; after it neither the old row nor a second 49/14 gives anything.
+    finish_quest(&mut game, &petal, QUEST, KART_DRIVER, quest.coins, quest.profile_xp, 1_200);
+    let after = saved(&game);
+    // The service may answer the stale row with an error; it must not touch the save.
+    let _ = game.handle_in_world(&npc_select(PETAL, row), &petal, 1_300);
+    assert_eq!(saved(&game), after, "the old row after the pay changed the save");
+    assert_packet_changes_nothing(&mut game, &petal, &quest_end_reply(QUEST), 1_400, "a second 49/14");
+    assert_eq!(paid(&game), (before.0 + quest.coins, before.1 + quest.profile_xp));
+}
+
+#[test]
+fn a_turn_in_menu_option_cannot_skip_an_earlier_objective() {
+    // The same quest with a visit to Amber before the talk with Petal: Petal's row counts
+    // nothing, holds no hand-in and pays nothing while that visit is open.
     let quest = sponsorship();
     let fixture = Fixture::new();
+    fixture.patch_quest("kart_driver.json", QUEST, |record| {
+        let goals = record["objectives"].as_array_mut().expect("objectives");
+        let mut visit = goals[0].clone();
+        visit["id"] = 2.into();
+        visit["npc_id"] = AMBER.into();
+        goals.insert(0, visit);
+    });
     let mut game = zone_player(&fixture, CHARACTER, KART_DRIVER);
     let petal = MAP.at(CHARACTER, PETAL);
     let mut now = 1_000;
     MAP.accept(&mut game, CHARACTER, &quest, &mut now);
     let menu = interact(&mut game, &petal, PETAL, now);
-    let turn_in = menu_option(&menu, CARD[0]);
-    let talk = menu_option(&menu, TALK_LABEL);
-    let before = saved(&game);
-    let refused = send(&mut game, &petal, &npc_select(PETAL, turn_in), now + 1);
-    assert!(!refused.changed, "an incomplete turn-in changed gameplay");
-    assert!(
-        !refused
-            .replies
-            .iter()
-            .any(|reply| has_family(reply, 49, 13, None)),
-        "an incomplete turn-in opened the 49/13 end screen"
-    );
-    assert_eq!(
-        saved(&game),
-        before,
-        "the incomplete turn-in changed the serialized state"
-    );
+    let row = npc_select(PETAL, menu_option(&menu, CARD[0]));
+    for (packet, label) in [(&row, "the row"), (&quest_end_reply(QUEST), "a 49/14"), (&row, "the row again")] {
+        now += 10;
+        assert_packet_changes_nothing(&mut game, &petal, packet, now, label);
+    }
+    assert_eq!(counts(&game, QUEST), [0, 0]);
     assert_eq!(quest_status(&game, QUEST), QuestStatus::Active);
     assert_eq!(pending_turnin(&game), None);
-    // The rejected selection did not consume the menu: its Talk option still runs.
-    let talked = send(&mut game, &petal, &npc_select(PETAL, talk), now + 2);
-    assert!(
-        talked.changed,
-        "the refused turn-in option consumed the open NPC menu"
-    );
-    assert_eq!(pending_turnin(&game), Some(QUEST));
 }
 
 #[test]

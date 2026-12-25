@@ -285,8 +285,9 @@
     {
       "id": "waves",
       "kind": "defeat",
-      "text_id": 90113,
+      "text_id": 76355,
       "target": {
+        "actor": "boss",
         "waves": [
           "w1",
           "w2",
@@ -299,7 +300,7 @@
     {
       "id": "boss",
       "kind": "defeat",
-      "text_id": 0,
+      "text_id": 90113,
       "target": {
         "actor": "boss"
       },
@@ -389,6 +390,10 @@
       "kind": "reconstructed",
       "evidence": "(R) Not proven in the client: this scene needs one native load, and the starter or door of `entry` is drawn by the entrances work, not by this file. Each kind's rank here decides its health and hit at the fight's tier."
     },
-    {"kind": "wiki", "evidence": "L1194 (owner 2026-11-12: the end-of-battle prize wheel depends on the player's class): the wheel is this dungeon's own, from our guide record data/content/dungeons/bergram_stumpfinger_s_ghost.json (dungeon_data.rewards.prize_wheels, one list per class from its wiki page, and the wheel's coin slot). Each class spins its own list. It replaces every earlier note in this record about the prize wheel or its prizes."}
+    {"kind": "wiki", "evidence": "L1194 (owner 2026-11-12: the end-of-battle prize wheel depends on the player's class): the wheel is this dungeon's own, from our guide record data/content/dungeons/bergram_stumpfinger_s_ghost.json (dungeon_data.rewards.prize_wheels, one list per class from its wiki page, and the wheel's coin slot). Each class spins its own list. It replaces every earlier note in this record about the prize wheel or its prizes."},
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) Goals: text 90113 names the boss, so it is the boss's goal. The waves before the boss show the client's own line 76355 'Defeat all opponents!'; which line the original showed for them, if any, is not known. (R) The line says all, so its goal counts the boss too and is ticked only when the last opponent is down."
+    }
   ]
 }

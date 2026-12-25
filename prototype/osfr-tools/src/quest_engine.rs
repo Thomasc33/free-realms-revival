@@ -473,6 +473,7 @@ pub enum ObjectiveKind {
     FreeCaptive {
         guid: u64,
         actor_kind_id: Option<u32>,
+        job: Option<u32>,
     },
 }
 
@@ -1227,6 +1228,8 @@ pub enum QuestEvent {
     Freed {
         actor_kind_id: u32,
         guid: u64,
+        /// The active job of the player it counts for.
+        job: u32,
     },
 }
 
@@ -2070,6 +2073,16 @@ impl QuestEngine {
         ]
     }
 
+    /// Every item a quest pays, with its quest.
+    pub fn reward_items(&self) -> impl Iterator<Item = (u32, i32)> + '_ {
+        (self.definitions.values())
+            .flat_map(|quest| quest.reward.items.iter().map(|item| (quest.id, item.definition_id)))
+    }
+
+    pub fn has_completed(&self, quest_id: u32) -> bool {
+        (self.state.quests.get(&quest_id)).is_some_and(|quest| quest.status == QuestStatus::Completed)
+    }
+
     pub fn progress(&self, quest_id: u32) -> Option<&QuestProgress> {
         self.state.quests.get(&quest_id)
     }
@@ -2788,7 +2801,8 @@ impl QuestEngine {
                 // No party credit for a personal visit, disguise or escort.
                 QuestEvent::VisitPosition { .. } if matches!(**id, 3_160_032 | 3_160_033 | 3_958_628 | 3_958_631)
                     && only.is_none() => false,
-                QuestEvent::VisitPosition { zone_id, .. } => self
+                QuestEvent::VisitPosition { zone_id, .. }
+                | QuestEvent::EnterArea { area_id: zone_id } => self
                     .location_quests
                     .get(zone_id)
                     .is_some_and(|ids| ids.contains(id)),
@@ -3722,6 +3736,7 @@ fn definition_from_content(
                 actor_kind_id,
                 count,
                 guarded,
+                job,
                 ..
             } => QuestObjective {
                 id: *id,
@@ -3731,6 +3746,7 @@ fn definition_from_content(
                     ObjectiveKind::FreeCaptive {
                         guid: *actor_guid,
                         actor_kind_id: *actor_kind_id,
+                        job: *job,
                     }
                 } else {
                     ObjectiveKind::InteractNpc {
@@ -4224,7 +4240,10 @@ fn valid_objective_kind(kind: &ObjectiveKind) -> bool {
         ObjectiveKind::FreeCaptive {
             guid,
             actor_kind_id,
-        } => *actor_kind_id != Some(0) && (*guid != 0) != actor_kind_id.is_some(),
+            job,
+        } => {
+            *actor_kind_id != Some(0) && *job != Some(0) && (*guid != 0) != actor_kind_id.is_some()
+        }
         ObjectiveKind::CollectItem { item_id } | ObjectiveKind::UseItem { item_id } => *item_id > 0,
         ObjectiveKind::EnterArea { .. } => true,
         ObjectiveKind::ReachPoi { poi_id } => *poi_id != 0,
@@ -4375,6 +4394,7 @@ fn validate_event(event: &QuestEvent) -> io::Result<()> {
         QuestEvent::Freed {
             actor_kind_id,
             guid,
+            ..
         } => *actor_kind_id != 0 || *guid != 0,
         QuestEvent::Emote { position, .. } | QuestEvent::VisitPosition { position, .. } => position
             .iter()
@@ -4443,12 +4463,18 @@ fn event_matches(kind: &ObjectiveKind, event: &QuestEvent) -> u32 {
             ObjectiveKind::FreeCaptive {
                 guid: wanted,
                 actor_kind_id: kind,
+                job: needed,
             },
             QuestEvent::Freed {
                 actor_kind_id,
                 guid,
+                job,
             },
-        ) if (*wanted != 0 && wanted == guid) || *kind == Some(*actor_kind_id) => 1,
+        ) if ((*wanted != 0 && wanted == guid) || *kind == Some(*actor_kind_id))
+            && needed.is_none_or(|needed| needed == *job) =>
+        {
+            1
+        }
         (
             ObjectiveKind::CollectItem { item_id: a },
             QuestEvent::CollectItem {

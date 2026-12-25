@@ -387,6 +387,20 @@ impl Content {
     }
 }
 
+fn quest_zones(directory: &Path) -> io::Result<Vec<(String, u32)>> {
+    #[derive(Deserialize)]
+    struct Label {
+        id: u32,
+        name: String,
+    }
+    let path = directory.join("zones.json");
+    if !path.is_file() {
+        return Ok(Vec::new());
+    }
+    let rows = crate::world::read_rows::<Label>(&path)?.records;
+    Ok(rows.into_iter().map(|row| (row.name.to_lowercase(), row.id)).collect())
+}
+
 fn shapes_area(owner: &str, shapes: &[Shape]) -> Result<f64, String> {
     if shapes.is_empty() {
         return Err(format!("{owner} needs at least one shape"));
@@ -405,6 +419,8 @@ pub struct RegionTable {
     content: Content,
     /// The one world zone id; lookups for any other-zone id return `None`.
     world_zone: u32,
+    /// The places quests name (`zones.json`): lower-case name and id.
+    quest_zones: Vec<(String, u32)>,
 }
 
 impl RegionTable {
@@ -423,6 +439,7 @@ impl RegionTable {
         Ok(Some(Self {
             content,
             world_zone,
+            quest_zones: quest_zones(directory)?,
         }))
     }
 
@@ -449,6 +466,19 @@ impl RegionTable {
             None => self.region(region)?.name_string_id,
         };
         Some((region, name))
+    }
+
+    /// The `zones.json` id a `visit_zone` quest goal names, for a world position: the place's, or
+    /// the region's when no place has one. (R) "Blackspore Swamp" and "Wilds" are the place
+    /// "Blackspore" and the region "The Wilds". A label the client has no shape for has no spot.
+    pub fn quest_zone_at(&self, zone: u32, x: f32, z: f32) -> Option<u32> {
+        let (region, place) = self.classify(zone, x, z)?;
+        let id = |name: &str| {
+            let name = name.trim_start_matches("The ").to_lowercase();
+            let label = |label: &str| label.strip_prefix(&name).is_some_and(|r| r.is_empty() || r.starts_with(' '));
+            self.quest_zones.iter().find(|row| label(&row.0)).map(|row| row.1)
+        };
+        (place.and_then(|place| id(&place.name))).or_else(|| id(&self.region(region)?.name))
     }
 
     /// T900: the area-banner settle time from `regions.json` (`banner_settle_ms`).

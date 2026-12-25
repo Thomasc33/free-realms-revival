@@ -2970,6 +2970,189 @@
       "description_string_id": 412472,
       "enabled": true,
       "end_text_string_id": 416261
+    },
+    {
+      "id": 3958714,
+      "title_string_id": 71522,
+      "intro_text_string_id": 71521,
+      "description_string_id": 71523,
+      "end_text_string_id": 71524,
+      "giver_npc_id": 9000000085,
+      "prerequisite_quest_ids": [
+        3150024
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 130846,
+          "npc_id": 9000000207,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 130846: Talk to Steelbloom."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'Warrior: A Skilled Smith' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 94102,
+          "npc_id": 9000000085,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 94102: Return to Fastvi in Snowhill."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'Warrior: A Skilled Smith' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 0,
+          "items": [
+            {
+              "definition_id": 37010,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Fanbyte 'Warrior: A Skilled Smith', reward list."
+                },
+                {
+                  "kind": "client",
+                  "evidence": "Release item-table.json definition 37010."
+                },
+                {
+                  "kind": "reconstructed",
+                  "evidence": "(R) The name has three rows; the lowest id is used, as for the other job rewards."
+                }
+              ]
+            }
+          ],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No page names a sum, so none is paid."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte quest page 'Warrior: A Skilled Smith' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 71522: Warrior: A Skilled Smith."
+        }
+      ],
+      "enabled": true,
+      "job": 32,
+      "members_only": true
+    },
+    {
+      "id": 3958715,
+      "title_string_id": 71534,
+      "intro_text_string_id": 71533,
+      "description_string_id": 71535,
+      "end_text_string_id": 71536,
+      "giver_npc_id": 9000000085,
+      "prerequisite_quest_ids": [
+        3958714
+      ],
+      "objectives": [
+        {
+          "kind": "interact_actor",
+          "id": 1,
+          "text_string_id": 71538,
+          "guarded": true,
+          "actor_kind_id": 1401604,
+          "count": 3,
+          "job": 32,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 71538: As a warrior, rescue villagers from the vile ice trolls in the Howling Hills! ."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'Warrior: Rescue and Reclaim (three villagers)' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Three guarded villagers stand in fight 14016; no capture shows their places."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 94102,
+          "npc_id": 9000000085,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 94102: Return to Fastvi in Snowhill."
+            },
+            {
+              "kind": "client",
+              "evidence": "Global.Text 116752: Rescue the trapped villagers from the Howling Hills and return to Fastvi Frostflutter outs."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 0,
+          "items": [
+            {
+              "definition_id": 10837,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Fanbyte 'Warrior: Rescue and Reclaim', reward list."
+                },
+                {
+                  "kind": "client",
+                  "evidence": "Release item-table.json definition 10837."
+                }
+              ]
+            }
+          ],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No page names a sum, so none is paid."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte quest page 'Warrior: Rescue and Reclaim' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 71534: Warrior: Rescue and Reclaim."
+        }
+      ],
+      "enabled": true,
+      "job": 32,
+      "members_only": true
     }
   ]
 }

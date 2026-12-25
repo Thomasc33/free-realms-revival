@@ -568,6 +568,39 @@ fn leaving_mid_turn_still_delivers_the_paid_prize_and_frees_no_spin() {
     assert!(send(&mut game, &movie(instance, "OnWheelSpinRequestMsg\t2")).replies.is_empty());
 }
 
+/// The coins of a spin count for Cash Cow at once, so nobody loses them by leaving early, but the
+/// client hears of it only with the prize.
+#[test]
+fn a_spins_achievement_progress_waits_for_the_prize_and_counts_once() {
+    let counted = |state: &GameplayState| {
+        // A new player has no such state yet.
+        let extras = serde_json::to_value(&state.progression_extras).unwrap();
+        extras["achievements"]["counters"]["wiki:achievement:248:cash-cow"].as_u64().unwrap_or(0)
+    };
+    let news = |out: &Outcome| published(out, &[150, 0]).len();
+    // Cash Cow, Loaded and Filthy Rich each send one; a new login sends the whole list as one.
+    for (leave, sent) in [("the close button", 3), ("the door", 3), ("a lost connection", 1)] {
+        let (mut game, _entry, scratch) = paying_session();
+        let (instance, _) = connected(&mut game);
+        let before = counted(&game.state());
+        game.seed_wheel_draw(8, 0);
+        let spin = send(&mut game, &movie(instance, "OnWheelSpinRequestMsg\t2"));
+        assert_eq!((news(&spin), counted(&game.state())), (0, before + 50), "{leave}");
+        let left = match leave {
+            "the close button" => send(&mut game, &movie(instance, "FRServer_GameClose")),
+            "the door" => send(&mut game, &lifecycle(6, instance)),
+            _ => {
+                game = Gameplay::load(scratch.path(), Some(game.state())).unwrap();
+                game.seed_wheel_clock(CLOCK);
+                game.initialize_world(&character(), 500).unwrap()
+            }
+        };
+        assert_eq!(news(&left), sent, "{leave} brings the news once");
+        let after = game.tick(&character(), 60_000).unwrap();
+        assert_eq!((news(&after), counted(&game.state())), (0, before + 50), "{leave}");
+    }
+}
+
 #[test]
 fn the_extra_spin_wedge_gives_the_wheel_another_turn() {
     let (mut game, _entry, _scratch) = paying_session();

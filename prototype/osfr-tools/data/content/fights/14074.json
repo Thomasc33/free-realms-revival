@@ -304,7 +304,7 @@
     {
       "id": "waves",
       "kind": "defeat",
-      "text_id": 91294,
+      "text_id": 76121,
       "target": {
         "waves": [
           "w1",
@@ -318,7 +318,7 @@
     {
       "id": "boss",
       "kind": "defeat",
-      "text_id": 0,
+      "text_id": 91294,
       "target": {
         "actor": "boss"
       },
@@ -414,6 +414,10 @@
       "kind": "reconstructed",
       "evidence": "(R) Not proven in the client: this scene needs one native load, and the starter or door of `entry` is drawn by the entrances work, not by this file. Each kind's rank here decides its health and hit at the fight's tier."
     },
-    {"kind": "wiki", "evidence": "L1194 (owner 2026-11-12: the end-of-battle prize wheel depends on the player's class): the wheel is this battle's own fanbyte page 'Mudshell (FR Battle)' (Prize Wheel Rewards, one list per class plus its General Purpose part; cached lab/references/fanbyte-battles-20261112/Mudshell_FR_Battle.html). Each class's wheel holds its own items and the shared items; the coins are the page's. It replaces every earlier note in this record about the prize wheel or its prizes."}
+    {"kind": "wiki", "evidence": "L1194 (owner 2026-11-12: the end-of-battle prize wheel depends on the player's class): the wheel is this battle's own fanbyte page 'Mudshell (FR Battle)' (Prize Wheel Rewards, one list per class plus its General Purpose part; cached lab/references/fanbyte-battles-20261112/Mudshell_FR_Battle.html). Each class's wheel holds its own items and the shared items; the coins are the page's. It replaces every earlier note in this record about the prize wheel or its prizes."},
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) Goals: text 91294 names the boss, so it is the boss's goal. The waves before the boss show the client's own line 76121 'Defeat the cray'; which line the original showed for them, if any, is not known."
+    }
   ]
 }

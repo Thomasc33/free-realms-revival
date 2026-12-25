@@ -49061,6 +49061,1192 @@
         }
       ],
       "enabled": true
+    },
+    {
+      "id": 3958716,
+      "title_string_id": 420288,
+      "intro_text_string_id": 420287,
+      "description_string_id": 420289,
+      "end_text_string_id": 420290,
+      "giver_npc_id": 9500000733,
+      "prerequisite_quest_ids": [
+        3956145
+      ],
+      "objectives": [
+        {
+          "kind": "complete_dungeon",
+          "id": 1,
+          "text_string_id": 420605,
+          "encounter_id": 14028,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 420605: Knock out some robgoblin troublemakers at the camp just outside of Snowhill!."
+            },
+            {
+              "kind": "client",
+              "evidence": "Global.Text 420607: Head into the robgoblin camp and destroy their snowman making supplies!."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'Robgoblin Robbery Ring (Destroy Supplies 0/18)' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The 18 supply piles of the camp are in no capture; winning the camp's own battle, Crafty Robgoblins (fight 14028), stands for them."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 419846,
+          "npc_id": 9500000733,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 419846: Return to Candi Ivy."
+            },
+            {
+              "kind": "client",
+              "evidence": "Global.Text 420611: Let Candi Ivy know that you were successful in stopping the robgoblins' snowman production."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 0,
+          "items": [
+            {
+              "definition_id": 76587,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Fanbyte 'Robgoblin Robbery Ring', reward list."
+                },
+                {
+                  "kind": "client",
+                  "evidence": "Release item-table.json definition 76587."
+                },
+                {
+                  "kind": "reconstructed",
+                  "evidence": "(R) The page's two cells are the girls' Alpine and the boys' Subarctic piece; one per wearer."
+                }
+              ]
+            },
+            {
+              "definition_id": 76602,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Fanbyte 'Robgoblin Robbery Ring', reward list."
+                },
+                {
+                  "kind": "client",
+                  "evidence": "Release item-table.json definition 76602."
+                },
+                {
+                  "kind": "reconstructed",
+                  "evidence": "(R) The page's two cells are the girls' Alpine and the boys' Subarctic piece; one per wearer."
+                }
+              ]
+            }
+          ],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No page names a sum, so none is paid."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte quest page 'Robgoblin Robbery Ring' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 420288: The Great Robgoblin Robbery Ring."
+        }
+      ],
+      "enabled": true,
+      "live_event": "snow_days",
+      "members_only": true
+    },
+    {
+      "id": 3958717,
+      "title_string_id": 420292,
+      "intro_text_string_id": 420291,
+      "description_string_id": 420293,
+      "end_text_string_id": 420294,
+      "giver_npc_id": 9500000733,
+      "prerequisite_quest_ids": [
+        3958716
+      ],
+      "objectives": [
+        {
+          "kind": "defeat",
+          "id": 1,
+          "text_string_id": 420662,
+          "model_id": 1402802,
+          "count": 100,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 420662: Knock out Snowmen."
+            },
+            {
+              "kind": "client",
+              "evidence": "Global.Text 420663: Take out a few snowmen that are snatching presents around Snowhill by pelting them with sn."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'Snowmen Disassembly (0/100, with Anti-Snowman Snowballs)' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            },
+            {
+              "kind": "client",
+              "evidence": "Evil Snowman, definition 1402802; the invaders in town report the same kind."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 419846,
+          "npc_id": 9500000733,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 419846: Return to Candi Ivy."
+            },
+            {
+              "kind": "client",
+              "evidence": "Global.Text 420665: Let Candi Ivy know you were successful in thinning out the snowmen's numbers.."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 0,
+          "items": [
+            {
+              "definition_id": 76588,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Fanbyte 'Snowmen Disassembly', reward list."
+                },
+                {
+                  "kind": "client",
+                  "evidence": "Release item-table.json definition 76588."
+                },
+                {
+                  "kind": "reconstructed",
+                  "evidence": "(R) The page's two cells are the girls' Alpine and the boys' Subarctic piece; one per wearer."
+                }
+              ]
+            },
+            {
+              "definition_id": 76603,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Fanbyte 'Snowmen Disassembly', reward list."
+                },
+                {
+                  "kind": "client",
+                  "evidence": "Release item-table.json definition 76603."
+                },
+                {
+                  "kind": "reconstructed",
+                  "evidence": "(R) The page's two cells are the girls' Alpine and the boys' Subarctic piece; one per wearer."
+                }
+              ]
+            }
+          ],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No page names a sum, so none is paid."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte quest page 'Snowmen Disassembly' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 420292: Snowmen Disassembly."
+        }
+      ],
+      "enabled": true,
+      "live_event": "snow_days",
+      "members_only": true
+    },
+    {
+      "id": 3958718,
+      "title_string_id": 420296,
+      "intro_text_string_id": 420295,
+      "description_string_id": 420297,
+      "end_text_string_id": 420298,
+      "giver_npc_id": 9500000733,
+      "prerequisite_quest_ids": [
+        3958717
+      ],
+      "objectives": [
+        {
+          "kind": "collect_node",
+          "id": 1,
+          "text_string_id": 419863,
+          "node_type": "quest-unexpected-gift",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 419863: Collect your present!."
+            },
+            {
+              "kind": "client",
+              "evidence": "Global.Text 420670: There's a special gift beneath the Gifting Tree with your name on it!."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'An Unexpected Gift' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Its own packages under the Gifting Tree, beside those of The Gifting Tree."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 419846,
+          "npc_id": 9500000733,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 419846: Return to Candi Ivy."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'An Unexpected Gift' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 0,
+          "items": [
+            {
+              "definition_id": 76539,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Fanbyte 'An Unexpected Gift', reward list."
+                },
+                {
+                  "kind": "client",
+                  "evidence": "Release item-table.json definition 76539."
+                },
+                {
+                  "kind": "reconstructed",
+                  "evidence": "(R) The page says this quest's mystery gift always holds the Tacky Reindeer Sweater, so the sweater is paid directly."
+                }
+              ]
+            }
+          ],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No page names a sum, so none is paid."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte quest page 'An Unexpected Gift' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 420296: An Unexpected Gift."
+        }
+      ],
+      "enabled": true,
+      "live_event": "snow_days",
+      "members_only": true
+    },
+    {
+      "id": 3958719,
+      "title_string_id": 427149,
+      "intro_text_string_id": 427148,
+      "description_string_id": 427150,
+      "end_text_string_id": 427151,
+      "giver_npc_id": 9500000427,
+      "prerequisite_quest_ids": [
+        3957232
+      ],
+      "objectives": [
+        {
+          "kind": "visit_position",
+          "id": 1,
+          "text_string_id": 427210,
+          "zone_id": 0,
+          "position": [
+            -919.48,
+            -35.55,
+            -596.49
+          ],
+          "radius": 25,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 427210: Find the Heartbreakers' camp."
+            },
+            {
+              "kind": "client",
+              "evidence": "Global.Text 427211: Enter the Heartbreakers' camp, somewhere on the outskirts of Merry Vale.."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'A Tale of Two Hearts' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The camp is where the Changeling Heartbreaker stands (npc 9500000374)."
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 2,
+          "text_string_id": 427409,
+          "node_type": "quest-diary-page",
+          "quantity": 6,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 427409: Recover diary pages."
+            },
+            {
+              "kind": "client",
+              "evidence": "Global.Text 427410: Recover the diary pages from the Heartbreakers' camp.."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'A Tale of Two Hearts (0/6)' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 427411,
+          "npc_id": 9500000427,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 427411: Return to Talespinner Yvelle."
+            },
+            {
+              "kind": "client",
+              "evidence": "Global.Text 427412: Return the diary pages to Talespinner Yvelle in Merry Vale.."
+            }
+          ]
+        },
+        {
+          "kind": "collect_node",
+          "id": 4,
+          "text_string_id": 427413,
+          "node_type": "quest-arianna-diary",
+          "quantity": 1,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 427413: Read the diary."
+            },
+            {
+              "kind": "client",
+              "evidence": "Global.Text 427414: Read Arianna's diary to find out the story behind the heart flower.."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'A Tale of Two Hearts: the diary lies right next to Yvelle' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 5,
+          "text_string_id": 427402,
+          "npc_id": 9500000427,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 427402: Talk to Talespinner Yvelle."
+            },
+            {
+              "kind": "client",
+              "evidence": "Global.Text 427416: Let Yvelle know you looked at the diary.."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 0,
+          "items": [
+            {
+              "definition_id": 7892,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Fanbyte 'A Tale of Two Hearts', reward list."
+                },
+                {
+                  "kind": "client",
+                  "evidence": "Release item-table.json definition 7892."
+                },
+                {
+                  "kind": "reconstructed",
+                  "evidence": "(R) This name has 14 rows (colours); the lowest id is used."
+                }
+              ]
+            },
+            {
+              "definition_id": 76618,
+              "count": 3,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Fanbyte 'A Tale of Two Hearts', reward list."
+                },
+                {
+                  "kind": "client",
+                  "evidence": "Release item-table.json definition 76618."
+                }
+              ]
+            }
+          ],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No page names a sum, so none is paid."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte quest page 'A Tale of Two Hearts' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 427149: A Tale of Two Hearts."
+        }
+      ],
+      "enabled": true,
+      "live_event": "festival_of_hearts",
+      "members_only": true
+    },
+    {
+      "id": 3958720,
+      "title_string_id": 427153,
+      "intro_text_string_id": 427152,
+      "description_string_id": 427154,
+      "end_text_string_id": 427155,
+      "giver_npc_id": 9500000427,
+      "prerequisite_quest_ids": [
+        3958719
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 427065,
+          "npc_id": 9500000377,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 427065: Return to Cudip."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'Potent Love Potion' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            }
+          ]
+        },
+        {
+          "kind": "gather_resource",
+          "id": 2,
+          "text_string_id": 427456,
+          "resource_id": 2875,
+          "quantity": 6,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 427456: Harvest pink or red fruits."
+            },
+            {
+              "kind": "client",
+              "evidence": "Global.Text 427457: Cudip needs red or pink fruits for his potent love potion. Harvesting any pink or red frui."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'Potent Love Potion (0/6, Gummyfruit or Chugaroot)' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Gummyfruit, the pink one, counts."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 427065,
+          "npc_id": 9500000377,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 427065: Return to Cudip."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'Potent Love Potion' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 0,
+          "items": [
+            {
+              "definition_id": 7892,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Fanbyte 'Potent Love Potion', reward list."
+                },
+                {
+                  "kind": "client",
+                  "evidence": "Release item-table.json definition 7892."
+                },
+                {
+                  "kind": "reconstructed",
+                  "evidence": "(R) This name has 14 rows (colours); the lowest id is used."
+                }
+              ]
+            },
+            {
+              "definition_id": 76820,
+              "count": 3,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Fanbyte 'Potent Love Potion', reward list."
+                },
+                {
+                  "kind": "client",
+                  "evidence": "Release item-table.json definition 76820."
+                }
+              ]
+            }
+          ],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No page names a sum, so none is paid."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte quest page 'Potent Love Potion' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 427153: Potent Love Potion."
+        }
+      ],
+      "enabled": true,
+      "live_event": "festival_of_hearts",
+      "members_only": true
+    },
+    {
+      "id": 3958721,
+      "title_string_id": 427157,
+      "intro_text_string_id": 427156,
+      "description_string_id": 427158,
+      "end_text_string_id": 427159,
+      "giver_npc_id": 9500000377,
+      "prerequisite_quest_ids": [
+        3958720
+      ],
+      "objectives": [
+        {
+          "kind": "complete_dungeon",
+          "id": 1,
+          "text_string_id": 426977,
+          "encounter_id": 12303,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 426977: Defeat Stone Heart."
+            },
+            {
+              "kind": "client",
+              "evidence": "Global.Text 426974: Stop Stone Heart by entering his hideout and defeating him in combat!."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'Softening the Stone (Shoot love arrows at Stone Heart 0/100)' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The arrow game of his rampage is not built; beating him in his hideaway (battle 12303) softens him instead."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 427470,
+          "npc_id": 9500000426,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 427470: Speak to Stone Heart."
+            },
+            {
+              "kind": "client",
+              "evidence": "Global.Text 427477: No one should have to look at this face, especially not Arianna.I ran away from her so she."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'Softening the Stone' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 3,
+          "text_string_id": 427065,
+          "npc_id": 9500000377,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 427065: Return to Cudip."
+            },
+            {
+              "kind": "client",
+              "evidence": "Global.Text 427229: Let him know what she said!."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 0,
+          "items": [
+            {
+              "definition_id": 7892,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Fanbyte 'Softening the Stone', reward list."
+                },
+                {
+                  "kind": "client",
+                  "evidence": "Release item-table.json definition 7892."
+                },
+                {
+                  "kind": "reconstructed",
+                  "evidence": "(R) This name has 14 rows (colours); the lowest id is used."
+                }
+              ]
+            },
+            {
+              "definition_id": 76467,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Fanbyte 'Softening the Stone', reward list."
+                },
+                {
+                  "kind": "client",
+                  "evidence": "Release item-table.json definition 76467."
+                }
+              ]
+            }
+          ],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No page names a sum, so none is paid."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte quest page 'Softening the Stone' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 427157: Softening the Stone."
+        }
+      ],
+      "enabled": true,
+      "live_event": "festival_of_hearts",
+      "members_only": true
+    },
+    {
+      "id": 3958722,
+      "title_string_id": 427161,
+      "intro_text_string_id": 427160,
+      "description_string_id": 427162,
+      "end_text_string_id": 427163,
+      "giver_npc_id": 9500000377,
+      "prerequisite_quest_ids": [
+        3958721
+      ],
+      "objectives": [
+        {
+          "kind": "talk_to_npc",
+          "id": 1,
+          "text_string_id": 427479,
+          "npc_id": 9500000371,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 427479: Wake Arianna."
+            },
+            {
+              "kind": "client",
+              "evidence": "Global.Text 427480: Tap Arianna to try and wake her up.; Global.Text 427481: *yawn* Who... who are you? Where is Rylan? I can feel him all around me. I knew he'd retur."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'Sleeping Pixie' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            }
+          ]
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 427065,
+          "npc_id": 9500000377,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 427065: Return to Cudip."
+            },
+            {
+              "kind": "client",
+              "evidence": "Global.Text 427575: Let Cudip know that Arianna and Rylan have been reunited!."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 0,
+          "items": [
+            {
+              "definition_id": 76800,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Fanbyte 'Sleeping Pixie', reward list."
+                },
+                {
+                  "kind": "client",
+                  "evidence": "Release item-table.json definition 76800."
+                }
+              ]
+            }
+          ],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) No page names a sum, so none is paid."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte quest page 'Sleeping Pixie' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 427161: Sleeping Pixie."
+        }
+      ],
+      "enabled": true,
+      "live_event": "festival_of_hearts",
+      "members_only": true
+    },
+    {
+      "id": 3958723,
+      "title_string_id": 389431,
+      "intro_text_string_id": 389430,
+      "description_string_id": 389432,
+      "end_text_string_id": 389433,
+      "giver_npc_id": 9500000753,
+      "prerequisite_quest_ids": [
+        3957410
+      ],
+      "objectives": [
+        {
+          "kind": "defeat",
+          "id": 1,
+          "text_string_id": 389464,
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'Shifty Snowmen' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The trap at the toppled snowman is the battle Ambushed! (14096) with its 14 snowmen; the page's own battle needed two rounds."
+            }
+          ],
+          "in_fight": 14096,
+          "kinds": [
+            1409611
+          ],
+          "count": 14
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 93365,
+          "npc_id": 9500000753,
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'Shifty Snowmen' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 49,
+          "items": [
+            {
+              "definition_id": 1844,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Fanbyte quest page 'Shifty Snowmen' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+                }
+              ]
+            }
+          ],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'Shifty Snowmen' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte quest page 'Shifty Snowmen' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 389431: Shifty Snowmen."
+        }
+      ],
+      "enabled": true,
+      "members_only": true
+    },
+    {
+      "id": 3958724,
+      "title_string_id": 93377,
+      "intro_text_string_id": 389434,
+      "description_string_id": 389436,
+      "end_text_string_id": 389437,
+      "giver_npc_id": 9500000753,
+      "prerequisite_quest_ids": [
+        3958723
+      ],
+      "objectives": [
+        {
+          "kind": "defeat",
+          "id": 1,
+          "text_string_id": 389471,
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'The Yeti Menace' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) Every yeti of Hot Springs Haven (14013) counts, whatever its name."
+            }
+          ],
+          "in_fight": 14013,
+          "kinds": [
+            930073,
+            950031,
+            950032,
+            950033,
+            1401303
+          ],
+          "count": 25
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 93365,
+          "npc_id": 9500000753,
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'The Yeti Menace' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 49,
+          "items": [
+            {
+              "definition_id": 1845,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Fanbyte quest page 'The Yeti Menace' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+                }
+              ]
+            }
+          ],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'The Yeti Menace' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte quest page 'The Yeti Menace' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 93377: The Yeti Menace."
+        }
+      ],
+      "enabled": true,
+      "members_only": true
+    },
+    {
+      "id": 3958725,
+      "title_string_id": 389439,
+      "intro_text_string_id": 389438,
+      "description_string_id": 389440,
+      "end_text_string_id": 389441,
+      "giver_npc_id": 9500000753,
+      "prerequisite_quest_ids": [
+        3958724
+      ],
+      "objectives": [
+        {
+          "kind": "defeat",
+          "id": 1,
+          "text_string_id": 389478,
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'Protectors Never Rest' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) The wandering scout is the starter of the battles 14033 and 14111, definition 3593."
+            }
+          ],
+          "model_id": 3593,
+          "count": 1
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 93365,
+          "npc_id": 9500000753,
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'Protectors Never Rest' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 49,
+          "items": [
+            {
+              "definition_id": 1846,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Fanbyte quest page 'Protectors Never Rest' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+                }
+              ]
+            }
+          ],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'Protectors Never Rest' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte quest page 'Protectors Never Rest' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 389439: Protectors Never Rest."
+        }
+      ],
+      "enabled": true,
+      "members_only": true
+    },
+    {
+      "id": 3958726,
+      "title_string_id": 389443,
+      "intro_text_string_id": 389442,
+      "description_string_id": 389444,
+      "end_text_string_id": 389445,
+      "giver_npc_id": 9500000753,
+      "prerequisite_quest_ids": [
+        3958725
+      ],
+      "objectives": [
+        {
+          "kind": "defeat",
+          "id": 1,
+          "text_string_id": 389484,
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'Trolling for Trolls' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            },
+            {
+              "kind": "reconstructed",
+              "evidence": "(R) All ice trolls of the Howling Hills (14016) count, whatever their name, as the page notes."
+            }
+          ],
+          "in_fight": 14016,
+          "kinds": [
+            930061,
+            950036,
+            950037
+          ],
+          "count": 30
+        },
+        {
+          "kind": "talk_to_npc",
+          "id": 2,
+          "text_string_id": 93365,
+          "npc_id": 9500000753,
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'Trolling for Trolls' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 49,
+          "items": [
+            {
+              "definition_id": 1847,
+              "count": 1,
+              "source": [
+                {
+                  "kind": "wiki",
+                  "evidence": "Fanbyte quest page 'Trolling for Trolls' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+                }
+              ]
+            }
+          ],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'Trolling for Trolls' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte quest page 'Trolling for Trolls' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 389443: Trolling for Trolls."
+        }
+      ],
+      "enabled": true,
+      "members_only": true
     }
   ]
 }

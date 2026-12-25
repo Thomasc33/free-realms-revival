@@ -18,6 +18,29 @@ pub fn source() -> PathBuf {
         .join("../../../lab/reports/round70-native-20261016T061000Z/content")
 }
 
+/// [`source`] with the item rows a release ships beside it, linked into one scratch directory
+/// per process. The package predates those rows, and the shopkeepers sell them.
+#[allow(dead_code)] // Only the shop suites sell the newer items.
+pub fn with_released_items() -> PathBuf {
+    static ONCE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    ONCE.get_or_init(|| {
+        let root = std::env::temp_dir().join(format!("osfr-released-items-{}", std::process::id()));
+        fs::create_dir_all(&root).expect("scratch content creates");
+        let supplement = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("data/release/item-table-supplement.json");
+        fs::copy(supplement, root.join("item-table-supplement.json")).expect("supplement copies");
+        for entry in fs::read_dir(source()).expect("the package reads") {
+            let from = entry.expect("package entry").path();
+            let to = root.join(from.file_name().expect("a file name"));
+            if from.is_file() && !to.exists() && fs::hard_link(&from, &to).is_err() {
+                fs::copy(&from, &to).expect("package file copies");
+            }
+        }
+        root
+    })
+    .clone()
+}
+
 /// The reference character/catalogue directory every gateway fixture loads.
 pub fn reference() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../lab/references/rust-gateway-reference")

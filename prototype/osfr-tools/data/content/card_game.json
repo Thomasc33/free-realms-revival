@@ -608,7 +608,11 @@
           "archetype_id": 100009995,
           "copies": 3
         }
-      ]
+      ],
+      "matches": {
+        "idle_seconds": 300,
+        "lost_line_seconds": 180
+      }
     },
     "duel": {
       "game_types": [

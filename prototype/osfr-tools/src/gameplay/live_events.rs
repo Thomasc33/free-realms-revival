@@ -72,6 +72,8 @@ fn read_events(path: &Path) -> io::Result<BTreeSet<u32>> {
     Ok(events.open)
 }
 
+/// `fights/14028.json` `evil_snowman`.
+const EVIL_SNOWMAN: u32 = 1_402_802;
 const MERCHANT_HOUR_MS: u64 = 3_600_000;
 
 /// What this session has applied of `events.json` and the event calendar. Never saved.
@@ -135,7 +137,20 @@ impl Gameplay {
         out.granted_items.extend(grant.granted);
         out.changed = true;
         self.event_watch.toppling = Some((target, now.saturating_add(700)));
+        self.count_snowman(&mut out)?;
         Ok(out)
+    }
+
+    /// An invader knocked out counts for Snowmen Disassembly as the Evil Snowman of the battles
+    /// does. Only the journal hears of it: a snowball is no fight, so pets and event tallies
+    /// that count kills do not.
+    fn count_snowman(&mut self, out: &mut Outcome) -> io::Result<()> {
+        let Some(engine) = self.npc_quests.as_mut() else { return Ok(()) };
+        let done = engine.on_event(crate::quest_engine::QuestEvent::KillActorKind {
+            actor_kind_id: EVIL_SNOWMAN,
+            count: 1,
+        })?;
+        self.append_npc_quest_outcome_synced(done, out)
     }
 
     // Leave the invader in view for its death animation. The ordinary per-player

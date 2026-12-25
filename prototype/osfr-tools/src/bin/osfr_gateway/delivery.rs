@@ -69,10 +69,10 @@ pub(super) fn queue_delivery(
     delivery: Delivery,
 ) -> Result<(), Box<dyn std::error::Error>> {
     if delivery.recipient == current.id {
-        current.sender.queue_message(&delivery.bytes)?;
+        current.queue(&delivery.bytes)?;
     } else if let Some(key) = world.session_keys.get(&delivery.recipient) {
         if let Some(session) = sessions.get_mut(key) {
-            session.sender.queue_message(&delivery.bytes)?;
+            session.queue(&delivery.bytes)?;
         }
     }
     Ok(())
@@ -285,6 +285,8 @@ fn field_packet_visible(packet: &[u8], known: impl Fn(u64) -> bool) -> bool {
     };
     match packet {
         [125, 0, ..] => actor(2),
+        // An enemy's own chat line (`social_chat::actor_line`), after the u16 channel.
+        [15, 0, 1, 0, ..] => actor(6),
         [32, 0, 7, 0, ..] | [35, 0, 41, 0, ..] => actor(4) && actor(20),
         [36, 0, 3, 0, ..] => packet.len() == 37 && actor(4) && actor(12),
         [36, 0, 4, 0, ..] => {
@@ -383,11 +385,23 @@ impl Server {
 }
 
 impl Session {
+    /// Send a message to this player's client. Clothes of a pack that the client has not got are
+    /// changed for clothes of the game on the way (`Inventory::as_seen`), so whatever may show another
+    /// player's clothes goes out through here.
+    pub(super) fn queue(&mut self, message: &[u8]) -> Result<(), Box<dyn std::error::Error>> {
+        let inner = message.strip_prefix(&[5, 0, 1]).and_then(|rest| rest.get(4..));
+        match inner.and_then(|inner| self.gateway.as_seen(inner)) {
+            Some(seen) => self.sender.queue_message(&wrap_application(&seen))?,
+            None => self.sender.queue_message(message)?,
+        }
+        Ok(())
+    }
+
     /// The save of a change that did not come from this player's own message (a shared field's
     /// tick, a teammate's heal or quest credit) failed. The change must not be installed.
     /// `Server::step` ends this session, and no other, before its next tick.
-    pub(super) fn fail_save(&mut self, error: io::Error) {
-        self.save_error.get_or_insert(error);
+    pub(super) fn fail(&mut self, error: io::Error) {
+        self.fault.get_or_insert(error);
     }
 }
 
@@ -436,7 +450,7 @@ impl SharedWorld {
             };
             if healed.changed {
                 if let Err(error) = save(&session.state_path, &staged.snapshot()) {
-                    session.fail_save(error);
+                    session.fail(error);
                     continue;
                 }
                 session.gateway = staged;

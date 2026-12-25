@@ -35,6 +35,7 @@ impl Gameplay {
                         quests.acknowledge_reward(reward.quest_id)?;
                     }
                     self.inventory = inventory;
+                    self.inventory.note_earned_coins(coins);
                     self.quests = quests;
                     out.changed |= result.changed;
                     out.replies.extend(result.replies);

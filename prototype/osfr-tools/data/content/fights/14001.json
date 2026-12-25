@@ -94,6 +94,7 @@
       }
     },
     "tent_guard": {"definition_id": 950001, "name": "Shadow Talon Ninja", "name_id": 15568, "model_id": 395, "rank": "minion", "nameplate": "hidden", "behaviour": {"notice": 18, "stance": {"move": "chase", "attack": "peaks_ninja_slash"}}},
+    "sarah": {"definition_id": 1400115, "name": "Sarah the Traitor", "name_id": 130709, "model_id": 354, "rank": "elite", "nameplate": "normal", "behaviour": {"notice": 14, "stance": {"move": "chase", "attack": "peaks_ninja_slash"}}},
     "shadow_talon_master": {
       "definition_id": 950004,
       "name": "Shadow Talon Master",
@@ -382,7 +383,7 @@
     "flags_2": {"definition": "swordsman", "at": [241, 31.29, 182.1], "heading": -2.116},
     "flags_3": {"definition": "shadow_talon_ninja", "at": [242.2, 30.88, 188.5], "heading": -2.334},
     "master_1": {"definition": "shadow_talon_master", "at": [28.5, 67.75, 92], "heading": -0.92},
-    "master_2": {"definition": "shadow_talon_master", "at": [191, 31.6, 149], "heading": -2.065},
+    "master_2": {"definition": "sarah", "at": [191, 31.6, 149], "heading": -2.065},
     "tent_1": {
       "definition": "ninja_tent",
       "at": [97, 59.74, 55.3],
@@ -593,6 +594,8 @@
     "wheel_coins": 1
   },
   "source": [
+    {"kind": "client", "evidence": "Global.Text 130709 Sarah the Traitor, 91491 and 101550: defeat her in Danger Peaks. Models.txt 354 human_f_ninja_01.agr."},
+    {"kind": "reconstructed", "evidence": "(R) Sarah stands where the second Shadow Talon Master stood, with the same strength, so the dungeon is no harder; no capture shows her place."},
     {
       "kind": "video",
       "evidence": "ueiE9mSpkIY 70–144s: arrival above the cages, five knockouts and Goals (2): defeat Taka and release ten caged birds. 154–160s: pale ninjas at the log, Fetch! and white throws. 198–218s: fighting near the banners, smoke, guards and a melee swing."

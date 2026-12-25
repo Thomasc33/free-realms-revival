@@ -12,14 +12,14 @@ use super::test_support::{self, Scratch, Table};
 use super::*;
 use osfr_tools::{gameplay::Gameplay, world::WorldPose};
 
-const ENEMY: u64 = 131000110001;
+pub(super) const ENEMY: u64 = 131000110001;
 /// In the open-combat region: elsewhere a field enemy only starts its battle.
-const AT: [f32; 3] = [502.4146, 3.399731, 2168.283];
+pub(super) const AT: [f32; 3] = [502.4146, 3.399731, 2168.283];
 const BRAWLER: i32 = 43;
 const REWARD_COINS: u32 = 2;
 
 /// 26/10 with the field attack choice.
-fn attack() -> Vec<u8> {
+pub(super) fn attack() -> Vec<u8> {
     [&[26, 0, 10, 0][..], &ENEMY.to_le_bytes(), &103_i32.to_le_bytes()].concat()
 }
 
@@ -28,7 +28,12 @@ fn coins(server: &Server, key: SessionKey) -> u32 {
 }
 
 /// One enemy that stands still, hits whoever is in reach once a second and pays two coins.
-fn table() -> Option<Table> {
+pub(super) fn table() -> Option<Table> {
+    table_with(|content| content)
+}
+
+/// `table` with its content changed by `prepare`, which answers the folder to load.
+pub(super) fn table_with(prepare: impl FnOnce(PathBuf) -> PathBuf) -> Option<Table> {
     let scratch = Scratch::new("shared-save");
     let content = test_support::repo_and_runtime_content(&scratch, &round70_content::source());
     // The stand-in content lacks weapon definitions; without one the field ignores a blow.
@@ -50,6 +55,7 @@ fn table() -> Option<Table> {
         "min_level": 1, "max_level": 2, "coins": REWARD_COINS, "job_xp": 5,
         "source": [{"kind": "reconstructed", "evidence": "(R) local test balance"}]
     }], "definition_overrides": []}));
+    let content = prepare(content);
     let players: Vec<_> = (1..=4_u64)
         .map(|guid| {
             let mut character = Gateway::reference_state(&round70_content::reference()).unwrap();
@@ -79,9 +85,10 @@ fn break_save(server: &mut Server, key: SessionKey) -> PathBuf {
 }
 
 /// The field tick and then a whole server step, both at the test's `now`.
-fn tick_and_step(server: &mut Server, now: u64) {
+pub(super) fn tick_and_step(server: &mut Server, now: u64) {
     server.start = Instant::now() - Duration::from_millis(now);
     server.tick_shared_fields(now);
+    server.next_tick_ms = 0; // the step's own tick is due, however long the one above took
     test_support::step(server).unwrap();
 }
 
@@ -122,7 +129,7 @@ fn a_failed_save_in_a_shared_fight_ends_only_that_player() {
     assert_eq!(coins(server, left), 0, "an unsaved reward is not paid");
     test_support::step(server).unwrap();
 
-    assert!(server.faulted_fields.is_empty(), "the fight goes on for the others");
+    assert!(server.membership.frozen_field(0).is_none(), "the fight goes on for the others");
     assert!(!server.sessions.contains_key(&left), "the player with the failed save leaves");
     assert!(server.sessions.contains_key(&killer) && server.sessions.contains_key(&stays));
     assert!(server.membership.player_location(left_guid).is_none());
@@ -147,7 +154,7 @@ fn a_failed_save_in_a_shared_fight_ends_only_that_player() {
         tick_and_step(server, now);
     }
     assert_eq!(server.sessions.keys().copied().collect::<Vec<_>>(), [next], "all three left");
-    assert!(server.faulted_fields.is_empty());
+    assert!(server.membership.frozen_field(0).is_none());
 
     // The field is free again: it runs for the next player. `due` stamps every real tick.
     server.membership.enter_public(4, 0, WorldPose::ORIGIN, now).unwrap();

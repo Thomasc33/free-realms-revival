@@ -744,6 +744,8 @@ fn a_failed_save_ends_only_that_session() {
     let a_good_save = fs::read(&a_save).expect("A's good save is readable");
     // Break only the next save: the good save file is a component of the target path.
     victim.state_path = a_save.join("blocked.json");
+    // This client acknowledges nothing: without the messages of the way here its window is open.
+    victim.sender = super::test_support::sender(1024 * 1024);
     let victim_id = victim.id;
     server.sessions.insert(a_key, victim);
 
@@ -768,8 +770,19 @@ fn a_failed_save_ends_only_that_session() {
     client
         .send_to(&wire, server.local_addr().expect("server address"))
         .expect("turn-in datagram sends");
+    let codec = server.sessions[&a_key].codec.clone();
     // Ends here only if the save failure ended the victim session.
     super::test_support::step_until(&mut server, |server| !server.sessions.contains_key(&a_key));
+
+    client.set_read_timeout(Some(Duration::from_secs(2))).expect("client read timeout sets");
+    let mut buffer = [0; 2048];
+    let told = std::iter::from_fn(|| client.recv(&mut buffer).ok().map(|size| buffer[..size].to_vec()))
+        .filter_map(|wire| codec.decode(&wire).ok())
+        .any(|packet| {
+            packet.opcode == RELIABLE_DATA
+                && packet.payload.get(9..).and_then(osfr_tools::chat::broadcast_text).as_deref() == Some(save_failure::NOTICE)
+        });
+    assert!(told, "the player hears why the visit ended");
 
     assert!(
         !server.world.active_sessions.contains_key(&a_guid),

@@ -952,6 +952,165 @@ fn the_login_message_has_only_things_that_the_client_knows() {
     let _ = fs::remove_dir_all(merged);
 }
 
+/// The 2014 client closes when a file of its own figure is missing, so whoever's launcher did not name
+/// the pack of a cape is sent clothes of the game for it: at the login and when it is put on. The save
+/// is as it was, and with the pack the cape is there again.
+#[test]
+fn a_player_without_the_files_of_a_pack_is_sent_clothes_of_the_game() {
+    let merged = merged_content("stand-ins");
+    let world = merged.with_extension("world");
+    let pack = crate_dir().join("../../packs/plus-porters-wardrobe");
+    osfr_tools::mods::build(&merged, &[pack], &world).unwrap();
+    let state = Gateway::content_state(&world).unwrap();
+    let mut saved = osfr_tools::gameplay::Gameplay::load(&world, None).unwrap().state();
+    let mut item = osfr_tools::inventory::InventoryItem {
+        definition_id: 3_501_011,
+        tint: 0,
+        id: 900,
+        count: 1,
+        consumed_count: 0,
+        stored_count: 0,
+        last_cast_time: i64::from(i32::MAX),
+        rental: None,
+        ability_count: 0,
+        activate_enabled: false,
+    };
+    saved.inventory.items.push(item.clone());
+    (item.id, item.definition_id) = (901, 3_501_010);
+    saved.inventory.items.push(item);
+    let worn = saved.inventory.equipment.iter_mut().find(|e| e.profile_id == 1 && e.slot == 6);
+    worn.unwrap().item_id = 900;
+    let put_on = [&[42u8, 0, 3, 0][..], &901i32.to_le_bytes(), &1i32.to_le_bytes(), &1i32.to_le_bytes()].concat();
+    let version = content_version(&content());
+    let has = |messages: &[Vec<u8>], name: &str| {
+        messages.iter().any(|message| message.windows(name.len()).any(|part| part == name.as_bytes()))
+    };
+    for named in [false, true] {
+        let mut gateway = Gateway::load_gameplay_from_content(state.clone(), &world, Some(saved.clone())).unwrap();
+        let packs = named.then(|| "plus-porters-wardrobe".to_owned());
+        gateway.set_packs(packs.into_iter().collect());
+        let login = startup_and_world(&mut gateway, &state, &version);
+        assert_eq!(has(&login, "plus_porters_wardrobe_<race>_<gender>_cape.adr"), named);
+        assert_eq!(has(&login, "porter-cape"), named);
+        assert_eq!(has(&login, "warrior_<race>_<gender>_shoulders_fangedcloak.adr"), !named);
+        let kept = gateway.gameplay().unwrap().inventory_state().clone();
+        assert_eq!((&kept.items, &kept.equipment), (&saved.inventory.items, &saved.inventory.equipment));
+
+        let put = gateway.gameplay_mut().unwrap().handle(&put_on, state.guid, state.position, 1).unwrap().replies;
+        assert_eq!(has(&put, "plus_porters_wardrobe_<race>_<gender>_cap.adr"), named);
+        assert_eq!(has(&put, "freestyle_<race>_<gender>_head_militarycap.adr"), !named);
+    }
+    let _ = (fs::remove_dir_all(merged), fs::remove_dir_all(world));
+}
+
+/// Another player with one file missing is not drawn at all, so the clothes of two packs leave their
+/// wearer as they are, and each viewer is sent clothes of the game for the packs that they lack: when
+/// the wearer appears, puts something on, and in the inspect window. It does not matter which packs the
+/// wearer's own launcher named.
+#[test]
+fn each_viewer_sees_the_clothes_of_the_packs_they_have() {
+    let merged = merged_content("viewers");
+    let (world, other) = (merged.with_extension("world"), merged.with_extension("mods").join("other-cloaks"));
+    // The second pack is the first one's cape under another name.
+    let first = crate_dir().join("../../packs/plus-porters-wardrobe");
+    for part in ["server", "client"] {
+        fs::create_dir_all(other.join(part)).unwrap();
+    }
+    let read = |file: &str| fs::read_to_string(first.join(file)).unwrap();
+    let mut manifest: Value = serde_json::from_str(&read("mod.json")).unwrap();
+    manifest["id"] = "other-cloaks".into();
+    fs::write(other.join("mod.json"), manifest.to_string()).unwrap();
+    let rename = |text: String| text.replace("plus_porters_wardrobe", "other_cloaks").replace("35010", "35020").replace("porter-", "other-");
+    fs::write(other.join("client/clothing.json"), rename(read("client/clothing.json"))).unwrap();
+    let mut items: Value = serde_json::from_str(&rename(read("server/items.json"))).unwrap();
+    for item in items["items"].as_array_mut().unwrap() {
+        item.as_object_mut().unwrap().remove("icon"); // Its own would need the picture.
+    }
+    fs::write(other.join("server/items.json"), items.to_string()).unwrap();
+    osfr_tools::mods::build(&merged, &[first, other], &world).unwrap();
+
+    let state = Gateway::content_state(&world).unwrap();
+    let mut saved = osfr_tools::gameplay::Gameplay::load(&world, None).unwrap().state();
+    for (id, definition_id) in [(900, 3_501_010), (901, 3_502_011)] {
+        saved.inventory.items.push(osfr_tools::inventory::InventoryItem {
+            definition_id,
+            tint: 0,
+            id,
+            count: 1,
+            consumed_count: 0,
+            stored_count: 0,
+            last_cast_time: i64::from(i32::MAX),
+            rental: None,
+            ability_count: 0,
+            activate_enabled: false,
+        });
+    }
+    let worn = saved.inventory.equipment.iter_mut().find(|e| e.profile_id == 1 && e.slot == 6);
+    worn.unwrap().item_id = 901;
+    let player = |packs: &[&str]| {
+        let mut gateway = Gateway::load_gameplay_from_content(state.clone(), &world, Some(saved.clone())).unwrap();
+        gateway.set_packs(packs.iter().map(|pack| (*pack).to_owned()).collect());
+        gateway
+    };
+    let has = |message: &[u8], name: &str| message.windows(name.len()).any(|part| part == name.as_bytes());
+    let (cap, cape) = ("plus_porters_wardrobe_<race>_<gender>_cap.adr", "other_cloaks_<race>_<gender>_cape.adr");
+    let (game_cap, game_cape) = ("head_militarycap.adr", "shoulders_fangedcloak.adr");
+
+    for wearer_has in [&[][..], &["plus-porters-wardrobe", "other-cloaks"]] {
+        let mut wearer = player(wearer_has);
+        let put_on = [&[42u8, 0, 3, 0][..], &900i32.to_le_bytes(), &1i32.to_le_bytes(), &1i32.to_le_bytes()].concat();
+        let game = wearer.gameplay_mut().unwrap();
+        let changes = game.handle(&put_on, state.guid, state.position, 1).unwrap().nearby;
+        let changes = changes.iter().find(|packet| packet.starts_with(&[35, 0, 6, 0])).unwrap();
+        let look = wearer.player_presentation(false).unwrap();
+        let appears = [&[35, 0, 1, 0][..], &look.attachments_wire].concat();
+        for viewer_has in [&[][..], &["plus-porters-wardrobe"], &["other-cloaks"], &["plus-porters-wardrobe", "other-cloaks"]] {
+            let viewer = player(viewer_has);
+            let (first, second) = (viewer_has.contains(&"plus-porters-wardrobe"), viewer_has.contains(&"other-cloaks"));
+            // Twice, for the second viewer of a kind gets what was made for the first.
+            for _ in 0..2 {
+                let seen = viewer.as_seen(&appears).unwrap_or_else(|| appears.clone());
+                assert_eq!((has(&seen, cap), has(&seen, game_cap)), (first, !first), "{viewer_has:?}");
+                assert_eq!((has(&seen, cape), has(&seen, game_cape)), (second, !second), "{viewer_has:?}");
+                assert_eq!(viewer.as_seen(&appears).is_none(), first && second);
+                let seen = viewer.as_seen(changes).unwrap_or_else(|| changes.clone());
+                assert_eq!((has(&seen, cap), has(&seen, game_cap)), (first, !first), "{viewer_has:?}");
+                // A row reads to its end as before: actor and item before it, job and wield type after it.
+                assert_eq!((&seen[..16], &seen[seen.len() - 12..]), (&changes[..16], &changes[changes.len() - 12..]));
+            }
+        }
+        // The portrait changes the same way, and its picture stays as it is.
+        let picture = look.attachments_wire.clone();
+        let request = osfr_tools::fotomat::request_body(look.character_guid, "Headshot");
+        let portrait = osfr_tools::fotomat::handle_with(&request, |_| Some(&look), |_, _| picture.clone()).unwrap();
+        let seen = player(&["other-cloaks"]).as_seen(&portrait).unwrap();
+        let (head, tail) = seen.split_at(seen.len() - picture.len());
+        assert!(tail == picture && has(head, game_cap) && has(head, cape) && !has(head, cap));
+        assert_eq!(head[head.len() - 4..], (picture.len() as u32).to_le_bytes());
+
+        let records: Vec<_> = wearer.public_look().unwrap().items.into_iter().map(|item| item.definition_record).collect();
+        let block = records.concat();
+        let inspect = [&[149, 0, 1][..], &state.guid.to_le_bytes(), &[1], &(block.len() as u32).to_le_bytes(), &block].concat();
+        let seen = player(&["other-cloaks"]).as_seen(&inspect).unwrap();
+        assert!(has(&seen, cape) && has(&seen, game_cap) && !has(&seen, cap));
+        assert_eq!(seen[12..16], ((seen.len() - 16) as u32).to_le_bytes());
+
+        // Dressed by staff: the neighbours are sent the piece as it is.
+        let dress = osfr_tools::character_admin::Edit::AddItems { item_id: 3_501_010, count: 1, equip: true };
+        let dressed = player(wearer_has).gameplay_mut().unwrap().admin_edit(&dress, state.guid, 1).unwrap();
+        assert!(dressed.nearby.iter().any(|packet| has(packet, cap)));
+        assert!(!dressed.nearby.iter().any(|packet| has(packet, game_cap)));
+    }
+    // An empty name would be found everywhere.
+    for (file, like) in [("", "beanie.adr"), ("other_cloaks_cap.adr", "")] {
+        let rows = serde_json::json!([{"pack": "other-cloaks", "file": file, "like": like}]);
+        fs::write(world.join("mods-stand-ins.json"), rows.to_string()).unwrap();
+        let error = osfr_tools::inventory::Inventory::load(&world, None).err().unwrap().to_string();
+        assert!(error.contains("mods-stand-ins.json"), "{error}");
+    }
+    let _ = (fs::remove_dir_all(merged.with_extension("mods")), fs::remove_dir_all(merged), fs::remove_dir_all(world));
+}
+
 /// L917 (owner playtest 2026-11-02): a fresh character starts at the opening checkpoint, inside the
 /// Briarwood Caverns discovery, which paid 5 coins and 25 XP the moment the zone loaded (a 38/14
 /// update: a quarter of the bar).
@@ -1044,6 +1203,11 @@ fn the_opening_labels_bind_and_carry_their_locale_rows() {
     for (id, text) in townsfolk["texts"].as_object().unwrap() {
         let hash = u64::from(osfr_tools::world_text::locale_hash(id.parse().unwrap()));
         assert_eq!(rows.remove(&hash), text.as_str(), "townsfolk text id {id}");
+    }
+    // The staff entry of the ring menu and its sixteen buttons (`launcher/src/gm_tools.rs`).
+    for id in 7_900_000..7_900_016 {
+        let hash = u64::from(osfr_tools::world_text::locale_hash(id));
+        assert!(rows.remove(&hash).is_some_and(|text| !text.is_empty()), "staff label {id}");
     }
     let mut used = std::collections::BTreeSet::new();
     for entry in journal["entries"].as_array().unwrap() {

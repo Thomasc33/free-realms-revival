@@ -578,7 +578,16 @@ impl EncounterEngine {
             return;
         };
         if run.legacy {
+            // Another member may have used up the group's last knockout.
+            let lost = self.row_knockouts(run.fight).is_some_and(|n| run.knockouts > n);
+            let recover = u64::from(run.def.rules.recover_s) * 1000;
             self.run.run = Some(run);
+            if lost {
+                self.lose_run(now_ms, out);
+                self.present_results(now_ms, out);
+            } else {
+                self.stand_up_late(recover, now_ms, out);
+            }
             return;
         }
         if self.arena.acting.is_none() {
@@ -594,14 +603,22 @@ impl EncounterEngine {
         match ended {
             Some(true) => self.win_run(now_ms, out),
             Some(false) => self.lose_run(now_ms, out),
-            None => {
-                // The client's own timer asks to stand up; this is the fallback.
-                let down = self.fight_state.down_since;
-                if down.is_some_and(|at| now_ms >= at + recover + 2000) {
-                    self.stand_up(now_ms, out);
-                }
-            }
+            None => self.stand_up_late(recover, now_ms, out),
         }
+    }
+
+    /// The client's own timer asks to stand up; this is the fallback.
+    fn stand_up_late(&mut self, recover_ms: u64, now_ms: u64, out: &mut EncounterOutcome) {
+        let down = self.fight_state.down_since;
+        if down.is_some_and(|at| now_ms >= at + recover_ms + 2000) {
+            self.stand_up(now_ms, out);
+        }
+    }
+
+    /// (R) The knockouts a `field_battles.json` row allows its whole group: the wiki combat
+    /// guide's ten, as for a fight file. `None` for the cave, lost at its first knockout.
+    fn row_knockouts(&self, id: u32) -> Option<u32> {
+        (self.battles.iter().any(|b| b.id == id)).then_some(super::fight::BATTLE_KNOCKOUTS)
     }
 
     /// The arena driver's step of a shared run: the same advance a solo engine makes on its
@@ -1735,6 +1752,9 @@ impl EncounterEngine {
         // a finished HUD row on join or restore must not award a clear.
         if primary_completed && run.exit_is_open() {
             out.facts.push(FightFact::Cleared { fight: run.fight });
+            if self.arena.acting.is_some() && self.arena.party >= run.def.group_max().max(2) {
+                out.facts.push(FightFact::GroupCleared { fight: run.fight });
+            }
         }
         if seen.knockouts != run.knockouts {
             seen.knockouts = run.knockouts;
@@ -1916,8 +1936,8 @@ impl EncounterEngine {
     }
 
     /// This player was knocked out inside the run. `true`: the group still has knockouts
-    /// left, so the player waits and stands up again; `false`: the fight is lost (or the run
-    /// is a row with no fight file, where the first knockout always was).
+    /// left, so the player waits and stands up again; `false`: the fight is lost (in the cave
+    /// by its first knockout).
     pub(in crate::encounter) fn player_down(
         &mut self,
         now_ms: u64,
@@ -1926,19 +1946,19 @@ impl EncounterEngine {
         let Some(mut run) = self.run.run.take() else {
             return false;
         };
-        if run.legacy {
-            self.run.run = Some(run);
-            return false;
-        }
-        let guid = self.arena.acting.unwrap_or_else(|| self.solo_guid());
-        self.feed(&mut run, &Signal::PlayerDown { guid }, now_ms, out);
-        let (lost, left, recover) = (
-            run.outcome() == Some(false),
-            run.knockouts_left(),
-            run.def.rules.recover_s,
-        );
-        let _ = self.tell(&run, out);
-        self.save_run(&run, out);
+        let recover = run.def.rules.recover_s;
+        let (lost, left) = if run.legacy {
+            run.knockouts += 1;
+            let allowed = self.row_knockouts(run.fight).unwrap_or(0);
+            (run.knockouts > allowed, allowed.saturating_sub(run.knockouts))
+        } else {
+            let guid = self.arena.acting.unwrap_or_else(|| self.solo_guid());
+            self.feed(&mut run, &Signal::PlayerDown { guid }, now_ms, out);
+            let ended = (run.outcome() == Some(false), run.knockouts_left());
+            let _ = self.tell(&run, out);
+            self.save_run(&run, out);
+            ended
+        };
         self.run.run = Some(run);
         if lost {
             return false;
@@ -1999,15 +2019,21 @@ impl EncounterEngine {
 
     /// The results card of a row with no fight file (a `field_battles.json` battle, the cave):
     /// the rows and arithmetic of a fight file's card, with the captured battle record's values
-    /// (packet 62, C16). Such a run is lost at its first knockout, so a won one has its one left.
+    /// (packet 62, C16). The cave is lost at its first knockout, so a won one has its one left.
     pub(in crate::encounter) fn results_card(&self, active: &ActiveEncounter, now_ms: u64) -> Vec<u8> {
         let won = active.phase == EncounterPhase::Won;
-        let started = (self.run.run.as_ref()).filter(|run| run.legacy).and_then(|run| run.started);
+        let run = (self.run.run.as_ref()).filter(|run| run.legacy);
+        let started = run.and_then(|run| run.started);
+        let taken = run.map_or(0, |run| run.knockouts);
+        let (left, allowed) = match self.row_knockouts(active.encounter_id) {
+            Some(allowed) => (allowed.saturating_sub(taken), allowed),
+            None => (u32::from(won), 1),
+        };
         let card = ScoreCard {
             enemies: active.enemies.iter().filter(|e| e.health == 0).count() as u32,
             seconds: started.map_or(0, |at| (now_ms.saturating_sub(at) / 1000) as u32),
-            knockouts_left: u32::from(won),
-            knockouts_allowed: 1,
+            knockouts_left: left,
+            knockouts_allowed: allowed,
             goals: u32::from(won),
             ..ScoreCard::default()
         }

@@ -462,6 +462,7 @@ impl EncounterEngine {
             engine.fight_state.card_from = None;
             if let Some(directory) = path.parent() {
                 engine.load_field_camps(directory)?;
+                engine.load_realm_enemies(directory)?;
             }
             for guid in &previous {
                 engine.field_sim.moving.remove(guid);

@@ -269,21 +269,13 @@
       "kind": "defeat",
       "text_id": 76355,
       "target": {
+        "actor": "boss",
         "waves": [
           "w1",
           "w2",
           "w3",
           "w4"
         ]
-      },
-      "primary": true
-    },
-    {
-      "id": "boss",
-      "kind": "defeat",
-      "text_id": 0,
-      "target": {
-        "actor": "boss"
       },
       "primary": true
     }
@@ -556,6 +548,10 @@
     {
       "kind": "wiki",
       "evidence": "L1194 rule (owner 2026-11-12: the end-of-battle prize wheel depends on the player's class): the wheel is this battle's own fanbyte page 'Brutus the Brute (FR Battle)' (Prize Wheel Rewards, one list per class plus its General Purpose part; cached lab/references/fanbyte-battles-20261112/Brutus_the_Brute_FR_Battle.html). Each class's wheel holds its own items and the shared items; the coins are the page's."
+    },
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) One goal: text 76355 means every opponent, so it counts the boss too and is met only when the boss is down."
     }
   ]
 }

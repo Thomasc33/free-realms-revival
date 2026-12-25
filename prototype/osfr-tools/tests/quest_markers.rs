@@ -5,6 +5,8 @@
 //!
 //! The wire decoder is `support/quest_marker_packets.rs` (client readers `008db310`, `008db550`).
 
+#[path = "support/achievement_packets.rs"]
+mod achievement_packets;
 #[path = "support/archer_entry.rs"]
 mod archer_entry;
 #[path = "common/gateway_packets.rs"]
@@ -199,8 +201,10 @@ fn turn_in_clears_and_unlocks() {
         "the hand-in marker goes"
     );
     assert!(shown(&done.replies).contains(&(ROAD_NEXT_GIVER, AVAILABLE)));
+    // The coins' achievement progress follows the close; the turn-in's own packets do not.
+    let turn_in = achievement_packets::before_achievements(&done.replies);
     assert_eq!(
-        done.replies.last(),
+        turn_in.last(),
         Some(&vec![26, 0, 4, 0]),
         "markers go ahead of the dialogue close"
     );

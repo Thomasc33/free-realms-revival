@@ -239,8 +239,9 @@
     {
       "id": "waves",
       "kind": "defeat",
-      "text_id": 42063,
+      "text_id": 42068,
       "target": {
+        "actor": "boss",
         "waves": [
           "w1",
           "w2",
@@ -252,7 +253,7 @@
     {
       "id": "boss",
       "kind": "defeat",
-      "text_id": 0,
+      "text_id": 42063,
       "target": {
         "actor": "boss"
       },
@@ -333,6 +334,10 @@
       "kind": "reconstructed",
       "evidence": "(R) Not proven in the client: this scene needs one native load, and the starter or door of `entry` is drawn by the entrances work, not by this file. Each kind's rank here decides its health and hit at the fight's tier."
     },
-    {"kind": "wiki", "evidence": "L1194 (owner 2026-11-12: the end-of-battle prize wheel depends on the player's class): the wheel is this battle's own fanbyte page 'Robgoblin Adept Trouble! (FR Battle)' (Prize Wheel Rewards, one list per class plus its General Purpose part; cached lab/references/fanbyte-battles-20261112/Robgoblin_Adept_Trouble_FR_Battle.html). Each class's wheel holds its own items and the shared items; the coins are the page's. It replaces every earlier note in this record about the prize wheel or its prizes."}
+    {"kind": "wiki", "evidence": "L1194 (owner 2026-11-12: the end-of-battle prize wheel depends on the player's class): the wheel is this battle's own fanbyte page 'Robgoblin Adept Trouble! (FR Battle)' (Prize Wheel Rewards, one list per class plus its General Purpose part; cached lab/references/fanbyte-battles-20261112/Robgoblin_Adept_Trouble_FR_Battle.html). Each class's wheel holds its own items and the shared items; the coins are the page's. It replaces every earlier note in this record about the prize wheel or its prizes."},
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) Goals: text 42063 names the boss, so it is the boss's goal. The waves before the boss show the client's own line 42068 'Defeat all robgoblins.'; which line the original showed for them, if any, is not known. (R) The line says all, so its goal counts the boss too and is ticked only when the last opponent is down."
+    }
   ]
 }

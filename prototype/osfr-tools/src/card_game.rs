@@ -529,6 +529,9 @@ pub struct Lobby {
     /// also lists.
     #[serde(default)]
     pub collection: Vec<StarterCard>,
+    /// How long a match between two players waits for one who does nothing or lost their line.
+    #[serde(default)]
+    pub matches: crate::card_match::Limits,
 }
 
 /// T825: one card archetype of the starter collection and how many copies of it the player owns.
@@ -930,10 +933,11 @@ impl Content {
                 lobby.group_id != 1
                     || !(1..=5).contains(&lobby.role)
                     || !(0..=255).contains(&lobby.lobby_type)
+                    || !lobby.matches.valid()
             })
         {
             return Err(invalid(
-                "card lobby needs the root group 1, a role 1 to 5 and a type 0 to 255",
+                "card lobby needs the root group 1, a role 1 to 5, a type 0 to 255 and match waits in bounds",
             ));
         }
         // (R) bounds: distinct positive archetypes (at most 100, so one SendInstances stays

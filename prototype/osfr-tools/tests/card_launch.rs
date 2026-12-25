@@ -212,7 +212,8 @@ fn a_launch_block_names_the_lobby_within_bounds() {
             group_id: 1,
             lobby_type: 1,
             role: 1,
-            collection: Vec::new()
+            collection: Vec::new(),
+            matches: Default::default(),
         })
     );
     assert_eq!(with_launch(120_000).unwrap().launch().unwrap().lobby, None);

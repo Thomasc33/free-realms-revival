@@ -124,11 +124,22 @@ pub struct Change {
     pub changed: bool,
     /// A catch was paid: the caller adopts [`FishingService::reward_state`] (W160).
     pub paid: bool,
+    /// The paid catch: the caller fills its collections with it as it adopts the pay.
+    pub caught: Option<Caught>,
     /// Player-readable lines the caller sends as chat (W160).
     pub notices: Vec<&'static str>,
     /// T514: `enter` put this round in its hole's own scene ([`Scene::zoning`]). The caller
     /// zones the player there now and holds `replies` (the start packets) until it has loaded.
     pub scene: Option<ZoneTransition>,
+}
+
+/// A landed fish as the collections see it: the fish set of the lake it was caught in, the
+/// species' client name and the item in the bag.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Caught {
+    pub collection_id: i32,
+    pub name_id: u32,
+    pub item_id: i32,
 }
 
 /// L950: 138/14 result types (Lxzxrus FishingPacketFishingResult): 0 nothing caught, 4 the catch
@@ -1289,6 +1300,11 @@ fn settle_catch(
         (pulled_at, vec![result_reply(&reel_up)]),
         (pulled_at.saturating_add(CONTENT.timing.reel_up_ms), held_up),
     ];
+    change.caught = Some(Caught {
+        collection_id: tracked.area.collection_id,
+        name_id: fish.name_id,
+        item_id: definition_id,
+    });
     change.quest_events.push(QuestEvent::CollectItem {
         item_id: definition_id,
         quantity: 1,
@@ -2091,6 +2107,9 @@ struct Area {
     key: String,
     name: String,
     fish: Vec<String>,
+    /// The collection of this lake's fish (`collection_catalogue.json`): each entry has the client
+    /// name of a species that bites here.
+    collection_id: i32,
     /// What bites here without being on the Fish Finder: non-fish catches (a boot, a rusty can),
     /// and fish a quest's text sends the player here for.
     #[serde(default)]

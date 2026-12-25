@@ -24,7 +24,7 @@ const ASIDE: &str = "aside-";
 /// All that may be in the file. A name or a field that the server gains later has to be looked at
 /// and added here: until then nothing new is sealed, which the
 /// player is told.
-const FILES: [&str; 12] = [
+const FILES: [&str; 13] = [
     "cheats-used.json",
     "character.json",
     "character.housing-directory.json",
@@ -35,6 +35,7 @@ const FILES: [&str; 12] = [
     "identity.json",
     ACCOUNTS,
     "marketplace-sales.json",
+    "realm-events.json",
     "redeem-codes.json",
     "shop-stock.json",
 ];
@@ -224,7 +225,8 @@ mod tests {
         // The staff's own folder (`--world`), content and packs.
         "collection_coin_edits.json", "event_overrides.json", "events.json", "marks.json", "text.json", "dungeons.json",
         "item-catalogue.json", "items.json", "look-packs.json", "loot_tables.json", "minigames.json", "mod.json",
-        "npc_placements.json", "npcs.json", "original-quest-coverage.json", "piece_022.json", "pois.json", "startup.json",
+        "mods-stand-ins.json", "npc_placements.json", "npcs.json", "original-quest-coverage.json", "piece_022.json",
+        "pois.json", "realm_events.json", "startup.json",
         "{id}.json", "{kind}.json", "{name}.json", "{}.json",
         // What a mod brings to the players, and a note in the content made from mods.
         "clothing.json", "de_de.json", "en_us.json", "es_es.json", "fr_fr.json", "images.json", "models.json", "mods-room.json",

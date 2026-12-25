@@ -12,6 +12,8 @@ use super::*;
 mod field_camps;
 #[path = "field_content.rs"]
 mod field_content;
+#[path = "field_realm.rs"]
+pub(super) mod field_realm;
 
 /// A battle marker's walk (R): four points WANDER_RADIUS around its home at
 /// walking pace, pausing at each (The owner: the Troll Summoner "just walks
@@ -1052,6 +1054,32 @@ impl EncounterEngine {
             let Some(attack) = attack else {
                 continue;
             };
+            // An event enemy's burst or lob marks its spot now and lands there later, on whoever
+            // is still in it (`field_realm.rs`).
+            if attack.kind != brain::AttackKind::Melee && self.field_sim.realm.bodies.contains_key(&guid) {
+                let around = attack.kind == brain::AttackKind::Burst && !attack.at_target();
+                let waits = (self.field_sim.attacks.get(&guid))
+                    .is_some_and(|last| now_ms.saturating_sub(*last) < attack.interval_ms);
+                if !(around && ordered.is_some()) && delta > reach || ordered.is_none() && waits {
+                    continue;
+                }
+                stand(guid, &mut self.field_sim.moving, out);
+                self.field_sim.attacks.insert(guid, now_ms);
+                out.replies.push(animation(guid, attack.animation, false));
+                let point = if around { f.state.position } else { position };
+                if attack.projectile_effect != 0 {
+                    out.replies.push(composite_effect(guid, attack.projectile_effect, point));
+                }
+                out.replies.extend(field_realm::edge(guid, attack, point, &ground));
+                self.field_sim.realm.landings.push(field_realm::AreaLanding {
+                    due: now_ms.saturating_add(attack.windup_ms + attack.travel_ms),
+                    guid,
+                    point,
+                    attack: attack.clone(),
+                    hit: f.actor.damage as f32 * attack.hit * self.skills.kit.book.dealt(guid),
+                });
+                continue;
+            }
             if distance(position, f.state.position) <= reach {
                 if !backing {
                     stand(guid, &mut self.field_sim.moving, out);
@@ -1118,6 +1146,7 @@ impl EncounterEngine {
                 }
             }
         }
+        self.land_realm_attacks(players, now_ms, out, hits);
         // Neighbours join (design 5.4): an idle enemy close to one that just got a target
         // takes up the same target at its next tick, and its own rules hear `ally_engaged`.
         if let Some(rules) = &field_rules {

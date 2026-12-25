@@ -119,8 +119,17 @@ impl Gameplay {
         self.breadcrumb_crosswalk = crosswalk;
     }
 
+    /// A message that shows somebody's clothes, for this player's client (`Inventory::as_seen`).
+    pub fn as_seen(&self, inner: &[u8]) -> Option<Vec<u8>> {
+        self.inventory.as_seen(inner)
+    }
+
     /// The packs this player's launcher named at the login (`mods::named`).
     pub fn set_packs(&mut self, packs: BTreeSet<String>) {
+        self.inventory.set_packs(&packs);
+        if let Some(shop) = &mut self.npc_coin_shop {
+            shop.sync_inventory(self.inventory.clone());
+        }
         self.packs = packs;
     }
 
@@ -389,6 +398,7 @@ impl Gameplay {
             return Ok(());
         }
         self.pet_earn_quest_event(&event);
+        self.note_deed(&event);
         let achievement_events = self.achievement_events_for(&event);
         if let Some(engine) = &mut self.npc_quests {
             // PB2: the one place credit is granted; a shared event also waits for the group.
@@ -407,6 +417,15 @@ impl Gameplay {
     /// Called only after local quick-chat delivery was authorized for this character.
     pub fn on_local_emote(&mut self, character: &CharacterState, phrase_id: u32) -> io::Result<Outcome> {
         let mut out = Outcome::default();
+        if self.shared_scene().is_some() && !self.in_rehearsal() {
+            // No quest hears an emote on a lot or in an area, but a realm event on the lots does.
+            self.note_deed(&crate::quest_engine::QuestEvent::Emote {
+                phrase_id,
+                zone_id: character.zone_id,
+                position: character.position,
+            });
+            return Ok(out);
+        }
         if self.npc_quests.is_none() || self.in_rehearsal() || self.blocks(|gates| gates.location) {
             return Ok(out);
         }
@@ -463,7 +482,14 @@ impl Gameplay {
                 position: character.position,
             },
             out,
-        )
+        )?;
+        // A `visit_zone` goal names a place of the continent; an area's id is the zone id above.
+        let [x, _, z] = character.position;
+        let place = self.region_table().and_then(|t| t.quest_zone_at(character.zone_id, x, z));
+        match place {
+            Some(area_id) => self.npc_quest_event(crate::quest_engine::QuestEvent::EnterArea { area_id }, out),
+            None => Ok(()),
+        }
     }
 
     // (R) Collect counts newly granted, non-rental items, not login snapshots

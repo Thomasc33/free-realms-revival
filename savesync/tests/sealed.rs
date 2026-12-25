@@ -1,9 +1,13 @@
 //! The one file that the phone's own backup takes along.
 mod common;
 use common::*;
+use osfr_tools::{
+    gifts,
+    realm_events::{Content, Deed, Done, ledger::Ledger, run::Person},
+};
 use savesync::{Error, Sealed, Snapshot, World};
 use serde_json::Value;
-use std::fs;
+use std::{fs, path::Path};
 
 fn look(world: &World) -> Snapshot {
     world.look().unwrap().unwrap()
@@ -70,6 +74,49 @@ fn a_sealed_world_is_replaced_whole_or_not_at_all() {
     assert!(sealed.put(&third).is_err() && fs::read(&current).unwrap() == newer);
     sealed.set_aside().unwrap();
     assert!(!sealed.any() && sealed.newest().unwrap().is_none());
+}
+
+/// The realm's goals and task boards, and a reward that could not be delivered yet.
+#[test]
+fn a_sealed_world_keeps_its_goals_and_the_rewards_still_owed() {
+    let scratch = Scratch::new();
+    let (root, folder) = (scratch.join("phone"), scratch.join("backup"));
+    fs::create_dir_all(&folder).unwrap();
+    new_world(&root, key(1));
+    let pack = Path::new(env!("CARGO_MANIFEST_DIR")).join("../packs/plus-events-lively-days/server");
+    let content = Content::load(&pack).unwrap().unwrap();
+    let person = Person { guid: 1, account: 1, ..Person::default() };
+    let store = |root: &Path| root.join("state/identity.accounts.json");
+    let gifts = |root: &Path| gifts::load(&gifts::box_path(&store(root), 1)).unwrap().pending.len();
+
+    // Five emotes on a day that asks for them, in a week when the whole realm counts them.
+    let day = (20_000..20_100)
+        .find(|day| {
+            let lines = Ledger::load(&store(&root)).unwrap().read(&content, &person, *day).join("\n");
+            lines.contains("Do 5 emotes") && lines.contains("any emote counts")
+        })
+        .unwrap();
+    let mut ledger = Ledger::load(&store(&root)).unwrap();
+    ledger.count(&content, &person, &Done::new(Deed::Emote, 1, 5), day);
+    let board = ledger.read(&content, &person, day);
+    assert!(board.iter().any(|line| line.ends_with("done!")) && board.iter().any(|line| line.contains(": 5 of ")), "{board:?}");
+    // The gift box cannot be written, so the reward stays owed.
+    let blocked = gifts::box_path(&store(&root), 1);
+    fs::create_dir_all(&blocked).unwrap();
+    ledger.settle(1_000).unwrap();
+    fs::remove_dir(&blocked).unwrap();
+    assert_eq!(gifts(&root), 0);
+
+    let (world, sealed) = (open(&root, "Phone", 1), Sealed::new(&folder));
+    sealed.put(&look(&world)).unwrap();
+    let there = scratch.join("other");
+    open(&there, "Other", 2).import(&sealed.newest().unwrap().unwrap(), savesync::Replace::IfNewer).unwrap();
+    for (settled, waiting) in [(1_000, 1), (2_000_000, 1)] {
+        let mut ledger = Ledger::load(&store(&there)).unwrap();
+        assert_eq!(ledger.read(&content, &person, day), board);
+        ledger.settle(settled).unwrap();
+        assert_eq!(gifts(&there), waiting, "paid once");
+    }
 }
 
 #[test]

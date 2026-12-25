@@ -51,6 +51,7 @@
       "max_health": 11600
     },
     "chest": {"definition_id": 1401603, "name": "Treasure Chest", "name_id": 5091, "model_id": 151, "rank": "object", "side": "ally", "interact": {"cursor": 17, "single_use": true, "chest": {"blocked_text_id": 424596, "open_animation": 1111, "opened_pose": 1301, "effect": 5596, "coins": 16}}},
+    "villager": {"definition_id": 1401604, "name": "Snowhill Villager", "name_id": 140018, "model_id": 837, "rank": "object", "side": "ally", "interact": {"cursor": 5}},
     "ice_scout": {"definition_id": 930061, "name": "Ice Troll", "name_id": 4212, "model_id": 100, "rank": "minion", "nameplate": "hidden"},
     "trained_wolf": {"definition_id": 1401602, "name": "Trained Ice Wolf", "name_id": 14569, "model_id": 176, "rank": "minion", "nameplate": "hidden"},
     "big_mean_ice_troll": {"definition_id": 930061, "name": "Big Mean Ice Troll", "name_id": 422751, "model_id": 100, "rank": "boss", "scale": 1.25, "behaviour": "howling_ice_troll"},
@@ -78,6 +79,9 @@
     "cub_2": {"definition": "cub", "at": [225.17, 37.08, 119.94]},
     "cub_3": {"definition": "cub", "at": [131.0, 36.86, 78.0]},
     "mother": {"definition": "mother", "at": [54.0, 21.41, 68.0]},
+    "villager_1": {"definition": "villager", "at": [101.6, 36.75, 61.4], "heading": 2.6, "guarded_by": "villager_guard_1"},
+    "villager_2": {"definition": "villager", "at": [241.6, 40.9, 177.6], "heading": -3.0, "guarded_by": "villager_guard_2"},
+    "villager_3": {"definition": "villager", "at": [70.4, 21.1, 78.6], "heading": 1.0, "guarded_by": "villager_guard_3"},
     "ridge_scout": {"definition": "ice_scout", "at": [158.74, 46.59, 185.47], "heading": 2.814, "behaviour": {"notice": 14}},
     "ridge_guard": {"definition": "ice_scout", "at": [135.73, 50.17, 194.4], "heading": 2.36, "behaviour": {"notice": 14}},
     "ridge_wolf_1": {"definition": "trained_wolf", "at": [150.25, 48.93, 195.66], "heading": 2.995, "behaviour": {"notice": 14}},
@@ -86,8 +90,8 @@
     "ridge_wolf_4": {"definition": "trained_wolf", "at": [137.28, 48.91, 186.69], "heading": 2.123, "behaviour": {"notice": 14}},
     "firepit_troll_1": {"definition": "ice_scout", "at": [92.88, 36.92, 61.2], "heading": 1.765, "behaviour": {"notice": 14}},
     "firepit_troll_2": {"definition": "ice_scout", "at": [96.49, 36.7, 63.97], "heading": 2.233, "behaviour": {"notice": 14}},
-    "firepit_troll_3": {"definition": "ice_scout", "at": [99.46, 36.62, 65.22], "heading": 2.671, "behaviour": {"notice": 14}},
-    "firepit_troll_4": {"definition": "ice_scout", "at": [104.68, 36.72, 64.49], "heading": -2.738, "behaviour": {"notice": 14}},
+    "firepit_troll_3": {"definition": "ice_scout", "at": [99.46, 36.62, 65.22], "heading": 2.671, "behaviour": {"notice": 14}, "tags": ["villager_guard_1"]},
+    "firepit_troll_4": {"definition": "ice_scout", "at": [104.68, 36.72, 64.49], "heading": -2.738, "behaviour": {"notice": 14}, "tags": ["villager_guard_1"]},
     "firepit_troll_5": {"definition": "ice_scout", "at": [108.36, 36.68, 62.04], "heading": -2.005, "behaviour": {"notice": 14}},
     "firepit_troll_6": {"definition": "ice_scout", "at": [107.7, 36.99, 56.94], "heading": -1.145, "behaviour": {"notice": 14}},
     "firepit_wolf_1": {"definition": "trained_wolf", "at": [97.04, 37.19, 58.15], "heading": 1.125, "behaviour": {"notice": 14}},
@@ -147,11 +151,11 @@
     "fork_wolf_3": {"definition": "trained_wolf", "at": [212.9, 37.78, 165.17], "heading": 0.224, "behaviour": {"notice": 12}},
     "ice_cave_troll_1": {"definition": "ice_scout", "at": [244.69, 40.13, 183.23], "heading": -2.742, "behaviour": {"notice": 14}},
     "ice_cave_troll_2": {"definition": "ice_scout", "at": [239.76, 41.1, 187.24], "heading": -3.018, "behaviour": {"notice": 14}},
-    "ice_cave_troll_3": {"definition": "ice_scout", "at": [238.93, 41.26, 180.74], "heading": -3.02, "behaviour": {"notice": 14}},
+    "ice_cave_troll_3": {"definition": "ice_scout", "at": [238.93, 41.26, 180.74], "heading": -3.02, "behaviour": {"notice": 14}, "tags": ["villager_guard_2"]},
     "ice_cave_troll_4": {"definition": "ice_scout", "at": [234.37, 40.56, 174.14], "heading": 2.861, "behaviour": {"notice": 14}},
     "ice_cave_wolf_1": {"definition": "trained_wolf", "at": [238.91, 40.68, 173.41], "heading": -2.918, "behaviour": {"notice": 14}},
     "ice_cave_wolf_2": {"definition": "trained_wolf", "at": [248.41, 40.21, 180.3], "heading": -2.501, "behaviour": {"notice": 14}},
-    "ice_cave_guard": {"definition": "big_mean_ice_troll", "at": [246.82, 41.22, 175.93], "heading": -2.41, "behaviour": {"notice": 14, "preset": "howling_ice_troll"}},
+    "ice_cave_guard": {"definition": "big_mean_ice_troll", "at": [246.82, 41.22, 175.93], "heading": -2.41, "behaviour": {"notice": 14, "preset": "howling_ice_troll"}, "tags": ["villager_guard_2"]},
     "bend_wolf_1": {"definition": "trained_wolf", "at": [219.0, 37.1, 106.0], "heading": 0.29, "behaviour": {"notice": 15, "move_speed": 2.65, "patrol_to": [232.3, 41.25, 150.5]}},
     "bend_wolf_2": {"definition": "trained_wolf", "at": [220.5, 37.1, 106.0], "heading": 0.29, "behaviour": {"notice": 15, "move_speed": 2.65, "patrol_to": [233.8, 41.25, 150.5]}},
     "bend_wolf_3": {"definition": "trained_wolf", "at": [222.0, 37.1, 106.0], "heading": 0.29, "behaviour": {"notice": 15, "move_speed": 2.65, "patrol_to": [235.3, 41.15, 150.5]}},
@@ -190,8 +194,8 @@
     "fence_4": {"definition": "ice_scout", "at": [92.07, 23.8, 86.9], "heading": 1.397, "behaviour": {"notice": 13}},
     "logs_1": {"definition": "ice_scout", "at": [66.67, 21.0, 92.35], "heading": 1.847, "behaviour": {"notice": 13}},
     "logs_2": {"definition": "ice_scout", "at": [69.91, 21.01, 90.15], "heading": 1.747, "behaviour": {"notice": 13}},
-    "logs_3": {"definition": "ice_scout", "at": [71.96, 21.1, 82.13], "heading": 1.042, "behaviour": {"notice": 13}},
-    "logs_4": {"definition": "trained_wolf", "at": [68.61, 21.09, 75.9], "heading": 0.836, "behaviour": {"notice": 13}},
+    "logs_3": {"definition": "ice_scout", "at": [71.96, 21.1, 82.13], "heading": 1.042, "behaviour": {"notice": 13}, "tags": ["villager_guard_3"]},
+    "logs_4": {"definition": "trained_wolf", "at": [68.61, 21.09, 75.9], "heading": 0.836, "behaviour": {"notice": 13}, "tags": ["villager_guard_3"]},
     "logs_5": {"definition": "ice_scout", "at": [69.95, 21.0, 73.4], "heading": 0.69, "behaviour": {"notice": 13}},
     "hut_house": {
       "definition": "wolf_house",
@@ -257,6 +261,24 @@
     }
   ],
   "script": [
+    {
+      "id": "free_villager_1",
+      "when": {"talked": {"tag": "actor:villager_1"}},
+      "once": true,
+      "do": [{"on": "actor:villager_1", "rescue": {}}, {"on": "actor:villager_1", "leave": {}}]
+    },
+    {
+      "id": "free_villager_2",
+      "when": {"talked": {"tag": "actor:villager_2"}},
+      "once": true,
+      "do": [{"on": "actor:villager_2", "rescue": {}}, {"on": "actor:villager_2", "leave": {}}]
+    },
+    {
+      "id": "free_villager_3",
+      "when": {"talked": {"tag": "actor:villager_3"}},
+      "once": true,
+      "do": [{"on": "actor:villager_3", "rescue": {}}, {"on": "actor:villager_3", "leave": {}}]
+    },
     {
       "id": "secure_the_area",
       "when": {"fight_started": {"after_ms": 16000}},
@@ -332,6 +354,8 @@
     "wheel_coins": 1
   },
   "source": [
+    {"kind": "client", "evidence": "Global.Text 71538: rescue villagers from the vile ice trolls in the Howling Hills; 140018 Snowhill Villager. Models.txt 837 human_m_snowhill.adr."},
+    {"kind": "reconstructed", "evidence": "(R) The three villagers of Warrior: Rescue and Reclaim (quest 3958715): their places, their two guards each and the click that frees them. They open no goal of the fight and block nothing."},
     {"kind": "video", "evidence": "kpRQm2dl3Ac 89-96s and kXeF2h7Xsoo 50-57s: a single Wolf House against the rock before the bridge; a wolf emerges in a flash and the house bursts in a brown cloud. No patrol at this end. kpRQm2dl3Ac 101-103s and kXeF2h7Xsoo 60-62s: Big Mean Ice Troll with one unlabelled wolf on either side at the far end."},
     {"kind": "video", "evidence": "kpRQm2dl3Ac 19–30s: two Ice Trolls before the fork, small trolls and three wolves at the split. 70–82s: a Big Mean Ice Troll, four small trolls and two wolves inside the ice cave. Its entrance is off the main trail."},
     {"kind": "video", "evidence": "kXeF2h7Xsoo (2013) 20–40s: minimap cluster moves from the bridge approach to the bend while the cave cluster stays put. 40–46s: the second pack meets the player at the fence. l9KGu6gpmC4 7.3–9.5s: dark wolves ahead of small trolls. This pack is not visible at the bend in the slower 2010 clear."},

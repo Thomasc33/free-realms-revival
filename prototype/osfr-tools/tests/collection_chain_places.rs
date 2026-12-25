@@ -11,6 +11,9 @@
 
 #[path = "support/json.rs"]
 mod json;
+#[allow(dead_code)]
+#[path = "support/npc_quest_chain.rs"]
+mod npc_quest_chain;
 #[path = "support/pickup_fixture.rs"]
 mod pickup_fixture;
 
@@ -48,10 +51,8 @@ fn collected(game: &Gameplay, entry: i32) -> bool {
 }
 
 fn completed(game: &Gameplay, collection: i32) -> bool {
-    ledger(game)["completed"]
-        .as_array()
-        .unwrap()
-        .contains(&json!(collection))
+    game.state().progression_extras.is_some()
+        && ledger(game)["completed"].as_array().unwrap().contains(&json!(collection))
 }
 
 fn place(entry: i32) -> [f32; 3] {
@@ -79,6 +80,9 @@ fn a_reward_item_and_a_token_each_name_the_next_sets_entry() {
     let catalogue = catalogue();
     // Forks pays the Wooden Spoon, which is an entry of Spoons.
     assert_eq!(catalogue.chain_entries(FORKS), [WOODEN_SPOON_ENTRY]);
+    // Packages pay the Sanctuary Postcard, postcards the Penguin Stamp.
+    assert_eq!(catalogue.chain_entries(97), [688]);
+    assert_eq!(catalogue.chain_entries(96), [681]);
     assert_eq!(
         catalogue.chain_entries(STILLWATER_CROSSING),
         [STILLWATER_NEWBIE]
@@ -313,4 +317,42 @@ fn an_entry_only_row_whose_entry_is_held_is_left_out_of_the_draw() {
         assert_ne!(item, 0, "seed {seed} drew a row that gives nothing");
     }
     assert!(entry_only > 0, "the pool no longer holds an entry-only row");
+}
+
+#[test]
+fn a_finished_quest_that_pays_a_collections_item_fills_its_entry_once() {
+    // An older save has the four easy Tower Defense quests behind it and none of their medals:
+    // the Easy Defender collection finishes on the next steps, and pays once.
+    const EASY_DEFENDER: i32 = 279;
+    let fixture = npc_quest_chain::Fixture::new().with_bulk_quests();
+    for file in ["collection_catalogue.json", "collection_coins.json", "collection_places.json"] {
+        fixture.copy_content(file);
+    }
+    let mut state = Gameplay::load(fixture.path(), None).expect("content loads").state();
+    let done = [3_170_001, 3_170_004, 3_170_007, 3_170_010];
+    state.npc_quests = Some(
+        serde_json::from_value(json!({
+            "version": 1,
+            "character_id": npc_quest_chain::CHARACTER,
+            "quests": done.map(|id| (id.to_string(), json!({"status": "completed", "counts": [1, 1, 1, 1, 1]})))
+                .into_iter().collect::<std::collections::BTreeMap<_, _>>(),
+            "pending_offer": null,
+            "pending_turnin": null,
+            "pending_turnin_actor": null,
+            "selected_quest_id": null,
+            "auto_switch_selected": false,
+        }))
+        .expect("a quest state"),
+    );
+    let mut game = fixture.game(Some(state));
+    assert!(!completed(&game, EASY_DEFENDER));
+    let who = npc_quest_chain::character_at(0, [5_000.0, 0.0, 5_000.0]);
+    for step in 0..4 {
+        assert!(!completed(&game, EASY_DEFENDER));
+        assert!(game.on_location(&who, step * 1_000).unwrap().changed, "step {step}");
+    }
+    assert!(completed(&game, EASY_DEFENDER));
+    let before = ledger(&game);
+    game.on_location(&who, 9_000).unwrap();
+    assert_eq!(ledger(&game), before, "paid once");
 }

@@ -5,6 +5,11 @@
 //! tick beside the shared fields.
 use super::*;
 use osfr_tools::npc_interaction;
+
+/// Realm events, boards and goals (`osfr_tools::realm_events`); nested: no hub line.
+#[path = "realm_routing.rs"]
+pub(super) mod realm_routing;
+pub(super) use realm_routing::running_events;
 use osfr_tools::world_events::{self, WorldEventCommand};
 
 /// (R) Runs use the public open world: zone 0 keeps the startup instance id 0 (`World::stage_public`).
@@ -56,6 +61,9 @@ pub(super) fn application(
                 return None;
             }
             let (instance, position, _) = place?;
+            if let Some(replies) = realm_routing::click(world, session, request.target) {
+                return Some(deliveries(session, replies));
+            }
             let replies =
                 world
                     .world_events
@@ -151,6 +159,10 @@ pub(super) fn apply(
     now_ms: u64,
     command: WorldEventCommand,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    if let Some(reply) = realm_routing::command(world, &command) {
+        admin.sender.queue_message(&wrap_application(&osfr_tools::chat::system(&reply)))?;
+        return Ok(());
+    }
     let reply = match command {
         WorldEventCommand::Start(key) => start(admin, world, now_ms, &key),
         WorldEventCommand::Stop(key) if world.world_events.stop(&key) => {
@@ -193,6 +205,7 @@ pub(super) fn schedule(world: &mut SharedWorld, options: &Options) {
     let Some(dir) = options.content.as_deref() else {
         return;
     };
+    world.realm = realm_routing::load(dir, options);
     match world_events::load_scheduled(dir) {
         Ok(events) => world.world_events.schedule(
             events,

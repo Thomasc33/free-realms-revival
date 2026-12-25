@@ -5,7 +5,7 @@ use osfr_tools::{content, inventory, opening, profiles, quest_engine, rewards, s
 
 use content::ContentDb;
 use inventory::Inventory;
-use opening::{OpeningEngine, OpeningEvent, OpeningOutcome, OpeningTrigger};
+use opening::{OpeningEngine, OpeningEvent, OpeningOutcome, OpeningStage, OpeningTrigger, goal_line};
 use profiles::ProfileState;
 use quest_engine::{
     CharacterEligibility, ObjectiveKind, OutboundMessage, QuestDefinition, QuestDenial,
@@ -716,6 +716,21 @@ fn reward_summaries(outcome: &OpeningOutcome) -> Vec<QuestRewardSummary> {
         .collect()
 }
 
+/// The quest engine's `line` in the words the opening engine has for players.
+fn in_the_openings_words(line: &str, stages: &[OpeningStage]) -> String {
+    for goal in stages.iter().flat_map(|stage| &stage.objectives) {
+        let count = (line.strip_prefix(&format!("{}: ", goal.description)))
+            .and_then(|rest| rest.strip_suffix(&format!("/{}.", goal.required)));
+        if let Some(count) = count {
+            return goal_line(goal, count.parse().unwrap());
+        }
+    }
+    if line.starts_with("Opening story complete.") {
+        return "You finished the opening story.".into();
+    }
+    line.replace(" Talk to its guide.", "")
+}
+
 #[test]
 fn source_tagged_opening_fixture_matches_the_existing_seventeen_stage_engine() {
     let (directory, mut legacy) = fixture_actors();
@@ -804,6 +819,7 @@ fn source_tagged_opening_fixture_matches_the_existing_seventeen_stage_engine() {
         );
     }
 
+    let new_messages: Vec<_> = new_messages.iter().map(|line| in_the_openings_words(line, &stages)).collect();
     assert_eq!(old_messages, new_messages);
     assert_eq!(old_rewards, new_rewards);
     assert!(legacy.complete());

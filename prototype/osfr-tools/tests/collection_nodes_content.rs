@@ -3,7 +3,7 @@
 
 use osfr_tools::{
     collection_catalogue::CollectionCatalogueContent,
-    harvest_nodes::{GatheringNodes, HarvestNodesContent, NodePresentation},
+    harvest_nodes::{GatheringNodes, HarvestNodesContent, NodeChange, NodePresentation},
 };
 use std::{
     collections::{BTreeSet, HashMap},
@@ -126,7 +126,14 @@ fn pools_reference_types_and_spawns_fit_the_caps_and_respawn_policy() {
             .unwrap_or_else(|| panic!("spawn {} names an unknown pool", spawn.id));
         assert_eq!(spawn.zone_definition_id, pool.zone_definition_id);
     }
-    for pool in content.pools.iter().filter(|pool| pool.game_id.is_none()) {
+    // A job's own finds come in the kinds its sources name, not always in both.
+    let one_job: BTreeSet<_> = (content.node_types.iter())
+        .filter(|kind| kind.only_job.is_some())
+        .map(|kind| kind.key.as_str())
+        .collect();
+    for pool in (content.pools.iter())
+        .filter(|pool| pool.game_id.is_none() && !one_job.contains(pool.node_type.as_str()))
+    {
         let pair = pool.key.strip_suffix("-rare").map(str::to_owned)
             .unwrap_or_else(|| format!("{}-rare", pool.key));
         assert!(pools.contains_key(pair.as_str()), "{} lacks its common/rare pair", pool.key);
@@ -489,6 +496,53 @@ fn the_gathering_loader_reads_collection_nodes() {
     assert!(GatheringNodes::load(&empty.0).unwrap().is_none());
 }
 
+/// An imported row, a fan wiki's line, or a marked guess.
+fn is_sourced(tag: Option<&str>) -> bool {
+    tag.is_some_and(|tag| ["sanctuary@10f129e:", "wiki:", "(R) "].iter().any(|from| tag.starts_with(from)))
+}
+
+/// Mail supplies, kart, derby and soccer materials lie in the open world for one job only.
+#[test]
+fn a_find_for_one_job_shows_only_to_that_job() {
+    let dir = TempDir::new();
+    fs::copy(data_file(FILE), dir.0.join(FILE)).unwrap();
+    let mut nodes = GatheringNodes::load(&dir.0).unwrap().unwrap();
+    let mut now = 0;
+    let mut shown = BTreeSet::new();
+    let mut look = |nodes: &mut GatheringNodes, job| {
+        nodes.set_job(job);
+        now += 1_000;
+        for change in nodes.sync(now, false) {
+            match change {
+                NodeChange::Show(actor) => assert!(shown.insert(actor.guid)),
+                NodeChange::Hide { guid, .. } => assert!(shown.remove(&guid)),
+            }
+        }
+        shown.clone()
+    };
+    let everybody = look(&mut nodes, None);
+    let content = load();
+    for (job, pools) in [
+        (4, &["post-offices", "mailboxes-rare"][..]),
+        (48, &["race-tracks-kart", "race-tracks-kart-rare"]),
+        (49, &["race-tracks-derby-rare"]),
+        (52, &["soccer-field"]),
+    ] {
+        let own = look(&mut nodes, Some(job));
+        let expected = (content.pools.iter())
+            .filter(|pool| pools.contains(&pool.key.as_str()))
+            .map(|pool| pool.max_active_nodes as usize)
+            .sum::<usize>();
+        assert!(expected > 0 && everybody.is_subset(&own));
+        let finds: Vec<_> = own.difference(&everybody).copied().collect();
+        assert_eq!(finds.len(), expected, "job {job}");
+        // Another job neither sees nor gets them.
+        assert_eq!(look(&mut nodes, Some(1)), everybody);
+        let at = nodes.actors().find(|actor| actor.guid == finds[0]).unwrap().position;
+        assert!(nodes.admit_collect(finds[0], 0, at, false).is_err());
+    }
+}
+
 #[test]
 fn provenance_and_policy_tags_are_present() {
     let content = load();
@@ -500,12 +554,7 @@ fn provenance_and_policy_tags_are_present() {
             assert!(pool.source_tag.as_deref().is_some_and(|tag| tag.starts_with("video:")));
             continue;
         }
-        assert!(
-            pool.source_tag
-                .as_deref()
-                .unwrap_or("")
-                .starts_with("sanctuary@10f129e:")
-        );
+        assert!(is_sourced(pool.source_tag.as_deref()));
         assert_eq!(
             pool.source_tags.get("max_active_nodes").map(String::as_str),
             Some("community_policy_R")
@@ -528,12 +577,7 @@ fn provenance_and_policy_tags_are_present() {
             assert!(spawn.source_tags["heading"].starts_with("(R) "));
             continue;
         }
-        assert!(
-            spawn.source_tag
-                .as_deref()
-                .unwrap_or("")
-                .starts_with("sanctuary@10f129e:")
-        );
+        assert!(is_sourced(spawn.source_tag.as_deref()));
         let position = &spawn.source_tags["position"];
         assert!(
             position == "community_policy_R" || position.starts_with("(R) ") && position.len() > 4,

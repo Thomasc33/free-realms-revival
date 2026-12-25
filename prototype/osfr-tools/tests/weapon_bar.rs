@@ -22,6 +22,8 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
+#[path = "common/content_copy.rs"]
+mod content_copy;
 #[path = "common/job_playtest.rs"]
 mod job_playtest;
 
@@ -340,6 +342,88 @@ fn an_operator_teaches_a_job_and_undoes_it_while_an_unknown_job_waits() {
     let undo = Change::between(&before, &after).inverse();
     game.admin_edit(&Edit::Apply(undo), 1, 200).unwrap();
     assert_eq!(game.state().profiles, jobs);
+}
+
+/// Two hammers of one kind in other colours: the undo puts on the one that was worn, and the
+/// others nearby see it.
+#[test]
+fn the_undo_of_a_clothes_change_puts_the_same_piece_on_again() {
+    let fixture = Fixture::new();
+    let (game, _) = fixture.game();
+    let mut worn = game.state();
+    let first = equipped_item(&game, BRAWLER, 7);
+    let second = 9_000;
+    let mut item = worn.inventory.items.iter().find(|item| item.id == first).unwrap().clone();
+    (item.id, item.tint) = (second, item.tint + 5);
+    worn.inventory.items.push(item);
+    worn.inventory.next_instance_id = Some(i64::from(second) + 1);
+    let hand = |row: &&mut osfr_tools::inventory::EquippedItem| (row.profile_id, row.slot) == (BRAWLER, 7);
+    worn.inventory.equipment.iter_mut().find(hand).unwrap().item_id = second;
+    let mut bare = worn.clone();
+    bare.inventory.equipment.iter_mut().find(hand).unwrap().item_id = 0;
+    let undo = Change::between(&worn, &bare).inverse();
+    let mut game = Gameplay::load(fixture.content(), Some(bare)).unwrap();
+    let undone = game.admin_edit(&Edit::Apply(undo), 1, 200).unwrap();
+    assert_eq!(equipped_item(&game, BRAWLER, 7), second);
+    assert!(undone.nearby.iter().any(|packet| packet.starts_with(&[35, 0, 6, 0])));
+}
+
+/// The Night Light (of the pack Odd Jobs) goes into the weapon hand of any job, and the job's own
+/// weapon comes back after it with the same bar.
+#[test]
+fn every_jobs_own_weapon_comes_back_after_the_night_light() {
+    const NIGHT_LIGHT: i32 = 3_504_004;
+    let bar = |out: &Outcome| {
+        let bars = out.replies.iter().filter(|packet| packet.starts_with(&[36, 0, 5, 0]));
+        bars.last().cloned()
+    };
+    let character = CharacterState { guid: 1, zone_id: 0, position: [0.0; 3], rotation: [0.0; 3] };
+    // What players have, with every job.
+    let fixture = Fixture(PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("night-light-{}", std::process::id())));
+    for from in ["data/content", "data/release"] {
+        content_copy::copy_tree(&Path::new(env!("CARGO_MANIFEST_DIR")).join(from), fixture.content());
+    }
+    let world = Fixture(fixture.0.with_extension("world"));
+    let pack = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packs/plus-outfits-oddjobs");
+    osfr_tools::mods::build(fixture.content(), &[pack], world.content()).unwrap();
+    let released = |state| {
+        let mut game = Gameplay::load(world.content(), state).unwrap();
+        game.set_dev_tools(true);
+        game.set_role(AccountRole::Admin);
+        game
+    };
+    let mut armed_jobs = Vec::new();
+    for job in [2, 4, 11, 12, 14, 16, 32, 35, 43, 45, 48, 49, 52, 120, 137] {
+        let mut game = released(None);
+        // A new character knows one of them already.
+        if game.admin_edit(&Edit::Job(job, JobSet::Learn { active: true }), 1, 100).is_err() {
+            game.admin_edit(&Edit::Job(job, JobSet::Activate), 1, 100).unwrap();
+        }
+        let own = equipped_item(&game, job, 7);
+        if own == 0 {
+            continue;
+        }
+        let off = game.handle_in_world(&unequip(7, job), &character, 1_000).unwrap();
+        let armed = game.handle_in_world(&equip(own, job, 7), &character, 2_000).unwrap();
+        assert_eq!(equipped_item(&game, job, 7), own, "job {job}");
+        // A pickaxe and the like are tools: they have no bar.
+        let fights = bar(&armed).is_some();
+        assert!(!fights || bar(&armed) != bar(&off), "job {job}");
+        let light = give(&mut game, &character, NIGHT_LIGHT, 3_000);
+        let held = game.handle_in_world(&equip(light, job, 7), &character, 4_000).unwrap();
+        assert!(!fights || bar(&held) != bar(&armed), "job {job}");
+        assert_eq!(equipped_item(&game, job, 7), light, "job {job}");
+        // The player leaves with the light in hand and comes back.
+        let mut game = released(Some(game.state()));
+        let again = game.handle_in_world(&equip(own, job, 7), &character, 5_000).unwrap();
+        assert_eq!(equipped_item(&game, job, 7), own, "job {job}");
+        assert_eq!(bar(&again), bar(&armed), "job {job}");
+        if fights {
+            armed_jobs.push(job);
+        }
+    }
+    println!("jobs with a weapon bar: {armed_jobs:?}");
+    assert!(armed_jobs.len() > 5, "{armed_jobs:?}");
 }
 
 #[test]

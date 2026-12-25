@@ -1621,10 +1621,10 @@ fn a_failed_quest_event_for_one_player_does_not_stop_the_other() {
 }
 
 /// Mongo's default reach/attack schedule: stand still at the boss and let the arena
-/// tick until the player is knocked out.
+/// tick until the player has used up the battle's knockouts.
 fn lose_mongo(game: &mut Gameplay, character: &mut CharacterState, at: &mut u64) {
     character.position = mongo_position(game);
-    for _ in 0..400 {
+    for _ in 0..4_000 {
         *at += 1_000;
         game.tick(character, *at).expect("the arena tick runs");
         if active_phase(game) == Some(EncounterPhase::Lost) {

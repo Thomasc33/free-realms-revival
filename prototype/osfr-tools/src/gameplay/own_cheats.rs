@@ -75,13 +75,17 @@ impl Gameplay {
     /// (R) A coin booster counts here too. Its text only says "earning extra money"; no source
     /// shows whether the original game raised the coins of a craft or a gathering game.
     pub(super) fn grant_earned(&mut self, coins: u32, items: &[(i32, u32)], out: &mut Outcome) -> io::Result<()> {
-        self.grant_reward(self.payout_boost().coins(coins), items, out)
+        let coins = self.payout_boost().coins(coins);
+        self.grant_reward(coins, items, out)?;
+        self.inventory.note_earned_coins(coins);
+        Ok(())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::consumable_effects::{Boosted, Kind, Spec};
 
     #[test]
     fn rates_multiply_payouts_on_top_of_boosters_and_not_cheats() {
@@ -92,28 +96,51 @@ mod tests {
         let huge = Boost { stars: u32::MAX, coins: u32::MAX }.at_rates(1000, 1000);
         assert_eq!(huge.coins(u32::MAX), u32::MAX);
 
-        let content = Path::new(env!("CARGO_MANIFEST_DIR")).join("data/content");
-        let paid = |rate: &str| {
+        let paid = |rate: &str, booster: u32| {
             let mut rules = ServerRules::default();
             rules.set("coin_rate", rate).unwrap();
             rules.set("xp_rate", rate).unwrap();
-            let mut game = Gameplay::load(&content, None).unwrap();
+            let mut game = super::super::t013_objective_events::game();
             game.set_game_rules(GameRuleSet::new(Default::default(), rules.policy()));
+            let kind = Kind::Boost { raises: Boosted::Coins, percent: booster };
+            let spec = Spec { kind, duration_ms: 60_000, icon_id: 1157, name_id: 2440 };
+            if booster > 0 {
+                game.consumable_effects.apply(77, [0.0; 3], spec, 0).unwrap();
+            }
             let mut out = Outcome::default();
             let quest = QuestOutcome {
                 rewards: vec![crate::quests::QuestReward { quest_id: 0, coins: 100, items: Vec::new() }],
                 ..Default::default()
             };
             game.apply_quest(quest, &mut out).unwrap();
-            // Mining, harvesting, mail and hunts pay their coins through here, crafts the same way.
+            // Mining, harvesting, mail and hunts pay their coins through here.
             let win = crate::minigame::WinPayout { coins: 100, ..Default::default() };
             let won = crate::mining::Type8Outcome { completed: true, payout: Some(win), ..Default::default() };
             game.apply_type8(super::super::Gather::Artifact, won, &mut out).unwrap();
+            let cook = crate::recipes::CraftingJob::Chef;
+            game.profiles_mut().unwrap().unlock(cook.profile_id()).unwrap();
+            game.profiles_mut().unwrap().activate(cook.profile_id()).unwrap();
+            game.games_window_craft = true;
+            let craft = crate::recipe_book::CraftOutcome {
+                transaction: Some(crate::recipe_book::CraftTransaction {
+                    consumes: Vec::new(),
+                    grants: vec![(2862, 1)],
+                    experience_points: 0,
+                }),
+                completed: true,
+                changed: true,
+                payout: Some(crate::minigame::WinPayout { coins: 100, ..Default::default() }),
+                ..Default::default()
+            };
+            let at = CharacterState { guid: 77, zone_id: 0, position: [0.; 3], rotation: [0., 0., 1.] };
+            game.apply_craft(cook, craft, &at, &mut out).unwrap();
             let earned = game.inventory.state().coins;
             game.grant_reward(10, &[], &mut out).unwrap();
+            assert_eq!(game.inventory.take_earned_coins(), earned, "each pay counts once, a gift never");
             (earned, game.inventory.state().coins - earned)
         };
-        assert_eq!(paid("100"), (200, 10));
-        assert_eq!(paid("250"), (500, 10));
+        assert_eq!(paid("100", 0), (300, 10));
+        assert_eq!(paid("250", 0), (750, 10));
+        assert_eq!(paid("100", 50), (450, 10));
     }
 }

@@ -10,12 +10,39 @@
         "encounters": [
           {
             "id": "main",
-            "goals": [],
+            "goals": [
+              {
+                "kind": "fight_goal",
+                "id": 1,
+                "fight_id": 14134,
+                "goal": "pests",
+                "count": 11,
+                "source": [
+                  {
+                    "kind": "reconstructed",
+                    "evidence": "(R) fights/14134.json goal 'pests'"
+                  }
+                ]
+              },
+              {
+                "kind": "fight_goal",
+                "id": 2,
+                "fight_id": 14134,
+                "goal": "bonus",
+                "count": 1,
+                "source": [
+                  {
+                    "kind": "reconstructed",
+                    "evidence": "(R) fights/14134.json goal 'bonus'"
+                  }
+                ]
+              }
+            ],
             "rewards": [],
             "source": [
               {
                 "kind": "reconstructed",
-                "evidence": "(R) No script runs (scripts/dungeon_fights.py): its entrance names no fight, and no fork battle stands behind it."
+                "evidence": "(R) Goals map onto fights/14134.json, written by hand from the client's texts."
               }
             ]
           }

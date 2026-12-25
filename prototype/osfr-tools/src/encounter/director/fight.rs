@@ -252,6 +252,9 @@ pub struct Rules {
     pub power_up: Option<String>,
     /// (R) Seconds a knocked-out player waits before standing up inside the fight.
     pub recover_s: u32,
+    /// (R) Percent of enemy damage that lands while the player is alone in the run; a shared
+    /// run always takes all of it.
+    pub alone_damage_percent: u32,
     pub wire: WireSwitches,
 }
 
@@ -268,6 +271,7 @@ impl Default for Rules {
             score: Score::default(),
             power_up: None,
             recover_s: 10,
+            alone_damage_percent: 100,
             wire: WireSwitches::default(),
         }
     }
@@ -1441,9 +1445,10 @@ impl Fight {
             || self.rules.group_max == 0
             || self.rules.group_max as usize > MAX_MEMBERS
             || !(1..=600).contains(&self.rules.recover_s)
+            || !(1..=100).contains(&self.rules.alone_damage_percent)
         {
             return Err(format!(
-                "/rules: knockouts 0..99, group_max 1..{MAX_MEMBERS}, recover_s 1..600"
+                "/rules: knockouts 0..99, group_max 1..{MAX_MEMBERS}, recover_s 1..600, alone_damage_percent 1..100"
             ));
         }
         if self.kind == Kind::Duel && !self.rules.solo {

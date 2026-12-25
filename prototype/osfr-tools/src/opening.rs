@@ -222,6 +222,41 @@ pub struct OpeningEngine {
     selected_profile: Option<i32>,
 }
 
+/// One objective for the player. The content's own wording is a worker's note in places, and saves
+/// hold its hash, so it is put right here.
+pub fn goal_line(goal: &OpeningObjective, count: u32) -> String {
+    let text = plain(&goal.description);
+    if goal.required > 1 {
+        format!("{text} ({count} of {}).", goal.required)
+    } else if count == goal.required {
+        format!("Done: {text}.")
+    } else {
+        format!("{text}.")
+    }
+}
+
+fn plain(description: &str) -> String {
+    let mut text = description.to_owned();
+    for (from, to) in [
+        (" Board tuning, consumption and tint selection are local reconstructions.", ""),
+        (" using the native Jobs menu", " in the Jobs menu"),
+        (" native Jobs menu", " Jobs menu"),
+        ("Complete the original cooking game to make", "Cook"),
+        ("Win the original forging game to make", "Forge"),
+        (" for the local bonus contract", ""),
+        ("Mine10", "Mine 10"),
+        ("farm fire1", "the first farm fire"),
+        ("farm fire2", "the second farm fire"),
+        ("farm fire3", "the third farm fire"),
+        ("Gloam Artifact1", "the first Gloam Artifact"),
+        ("Gloam Artifact2", "the second Gloam Artifact"),
+        ("Gloam Artifact3", "the third Gloam Artifact"),
+    ] {
+        text = text.replace(from, to);
+    }
+    text.trim_end_matches('.').to_owned()
+}
+
 fn reward_valid(reward: &OpeningReward) -> bool {
     reward.coins <= i32::MAX as u32
         && reward.items.len() <= 16
@@ -644,7 +679,7 @@ impl OpeningEngine {
                 }
                 if command == "turnin" && !accepted {
                     return OpeningOutcome {
-                        messages: vec!["Accept the current step from its guide first.".into()],
+                        messages: vec!["Take the quest first.".into()],
                         ..OpeningOutcome::default()
                     };
                 }
@@ -657,7 +692,7 @@ impl OpeningEngine {
                     .on_interaction(actor)
                     .unwrap_or_else(|_| OpeningOutcome {
                         messages: vec![
-                            "Move within talking distance of the current guide first.".into(),
+                            "Go closer to the one who has the quest.".into(),
                         ],
                         ..OpeningOutcome::default()
                     });
@@ -727,7 +762,7 @@ impl OpeningEngine {
     pub fn on_interaction(&mut self, actor_guid: u64) -> io::Result<OpeningOutcome> {
         if !self.near_actor(actor_guid) {
             return Ok(OpeningOutcome {
-                messages: vec!["Move closer to that opening guide or resource.".into()],
+                messages: vec!["Move closer.".into()],
                 ..OpeningOutcome::default()
             });
         }
@@ -941,10 +976,7 @@ impl OpeningEngine {
                     .saturating_add(quantity)
                     .min(goal.required);
                 outcome.changed = true;
-                outcome.messages.push(format!(
-                    "{}: {}/{}.",
-                    goal.description, progress.counts[i], goal.required
-                ));
+                outcome.messages.push(goal_line(goal, progress.counts[i]));
             }
         }
         let done = progress
@@ -966,14 +998,31 @@ impl OpeningEngine {
             if let Some(next) = self.active_stage() {
                 outcome
                     .messages
-                    .push(format!("Next: {}. Talk to its guide.", next.title));
+                    .push(format!("Next: {}.", next.title));
             } else {
                 outcome.completed_opening = self.complete();
                 outcome.messages.push(
-                    "Opening story complete. Explore your discoveries and return safely.".into(),
+                    "You finished the opening story.".into(),
                 );
             }
         }
         Ok(outcome)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn objectives_are_in_a_players_words() {
+        let content: serde_json::Value = serde_json::from_str(include_str!("../data/release/opening.json")).unwrap();
+        let stages = content["stages"].as_array().unwrap();
+        for goal in stages.iter().flat_map(|stage| stage["objectives"].as_array().unwrap()) {
+            let text = super::plain(goal["description"].as_str().unwrap());
+            for word in ["native", "original", "local", "reconstruct", ". "] {
+                assert!(!text.contains(word), "{text}");
+            }
+            let joined = |pair: &[u8]| pair[0].is_ascii_alphabetic() && pair[1].is_ascii_digit();
+            assert!(!text.as_bytes().windows(2).any(joined), "{text}");
+        }
     }
 }

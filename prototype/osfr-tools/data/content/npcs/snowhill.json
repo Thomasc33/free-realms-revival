@@ -6814,7 +6814,10 @@
         3956060,
         3956123,
         3956055,
-        3956145
+        3956145,
+        3958716,
+        3958717,
+        3958718
       ],
       "quests_given_text": [
         "The Gifting Tree (repeatable once a day), Present Problems, Holiday Cheer, Silversnow's Sapling, Guarding the Gifting Tree, The Perfect Disguise, Robgoblin Robbery Ring, Snowmen Disassembly, An Unexpected Gift, Bye-Bye Supplies!."
@@ -14595,7 +14598,9 @@
       "quest_ids_given": [
         3150021,
         3150022,
-        3150024
+        3150024,
+        3958714,
+        3958715
       ],
       "quests_given_text": [
         "Warrior: Achieve Level 20, Warrior: Hero in the Making, Warrior: A Magical Boost (wiki)."
@@ -21481,7 +21486,11 @@
         3040046,
         3040047,
         3957586,
-        3957410
+        3957410,
+        3958723,
+        3958724,
+        3958725,
+        3958726
       ],
       "quests_given_text": [
         "Defend-Snowhill-from-wolves medal quest (client 2369415669, 2430170184; completion \"dubbed Protector of Snowhill\" 1997264351); Ice Troll Scout follow-up to Howling Hills (client 4058148193); toppled snowmen (3659103661). Titles uncertain: candidates Snowhill Protector (1209734640)."

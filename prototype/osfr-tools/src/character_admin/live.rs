@@ -21,13 +21,14 @@ fn stale(what: &str) -> AdminError {
     AdminError::Conflict(format!("{what} changed since that edit; nothing changed"))
 }
 
-/// The client's equip change (35/6) also goes to the players who can see this one.
-fn share_equip_changes(replies: &[Vec<u8>], out: &mut Outcome) {
+/// The client's equip change (35/6) also goes to the players who can see this one, with the item as
+/// it is: each of them is shown what their own client has (`Inventory::as_seen`).
+fn share_equip_changes(inventory: &Inventory, replies: &[Vec<u8>], out: &mut Outcome) {
     out.nearby.extend(
         replies
             .iter()
             .filter(|reply| reply.starts_with(&[35, 0, 6, 0]))
-            .cloned(),
+            .map(|reply| inventory.change_as_it_is(reply.clone())),
     );
 }
 
@@ -282,7 +283,7 @@ impl Gameplay {
                 .map_err(|error| {
                     refused(format!("job {profile} cannot wear item {item}: {error}"))
                 })?;
-            share_equip_changes(&worn.replies, out);
+            share_equip_changes(&self.inventory, &worn.replies, out);
             out.replies.extend(worn.replies);
             self.resend_bar_after_weapon_change(&before, out)?;
             self.sync_player_level(out);
@@ -645,18 +646,12 @@ impl Gameplay {
         out.replies.extend(unequip);
         out.replies.extend(self.inventory.adopt_state(state)?);
         for row in wear {
-            let definition = self
-                .inventory
-                .state()
-                .items
-                .iter()
-                .find(|item| item.id == row.item_id)
-                .map(|item| item.definition_id)
-                .ok_or_else(|| stale(&format!("equipment slot {}", row.slot)))?;
-            let worn = self
-                .inventory
-                .equip_owned_definition(definition, row.profile_id)?;
-            share_equip_changes(&worn.replies, out);
+            // By its own number: of two shirts of one kind in other colours, the one that was worn.
+            if !self.inventory.state().items.iter().any(|item| item.id == row.item_id) {
+                return Err(stale(&format!("equipment slot {}", row.slot)));
+            }
+            let worn = self.inventory.equip(row.item_id, row.profile_id, row.slot, None)?;
+            share_equip_changes(&self.inventory, &worn.replies, out);
             out.replies.extend(worn.replies);
         }
         self.npc_inventory_events(&before, out)?;

@@ -805,10 +805,7 @@ fn shipped_achievement_rules_join_every_title_by_name() {
 /// Why each `waiting:<event>` row has no trigger yet: the game, hook or data it needs does not
 /// exist. The first segment after `waiting:` is the key; a new waiting row must be listed here.
 const WAITING: &[(&str, &str)] = &[
-    ("group_clear", "the win does not carry the group size (the shared arena is F5's)"),
     ("quest_title", "the wiki questline's last quest has no record in the quest files"),
-    ("quest_disabled", "the target quest's record is disabled (no objectives yet)"),
-    ("dungeon_no_fight", "the dungeon record names no fight yet (F5 maps it)"),
     ("enemy_missing", "no enemy of that name exists in the enemy or fight files"),
     ("recipes_unlearnable", "learn_recipe refuses recipes with no pattern item; quests teach 8 of 36"),
     ("questline", "the questline has no quest records yet"),
@@ -816,12 +813,6 @@ const WAITING: &[(&str, &str)] = &[
     ("pvp_duel_won_with_gleam", "no PvP duel and no Gleam Strength buff"),
     ("pvp_duel_won_with_gloam", "no PvP duel and no Gloam Power buff"),
     ("pvp_duel_won_with_buff", "no PvP duel and no Gleam/Gloam buff"),
-    ("cow_tipped", "no cow-tipping interaction exists"),
-    ("checkers_win", "checkers.rs raises no minigame result (MG's file)"),
-    ("chess_win", "chess_service.rs raises no minigame result (MG's file)"),
-    ("coins_rewarded", "no lifetime count of coins paid by rewards (rewards.rs, shared)"),
-    ("marketplace_visited", "the Marketplace window open is not an event (F3's file)"),
-    ("rocket_launched", "housing placement raises no event (PL's files)"),
     ("tcg_cards_played", "the card DLL plays the game; the server sees only win/loss and time"),
     ("tcg_cards_played_type", "the card DLL plays the game; the server sees only win/loss and time"),
     ("tcg_battle_margin", "the card DLL plays the game; the server sees only win/loss and time"),
@@ -830,12 +821,6 @@ const WAITING: &[(&str, &str)] = &[
     ("tcg_point_margin", "the card DLL plays the game; the server sees only win/loss and time"),
     ("spooktacular_three_of_three", "the One/Two/Three of Three fight is not built"),
     ("spooktacular_great_scare", "The Great Scare quest is not built"),
-    ("costume_shop_visited", "no Dress Up! costume shop visit event"),
-    ("gifting_tree_gift", "the Snowhill Gifting Tree is not built"),
-    ("snowhill_presents_solved", "the present-thief quest is not built"),
-    ("gifting_tree_saved", "the Snowhill Gifting Tree is not built"),
-    ("snow_days_dailies", "the Snow Days dailies are not all built"),
-    ("snowball_fighting_win", "Snowball Fighting (SB) is being built; it raises this event"),
     ("eight_bit_meep_summoned", "the 8-Bit Meep pet is not built"),
     ("love_arrows_hit_stone_heart", "the Stone Heart arrow game is not built"),
     // A68: live 2014 rows with no counter yet.
@@ -982,7 +967,7 @@ fn every_achievement_has_a_trigger_or_a_stated_reason() {
                     problems.push(format!("{name}: quest {arg} is not repeatable"));
                 }
             }
-            "event_repeat_completions" => {
+            "event_repeat_completions" | "event_repeats_each" => {
                 if !repeatable.values().any(|event| event.as_str() == Some(arg)) {
                     problems.push(format!("{name}: event {arg} has no repeatable quest"));
                 }
@@ -999,7 +984,7 @@ fn every_achievement_has_a_trigger_or_a_stated_reason() {
                     }
                 }
             }
-            "dungeon_clear" => {
+            "dungeon_clear" | "group_clear" => {
                 if !has_fight(arg) {
                     problems.push(format!("{name}: dungeon {arg} names no fight, so it can never clear"));
                 }
@@ -1036,7 +1021,8 @@ fn every_achievement_has_a_trigger_or_a_stated_reason() {
             "quest_completed_count" | "pet_trick" | "consumable_use" | "tcg_win"
             | "tcg_win_under" | "join_dance_team" | "job_rank_max" | "opening_complete"
             | "pets_owned" | "mounts_owned" | "recipes_all" | "style_card_equipped"
-            | "house_visited" | "house_customized" | "house_items_max" => {}
+            | "coins_rewarded" | "marketplace_visited" | "costume_shop_visited" | "cow_tipped"
+            | "rocket_launched" | "house_visited" | "house_customized" | "house_items_max" => {}
             other => problems.push(format!("{name}: unknown counter kind {other}")),
         }
         if threshold.is_none_or(|t| t == 0) {

@@ -4,7 +4,7 @@
 //! every end of the round zones the player back to the kept pose, once. The round itself is
 //! `crate::fishing_service`; this file only binds it to the session.
 use super::*;
-use crate::fishing_service::{Change, FISHERMAN_PROFILE};
+use crate::fishing_service::{Caught, Change, FISHERMAN_PROFILE};
 
 #[derive(Clone, Debug)]
 pub(super) struct FishingHole {
@@ -59,13 +59,15 @@ impl Gameplay {
         hole.or_else(|| self.derby_arena_loaded())
             .or_else(|| self.pirates_arena_loaded())
             .or_else(|| self.garage_loaded())
+            .or_else(|| self.area_loaded())
     }
 
     /// The scene a fishing hole or (L931) the derby arena put the player in.
     pub(super) fn minigame_scene(&self) -> Option<&crate::zone_transition::ZoneTransition> {
         let hole = self.fishing_hole.as_ref().map(|hole| &hole.scene);
         let pirates = (self.pirates.as_ref().map(|arena| &arena.scene))
-            .or_else(|| self.garage.as_ref().map(|garage| &garage.scene));
+            .or_else(|| self.garage.as_ref().map(|garage| &garage.scene))
+            .or_else(|| self.area_scene());
         hole.or_else(|| self.derby_arena_scene()).or(pirates)
     }
 
@@ -76,6 +78,7 @@ impl Gameplay {
         hole.is_some_and(|scene| u32::try_from(scene.id) == Ok(character.zone_id))
             || self.derby_arena_scene().is_some()
             || self.pirates.is_some()
+            || self.area_scene().is_some()
             || self.garage.as_ref().is_some_and(|garage| garage.entered)
     }
 
@@ -95,6 +98,7 @@ impl Gameplay {
         let garage = (self.garage.as_ref().filter(|visit| visit.entered))
             .map(|visit| visit.return_to.clone());
         self.house_return().or(hole).or(arena).or(pirates).or(garage)
+            .or_else(|| self.area_return())
             .or_else(|| self.encounter.as_ref()?.rehearsal_return().cloned())
     }
 
@@ -114,6 +118,7 @@ impl Gameplay {
             .or(arena)
             .or(pirates)
             .or(garage)
+            .or_else(|| self.abandon_area())
             .or_else(|| self.encounter.as_mut()?.abandon_rehearsal())
     }
 
@@ -137,6 +142,25 @@ impl Gameplay {
         Ok(out)
     }
 
+    /// A paid fish fills its species in its lake's set, and an extra large one its own entry
+    /// (the item names it). Both are found by the client's own names and items.
+    pub(super) fn record_catch(&mut self, caught: Caught, guid: u64, out: &mut Outcome) -> io::Result<()> {
+        let Some(world) = self.collections.clone() else { return Ok(()) };
+        let species = world.catalogue().collection(caught.collection_id).and_then(|set| {
+            let named = |entry: &&crate::collection_catalogue::Entry| {
+                u32::try_from(entry.name_id) == Ok(caught.name_id)
+            };
+            set.entries.iter().find(named).map(|entry| entry.id)
+        });
+        let size = world.catalogue().entry_for_item(caught.item_id);
+        for entry in species.into_iter().chain(size) {
+            if !self.progression_extras.collections().is_collected(entry) {
+                self.record_find(&world, entry, guid, "catch another", out)?;
+            }
+        }
+        Ok(())
+    }
+
     /// Every end of a hole round (39/6, 26/42, 41/109, a server `end`) zones the player back to
     /// the world pose kept at Go fish!. The visit is consumed here, so the return happens once.
     pub(super) fn leave_fishing_hole(&mut self, out: &mut Outcome) -> io::Result<()> {
@@ -149,5 +173,41 @@ impl Gameplay {
             self.fishing_hole = None;
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::t013_objective_events::game;
+    use super::*;
+
+    /// Fish fill their lake's set, the last one pays it and its entry in Fishing Expert, a second
+    /// one of a kind and a boot do nothing, and an extra large one fills its own set too.
+    #[test]
+    fn a_landed_fish_fills_its_collections_once() {
+        const WILDS_POND: i32 = 301;
+        const POND_IN_EXPERT: i32 = 2152;
+        const EXTRA_LARGE_FLUTTERFISH: (i32, i32) = (68044, 2162);
+        let mut game = game();
+        let names: Vec<(i32, u32)> = (game.collections.as_ref().unwrap().catalogue())
+            .collection(WILDS_POND).unwrap().entries.iter()
+            .map(|entry| (entry.id, entry.name_id as u32)).collect();
+        let mut land = |collection_id, name_id, item_id| {
+            let mut out = Outcome::default();
+            game.record_catch(Caught { collection_id, name_id, item_id }, 77, &mut out).unwrap();
+            let found = game.progression_extras.collections().clone();
+            (out, found)
+        };
+        for (n, (entry, name)) in names.iter().enumerate() {
+            let (out, found) = land(WILDS_POND, *name, 0);
+            assert!(out.changed && found.is_collected(*entry), "{entry}");
+            assert_eq!(found.is_completed(WILDS_POND), n + 1 == names.len());
+            assert_eq!(found.is_collected(POND_IN_EXPERT), n + 1 == names.len());
+            let (again, _) = land(WILDS_POND, *name, 0);
+            assert!(again.replies.is_empty() && !again.changed, "{entry} twice");
+        }
+        assert!(land(WILDS_POND, 1, 0).0.replies.is_empty(), "a boot is in no set");
+        let (item, entry) = EXTRA_LARGE_FLUTTERFISH;
+        assert!(land(WILDS_POND, names[0].1, item).1.is_collected(entry));
     }
 }

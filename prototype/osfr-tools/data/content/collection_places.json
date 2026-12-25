@@ -499,338 +499,612 @@
    ],
    "radius": 30.0,
    "source": "(R) anchored on the person the spot is named for: Whirly Willis in npcs/wilds.json; radius (R)"
-  }
- ],
- "gaps": [
+  },
   {
-   "collection_id": 244,
    "entry_id": 1834,
    "name": "The Hidden Gate",
-   "reason": "no sourced position yet"
+   "position": [
+    -902,
+    -50,
+    1838
+   ],
+   "radius": 30.0,
+   "source": "(R) the client's terrain draws a closed hedge door (bw_hedge_door_01) here in the Thistlerow maze; the other one is Treeleaf's Retreat; (R) radius"
   },
   {
-   "collection_id": 244,
    "entry_id": 1835,
    "name": "Thistlerow Maw",
-   "reason": "no sourced position yet"
+   "position": [
+    -682.886,
+    -67.834,
+    2009.731
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Spinnerette, who stands near the entrance to Thistlerow (client texts 715016349, 2498469370); (R) radius"
   },
   {
-   "collection_id": 245,
    "entry_id": 1837,
    "name": "Briarheart Palace",
-   "reason": "no sourced position yet"
+   "position": [
+    33.961,
+    -32.054,
+    2815.192
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Captain Chugug, who guards the palace; (R) radius"
   },
   {
-   "collection_id": 246,
    "entry_id": 1842,
    "name": "Soldier's Outpost",
-   "reason": "no sourced position yet"
+   "position": [
+    -353,
+    -77,
+    2440
+   ],
+   "radius": 30.0,
+   "source": "(R) the client's terrain draws the fort's tents and palisades here; fan wiki 'Exploration (Collections)': north of the entrance, through the last large wall; (R) radius"
   },
   {
-   "collection_id": 247,
    "entry_id": 1844,
    "name": "Brambleback's Farm",
-   "reason": "no sourced position yet"
+   "position": [
+    -673.687,
+    -47.289,
+    2093.712
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Farmer Brambleback, \"At his farm near the center of Briarwood\" (client text 2315913197); (R) radius"
   },
   {
-   "collection_id": 247,
    "entry_id": 1848,
    "name": "The Quarry",
-   "reason": "no sourced position yet"
+   "position": [
+    -880.866,
+    -82.095,
+    2473.277
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Pinkelug, at the quarry; (R) radius"
   },
   {
-   "collection_id": 248,
    "entry_id": 1850,
    "name": "Forest Troll Camp",
-   "reason": "no sourced position yet"
+   "position": [
+    -430,
+    0,
+    1350
+   ],
+   "radius": 30.0,
+   "source": "(R) the client's terrain draws a troll archway and the camp's fires here; fan wiki 'Exploration (Collections)': northeast of Lakeshore, between two mountains; (R) radius"
   },
   {
-   "collection_id": 248,
    "entry_id": 1851,
    "name": "The Mystic Circle",
-   "reason": "no sourced position yet"
+   "position": [
+    -601.478,
+    1.321,
+    1218.913
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Voggun, fan wiki 'Exploration (Collections)': Voggun is in the centre of the circle; (R) radius"
   },
   {
-   "collection_id": 249,
    "entry_id": 1855,
    "name": "Ayani's Pride Hospital",
-   "reason": "no sourced position yet"
+   "position": [
+    -1172.532,
+    6.341,
+    371.811
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Nurse Naia, the hospital's nurse; (R) radius"
   },
   {
-   "collection_id": 249,
    "entry_id": 1856,
    "name": "Sanctuary Town Hall",
-   "reason": "no sourced position yet"
+   "position": [
+    -975,
+    5,
+    427
+   ],
+   "radius": 30.0,
+   "source": "(R) the client's terrain draws the town hall (sg_townhall_01) here; (R) radius"
   },
   {
-   "collection_id": 249,
    "entry_id": 1857,
    "name": "Sanctuary Post Office",
-   "reason": "no sourced position yet"
+   "position": [
+    -1103.43,
+    5.263,
+    215.035
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Flitter, at the post office; (R) radius"
   },
   {
-   "collection_id": 249,
    "entry_id": 1858,
    "name": "The Heartseed",
-   "reason": "no sourced position yet"
+   "position": [
+    -1006,
+    -58,
+    301
+   ],
+   "radius": 30.0,
+   "source": "(R) the client's sound area at the middle of Memorial Caverns; fan wiki 'Exploration (Collections)': the very bottom of the caverns, in the centre; (R) radius"
   },
   {
-   "collection_id": 249,
    "entry_id": 1859,
    "name": "Royal Guard Barracks",
-   "reason": "no sourced position yet"
+   "position": [
+    -1164.814,
+    5.766,
+    225.339
+   ],
+   "radius": 30.0,
+   "source": "(R) beside General Glowlight, at the barracks; (R) radius"
   },
   {
-   "collection_id": 250,
    "entry_id": 1860,
    "name": "Sanctuary Pet Adoption Center",
-   "reason": "no sourced position yet"
+   "position": [
+    -1397,
+    -30,
+    275
+   ],
+   "radius": 30.0,
+   "source": "(R) the client's terrain draws the pet adoption centre (sg_pet_adoption_center_01) here; (R) radius"
   },
   {
-   "collection_id": 251,
    "entry_id": 1865,
    "name": "Relic Excavation Site",
-   "reason": "no sourced position yet"
+   "position": [
+    -2435.849,
+    -30.053,
+    1011.536
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Ramirez, at the excavation; (R) radius"
   },
   {
-   "collection_id": 251,
    "entry_id": 1866,
    "name": "Blackspore Pet Adoption Center",
-   "reason": "no sourced position yet"
+   "position": [
+    -2159,
+    -33,
+    1128
+   ],
+   "radius": 30.0,
+   "source": "(R) the client's terrain draws the pet adoption centre (sg_pet_adoption_center_01) here; (R) radius"
   },
   {
-   "collection_id": 251,
    "entry_id": 1867,
    "name": "The Quagmire Quarry",
-   "reason": "no sourced position yet"
+   "position": [
+    -2504.793,
+    -25.011,
+    1079.687
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Dalton, at the quarry; (R) radius"
   },
   {
-   "collection_id": 251,
    "entry_id": 1868,
    "name": "The Sinking Cemetery",
-   "reason": "no sourced position yet"
+   "position": [
+    -2459.6,
+    -26.224,
+    1164.6
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Burke, at the graveyard; fan wiki 'Exploration (Collections)': the big graveyard in the east of the southern half; (R) radius"
   },
   {
-   "collection_id": 252,
    "entry_id": 1870,
    "name": "Gardener's Hutch",
-   "reason": "no sourced position yet"
+   "position": [
+    126.082,
+    37.785,
+    1035.708
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Edvard Leafsnipper, the gardener; (R) radius"
   },
   {
-   "collection_id": 252,
    "entry_id": 1871,
    "name": "Druid Academy",
-   "reason": "no sourced position yet"
+   "position": [
+    103.641,
+    69.126,
+    1235.769
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Arch Druid Camellia, of the academy; (R) radius"
   },
   {
-   "collection_id": 252,
    "entry_id": 1872,
    "name": "The Wishing Well",
-   "reason": "no sourced position yet"
+   "position": [
+    66,
+    40,
+    1052
+   ],
+   "radius": 30.0,
+   "source": "(R) the client's terrain draws the well (sg_well_01) here; (R) radius"
   },
   {
-   "collection_id": 252,
    "entry_id": 1874,
    "name": "Daybreak Falls",
-   "reason": "no sourced position yet"
+   "position": [
+    100,
+    27,
+    981
+   ],
+   "radius": 30.0,
+   "source": "(R) the client's terrain draws a waterfall (sg_waterfall_01) here; fan wiki 'Exploration (Collections)': northwest, then northeast of the courtyard; (R) radius"
   },
   {
-   "collection_id": 253,
    "entry_id": 1875,
    "name": "Lakeshore Docks",
-   "reason": "no sourced position yet"
+   "position": [
+    -774.07,
+    -6.127,
+    783.846
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Waterwings, fan wiki 'Exploration (Collections)': the pier with Waterwings; (R) radius"
   },
   {
-   "collection_id": 253,
    "entry_id": 1876,
    "name": "The Little Kitchen",
-   "reason": "no sourced position yet"
+   "position": [
+    -720,
+    9,
+    902
+   ],
+   "radius": 30.0,
+   "source": "(R) the client's terrain draws a house (sg_house_01) here; fan wiki 'Exploration (Collections)': house on the southeast shore of the lake; (R) radius"
   },
   {
-   "collection_id": 254,
    "entry_id": 1878,
    "name": "Seaspray Inn",
-   "reason": "no sourced position yet"
+   "position": [
+    -423.365,
+    -0.934,
+    -1176.554
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Seaspray, the innkeeper; (R) radius"
   },
   {
-   "collection_id": 254,
    "entry_id": 1879,
    "name": "Post Office",
-   "reason": "no sourced position yet"
+   "position": [
+    -392.936,
+    10.852,
+    -1140.745
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Enve LeStamp, at the post office; (R) radius"
   },
   {
-   "collection_id": 254,
    "entry_id": 1880,
    "name": "Luxurious Oceanfront Homes",
-   "reason": "no sourced position yet"
+   "position": [
+    -849.096,
+    -7.881,
+    -1301.138
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Kelpy, on the large peninsula of the wiki's hint (fan wiki 'Exploration (Collections)'); (R) radius"
   },
   {
-   "collection_id": 254,
    "entry_id": 1881,
    "name": "Fisherman's Shanties",
-   "reason": "no sourced position yet"
+   "position": [
+    -257.978,
+    -30.442,
+    -1188.604
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Poco Pogo, among the fishermen's huts; (R) radius"
   },
   {
-   "collection_id": 254,
    "entry_id": 1883,
    "name": "Piers and Docks",
-   "reason": "no sourced position yet"
+   "position": [
+    -472,
+    -45,
+    -1300
+   ],
+   "radius": 30.0,
+   "source": "(R) the client's terrain draws the pier (ss_pier_01) here; (R) radius"
   },
   {
-   "collection_id": 254,
    "entry_id": 1884,
    "name": "Ocean Treasures Cafe",
-   "reason": "no sourced position yet"
+   "position": [
+    -381.495,
+    -24.728,
+    -1241.765
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Diggy, at the cafe; (R) radius"
   },
   {
-   "collection_id": 254,
    "entry_id": 1886,
    "name": "Tide Pools",
-   "reason": "no sourced position yet"
+   "position": [
+    -200,
+    -46,
+    -1286
+   ],
+   "radius": 30.0,
+   "source": "(R) the client's sound area Tidepool_pad_01; fan wiki 'Exploration (Collections)': small islands just off the north beach; (R) radius"
   },
   {
-   "collection_id": 255,
    "entry_id": 1888,
    "name": "The Merry Vale Mainstage",
-   "reason": "no sourced position yet"
+   "position": [
+    -1107.864,
+    -39.059,
+    -340.644
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Joona, at the main stage; (R) radius"
   },
   {
-   "collection_id": 255,
    "entry_id": 1907,
    "name": "The Midway",
-   "reason": "no sourced position yet"
+   "position": [
+    -1031,
+    -39,
+    -310
+   ],
+   "radius": 30.0,
+   "source": "(R) the client's terrain draws a camp with a fire and a tent here; fan wiki 'Exploration (Collections)': east of the main stage, an encampment with two campfires; (R) radius"
   },
   {
-   "collection_id": 255,
    "entry_id": 1908,
    "name": "The Sunflower Patch",
-   "reason": "no sourced position yet"
+   "position": [
+    -948.384,
+    -23.395,
+    -494.308
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Alvie, fan wiki 'Exploration (Collections)': north-east end of the city, uphill to a ring of sunflowers; (R) radius"
   },
   {
-   "collection_id": 256,
    "entry_id": 1889,
    "name": "The Brawler's Pit",
-   "reason": "no sourced position yet"
+   "position": [
+    -1906.119,
+    -39.79,
+    414.836
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Carlos Brazenfist, the brawler trainer; fan wiki 'Exploration (Collections)': southeast of the centre of town; (R) radius"
   },
   {
-   "collection_id": 256,
    "entry_id": 1890,
    "name": "Cobblestone Village Cafe",
-   "reason": "no sourced position yet"
+   "position": [
+    -1830.891,
+    -42.042,
+    428.75
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Simone, at the cafe; (R) radius"
   },
   {
-   "collection_id": 256,
    "entry_id": 1891,
    "name": "Cobblestone Village Animal Park",
-   "reason": "no sourced position yet"
+   "position": [
+    -1833,
+    -41,
+    482
+   ],
+   "radius": 30.0,
+   "source": "(R) the client's terrain draws the pet centre (sg_pet_adoption_center_01) here; the animal park lies behind it; (R) radius"
   },
   {
-   "collection_id": 260,
    "entry_id": 1909,
    "name": "Snowhill Stage",
-   "reason": "no sourced position yet"
+   "position": [
+    320,
+    27,
+    488
+   ],
+   "radius": 30.0,
+   "source": "(R) the client's terrain draws the stage (sh_stage_01) here; (R) radius"
   },
   {
-   "collection_id": 260,
    "entry_id": 1911,
    "name": "Snowhill Hot Springs",
-   "reason": "no sourced position yet"
+   "position": [
+    258.3,
+    22.134,
+    261.574
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Lealin, at the springs; (R) radius"
   },
   {
-   "collection_id": 260,
    "entry_id": 1912,
    "name": "Snowhill Post Office",
-   "reason": "no sourced position yet"
+   "position": [
+    221.564,
+    27.783,
+    433.137
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Bert, at the post office; (R) radius"
   },
   {
-   "collection_id": 260,
    "entry_id": 1913,
    "name": "Valley View Point",
-   "reason": "no sourced position yet"
+   "position": [
+    4,
+    103,
+    455
+   ],
+   "radius": 30.0,
+   "source": "(R) the client's terrain draws a large red flag (bw_flag_01) here; fan wiki 'Exploration (Collections)': above Frostfang Caverns, overlooks the warpstone; (R) radius"
   },
   {
-   "collection_id": 260,
    "entry_id": 1914,
    "name": "Widow's Peak",
-   "reason": "no sourced position yet"
+   "position": [
+    141,
+    148,
+    618
+   ],
+   "radius": 30.0,
+   "source": "(R) the client's terrain draws a large red flag (bw_flag_01) here; fan wiki 'Exploration (Collections)': overlooks the soccer field and farm to the south; (R) radius"
   },
   {
-   "collection_id": 260,
    "entry_id": 1915,
    "name": "Lookout Below",
-   "reason": "no sourced position yet"
+   "position": [
+    314,
+    117,
+    136
+   ],
+   "radius": 30.0,
+   "source": "(R) the client's terrain draws a large red flag (bw_flag_01) here; fan wiki 'Exploration (Collections)': on the mountain behind the hot springs; (R) radius"
   },
   {
-   "collection_id": 260,
    "entry_id": 1916,
    "name": "Penguin Training Institute",
-   "reason": "no sourced position yet"
+   "position": [
+    363.461,
+    56.263,
+    531.754
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Valinda, at the institute; (R) radius"
   },
   {
-   "collection_id": 261,
    "entry_id": 1917,
    "name": "The Party Tent",
-   "reason": "no sourced position yet"
+   "position": [
+    51.492,
+    25.02,
+    -444.021
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Guard Thoomlug, at the party tent; (R) radius"
   },
   {
-   "collection_id": 261,
    "entry_id": 1918,
    "name": "The Sasparilla Brewery",
-   "reason": "no sourced position yet"
+   "position": [
+    133,
+    34,
+    -430
+   ],
+   "radius": 30.0,
+   "source": "(R) the client's terrain draws the brewery (wc_brewery_01) here; (R) radius"
   },
   {
-   "collection_id": 261,
    "entry_id": 1919,
    "name": "The Chugaroot Patch",
-   "reason": "no sourced position yet"
+   "position": [
+    67.183,
+    31.334,
+    -346.369
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Farmer Murglot, the chugaroot farmer; (R) radius"
   },
   {
-   "collection_id": 261,
    "entry_id": 1921,
    "name": "The Thoroughfare",
-   "reason": "no sourced position yet"
+   "position": [
+    20.4,
+    24.746,
+    -387.933
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Postchug Runalug, on the thoroughfare; (R) radius"
   },
   {
-   "collection_id": 262,
    "entry_id": 1924,
    "name": "Pet Center",
-   "reason": "no sourced position yet"
+   "position": [
+    -450.9,
+    -4.49,
+    193.86
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Alena Goldenheart, who runs the Highroad Vale Pet Adoption Center; (R) radius"
   },
   {
-   "collection_id": 262,
    "entry_id": 1925,
    "name": "Dance Party",
-   "reason": "no sourced position yet"
+   "position": [
+    -509.011,
+    -5.469,
+    163.47
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Auguste Frydaze, fan wiki 'Exploration (Collections)': picnic area near Auguste Frydaze; (R) radius"
   },
   {
-   "collection_id": 263,
    "entry_id": 1927,
    "name": "Pet Center",
-   "reason": "no sourced position yet"
+   "position": [
+    -1317,
+    -56,
+    821
+   ],
+   "radius": 30.0,
+   "source": "(R) the client's terrain draws the pet adoption centre (sg_pet_adoption_center_01) here; (R) radius"
   },
   {
-   "collection_id": 263,
    "entry_id": 1929,
    "name": "Stillwater Party",
-   "reason": "no sourced position yet"
+   "position": [
+    -1259,
+    -62,
+    1008
+   ],
+   "radius": 30.0,
+   "source": "(R) the client's terrain draws party balloons here; fan wiki 'Exploration (Collections)': along the northeast road, then east past a group of benches; (R) radius"
   },
   {
-   "collection_id": 310,
    "entry_id": 2180,
    "name": "Rough Rider Raceway",
-   "reason": "no sourced position yet"
+   "position": [
+    256.103,
+    96.834,
+    2251.268
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Zandro Rageracer, the only racer of Sunstone Valley; no source names the place, a plain guess; (R) radius"
   },
   {
-   "collection_id": 310,
    "entry_id": 2181,
    "name": "Sunstone Valley Approach",
-   "reason": "no sourced position yet"
+   "position": [
+    479.233,
+    65.352,
+    1743.905
+   ],
+   "radius": 30.0,
+   "source": "(R) beside Dorn Geargrinder, at the dwarf camp on the way into the valley; no source names the place, a plain guess; (R) radius"
   },
   {
-   "collection_id": 310,
    "entry_id": 2187,
    "name": "Glimmerdeep Hydropower Dam",
-   "reason": "no sourced position yet"
+   "position": [
+    959,
+    34,
+    2401
+   ],
+   "radius": 30.0,
+   "source": "(R) the client's terrain draws the dam (sv_river_dam_01) here; (R) radius"
   }
- ]
+ ],
+ "gaps": []
 }

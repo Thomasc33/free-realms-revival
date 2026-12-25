@@ -4415,6 +4415,90 @@
       "intro_text_string_id": 439729,
       "end_text_string_id": 439732,
       "enabled": false
+    },
+    {
+      "id": 3958710,
+      "title_string_id": 384059,
+      "intro_text_string_id": 384058,
+      "description_string_id": 384060,
+      "end_text_string_id": 384061,
+      "giver_npc_id": 9000000207,
+      "prerequisite_quest_ids": [
+        3020031
+      ],
+      "objectives": [
+        {
+          "kind": "craft_recipe",
+          "id": 1,
+          "text_string_id": 384064,
+          "recipe_id": 29,
+          "quantity": 4,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 384064: Forge Trauma Support Shockrods."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'Blacksmith: Helping the Hospital (0/4)' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            },
+            {
+              "kind": "client",
+              "evidence": "recipes.json recipe 29, Trauma Support Shockrod; its pattern 2524 is sold."
+            }
+          ]
+        },
+        {
+          "kind": "deliver_item",
+          "id": 2,
+          "text_string_id": 384066,
+          "npc_id": 9000000207,
+          "item_id": 30510,
+          "quantity": 4,
+          "source": [
+            {
+              "kind": "client",
+              "evidence": "Global.Text 384066: Give Steelbloom the Trauma Support Shockrods."
+            },
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte quest page 'Blacksmith: Helping the Hospital' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+            }
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "coins": 15,
+          "items": [],
+          "job_xp": {},
+          "source": [
+            {
+              "kind": "wiki",
+              "evidence": "Fanbyte 'Blacksmith: Helping the Hospital': 15 coins."
+            }
+          ]
+        }
+      ],
+      "source": [
+        {
+          "kind": "wiki",
+          "evidence": "Fanbyte quest page 'Blacksmith: Helping the Hospital' (archived at everquest.allakhazam.com, FR_Quest): steps and reward."
+        },
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) Repeatable once a day; the page says repeatable without a time."
+        },
+        {
+          "kind": "client",
+          "evidence": "Global.Text 384059: Blacksmith: Helping the Hospital."
+        }
+      ],
+      "enabled": true,
+      "job": 16,
+      "members_only": true,
+      "repeatable": true,
+      "repeat_hours": 24
     }
   ]
 }

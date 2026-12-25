@@ -1001,6 +1001,11 @@ impl Boomboxes {
         })
     }
 
+    /// Whose pressed boxes play right now.
+    pub fn owners(&self) -> impl Iterator<Item = u64> + '_ {
+        self.live.iter().filter(|b| !b.permanent()).map(|b| b.owner)
+    }
+
     /// End `owner`'s pressed box now, as a replacement or a closing party venue does: its dancers
     /// are released for the next tick and its viewers get the stop, poof and removal.
     pub fn end_owner(&mut self, owner: u64) -> Sends {

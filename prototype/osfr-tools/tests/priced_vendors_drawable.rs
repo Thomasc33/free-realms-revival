@@ -142,8 +142,11 @@ fn content_dir() -> PathBuf {
     manifest_dir().join("data/content")
 }
 
+#[path = "common/round70_content.rs"]
+mod round70_content;
+
 fn gameplay_dir() -> PathBuf {
-    lab_dir().join("reports/round70-native-20261016T061000Z/content")
+    round70_content::with_released_items()
 }
 
 fn reference_dir() -> PathBuf {

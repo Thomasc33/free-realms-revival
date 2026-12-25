@@ -1,0 +1,622 @@
+{
+  "schema_version": 1,
+  "id": 14136,
+  "kind": "dungeon",
+  "title_id": 442596,
+  "description_id": 442317,
+  "icon_id": 45046,
+  "difficulty": 5,
+  "entry": {
+    "interact": {
+      "npc_guid": 100003000132
+    },
+    "min_combat_level": 13
+  },
+  "place": {
+    "zone": 1252,
+    "arena": "mv_necronomicus",
+    "arrive": [
+      220.0,
+      -48.77,
+      254.5
+    ],
+    "exit_door": [
+      212.0,
+      -48.77,
+      253.0
+    ],
+    "heading": [
+      -1.0,
+      0,
+      0
+    ]
+  },
+  "rules": {
+    "knockouts": 5,
+    "group_max": 4,
+    "time_limit_s": 0,
+    "retry": true,
+    "score": {
+      "per_enemy": 300,
+      "per_knockout_left": 25000,
+      "knockout_penalty": 5000,
+      "quick_value": 100000,
+      "quick_loss_per_s": 500
+    }
+  },
+  "kinds": {
+    "necronomicus": {
+      "definition_id": 930014,
+      "name": "Necronomicus",
+      "name_id": 440729,
+      "model_id": 4220,
+      "rank": "boss",
+      "boss": true,
+      "boss_bar_hit_to_results": true,
+      "nameplate": "normal",
+      "target_radius": 1.2,
+      "behaviour": {
+        "notice": 22,
+        "chase_limit": 45,
+        "move_speed": 4,
+        "stance": {
+          "move": "keep_away",
+          "min": 5,
+          "max": 16,
+          "attack": "necro_gloamfire"
+        },
+        "rules": [
+          {
+            "id": "greet",
+            "when": {
+              "engaged": {}
+            },
+            "once": true,
+            "do": [
+              {
+                "say": {
+                  "text_id": 5100649,
+                  "how": "red"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "necronomicus_risen": {
+      "definition_id": 1413601,
+      "name": "Necronomicus",
+      "name_id": 440729,
+      "model_id": 4220,
+      "rank": "dungeon_boss",
+      "boss": true,
+      "boss_bar_hit_to_results": true,
+      "nameplate": "normal",
+      "scale": 1.35,
+      "target_radius": 1.5,
+      "wake_effect_id": 16860,
+      "behaviour": {
+        "notice": 45,
+        "chase_limit": 45,
+        "move_speed": 5,
+        "reach": 3.5,
+        "stance": {
+          "move": "chase",
+          "attack": "necro_smack"
+        },
+        "rules": [
+          {
+            "id": "power",
+            "when": {
+              "spawned": {
+                "after_ms": 500
+              }
+            },
+            "once": true,
+            "do": [
+              {
+                "say": {
+                  "text_id": 5100653,
+                  "how": "red"
+                }
+              }
+            ]
+          },
+          {
+            "id": "pound",
+            "when": {
+              "every": {
+                "ms": 14000,
+                "first_ms": 5000
+              }
+            },
+            "if": [
+              {
+                "target_within": 7
+              }
+            ],
+            "do": [
+              {
+                "attack": {
+                  "id": "necro_ground_pound"
+                }
+              },
+              {
+                "attack": {
+                  "id": "necro_cave_in",
+                  "wait_ms": 2600
+                }
+              }
+            ]
+          },
+          {
+            "id": "beam",
+            "when": {
+              "every": {
+                "ms": 14000,
+                "first_ms": 12000
+              }
+            },
+            "if": [
+              {
+                "target_within": 14
+              }
+            ],
+            "do": [
+              {
+                "attack": {
+                  "id": "necro_chest_fire"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "zombie_portal": {
+      "definition_id": 1413602,
+      "name": "Zombie Portal",
+      "name_id": 442320,
+      "model_id": 1718,
+      "rank": "tough",
+      "nameplate": "prominent",
+      "wake_effect_id": 16860,
+      "overhead_effect_id": 16904,
+      "target_radius": 1.2
+    },
+    "necrowart_zombie": {
+      "definition_id": 1413603,
+      "name": "Necrowart Zombie",
+      "name_id": 118945,
+      "model_id": 71,
+      "rank": "minion",
+      "nameplate": "hidden",
+      "behaviour": {
+        "notice": 14,
+        "move_speed": 4.5,
+        "chase_limit": 45
+      }
+    },
+    "ancient_zombie": {
+      "definition_id": 1413604,
+      "name": "Ancient Necrowart Zombie",
+      "name_id": 442328,
+      "model_id": 73,
+      "rank": "normal",
+      "nameplate": "normal",
+      "behaviour": {
+        "notice": 45,
+        "move_speed": 4,
+        "chase_limit": 45
+      }
+    }
+  },
+  "actors": {
+    "necromancer": {
+      "definition": "necronomicus",
+      "at": [
+        183.2,
+        -49.93,
+        263.7
+      ],
+      "heading": 1.57,
+      "boss": true
+    },
+    "risen": {
+      "definition": "necronomicus_risen",
+      "at": [
+        183.2,
+        -49.93,
+        263.7
+      ],
+      "heading": 1.57,
+      "boss": true,
+      "dormant": true
+    },
+    "portal_1": {
+      "definition": "zombie_portal",
+      "at": [
+        178.2,
+        -49.93,
+        258.1
+      ],
+      "dormant": true,
+      "tags": [
+        "portals"
+      ],
+      "behaviour": {
+        "mode": "stationary",
+        "notice": 60,
+        "chase_limit": 60,
+        "stance": {
+          "move": "hold",
+          "attack": null
+        },
+        "rules": [
+          {
+            "id": "rise",
+            "when": {
+              "every": {
+                "ms": 6000,
+                "first_ms": 1500
+              }
+            },
+            "do": [
+              {
+                "summon": {
+                  "kind": "brood_1",
+                  "count": 1,
+                  "at": "self",
+                  "radius": 1.5
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "zombie_1_1": {
+      "definition": "necrowart_zombie",
+      "at": [
+        178.2,
+        -49.93,
+        258.1
+      ],
+      "dormant": true,
+      "tags": [
+        "brood_1",
+        "replenishing"
+      ]
+    },
+    "zombie_1_2": {
+      "definition": "necrowart_zombie",
+      "at": [
+        178.2,
+        -49.93,
+        258.1
+      ],
+      "dormant": true,
+      "tags": [
+        "brood_1",
+        "replenishing"
+      ]
+    },
+    "zombie_1_3": {
+      "definition": "ancient_zombie",
+      "at": [
+        178.2,
+        -49.93,
+        258.1
+      ],
+      "dormant": true,
+      "tags": [
+        "brood_1",
+        "replenishing"
+      ]
+    },
+    "portal_2": {
+      "definition": "zombie_portal",
+      "at": [
+        190.2,
+        -49.93,
+        275.4
+      ],
+      "dormant": true,
+      "tags": [
+        "portals"
+      ],
+      "behaviour": {
+        "mode": "stationary",
+        "notice": 60,
+        "chase_limit": 60,
+        "stance": {
+          "move": "hold",
+          "attack": null
+        },
+        "rules": [
+          {
+            "id": "rise",
+            "when": {
+              "every": {
+                "ms": 6000,
+                "first_ms": 1500
+              }
+            },
+            "do": [
+              {
+                "summon": {
+                  "kind": "brood_2",
+                  "count": 1,
+                  "at": "self",
+                  "radius": 1.5
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "zombie_2_1": {
+      "definition": "necrowart_zombie",
+      "at": [
+        190.2,
+        -49.93,
+        275.4
+      ],
+      "dormant": true,
+      "tags": [
+        "brood_2",
+        "replenishing"
+      ]
+    },
+    "zombie_2_2": {
+      "definition": "necrowart_zombie",
+      "at": [
+        190.2,
+        -49.93,
+        275.4
+      ],
+      "dormant": true,
+      "tags": [
+        "brood_2",
+        "replenishing"
+      ]
+    },
+    "zombie_2_3": {
+      "definition": "ancient_zombie",
+      "at": [
+        190.2,
+        -49.93,
+        275.4
+      ],
+      "dormant": true,
+      "tags": [
+        "brood_2",
+        "replenishing"
+      ]
+    },
+    "portal_3": {
+      "definition": "zombie_portal",
+      "at": [
+        189.0,
+        -49.93,
+        252.5
+      ],
+      "dormant": true,
+      "tags": [
+        "portals"
+      ],
+      "behaviour": {
+        "mode": "stationary",
+        "notice": 60,
+        "chase_limit": 60,
+        "stance": {
+          "move": "hold",
+          "attack": null
+        },
+        "rules": [
+          {
+            "id": "rise",
+            "when": {
+              "every": {
+                "ms": 6000,
+                "first_ms": 1500
+              }
+            },
+            "do": [
+              {
+                "summon": {
+                  "kind": "brood_3",
+                  "count": 1,
+                  "at": "self",
+                  "radius": 1.5
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "zombie_3_1": {
+      "definition": "necrowart_zombie",
+      "at": [
+        189.0,
+        -49.93,
+        252.5
+      ],
+      "dormant": true,
+      "tags": [
+        "brood_3",
+        "replenishing"
+      ]
+    },
+    "zombie_3_2": {
+      "definition": "necrowart_zombie",
+      "at": [
+        189.0,
+        -49.93,
+        252.5
+      ],
+      "dormant": true,
+      "tags": [
+        "brood_3",
+        "replenishing"
+      ]
+    },
+    "zombie_3_3": {
+      "definition": "ancient_zombie",
+      "at": [
+        189.0,
+        -49.93,
+        252.5
+      ],
+      "dormant": true,
+      "tags": [
+        "brood_3",
+        "replenishing"
+      ]
+    },
+    "guard_1": {
+      "definition": "necrowart_zombie",
+      "at": [
+        189.3,
+        -49.93,
+        265.3
+      ],
+      "heading": 1.57
+    },
+    "guard_2": {
+      "definition": "necrowart_zombie",
+      "at": [
+        181.6,
+        -49.93,
+        272.9
+      ],
+      "heading": 1.57
+    },
+    "guard_3": {
+      "definition": "necrowart_zombie",
+      "at": [
+        188.2,
+        -49.93,
+        260.9
+      ],
+      "heading": 1.57
+    },
+    "guard_4": {
+      "definition": "necrowart_zombie",
+      "at": [
+        173.9,
+        -49.93,
+        264.4
+      ],
+      "heading": 1.57
+    }
+  },
+  "points": {},
+  "waves": [],
+  "objectives": [
+    {
+      "id": "necromancer",
+      "kind": "defeat",
+      "text_id": 5100663,
+      "target": {
+        "actor": "necromancer"
+      },
+      "primary": true
+    },
+    {
+      "id": "portals",
+      "kind": "destroy",
+      "text_id": 5100666,
+      "target": {
+        "tag": "portals"
+      },
+      "primary": true
+    },
+    {
+      "id": "main",
+      "kind": "defeat",
+      "text_id": 5100664,
+      "target": {
+        "actor": "risen"
+      },
+      "primary": true
+    }
+  ],
+  "script": [
+    {
+      "id": "open_portals",
+      "when": {
+        "died": {
+          "tag": "actor:necromancer"
+        }
+      },
+      "once": true,
+      "do": [
+        {
+          "say": {
+            "text_id": 5100650,
+            "how": "red"
+          }
+        },
+        {
+          "wake": {
+            "tag": "portals"
+          },
+          "wait_ms": 2500
+        }
+      ]
+    },
+    {
+      "id": "rise",
+      "when": {
+        "objective_done": {
+          "id": "portals"
+        }
+      },
+      "once": true,
+      "do": [
+        {
+          "wake": {
+            "tag": "actor:risen"
+          },
+          "wait_ms": 3000
+        }
+      ]
+    }
+  ],
+  "rewards": {
+    "coins": 25,
+    "job_xp": 50,
+    "wheel": [],
+    "drops": []
+  },
+  "source": [
+    {
+      "kind": "client",
+      "evidence": "Encounter 432: Global.Text 442596 'Necronomicus Unleashed' (title), 442317 (the panel's warning), 5100663 'Defeat the necromancer!', 5100666 'Destroy the Zombie Portals', 5100664 'Defeat Necronomicus!', 440729 'Necronomicus', 442320 'Zombie Portal', 442328 'Ancient Necrowart Zombie', lines 5100649, 5100650 and 5100653; model 4220 necronomicus_m.adr; effects 16976 necronomicus_ground_shake and 16980 stalactites_fall. Card picture 45046 icon_ui_combatstart_panelgraphic_necronomicus.dds. The scene mv_necronomicus (gzne and all 4 chunks) and the model are in the players' packs."
+    },
+    {
+      "kind": "wiki",
+      "evidence": "The boss page's three stages: he fights with magic; beaten, he leaves a portal that calls Necrowart Zombies; with the portal gone he stands up as a powered skeleton that smacks the ground. Level 13, difficulty 5: data/content/dungeons/necronomicus_unleashed.json."
+    },
+    {
+      "kind": "reference",
+      "evidence": "mv_necronomicus is the overworld cave below Merry Vale moved by (1024, 0, 960): every prop of mv_cavern_01 matches. FreeRealms-Legacy's Necronomicus and his seven Necrowart Zombies stand in that cave's round hall (npcs/sanctuary.json 9500000508, npc_spawns_extra.json); moved the same way they give his place here and those of his guards and portals."
+    },
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) Three portals: the wiki sees one, the client's goal is plural and numbers eight. Each calls a zombie every 6 s and never has more than three standing."
+    },
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) Zone 1252 is our own number. The players arrive in the passage inside the client's invisible barrier (cave_02_manmade_blockade_invisible) and walk 25 m to the hall. Health, damage, timings, guards, coins and XP are local balance: tune them here and in attacks.json. The later level 20 Awakened version is not built."
+    },
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) No wheel: no source has one. The boots and weapons the wiki gives belong to the quest of the same name."
+    }
+  ]
+}

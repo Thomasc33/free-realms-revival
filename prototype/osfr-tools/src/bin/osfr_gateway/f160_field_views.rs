@@ -87,7 +87,7 @@ fn f160_a_full_reliable_queue_refuses_only_its_own_view() {
     let before = server.sessions[&keys[0]].known_npcs.clone();
     server.tick_shared_fields(1_000);
     assert!(
-        server.faulted_fields.is_empty(),
+        server.membership.frozen_field(0).is_none(),
         "one full queue must not fault the shared field"
     );
     assert_eq!(

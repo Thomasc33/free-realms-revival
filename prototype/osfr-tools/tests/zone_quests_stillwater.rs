@@ -27,12 +27,14 @@ use osfr_tools::{
     character_store::CharacterState, gameplay::Gameplay, npc_interaction::decode_quest_offer_49_1,
     quest_engine::QuestStatus,
 };
-use serde_json::Value;
+use serde_json::{Value, json};
 
 const KANAN: u64 = 9_000_000_124;
 const QUEST: u32 = 3_060_024;
 const DERBY_DRIVER: i32 = 49;
 const ADVENTURER: i32 = 1;
+/// The Pet Center, a place of the collection catalogue.
+const PET_CENTER: u32 = 1927;
 const OTHER: u64 = CHARACTER + 1;
 
 /// The shipped quest record, for the values the tests must not pin.
@@ -118,6 +120,18 @@ fn the_flier_run_is_offered_walked_and_paid_once() {
     assert_eq!(counts(&game, QUEST), [0]);
 
     // Standing at Kanan is not the flier run; only the town's anchor is.
+    now += 100;
+    // Kanan stands in the Pet Center, a collection place that the first visit finds.
+    let mut expected = serde_json::to_value(game.state()).unwrap();
+    let found = game.on_location(&kanan(CHARACTER), now).unwrap();
+    assert!(matches!(&found.replies[..], [find] if find.starts_with(&[38, 0, 10, 0])), "one collection find");
+    let state = serde_json::to_value(game.state()).unwrap();
+    let extras = &state["progression_extras"];
+    assert_eq!(extras["collections"], json!({"collected": [PET_CENTER], "completed": []}));
+    assert_eq!(extras["achievements"], json!({"counters": {}, "completed": []}));
+    expected["progression_extras"] = state["progression_extras"].clone();
+    assert_eq!(state, expected, "nothing else moved");
+    assert_eq!(counts(&game, QUEST), [0]);
     now += 100;
     let before = saved(&game);
     let near_kanan = game.on_location(&kanan(CHARACTER), now).unwrap();

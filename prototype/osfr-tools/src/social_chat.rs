@@ -236,7 +236,6 @@ pub enum ChatError {
     GuildMismatch,
     NotGuildMember,
     NotMember,
-    AreaMismatch,
     UnknownQuickChatId(i32),
     /// (R) An animated phrase refused by the recovered emote restrictions.
     EmoteRefused(EmoteRejection),
@@ -408,6 +407,24 @@ pub fn encode_packet_chat(packet: &PacketChat) -> Result<Vec<u8>, ChatError> {
         out.extend_from_slice(&area_id.to_le_bytes());
     }
     Ok(out)
+}
+
+/// A literal line an actor says: the world-say packet players use, with the actor's own guid,
+/// so the client draws the bubble over it and needs no text of a pack.
+pub fn actor_line(guid: u64, name: &str, text: &str, [x, y, z]: [f32; 3]) -> Option<Vec<u8>> {
+    encode_packet_chat(&PacketChat {
+        channel: ChatChannel::Say,
+        sender_guid: guid,
+        target_guid: 0,
+        sender_name: NameData { first: name.to_owned(), ..NameData::default() },
+        target_name: NameData::default(),
+        message: text.to_owned(),
+        position: [x, y, z, 1.0],
+        guild_guid: 0,
+        language: 0,
+        area_id: None,
+    })
+    .ok()
 }
 
 /// Parse a typed client request. Sender identity fields remain untrusted packet data.
@@ -608,6 +625,10 @@ impl AccountChatPermissions {
             underage,
             open_chat,
         }
+    }
+
+    pub const fn is_underage(self) -> bool {
+        self.underage
     }
 
     /// (R) The native UI blocks typed input for underage accounts unless open chat is enabled.
@@ -851,14 +872,13 @@ pub fn resolve_recipients(
             .collect(),
         ChatChannel::Trade | ChatChannel::LookingForGroup => sessions.iter().collect(),
         ChatChannel::Area => {
-            let area = sender.chat_area_id.ok_or(ChatError::AreaMismatch)?;
-            if request.area_id != Some(area) {
-                return Err(ChatError::AreaMismatch);
-            }
+            // The server's own record decides who shares the area, so the id in the request is not
+            // compared: it lags behind at a border. Instances have no areas; everybody inside
+            // shares the place.
             sessions
                 .iter()
                 .filter(|session| {
-                    session.zone_id == sender.zone_id && session.chat_area_id == Some(area)
+                    session.zone_id == sender.zone_id && session.chat_area_id == sender.chat_area_id
                 })
                 .collect()
         }
@@ -973,11 +993,7 @@ pub fn server_chat_message(
             0
         },
         language: request.language,
-        area_id: if request.channel == ChatChannel::Area {
-            sender.chat_area_id
-        } else {
-            None
-        },
+        area_id: (request.channel == ChatChannel::Area).then(|| sender.chat_area_id.unwrap_or(0)),
     })
 }
 

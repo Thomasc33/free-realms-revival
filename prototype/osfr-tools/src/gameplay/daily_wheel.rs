@@ -120,7 +120,13 @@ impl Gameplay {
             // What the coins really paid (a coin booster adds to it).
             coins = (next.inventory.state().coins).saturating_sub(self.inventory.state().coins);
             packets = paid;
+            // Counted and saved now, but shown with the prize: progress would tell it early.
+            let counters_before = self.achievement_counters();
+            let shown = out.replies.len();
             staged.adopt_reward_state(next, out)?;
+            staged.count_earned_coins(out);
+            staged.settle_achievement_counters(&counters_before, out)?;
+            packets.extend(out.replies.split_off(shown));
         }
         let item = (draw.prize.items.first())
             .and_then(|item| self.inventory.presentation(item.definition_id).ok())

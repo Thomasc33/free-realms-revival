@@ -396,9 +396,18 @@ impl Gameplay {
 
     /// One profile's outfit as the native attachment list (count + rows); a staff job's outfit.
     pub fn profile_attachments(&self, profile_id: i32) -> io::Result<Vec<u8>> {
+        self.attachments_in(profile_id, &self.inventory)
+    }
+
+    /// The same for the others, with the clothes as they are (`Inventory::as_seen`).
+    pub fn public_attachments(&self, profile_id: i32) -> io::Result<Vec<u8>> {
+        self.attachments_in(profile_id, &self.inventory.as_it_is())
+    }
+
+    fn attachments_in(&self, profile_id: i32, inventory: &Inventory) -> io::Result<Vec<u8>> {
         match &self.profiles {
-            Some(profiles) => profiles.attachments(profile_id, &self.inventory),
-            None => self.inventory.profile_attachments(profile_id),
+            Some(profiles) => profiles.attachments(profile_id, inventory),
+            None => inventory.profile_attachments(profile_id),
         }
     }
 

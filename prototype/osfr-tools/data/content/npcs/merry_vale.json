@@ -5561,7 +5561,9 @@
         3955895,
         3957143,
         3957159,
-        3957232
+        3957232,
+        3958721,
+        3958722
       ],
       "quests_given_text": [
         "Wiki list: Petal Picker (repeatable), A Bundle of Love, Potion Testing: Version 6.0, Ooey, Gooey Love, Potion Testing: Version 7.0, Where is the Love?, Softening the Stone, Sleeping Pixie, Stone Heart's Hideaway (repeatable). See the quest table for title ids and the strings that fit each."
@@ -29481,7 +29483,9 @@
         }
       ],
       "quest_ids_given": [
-        3160014
+        3160014,
+        3958719,
+        3958720
       ],
       "quests_given_text": [
         "Wizard: Merry Magical Story (Yaren Sunstare and Morgulg send the player here, 1865305324, 1155246064); Wizard: Feeding the Storyteller; Yvelle's Got a Tale to Tell (title 3376437174; sweet bun from Fenwink, sasparilla from Rimpadun, a sunflower from Alvie; story text 30950484, 1104210890, 3792470178; a cut twin \"NOT LIVE - Yvelle's Got a Tale to Tell\" exists, 1865743833); Festival: A Tale of Two Hearts (the missing diary pages, 2332588223) and Potent Love Potion (wiki givers)."

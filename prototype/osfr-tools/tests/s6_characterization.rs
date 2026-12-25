@@ -60,7 +60,6 @@ struct Station {
     shortage: &'static str,
     outside: &'static str,
     changed: &'static str,
-    success: Option<&'static str>,
 }
 
 const FORGING: Station = Station {
@@ -73,9 +72,6 @@ const FORGING: Station = Station {
     shortage: "Forging requires 10 Copper Bars, 5 Turquoise, 2 Wooden Planks and 4 Thorny Fasteners.",
     outside: "forging completion is outside a Blacksmith station",
     changed: "forging ingredients changed before completion",
-    success: Some(
-        "Original Spunky Scrapper Hammer controls; board tuning, consumption and tint choice are reconstructed.",
-    ),
 };
 
 const COOKING: Station = Station {
@@ -88,7 +84,6 @@ const COOKING: Station = Station {
     shortage: "StrongArm Stew requires 4 Bat Meat, 4 Gummyfruit, 4 Rainleaf and 4 Spice.",
     outside: "cooking completion is outside a Chef station",
     changed: "cooking ingredients changed before completion",
-    success: None,
 };
 
 const SMELTING: Station = Station {
@@ -101,9 +96,6 @@ const SMELTING: Station = Station {
     shortage: "Smelting requires 5 Copper Ore and 3 Singing Coal. Mine the accepted nearby ore objective first.",
     outside: "smelting completion is outside a Miner station",
     changed: "smelting ingredients changed before completion",
-    success: Some(
-        "Original four-stage smelting controls; phase tuning and this local recipe output are reconstructed.",
-    ),
 };
 
 fn gateway_reference() -> PathBuf {
@@ -292,12 +284,7 @@ fn assert_station_refusals(case: Station) {
 fn assert_station_success(case: Station) {
     let mut fixture = station_fixture(case, true, case.profile, true);
     let out = start_station(&mut fixture, case);
-    assert_eq!(
-        chat_texts(&out.replies),
-        case.success
-            .map(|text| vec![text.to_owned()])
-            .unwrap_or_default()
-    );
+    assert!(chat_texts(&out.replies).is_empty(), "no worker's note in the chat");
 }
 
 fn terminal_payload(fixture: &StationFixture, case: Station) -> Vec<u8> {

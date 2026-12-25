@@ -24,11 +24,24 @@ pub mod named;
 use basics::{NEW_IDS, NEW_TEXT, Text, Things};
 
 /// The newest format. Format 1 has pictures, sounds and changed rows; format 2 adds new things
-/// (text, items, models), each with a number of its own (`basics`).
-pub const FORMAT: u32 = 2;
+/// (text, items, models), each with a number of its own (`basics`); format 3 has what [`needed`] says.
+///
+/// Whatever a mod can do that the last release cannot takes the next number: an older launcher or
+/// server then says that it is too old, where it would call an unknown file or field a mistake.
+pub const FORMAT: u32 = 3;
 pub const MANIFEST: &str = "mod.json";
 /// In the merged copy: how many bytes of quests and people came with mods.
 const ROOM: &str = "mods-room.json";
+/// The clothes of the packs that have a model of their own, for `inventory`: which pack has the
+/// files, and which clothes of the game a player without them is sent.
+pub(crate) const STAND_INS: &str = "mods-stand-ins.json";
+
+#[derive(Deserialize, Serialize)]
+pub(crate) struct StandIn {
+    pub pack: String,
+    pub file: String,
+    pub like: String,
+}
 const MAX_MANIFEST: u64 = 64 * 1024;
 const MAX_FILE: u64 = 32 * 1024 * 1024;
 const MAX_FILES: usize = 2_000;
@@ -184,6 +197,7 @@ pub fn build(content: &Path, mods: &[PathBuf], out: &Path) -> io::Result<Vec<App
     let mut new_items = std::collections::BTreeMap::new();
     let mut new = Things::default();
     let mut stories = 0;
+    let mut stand_ins = Vec::new();
     for folder in mods {
         let manifest = Manifest::load(folder)?;
         let mut story = 0;
@@ -195,8 +209,15 @@ pub fn build(content: &Path, mods: &[PathBuf], out: &Path) -> io::Result<Vec<App
             // `startup/` holds recorded login messages with checksums, not world data. Some disks do
             // not tell capitals from small letters.
             let plain = name.to_string_lossy().to_ascii_lowercase().replace('\\', "/");
-            if !name.components().all(|part| matches!(part, Component::Normal(_))) || plain.starts_with("startup/") {
+            if !name.components().all(|part| matches!(part, Component::Normal(_)))
+                || plain.starts_with("startup/")
+                || plain.split('/').any(basics::is_device)
+            {
                 return Err(bad(format!("{}: {} cannot be changed by a mod", manifest.id, name.display())));
+            }
+            if [ROOM, STAND_INS].contains(&plain.as_str()) {
+                let why = "is written by the server itself, so a mod cannot bring it";
+                return Err(bad(format!("{}: {} {why}", manifest.id, name.display())));
             }
             if FIXED.contains(&plain.as_str()) {
                 let why = "cannot be changed by a mod, because the saves of players depend on it. New items go in items.json";
@@ -213,6 +234,16 @@ pub fn build(content: &Path, mods: &[PathBuf], out: &Path) -> io::Result<Vec<App
             }
             let change: Value = serde_json::from_slice(&bytes)
                 .map_err(|error| bad(format!("{}: {}: {error}", manifest.id, name.display())))?;
+            if let Some(part) = needed(&plain, &change) {
+                let why = match part {
+                    _ if manifest.format < 3 => "needs \"format\": 3 in mod.json",
+                    Part { here: false, .. } => "needs a newer version of this program",
+                    _ => "",
+                };
+                if !why.is_empty() {
+                    return Err(bad(format!("{}: {}: {} {why}", manifest.id, name.display(), part.what)));
+                }
+            }
             let target = out.join(&name);
             let shown = name.display().to_string().replace('\\', "/");
             let merged = if target.is_file() {
@@ -245,18 +276,59 @@ pub fn build(content: &Path, mods: &[PathBuf], out: &Path) -> io::Result<Vec<App
             (more.text.len(), "text/en_us.json"),
             (more.models.len(), "tables/models.json"),
             (more.images.len(), "tables/images.json"),
-            (more.looks.len(), "client/clothing.json"),
+            (more.looks.len() + more.wear.len(), "client/clothing.json"),
         ] {
             if count > 0 {
                 files.push(format!("{name} ({count} new)"));
             }
         }
+        stand_ins.extend(more.wear.iter().map(|wear| StandIn {
+            pack: manifest.id.clone(),
+            file: wear.file.clone(),
+            like: wear.like.clone(),
+        }));
         join(&mut new, more).map_err(|error| bad(format!("{}: {error}", manifest.id)))?;
         applied.push(Applied { manifest, files });
     }
     items::check_icons(out, &new.images)?;
+    items::check_clothes(out, &new_items, &new.wear)?;
+    if !stand_ins.is_empty() {
+        replace_bytes(&out.join(STAND_INS), &serde_json::to_vec(&stand_ins)?)?;
+    }
     replace_bytes(&out.join(ROOM), stories.to_string().as_bytes())?;
     Ok(applied)
+}
+
+/// Something that a server file can have since format 3.
+#[derive(Clone, Copy)]
+struct Part {
+    what: &'static str,
+    /// Whether this server reads it. The change that brings the reader says so here: until then a
+    /// mod with it is refused, where it would do nothing.
+    here: bool,
+}
+const AREA: Part = Part { what: "a new area", here: true };
+const EVENT: Part = Part { what: "a realm event", here: true };
+const SPEECH: Part = Part { what: "\"how\": \"speak\"", here: true };
+
+/// What in a server file only format 3 has. Earlier releases take most of it and do nothing with it.
+fn needed(name: &str, change: &Value) -> Option<Part> {
+    fn speaks(value: &Value) -> bool {
+        match value {
+            Value::Object(fields) => {
+                fields.get("say").is_some_and(|say| say["how"] == "speak") || fields.values().any(speaks)
+            }
+            Value::Array(rows) => rows.iter().any(speaks),
+            _ => false,
+        }
+    }
+    if name.starts_with("areas/") {
+        Some(AREA)
+    } else if name == "realm_events.json" {
+        Some(EVENT)
+    } else {
+        speaks(change).then_some(SPEECH)
+    }
 }
 
 /// The names of the rows of `list`, sorted.
@@ -314,7 +386,10 @@ pub fn things(folder: &Path) -> io::Result<Things> {
     }
     if clothing.is_file() {
         let bytes = read(&clothing, basics::MAX_TABLE_FILE)?;
-        things.looks = basics::parse_looks(&bytes).map_err(|error| wrong(basics::CLOTHING, error))?;
+        (things.looks, things.wear) = basics::parse_clothing(&bytes).map_err(|error| wrong(basics::CLOTHING, error))?;
+        if manifest.format < 3 && !things.wear.is_empty() {
+            return Err(wrong(basics::CLOTHING, "\"models\" needs \"format\": 3 in mod.json".into()));
+        }
     }
     if tables.is_dir() {
         for entry in fs::read_dir(&tables)? {
@@ -329,7 +404,7 @@ pub fn things(folder: &Path) -> io::Result<Things> {
         }
     }
     let own = basics::own_start(&manifest.id);
-    let files = things.models.iter().map(|model| &model.file);
+    let files = things.models.iter().map(|model| &model.file).chain(things.wear.iter().map(|new| &new.file));
     let files = files.chain(things.images.iter().flat_map(|image| image.file.iter().chain(image.files.values())));
     let files = files.chain(things.looks.iter().flat_map(|look| [&look.picture].into_iter().chain(&look.tint_mask)));
     if let Some(name) = files.into_iter().find(|name| !name.starts_with(&own)) {
@@ -364,7 +439,8 @@ fn join(all: &mut Things, more: Things) -> Result<(), String> {
     all.models.extend(more.models);
     all.images.extend(more.images);
     all.looks.extend(more.looks);
-    Ok(())
+    all.wear.extend(more.wear);
+    basics::check_wear(&all.wear, basics::MAX_WORLD_WEAR)
 }
 
 /// The new things of a world with `mods`, packed for its players; empty when there are none.
@@ -677,6 +753,12 @@ mod tests {
             assert!(error.contains(name) && error.contains("saves of players"), "{error}");
             fs::remove_file(folder.join("server").join(name)).unwrap();
         }
+        for name in ["mods-stand-ins.json", "Mods-Room.json"] {
+            scratch.put(&format!("mods/pins/server/{name}"), json!([]));
+            let error = scratch.build(&mods).unwrap_err().to_string();
+            assert!(error.contains(name) && error.contains("written by the server itself"), "{error}");
+            fs::remove_file(folder.join("server").join(name)).unwrap();
+        }
         let pets = |row: Value| scratch.put("mods/pins/server/pets.json", json!({"tricks": [row]}));
         pets(json!({"id": 2, "icon": 7}));
         scratch.build(&mods).unwrap();
@@ -864,8 +946,47 @@ mod tests {
             looks(bad.clone());
             assert!(scratch.build(&mods).is_err(), "{bad}");
         }
-        scratch.put("mods/my-pack/client/clothing.json", json!({"looks": [look], "models": []}));
-        assert!(scratch.build(&mods).unwrap_err().to_string().contains("unknown field"));
+    }
+
+    #[test]
+    fn clothes_with_a_model_of_their_own_have_one_of_the_game_to_show() {
+        let scratch = Scratch::new("wear");
+        let mut row = vec![0; 23];
+        (row[0], row[7], row[18]) = (34018, 1, -1);
+        scratch.put("content/item-table.json", json!({"rows": [[42, row, "beanie.adr", "wool", "dyetint"]]}));
+        scratch.put("content/item-table-supplement.json", json!({"rows": []}));
+        let mods = [scratch.make("porter")];
+        let about = |format: u32| scratch.put("mods/porter/mod.json", json!({"format": format, "id": "porter", "name": "x", "version": "1"}));
+        let clothes = |rows: Value| scratch.put("mods/porter/client/clothing.json", json!({"models": rows}));
+        let cap = json!({"file": "porter_<race>_<gender>_cap.adr", "like": "Beanie.adr", "textures": ["porter-cap"]});
+        scratch.put("mods/porter/server/items.json", json!({"items": [
+            {"id": 3500001, "like": 42, "model": "porter_<race>_<gender>_cap.adr", "texture": "porter-cap"}]}));
+        (about(3), clothes(json!([cap])));
+        scratch.build(&mods).unwrap();
+        assert_eq!(basics::receive(&sent_things(&mods).unwrap()).unwrap().wear.len(), 1);
+        about(2);
+        assert!(scratch.build(&mods).unwrap_err().to_string().contains("needs \"format\": 3"));
+        about(3);
+        for (change, wanted) in [
+            (json!({"file": "other_cap.adr"}), "begins with porter_"),
+            (json!({"file": "porter_<race>/../x.adr"}), "take an .adr name"),
+            (json!({"like": "hat.dds"}), "take an .adr name"),
+            (json!({"like": "beany.adr"}), "no item of the game has the model beany.adr"),
+            (json!({"like": "Freestyle_<race>_<gender>_head_giantears.adr"}), "has no files for some of the four bodies"),
+            (json!({"textures": ["a b"]}), "\"textures\" takes"),
+            (json!({"textures": ["other-cap"]}), "porter-cap"),
+            (json!({"extra": 1}), "unknown field"),
+        ] {
+            let mut bad = cap.clone();
+            bad.as_object_mut().unwrap().extend(change.as_object().unwrap().clone());
+            clothes(json!([bad]));
+            let error = scratch.build(&mods).unwrap_err().to_string();
+            assert!(error.contains(wanted), "{error}");
+        }
+        clothes(json!([cap, {"file": "porter_human_m_cap.adr", "like": "beanie.adr"}]));
+        assert!(scratch.build(&mods).unwrap_err().to_string().contains("there twice"));
+        clothes(json!([]));
+        assert!(scratch.build(&mods).unwrap_err().to_string().contains("item 3500001"), "others would see nothing");
     }
 
     #[test]
@@ -889,6 +1010,32 @@ mod tests {
         fs::create_dir_all(scratch.0.join("mods/oops/server")).unwrap();
         fs::write(scratch.0.join("mods/oops/server/run.exe"), "x").unwrap();
         assert!(scratch.build(&[folder]).unwrap_err().to_string().contains(".json files only"));
+        // Older Windows opens a device under these names, with any ending.
+        for (name, fine) in [("aux", false), ("com1", false), ("lpt9", false), ("com", true), ("com10", true), ("auxiliary", true)] {
+            let rows = format!(r#"{{"models":[{{"file":"{name}.adr","like":"cap.adr"}}]}}"#);
+            assert_eq!(basics::parse_clothing(rows.as_bytes()).is_ok(), fine, "{name}");
+        }
+    }
+
+    #[test]
+    fn what_older_releases_do_not_know_needs_format_3() {
+        let scratch = Scratch::new("format-3");
+        let folder = scratch.make("fresh");
+        let speak = json!({"presets": {"bun": {"rules": [{"do": [{"telegraph": {"say": {"text": "Shh", "how": "speak"}}}]}]}}});
+        let rows = [("areas/attic.json", json!({}), AREA), ("realm_events.json", json!({}), EVENT), ("behaviours.json", speak, SPEECH)];
+        for (name, content, part) in rows {
+            let _ = fs::remove_dir_all(folder.join("server"));
+            scratch.put(&format!("mods/fresh/server/{name}"), content);
+            for format in 1..=3 {
+                scratch.put("mods/fresh/mod.json", json!({"format": format, "id": "fresh", "name": "x", "version": "1"}));
+                let built = scratch.build(std::slice::from_ref(&folder)).map_err(|error| error.to_string());
+                match built {
+                    Ok(_) => assert!(format == 3 && part.here, "{name}"),
+                    Err(error) if format < 3 => assert!(error.contains("needs \"format\": 3"), "{name} {format}: {error}"),
+                    Err(error) => assert!(!part.here && error.contains("needs a newer version"), "{name}: {error}"),
+                }
+            }
+        }
     }
 
     #[test]
@@ -929,7 +1076,7 @@ mod tests {
         for id in ["", "a", "Up", "../x", "a b", "-a", "a-"] {
             assert!(!valid_id(id), "{id}");
         }
-        scratch.put("mods/new/mod.json", json!({"format": 3, "id": "new", "name": "n", "version": "1"}));
+        scratch.put("mods/new/mod.json", json!({"format": FORMAT + 1, "id": "new", "name": "n", "version": "1"}));
         assert!(Manifest::load(&scratch.0.join("mods/new")).unwrap_err().to_string().contains("newer version"));
     }
 }

@@ -33,7 +33,8 @@ impl Gameplay {
         if !switched && after == before {
             return Ok(());
         }
-        out.nearby.push(self.profile_switch_packet(guid, &after));
+        let shown = self.public_attachments(profiles.shown())?;
+        out.nearby.push(self.profile_switch_packet(guid, &shown));
         Ok(())
     }
 

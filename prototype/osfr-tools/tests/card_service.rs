@@ -283,6 +283,7 @@ fn the_lobby_bodies_match_the_client_readers() {
         lobby_type: 5,
         role: 2,
         collection: Vec::new(),
+        matches: Default::default(),
     };
     let [groups, join] = card_service::lobby_entry(7, &lobby, "Tester");
     // 94 v1 (`101583f0`): headers, account, one group (`10158350`), then the `Lobby` (`10155710`):
@@ -330,6 +331,7 @@ fn the_casual_lobby_sits_in_the_root_as_a_group_with_buttons() {
         lobby_type: 1,
         role: 1,
         collection: Vec::new(),
+        matches: Default::default(),
     };
     let [groups, join, display] = card_service::casual_lobby(7, &root, "Tester");
     // Containing group 1, group 2, type 2, no deck, tournament round 0, sub-state 0.

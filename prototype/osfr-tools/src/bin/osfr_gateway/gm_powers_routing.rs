@@ -694,7 +694,10 @@ pub(super) fn commit(
     ) {
         Ok(true) => Ok(()),
         Ok(false) => Err("the move was refused".into()),
-        Err(_) => Err("the move was not saved".into()),
+        Err(error) => {
+            session.fail_unsaved(error);
+            Err("the move was not saved".into())
+        }
     }
 }
 

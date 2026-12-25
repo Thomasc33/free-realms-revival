@@ -965,6 +965,7 @@ impl NpcVisibility {
         if let Some(areas) = &result.seasons {
             result.validate_events(areas)?;
         }
+        crate::areas::Areas::load(content_dir)?.populate(&mut result);
         Ok(result)
     }
 
@@ -1223,6 +1224,29 @@ impl NpcVisibility {
             notifications: Vec::new(),
             cursor: None,
             click: None,
+        });
+    }
+
+    /// An area's own actor (`crate::areas`): scenery, a door or something to pick.
+    pub(crate) fn add_area_actor(
+        &mut self,
+        zone: u32,
+        spawn: NpcSpawn,
+        name: String,
+        click: Option<npc_presentation::Click>,
+        door: bool,
+    ) {
+        let [x, y, z, _] = spawn.position;
+        let [sin, _, cos, _] = spawn.rotation;
+        self.replace(zone, VisibleNpc {
+            name: Some(name),
+            position: [x, y, z],
+            heading: Some(sin.atan2(cos)),
+            live_event: None,
+            notifications: Vec::new(),
+            cursor: (door || click.is_some()).then_some(npc_presentation::TALK),
+            click,
+            spawn,
         });
     }
 
@@ -1502,8 +1526,16 @@ impl NpcVisibility {
         &self,
         actor_id: u64,
     ) -> Option<(npc_presentation::Click, [f32; 3], Option<String>, u64)> {
+        self.dressing_in(OPEN_WORLD_ZONE, actor_id)
+    }
+
+    pub(crate) fn dressing_in(
+        &self,
+        zone: u32,
+        actor_id: u64,
+    ) -> Option<(npc_presentation::Click, [f32; 3], Option<String>, u64)> {
         // A stale click still needs its cooldown answer, not another reward.
-        let npc = self.passive_row(OPEN_WORLD_ZONE, actor_id)?;
+        let npc = self.passive_row(zone, actor_id)?;
         if !self.season_shown(npc, self.season_now_ms()) {
             return None;
         }
@@ -1781,6 +1813,11 @@ impl NpcVisibility {
 /// The derived all-zero default left content NPCs non-interactable natively
 /// (run 034759: `is_interactable` 0, `interact_range` 0). Captured-constant
 /// fields whose meaning is unresolved are copied as-is.
+/// The common AddNpc of a content actor, for a host that places one by its number.
+pub fn content_actor() -> NpcSpawn {
+    content_spawn_template()
+}
+
 pub(crate) fn content_spawn_template() -> NpcSpawn {
     NpcSpawn {
         chat_bubble_foreground_color: 408_679,
@@ -1809,7 +1846,7 @@ pub(crate) fn content_spawn_template() -> NpcSpawn {
 /// the native run 034234 showed spawns tipped over with a Z-axis quaternion.
 /// The heading convention matches Legacy's spawn data (R until a capture
 /// pairs a heading with a non-staged rotation).
-fn facing(heading: f32) -> [f32; 4] {
+pub(crate) fn facing(heading: f32) -> [f32; 4] {
     [heading.sin(), 0.0, heading.cos(), 0.0]
 }
 
@@ -2004,6 +2041,9 @@ pub struct ZoneInstance {
 pub struct World {
     // (R) Single-writer combat state; never part of SharedWorld::clone.
     fields: BTreeMap<InstanceId, crate::encounter::SharedFieldState>,
+    /// Fields whose tick faulted, each with the sessions that were ready in it at that moment and
+    /// the players who have been told.
+    frozen_fields: BTreeMap<InstanceId, (BTreeSet<crate::players::SessionId>, BTreeSet<PlayerId>)>,
     // (R) Pristine per-zone populations used to initialize private instances.
     field_seeds: BTreeMap<u32, crate::encounter::SharedFieldState>,
     // (R) Committed action deltas wait for the 20 Hz writer, bounded by the
@@ -2128,6 +2168,33 @@ impl World {
         };
         self.fields.insert(instance, seed.clone());
         true
+    }
+    /// Nothing changes in a frozen field until it is thawed or restarted.
+    pub fn freeze_field(&mut self, instance: InstanceId, ready: BTreeSet<crate::players::SessionId>) {
+        self.frozen_fields.insert(instance, (ready, BTreeSet::new()));
+    }
+    /// Who was ready in the field when it froze; `None` while it runs.
+    pub fn frozen_field(&self, instance: InstanceId) -> Option<&BTreeSet<crate::players::SessionId>> {
+        self.frozen_fields.get(&instance).map(|(ready, _)| ready)
+    }
+    /// `None` while the field runs, else whether this player is to be told that it stands still:
+    /// once for each time it froze.
+    pub fn tell_frozen(&mut self, instance: InstanceId, player: PlayerId) -> Option<bool> {
+        self.frozen_fields.get_mut(&instance).map(|(_, told)| told.insert(player))
+    }
+    pub fn thaw_field(&mut self, instance: InstanceId) {
+        self.frozen_fields.remove(&instance);
+    }
+    /// Start a field anew from its zone seed, for one whose tick faulted. Without a seed it stays.
+    /// Unclaimed shares of a group kill are lost with it, on purpose: claiming one is part of the
+    /// tick that broke, so a share may be the cause and would freeze the new field too.
+    pub fn restart_field(&mut self, instance: InstanceId) {
+        self.frozen_fields.remove(&instance);
+        let zone = self.instances.get(&instance).map(|row| row.zone_id);
+        if let Some(seed) = zone.and_then(|zone| self.field_seeds.get(&zone)) {
+            self.fields.insert(instance, seed.clone());
+            self.field_packets.remove(&instance);
+        }
     }
     /// (R) Stable list for one simulation-writer pass over every field instance.
     pub fn field_instances(&self) -> Vec<InstanceId> {
@@ -2323,6 +2390,7 @@ impl World {
 
         Self {
             fields: BTreeMap::new(),
+            frozen_fields: BTreeMap::new(),
             field_seeds: BTreeMap::new(),
             field_packets: BTreeMap::new(),
             zones,
@@ -2652,6 +2720,7 @@ impl World {
             for id in candidates {
                 self.instances.remove(&id);
                 self.fields.remove(&id);
+                self.frozen_fields.remove(&id);
                 self.arenas.remove(&id);
                 self.field_packets.remove(&id);
                 removed.push(id);

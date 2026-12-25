@@ -177,6 +177,10 @@ pub struct HarvestNodeType {
     /// Dungeon-only alternatives for one physical crate, keyed by combat profile.
     #[serde(default)]
     pub job_materials: BTreeMap<i32, JobMaterials>,
+    /// A find of the open world that only this job sees (fan wikis: "This spawn can only be
+    /// found as a Postman"); absent, everybody does.
+    #[serde(default)]
+    pub only_job: Option<i32>,
     /// Legacy drop table; unused by the Type8 payout, and absent for mining nodes.
     #[serde(default)]
     pub drop_table: Vec<HarvestNodeDrop>,
@@ -461,6 +465,8 @@ struct Site {
     respawn_ms: u64,
     /// EV: the spawn row's event; see [`GatheringNodes::set_running_events`].
     live_event: Option<String>,
+    /// See [`HarvestNodeType::only_job`].
+    only_job: Option<i32>,
 }
 
 impl Site {
@@ -532,6 +538,8 @@ pub struct GatheringNodes {
     paid: Vec<u64>,
     /// A calendar change cannot erase a personal respawn deadline.
     running_events: Arc<BTreeSet<String>>,
+    /// The player's job, for the finds only one job sees.
+    job: Option<i32>,
     regrow: BTreeMap<u64, u64>,
     /// T524: this player's collection roll stream, seeded from OS entropy at load and drawn
     /// when a click commits ([`Self::consume`]); a refused click draws nothing. Not saved: a
@@ -566,6 +574,7 @@ impl GatheringNodes {
             current: None,
             paid: Vec::new(),
             running_events: Arc::default(),
+            job: None,
             regrow: BTreeMap::new(),
             // The stream is the only roll source; a missing OS seed fails the load closed
             // rather than falling back to a predictable seed a client could learn.
@@ -586,8 +595,14 @@ impl GatheringNodes {
         }
     }
 
+    /// The next sync shows the new job's own finds and takes away the old one's.
+    pub fn set_job(&mut self, job: Option<i32>) {
+        self.job = job;
+    }
+
     fn eligible(&self, site: &Site) -> bool {
         site.live_event.as_ref().is_none_or(|key| self.running_events.contains(key))
+            && (site.only_job.is_none() || site.only_job == self.job)
             && match &site.kind {
                 SiteKind::Pickup(kind) => self.pickup_objectives.contains(kind),
                 SiteKind::Gather(_) | SiteKind::Collect { .. } | SiteKind::Materials { .. } => true,
@@ -1005,6 +1020,11 @@ fn add_sites(
         {
             return Err(bad("invalid dungeon materials type or pool"));
         }
+        if node_type.only_job.is_some_and(|job| {
+            materials || !matches!(source, NodeSource::Collect) || crate::profiles::job_name(job).is_none()
+        }) {
+            return Err(bad("only an open-world find can belong to one known job"));
+        }
         if !(1..=50).contains(&node_type.interact_range)
             || if materials { pool.respawn_seconds != 0 } else { !(1..=86_400).contains(&pool.respawn_seconds) }
         {
@@ -1167,6 +1187,7 @@ fn add_sites(
                 range: f64::from(node_type.interact_range),
                 respawn_ms: u64::from(pool.respawn_seconds) * 1000,
                 live_event: spawn.live_event.clone(),
+                only_job: node_type.only_job,
             };
             if sites.insert(guid, site).is_some() {
                 return Err(bad("duplicate node spawn id"));

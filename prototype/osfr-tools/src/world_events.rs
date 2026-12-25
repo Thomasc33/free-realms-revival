@@ -56,6 +56,7 @@ use crate::abilities::effect_packets::{
 };
 use crate::client_areas::ClientAreas;
 use crate::encounter::animation;
+use crate::npc_presentation::{TALK, encode_cursors};
 use crate::players::{PlayerRegistry, SessionId, ZoneInstance};
 use crate::power_ups::Rng;
 use crate::quest_engine::DanceTeam;
@@ -1064,6 +1065,54 @@ impl WorldEvents {
         self.start(event, ZoneInstance { zone_id: 0, instance_id: 0 }, now_ms)
     }
 
+    /// A realm event's scenery (`realm_events`) in the public open world until `stop(key)`, with
+    /// `poof` on each actor when it goes and `music_area` on meanwhile (0 for none). Its key has
+    /// a colon too, so no authored event can end it.
+    pub fn scene(&mut self, key: String, spawns: Vec<NpcSpawn>, poof: i32, music_area: i32, now_ms: u64) -> bool {
+        let step = |actor, op| Step { at_ms: 0, actor, op, branch: None };
+        let mut steps: Vec<Step> = (0..spawns.len()).map(|i| step(i, Op::Spawn(0))).collect();
+        steps.extend((music_area > 0).then(|| step(0, Op::Area(music_area, true))));
+        let actor = |spawn: NpcSpawn| {
+            let [x, y, z, _] = spawn.position;
+            Actor { spawn, position: [x, y, z], remove_effect: poof }
+        };
+        let event = WorldEvent {
+            key,
+            actors: spawns.into_iter().map(actor).collect(),
+            steps,
+            cycles: Vec::new(), broadcasts: Vec::new(), branches: Vec::new(),
+            schedule: None, dance_off: None,
+        };
+        self.start(event, ZoneInstance { zone_id: 0, instance_id: 0 }, now_ms)
+    }
+
+    /// Give actor `index` of a running scene a new standing animation; late viewers get it too.
+    pub fn pose(&mut self, key: &str, index: usize, id: i32) {
+        if let Some(shown) = self.runs.get_mut(key).and_then(|run| run.actors.get_mut(index)) {
+            shown.base_anim = Some(id);
+        }
+        self.show(key, index, |guid, _| animation(guid, id, true));
+    }
+
+    pub fn effect(&mut self, key: &str, index: usize, id: i32) {
+        self.show(key, index, |guid, at| encode_play_composite_effect(guid, id, at));
+    }
+
+    /// Queue `packet(guid, position)` for everyone who sees actor `index` of a running scene.
+    pub fn show(&mut self, key: &str, index: usize, packet: impl FnOnce(u64, [f32; 3]) -> Vec<u8>) {
+        if let Some(run) = self.runs.get(key)
+            && let Some(shown) = run.actors.get(index)
+        {
+            deliver(&mut self.pending, shown.seen_by.iter().copied(), || packet(run.guid(index), shown.position));
+        }
+    }
+
+    /// The running scene and actor index behind an event guid.
+    pub fn scene_of(&self, guid: u64) -> Option<(&str, usize)> {
+        let (serial, index) = event_guid_parts(guid)?;
+        self.runs.iter().find(|(_, run)| run.serial == serial).map(|(key, _)| (key.as_str(), index))
+    }
+
     /// Start `event` in `instance`; false, changing nothing, while a run of its key is live.
     pub fn start(&mut self, mut event: WorldEvent, instance: ZoneInstance, now_ms: u64) -> bool {
         // An explicit admin run is independent of the automatic calendar, even out of season.
@@ -1880,6 +1929,8 @@ impl Run {
         let mut packets: Vec<Vec<u8>> = crate::world::unframe_tunnel(&build_add_npc(&spawn))
             .into_iter()
             .collect();
+        // Without a cursor the client offers no X and answers no click.
+        packets.extend((spawn.is_interactable != 0).then(|| encode_cursors(&[(guid, TALK)])));
         packets.extend(shown.base_anim.map(|id| animation(guid, id, true)));
         packets.extend(
             shown

@@ -240,21 +240,13 @@
       "kind": "defeat",
       "text_id": 76355,
       "target": {
+        "actor": "boss",
         "waves": [
           "w1",
           "w2",
           "w3",
           "w4"
         ]
-      },
-      "primary": true
-    },
-    {
-      "id": "boss",
-      "kind": "defeat",
-      "text_id": 0,
-      "target": {
-        "actor": "boss"
       },
       "primary": true
     }
@@ -304,6 +296,10 @@
     {
       "kind": "reconstructed",
       "evidence": "(R) No source gives this battle's prize wheel (no cached fanbyte page has one, and its guide record lists none), so the wheel is empty and the card shows none."
+    },
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) One goal: text 76355 means every opponent, so it counts the boss too and is met only when the boss is down."
     }
   ]
 }

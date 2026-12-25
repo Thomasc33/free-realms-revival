@@ -1,8 +1,8 @@
 //! T441 (Shared World slice 6): grouped players in one battle run share one arena, over real
 //! sockets. The party is a real family-40 party; A starts battle 96 and B accepts the original
 //! 41/102 prompt (T440). From then on the run has one summoner: one health, one minion set, one
-//! driver tick for its enemies, one win; each member keeps their own health, knockout, results
-//! and payout. Two parties at one marker, an ungrouped player, a disconnecting member and a
+//! driver tick for its enemies, one win and one knockout allowance; each member keeps their own
+//! health, results and payout. Two parties at one marker, an ungrouped player, a disconnecting member and a
 //! finished or abandoned run stay apart.
 //!
 //! Combat: every player is a Brawler (3 m reach: the rig walks up to the enemy, then hits) at
@@ -512,24 +512,44 @@ fn a_disconnecting_member_leaves_the_fight_and_its_enemies_turn_on_the_other() {
     assert_eq!(rig.host(|s| s.test_arena(A).unwrap().1.members.len()), 1);
 }
 
+/// Wiki combat guide: a group shares its knockouts, so nobody is out alone and a member who is
+/// down when the battle is won is paid like the others.
 #[test]
-fn a_knockout_is_personal_and_an_ex_member_gets_a_solo_run() {
+fn a_knocked_out_member_stays_in_the_battle_and_is_paid() {
+    let mut rig = Rig::fighters(2, BRAWLER, 12);
+    let battles = field_battle_fixture::battles();
+    let row = field_battle_fixture::battle(&battles, BATTLE).clone();
+    let prizes = prize_ids(&row);
+    join(&mut rig, A, B);
+    let before = econ(&rig, B, &prizes);
+    call_and_clear_minions(&mut rig);
+    clear_inboxes(&mut rig);
+    let now = rig.host(|s| s.test_arena(A).unwrap().1.attack_clock(SUMMONER)).unwrap_or(1_000);
+    rig.host(move |s| s.test_knock_out(B, now));
+    assert_eq!(phase(&rig, B), Some(EncounterPhase::Fighting), "down, not out");
+    finish(&mut rig);
+    rig.until("B's results", |rig| game_overs(&rig.inbox[1]) > 0);
+    rig.pump(Duration::from_millis(500));
+    assert_eq!(phase(&rig, B), Some(EncounterPhase::Won));
+    assert_eq!(game_overs(&rig.take(1)), 1, "B's results once");
+    assert_payout(&before, &econ(&rig, B, &prizes), &row, &prizes, WIN_XP);
+}
+
+#[test]
+fn the_groups_last_knockout_loses_for_all_and_an_ex_member_gets_a_solo_run() {
     let mut rig = Rig::fighters(2, BRAWLER, 16);
     let run = join(&mut rig, A, B);
-    // A is knocked out: A's results show, B fights on, the run is not lost.
     clear_inboxes(&mut rig);
-    rig.host(|s| s.test_knock_out(A, 1_000));
-    rig.pump(Duration::from_millis(500));
-    assert_eq!(phase(&rig, A), Some(EncounterPhase::Lost));
-    assert_eq!(phase(&rig, B), Some(EncounterPhase::Fighting));
-    assert_eq!(game_overs(&rig.take(0)), 1, "A's own results");
-    assert_eq!(game_overs(&rig.take(1)), 0, "B's fight goes on");
-    assert!(!arena_of(&rig, A).unwrap().1.lost());
-    // Every member knocked out: the run is lost and takes nobody new.
-    rig.host(|s| s.test_knock_out(B, 1_100));
+    // One more than the ten the group may take, all of them A's.
+    rig.host(|s| (0..11).for_each(|_| s.test_knock_out(A, 1_000)));
     rig.until("the run lost", |rig| {
         rig.host(|s| s.test_arena(B).is_some_and(|(_, arena)| arena.lost()))
     });
+    assert_eq!(phase(&rig, A), Some(EncounterPhase::Lost));
+    assert_eq!(phase(&rig, B), Some(EncounterPhase::Lost));
+    rig.pump(Duration::from_millis(500));
+    assert_eq!(game_overs(&rig.take(0)), 1, "A's own results");
+    assert_eq!(game_overs(&rig.take(1)), 1, "B's own results");
     assert!(!arena_of(&rig, B).unwrap().1.admits());
 
     // Both close; the arena goes with its members.
@@ -601,4 +621,32 @@ fn a_solo_run_answers_the_same_with_or_without_a_group_fight_elsewhere() {
         alone.len()
     );
     assert_eq!(solo_hit(true), alone);
+}
+
+/// Both rules at one battle marker: a member without a fighting job is invited and switched into
+/// one, and is paid with the group though knocked out when the battle is won.
+#[test]
+fn a_member_without_a_fighting_job_joins_a_marker_battle_and_is_paid_while_down() {
+    let mut rig = Rig::fighters(2, BRAWLER, 12);
+    let battles = field_battle_fixture::battles();
+    let row = field_battle_fixture::battle(&battles, BATTLE).clone();
+    let prizes = prize_ids(&row);
+    // The job a new character starts with fights nothing.
+    let marker = field_battle_fixture::position(&row["spawner"]["position"]);
+    let (fresh, _) = field_battle_fixture::Fixture::new().session(marker, 909);
+    rig.b_switches_to(field_battle_fixture::active_profile(&fresh));
+    let job = |rig: &Rig| rig.host(|s| field_battle_fixture::active_profile(s.test_gateway(B).unwrap()));
+    assert_ne!(job(&rig), BRAWLER, "B holds no fighting job");
+    join(&mut rig, A, B);
+    assert_eq!(job(&rig), BRAWLER, "B was switched on the way in");
+    let before = econ(&rig, B, &prizes);
+    call_and_clear_minions(&mut rig);
+    clear_inboxes(&mut rig);
+    rig.host(|s| s.test_knock_out(B, 1_000));
+    assert_eq!(phase(&rig, B), Some(EncounterPhase::Fighting), "down, not out");
+    finish(&mut rig);
+    rig.until("B's results", |rig| game_overs(&rig.inbox[1]) > 0);
+    rig.pump(Duration::from_millis(500));
+    assert_eq!(game_overs(&rig.take(1)), 1, "B's results once");
+    assert_payout(&before, &econ(&rig, B, &prizes), &row, &prizes, WIN_XP);
 }

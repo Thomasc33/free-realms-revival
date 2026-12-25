@@ -202,20 +202,12 @@
       "kind": "defeat",
       "text_id": 417012,
       "target": {
+        "actor": "boss",
         "waves": [
           "w1",
           "w2",
           "w3"
         ]
-      },
-      "primary": true
-    },
-    {
-      "id": "boss",
-      "kind": "defeat",
-      "text_id": 0,
-      "target": {
-        "actor": "boss"
       },
       "primary": true
     }
@@ -310,6 +302,10 @@
     {
       "kind": "reconstructed",
       "evidence": "(R) A72 (2026-11-29): the wiki's Stealthy Despoilers page says 'Click on Stealthy Despoiler in Seaside to begin this battle'; the fork had laid it out in the forest clearing sg_random_encounter_02. It runs in Seaside's ss_random_encounter_01 on the spots Mudshell's fight (14074) uses there: the same waves and kinds, each spawn on a Mudshell spot of its wave, the boss on Mudshell's."
+    },
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) One goal: text 417012 means every opponent, so it counts the boss too and is met only when the boss is down."
     }
   ]
 }

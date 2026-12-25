@@ -803,20 +803,21 @@ fn tick_reward_crossing_a_rank_awards_its_title_without_reconnect() {
 }
 
 /// A progress-only counter move stays session-local (F121): the tick settle
-/// observes the moved counter, but no `150/7` packet is sent and a later tick
-/// must not add one.
+/// observes the moved rank counter, but no `150/7` packet is sent for it and a
+/// later tick must not add one.
 #[test]
 fn progress_only_tick_reward_does_not_emit_achievement_progress() {
     let fixture = Fixture::new();
     // Rank 18 before the win: the payout moves the achievement counter from 17
     // to 18, still below the level-20 threshold of 19.
     let (mut gateway, packets, now) = play_a_paid_win(&fixture, 1_750, "soccer-progress");
-    assert!(
-        packets
-            .iter()
-            .all(|packet| !packet.starts_with(&[150, 0, 7, 0])),
-        "a progress-only gain emitted an achievement progress packet: {packets:?}"
-    );
+    // The coins of the win do report: Cash Cow, Loaded and Filthy Rich.
+    let coin_rows = [1_090_519_288_u32, 1_090_519_289, 1_090_519_290].map(u32::to_le_bytes);
+    let reported: Vec<_> = (packets.iter())
+        .filter(|packet| packet.starts_with(&[150, 0, 7, 0]))
+        .map(|packet| <[u8; 4]>::try_from(&packet[6..10]).unwrap())
+        .collect();
+    assert_eq!(reported, coin_rows, "a progress-only rank gain emitted an achievement progress packet");
     let next = gateway_inner(&gateway.tick_at(now + 250).unwrap());
     assert!(
         next.iter()

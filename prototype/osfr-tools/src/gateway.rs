@@ -1003,6 +1003,11 @@ impl Gateway {
         self.gameplay.as_deref()?.visiting_house()
     }
 
+    /// The house lot or area this character shares with whoever else is there.
+    pub fn shared_scene(&self) -> Option<u64> {
+        self.gameplay.as_deref()?.shared_scene()
+    }
+
     pub fn take_pending_transfer(&mut self) -> Option<crate::players::ZoneInstance> {
         self.pending_transfer.take()
     }
@@ -1120,7 +1125,7 @@ impl Gateway {
         look.active_profile = profile;
         if let Some(game) = &self.gameplay {
             look.active_title = game.public_title();
-            look.attachments_wire = game.profile_attachments(profile)?;
+            look.attachments_wire = game.public_attachments(profile)?;
             look.wield_type = game.public_wield_type(profile);
             look.set_visual(game.consumable_effects().visual());
         }
@@ -1319,6 +1324,11 @@ impl Gateway {
         if let Some(gameplay) = self.gameplay.as_deref_mut() {
             gameplay.set_packs(packs);
         }
+    }
+
+    /// A message that shows somebody's clothes, for this player's client (`Inventory::as_seen`).
+    pub fn as_seen(&self, inner: &[u8]) -> Option<Vec<u8>> {
+        self.gameplay.as_deref()?.as_seen(inner)
     }
 
     pub fn set_game_rules(&mut self, rules: crate::game_rules::GameRuleSet) {
@@ -1652,7 +1662,7 @@ impl Gateway {
                                 .is_none()
                                 && let Some(to) = gameplay
                                     .as_deref_mut()
-                                    .and_then(|game| game.house_teleport(&state, None))
+                                    .and_then(|game| game.scene_teleport(&state))
                             {
                                 state.position = to.position;
                                 state.rotation = to.rotation;

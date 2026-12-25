@@ -447,30 +447,22 @@ impl Gameplay {
             switch: &'static str,
             pending: &'static str,
             shortage: &'static str,
-            note: Option<&'static str>,
         }
         let spec = match job {
             CraftingJob::Chef => Spec {
                 switch: "Switch to Chef before cooking.",
                 pending: "Accept the cooking objective and finish its earlier steps first.",
                 shortage: "StrongArm Stew requires 4 Bat Meat, 4 Gummyfruit, 4 Rainleaf and 4 Spice.",
-                note: None,
             },
             CraftingJob::Blacksmith => Spec {
                 switch: "Switch to Blacksmith before forging.",
                 pending: "Accept the forging objective and finish its earlier steps first.",
                 shortage: "Forging requires 10 Copper Bars, 5 Turquoise, 2 Wooden Planks and 4 Thorny Fasteners.",
-                note: Some(
-                    "Original Spunky Scrapper Hammer controls; board tuning, consumption and tint choice are reconstructed.",
-                ),
             },
             CraftingJob::Miner => Spec {
                 switch: "Switch to Miner before smelting.",
                 pending: "Accept the smelting objective and finish its earlier steps first.",
                 shortage: "Smelting requires 5 Copper Ore and 3 Singing Coal. Mine the accepted nearby ore objective first.",
-                note: Some(
-                    "Original four-stage smelting controls; phase tuning and this local recipe output are reconstructed.",
-                ),
             },
         };
         let profile = job.profile_id();
@@ -523,9 +515,6 @@ impl Gameplay {
             self.forging_tick_ms = Some(now_ms);
         }
         self.apply_craft(job, result, character, out)?;
-        if let Some(note) = spec.note {
-            out.replies.push(chat::system(note));
-        }
         Ok(())
     }
 

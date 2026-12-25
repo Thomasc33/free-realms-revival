@@ -8641,6 +8641,80 @@
         "placement_y_offset": "(R) Ground-level interaction.",
         "drop_table": "(R) Personal quest interaction; no inventory drop."
       }
+    },
+    {
+      "key": "quest-diary-page",
+      "name": "Diary pages",
+      "name_id": 427409,
+      "model_id": 584,
+      "scale": 1,
+      "composite_effect_id": 5386,
+      "interact_range": 4,
+      "cursor_id": 17,
+      "placement_y_offset": 0.0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958719: spots and look are chosen.",
+        "name": "Global.Text 427409.",
+        "name_id": "Global.Text 427409.",
+        "model_id": "Models.txt 584, the loose page of Ronnie's Homework.",
+        "scale": "(R) Native size.",
+        "composite_effect_id": "(R) The quest sparkle of the other pick-ups.",
+        "interact_range": "(R) Four metres, as for other personal quest interactions.",
+        "cursor_id": "(R) The use cursor.",
+        "placement_y_offset": "(R) Ground-level interaction.",
+        "drop_table": "(R) Personal quest interaction; no inventory drop."
+      }
+    },
+    {
+      "key": "quest-arianna-diary",
+      "name": "Arianna's Diary",
+      "name_id": 427417,
+      "model_id": 797,
+      "scale": 1,
+      "composite_effect_id": 5386,
+      "interact_range": 4,
+      "cursor_id": 17,
+      "placement_y_offset": 0.0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958719: spots and look are chosen.",
+        "name": "Global.Text 427417.",
+        "name_id": "Global.Text 427417.",
+        "model_id": "Models.txt 797, the book of Missing Books.",
+        "scale": "(R) Native size.",
+        "composite_effect_id": "(R) The quest sparkle of the other pick-ups.",
+        "interact_range": "(R) Four metres, as for other personal quest interactions.",
+        "cursor_id": "(R) The use cursor.",
+        "placement_y_offset": "(R) Ground-level interaction.",
+        "drop_table": "(R) Personal quest interaction; no inventory drop."
+      }
+    },
+    {
+      "key": "quest-unexpected-gift",
+      "name": "Present",
+      "model_id": 323,
+      "scale": 0.48,
+      "composite_effect_id": 5386,
+      "interact_range": 12,
+      "cursor_id": 17,
+      "placement_y_offset": 0.0,
+      "drop_table": [],
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958718: the look of the present in The Gifting Tree.",
+        "name": "(R) Quest 3958718: the look of the present in The Gifting Tree.",
+        "model_id": "(R) Quest 3958718: the look of the present in The Gifting Tree.",
+        "scale": "(R) Quest 3958718: the look of the present in The Gifting Tree.",
+        "composite_effect_id": "(R) Quest 3958718: the look of the present in The Gifting Tree.",
+        "interact_range": "(R) Quest 3958718: the look of the present in The Gifting Tree.",
+        "cursor_id": "(R) Quest 3958718: the look of the present in The Gifting Tree.",
+        "placement_y_offset": "(R) Quest 3958718: the look of the present in The Gifting Tree.",
+        "drop_table": "(R) Quest 3958718: the look of the present in The Gifting Tree."
+      },
+      "name_id": 2238
     }
   ],
   "pools": [
@@ -13598,6 +13672,51 @@
         "zone_definition_id": "FabledRealms, Shrouded Glade.",
         "max_active_nodes": "(R) One site per needed pickup.",
         "respawn_seconds": "(R) Personal journal and spent-site gates apply."
+      }
+    },
+    {
+      "key": "quest-diary-page",
+      "node_type": "quest-diary-page",
+      "zone_definition_id": 1,
+      "max_active_nodes": 6,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958719: spots and look are chosen.",
+        "node_type": "(R) Quest 3958719: spots and look are chosen.",
+        "zone_definition_id": "FabledRealms.",
+        "max_active_nodes": "(R) One site per needed pickup.",
+        "respawn_seconds": "(R) As the other quest pick-ups."
+      }
+    },
+    {
+      "key": "quest-arianna-diary",
+      "node_type": "quest-arianna-diary",
+      "zone_definition_id": 1,
+      "max_active_nodes": 1,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958719: spots and look are chosen.",
+        "node_type": "(R) Quest 3958719: spots and look are chosen.",
+        "zone_definition_id": "FabledRealms.",
+        "max_active_nodes": "(R) One site per needed pickup.",
+        "respawn_seconds": "(R) As the other quest pick-ups."
+      }
+    },
+    {
+      "key": "quest-unexpected-gift",
+      "zone_definition_id": 1,
+      "node_type": "quest-unexpected-gift",
+      "max_active_nodes": 3,
+      "respawn_seconds": 30,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "key": "(R) Quest 3958718: one present, as in The Gifting Tree.",
+        "zone_definition_id": "(R) Quest 3958718: one present, as in The Gifting Tree.",
+        "node_type": "(R) Quest 3958718: one present, as in The Gifting Tree.",
+        "max_active_nodes": "(R) Quest 3958718: one present, as in The Gifting Tree.",
+        "respawn_seconds": "(R) Quest 3958718: one present, as in The Gifting Tree."
       }
     }
   ],
@@ -19325,7 +19444,7 @@
       "zone_definition_id": 1,
       "position": [
         -2381.876,
-        -23.8,
+        -23.6065,
         1235.891
       ],
       "heading": 0.0,
@@ -32013,7 +32132,7 @@
       "zone_definition_id": 1,
       "position": [
         -1276.8,
-        -34.2,
+        -33.956,
         -818.3
       ],
       "heading": 0.0,
@@ -32070,7 +32189,7 @@
       "zone_definition_id": 1,
       "position": [
         -1341.7,
-        -38.0,
+        -38.45,
         372.0
       ],
       "heading": 0.0,
@@ -32108,7 +32227,7 @@
       "zone_definition_id": 1,
       "position": [
         -1492.8,
-        -35.0,
+        -35.106,
         396.2
       ],
       "heading": 0.0,
@@ -32127,7 +32246,7 @@
       "zone_definition_id": 1,
       "position": [
         -1411.2,
-        -31.4,
+        -30.808,
         341.2
       ],
       "heading": 0.0,
@@ -32969,6 +33088,186 @@
       "source_tags": {
         "position": "(R) Quest 3958701: spots and look are chosen.",
         "heading": "(R) Facing not recorded."
+      }
+    },
+    {
+      "id": 101307,
+      "pool_key": "quest-diary-page",
+      "zone_definition_id": 1,
+      "position": [
+        -913.75,
+        -35.372,
+        -594.72
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958719: spots and look are chosen.",
+        "heading": "(R) Facing not recorded.",
+        "live_event": "EV live_event festival_of_hearts: picked up only for its quest (3958719)"
+      },
+      "live_event": "festival_of_hearts"
+    },
+    {
+      "id": 101308,
+      "pool_key": "quest-diary-page",
+      "zone_definition_id": 1,
+      "position": [
+        -918.12,
+        -36.461,
+        -588.61
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958719: spots and look are chosen.",
+        "heading": "(R) Facing not recorded.",
+        "live_event": "EV live_event festival_of_hearts: picked up only for its quest (3958719)"
+      },
+      "live_event": "festival_of_hearts"
+    },
+    {
+      "id": 101309,
+      "pool_key": "quest-diary-page",
+      "zone_definition_id": 1,
+      "position": [
+        -925.09,
+        -37.012,
+        -592.3
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958719: spots and look are chosen.",
+        "heading": "(R) Facing not recorded.",
+        "live_event": "EV live_event festival_of_hearts: picked up only for its quest (3958719)"
+      },
+      "live_event": "festival_of_hearts"
+    },
+    {
+      "id": 101310,
+      "pool_key": "quest-diary-page",
+      "zone_definition_id": 1,
+      "position": [
+        -927.55,
+        -38.125,
+        -600.47
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958719: spots and look are chosen.",
+        "heading": "(R) Facing not recorded.",
+        "live_event": "EV live_event festival_of_hearts: picked up only for its quest (3958719)"
+      },
+      "live_event": "festival_of_hearts"
+    },
+    {
+      "id": 101311,
+      "pool_key": "quest-diary-page",
+      "zone_definition_id": 1,
+      "position": [
+        -920.27,
+        -36.876,
+        -603.45
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958719: spots and look are chosen.",
+        "heading": "(R) Facing not recorded.",
+        "live_event": "EV live_event festival_of_hearts: picked up only for its quest (3958719)"
+      },
+      "live_event": "festival_of_hearts"
+    },
+    {
+      "id": 101312,
+      "pool_key": "quest-diary-page",
+      "zone_definition_id": 1,
+      "position": [
+        -911.72,
+        -36.846,
+        -602.8
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958719: spots and look are chosen.",
+        "heading": "(R) Facing not recorded.",
+        "live_event": "EV live_event festival_of_hearts: picked up only for its quest (3958719)"
+      },
+      "live_event": "festival_of_hearts"
+    },
+    {
+      "id": 101313,
+      "pool_key": "quest-arianna-diary",
+      "zone_definition_id": 1,
+      "position": [
+        -1138.6,
+        -28.3,
+        -363.9
+      ],
+      "heading": 0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958719: spots and look are chosen.",
+        "heading": "(R) Facing not recorded.",
+        "live_event": "EV live_event festival_of_hearts: picked up only for its quest (3958719)"
+      },
+      "live_event": "festival_of_hearts"
+    },
+    {
+      "id": 101314,
+      "live_event": "snow_days",
+      "pool_key": "quest-unexpected-gift",
+      "zone_definition_id": 1,
+      "position": [
+        225.33,
+        23.33,
+        398.57
+      ],
+      "heading": 0.0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958718: beside a present of The Gifting Tree, on the floor of the terrain files.",
+        "heading": "(R) Unrotated.",
+        "live_event": "Quest 3958718 runs in snow_days."
+      }
+    },
+    {
+      "id": 101315,
+      "live_event": "snow_days",
+      "pool_key": "quest-unexpected-gift",
+      "zone_definition_id": 1,
+      "position": [
+        229.04,
+        23.4,
+        393.02
+      ],
+      "heading": 0.0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958718: beside a present of The Gifting Tree, on the floor of the terrain files.",
+        "heading": "(R) Unrotated.",
+        "live_event": "Quest 3958718 runs in snow_days."
+      }
+    },
+    {
+      "id": 101316,
+      "live_event": "snow_days",
+      "pool_key": "quest-unexpected-gift",
+      "zone_definition_id": 1,
+      "position": [
+        237.7,
+        25.65,
+        404.93
+      ],
+      "heading": 0.0,
+      "source_tag": "reconstructed",
+      "source_tags": {
+        "position": "(R) Quest 3958718: beside a present of The Gifting Tree, on the floor of the terrain files.",
+        "heading": "(R) Unrotated.",
+        "live_event": "Quest 3958718 runs in snow_days."
       }
     }
   ]

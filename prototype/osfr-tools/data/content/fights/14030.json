@@ -210,7 +210,10 @@
       "heading": 2.705,
       "boss": true,
       "scale": 1.6,
-      "dormant": true
+      "dormant": true,
+      "tags": [
+        "leaders"
+      ]
     },
     "a2": {
       "definition": "thugamug_s_right_hand",
@@ -222,7 +225,10 @@
       "heading": 2.334,
       "boss": true,
       "scale": 1.2,
-      "dormant": true
+      "dormant": true,
+      "tags": [
+        "leaders"
+      ]
     },
     "a3": {
       "definition": "thugamug_s_left_hand",
@@ -234,7 +240,10 @@
       "heading": 2.591,
       "boss": true,
       "scale": 1.2,
-      "dormant": true
+      "dormant": true,
+      "tags": [
+        "leaders"
+      ]
     }
   },
   "points": {
@@ -322,8 +331,9 @@
     {
       "id": "waves",
       "kind": "defeat",
-      "text_id": 103750,
+      "text_id": 101373,
       "target": {
+        "tag": "leaders",
         "waves": [
           "w1",
           "w2"
@@ -334,7 +344,7 @@
     {
       "id": "boss",
       "kind": "defeat",
-      "text_id": 0,
+      "text_id": 103750,
       "target": {
         "actor": "boss"
       },
@@ -612,6 +622,10 @@
     {
       "kind": "reconstructed",
       "evidence": "(R) rc-0137 prize wheel (2026-11-12): 'Thugamug' has no wheel on the wiki, no shipped dungeon record and no item page that names its prize wheel, so it spins the wheel of 'Nettleseed Nibblers!' (fandom revision 10367), the battle of difficulty 3 nearest its own 3, and 54 coins."
+    },
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) Goals: text 103750 names the boss, so it is the boss's goal. The waves before the boss show the client's own line 101373 'Defeat all the Thugawug Bandits.'; which line the original showed for them, if any, is not known. (R) The line says all, so its goal counts the boss too and is ticked only when the last opponent is down."
     }
   ]
 }

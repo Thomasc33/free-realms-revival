@@ -499,6 +499,11 @@ fn readable(line: &str, event: &Value) -> Option<String> {
             event["character"].as_str().map_or_else(|| format!("character {}", event["guid"]), clean),
             clean(event["cause"].as_str().unwrap_or("unknown cause"))
         )),
+        "field_player_removed" => Some(format!(
+            "{} was sent out, because something of theirs broke the shared area {}{reason}",
+            event["character"].as_str().map_or_else(|| format!("character {}", event["guid"]), clean),
+            event["instance"]
+        )),
         // `character_save_failed` already told this one, with the name and the cause.
         "session_end_fault" if event["stage"] == "save" => None,
         "session_ended" | "message_refused" | "auth_refused" => None,
@@ -609,6 +614,8 @@ mod tests {
         assert_eq!(line(json!({"event": "packet"})), None);
         let unsaved = line(json!({"event": "character_save_failed", "guid": 7, "character": "Bob Oak", "cause": "the disk is full"}));
         assert_eq!(unsaved.unwrap(), "the latest changes of Bob Oak could not be saved, so their session ended (the disk is full)");
+        let removed = line(json!({"event": "field_player_removed", "guid": 7, "character": null, "instance": 0, "reason": "internal_error"}));
+        assert_eq!(removed.unwrap(), "character 7 was sent out, because something of theirs broke the shared area 0 (internal_error)");
         assert_eq!(line(json!({"event": "account_enrolled", "account_id": 3, "peer": "203.0.113.9"})).unwrap(), "a new account was made (number 3)");
         let hostile = line(json!({"event": "arena_faulted", "reason": "\u{1b}[31mBob\n"})).unwrap();
         assert_eq!(hostile, "arena faulted ([31mBob)");

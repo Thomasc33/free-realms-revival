@@ -150,6 +150,9 @@ fn pickup_refused_when_not_needed() {
             assert!(game.npc_model(actor.guid).is_none(), "{kind} drawn without a quest");
         }
     }
+    // The ore lies inside an exploration spot; the walk there is not the click's doing.
+    game.on_location(&here, now).unwrap();
+    now += 10;
     let before = saved(&game);
     let refused = click_from(&mut game, CHARACTER, first.guid, 0, first.position, now);
     assert!(said(&refused, "You don't need that right now."));

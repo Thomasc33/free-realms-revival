@@ -100,13 +100,18 @@ pub fn invite(world: &World, args: &Arguments) -> Result<u8, String> {
     }
     println!("Send this to your friend. In the launcher they press Change, then Join a friend's realm, and paste it:\n");
     println!("Realm address: {}", config.reach(1));
-    println!("Server identity: {}\n", hex(&identity));
+    println!("Server identity: {}", hex(&identity));
+    if config.ports[2] != PORTS[2] {
+        // After the identity: older launchers read the first two lines only.
+        println!("Account address: {}", config.reach(2));
+    }
+    println!();
     println!("The launcher then shows this fingerprint. It must be the same: {}", fingerprint(&identity));
     if config.access == Access::Private {
         println!("\nThis server is private: these details work on this computer only. To let friends in: freerealms-server setup --friends");
     }
     if config.ports[2] != PORTS[2] {
-        println!("\nThis server uses another account port. Your friend must also type the account address: {}", config.reach(2));
+        println!("\nThis server uses another account port. A launcher older than this server does not read the third line: there your friend types the account address in Settings, under Advanced.");
     }
     Ok(0)
 }

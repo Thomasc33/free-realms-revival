@@ -1,0 +1,876 @@
+{
+  "schema_version": 1,
+  "id": 14134,
+  "kind": "battle",
+  "title_id": 73989,
+  "description_id": 74047,
+  "icon_id": 898,
+  "difficulty": 5,
+  "entry": {
+    "min_combat_level": 13,
+    "starter": {
+      "definition": "nettleseed_pest",
+      "at": [
+        -404.6,
+        -90.33,
+        2433.0
+      ],
+      "roam": 5
+    }
+  },
+  "place": {
+    "zone": 1247,
+    "arena": "bw_random_encounter_03",
+    "arrive": [
+      140.78,
+      0.74,
+      140.22
+    ],
+    "exit_door": [
+      139.73,
+      1.09,
+      148.3
+    ]
+  },
+  "rules": {
+    "knockouts": 10,
+    "group_max": 4,
+    "time_limit_s": 0,
+    "retry": true,
+    "score": {
+      "per_enemy": 300,
+      "per_knockout_left": 25000,
+      "knockout_penalty": 5000,
+      "quick_value": 100000,
+      "quick_loss_per_s": 500
+    }
+  },
+  "kinds": {
+    "nettleseed_pest": {
+      "definition_id": 930016,
+      "name": "Nettleseed Pest",
+      "name_id": 73988,
+      "model_id": 160,
+      "rank": "normal",
+      "behaviour": {
+        "preset": "melee",
+        "rules": [
+          {
+            "id": "split",
+            "when": {
+              "every": {
+                "ms": 3000,
+                "first_ms": 6000
+              }
+            },
+            "if": [
+              {
+                "phase": 1
+              }
+            ],
+            "do": [
+              {
+                "summon": {
+                  "kind": "pest_spawn",
+                  "count": 1,
+                  "at": "self",
+                  "radius": 1.5
+                }
+              },
+              {
+                "phase": {
+                  "n": 2
+                }
+              },
+              {
+                "stance": {
+                  "move": "chase",
+                  "attack": "melee"
+                }
+              }
+            ]
+          },
+          {
+            "id": "swell",
+            "when": {
+              "every": {
+                "ms": 3000,
+                "first_ms": 6000
+              }
+            },
+            "if": [
+              {
+                "phase": 0
+              },
+              {
+                "chance": 0.4
+              }
+            ],
+            "do": [
+              {
+                "say": {
+                  "text_id": 74051,
+                  "how": "notice_red"
+                }
+              },
+              {
+                "stance": {
+                  "move": "hold"
+                }
+              },
+              {
+                "phase": {
+                  "n": 1
+                }
+              }
+            ]
+          },
+          {
+            "id": "interrupted",
+            "when": {
+              "hit": {
+                "count": 1
+              }
+            },
+            "if": [
+              {
+                "phase": 1
+              }
+            ],
+            "do": [
+              {
+                "phase": {
+                  "n": 0
+                }
+              },
+              {
+                "stance": {
+                  "move": "chase",
+                  "attack": "melee"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "pest_spawn": {
+      "definition_id": 1412001,
+      "name": "Nettleseed Pest Spawn",
+      "name_id": 74001,
+      "model_id": 160,
+      "rank": "minion",
+      "scale": 0.6
+    }
+  },
+  "actors": {
+    "pest_spawn_01": {
+      "definition": "pest_spawn",
+      "at": [
+        129.78,
+        0.79,
+        154.93
+      ],
+      "dormant": true,
+      "tags": [
+        "spawn"
+      ]
+    },
+    "pest_spawn_02": {
+      "definition": "pest_spawn",
+      "at": [
+        129.78,
+        0.79,
+        154.93
+      ],
+      "dormant": true,
+      "tags": [
+        "spawn"
+      ]
+    },
+    "pest_spawn_03": {
+      "definition": "pest_spawn",
+      "at": [
+        129.78,
+        0.79,
+        154.93
+      ],
+      "dormant": true,
+      "tags": [
+        "spawn"
+      ]
+    },
+    "pest_spawn_04": {
+      "definition": "pest_spawn",
+      "at": [
+        129.78,
+        0.79,
+        154.93
+      ],
+      "dormant": true,
+      "tags": [
+        "spawn"
+      ]
+    },
+    "pest_spawn_05": {
+      "definition": "pest_spawn",
+      "at": [
+        129.78,
+        0.79,
+        154.93
+      ],
+      "dormant": true,
+      "tags": [
+        "spawn"
+      ]
+    },
+    "pest_spawn_06": {
+      "definition": "pest_spawn",
+      "at": [
+        129.78,
+        0.79,
+        154.93
+      ],
+      "dormant": true,
+      "tags": [
+        "spawn"
+      ],
+      "behaviour": {
+        "rules": [
+          {
+            "id": "too_many",
+            "when": {
+              "spawned": {}
+            },
+            "once": true,
+            "do": [
+              {
+                "signal": {
+                  "name": "too_many"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "pest_spawn_07": {
+      "definition": "pest_spawn",
+      "at": [
+        129.78,
+        0.79,
+        154.93
+      ],
+      "dormant": true,
+      "tags": [
+        "spawn"
+      ]
+    },
+    "pest_spawn_08": {
+      "definition": "pest_spawn",
+      "at": [
+        129.78,
+        0.79,
+        154.93
+      ],
+      "dormant": true,
+      "tags": [
+        "spawn"
+      ]
+    },
+    "pest_spawn_09": {
+      "definition": "pest_spawn",
+      "at": [
+        129.78,
+        0.79,
+        154.93
+      ],
+      "dormant": true,
+      "tags": [
+        "spawn"
+      ]
+    },
+    "pest_spawn_10": {
+      "definition": "pest_spawn",
+      "at": [
+        129.78,
+        0.79,
+        154.93
+      ],
+      "dormant": true,
+      "tags": [
+        "spawn"
+      ]
+    },
+    "pest_spawn_11": {
+      "definition": "pest_spawn",
+      "at": [
+        129.78,
+        0.79,
+        154.93
+      ],
+      "dormant": true,
+      "tags": [
+        "spawn"
+      ]
+    }
+  },
+  "points": {
+    "w1": [
+      [
+        107.56,
+        0.92,
+        124.42
+      ],
+      [
+        141.16,
+        2.43,
+        122.49
+      ],
+      [
+        129.78,
+        0.79,
+        154.93
+      ]
+    ],
+    "w2": [
+      [
+        129.78,
+        0.79,
+        154.93
+      ],
+      [
+        108.84,
+        0.84,
+        145.34
+      ],
+      [
+        114.92,
+        0.07,
+        172.05
+      ],
+      [
+        118.46,
+        0.73,
+        153.0
+      ]
+    ],
+    "w3": [
+      [
+        115.61,
+        0.19,
+        168.1
+      ],
+      [
+        165.44,
+        0.71,
+        168.94
+      ],
+      [
+        139.65,
+        -1.68,
+        181.34
+      ],
+      [
+        125.49,
+        -1.09,
+        180.52
+      ]
+    ]
+  },
+  "waves": [
+    {
+      "id": "w1",
+      "when": {
+        "fight_started": {
+          "after_ms": 1500
+        }
+      },
+      "spawn": [
+        {
+          "definition": "nettleseed_pest",
+          "count": 3,
+          "at": "w1"
+        }
+      ]
+    },
+    {
+      "id": "w2",
+      "when": {
+        "wave_left": {
+          "wave": "w1",
+          "left": 0
+        }
+      },
+      "spawn": [
+        {
+          "definition": "nettleseed_pest",
+          "count": 4,
+          "at": "w2"
+        }
+      ]
+    },
+    {
+      "id": "w3",
+      "when": {
+        "wave_left": {
+          "wave": "w2",
+          "left": 0
+        }
+      },
+      "spawn": [
+        {
+          "definition": "nettleseed_pest",
+          "count": 4,
+          "at": "w3"
+        }
+      ]
+    }
+  ],
+  "objectives": [
+    {
+      "id": "pests",
+      "kind": "defeat",
+      "text_id": 74039,
+      "target": {
+        "waves": [
+          "w1",
+          "w2",
+          "w3"
+        ]
+      },
+      "primary": true
+    },
+    {
+      "id": "spawn",
+      "kind": "collect",
+      "text_id": 0,
+      "target": {
+        "pickup": "last_spawn"
+      },
+      "count": 1,
+      "primary": true
+    },
+    {
+      "id": "bonus",
+      "kind": "collect",
+      "text_id": 74058,
+      "target": {
+        "pickup": "few_splits"
+      },
+      "count": 1,
+      "bonus": true
+    }
+  ],
+  "script": [
+    {
+      "id": "too_many",
+      "when": {
+        "signal": {
+          "name": "too_many"
+        }
+      },
+      "if": [
+        {
+          "phase": 0
+        }
+      ],
+      "once": true,
+      "do": [
+        {
+          "set_objective": {
+            "id": "bonus",
+            "state": "failed"
+          }
+        },
+        {
+          "phase": {
+            "n": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "too_many_late",
+      "when": {
+        "signal": {
+          "name": "too_many"
+        }
+      },
+      "if": [
+        {
+          "phase": 1
+        }
+      ],
+      "once": true,
+      "do": [
+        {
+          "set_objective": {
+            "id": "bonus",
+            "state": "failed"
+          }
+        },
+        {
+          "phase": {
+            "n": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "last_pest",
+      "when": {
+        "objective_done": {
+          "id": "pests"
+        }
+      },
+      "if": [
+        {
+          "phase": 0
+        }
+      ],
+      "once": true,
+      "do": [
+        {
+          "phase": {
+            "n": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "last_pest_late",
+      "when": {
+        "objective_done": {
+          "id": "pests"
+        }
+      },
+      "if": [
+        {
+          "phase": 2
+        }
+      ],
+      "once": true,
+      "do": [
+        {
+          "phase": {
+            "n": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "clear_few",
+      "when": {
+        "every": {
+          "ms": 500
+        }
+      },
+      "if": [
+        {
+          "phase": 1
+        },
+        {
+          "tag_alive": {
+            "tag": "spawn",
+            "max": 0
+          }
+        }
+      ],
+      "once": true,
+      "do": [
+        {
+          "set_objective": {
+            "id": "bonus",
+            "state": "done"
+          }
+        },
+        {
+          "credit": {
+            "id": "spawn",
+            "n": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "clear_many",
+      "when": {
+        "every": {
+          "ms": 500
+        }
+      },
+      "if": [
+        {
+          "phase": 3
+        },
+        {
+          "tag_alive": {
+            "tag": "spawn",
+            "max": 0
+          }
+        }
+      ],
+      "once": true,
+      "do": [
+        {
+          "credit": {
+            "id": "spawn",
+            "n": 1
+          }
+        }
+      ]
+    }
+  ],
+  "rewards": {
+    "coins": 25,
+    "job_xp": 50,
+    "wheel": [
+      {
+        "item_id": 10482,
+        "name_id": 6666,
+        "icon_id": 973,
+        "job": 2
+      },
+      {
+        "item_id": 76252,
+        "name_id": 133260,
+        "icon_id": 2491,
+        "job": 2
+      },
+      {
+        "item_id": 75389,
+        "name_id": 131133,
+        "icon_id": 1202,
+        "job": 2
+      },
+      {
+        "item_id": 75417,
+        "name_id": 131161,
+        "icon_id": 3720,
+        "job": 2
+      },
+      {
+        "item_id": 75423,
+        "name_id": 131167,
+        "icon_id": 3721,
+        "job": 2
+      },
+      {
+        "item_id": 75110,
+        "name_id": 131994,
+        "icon_id": 3152,
+        "job": 2
+      },
+      {
+        "item_id": 10482,
+        "name_id": 6666,
+        "icon_id": 973,
+        "job": 11
+      },
+      {
+        "item_id": 76122,
+        "name_id": 133130,
+        "icon_id": 2354,
+        "job": 11
+      },
+      {
+        "item_id": 75324,
+        "name_id": 131068,
+        "icon_id": 1202,
+        "job": 11
+      },
+      {
+        "item_id": 75352,
+        "name_id": 131096,
+        "icon_id": 3720,
+        "job": 11
+      },
+      {
+        "item_id": 75358,
+        "name_id": 131102,
+        "icon_id": 3721,
+        "job": 11
+      },
+      {
+        "item_id": 75080,
+        "name_id": 131964,
+        "icon_id": 3122,
+        "job": 11
+      },
+      {
+        "item_id": 10482,
+        "name_id": 6666,
+        "icon_id": 973,
+        "job": 12
+      },
+      {
+        "item_id": 76437,
+        "name_id": 133445,
+        "icon_id": 5665,
+        "job": 12
+      },
+      {
+        "item_id": 75170,
+        "name_id": 132054,
+        "icon_id": 3160,
+        "job": 12
+      },
+      {
+        "item_id": 75519,
+        "name_id": 131263,
+        "icon_id": 1202,
+        "job": 12
+      },
+      {
+        "item_id": 75547,
+        "name_id": 131291,
+        "icon_id": 3720,
+        "job": 12
+      },
+      {
+        "item_id": 75553,
+        "name_id": 131297,
+        "icon_id": 3721,
+        "job": 12
+      },
+      {
+        "item_id": 10482,
+        "name_id": 6666,
+        "icon_id": 973,
+        "job": 32
+      },
+      {
+        "item_id": 76362,
+        "name_id": 133370,
+        "icon_id": 2516,
+        "job": 32
+      },
+      {
+        "item_id": 75454,
+        "name_id": 131198,
+        "icon_id": 1202,
+        "job": 32
+      },
+      {
+        "item_id": 75482,
+        "name_id": 131226,
+        "icon_id": 3720,
+        "job": 32
+      },
+      {
+        "item_id": 75488,
+        "name_id": 131232,
+        "icon_id": 3721,
+        "job": 32
+      },
+      {
+        "item_id": 75140,
+        "name_id": 132024,
+        "icon_id": 3219,
+        "job": 32
+      },
+      {
+        "item_id": 10482,
+        "name_id": 6666,
+        "icon_id": 973,
+        "job": 35
+      },
+      {
+        "item_id": 75194,
+        "name_id": 130938,
+        "icon_id": 1202,
+        "job": 35
+      },
+      {
+        "item_id": 75222,
+        "name_id": 130966,
+        "icon_id": 3720,
+        "job": 35
+      },
+      {
+        "item_id": 75228,
+        "name_id": 130972,
+        "icon_id": 3721,
+        "job": 35
+      },
+      {
+        "item_id": 75020,
+        "name_id": 131904,
+        "icon_id": 3106,
+        "job": 35
+      },
+      {
+        "item_id": 75776,
+        "name_id": 132784,
+        "icon_id": 2387,
+        "job": 35
+      },
+      {
+        "item_id": 10482,
+        "name_id": 6666,
+        "icon_id": 973,
+        "job": 43
+      },
+      {
+        "item_id": 75897,
+        "name_id": 132905,
+        "icon_id": 4983,
+        "job": 43
+      },
+      {
+        "item_id": 75050,
+        "name_id": 131934,
+        "icon_id": 3126,
+        "job": 43
+      },
+      {
+        "item_id": 75259,
+        "name_id": 131003,
+        "icon_id": 1202,
+        "job": 43
+      },
+      {
+        "item_id": 75287,
+        "name_id": 131031,
+        "icon_id": 3720,
+        "job": 43
+      },
+      {
+        "item_id": 75293,
+        "name_id": 131037,
+        "icon_id": 3721,
+        "job": 43
+      },
+      {
+        "item_id": 10482,
+        "name_id": 6666,
+        "icon_id": 973
+      }
+    ],
+    "drops": [],
+    "wheel_coins": 77
+  },
+  "source": [
+    {
+      "kind": "client",
+      "evidence": "Global.Text 73989 'Mushroom Mania!' (title), 74047 (card), 74039 'Defeat all the pests!' (goal), 73988 'Nettleseed Pest', 74001 'Nettleseed Pest Spawn', 74051 'The Nettleseed Pest begins to split!', 74058 'Stop them from Multiplying!' and 74062: knock them out or interrupt them when they start to split, no more than five may split."
+    },
+    {
+      "kind": "wiki",
+      "evidence": "Difficulty 5, level 13, started at a Nettleseed Pest in Nettleseed, Briarwood; one prize wheel per combat job with a 77 coin slot: data/content/dungeons/mushroom_mania.json. Item ids by the exact names in the client's own item table."
+    },
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) The bonus goal 74058 belongs here: its text names the Nettleseed Pest, and texts 73988 to 74062 are one block. The wiki lists no bonus goal for this battle."
+    },
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) A pest starts to split at a random 3 s beat from 6 s after it is engaged, stands still for 3 s, and any hit in that time stops it; it can split once. Waves of 3, 4 and 4, their spots (fights/14090.json's, same scene), the young pest's size and health, knockouts, score, coins and XP are local balance: tune them here. No recording of this battle is known."
+    },
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) Icon 898 is icon_ui_combatstart_panelgraphic_mushroommayhem.dds, the client's only card picture of a mushroom battle; The Mushroom Gigas shows it too."
+    }
+  ]
+}

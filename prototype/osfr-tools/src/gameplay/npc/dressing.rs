@@ -31,7 +31,7 @@ impl Gameplay {
             let reach = (at.iter().zip(character.position))
                 .map(|(a, b)| (a - b).powi(2))
                 .sum::<f32>();
-            character.zone_id == 0 && reach <= REACH_M * REACH_M
+            reach <= REACH_M * REACH_M
         };
         if let Some(game) = self.npc_interaction.as_ref().and_then(|table| table.dig_site_game(target)) {
             if let Some(key) = key {
@@ -51,7 +51,7 @@ impl Gameplay {
             };
             npc_interaction::decode_npc_interact_26_8(inner)
                 .map_err(|_| invalid("invalid NPC interaction request"))?;
-            if !in_reach(at) {
+            if character.zone_id != 0 || !in_reach(at) {
                 return Ok(Some(Outcome {
                     replies: vec![chat::system(&Denied::TooFar.message())],
                     ..Outcome::default()
@@ -68,7 +68,7 @@ impl Gameplay {
         let Some((click, position, name, picked_until)) = self
             .npc_visibility
             .as_ref()
-            .and_then(|visibility| visibility.dressing(target))
+            .and_then(|visibility| visibility.dressing_in(character.zone_id, target))
         else {
             return Ok(None);
         };
@@ -80,7 +80,7 @@ impl Gameplay {
                 .push(chat::system(&Denied::TooFar.message()));
             return Ok(Some(out));
         }
-        if self.activity_busy() {
+        if self.busy_outside_housing() {
             out.replies.push(chat::system(&Denied::Busy.message()));
             return Ok(Some(out));
         }
