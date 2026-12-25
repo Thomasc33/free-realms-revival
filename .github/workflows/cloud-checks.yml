@@ -74,7 +74,7 @@ jobs:
       - name: Build it as the guide says, from the newest real release
         run: |
           mkdir import
-          printf 'ADDRESS=203.0.113.7\nSERVER_NAME=Test Realm\n' >.env
+          printf 'ADDRESS=192.88.99.7\nSERVER_NAME=Test Realm\n' >.env
           docker compose build
           docker compose run --rm --no-deps server help >help.txt
           grep 'host a Free Realms Revival server' help.txt
