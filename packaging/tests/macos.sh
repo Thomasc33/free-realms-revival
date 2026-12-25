@@ -72,10 +72,10 @@ open -n -g --env "HOME=$HOME" "$app"
 sleep 20
 [ -z "${CI:-}" ] || screencapture -x "$results/window.png" || true # never a picture of somebody's own screen
 # macOS knows which process it started for this very app folder (it leaves out /private). The number must stand in that
-# app's own entry: on a busy machine the entry can still be without one, and the next number belongs to another program.
+# app's own entry, or another program's is taken. macOS 27.0 writes it only as "token=[... pid=1532 ...", others "pid = 1532" too.
 for _ in $(seq 20); do
     apps_open="$(lsappinfo list)"
-    pid="$(awk -v app="${app#/private}\"" '/^ *[0-9]+\) "/ { found = 0 } index($0, app) { found = 1 } found && $1 == "pid" { print $3; exit }' <<<"$apps_open")"
+    pid="$(awk -v app="${app#/private}\"" '/^ *[0-9]+\) "/ { found = 0 } index($0, app) { found = 1 } found && match($0, /[ []pid ?= ?[0-9]+/) { pid = substr($0, RSTART, RLENGTH); gsub(/[^0-9]/, "", pid); print pid; exit }' <<<"$apps_open")"
     if ours; then break; fi
     sleep 2
 done
