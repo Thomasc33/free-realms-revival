@@ -38,6 +38,8 @@ pub enum Refusal {
     PlayerLimit,
     /// The realm's counters file is held by another writer or unreadable: nothing is sold.
     Busy,
+    /// The game has no model of it for the buyer's body (`inventory::missing_models`).
+    NoModel,
 }
 
 impl Refusal {
@@ -46,6 +48,7 @@ impl Refusal {
             Self::SoldOut => "That item is sold out until its event comes round again.",
             Self::PlayerLimit => "You have bought as many of that item as this event allows.",
             Self::Busy => "The shop is busy. Please try again.",
+            Self::NoModel => crate::inventory::missing_models::MESSAGE,
         }
     }
 }

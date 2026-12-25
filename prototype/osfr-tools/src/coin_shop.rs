@@ -631,6 +631,9 @@ impl CoinShop {
         item_id: i32,
         quantity: u32,
     ) -> io::Result<Option<shop_stock::Refusal>> {
+        if self.inventory.lacks_model(item_id) {
+            return Ok(Some(shop_stock::Refusal::NoModel));
+        }
         let Some((limit, run)) = self.limit_now(item_id) else {
             return Ok(None);
         };
@@ -652,6 +655,9 @@ impl CoinShop {
         refused: impl FnOnce(&mut Self, shop_stock::Refusal) -> T,
         sell: impl FnOnce(&mut Self) -> io::Result<(T, bool)>,
     ) -> io::Result<T> {
+        if self.inventory.lacks_model(item_id) {
+            return Ok(refused(self, shop_stock::Refusal::NoModel));
+        }
         let Some((limit, run)) = self.limit_now(item_id) else {
             return Ok(sell(self)?.0);
         };
@@ -1369,7 +1375,7 @@ impl CoinShop {
         };
         let mut next_state = self.inventory.state().clone();
         next_state.coins = coins;
-        let mut staged = Inventory::load(&self.inventory_content, Some(next_state))?;
+        let mut staged = self.inventory.reloaded(&self.inventory_content, next_state)?;
         let record = self.merchant_grant_record(item_id)?;
         let granted = match staged.grant_with_record(0, item_id, quantity, tint, record, None) {
             Ok(granted) => granted,
@@ -1714,7 +1720,7 @@ impl CoinShop {
         if sale_state.next_instance_id.is_none() {
             sale_state.next_instance_id = sale_state.items.iter().map(|row| i64::from(row.id) + 1).max();
         }
-        let mut staged = Inventory::load(&self.inventory_content, Some(sale_state))?;
+        let mut staged = self.inventory.reloaded(&self.inventory_content, sale_state)?;
         let removed = match staged.consume(item_instance_id, quantity) {
             Ok(removed) => removed,
             Err(_) => {
@@ -1824,7 +1830,7 @@ impl CoinShop {
         };
         let mut next_state = self.inventory.state().clone();
         next_state.coins = coins;
-        let mut staged = Inventory::load(&self.inventory_content, Some(next_state))?;
+        let mut staged = self.inventory.reloaded(&self.inventory_content, next_state)?;
         let record = self.merchant_grant_record(sale.item_id)?;
         let restored = match staged.grant_with_record(
             0, sale.item_id, wanted, sale.tint, record, Some(sale.instance_id),
