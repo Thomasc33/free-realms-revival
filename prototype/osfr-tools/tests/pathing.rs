@@ -713,6 +713,30 @@ fn a_breadcrumb_ask_is_unaffected_by_the_stall_rule() {
     assert_eq!(reply, straight_reply(&terrain, &packet), "kind 1 is unaffected");
 }
 
+/// The client asks again every 5 s on the way. A road node behind the walker must not turn
+/// them round, neither on the open road nor just before the goal.
+#[test]
+fn a_new_ask_on_the_road_never_leads_back() {
+    let graph = road_graph(serde_json::json!({
+        "schema_version": 1,
+        "source": {"asset": "synthetic", "sha256": "", "decoder": "test"},
+        "zone": ZONE,
+        "snap_radius_m": 40,
+        "max_route_m": 600,
+        "nodes": [[0, 0.0, 0.0, 10.0, [1]], [1, 50.0, 0.0, 10.0, [0, 2]], [2, 100.0, 0.0, 10.0, [1]]]
+    }));
+    let terrain = terrain();
+    for (from, to) in [(10.0, 90.0), (20.0, 70.0), (60.0, 90.0), (85.0, 110.0)] {
+        let packet = request(2, [from, 1.0, 10.0, 1.0], [to, 1.0, 10.0, 1.0]);
+        let reply = Pathing::default()
+            .answer(&packet, ZONE, [from, 1.0, 10.0], Some(&terrain), Some(&graph), 0)
+            .unwrap()
+            .unwrap();
+        let points = decode(&reply).points;
+        assert!(points.windows(2).all(|pair| pair[1][0] >= pair[0][0]), "{from} to {to}: {points:?}");
+    }
+}
+
 /// Jones's camp to the Brawling Club: a wall stands across the straight line, no road is near.
 #[test]
 fn the_straight_line_goes_around_a_wall() {
@@ -730,11 +754,12 @@ fn the_straight_line_goes_around_a_wall() {
     fs::write(dir.join(format!("zone_{ZONE}.obs")), mesh.to_bytes()).unwrap();
     let terrain = Terrain::load(&dir).unwrap();
     fs::remove_dir_all(&dir).unwrap();
-    let ask = |to: [f32; 4]| match Pathing::default()
-        .answer(&request(2, [10.0, 3.0, 0.0, 1.0], to), ZONE, [10.0, 3.0, 0.0], Some(&terrain), None, 0) {
+    let ask_again = |path: &mut Pathing, to: [f32; 4], at: u64| match path
+        .answer(&request(2, [10.0, 3.0, 0.0, 1.0], to), ZONE, [10.0, 3.0, 0.0], Some(&terrain), None, at) {
         Some(Ok(reply)) => decode(&reply).points,
         other => panic!("no path: {other:?}"),
     };
+    let ask = |to: [f32; 4]| ask_again(&mut Pathing::default(), to, 0);
     let points = ask([70.0, 3.0, 0.0, 1.0]);
     assert_eq!((points[0][0], points[points.len() - 1][0]), (10.0, 70.0));
     let blocked = |points: &[[f32; 4]]| points.windows(2).any(|pair| {
@@ -742,6 +767,12 @@ fn the_straight_line_goes_around_a_wall() {
         terrain.obstacles().segment_blocked(ZONE, at(pair[0]), at(pair[1]), 0.5, 1.8)
     });
     assert!(!blocked(&points), "{points:?}");
+    // A player who stood still for a while is led around it too, however often they ask.
+    let mut path = Pathing::default();
+    for round in 0..4 {
+        let points = ask_again(&mut path, [70.0, 3.0, 0.0, 1.0], round * 5_000);
+        assert!(!blocked(&points), "ask {round}: {points:?}");
+    }
     // No way through: the straight line stands, as before.
     let points = ask([148.0, 3.0, 0.0, 1.0]);
     assert!(points.iter().all(|p| p[2].abs() < 0.01), "{points:?}");

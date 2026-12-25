@@ -231,8 +231,7 @@ impl Pathing {
             Some(last) if stalled => last.stalls.saturating_add(1),
             _ => 0,
         };
-        let mut step = STEP;
-        let anchors = if stalled {
+        let lines = if stalled {
             // Skip the road graph: the straight line between the client's own two points.
             let straight = route_anchors(None, zone, from, to);
             if stalls == 1 && road_anchors != straight {
@@ -244,13 +243,12 @@ impl Pathing {
                 offset_final(straight, grid, if stalls % 2 == 1 { 1.0 } else { -1.0 })
             }
         } else {
-            let plain = road_anchors.len();
-            let anchors = around_things(terrain, zone, road_anchors);
-            if anchors.len() > plain {
-                step = DETOUR_STEP;
-            }
-            anchors
+            road_anchors
         };
+        // Also for a stalled walker: a player who only paused in front of a tent stalls too.
+        let plain = lines.len();
+        let anchors = around_things(terrain, zone, lines);
+        let step = if anchors.len() > plain { DETOUR_STEP } else { STEP };
         let points = sample(grid, &anchors, step);
         // Remember this kind-2 reply so the next ask can tell a stalled walker from one
         // still moving. Only a reply with nodes is worth remembering.
@@ -277,14 +275,34 @@ fn route_anchors(
     let nodes = road
         .filter(|graph| graph.zone() == zone)
         .and_then(|graph| graph.route([from[0], from[1], from[2]], [to[0], to[1], to[2]]));
-    let Some(nodes) = nodes else {
+    let Some(mut nodes) = nodes else {
         return vec![from, to];
     };
+    // The nearest node can lie behind the walker, and every new ask then turned them round.
+    // Join and leave the road beside the two ends instead; one node alone is no road.
+    if let [first, second, ..] = nodes[..] {
+        nodes[0] = beside(first, second, from);
+        let end = nodes.len() - 1;
+        nodes[end] = beside(nodes[end], if end == 1 { first } else { nodes[end - 1] }, to);
+    } else {
+        nodes.clear();
+    }
     let mut anchors = Vec::with_capacity(nodes.len() + 2);
     anchors.push(from);
     anchors.extend(nodes.into_iter().map(|p| [p[0], p[1], p[2], 1.0]));
     anchors.push(to);
     anchors
+}
+
+/// The place on the road from node `a` to node `b` that is nearest to `point`.
+fn beside(a: [f32; 3], b: [f32; 3], point: [f32; 4]) -> [f32; 3] {
+    let (dx, dz) = (b[0] - a[0], b[2] - a[2]);
+    let length = dx * dx + dz * dz;
+    if length <= f32::EPSILON {
+        return a;
+    }
+    let part = (((point[0] - a[0]) * dx + (point[2] - a[2]) * dz) / length).clamp(0.0, 1.0);
+    std::array::from_fn(|k| a[k] + (b[k] - a[k]) * part)
 }
 
 /// Lead the first and the last stretch (the client's own points to and from the road, or the
