@@ -824,7 +824,7 @@ mod tests {
         if !permissions.is_empty() {
             // This test need not be an administrator, so the plain run could not change files here.
             icacls(&root, &["/reset", "/t", "/q"]);
-            fs::remove_dir_all(&root).unwrap();
+            let _ = fs::remove_dir_all(&root); // see dropping_the_job_ends_the_game
             return;
         }
         fs::remove_file(client.join("Logs/done")).unwrap();
@@ -837,7 +837,7 @@ mod tests {
         assert_eq!(read(client.join("Logs/secret")), "secret");
         assert_eq!(read(client.join("ScriptsBase.bin")), "hostile");
         assert!(client.join("planted.dll").exists() && root.join("planted.txt").exists());
-        fs::remove_dir_all(&root).unwrap();
+        let _ = fs::remove_dir_all(&root); // see dropping_the_job_ends_the_game
     }
 
     /// The job is what ends the game (and anything it started) with the launcher.
