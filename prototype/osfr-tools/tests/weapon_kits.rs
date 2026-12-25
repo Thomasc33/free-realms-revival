@@ -755,6 +755,31 @@ fn bow_circles_reach_ten_metres_and_beyond_that_ask_for_a_step_closer() {
     }
 }
 
+/// The client never ends a looping effect: without a lifetime (bytes 28..32) Volley's arrows
+/// rained on for minutes, also in the next battle.
+#[test]
+fn a_cast_ends_its_looping_effect() {
+    let f = Fixture::new(100_000, 0, false);
+    for (job, kit) in [
+        (35, "archer/barrage+volley"),
+        (2, "ninja/cinder_slash+flame_wave"),
+        (32, "warrior/dual_strike+warcry"),
+        (12, "wizard/freeze+protective_barrier"),
+    ] {
+        let mut e = f.load(job, 20);
+        let skill = kit.split_once('+').unwrap().1;
+        let (item_id, _) = item_of(kit);
+        e.equip_weapon(job, WeaponFacts { item_id, ..Default::default() });
+        let out = e.cast_slot(1, 101, [0.0; 3], job, 1000).unwrap();
+        let effect = table().ability(skill).unwrap().effect;
+        let sent: Vec<_> = out.replies.iter()
+            .filter(|p| p.starts_with(&[35, 0, 16, 0]) && p[20..24] == effect.to_le_bytes())
+            .map(|p| u32::from_le_bytes(p[28..32].try_into().unwrap()))
+            .collect();
+        assert!(sent.len() == 1 && (1_000..=5_000).contains(&sent[0]), "{skill}: {sent:?}");
+    }
+}
+
 #[test]
 fn wizard_circles_refuse_a_distant_target_without_spending_the_nearby_cast() {
     let f = Fixture::new(100_000, 0, false);

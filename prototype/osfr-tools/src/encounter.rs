@@ -34,6 +34,7 @@ pub mod director;
 pub mod facts;
 mod field;
 mod load;
+mod looping;
 mod field_marker;
 mod skirmish;
 pub mod field_rewards;
@@ -75,7 +76,7 @@ use self::wire::{
     objective_complete, player_hp, relevance, instance_relevance, remove, replace_string, respawn_hide, rules,
     left_unfinished, spawn_actor,
 };
-use crate::abilities::effect_packets::encode_play_composite_effect as composite_effect;
+use self::looping::composite_effect;
 
 /// Upper bound for saved player health (level 20 is about 7,135, 8,205 for a Brawler).
 const PLAYER_HEALTH_CAP: u32 = 20_000;
