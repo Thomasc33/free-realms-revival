@@ -1,14 +1,25 @@
 //! Clothes whose model file the game never had for one of the four bodies: not in the client's packs
 //! and not on the asset host (asked 2026-12-24). (R) The client closes at the login when a file of its
-//! own figure is missing, so whoever wore such a piece could not enter the world again. That body is
-//! never sent the piece, cannot put it on and is not sold it. The bag and the save keep it.
+//! own figure is missing, so whoever wore such a piece could not enter the world again. To that body
+//! the piece is never sent as part of a figure; it cannot be put on, by staff either, and is not sold.
+//! The bag still lists it and the save keeps it.
 
 use super::Inventory;
 
-/// `(item, player model)`, the model as in the client's `Models.txt`: 1 a human boy, 2 a pixie boy,
-/// 60 a human girl, 61 a pixie girl.
-const MISSING: [(i32, i32); 1] = [
-    (22928, 2), // Oversized Ears: freestyle_fairy_m_head_giantears.dme
+/// The client's `Models.txt`.
+const HUMAN_BOY: i32 = 1;
+const PIXIE_BOY: i32 = 2;
+const HUMAN_GIRL: i32 = 60;
+const PIXIE_GIRL: i32 = 61;
+
+/// A model as the item table writes it, in small letters, and the bodies without its files. By model,
+/// so an item of a mod that uses it counts too.
+const MISSING: [(&str, &[i32]); 3] = [
+    // Oversized Ears (22928).
+    ("freestyle_<race>_<gender>_head_giantears.adr", &[PIXIE_BOY]),
+    // A torch (2927), and a girls' skirt (22939) that a mod could offer to boys.
+    ("misc_ar_ag_weapon_torchbasic.adr", &[HUMAN_BOY, PIXIE_BOY, HUMAN_GIRL, PIXIE_GIRL]),
+    ("freestyle_<race>_<gender>_legs_shreddedzombie_skirt.adr", &[HUMAN_BOY, PIXIE_BOY]),
 ];
 
 /// What a player reads who tries to wear or buy such a piece.
@@ -22,6 +33,9 @@ impl Inventory {
 
     /// Whether the game has no model of `definition_id` for this player's body.
     pub(crate) fn lacks_model(&self, definition_id: i32) -> bool {
-        MISSING.contains(&(definition_id, self.body))
+        self.content.definitions.get(&definition_id).is_some_and(|item| {
+            let mut rows = MISSING.iter();
+            rows.any(|(model, bodies)| bodies.contains(&self.body) && item.model.eq_ignore_ascii_case(model))
+        })
     }
 }

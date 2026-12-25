@@ -251,6 +251,11 @@ impl Gameplay {
         if !self.inventory.has_definition(item) {
             return Err(refused(format!("item {item} is not in the item tables")));
         }
+        if equip && self.inventory.lacks_model(item) {
+            return Err(refused(format!(
+                "the game has no model of item {item} for this character's body; give it without wearing it"
+            )));
+        }
         if !self.inventory.accepts_reward(item, count) {
             return Err(refused(format!(
                 "{count} is more than one stack of item {item} holds"
@@ -584,7 +589,8 @@ impl Gameplay {
 
     /// The touched coins, stacks and worn rows put back through `adopt_state` (38/4, 38/2, the
     /// stack updates, 38/19). A row emptied gets the client's 38/6 first; a row worn again goes
-    /// through the equip path, so the client and the players near it see it.
+    /// through the equip path, so the client and the players near it see it. A piece the game has no
+    /// model of for this body is not worn again: its row stays empty.
     fn restore_inventory(&mut self, change: &Change, out: &mut Outcome) -> Result<(), AdminError> {
         let before = self.inventory.state().clone();
         let mut state = before.clone();
@@ -610,6 +616,9 @@ impl Gameplay {
         }
         let (mut unequip, mut wear) = (Vec::new(), Vec::new());
         for [from, to] in &change.equipment {
+            let mut held = state.items.iter().filter(|item| item.id == to.item_id);
+            let bare = to.item_id == 0
+                || held.any(|item| self.inventory.lacks_model(item.definition_id));
             let row = state
                 .equipment
                 .iter_mut()
@@ -624,7 +633,7 @@ impl Gameplay {
                     ..to.clone()
                 }),
             }
-            if to.item_id == 0 {
+            if bare {
                 let mut packet = vec![38, 0, 6, 0];
                 packet.extend(to.slot.to_le_bytes());
                 packet.extend(to.profile_id.to_le_bytes());

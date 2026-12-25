@@ -1,14 +1,21 @@
 //! The game has no model of the Oversized Ears for a pixie boy (`inventory::missing_models`): he is
-//! never sent them, cannot put them on and is not sold them; the save keeps them. A human boy has all.
+//! never sent them as part of a figure, cannot put them on, by staff or as an item of a mod either, and
+//! is not sold them; the save keeps them. A human boy has all.
 use osfr_tools::{
+    character_admin::{Change, Edit},
     character_store::CharacterState,
     gameplay::{Gameplay, GameplayState},
     identity::{CharacterIdentity, NativeCreation},
     station_cash::Wallet,
 };
-use std::path::{Path, PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 const EARS: i32 = 22_928;
+/// The same model in an item of a mod.
+const MOD_EARS: i32 = 3_500_002;
 /// Another Marketplace row, to have a purchase go through.
 const DANCE_FLOOR: i32 = 11_037;
 const HUMAN_BOY: i32 = 1;
@@ -21,7 +28,11 @@ fn data(name: &str) -> PathBuf {
 }
 
 fn enter(model: i32, state: Option<GameplayState>) -> Gameplay {
-    let mut game = Gameplay::load(&data("release"), state).unwrap();
+    enter_with(&data("release"), model, state)
+}
+
+fn enter_with(content: &Path, model: i32, state: Option<GameplayState>) -> Gameplay {
+    let mut game = Gameplay::load(content, state).unwrap();
     let identity = CharacterIdentity {
         guid: 1,
         first_name: "Ari".into(),
@@ -129,4 +140,46 @@ fn a_body_without_the_model_is_not_sold_or_shown_it_and_cannot_put_it_on() {
     let replies = send(&mut pixie, &put_on(next));
     assert!(says(&replies, LINE) && !says(&replies, "head_giantears"));
     assert_eq!(on_the_head(&pixie.state().inventory, job), next, "the save keeps them");
+
+    // Staff cannot dress him in them either, and an undo that would put them on again does not.
+    let worn = pixie.state();
+    let give = |equip| Edit::AddItems { item_id: EARS, count: 1, equip };
+    let refused = pixie.admin_edit(&give(true), 1, 1_000).err().unwrap();
+    assert!(format!("{refused:?}").contains("no model"));
+    assert!(pixie.state() == worn, "nothing given");
+    pixie.admin_edit(&give(false), 1, 1_000).unwrap();
+    let mut bare = worn.clone();
+    bare.inventory.equipment.iter_mut().find(head).unwrap().item_id = 0;
+    let undo = Edit::Apply(Change::between(&worn, &bare).inverse());
+    let mut pixie = enter(PIXIE_BOY, Some(bare));
+    let undone = pixie.admin_edit(&undo, 1, 1_000).unwrap();
+    assert!(!says(&undone.replies, "head_giantears") && undone.nearby.is_empty());
+    assert_eq!(on_the_head(&pixie.state().inventory, job), 0);
+
+    // An item of a mod with that model, whatever its capitals.
+    let folder = std::env::temp_dir().join(format!("missing-models-{}", std::process::id()));
+    let (content, ears_mod) = (folder.join("content"), folder.join("ears"));
+    fs::create_dir_all(&content).unwrap();
+    fs::create_dir_all(ears_mod.join("server")).unwrap();
+    for from in [data("content"), data("release")] {
+        for file in fs::read_dir(from).unwrap().map(|file| file.unwrap().path()) {
+            if file.is_file() {
+                fs::copy(&file, content.join(file.file_name().unwrap())).unwrap();
+            }
+        }
+    }
+    fs::write(ears_mod.join("mod.json"), r#"{"format":2,"id":"ears","name":"e","version":"1"}"#).unwrap();
+    let model = "Freestyle_<race>_<gender>_Head_GiantEars.adr";
+    let row = format!(r#"{{"items":[{{"id":{MOD_EARS},"like":{EARS},"model":"{model}"}}]}}"#);
+    fs::write(ears_mod.join("server/items.json"), row).unwrap();
+    osfr_tools::mods::build(&content, &[ears_mod], &folder.join("out")).unwrap();
+    for (body, fits) in [(HUMAN_BOY, true), (PIXIE_BOY, false)] {
+        let mut game = enter_with(&folder.join("out"), body, None);
+        game.admin_edit(&Edit::AddItems { item_id: MOD_EARS, count: 1, equip: false }, 1, 1_000).unwrap();
+        let bag = game.state().inventory.items;
+        let id = bag.iter().find(|item| item.definition_id == MOD_EARS).unwrap().id;
+        let replies = send(&mut game, &put_on(id));
+        assert_eq!((says(&replies, "Head_GiantEars"), says(&replies, LINE)), (fits, !fits));
+    }
+    fs::remove_dir_all(&folder).unwrap();
 }

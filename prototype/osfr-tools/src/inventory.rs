@@ -2073,7 +2073,7 @@ impl Inventory {
         {
             return Ok(refused(&reason));
         }
-        if player.is_some() && self.lacks_model(definition.id) {
+        if self.lacks_model(definition.id) {
             return Ok(refused(missing_models::MESSAGE));
         }
         // A save made from the captured rows has none for a later slot; `profile.slots` allows it.
