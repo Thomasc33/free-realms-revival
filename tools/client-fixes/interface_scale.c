@@ -227,6 +227,93 @@ static HANDLE pointer(HANDLE drawn) {
 static HANDLE WINAPI set_pointer(HANDLE drawn) { return EXE(HANDLE (WINAPI *)(HANDLE), 0x01751564)(pointer(drawn)); }
 static void __thiscall window_pointer(void *window, HANDLE drawn) { ((void (__thiscall *)(void *, HANDLE))0x008bab00)(window, pointer(drawn)); }
 
+/* the trading card game: a Qt program inside this one. It paints its windows in main memory, each picture goes into a texture
+   as large as its main window, and the texture is copied onto the whole screen, point by point. Here that main window gets the
+   scripts' smaller screen, the graphics card enlarges the picture, and the mouse is converted on its way in. */
+
+// The card game shows nothing at all in a window 4,112 wide, also in the original program; 3840 x 2160 is the largest seen to work.
+static float card_scale(int w, int h) {
+    float scale = SCALE;
+    if (w > 3840 * scale) scale = w / 3840.0f;
+    if (h > 2160 * scale) scale = h / 2160.0f;
+    return scale;
+}
+// The game's place for the cards, in screen pixels. It stays as it is when the window changes during a duel, and so does the picture.
+static int card_place[2];
+static void __thiscall card_size(void *cards, int w, int h) {     // 00ad408d at the start, 010ce171 and 010ce1cd when the place changes
+    float scale = card_scale(w, h);
+    card_place[0] = w, card_place[1] = h;
+    ((void (__thiscall *)(void *, int, int))0x010d08f0)(cards, (int)(w / scale), (int)(h / scale));
+}
+// By the sizes there are, not by the scale: Qt has a smallest size.
+static void __cdecl card_point(int *at) {
+    char *cards = EXE(char *, 0x01cb9638), *first = cards ? *(char **)(cards + 0x23e4) : 0;
+    if (!first) return;
+    RECT *own = (RECT *)(first + 4);
+    int w = own->right - own->left, h = own->bottom - own->top;
+    if (w <= 0 || h <= 0 || card_place[0] <= 0 || card_place[1] <= 0) return;
+    at[0] = at[0] * w / card_place[0], at[1] = at[1] * h / card_place[1];
+}
+__attribute__((naked)) static void card_mouse(void) {        // 010ce2dd: is it running? Then ebp, ebx = x, y of the mouse
+    __asm__("movl $0x10cff50, %%eax\n call *%%eax\n testb %%al, %%al\n je 1f\n pushl %%ebx\n pushl %%ebp\n pushl %%esp\n call %P0\n"
+            "popl %%ecx\n popl %%ebp\n popl %%ebx\n movb $1, %%al\n 1: ret" :: "i"(card_point));
+}
+
+typedef struct { void **calls; } Com;
+static void __thiscall card_draw(char *device, char *texture) {
+    Com *from = 0, *to = *(Com **)(device + 0x1774), *image = *(Com **)(texture + 0x24), *d3d = *(Com **)(device + 0x5d8);
+    int w = *(int *)(texture + 0x3c), h = *(int *)(texture + 0x40), about[8];      // D3DSURFACE_DESC; 6 and 7 are width and height
+    if (!to || !image || card_place[0] <= 0 || card_place[1] <= 0 || (w == card_place[0] && h == card_place[1])
+        || ((int (WINAPI *)(Com *, int *))to->calls[12])(to, about) < 0) {
+        ((void (__thiscall *)(void *, void *))0x00fb07c0)(device, texture);
+        return;
+    }
+    // A window that became smaller cuts the picture off, as it always did.
+    RECT whole = { 0, 0, card_place[0], card_place[1] }, part = { 0, 0, w, h };
+    if (whole.right > about[6]) whole.right = about[6], part.right = about[6] * w / card_place[0];
+    if (whole.bottom > about[7]) whole.bottom = about[7], part.bottom = about[7] * h / card_place[1];
+    if (((int (WINAPI *)(Com *, int, Com **))image->calls[18])(image, 0, &from) < 0) return;          // GetSurfaceLevel
+    if (((int (WINAPI *)(Com *, Com *, RECT *, Com *, RECT *, int))d3d->calls[34])(d3d, from, &part, to, &whole, 2) < 0)   // StretchRect, linear
+        ((int (WINAPI *)(Com *, void *, RECT *, Com *, void *, RECT *, int, DWORD))0x01111488)(to, 0, &whole, from, 0, &part, 3, 0);   // by the processor
+    ((DWORD (WINAPI *)(Com *))from->calls[2])(from);
+}
+__attribute__((naked)) static void card_drawn(void) { __asm__("movl %0, %%eax\n ret" :: "i"(card_draw)); }   // 00ad3a34, was eax = the call
+
+// Qt asks Windows itself for the pointer and for the size of its screen, which is the game's window.
+static char *qt;
+static int WINAPI card_get_pointer(int *at) {
+    int (WINAPI *get)(int *) = system_call("user32.dll", "GetCursorPos"), (WINAPI *to_screen)(HANDLE, int *) = system_call("user32.dll", "ClientToScreen");
+    int corner[2] = { 0, 0 }, done = get(at);
+    if (!done || !to_screen(*(HANDLE *)(qt + 0x6341d4), corner)) return done;
+    at[0] -= corner[0], at[1] -= corner[1];
+    card_point(at);
+    at[0] += corner[0], at[1] += corner[1];
+    return done;
+}
+static int WINAPI card_get_client(HANDLE window, RECT *r) {
+    int done = EXE(int (WINAPI *)(HANDLE, RECT *), 0x017514d0)(window, r);
+    if (done && window == *(HANDLE *)(qt + 0x6341d4)) {
+        float scale = card_scale(r->right, r->bottom);
+        r->right = (int)(r->right / scale), r->bottom = (int)(r->bottom / scale);
+    }
+    return done;
+}
+static void replace(int slot, const char *name, const void *now) {
+    void **at = (void **)(qt + slot);
+    DWORD old;
+    int (WINAPI *protect)(void *, DWORD, DWORD, DWORD *) = EXE(void *, 0x017513bc);
+    if (*at != system_call("user32.dll", name) || !protect(at, 4, 4, &old)) return;
+    *at = (void *)now;
+    protect(at, 4, old, &old);
+}
+static void __cdecl card_start(int level, const char *format, const char *line) {   // 010d1f77: loaded, not started yet
+    ((void (__cdecl *)(int, const char *, const char *))0x00704dd0)(level, format, line);
+    qt = EXE(char *(WINAPI *)(LPCSTR), 0x017512d8)("QtGui4.dll");
+    if (!qt) return;
+    replace(0x491a78, "GetCursorPos", card_get_pointer);
+    replace(0x4919ec, "GetClientRect", card_get_client);
+}
+
 /* before anything else: real pixels on a large screen, instead of a picture that Windows enlarges */
 
 __attribute__((naked, used)) void start(void) { __asm__("call %P0\n movl $0x00d83687, %%eax\n jmp *%%eax" :: "i"(entry)); }
@@ -252,6 +339,13 @@ __attribute__((used, section(".hooks"))) static const struct { int kind, at, was
     { CALL, 0x00b7d294, 0x00790d10, arrow_height },
     { CALL, 0x00a46b20, 0x008bab00, window_pointer },
     { IMPORT, 0x00a46b16, 0x01751564, set_pointer },
+    { IMPORT, 0x010d1a5b, 0x01751564, set_pointer },
+    { CALL, 0x00ad408d, 0x010d08f0, card_size },
+    { CALL, 0x010ce171, 0x010d08f0, card_size },
+    { CALL, 0x010ce1cd, 0x010d08f0, card_size },
+    { CALL, 0x010ce2dd, 0x010cff50, card_mouse },
+    { CALL, 0x010d1f77, 0x00704dd0, card_start },
+    { CODE, 0x00ad3a34, 0x010c828b, card_drawn },
     { CODE, 0x00454a5f, 0x89a84d89, font_made },
     { POINTER, 0, 0x00c29050, window_get_position },
     { POINTER, 0, 0x00c290f0, window_get_size },
