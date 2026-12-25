@@ -325,6 +325,14 @@ impl EncounterEngine {
         };
         let (strike, targets) = match strike {
             Ok(resolved) => resolved,
+            // The chosen enemy stands, only too far away: 288 would say "You need to choose a
+            // target!", so answer with the line the Attack menu uses.
+            Err(288) if slot != 0 && selected.is_some() => {
+                return Ok(EncounterOutcome {
+                    feedback: Some("Move closer to attack.".into()),
+                    ..Default::default()
+                });
+            }
             Err(id) => return refuse(id),
         };
         let lesson = !targets.is_empty() && self.paddles_lesson();

@@ -2,6 +2,10 @@
  "schema_version": 1,
  "source": [
   {
+   "kind": "reconstructed",
+   "evidence": "(R) near_bow, around_bow: 10 m around the archer. The client text of Volley says \"Rains arrows down around you\"; the community ability table gives Volley (1011) radius 10. At the melee 6 m a bow never reached its target from shooting distance."
+  },
+  {
    "kind": "capture",
    "evidence": "p12 36/5 t=546232-547066: eight slots, two filled; slot 0 cost 0, slot 1 cost 100; ranges 5.0 melee basics, 10.0 Wizard basic, 15.0 Archer basic and every super; record type 3, id, cost, icon, name, 4, range f32, 1, id, 0, byte 1"
   },
@@ -126,6 +130,14 @@
   },
   "around": {
    "radius": 8.0,
+   "targets": 8
+  },
+  "near_bow": {
+   "radius": 10.0,
+   "targets": 5
+  },
+  "around_bow": {
+   "radius": 10.0,
    "targets": 8
   },
   "chain": {
@@ -928,7 +940,7 @@
    "kind": "super",
    "job": 35,
    "class": "super_triple",
-   "shape": "near",
+   "shape": "near_bow",
    "range": 15.0,
    "power5": 4732,
    "hits": 3,
@@ -1356,7 +1368,7 @@
    "kind": "super",
    "job": 35,
    "class": "super_standard",
-   "shape": "around",
+   "shape": "around_bow",
    "range": 15.0,
    "power5": 8302,
    "effect": 16117,
@@ -1426,7 +1438,7 @@
    "kind": "super",
    "job": 35,
    "class": "super_utility",
-   "shape": "around",
+   "shape": "around_bow",
    "range": 15.0,
    "power5": 2324,
    "hits": 3,
@@ -1573,7 +1585,7 @@
    "kind": "super",
    "job": 35,
    "class": "super_standard",
-   "shape": "near",
+   "shape": "near_bow",
    "range": 15.0,
    "power5": 8302,
    "riders": [
@@ -4763,7 +4775,7 @@
    "icon_id": 22903,
    "class": "super_triple",
    "power5": 4732,
-   "shape": "near",
+   "shape": "near_bow",
    "hits": 3,
    "animation": 1051111,
    "effect": 16204,
@@ -5820,7 +5832,7 @@
    "icon_id": 3733,
    "class": "super_standard",
    "power5": 7685,
-   "shape": "near",
+   "shape": "near_bow",
    "riders": [
     {
      "status": "stun",
@@ -6280,7 +6292,7 @@
    "icon_id": 27727,
    "class": "super_chaotic",
    "power5": 9132,
-   "shape": "near",
+   "shape": "near_bow",
    "effect": 16419,
    "job": 35,
    "kind": "super",
@@ -6599,7 +6611,7 @@
    "icon_id": 30188,
    "class": "super_utility",
    "power5": 6575,
-   "shape": "near",
+   "shape": "near_bow",
    "effect": 16479,
    "job": 35,
    "kind": "super",
@@ -7138,7 +7150,7 @@
    "kind": "super",
    "job": 35,
    "class": "super_triple",
-   "shape": "near",
+   "shape": "near_bow",
    "range": 15.0,
    "power5": 6143,
    "hits": 3,
@@ -7163,7 +7175,7 @@
    "icon_id": 3733,
    "class": "super_standard",
    "power5": 8453,
-   "shape": "near",
+   "shape": "near_bow",
    "riders": [
     {
      "status": "stun",

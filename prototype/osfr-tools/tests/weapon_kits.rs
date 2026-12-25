@@ -307,7 +307,7 @@ fn forged_weapons_use_their_level_16_pairs_instead_of_the_recipe_donors() {
 
 #[test]
 fn balloon_blast_hits_behind_but_only_stuns_ahead() {
-    let enemies = [body(100, 0.0, 3.0), body(101, 0.0, -3.0), body(102, 10.0, 0.0)];
+    let enemies = [body(100, 0.0, 3.0), body(101, 0.0, -3.0), body(102, 11.0, 0.0)];
     let targets = Targets { selected: Some(100), enemies: &enemies, allies: &[] };
     let archer = caster(35, 16, 5, 1000);
     let k = kit("archer/anniversary_arrow+archer_party_crasher");
@@ -732,8 +732,27 @@ fn a_super_costs_100_and_energy_returns_at_4_a_second() {
     // An empty slot and a locked third ability are refused, not ignored.
     assert_eq!(refusal(&e.cast_slot(3, 101, [0.0; 3], 2, 27_200).unwrap()), Some(286));
     let mut e = f.load(2, 1);
-    assert_eq!(refusal(&e.cast_slot(1, 101, [500.0, 0.0, 500.0], 2, 1000).unwrap()), Some(288), "nothing in reach");
+    let far = e.cast_slot(1, 101, [500.0, 0.0, 500.0], 2, 1000).unwrap();
+    assert_eq!((refusal(&far), far.feedback.as_deref()), (None, Some(CLOSER)), "nothing in reach");
     assert_eq!(energy(&e.cast_slot(1, 101, [0.0; 3], 2, 1100).unwrap()), Some(0), "and a refusal spent nothing");
+}
+
+/// What a chosen enemy out of reach is answered with; 288 says "You need to choose a target!".
+const CLOSER: &str = "Move closer to attack.";
+
+#[test]
+fn bow_circles_reach_ten_metres_and_beyond_that_ask_for_a_step_closer() {
+    let f = Fixture::new(100_000, 0, false);
+    for item_id in [6863, 75029] {
+        for (metres, lands) in [(9.0, true), (14.0, false)] {
+            let mut e = f.load(35, 20);
+            e.equip_weapon(35, WeaponFacts { item_id, power: 4, ..Default::default() });
+            let out = e.cast_slot(1, 101, [0.0, 0.0, 2.0 - metres], 35, 1000).unwrap();
+            assert_eq!(kit_fixture::hits(&out).iter().any(|h| h.1 == 101), lands, "{item_id} at {metres} m");
+            assert_eq!(out.feedback.as_deref(), (!lands).then_some(CLOSER));
+            assert_eq!((refusal(&out), energy(&out)), (None, lands.then_some(0)));
+        }
+    }
 }
 
 #[test]
@@ -746,7 +765,7 @@ fn wizard_circles_refuse_a_distant_target_without_spending_the_nearby_cast() {
         let mut e = f.load(12, 16);
         e.equip_weapon(12, WeaponFacts { item_id, ..Default::default() });
         let far = e.cast_slot(1, 102, [0.; 3], 12, 1000).unwrap();
-        assert_eq!(refusal(&far), Some(288));
+        assert_eq!((refusal(&far), far.feedback.as_deref()), (None, Some(CLOSER)));
         assert!(dealt(&far).is_empty() && far.abilities_used.is_empty());
         let cast = e.cast_slot(1, 100, [0.; 3], 12, 1000).unwrap();
         assert_eq!(energy(&cast), Some(0));
