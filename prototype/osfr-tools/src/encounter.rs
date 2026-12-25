@@ -76,7 +76,7 @@ use self::wire::{
     objective_complete, player_hp, relevance, instance_relevance, remove, replace_string, respawn_hide, rules,
     left_unfinished, spawn_actor,
 };
-use self::looping::composite_effect;
+use self::looping::{composite_effect, is_endless};
 
 /// Upper bound for saved player health (level 20 is about 7,135, 8,205 for a Brawler).
 const PLAYER_HEALTH_CAP: u32 = 20_000;

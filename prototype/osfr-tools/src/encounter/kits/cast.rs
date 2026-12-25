@@ -405,6 +405,13 @@ impl EncounterEngine {
                             out.replies.push(composite_effect(first.guid, strike.effect, first.position));
                         }
                     }
+                    // The hit packet has no lifetime for its effect: an endless one goes on its
+                    // own, attached to the victim (zero position).
+                    Shape::Single | Shape::Chain { .. } if is_endless(strike.effect) => {
+                        for body in targets {
+                            out.replies.push(composite_effect(body.guid, strike.effect, [0.0; 3]));
+                        }
+                    }
                     Shape::Single | Shape::Chain { .. } if !self.rules.player_hit_wire && !strike.hits.is_empty() => {
                         impact = Some(strike.effect);
                     }

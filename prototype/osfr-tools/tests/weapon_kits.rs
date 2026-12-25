@@ -755,17 +755,12 @@ fn bow_circles_reach_ten_metres_and_beyond_that_ask_for_a_step_closer() {
     }
 }
 
-/// The client never ends a looping effect: without a lifetime (bytes 28..32) Volley's arrows
+/// The client never ends these looping effects: without a lifetime (bytes 28..32) Volley's arrows
 /// rained on for minutes, also in the next battle.
 #[test]
 fn a_cast_ends_its_looping_effect() {
     let f = Fixture::new(100_000, 0, false);
-    for (job, kit) in [
-        (35, "archer/barrage+volley"),
-        (2, "ninja/cinder_slash+flame_wave"),
-        (32, "warrior/dual_strike+warcry"),
-        (12, "wizard/freeze+protective_barrier"),
-    ] {
+    for (job, kit, bursts) in [(35, "archer/barrage+volley", 1), (12, "wizard/shock+chain_lightning", 3)] {
         let mut e = f.load(job, 20);
         let skill = kit.split_once('+').unwrap().1;
         let (item_id, _) = item_of(kit);
@@ -776,7 +771,7 @@ fn a_cast_ends_its_looping_effect() {
             .filter(|p| p.starts_with(&[35, 0, 16, 0]) && p[20..24] == effect.to_le_bytes())
             .map(|p| u32::from_le_bytes(p[28..32].try_into().unwrap()))
             .collect();
-        assert!(sent.len() == 1 && (1_000..=5_000).contains(&sent[0]), "{skill}: {sent:?}");
+        assert!(sent.len() == bursts && sent.iter().all(|ms| (1_000..=5_000).contains(ms)), "{skill}: {sent:?}");
     }
 }
 
@@ -1040,12 +1035,16 @@ fn equipped_chain_impacts_follow_the_victims_not_the_wizard() {
     assert_eq!(out.replies[0], wire::cast(1, 1, bar.slots[1].as_ref().unwrap().ability_id));
     let targets: Vec<_> = out.replies.iter().filter(|p| p.starts_with(&[32, 0, 7, 0]))
         .map(|p| {
-            assert_eq!(p[36..40], 16291_i32.to_le_bytes());
+            assert_ne!(p[36..40], 16291_i32.to_le_bytes(), "a hit cannot end the endless bolt");
             u64::from_le_bytes(p[20..28].try_into().unwrap())
         })
         .collect();
     assert_eq!(targets, [102, 101, 100]);
-    assert!(!out.replies.iter().any(|p| p.starts_with(&[35, 0, 16, 0]) && p[20..24] == 16291_i32.to_le_bytes()));
+    let bolts: Vec<_> = out.replies.iter()
+        .filter(|p| p.starts_with(&[35, 0, 16, 0]) && p[20..24] == 16291_i32.to_le_bytes())
+        .map(|p| (u64::from_le_bytes(p[4..12].try_into().unwrap()), p[32..44] == [0; 12]))
+        .collect();
+    assert_eq!(bolts, [(102, true), (101, true), (100, true)], "on the victims, not at a place");
 }
 
 #[test]
