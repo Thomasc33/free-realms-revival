@@ -1,6 +1,6 @@
 # Project Map
 
-Generated from the code at `3e050c8d` by `scripts/project_map.py`; rerun it after a merge instead of editing by hand.
+Generated from the code at `1a61541b` by `scripts/project_map.py`; rerun it after a merge instead of editing by hand.
 System status (what works in the client) is not here: it lives in the per-game checklist sheets and native runs.
 
 Columns: module, lines, used by the gateway/gameplay hub/a binary, test files naming it, purpose (its first doc line).

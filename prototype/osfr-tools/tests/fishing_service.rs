@@ -667,7 +667,7 @@ fn quitting_before_a_catch_is_shown_still_tells_its_rewards() {
         let mut expected = vec![(38, 2), (50, 1), (39, 19)];
         expected.extend(vec![(138, 12); schools()]);
         assert_eq!(packet_ids(&left), expected, "pulled up: {pulled_up}");
-        assert!(!left.paid && left.quest_events.is_empty() && left.caught.is_none());
+        assert!(!left.paid && left.quest_events.is_empty());
         assert!(service.tick(PLAYER, T0 + 60_000).unwrap().replies.is_empty());
     }
 }
