@@ -750,7 +750,7 @@ fn the_straight_line_goes_around_a_wall() {
     let grid = terrain_support::surface([-50.0, -50.0], [150.0, 50.0], 20.0, |_, _| 3.0);
     fs::write(dir.join(format!("zone_{ZONE}.hgt")), grid.to_bytes()).unwrap();
     let mesh = osfr_tools::obstacles::ZoneObstacles::from_world_triangles(
-        [wall(40.0, -15.0, 12.0), wall(140.0, -50.0, 50.0), wall(25.0, -0.15, 0.15)].concat(), osfr_tools::obstacles::CELL_M).unwrap();
+        [wall(40.0, -15.0, 12.0), wall(140.0, -90.0, 90.0), wall(25.0, -0.15, 0.15)].concat(), osfr_tools::obstacles::CELL_M).unwrap();
     fs::write(dir.join(format!("zone_{ZONE}.obs")), mesh.to_bytes()).unwrap();
     let terrain = Terrain::load(&dir).unwrap();
     fs::remove_dir_all(&dir).unwrap();
@@ -776,7 +776,7 @@ fn the_straight_line_goes_around_a_wall() {
         let points = ask_again(&mut path, [70.0, 3.0, 0.0, 1.0], round * 5_000);
         assert!(!blocked(&points), "ask {round}: {points:?}");
     }
-    // No way through: the straight line stands, as before.
+    // A wall across all of the ground leaves no way through: the straight line stands, as before.
     let points = ask([148.0, 3.0, 0.0, 1.0]);
     assert!(points.iter().all(|p| p[2].abs() < 0.01), "{points:?}");
 }
