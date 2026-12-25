@@ -39,6 +39,6 @@ Revive Free Realms as a fully playable game, with a Rust server for the original
   - per-device state;
   - personal names or absolute home paths;
   - anything from `../lab`;
-  - client binaries, packs, assets, screenshots or decompiler output (cite the client function and its address instead). The only exceptions are the pictures in `site/assets/game/` and the launcher's `launcher/assets/ui/flight.mjpg`, which show the project running;
+  - client binaries, packs, assets, screenshots or decompiler output (cite the client function and its address instead). The only exceptions are the pictures in `site/assets/game/` and the launcher's `launcher/assets/ui/flight.mjpg`, which show the project running, and the pictures in `packs/plus-home-open-door/client`, which the owner has allowed;
   - build output, or files over 10 MB.
 - Licence AGPL-3.0-or-later. Code adapted from Sanctuary or FreeRealms-Legacy carries a credit header, and `NOTICE` lists the project.
