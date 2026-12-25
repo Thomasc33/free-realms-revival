@@ -38,17 +38,18 @@ pub fn admits(bind: IpAddr, peer: IpAddr, allow_lan: bool) -> bool {
 
 /// Whether a failed UDP receive only means "nothing to read now". On Windows an ICMP reply from
 /// any stranger surfaces as an error of the next read (WSAECONNRESET 10054 for a closed port,
-/// WSAENETRESET 10052 for an expired TTL), and a sleeping or roaming PC reports its network down.
+/// WSAENETRESET 10052 for an expired TTL), a sleeping or roaming PC reports its network down, and a PC
+/// short of memory has no buffer to spare for a moment (WSAENOBUFS 10055).
 /// None of these may stop a server.
 pub fn nothing_received(error: &io::Error) -> bool {
     use io::ErrorKind::{ConnectionReset, Interrupted, TimedOut, WouldBlock};
     matches!(error.kind(), WouldBlock | TimedOut | ConnectionReset | Interrupted)
-        // WSAEMSGSIZE, WSAENETDOWN, WSAENETUNREACH, WSAENETRESET, WSAECONNABORTED, WSAEHOSTDOWN,
-        // WSAEHOSTUNREACH
+        // WSAEMSGSIZE, WSAENETDOWN, WSAENETUNREACH, WSAENETRESET, WSAECONNABORTED, WSAENOBUFS,
+        // WSAEHOSTDOWN, WSAEHOSTUNREACH
         || (cfg!(windows)
             && matches!(
                 error.raw_os_error(),
-                Some(10040 | 10050 | 10051 | 10052 | 10053 | 10064 | 10065)
+                Some(10040 | 10050 | 10051 | 10052 | 10053 | 10055 | 10064 | 10065)
             ))
 }
 
@@ -232,7 +233,7 @@ mod tests {
     #[test]
     #[cfg(windows)]
     fn a_strangers_icmp_reply_or_a_sleeping_network_is_not_a_reason_to_stop() {
-        for code in [10035, 10040, 10050, 10051, 10052, 10053, 10054, 10060, 10064, 10065] {
+        for code in [10035, 10040, 10050, 10051, 10052, 10053, 10054, 10055, 10060, 10064, 10065] {
             assert!(nothing_received(&io::Error::from_raw_os_error(code)), "{code}");
         }
         for code in [10038, 10013, 10022] {

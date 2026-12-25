@@ -60,7 +60,12 @@ fn readable(socket: &UdpSocket) -> io::Result<bool> {
     match unsafe { WSAPoll(&mut poll, 1, IDLE_WAIT.as_millis() as i32) } {
         0 => Ok(false),
         count if count > 0 => Ok(true),
-        _ => Err(io::Error::last_os_error()),
+        _ => {
+            let error = io::Error::last_os_error();
+            // It failed at once. The server may go on (`nothing_received`), but not without a pause.
+            std::thread::sleep(IDLE_WAIT);
+            Err(error)
+        }
     }
 }
 

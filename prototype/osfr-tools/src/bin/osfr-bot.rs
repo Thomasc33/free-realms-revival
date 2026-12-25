@@ -28,7 +28,7 @@ use std::{
     collections::VecDeque,
     fs,
     io::{Read, Write},
-    net::{SocketAddr, TcpStream, UdpSocket},
+    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream, UdpSocket},
     path::{Path, PathBuf},
     time::{Duration, Instant},
 };
@@ -282,16 +282,13 @@ impl Bot {
     fn open(config: BotConfig, key: Option<&[u8]>, silent: bool) -> Result<Self, String> {
         // L053: Windows will not send from a loopback socket to a LAN/VPN gateway, so bind the
         // unspecified address for one; a loopback gateway keeps the loopback-only bind.
-        let socket = UdpSocket::bind(match (config.gateway.is_ipv6(), config.gateway.ip().is_loopback()) {
-            (true, true) => "[::1]:0",
-            (false, true) => "127.0.0.1:0",
-            (true, false) => "[::]:0",
-            (false, false) => "0.0.0.0:0",
-        })
-        .map_err(|e| format!("bind: {e}"))?;
-        socket
-            .set_read_timeout(Some(Duration::from_millis(10)))
-            .map_err(|e| e.to_string())?;
+        let own: IpAddr = match (config.gateway.is_ipv6(), config.gateway.ip().is_loopback()) {
+            (true, true) => Ipv6Addr::LOCALHOST.into(),
+            (false, true) => Ipv4Addr::LOCALHOST.into(),
+            (true, false) => Ipv6Addr::UNSPECIFIED.into(),
+            (false, false) => Ipv4Addr::UNSPECIFIED.into(),
+        };
+        let socket = osfr_tools::udp_wait::bind((own, 0).into()).map_err(|e| format!("bind: {e}"))?;
         let mut request = vec![0, 1];
         request.extend(if key.is_some() { 2u32 } else { 3 }.to_be_bytes());
         request.extend(config.connection_id.to_be_bytes());
@@ -309,7 +306,7 @@ impl Bot {
                 .map_err(|e| format!("send: {e}"))?;
             let deadline = Instant::now() + Duration::from_millis(500);
             while Instant::now() < deadline {
-                let datagram = socket.recv_from(&mut response).map_err(|error| {
+                let datagram = osfr_tools::udp_wait::receive(&socket, &mut response, true).map_err(|error| {
                     if !osfr_tools::net_policy::nothing_received(&error)
                         || error.kind() == std::io::ErrorKind::ConnectionReset
                     {
