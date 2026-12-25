@@ -81,7 +81,8 @@
 
 use crate::{
     minigame::{
-        MinigameRuns, RunMode, RunOutcome, RunSpec, movie_text, payload_packet,
+        MinigameRuns, RunMode, RunOutcome, RunSpec, RunState, family39_header, movie_text,
+        payload_packet,
     },
     power_ups::{Rng, pick_weighted},
     rewards::{ItemGrant, RewardDisplay, RewardGrant},
@@ -576,12 +577,22 @@ impl DailyWheel {
 
     /// A lifecycle packet naming the wheel's current or just-ended run (39/5 start, 39/6 leave,
     /// 39/7 acknowledgement); `None` leaves every other packet to later owners. A leave mid-turn
-    /// still delivers the prize the spin already paid.
+    /// still delivers the prize the spin already paid. Once the movie runs, the HUD's Leave ends
+    /// like the movie's own Close: 39/19 alone left the HUD hidden (native 2026-12-25).
     pub fn route(&mut self, packet: &[u8]) -> io::Result<Option<RunOutcome>> {
         if !self.runs.names_run(packet) {
             return Ok(None);
         }
-        let mut outcome = self.runs.handle_client(packet)?;
+        let leaves = self.runs.current_instance_id().is_some_and(|id| {
+            matches!(self.runs.state(id), Some(RunState::Starting | RunState::Playing))
+                && packet == family39_header(6, id, -1)
+        });
+        let mut outcome = if leaves {
+            self.connected = false;
+            self.runs.close_with_end_screen()?
+        } else {
+            self.runs.handle_client(packet)?
+        };
         if outcome.accepted && !self.is_active() {
             let unseen = self.take_unseen();
             outcome.replies.splice(0..0, unseen);

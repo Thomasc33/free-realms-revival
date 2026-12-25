@@ -201,10 +201,10 @@ fn leaving_the_wheel_frees_the_player_and_costs_no_spin() {
     let (mut game, _entry, _scratch) = session(None);
     open(&mut game);
     send(&mut game, &lifecycle(5, FIRST_INSTANCE));
-    // The wheel's close button (39/6) is answered with the instance removal 39/19.
+    // The HUD's Leave (39/6) ends like the movie's Close: 39/19 alone left the HUD hidden.
     let left = send(&mut game, &lifecycle(6, FIRST_INSTANCE));
-    assert_eq!(left.replies.len(), 1);
-    assert!(left.replies[0].starts_with(&[39, 0, 19]));
+    let kinds: Vec<_> = left.replies.iter().map(|packet| packet[..3].to_vec()).collect();
+    assert_eq!(kinds, [[39, 0, 18], [39, 0, 47], [39, 0, 19]]);
     assert_eq!(game.state().last_spin_day, None, "no spin used");
     // The player is free again: the wheel opens anew, on the next instance id.
     assert_eq!(open(&mut game), FIRST_INSTANCE + 1);
