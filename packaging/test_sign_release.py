@@ -334,7 +334,7 @@ class SignRelease(unittest.TestCase):
             for name in ("osfr-launcher-linux-x64", "osfr-gateway.exe"):
                 built = {**self.built, name: self.built[name] + b"\0" + path + b"\0"}
                 self.refused("the computer it was built on", self.publish, FakeGitHub(built))
-        plain = rb"~/.cargo/registry /users/list C:\users\steamuser C:\Users\Rowan\AppData"
+        plain = rb"~/.cargo/registry /users/list C:\users\steamuser C:\Users\Rowan\AppData /home/runner/work/llvm-mingw/llvm-mingw/x.hpp"
         self.assertEqual(tool.home_paths.found(plain), [])
 
     def test_publish_refuses_anything_unproven(self):

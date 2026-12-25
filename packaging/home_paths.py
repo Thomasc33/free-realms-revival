@@ -9,8 +9,9 @@ import re
 import sys
 from pathlib import Path
 
-# Rowan is the example player of the launcher's own text about reports.
-HOME = re.compile(rb"(?:/Users/|/home/|[A-Za-z]:[\\/]+Users[\\/]+)(?!Rowan\\)[A-Za-z0-9._~-][^\0\n\"'<>|]{0,80}")
+# Rowan is the example player of the launcher's own text about reports. The second is where the llvm-mingw project builds its
+# own libraries on GitHub: the finished libraries hold it, and it says nothing about us.
+HOME = re.compile(rb"(?:/Users/|/home/|[A-Za-z]:[\\/]+Users[\\/]+)(?!Rowan\\|runner/work/llvm-mingw/)[A-Za-z0-9._~-][^\0\n\"'<>|]{0,80}")
 
 
 def found(data):
