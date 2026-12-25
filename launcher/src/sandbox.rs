@@ -857,7 +857,7 @@ mod tests {
         assert!(!ended(500), "still running");
         drop(job);
         assert!(ended(5000));
-        fs::remove_dir_all(&root).unwrap();
+        let _ = fs::remove_dir_all(&root); // Windows may hold the file of a program that has just ended a moment longer
     }
 
     /// Run twice: the first run starts a second copy of itself, which ties a child to its own life
