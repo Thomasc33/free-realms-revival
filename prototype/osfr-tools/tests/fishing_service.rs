@@ -23,7 +23,7 @@ static FIXTURE_ID: AtomicU64 = AtomicU64::new(0);
 #[path = "support/fishing_packets.rs"]
 mod fishing_packets;
 
-use fishing_packets::{bite_ms, fight_ms, handle_bytes, hook_ms, landed_ms, request};
+use fishing_packets::{bite_ms, fight_ms, handle_bytes, hook_ms, landed_ms, lifecycle, request};
 
 struct InventoryFixture(PathBuf);
 
@@ -645,6 +645,31 @@ fn leave_despawns_schools_and_drops_attempt_without_reward() {
     assert_eq!(packet_ids(&left), vec![(138, 12); schools()]);
     assert!(left.quest_events.is_empty());
     assert_eq!(service.len(), 0);
+}
+
+/// The fish is paid at the reel-in and shown 3.7 s later. Quitting in between still brings it into
+/// the client's bag, once, and pays nothing again.
+#[test]
+fn quitting_before_a_catch_is_shown_still_tells_its_rewards() {
+    for pulled_up in [false, true] {
+        let (_fixture, mut service) = running();
+        service.handle(&register_request(), PLAYER, T0).unwrap();
+        service.handle(&cast_request(), PLAYER, T0 + 10).unwrap();
+        service.tick(PLAYER, T0 + 10 + bite_ms()).unwrap();
+        service.tick(PLAYER, T0 + 10 + hook_ms()).unwrap();
+        let caught = service.handle(&reel_request(), PLAYER, T0 + 20 + hook_ms()).unwrap();
+        assert!(caught.replies.is_empty() && caught.paid);
+        if pulled_up {
+            service.tick(PLAYER, T0 + 20 + hook_ms() + fight_ms()).unwrap();
+        }
+        let quit = lifecycle(6, service.instance_id(PLAYER).unwrap());
+        let left = service.handle_minigame_lifecycle(PLAYER, &quit).unwrap();
+        let mut expected = vec![(38, 2), (50, 1), (39, 19)];
+        expected.extend(vec![(138, 12); schools()]);
+        assert_eq!(packet_ids(&left), expected, "pulled up: {pulled_up}");
+        assert!(!left.paid && left.quest_events.is_empty() && left.caught.is_none());
+        assert!(service.tick(PLAYER, T0 + 60_000).unwrap().replies.is_empty());
+    }
 }
 
 #[test]

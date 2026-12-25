@@ -436,7 +436,8 @@ impl FishingService {
     }
 
     /// Handle 39/5, 39/6 and 41/109 lifecycle messages through MinigameRuns.
-    /// Cancellation/leave removes schools and the session without granting.
+    /// Cancellation/leave removes schools and the session without granting; what an earlier catch
+    /// already paid is still told.
     pub fn handle_minigame_lifecycle(&mut self, guid: u64, packet: &[u8]) -> Result<Change, Error> {
         let tracked = self.sessions.get_mut(&guid).ok_or(Error::OutOfOrder)?;
         let outcome = tracked
@@ -450,6 +451,11 @@ impl FishingService {
             ..Change::default()
         };
         if terminal {
+            // A catch is paid at the reel-in, but its rewards wait for the display. Leaving cuts
+            // the display short; without the rewards the client's bag would not have the fish.
+            let waiting = tracked.landing.drain(..).flat_map(|(_, packets)| packets);
+            let rewards = waiting.filter(|packet| !packet.starts_with(&fishing::OPCODE.to_le_bytes()));
+            change.replies.splice(0..0, rewards);
             change
                 .replies
                 .extend(tracked.school_ids.iter().copied().map(despawn_school));
