@@ -267,8 +267,8 @@ typedef struct { void **calls; } Com;
 #define RELEASE(object) ((DWORD (WINAPI *)(Com *))(object)->calls[2])(object)
 
 // How the picture is drawn: number, value. Everything else the program has set makes no difference to it.
-static const DWORD card_render[][2] = {      // no depth, alpha test, culling, blending, fog, stencil, clip planes, scissors, sRGB
-    { 7, 0 }, { 8, 3 }, { 14, 0 }, { 15, 0 }, { 22, 1 }, { 27, 0 }, { 28, 0 }, { 29, 0 }, { 52, 0 }, { 128, 0 }, { 152, 0 },
+static const DWORD card_render[][2] = {      // no depth, alpha test, culling, blending, fog, stencil, clip planes, scissors, sRGB; with clipping
+    { 7, 0 }, { 8, 3 }, { 14, 0 }, { 15, 0 }, { 22, 1 }, { 27, 0 }, { 28, 0 }, { 29, 0 }, { 52, 0 }, { 128, 0 }, { 136, 1 }, { 152, 0 },
     { 162, 0xffffffff }, { 168, 15 }, { 174, 0 }, { 194, 0 } };
 static const DWORD card_sampler[][2] = { { 1, 3 }, { 2, 3 }, { 5, 2 }, { 6, 2 }, { 7, 0 }, { 9, 0 }, { 11, 0 } };   // clamp, linear, no mipmaps
 static const DWORD card_stage[][3] = { { 0, 1, 2 }, { 0, 2, 2 }, { 0, 4, 2 }, { 0, 5, 2 }, { 0, 11, 0 }, { 0, 24, 0 }, { 1, 1, 1 }, { 1, 4, 1 } };   // the texture alone
@@ -373,7 +373,7 @@ __attribute__((naked, used)) void start(void) { __asm__("call %P0\n movl $0x00d8
 /* read by interface_scale.py: where, what is there now (to be sure), and what comes there;
    0 is the one place in the script function tables that names it */
 
-enum { CALL = 1, POINTER = 2, IMPORT = 3, CODE = 4 };
+enum { CALL = 1, POINTER = 2, IMPORT = 3, CODE = 4, BYTES = 5 };
 __attribute__((used, section(".hooks"))) static const struct { int kind, at, was; const void *now; } hooks[] = {
     { CALL, 0x008a684d, 0x00818360, init },
     { CALL, 0x00917226, 0x009797a0, resized },
@@ -398,6 +398,9 @@ __attribute__((used, section(".hooks"))) static const struct { int kind, at, was
     { CALL, 0x010ce2dd, 0x010cff50, card_mouse },
     { CALL, 0x010ce3a4, 0x004065d8, card_mouse_on },
     { CALL, 0x010d1f77, 0x00704dd0, card_start },
+    // The cards heard the mouse move only while they had the keyboard focus. Back from another window or from being minimised,
+    // the program gives the focus to something else, and no card lit up until the next click. The jump past them goes (je, two nop).
+    { BYTES, 0x010ce430, 0x1d740000, (const void *)0x90900000 },
     { CODE, 0x00ad3a34, 0x010c828b, card_drawn },
     { CODE, 0x00454a5f, 0x89a84d89, font_made },
     { POINTER, 0, 0x00c29050, window_get_position },
