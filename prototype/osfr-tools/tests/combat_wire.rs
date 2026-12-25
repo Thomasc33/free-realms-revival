@@ -226,7 +226,7 @@ fn attached_effects_disposition_tags_and_the_respawn_window_match() {
     let r = row("respawn_window");
     same(
         "respawn_window",
-        wire::respawn_window(i(&r, "timer_ms"), i(&r, "cost") as u32),
+        wire::respawn_window((0, 0), i(&r, "timer_ms"), i(&r, "cost") as u32),
     );
 }
 

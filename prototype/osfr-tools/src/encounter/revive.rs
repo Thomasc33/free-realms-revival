@@ -144,7 +144,18 @@ impl EncounterEngine {
         let since = *self.fight_state.over_since.get_or_insert(now_ms);
         // 41/121 too: nobody closed the card, so the client still holds the battle and
         // would refuse the group's next one ("You must exit your mini-game").
-        (wait > 0 && now_ms.saturating_sub(since) >= wait).then(|| self.exit_to_world(true))
+        (wait > 0 && now_ms.saturating_sub(since) >= wait).then(|| self.leave_results())
+    }
+
+    /// Home from a finished run nobody closed. 41/121 takes away the row the results card
+    /// reads: a card still open would stay over the world with a dead prize wheel
+    /// (`ScoreScreen.lua:616`) and no close button. The client's own close comes first:
+    /// `ExitScreen` unloads the card and brings the world's bars back (`Hide` is empty).
+    fn leave_results(&mut self) -> io::Result<EncounterOutcome> {
+        let close = crate::base_ui::execute_script("ScoreScreen.ExitScreen", &[])?;
+        let mut home = self.exit_to_world(true)?;
+        home.replies.insert(0, close);
+        Ok(home)
     }
 
     /// The player asks to go home from a won run whose results were sent: a client that never
@@ -152,7 +163,7 @@ impl EncounterEngine {
     /// the run is still played.
     pub(crate) fn leave_won_run(&mut self) -> Option<io::Result<EncounterOutcome>> {
         let won = (self.state.active.as_ref()).is_some_and(|a| a.phase == EncounterPhase::Won);
-        (won && self.results_presented).then(|| self.exit_to_world(true))
+        (won && self.results_presented).then(|| self.leave_results())
     }
 
     /// The exit door clicked again after the win. The click that won the run can come twice
@@ -192,17 +203,27 @@ impl EncounterEngine {
             changed: true,
             replies: vec![
                 player_hp(self.max_health, self.max_health),
-                respawn_hide(),
+                respawn_hide(self.battle_ids()),
                 self.knockout_state(false),
             ],
             ..Default::default()
         }
     }
 
+    /// (encounter, instance) of the run the player is in, zeros in the overworld: the header
+    /// of a knockout packet.
+    pub(super) fn battle_ids(&self) -> (u32, i32) {
+        (self.state.active.as_ref()).map_or((0, 0), |a| (a.encounter_id, a.instance_id))
+    }
+
     /// The knockout as the client sees it: the knocked-out state (L1236), then the window
     /// (41/125) with this engine's timer and price.
     pub(super) fn respawn_window(&self) -> Vec<Vec<u8>> {
-        let window = wire::respawn_window(self.rules.revive.timer_ms, self.paid_revive_cost);
+        let window = wire::respawn_window(
+            self.battle_ids(),
+            self.rules.revive.timer_ms,
+            self.paid_revive_cost,
+        );
         vec![self.knockout_state(true), window]
     }
 }

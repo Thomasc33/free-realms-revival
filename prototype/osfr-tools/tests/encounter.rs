@@ -548,6 +548,12 @@ fn save_restart_win_and_exit_preserve_reward_exactly_once() {
     assert!(restored_results.rewards.is_empty());
     assert_eq!(results_lifecycle(&restored_results), [17, 18, 47, 19]);
     assert!(restored_results.zoning.is_none());
+    // Restored, its card never closed: home on the clock, nothing paid again.
+    let mut waiting = e.clone();
+    assert!(waiting.tick([0.0; 3], 1, 1_000).unwrap().zoning.is_none());
+    let home = waiting.tick([0.0; 3], 1, 601_001).unwrap();
+    assert!(home.zoning.is_some() && home.rewards.is_empty() && home.win_completed.is_none());
+    assert!(waiting.state().active.is_none());
     let removed = restored_results
         .replies
         .iter()

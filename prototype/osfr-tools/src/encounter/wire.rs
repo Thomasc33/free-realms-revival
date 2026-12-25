@@ -422,21 +422,26 @@ pub(super) fn spawn_actor(
 }
 
 /// 41/125 EncounterShowRespawnWindowPacket: dispatcher `0090d830`, ctor
-/// `008a33b0`, reader `008d6730`. Family header (ids zero: the overworld has
-/// no instance) then two i32 handed to `DisplayRespawnWindow` `00904300`,
-/// which takes (timer ms, revive cost). The field order is inferred from
-/// that handler, not captured.
-pub fn respawn_window(timer_ms: i32, cost: u32) -> Vec<u8> {
-    let mut b = encounter_header(125, 0, 0);
+/// `008a33b0`, reader `008d6730`. Family header, then two i32 handed to
+/// `DisplayRespawnWindow` `00904300`, which takes (timer ms, revive cost). The
+/// field order is inferred from that handler, not captured.
+///
+/// `battle` is (encounter, instance) of the run the player is in, zeros in the
+/// overworld. The dispatcher keeps the instance of EVERY 41 packet (`+0xc10`,
+/// `0090d8b5`) and `QuitMiniGame` (`00939195`) sends that one back in 41/109, so a
+/// zero here made Leave ask for instance 0 after a knockout.
+pub fn respawn_window(battle: (u32, i32), timer_ms: i32, cost: u32) -> Vec<u8> {
+    let mut b = encounter_header(125, battle.0, battle.1);
     b.extend(timer_ms.to_le_bytes());
     // Bounded by MAX_REVIVE_COST at load, so it fits the wire i32.
     b.extend((cost as i32).to_le_bytes());
     b
 }
 
-/// 41/126: the dispatcher runs `RespawnWindow:Hide` (family header only).
-pub(super) fn respawn_hide() -> Vec<u8> {
-    encounter_header(126, 0, 0)
+/// 41/126: the dispatcher runs `RespawnWindow:Hide` (family header only). `battle` as in
+/// [`respawn_window`].
+pub(super) fn respawn_hide(battle: (u32, i32)) -> Vec<u8> {
+    encounter_header(126, battle.0, battle.1)
 }
 
 /// The engine field `wire_state`: templates and whatever else `load_wire` reads. P1 fills it;

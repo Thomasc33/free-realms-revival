@@ -616,7 +616,8 @@ fn won_at_the_door(engine: &mut EncounterEngine, id: u32) -> (u64, u64, [f32; 3]
 /// The way home from a won run: into the world, the client's battle let go, nothing paid again.
 fn assert_home(back: &EncounterOutcome, engine: &EncounterEngine) {
     assert!(back.zoning.is_some(), "back to the world");
-    assert!(back.replies.iter().any(|r| r.starts_with(&[41, 0, 121, 0])));
+    let at = |head: &[u8]| back.replies.iter().position(|r| r.starts_with(head)).unwrap();
+    assert!(at(&[47, 0, 7]) < at(&[41, 0, 121, 0]), "an open card closes before its row goes");
     assert!(back.rewards.is_empty() && back.win_completed.is_none(), "paid once");
     assert_eq!(engine.run_phase(), None, "the run is closed");
 }
@@ -665,9 +666,15 @@ fn a_player_who_stands_up_takes_no_damage_for_the_fight_grace() {
         }),
     )]);
     enter(&mut engine, 621, 1_000);
-    engine.receive_arena_damage(u32::MAX, 2_000);
+    let down = engine.receive_arena_damage(u32::MAX, 2_000);
     assert_eq!(engine.player_health().0, 0, "knocked out");
     let instance = engine.state().active.as_ref().unwrap().instance_id;
+    // The client leaves with the instance of the last 41 packet: a zero here broke Leave.
+    let battle = [621_u32.to_le_bytes(), instance.to_le_bytes()].concat();
+    let names_the_run = |out: &EncounterOutcome, sub: u8| {
+        out.replies.iter().any(|r| r.starts_with(&[41, 0, sub, 0]) && r[4..12] == battle)
+    };
+    assert!(names_the_run(&down, 125));
     for (encounter, run) in [(620_u32, instance), (621, instance + 1)] {
         let mut stale = stand_up();
         stale[4..8].copy_from_slice(&encounter.to_le_bytes());
@@ -676,9 +683,10 @@ fn a_player_who_stands_up_takes_no_damage_for_the_fight_grace() {
         assert!(!ignored.changed && ignored.replies.is_empty() && ignored.zoning.is_none());
         assert_eq!(engine.player_health().0, 0, "a previous run cannot revive this one");
     }
-    engine
+    let up = engine
         .handle(&stand_up(), 1, [0.0; 3], BRAWLER, 2_500)
         .unwrap();
+    assert!(names_the_run(&up, 126));
     let full = engine.player_health();
     assert_eq!(full.0, full.1, "stands up at full health");
     let guarded = engine.receive_arena_damage(u32::MAX, 2_501);
