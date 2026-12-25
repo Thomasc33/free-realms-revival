@@ -175,7 +175,7 @@ class SignRelease(unittest.TestCase):
 
     def setUp(self):
         self.temp = Path(tempfile.mkdtemp(prefix="osfr-sign-test-"))
-        self.addCleanup(shutil.rmtree, self.temp)
+        self.addCleanup(shutil.rmtree, self.temp, ignore_errors=True)  # Git's files are read-only, and Windows then keeps them
         quiet = contextlib.redirect_stdout(io.StringIO())
         quiet.__enter__()
         self.addCleanup(quiet.__exit__, None, None, None)
