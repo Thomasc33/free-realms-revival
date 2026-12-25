@@ -250,6 +250,7 @@ release 90.0.3
 touch "$T/offline"
 update 1
 rm "$T/offline"
+until_running 60
 want '90.0.1 90.0.1+90.0.1 running clean' "$(status)"
 
 step 'A new version that does not start (this takes some minutes)'
