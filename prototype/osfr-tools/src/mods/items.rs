@@ -118,6 +118,12 @@ impl Item {
 /// not know all of those: whoever makes a mod tries them in the game.
 const NAMED: [(&str, usize); 4] = [("class", 5), ("job", 6), ("type", 9), ("category", 10)];
 
+/// Where a player wears or holds something. The client closes when it has no file for one of these on
+/// its own figure, so a mistake in a model's name would keep the wearer out of the world.
+const WORN: std::ops::RangeInclusive<i32> = 1..=17;
+/// Clothes that the client has whole, for all four bodies, but no item of the game wears.
+const MORE_CLOTHES: &str = include_str!("more_clothes.txt");
+
 /// What is wrong with a finished row, as far as the row itself tells.
 fn mistake(row: &Row) -> Option<String> {
     let (_, numbers, model, texture, tint) = row;
@@ -181,6 +187,9 @@ pub(super) fn add(bytes: &[u8], id: &str, out: &Path, new: &mut BTreeMap<i32, St
         let game = known.iter().filter(|(number, _)| !NEW_IDS.contains(number));
         (name, at, game.filter_map(|(_, row)| row.1.get(at).copied()).chain([0]).collect::<BTreeSet<_>>())
     });
+    let game_items = known.iter().filter(|(number, _)| !NEW_IDS.contains(number));
+    let mut models: BTreeSet<String> = game_items.map(|(_, row)| row.2.to_ascii_lowercase()).collect();
+    models.extend(MORE_CLOTHES.lines().map(str::to_owned));
     let rows = table_json["rows"].as_array_mut().ok_or_else(|| wrong("the item table has no rows".into()))?;
     for item in file.items {
         let number = item.id;
@@ -205,6 +214,10 @@ pub(super) fn add(bytes: &[u8], id: &str, out: &Path, new: &mut BTreeMap<i32, St
         // Without the game's whole table nobody can tell.
         if let Some((name, at, _)) = named.iter().find(|(_, at, taken)| game.is_some() && !taken.contains(&row.1[*at])) {
             return Err(wrong(format!("no item of the game has the \"{name}\" {}, take the one of an item like yours", row.1[*at])));
+        }
+        let worn = game.is_some() && WORN.contains(&row.1[7]) && !row.2.is_empty();
+        if worn && !models.contains(&row.2.to_ascii_lowercase()) {
+            return Err(wrong(format!("the game has no clothes with the model {}, take the one of an item of the game", row.2)));
         }
         rows.push(json!(row));
         known.insert(number, row);
