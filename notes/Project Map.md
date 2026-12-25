@@ -1,6 +1,6 @@
 # Project Map
 
-Generated from the code at `1a61541b` by `scripts/project_map.py`; rerun it after a merge instead of editing by hand.
+Generated from the code at `35f40108` by `scripts/project_map.py`; rerun it after a merge instead of editing by hand.
 System status (what works in the client) is not here: it lives in the per-game checklist sheets and native runs.
 
 Columns: module, lines, used by the gateway/gameplay hub/a binary, test files naming it, purpose (its first doc line).
@@ -225,7 +225,7 @@ Columns: module, lines, used by the gateway/gameplay hub/a binary, test files na
 | `bin/freerealms-server.rs` | 323 | yes | 1 | `freerealms-server`: host a Free Realms Revival server from the command line, on Windows, Linux and macOS. |
 | `bin/freerealms_server/admin.rs` | 552 | yes | 26 | The commands that talk to a running server or change its accounts. |
 | `bin/freerealms_server/api.rs` | 254 | yes | 2 | The gateway's admin API (`osfr_gateway/admin_http.rs`) as this program uses it: loopback only, signed in with the console account's key. |
-| `bin/freerealms_server/backup.rs` | 81 | yes | 2 | `backup` and `restore`: a plain folder with the settings, the players and the server's keys. |
+| `bin/freerealms_server/backup.rs` | 89 | yes | 2 | `backup` and `restore`: a plain folder with the settings, the players and the server's keys. |
 | `bin/freerealms_server/config.rs` | 348 | yes | 43 | The one settings file, `server.conf`: `key = value` lines a person can read and change. |
 | `bin/freerealms_server/doctor.rs` | 186 | yes | 1 | `doctor`: every reason the server might not start or not be reached, each with what to do. |
 | `bin/freerealms_server/files.rs` | 824 | yes | 157 | The data folder. |
