@@ -64,6 +64,10 @@ for i in range(0, len(by[b'.hooks']) // 16 * 16, 16):
         spot = file_offset(site)
         if exe[spot:spot + 4] != struct.pack('<I', was): sys.exit(f'{site:#x} is not the code expected')
         edits[spot] = b'\xe8' + struct.pack('<I', (now - site - 5) & 0xFFFFFFFF) + b'\x90'
+    elif kind == 5: # four bytes for four others
+        spot = file_offset(site)
+        if exe[spot:spot + 4] != struct.pack('<I', was): sys.exit(f'{site:#x} is not the code expected')
+        edits[spot] = struct.pack('<I', now)
     else:           # pointer in a table of script functions
         want = struct.pack('<I', was)
         name, _, _, stored, raw = next(s for s in old if s[0] == b'.rdata')
