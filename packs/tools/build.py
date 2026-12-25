@@ -27,6 +27,7 @@ WORDS = {".json", ".md", ".txt"}
 # Programs that may run side by side, and where each one writes. The town needs the most time.
 JOBS = [
     [("plus_town.py", "plus-town-sanctuary")],
+    [("../plus-area-bare-hill/source/make.py", "plus-area-bare-hill/client/scene")],
     [
         ("plus_looks.py", ""),
         ("plus_postcards.py", "plus-ui-postcards"),
@@ -34,7 +35,7 @@ JOBS = [
     ],
 ]
 # The other packs are in Git with all they have (packaging/packs.py zips them from there).
-PAINTED = tuple(folder or "plus-looks-" for line in JOBS for _, folder in line)
+PAINTED = tuple(folder.split("/")[0] or "plus-looks-" for line in JOBS for _, folder in line)
 
 
 def holds_sources(out: Path) -> bool:
@@ -47,14 +48,16 @@ def holds_sources(out: Path) -> bool:
 
 
 def copy_words(out: Path) -> list[str]:
-    """mod.json, tables, texts and server files, with the same line ends on every system."""
+    """What Git has of them: mod.json, tables, texts and server files, with the same line ends on every system, and the
+    other files as they are."""
     packs = sorted(p.parent.name for p in PACKS.glob("plus-*/mod.json") if p.parent.name.startswith(PAINTED))
     for pack in packs:
         for path in (PACKS / pack).rglob("*"):
-            if path.suffix in WORDS:
+            if path.is_file() and path.relative_to(PACKS / pack).parts[0] not in ("source", "README.md"):
                 to = out / path.relative_to(PACKS)
                 to.parent.mkdir(parents=True, exist_ok=True)
-                to.write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
+                data = path.read_bytes()
+                to.write_bytes(data.replace(b"\r\n", b"\n") if path.suffix in WORDS else data)
     return packs
 
 

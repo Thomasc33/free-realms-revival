@@ -9,3 +9,9 @@ plus-outfits-oddjobs
 plus-story-littlest-seed
 plus-foes-big-nap
 plus-home-open-door
+plus-creatures-attic
+plus-mounts-garage
+plus-porters-wardrobe
+plus-area-lost-property-room
+plus-area-bare-hill
+plus-events-lively-days

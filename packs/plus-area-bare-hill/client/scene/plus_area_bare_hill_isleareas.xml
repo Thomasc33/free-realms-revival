@@ -1,0 +1,5 @@
+<AreaDefinition name="plus_area_bare_hill_isle" id="3507101" shape="sphere" x1="256.0" y1="0" z1="256.0" radius="400">
+    <Property type="Sound(Background)" id="1" TrackId="1" SoundDefinitionId="16164" FinishPlaying="1" RetriggerDelay="0.000000" />
+    <Property type="Sound(Background)" id="2" TrackId="1" SoundDefinitionId="16165" FinishPlaying="1" RetriggerDelay="0.000000" />
+    <Property type="Music(Background)" id="3" TrackId="2" SoundDefinitionId="11341" FinishPlaying="1" RetriggerDelay="0.000000" />
+</AreaDefinition>

@@ -1,5 +1,49 @@
 [
  {
+  "id": "plus-area-bare-hill",
+  "name": "The Bare Hill",
+  "version": "0.1.0",
+  "author": "Free Realms Revival",
+  "description": "A small new island with a bare hill and a good view. The first ground in the game that we made ourselves. Not part of the original game.",
+  "world": true,
+  "size": 1713351,
+  "sha256": "5ed9cd54b153fcfc70cbe4fee1335c4b0f4182c5420f347bbed54ba87d1f338c",
+  "asset": "pack-plus-area-bare-hill-5ed9cd54.zip"
+ },
+ {
+  "id": "plus-area-lost-property-room",
+  "name": "The Lost Property Room",
+  "version": "0.1.0",
+  "author": "Free Realms Revival",
+  "description": "A new place near the waterfall outside Sanctuary: shelves up to the ceiling, jars that giggle, and biscuits, one at a time. Not part of the original game.",
+  "world": true,
+  "size": 44121,
+  "sha256": "e173617927fccb2c0740f315f00f80bafd02e2fb6b054353beaa6ef6f1cdb5c2",
+  "asset": "pack-plus-area-lost-property-room-e1736179.zip"
+ },
+ {
+  "id": "plus-creatures-attic",
+  "name": "Things from the Attic",
+  "version": "1.0.0",
+  "author": "Free Realms Revival",
+  "description": "New looks for people, creatures and things: Mister Hush the night porter, dust bunnies, Sprig the seed, and a light in a jar. Other mods can use them.",
+  "world": false,
+  "size": 4738619,
+  "sha256": "707735a3e7b5030418478d2a7f28df155a26f87ebe5a050ce5c7896e40de46ce",
+  "asset": "pack-plus-creatures-attic-707735a3.zip"
+ },
+ {
+  "id": "plus-events-lively-days",
+  "name": "Lively Days",
+  "version": "0.3.0",
+  "author": "Free Realms Revival",
+  "description": "Something happens every day: cupcakes on the run, the wrong jar, a dozing night porter, the Big Quiet and the Loudest Day. With a Fun Board of small tasks and goals for the whole realm and for clubs. No new pictures needed: everyone can take part.",
+  "world": true,
+  "size": 31607,
+  "sha256": "76731d10ce27cdee39e4bd860c80a977b69e0bd06d6d99ceca337434964301fd",
+  "asset": "pack-plus-events-lively-days-76731d10.zip"
+ },
+ {
   "id": "plus-foes-big-nap",
   "name": "The Big Nap",
   "version": "0.1.0",
@@ -55,6 +99,17 @@
   "asset": "pack-plus-looks-winter-a720d48a.zip"
  },
  {
+  "id": "plus-mounts-garage",
+  "name": "Nana Gasket's Garage",
+  "version": "1.0.0",
+  "author": "Free Realms Revival",
+  "description": "Two new rides. Nana Gasket's kart is far too small and its engine is far too big. The Express Snail lives in a suitcase and is never late.",
+  "world": true,
+  "size": 4052934,
+  "sha256": "09a7dc5207a7cf0a2660131bc7fdb776dfc8942ef2a7245979c7524d83a9b172",
+  "asset": "pack-plus-mounts-garage-09a7dc52.zip"
+ },
+ {
   "id": "plus-outfits-oddjobs",
   "name": "Odd Jobs Outfitters",
   "version": "1.0.0",
@@ -64,6 +119,17 @@
   "size": 3876886,
   "sha256": "8da90a7b02cc080d8f07ac53aa663ff535739ad7ec5397582a30a6adcd17642e",
   "asset": "pack-plus-outfits-oddjobs-8da90a7b.zip"
+ },
+ {
+  "id": "plus-porters-wardrobe",
+  "name": "The Night Porter's Wardrobe",
+  "version": "1.0.0",
+  "author": "Free Realms Revival",
+  "description": "A porter's cap with a moon on a spring, so that the stairs can see who is coming, and a cape with the night sewn inside. For every body.",
+  "world": true,
+  "size": 1595840,
+  "sha256": "6159f48296a0e2632ec5b3350e23a04b4390040fc49b90f531333bbdb9d50822",
+  "asset": "pack-plus-porters-wardrobe-6159f482.zip"
  },
  {
   "id": "plus-story-littlest-seed",

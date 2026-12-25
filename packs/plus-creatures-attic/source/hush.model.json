@@ -1,0 +1,51 @@
+{
+  "name": "plus_creatures_attic_hush",
+  "gltf": "hush.gltf",
+  "materials": {
+    "paint": {
+      "definition": "SimpleSkin",
+      "diffuse": "plus_creatures_attic_hush.dds"
+    }
+  },
+  "clips": {
+    "loc_stand": "stand",
+    "loc_walk": "walk",
+    "loc_run": "run",
+    "loc_backpedal": "backpedal",
+    "loc_turn_left": "turn_left",
+    "loc_turn_right": "turn_right",
+    "loc_jump": "jump",
+    "loc_fall": "fall",
+    "loc_land": "land",
+    "loc_swim": "swim",
+    "loc_swim_stand": "swim_stand",
+    "loc_swim_backpedal": "swim_stand",
+    "loc_fidget_01": "hush",
+    "loc_fidget_02": "count",
+    "loc_fidget_03": "yawn",
+    "com_stand": "com_stand",
+    "com_h2h_attack_01": "swing",
+    "com_h2h_attack_02": "shine",
+    "com_h2h_attack_03": "swing",
+    "com_h2h_special_01": "shine",
+    "com_range_attack_01": "shine",
+    "com_recoil_01": "recoil_01",
+    "com_recoil_02": "recoil_02",
+    "com_stunned": "stunned",
+    "com_knock_down": "knock_down",
+    "com_get_up": "get_up",
+    "com_death_01": "death",
+    "com_death_static_01": "asleep",
+    "com_spawn": "spawn",
+    "emo_talk_basic": "talk",
+    "emo_talk_neutral_long": "talk",
+    "emo_talk_neutral_med": "talk",
+    "emo_talk_neutral_short": "talk",
+    "emo_dance_basic": "dance",
+    "emo_bow": "bow",
+    "emo_salute": "salute",
+    "emo_sad": "sad",
+    "emo_yawn": "yawn",
+    "emo_shoo": "hush"
+  }
+}

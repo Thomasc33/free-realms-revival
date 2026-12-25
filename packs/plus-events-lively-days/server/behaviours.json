@@ -1,0 +1,98 @@
+{
+  "presets": {
+    "plus_big_quiet": {
+      "mode": "melee",
+      "move_speed": 2.0,
+      "reach": 4.5,
+      "attack_ms": 3000,
+      "chase_limit": 45.0,
+      "leash": 45.0,
+      "stance": {"move": "chase", "attack": "plus_soft_paw"},
+      "rules": [
+        {"id": "hello", "when": {"engaged": {}}, "do": [{"say": {"text": "... shhh ...", "how": "speak"}}], "once": true},
+        {
+          "id": "shush",
+          "when": {"every": {"ms": 9000, "first_ms": 4000}},
+          "if": [{"target_within": 12}, {"health_above": 0}],
+          "do": [
+            {"stance": {"move": "hold"}},
+            {"telegraph": {"say": {"text": "Shhhhhh!", "how": "speak"}, "ms": 700, "attack": "plus_shush"}},
+            {"stance": {"move": "chase", "attack": "plus_soft_paw", "wait_ms": 3000}}
+          ]
+        },
+        {
+          "id": "blanket",
+          "when": {"every": {"ms": 13000, "first_ms": 8000}},
+          "if": [{"target_within": 30}, {"health_above": 0}],
+          "do": [
+            {"stance": {"move": "hold"}},
+            {"telegraph": {"say": {"text": "Nap time. Blanket coming!", "how": "speak"}, "ms": 600, "attack": "plus_blanket"}},
+            {"stance": {"move": "chase", "attack": "plus_soft_paw", "wait_ms": 3200}}
+          ]
+        },
+        {
+          "id": "half",
+          "when": {"health_below": {"pct": 50}},
+          "do": [{"say": {"text": "Too loud... TOO LOUD!", "how": "speak"}}, {"phase": {"n": 1}}, {"set": {"speed": 1.4}}],
+          "once": true
+        },
+        {
+          "id": "great_hush",
+          "when": {"every": {"ms": 17000, "first_ms": 3000}},
+          "if": [{"phase": 1}, {"health_above": 0}],
+          "do": [
+            {"stance": {"move": "hold"}},
+            {"telegraph": {"say": {"text": "THE GREAT HUSH! Everybody out of the ring!", "how": "speak"}, "ms": 800, "attack": "plus_great_hush"}},
+            {"stance": {"move": "chase", "attack": "plus_soft_paw", "wait_ms": 4600}}
+          ]
+        }
+      ],
+      "note": "(R) Slow and enormous. Hits do nothing to it, only noise. Three warned attacks, the third from half health on; standing still never helps, walking always does."
+    },
+    "plus_giggle": {
+      "mode": "melee",
+      "move_speed": 3.5,
+      "reach": 2.2,
+      "attack_ms": 2300,
+      "chase_limit": 30.0,
+      "leash": 30.0,
+      "stance": {"move": "chase", "attack": "plus_tickle"},
+      "rules": [{"id": "hee", "when": {"engaged": {}}, "if": [{"chance": 0.5}], "do": [{"say": {"text": "Hee hee hee!", "how": "speak"}}], "once": true}],
+      "note": "(R) Hops at you and giggles."
+    },
+    "plus_tantrum": {
+      "mode": "melee",
+      "move_speed": 3.0,
+      "reach": 2.5,
+      "attack_ms": 2300,
+      "chase_limit": 30.0,
+      "leash": 30.0,
+      "stance": {"move": "chase", "attack": "plus_tickle"},
+      "rules": [{"id": "no", "when": {"engaged": {}}, "do": [{"say": {"text": "NO! NO! NO!", "how": "speak"}}], "once": true}],
+      "note": "(R) Cross, short and loud."
+    },
+    "plus_big_tantrum": {
+      "mode": "melee",
+      "move_speed": 3.0,
+      "attack_ms": 2300,
+      "chase_limit": 30.0,
+      "leash": 30.0,
+      "stance": {"move": "chase", "attack": "plus_tickle"},
+      "reach": 4.0,
+      "rules": [
+        {"id": "no", "when": {"engaged": {}}, "do": [{"say": {"text": "I DON'T WANT TO GO IN THE JAR!", "how": "speak"}}], "once": true},
+        {
+          "id": "stamp",
+          "when": {"every": {"ms": 8000, "first_ms": 4000}},
+          "if": [{"target_within": 8}, {"health_above": 0}],
+          "do": [
+            {"stance": {"move": "hold"}},
+            {"telegraph": {"say": {"text": "I WILL STAMP MY FEET!", "how": "speak"}, "ms": 700, "attack": "plus_foot_stamp"}},
+            {"stance": {"move": "chase", "attack": "plus_tickle", "wait_ms": 2700}}
+          ]
+        }
+      ],
+      "note": "(R) One warned stamp."
+    }
+  }
+}

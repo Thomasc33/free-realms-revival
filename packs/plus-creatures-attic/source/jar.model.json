@@ -1,0 +1,22 @@
+{
+  "name": "plus_creatures_attic_jar",
+  "gltf": "jar.gltf",
+  "materials": {
+    "a_paint": { "definition": "SimpleSkin", "diffuse": "plus_creatures_attic_jar.dds" },
+    "b_light": { "definition": "SimpleSkin", "diffuse": "plus_creatures_attic_jar_amber.dds", "glow": 1.0 },
+    "c_glass": { "definition": "GhostSkin", "diffuse": "plus_creatures_attic_jar_amber.dds", "ghost": [0.5, 0.0, 0.35, 1.0] }
+  },
+  "looks": [
+    { "name": "amber", "material": "b_light", "diffuse": "plus_creatures_attic_jar_amber.dds", "default": true },
+    { "name": "amber", "material": "c_glass", "diffuse": "plus_creatures_attic_jar_amber.dds", "default": true },
+    { "name": "mint", "material": "b_light", "diffuse": "plus_creatures_attic_jar_mint.dds" },
+    { "name": "mint", "material": "c_glass", "diffuse": "plus_creatures_attic_jar_mint.dds" },
+    { "name": "rose", "material": "b_light", "diffuse": "plus_creatures_attic_jar_rose.dds" },
+    { "name": "rose", "material": "c_glass", "diffuse": "plus_creatures_attic_jar_rose.dds" }
+  ],
+  "clips": { "loc_stand": "drift", "loc_fidget_01": "knock", "amb_oneshot_01": "knock" },
+  "sounds": {
+    "hum": {"files": ["plus_creatures_attic_hum.wav"], "lasting": true, "always": true, "volume": 0.3, "reach": 12},
+    "knock": {"files": ["plus_creatures_attic_knock.wav"], "volume": 0.6, "reach": 20, "starts": {"loc_fidget_01": [0.1], "amb_oneshot_01": [0.1]}}
+  }
+}

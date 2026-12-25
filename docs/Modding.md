@@ -79,7 +79,7 @@ Everything but `mod.json` is optional. Most mods have only one or two.
 
 | Field | Needed | What to write |
 |---|---|---|
-| `format` | yes | `1`, or `2` for a mod with [new things](#new-things). Without quotes |
+| `format` | yes | `1`, or `2` for a mod with [new things](#new-things), or `3` for what [needs it](#what-needs-format-3). Without quotes |
 | `id` | yes | 2 to 40 small letters, digits and dashes. No dash at the start or end. Use the same name for the folder |
 | `name` | yes | What people see, up to 60 characters |
 | `version` | yes | Up to 20 characters, such as `1.0.0`. Change it each time you share a new one |
@@ -288,6 +288,22 @@ until the first server and launcher that know it are out.
 
 Our example, **Storyteller's Cap** (`examples/mods/story-hat`), is a new hat in Crofti's shop in Sanctuary.
 
+### What needs format 3
+
+These came after the first release with new things. A mod that has one of them says `"format": 3`:
+
+- a [place](#places) (`server/areas/`);
+- a realm event (`server/realm_events.json`);
+- an enemy that speaks (`"how": "speak"` in a `say`);
+- [new clothes](#new-clothes) with a model of their own (`models` in `client/clothing.json`);
+- a model with sounds of its own (`sounds` in a recipe for `tools/fr-models`);
+- a model with several materials, when one of them that is not the last has more than one group of triangles. The
+  launcher names such a model.
+
+A launcher or server that is too old for your mod then says so in plain words, and players know what to do. Without
+the 3 your mod is refused with a sentence that names what needs it. Do not write 3 when you need nothing of this: 2
+works for more players.
+
 ### Numbers
 
 The game knows everything by a number, and each new thing needs one that nobody else uses.
@@ -354,8 +370,8 @@ server for it when they press Play. A player who does not use our launcher sees 
 | `level`, `power`, `rarity`, `ability`, `passive`, `trail`, `effect`, `param1`, `param2` | As in the game's own table |
 | `no_trade`, `no_sale`, `members_only`, `single_use`, `tintable`, `no_preview` | `true` or `false` |
 
-The `model` of something worn has to be one that the game has: the server refuses another name, because the game would
-close for whoever wears it.
+The `model` of something worn has to be one that the game has, or [your own](#new-clothes): the server refuses a name it
+does not know, because the game would close for whoever wears it.
 
 `class`, `job`, `type` and `category` take only a number that some item of the game has: the client knows no others. The
 server does not check `ability`, `passive`, `trail` and `effect`. Try those in the game.
@@ -422,7 +438,35 @@ them the one way that the launcher lets in: `tools/fr-models` for `.adr`, `.dme`
 - `tint_mask` is a picture that says where dye shows. `null`: dye changes nothing.
 - `hides` is the skin under the clothes that is not drawn. Copy it from a look of the same clothes, or leave it empty.
 
-This file takes `looks` and nothing else: clothes with a model of their own are not possible yet.
+### New clothes
+
+Clothes with a model of their own need `"format": 3`. Your item's `model` is `your_mod_<race>_<gender>_cap.adr`, and
+`client/` holds four files: `your_mod_human_m_cap.adr`, `your_mod_human_f_cap.adr`, `your_mod_fairy_m_cap.adr` and
+`your_mod_fairy_f_cap.adr`. Say in `client/clothing.json` which clothes of the game players see who do not have your mod:
+
+```json
+{
+  "models": [
+    {
+      "file": "your_mod_<race>_<gender>_cap.adr",
+      "like": "freestyle_<race>_<gender>_head_militarycap.adr",
+      "textures": ["your-cap"]
+    }
+  ]
+}
+```
+
+- `textures` lists the `texture` of each item with this model, at most 16.
+- Every item with such a model needs its row here, or the server refuses the mod.
+- `like` is the `model` of an item of the game. Players without your files are sent it with that item's look. This
+  is not only for looks: the game closes at the login when a file of the player's own clothes is missing. A name in
+  the game's own file list is not enough, because the list names files that nobody has any more. Try it in the game on
+  a boy and a girl, a human and a fairy. The server
+  refuses the few models that are known to lack files for one of the four.
+- **One missing file hides the whole player:** whoever wears clothes with a file that a viewer has not got is not
+  drawn there at all, no body and no name. So each viewer without your files is sent the `like` clothes on others
+  too, and whoever has them sees the real ones.
+- One mod has at most 500 rows, and all mods of a world 2000. `looks` may stand in the same file.
 
 ### New models
 
@@ -455,6 +499,73 @@ A person can come and go with a player's own story. Others see them, or not, by 
 Whoever is there for the last talk of a quest stays until the player has closed the reward screen and the quest is
 finished, so an `after_completed` person can take over without a gap.
 
+### Places
+
+A mod can add a place of its own that players walk into through a door. It needs `"format": 3`. Write it in
+`server/areas/your-mod.json`:
+
+```json
+{
+  "schema_version": 1,
+  "areas": [
+    {
+      "id": 3512345,
+      "key": "my_cellar",
+      "name": "My Cellar",
+      "scene": "sg_npx_cavern_01",
+      "sky": "sky_memorial_cavern.xml",
+      "arrive": [294, 28.6, 288.5, 1.571],
+      "bounds": [[255, 20, 250], [385, 70, 345]],
+      "actors": [
+        { "guid": 9790999001, "model_id": 846, "at": [-1245.6, -33.6, 500.5, -1.571], "name": "My Cellar", "zone": 0, "to": "my_cellar" },
+        { "guid": 9790999002, "model_id": 846, "at": [288, 28, 283.5, 1.571], "name": "Way out", "to": "home" }
+      ]
+    }
+  ]
+}
+```
+
+| Field | What it is |
+|---|---|
+| `id` | A number from [the list](#numbers) for items, that nothing else of yours has. It is 100000 or more |
+| `key` | A short name for doors, such as `my_cellar`: letters, digits, `_`, `-` and `.` |
+| `name` | What players see when they arrive, up to 60 characters |
+| `scene`, `sky` | A scene and a sky the game has. Some scenes of the game were never finished, so walk through yours |
+| `pack` | Only for a scene of your own: your mod's `id`. Players without its files then stay outside, and read why |
+| `arrive` | Where players stand first: x, height, z, and where they look (0 is towards larger z, 1.571 towards larger x) |
+| `bounds` | Two opposite corners of the box they may be in. Who leaves it, by a fall or a swim, stands at `arrive` again |
+| `actors` | Everything that stands there |
+
+Each thing in `actors` has a `guid`, a `model_id` (a row of `Resources/Models.txt`, or [your own](#new-models)) and a place `at`: x, height,
+z and where it faces. The rest is optional:
+
+| Field | What it does |
+|---|---|
+| `name` | Shows a name over it. This is the text itself, not a number |
+| `zone` | `0` puts it in the open world. The way in needs this |
+| `to` | Makes it a door: the `key` of a place, or `"home"`, which leads back to where the player came from |
+| `click` | Something to take: `{ "item_id": 48302, "regrow_seconds": 300 }`. Each player gets one, and the next after that time |
+| `reach` | From how many metres a click counts. Usually 12 |
+| `scale`, `texture_alias`, `tint_alias`, `animation_id`, `effect_id` | Its size from 0.1 to 10, and its look, by the game's own names and numbers |
+| `path`, `speed` | Points it walks to, one after the other, and back to its place |
+
+- **Always give a place a door with `"to": "home"`.**
+- People who talk, sell or give quests are ordinary [people](#people-and-quests), with your place's `id` as their `house_zone_id`.
+- A goal of a quest may be to go there: `visit_zone` with your place's `id`.
+- As the host you can go there without the door. Type `/realm area my_cellar`, and `/realm area home` to come back.
+- Some models of the game have a name and no shape, and stay invisible. Look at each thing in the game.
+- Who logs off inside, or comes back when the mod is off, stands outside where they went in.
+
+A **scene of your own** is ground, pictures and things that no other place has. `scripts/scene_writer.py` writes it from a few
+lines of Python, and `packs/plus-area-bare-hill/source/make.py` is a whole island made that way.
+
+Ship every file it writes. Beside each `.gcnk` lies a `.gck2`, the same ground as one flat picture: some computers draw that
+one, and without it they never leave the loading screen.
+
+Give the scene a name of the form `<pack id>_<something>`, in small letters and with `_` for `-`: the pack
+`plus-area-bare-hill` calls its scene `plus_area_bare_hill_isle`. The game makes file names from it, and the launcher
+leaves out new files of a mod that do not begin that way.
+
 ### When the mod is turned off
 
 Nothing is lost, and everybody can still play. Until the mod is on again:
@@ -468,6 +579,7 @@ Nothing is lost, and everybody can still play. Until the mod is on again:
 | Things placed in a house | They are not shown, and wait in their place. "Pick up all" leaves them there. They still count for the house's limit |
 | Things on the item bar, rides | They wait, with the ride's training |
 | Shops and people of the mod | They are gone |
+| A place of the mod | Its door is gone. Who was inside stands outside |
 | Quests | Finished ones stay finished. Running ones wait, and go on where they were. If the reward was waiting, the end of the last step is done again |
 
 **Going back to a server older than the one with new things needs a copy of the world from before.** It does not start
@@ -531,7 +643,8 @@ opens: **Use this server's look?** It shows each mod's name, version, author and
 website it comes from.
 
 - **Download and use** downloads the packs and starts the game.
-- **Play without** starts the game with its normal look. They can play in your world just the same.
+- **Play without** starts the game with its normal look. They can play in your world just the same,
+  but they do not see what only the mod has.
 - **Escape** goes back to the launcher.
 
 One answer counts for all the packs in the window. The launcher remembers it, and asks again when a pack changes. To
@@ -632,6 +745,10 @@ New text is checked letter by letter, and cannot hold links or pictures.
   `clothing.json`) as deflated JSON (AUTH2 type 9). With type 10 a launcher names the packs it has put in. Both
   sides check it with the same file, [`mods/basics.rs`](../prototype/osfr-tools/src/mods/basics.rs), which has the
   number ranges and limits.
+- Later versions: whatever a mod can newly do takes the next `format`, and a mod with a lower one that uses it is
+  refused with a sentence. What a server sends to launchers (type 9) grows only by new lists: a launcher that is out
+  passes over a list it does not know, but refuses all of it for one unknown field in a row of `models`, `images` or
+  `looks`.
 - The same files always give the same `.zip`, so the same SHA-256.
 - Row names are compared as JSON values: `1` and `1.0` are two different rows. They are worked out from the list as it
   is after the mods before yours.

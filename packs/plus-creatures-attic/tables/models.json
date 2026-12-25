@@ -1,0 +1,24 @@
+{
+  "models": [
+    {
+      "id": 3501010,
+      "file": "plus_creatures_attic_bunny.adr",
+      "like": 3694
+    },
+    {
+      "id": 3501011,
+      "file": "plus_creatures_attic_hush.adr",
+      "like": 4542
+    },
+    {
+      "id": 3501012,
+      "file": "plus_creatures_attic_sprig.adr",
+      "like": 3562
+    },
+    {
+      "id": 3501013,
+      "file": "plus_creatures_attic_jar.adr",
+      "like": 1689
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "name": "plus_mounts_garage_kart",
+  "gltf": "kart.gltf",
+  "materials": {
+    "paint": { "definition": "SimpleSkin", "diffuse": "plus_mounts_garage_kart.dds" },
+    "lace": { "definition": "SimpleSkinAlphaTest", "diffuse": "plus_mounts_garage_kart.dds" }
+  },
+  "seat": { "joint": "SEAT0", "ride": "tractor" },
+  "clips": {
+    "loc_stand": "stand",
+    "tractor_loc_stand": "stand",
+    "tractor_loc_walk": "walk",
+    "tractor_loc_run": "run",
+    "tractor_loc_backpedal": "backpedal",
+    "tractor_loc_walk_backpedal": "backpedal",
+    "tractor_loc_turn_left": "turn_left",
+    "tractor_loc_turn_right": "turn_right",
+    "tractor_loc_bank_left": "bank_left",
+    "tractor_loc_bank_right": "bank_right",
+    "tractor_loc_jump": "jump",
+    "tractor_loc_fall": "fall",
+    "tractor_loc_land": "land",
+    "tractor_loc_swim": "swim",
+    "tractor_loc_swim_stand": "swim_stand",
+    "tractor_loc_swim_backpedal": "swim_backpedal",
+    "tractor_loc_swim_turn_left": "swim_turn_left",
+    "tractor_loc_swim_turn_right": "swim_turn_right",
+    "tractor_loc_fidget_01": "fidget_01",
+    "tractor_loc_fidget_02": "fidget_02",
+    "tractor_loc_fidget_03": "fidget_03"
+  },
+  "sounds": {
+    "idle": {"files": ["plus_mounts_garage_idle.wav"], "lasting": true, "volume": 0.45, "reach": 24, "starts": {"tractor_loc_stand": [0], "tractor_loc_turn_left": [0], "tractor_loc_turn_right": [0], "tractor_loc_fidget_01": [0], "tractor_loc_fidget_02": [0], "tractor_loc_fidget_03": [0], "tractor_loc_swim_stand": [0]}},
+    "drive": {"files": ["plus_mounts_garage_drive.wav"], "lasting": true, "volume": 0.55, "reach": 32, "starts": {"tractor_loc_walk": [0], "tractor_loc_run": [0], "tractor_loc_backpedal": [0], "tractor_loc_walk_backpedal": [0], "tractor_loc_bank_left": [0], "tractor_loc_bank_right": [0], "tractor_loc_swim": [0], "tractor_loc_swim_backpedal": [0], "tractor_loc_swim_turn_left": [0], "tractor_loc_swim_turn_right": [0]}},
+    "cough": {"files": ["plus_mounts_garage_cough.wav"], "volume": 0.8, "reach": 32, "starts": {"tractor_loc_fidget_01": [0.4]}},
+    "kettle": {"files": ["plus_mounts_garage_kettle.wav"], "volume": 0.6, "reach": 32, "starts": {"tractor_loc_fidget_02": [0.8]}},
+    "boing": {"files": ["plus_mounts_garage_boing.wav"], "volume": 0.6, "reach": 32, "starts": {"tractor_loc_jump": [0]}}
+  }
+}

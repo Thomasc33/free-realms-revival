@@ -1,0 +1,25 @@
+{
+  "wearers": [
+    "human_m",
+    "human_f",
+    "fairy_m",
+    "fairy_f"
+  ],
+  "name": "plus_porters_wardrobe_<wearer>_cape",
+  "gltf": "cape_<wearer>.gltf",
+  "materials": {
+    "paint": {
+      "definition": "SimpleSkin",
+      "diffuse": "plus_porters_wardrobe_porter.dds"
+    }
+  },
+  "place": "Shoulders",
+  "looks": [
+    {
+      "name": "porter-cape",
+      "material": "paint",
+      "diffuse": "plus_porters_wardrobe_porter.dds",
+      "default": true
+    }
+  ]
+}

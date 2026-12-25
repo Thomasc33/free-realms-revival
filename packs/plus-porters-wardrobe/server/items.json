@@ -1,0 +1,32 @@
+{
+  "items": [
+    {
+      "id": 3501010,
+      "like": 910230,
+      "name": 7010011,
+      "description": 7010012,
+      "icon": 3501110,
+      "icon_tint": 0,
+      "model": "plus_porters_wardrobe_<race>_<gender>_cap.adr",
+      "texture": "porter-cap",
+      "tint": "",
+      "tintable": false,
+      "price": 350,
+      "class": 173
+    },
+    {
+      "id": 3501011,
+      "like": 79207,
+      "name": 7010013,
+      "description": 7010014,
+      "icon": 3501111,
+      "icon_tint": 0,
+      "model": "plus_porters_wardrobe_<race>_<gender>_cape.adr",
+      "texture": "porter-cape",
+      "tint": "",
+      "tintable": false,
+      "price": 600,
+      "class": 173
+    }
+  ]
+}

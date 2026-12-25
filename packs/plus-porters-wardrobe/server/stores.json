@@ -1,0 +1,24 @@
+{
+  "items": [
+    {
+      "item_id": 3501010,
+      "category_id": 101,
+      "tint_group_id": null,
+      "purchase_price_coins": 350,
+      "member_discount_percent": 0,
+      "member_price_coins": 350,
+      "sell_price_coins": 35,
+      "no_sale": false
+    },
+    {
+      "item_id": 3501011,
+      "category_id": 106,
+      "tint_group_id": null,
+      "purchase_price_coins": 600,
+      "member_discount_percent": 0,
+      "member_price_coins": 600,
+      "sell_price_coins": 60,
+      "no_sale": false
+    }
+  ]
+}

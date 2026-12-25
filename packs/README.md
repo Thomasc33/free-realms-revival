@@ -14,10 +14,19 @@ programs in `packs/tools`, never made from the game's own files. How packs work:
 | `plus-story-littlest-seed` | 2 | The Littlest Seed: a new story of thirty quests in five chapters, and ten side quests |
 | `plus-foes-big-nap` | 2 | Six grumpy new foes, five quests and a battle: help a giant yeti fall asleep |
 | `plus-home-open-door` | 2 | Twenty-two things for the home, and a clock that ran away in eight parts |
+| `plus-area-lost-property-room` | 3 | A new place to visit: shelves up to a dark ceiling, a stocktaker, giggling jars |
+| `plus-area-bare-hill` | 3 | A small island on ground of our own, reached by boat from Seaside |
+| `plus-creatures-attic` | 3 | Shapes and sounds only, for other packs to place: the dust bunny, the Hush, the Sprig and three giggle jars |
+| `plus-mounts-garage` | 3 | Two new rides for Station Cash in the Marketplace: Nana Gasket's kart and the Express Snail |
+| `plus-porters-wardrobe` | 3 | The Night Porter's cap and long cape, sold for coins by Crofti in Sanctuary. Every job can wear the cap. The cape does not fit Postmen, Miners, Blacksmiths, Chefs, Fishermen, Kart Drivers and Demo Derby Drivers, who have no place for one |
+| `plus-events-lively-days` | 3 | Five events that come round or that a player starts, and a board of small tasks and goals. Text and pictures of its own: none, so everyone can take part |
 
 Format 1 packs work with today's launcher: drop the pack's `.zip` on the Mods page, or copy its folder
 into the launcher's `mods` folder, and switch it on. Use one of the three `plus-looks` packs or
 `plus-town-sanctuary` at a time, because they replace the same pictures.
+
+Format 3 packs need a server that knows places (`server/areas/`); an older one says so.
+The events pack is format 3: a server that only knows format 2 has no realm events, and refuses the lines its enemies say.
 
 Format 2 packs need a launcher and a server with format 2. The outfit pack's clothes have the game's own class "All
 Jobs" (173), so every job can wear them, boys and girls. One exception: the Portable Night Light is held
@@ -25,7 +34,7 @@ in the hand, and the Postman and jobs 48, 49 and 52 have no place for a thing in
 it takes the place of the weapon. **Never change the class or slot of a released item:** the save still
 loads, but whoever wore the item finds it in the bag and something else on.
 
-The painted pictures are not in this repository; the next part makes them.
+The painted pictures are not in this repository, nor are the ground pictures of the Bare Hill; the next part makes them.
 The home pack's own pictures and shapes are small, so they are in Git (`packs/tools/plus_home.py` makes them).
 
 Pictures for other packs: 3505023 glowing jar, 3505024 and 3505025 torn note (left, right),
@@ -41,7 +50,7 @@ pip install -r packs/tools/requirements.txt
 python3 packs/tools/build.py
 ```
 
-This paints the first six packs of the list into `packs/build`, compares each file with `packs/SHA256SUMS`, and makes one
+This paints the first six packs of the list and the Bare Hill's ground into `packs/build`, compares each file with `packs/SHA256SUMS`, and makes one
 `.zip` per pack for a release. It takes two to three minutes and up to 7 GB of memory. The list was made
 with Python 3.14.2, numpy 2.4.2, scipy 1.17.0 and Pillow 12.1.1 on an Apple processor. If files differ, the
 program names them and any version that is not the one above, and zips nothing. Another kind of

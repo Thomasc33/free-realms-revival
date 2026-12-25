@@ -1,0 +1,514 @@
+{
+  "schema_version": 1,
+  "note": "The lively world. Everything here is ours: models, effects, animations and items are only named by the numbers the player's own client already has. All values marked (R) are guesses.",
+  "rotations": [
+    {"key": "around_the_realm", "every_minutes": 30, "events": ["cupcake_stampede", "wrong_jar", "porters_nap", "big_quiet"]},
+    {"key": "loudest_day", "every_minutes": 1440, "offset_minutes": 1080, "events": ["loudest_day"]}
+  ],
+  "events": [
+    {
+      "key": "wrong_jar",
+      "quest_kind": 3510011,
+      "title": "The Wrong Jar",
+      "length_s": 600,
+      "soon_s": [300],
+      "empty_s": 60,
+      "places": [
+        {
+          "name": "Merry Vale",
+          "position": [-1211, -37.0, -418],
+          "radius": 45,
+          "spots": [
+            [-1215.6, -36.9, -408.9], [-1215.8, -36.8, -424.7], [-1195.8, -37.9, -412.2], [-1203.1, -37.4, -414.3], [-1202.7, -37.3, -409.8],
+            [-1203.5, -37.2, -419.1], [-1218.2, -37.3, -399.3], [-1220.2, -37.1, -428.9], [-1217.4, -36.8, -431.7], [-1223.5, -37.1, -414.2],
+            [-1205.9, -36.5, -436.0], [-1210.4, -36.8, -400.9]
+          ],
+          "bell": [-1209, -36.9, -421]
+        },
+        {
+          "name": "Blackspore",
+          "position": [-2084, -32.9, 953],
+          "radius": 45,
+          "spots": [
+            [-2085.7, -32.5, 940.3], [-2074.8, -31.6, 966.0], [-2066.2, -31.5, 957.5], [-2082.4, -33.6, 936.0], [-2074.6, -33.3, 943.6],
+            [-2089.9, -33.8, 936.6], [-2072.5, -34.6, 934.9], [-2102.0, -34.0, 956.0], [-2097.2, -34.7, 935.5], [-2068.6, -31.7, 955.2],
+            [-2070.5, -31.3, 960.5], [-2074.2, -33.0, 950.3]
+          ],
+          "bell": [-2082, -32.9, 950]
+        }
+      ],
+      "goal": {
+        "waves": {
+          "guid_base": 9790050000,
+          "rest_s": 6,
+          "waves": [
+            {
+              "say": "Pop! The lid is off. Giggles everywhere! Tickle them back into the jar!",
+              "enemies": [
+                {
+                  "enemy": "plus_giggle",
+                  "name": "Runaway Giggle",
+                  "behaviour": "plus_giggle",
+                  "count": 3,
+                  "count_per_player": 1.0,
+                  "health": 0.5,
+                  "hit": 0.5,
+                  "cheer": 0.34,
+                  "scale": 1.0
+                }
+              ]
+            },
+            {
+              "say": "Uh-oh. That jar was the TANTRUMS.",
+              "enemies": [
+                {
+                  "enemy": "plus_giggle",
+                  "name": "Runaway Giggle",
+                  "behaviour": "plus_giggle",
+                  "count": 2,
+                  "count_per_player": 0.5,
+                  "health": 0.5,
+                  "hit": 0.5,
+                  "cheer": 0.34,
+                  "scale": 1.0
+                },
+                {
+                  "enemy": "plus_tantrum",
+                  "name": "Small Tantrum",
+                  "behaviour": "plus_tantrum",
+                  "count": 2,
+                  "count_per_player": 0.75,
+                  "health": 0.8,
+                  "hit": 0.8,
+                  "cheer": 0.2
+                }
+              ]
+            },
+            {
+              "say": "One last wobble... it is the BIG one! It wants its bedtime story!",
+              "enemies": [
+                {
+                  "enemy": "plus_tantrum",
+                  "name": "Enormous Tantrum",
+                  "behaviour": "plus_big_tantrum",
+                  "count": 1,
+                  "health": 3.5,
+                  "hit": 1.0,
+                  "health_per_player": 0.7,
+                  "cheer": 0.06,
+                  "scale": 2.2
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "bell": {
+        "prop": {"model_id": 3832, "name": "A Jar. Do Not Open.", "scale": 2.0},
+        "every_minutes": 60,
+        "wait": "The jar is empty. Somebody is sure to fill it again in {minutes} minutes."
+      },
+      "reward": {"name": "A jar, properly labelled", "coins": 150, "items": [[2966, 2], [16035, 1]]},
+      "try_reward": {"name": "A jar lid, slightly bent", "coins": 40, "items": [[2957, 1]]},
+      "text": {
+        "soon": "Something is rattling in a jar at {place}. {minutes} minutes until the lid gives up.",
+        "start": "Somebody opened the wrong jar at {place}! Giggles and tantrums are loose. Bring a weapon, or cheer them quiet.",
+        "progress": "{done} of {target} jars filled again.",
+        "win": "All the laughs are back in their jars at {place}. Giggle catchers: {helpers}. Somebody buy a label maker.",
+        "lose": "The last giggles hopped home by themselves. They say thank you for the nice afternoon."
+      },
+      "source": "Our own idea, nothing of the original game. (R) Every number is a first guess, tuned by play. (R) The bell: once an hour for the whole world. Name and mood shared with the optional story 'The Littlest Seed'."
+    },
+    {
+      "key": "cupcake_stampede",
+      "quest_kind": 3510014,
+      "title": "The Cupcake Stampede",
+      "length_s": 480,
+      "soon_s": [300],
+      "empty_s": 90,
+      "places": [
+        {
+          "name": "Lakeshore Fields",
+          "position": [-734, 0.6, 1002],
+          "radius": 55,
+          "spots": [
+            [-726.6, 0.6, 1016.8], [-731.5, -0.6, 1025.6], [-751.5, -1.4, 1020.8], [-706.9, 0.2, 993.8], [-760.7, 1.4, 999.4],
+            [-737.8, 1.6, 994.5], [-709.7, 0.2, 984.3], [-712.6, 1.1, 980.4], [-750.8, -0.3, 1015.5], [-712.4, 0.3, 1018.4],
+            [-725.4, 0.5, 1005.5], [-730.4, 0.6, 1015.5], [-738.5, 0.6, 1009.0], [-720.5, 0.2, 1002.0], [-702.6, 2.6, 1007.1],
+            [-734.3, 0.1, 1022.2], [-742.0, 0.6, 1011.2], [-714.3, 1.6, 974.5], [-757.2, 0.8, 1007.0], [-743.7, 0.3, 1016.8],
+            [-727.4, 0.8, 989.7], [-747.1, 1.3, 999.6], [-740.1, 1.0, 1000.3], [-767.1, 1.8, 996.1], [-719.1, -2.0, 1027.9],
+            [-763.4, 2.1, 995.9], [-721.3, 3.6, 970.7], [-721.8, 1.9, 975.4], [-735.6, -2.2, 1030.3], [-712.0, 0.5, 995.8],
+            [-702.8, -0.2, 989.0], [-721.3, 1.6, 982.1], [-760.9, -1.5, 1021.2], [-736.3, 1.7, 987.9], [-724.6, 0.6, 1011.7],
+            [-715.2, -1.8, 1026.6]
+          ],
+          "bell": [-734, 0.6, 1002]
+        },
+        {
+          "name": "the Queensfields meadow",
+          "position": [-1442, -36.1, 452],
+          "radius": 55,
+          "spots": [
+            [-1414.6, -35.8, 448.6], [-1456.9, -36.0, 472.4], [-1438.6, -36.1, 455.7], [-1474.4, -33.4, 446.5], [-1471.1, -34.1, 464.8],
+            [-1434.7, -36.7, 437.9], [-1442.2, -36.1, 470.6], [-1440.4, -35.2, 478.1], [-1443.3, -36.0, 474.1], [-1419.9, -34.6, 475.8],
+            [-1470.0, -34.1, 435.8], [-1466.9, -35.5, 451.7], [-1447.5, -36.1, 451.2], [-1455.8, -36.1, 457.4], [-1411.6, -35.9, 452.8],
+            [-1431.0, -35.9, 472.8], [-1445.9, -36.3, 426.9], [-1453.3, -36.0, 473.8], [-1470.3, -33.8, 441.7], [-1421.9, -36.0, 467.8],
+            [-1438.6, -36.3, 427.9], [-1422.6, -36.6, 440.1], [-1460.4, -34.9, 436.2], [-1470.3, -34.3, 449.8], [-1465.8, -35.8, 459.3],
+            [-1474.7, -33.7, 456.5], [-1452.0, -36.1, 421.8], [-1425.6, -36.5, 445.8], [-1425.6, -36.0, 467.7], [-1426.8, -36.1, 459.4],
+            [-1417.0, -36.0, 464.4], [-1425.7, -34.9, 475.8], [-1449.0, -36.1, 440.9], [-1417.2, -33.5, 429.5], [-1461.1, -36.0, 466.2],
+            [-1461.9, -35.9, 450.0]
+          ],
+          "bell": [-1432, -36.6, 438]
+        }
+      ],
+      "goal": {
+        "collect": {
+          "looks": [
+            {"model_id": 2148, "name": "Runaway Cupcake", "tint_alias": "vanillafrosting", "scale": 1.6},
+            {"model_id": 2149, "name": "Runaway Cupcake", "tint_alias": "chocolatefrosting", "scale": 1.6},
+            {"model_id": 2150, "name": "Runaway Cupcake", "tint_alias": "strawberryfrosting", "scale": 1.6},
+            {"model_id": 2150, "name": "Runaway Cupcake", "tint_alias": "grapefrosting", "scale": 1.6}
+          ],
+          "token": "cupcake",
+          "live": 8,
+          "live_per_player": 1.5,
+          "reach_m": 2.0,
+          "again_s": 4,
+          "target": 20,
+          "target_per_player": 12,
+          "effect": 5192
+        }
+      },
+      "bell": {
+        "prop": {"model_id": 4752, "name": "The Baker's Tray", "scale": 2.0},
+        "every_minutes": 60,
+        "wait": "The next cupcakes are still in the oven. {minutes} minutes!"
+      },
+      "reward": {"name": "A cupcake that stayed", "coins": 120, "items": [[60267, 3], [2979, 1]]},
+      "try_reward": {"name": "Crumbs, but good ones", "coins": 40, "items": [[60267, 1]]},
+      "text": {
+        "soon": "The baker near {place} has left the oven door open. {minutes} minutes until somebody notices.",
+        "start": "The cupcakes have made a run for it at {place}! Walk over them to catch them. {target} should do.",
+        "progress": "{done} of {target} cupcakes are back on the tray.",
+        "win": "The tray is full again, all {target} cupcakes! Cupcake catchers: {helpers}. Nobody mention the one with a bite out of it.",
+        "lose": "The rest of the cupcakes got away. They have opened a very small bakery."
+      },
+      "source": "Our own idea, nothing of the original game. (R) Every number is a first guess, tuned by play. (R) The bell: once an hour for the whole world."
+    },
+    {
+      "key": "porters_nap",
+      "quest_kind": 3510015,
+      "title": "The Night Porter's Nap",
+      "length_s": 600,
+      "soon_s": [300],
+      "empty_s": 90,
+      "places": [
+        {
+          "name": "the meadow by Farnum's Farm",
+          "position": [-2169, -29.4, 436],
+          "radius": 32,
+          "spots": [],
+          "props": [{"model_id": 4752, "name": "The Biscuits", "position": [-2167.4, -29.0, 436.8], "heading": 0.0, "scale": 2.0}],
+          "bell": [-2147, -30.6, 436]
+        }
+      ],
+      "goal": {
+        "sneak": {
+          "watcher": {"model_id": 780, "name": "Night Porter", "texture_alias": "02", "tint_alias": "02-steel", "heading": 0.0, "scale": 1.1},
+          "token": "biscuit",
+          "reach_m": 3.0,
+          "home_m": 20.0,
+          "asleep_ms": [6000, 11000],
+          "stir_ms": 1600,
+          "awake_ms": 3200,
+          "move_m": 0.6,
+          "asleep": {
+            "animation": 3329,
+            "say": ["Zzz... one sugar, please... zzz.", "Zzz... mind the step... zzz.", "Zzz... no running in the corridor... zzz."]
+          },
+          "stir": {"animation": 3334, "say": ["Mmf? Is it morning?", "Hm? Who goes... yaaawn.", "Did a biscuit just move?"]},
+          "awake": {
+            "animation": 3335,
+            "say": ["AHA! Nobody move! ...please.", "I am awake! I was always awake!", "I can see you! Unless you stand very still."]
+          },
+          "got": "You have a biscuit! Tiptoe away, and freeze when he looks.",
+          "seen": "He saw you! Back over the line, and try again.",
+          "home": "The biscuit is safe. He will never know. (He knows.)",
+          "target": 4,
+          "target_per_player": 2.5
+        }
+      },
+      "bell": {"prop": {"model_id": 4611, "name": "The Porter's Clock"}, "every_minutes": 60, "wait": "The night porter starts again in {minutes} minutes."},
+      "reward": {"name": "A biscuit, officially borrowed", "coins": 120, "items": [[2957, 2], [60273, 1]]},
+      "try_reward": {"name": "Half a biscuit", "coins": 40, "items": [[2957, 1]]},
+      "text": {
+        "soon": "The night porter at {place} is yawning already. {minutes} minutes until he drops off.",
+        "start": "The night porter dozes beside his biscuits at {place}. Tiptoe in while he sleeps, freeze while he looks, and carry {target} away.",
+        "progress": "{done} of {target} biscuits borrowed.",
+        "win": "{target} biscuits, and he only woke up a little. He left out a second plate for you. Well crept! Biscuit borrowers: {helpers}.",
+        "lose": "The porter has gone home and taken the biscuits. He left a note: \"Nice try. Same time tomorrow?\""
+      },
+      "source": "Our own idea, nothing of the original game. (R) Every number is a first guess, tuned by play. (R) The bell: once an hour for the whole world. A cousin of the story's Mister Hush, who works with the story or without it."
+    },
+    {
+      "key": "big_quiet",
+      "quest_kind": 3510012,
+      "title": "The Big Quiet",
+      "length_s": 900,
+      "soon_s": [600, 120],
+      "empty_s": 75,
+      "places": [
+        {
+          "name": "Queensfields, south of Sanctuary",
+          "position": [-1442, -36.1, 452],
+          "radius": 60,
+          "spots": [[-1442, -36.1, 452]],
+          "bell": [-1446, -36.3, 434]
+        }
+      ],
+      "goal": {
+        "waves": {
+          "guid_base": 9790051000,
+          "waves": [
+            {
+              "say": "The birds stop. The wind stops. The Big Quiet is here. Be LOUD!",
+              "enemies": [
+                {
+                  "enemy": "plus_big_quiet",
+                  "name": "The Big Quiet",
+                  "behaviour": "plus_big_quiet",
+                  "count": 1,
+                  "health": 1.8,
+                  "hit": 0.6,
+                  "health_per_player": 0.6,
+                  "cheer": 0.045,
+                  "scale": 2.6,
+                  "only_noise": "Your hit makes no sound. Cheer, dance, shout: it only minds NOISE!",
+                  "aggro_range": 30,
+                  "leash_radius": 45
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "bell": {
+        "prop": {"model_id": 1788, "name": "A Very Loud Drum", "scale": 1.5},
+        "every_minutes": 60,
+        "wait": "The drum still hums. Give it {minutes} minutes."
+      },
+      "reward": {"name": "A bit of noise to keep", "coins": 300, "items": [[57027, 2], [3084, 1], [77439, 1]]},
+      "try_reward": {"name": "A very small echo", "coins": 80, "items": [[2957, 1]]},
+      "text": {
+        "soon": "It is going quiet around {place}. {minutes} minutes left to find your loudest boots.",
+        "start": "The Big Quiet is taking every sound at {place}! Hitting it does nothing. Cheer, dance, chat or play music beside it!",
+        "progress": "It is getting louder.",
+        "win": "CRASH! BANG! TWEET! The sounds are back at {place}. Wonderfully noisy people: {helpers}.",
+        "lose": "The Big Quiet has wandered off to a library. It will be back."
+      },
+      "source": "Our own idea, nothing of the original game. (R) Every number is a first guess, tuned by play. (R) The bell: once an hour for the whole world. Name and nature shared with the optional story 'The Littlest Seed'."
+    },
+    {
+      "key": "loudest_day",
+      "quest_kind": 3510013,
+      "title": "The Loudest Day",
+      "length_s": 900,
+      "soon_s": [600, 120],
+      "empty_s": 300,
+      "places": [
+        {
+          "name": "the lookout over Sanctuary",
+          "position": [-1283, -14.9, 320],
+          "radius": 60,
+          "spots": [],
+          "props": [
+            {"model_id": 1973, "name": "", "position": [-1288, -15.0, 323], "heading": 0.6, "scale": 1.5},
+            {"model_id": 1979, "name": "", "position": [-1278, -14.9, 323], "heading": -0.6, "scale": 1.5},
+            {"model_id": 2141, "name": "", "position": [-1291, -14.8, 318], "heading": 0.0},
+            {"model_id": 2142, "name": "", "position": [-1275, -14.9, 318], "heading": 0.0}
+          ],
+          "bell": [-1271, -14.9, 324]
+        }
+      ],
+      "show": {"music_area": 4192, "effects": [15709, 15711, 15729, 15718, 15715, 5349], "every_ms": 3500},
+      "goal": {
+        "leader": {
+          "leader": {"model_id": 3328, "name": "Party Captain", "heading": 0.0},
+          "every_s": 16,
+          "answer_s": 13,
+          "lots": true,
+          "well_done": "Lovely and loud!",
+          "target": 8,
+          "target_per_player": 5.0,
+          "calls": [
+            {"say": "CHEER! So loud that the ducks look up!", "phrase_ids": [145], "animation": 3306},
+            {"say": "DANCE! Any dance. Yes, even that one!", "phrase_ids": [168, 179, 180, 181, 182, 184], "animation": 3211},
+            {"say": "LAUGH! Think of a goose in boots!", "phrase_ids": [137, 150, 175], "animation": 3316},
+            {"say": "TAKE A BOW! You have earned it!", "phrase_ids": [2465], "animation": 3342},
+            {"say": "AIR GUITAR! Mind the fairies!", "phrase_ids": [183], "animation": 3350},
+            {"say": "CLAP! For whoever stands next to you!", "phrase_ids": [2468], "animation": 3306}
+          ]
+        }
+      },
+      "bell": {
+        "prop": {"model_id": 1855, "name": "The Party Captain's Drums"},
+        "every_minutes": 60,
+        "wait": "The Party Captain needs a glass of water. {minutes} minutes!"
+      },
+      "reward": {"name": "Confetti in your ears", "coins": 150, "items": [[16035, 2], [15920, 1], [60267, 1]]},
+      "try_reward": {"name": "A party hat made of paper", "coins": 50, "items": [[60267, 1]]},
+      "text": {
+        "soon": "The Loudest Day starts in {minutes} minutes at {place}. Or turn it up at home!",
+        "start": "It's the Loudest Day! Fireworks and music at {place}. Do what the Party Captain calls. On a home lot, just cheer, dance, laugh, bow, clap or play air guitar!",
+        "progress": "{done} of {target} loud things done!",
+        "win": "What a racket! The loudest day so far. Loud people: {helpers}. The ducks have complained.",
+        "lose": "The music stops, and somebody hums on. Same time tomorrow!"
+      },
+      "source": "Our own idea, nothing of the original game. (R) Every number is a first guess, tuned by play. (R) The bell: once an hour for the whole world. A party night at home lots too (they read the start, the half and the end), and shared with the optional story 'The Littlest Seed'."
+    }
+  ],
+  "realm_goals": [
+    {
+      "key": "cupcakes",
+      "text": "Bring home {target} runaway cupcakes",
+      "counts": [{"deed": "pickup", "tokens": ["cupcake"]}],
+      "target": 40,
+      "per_helper": 60,
+      "most": 5000,
+      "reward": {"name": "The whole tray", "coins": 400, "items": [[60267, 5], [57027, 2]]}
+    },
+    {
+      "key": "good_noise",
+      "text": "Make {target} good noises: any emote counts",
+      "counts": [{"deed": "emote"}],
+      "target": 60,
+      "per_helper": 50,
+      "most": 5000,
+      "reward": {"name": "A standing ovation", "coins": 400, "items": [[16035, 3], [15920, 1]]}
+    },
+    {
+      "key": "full_baskets",
+      "text": "Gather {target} things for the town stores",
+      "counts": [{"deed": "gather"}],
+      "target": 40,
+      "per_helper": 40,
+      "most": 5000,
+      "reward": {"name": "Thanks from the stores", "coins": 400, "items": [[2979, 3], [3084, 2]]}
+    }
+  ],
+  "club_goals": [
+    {
+      "key": "club_games",
+      "text": "Finish {target} minigames together",
+      "counts": [{"deed": "minigame"}],
+      "target": 5,
+      "per_helper": 4,
+      "most": 120,
+      "reward": {"name": "Club biscuits", "coins": 250, "items": [[2957, 3], [16035, 1]]}
+    },
+    {
+      "key": "club_out",
+      "text": "Help at {target} events together",
+      "counts": [{"deed": "event"}],
+      "target": 3,
+      "per_helper": 3,
+      "most": 90,
+      "reward": {"name": "Club sparklers", "coins": 250, "items": [[57027, 2], [60267, 2]]}
+    }
+  ],
+  "daily": {
+    "pick": 3,
+    "tasks": [
+      {
+        "key": "wave",
+        "text": "Do 5 emotes. Somebody will smile back",
+        "counts": [{"deed": "emote"}],
+        "target": 5,
+        "reward": {"name": "A smile", "coins": 40, "items": [[60267, 1]]}
+      },
+      {
+        "key": "game",
+        "text": "Finish 2 minigames",
+        "counts": [{"deed": "minigame"}],
+        "target": 2,
+        "reward": {"name": "Good game", "coins": 60, "items": [[2979, 1]]}
+      },
+      {
+        "key": "gather",
+        "text": "Gather 5 things",
+        "counts": [{"deed": "gather"}],
+        "target": 5,
+        "reward": {"name": "A full pocket", "coins": 50, "items": [[2966, 1]]}
+      },
+      {
+        "key": "event",
+        "text": "Help at any event",
+        "counts": [{"deed": "event"}],
+        "target": 1,
+        "reward": {"name": "Thanks for coming", "coins": 80, "items": [[16035, 1]]}
+      },
+      {
+        "key": "defeat",
+        "text": "Win against 6 troublemakers",
+        "counts": [{"deed": "defeat"}],
+        "target": 6,
+        "reward": {"name": "A quiet road", "coins": 60, "items": [[3084, 1]]}
+      },
+      {
+        "key": "craft",
+        "text": "Make 2 things",
+        "counts": [{"deed": "craft"}],
+        "target": 2,
+        "reward": {"name": "Made by you", "coins": 60, "items": [[60273, 1]]}
+      },
+      {
+        "key": "trick",
+        "text": "Do 3 pet tricks",
+        "counts": [{"deed": "pet_trick"}],
+        "target": 3,
+        "reward": {"name": "Good pet", "coins": 50, "items": [[2957, 1]]}
+      },
+      {
+        "key": "pickups",
+        "text": "Catch 5 cupcakes or biscuits",
+        "counts": [{"deed": "pickup"}],
+        "target": 5,
+        "reward": {"name": "Sticky fingers", "coins": 60, "items": [[60267, 2]]}
+      },
+      {
+        "key": "any_fun",
+        "text": "Do any 10 things: emotes, games, tricks or gathering",
+        "counts": [{"deed": "emote"}, {"deed": "minigame"}, {"deed": "pet_trick"}, {"deed": "gather"}],
+        "target": 10,
+        "reward": {"name": "A day well spent", "coins": 60, "items": [[2979, 1]]}
+      }
+    ]
+  },
+  "weekly": {
+    "pick": 1,
+    "tasks": [
+      {
+        "key": "week_events",
+        "text": "Help at 4 events",
+        "counts": [{"deed": "event"}],
+        "target": 4,
+        "reward": {"name": "Regular guest", "coins": 300, "items": [[57027, 2], [60267, 3]]}
+      },
+      {
+        "key": "week_mix",
+        "text": "Finish 8 minigames or dungeons",
+        "counts": [{"deed": "minigame"}, {"deed": "dungeon"}],
+        "target": 8,
+        "reward": {"name": "Busy week", "coins": 300, "items": [[3084, 2], [60273, 2]]}
+      },
+      {
+        "key": "week_hands",
+        "text": "Gather or make 25 things",
+        "counts": [{"deed": "gather"}, {"deed": "craft"}],
+        "target": 25,
+        "reward": {"name": "Handy week", "coins": 300, "items": [[2979, 3], [2966, 3]]}
+      }
+    ]
+  },
+  "once": [15920],
+  "boards": [{"key": "sanctuary", "prop": {"model_id": 3915, "name": "The Fun Board", "position": [-1408, -28.0, 356], "heading": 2.2, "scale": 1.0}}]
+}

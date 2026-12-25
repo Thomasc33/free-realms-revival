@@ -1,0 +1,28 @@
+{
+  "items": [
+    {
+      "id": 3501000,
+      "like": 79452,
+      "name": 7010001,
+      "description": 7010002,
+      "icon": 3501100,
+      "model": "plus_mounts_garage_kart.adr",
+      "texture": "",
+      "param1": 3501000,
+      "price": 2500,
+      "icon_tint": 0
+    },
+    {
+      "id": 3501001,
+      "like": 79452,
+      "name": 7010003,
+      "description": 7010004,
+      "icon": 3501101,
+      "model": "plus_mounts_garage_snail.adr",
+      "texture": "",
+      "param1": 3501001,
+      "price": 1800,
+      "icon_tint": 0
+    }
+  ]
+}

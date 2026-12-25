@@ -1,0 +1,26 @@
+{
+  "wearers": [
+    "human_m",
+    "human_f",
+    "fairy_m",
+    "fairy_f"
+  ],
+  "name": "plus_porters_wardrobe_<wearer>_cap",
+  "gltf": "cap_<wearer>.gltf",
+  "materials": {
+    "paint": {
+      "definition": "SimpleSkin",
+      "diffuse": "plus_porters_wardrobe_porter.dds"
+    }
+  },
+  "place": "Head",
+  "hair": 2,
+  "looks": [
+    {
+      "name": "porter-cap",
+      "material": "paint",
+      "diffuse": "plus_porters_wardrobe_porter.dds",
+      "default": true
+    }
+  ]
+}

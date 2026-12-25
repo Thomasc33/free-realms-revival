@@ -1,0 +1,39 @@
+{
+  "name": "plus_creatures_attic_sprig",
+  "gltf": "sprig.gltf",
+  "materials": {
+    "paint": {
+      "definition": "SimpleSkinAlphaTest",
+      "diffuse": "plus_creatures_attic_sprig.dds",
+      "double_sided": false
+    }
+  },
+  "clips": {
+    "loc_stand": "stand",
+    "loc_walk": "walk",
+    "loc_run": "run",
+    "loc_backpedal": "backpedal",
+    "loc_turn_left": "turn_left",
+    "loc_turn_right": "turn_right",
+    "loc_jump": "jump",
+    "loc_fall": "fall",
+    "loc_land": "land",
+    "loc_swim": "swim",
+    "loc_swim_stand": "swim_stand",
+    "loc_swim_backpedal": "swim",
+    "loc_fidget_01": "grow",
+    "loc_fidget_02": "peek",
+    "amb_loop_01": "sleep",
+    "com_stand": "stand",
+    "com_recoil_01": "recoil",
+    "com_recoil_02": "recoil",
+    "com_death_01": "sleep",
+    "com_death_static_01": "sleep",
+    "emo_talk_basic": "talk",
+    "emo_talk_happy_long": "talk",
+    "emo_talk_neutral_long": "talk",
+    "emo_dance_basic": "dance",
+    "emo_sad": "sad",
+    "emo_laugh": "glad"
+  }
+}

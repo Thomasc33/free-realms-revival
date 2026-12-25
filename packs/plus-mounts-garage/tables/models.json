@@ -1,0 +1,14 @@
+{
+  "models": [
+    {
+      "id": 3501000,
+      "file": "plus_mounts_garage_kart.adr",
+      "like": 3776
+    },
+    {
+      "id": 3501001,
+      "file": "plus_mounts_garage_snail.adr",
+      "like": 3776
+    }
+  ]
+}

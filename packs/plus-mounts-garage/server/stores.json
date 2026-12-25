@@ -1,0 +1,34 @@
+{
+  "items": [
+    {
+      "item_id": 3501000,
+      "category_id": null,
+      "tint_group_id": 1,
+      "purchase_price_coins": null,
+      "member_discount_percent": 10,
+      "member_price_coins": null,
+      "sell_price_coins": null,
+      "no_sale": true,
+      "source_tags": [
+        "R1"
+      ],
+      "sc_price": 499,
+      "ride_category": "mechanical"
+    },
+    {
+      "item_id": 3501001,
+      "category_id": null,
+      "tint_group_id": 1,
+      "purchase_price_coins": null,
+      "member_discount_percent": 10,
+      "member_price_coins": null,
+      "sell_price_coins": null,
+      "no_sale": true,
+      "source_tags": [
+        "R1"
+      ],
+      "sc_price": 399,
+      "ride_category": "exotic"
+    }
+  ]
+}

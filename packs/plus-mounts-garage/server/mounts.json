@@ -1,0 +1,54 @@
+{
+  "mounts": [
+    {
+      "id": 3501000,
+      "item_definition_id_candidates": [
+        3501000
+      ],
+      "name": "Nana Gasket's Kart",
+      "name_string_id": 7010001,
+      "image_set_id": 3501100,
+      "model_id": 3501000,
+      "mount_type_id": 9,
+      "max_movement_speed": 12.5,
+      "members_only": false,
+      "is_upgradable": false,
+      "is_upgraded": false,
+      "tint_id": 0,
+      "tint_alias": "",
+      "seat_count": 1,
+      "source": [
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) New in this mod. As fast as the game's own tractor."
+        }
+      ],
+      "field_sources": {}
+    },
+    {
+      "id": 3501001,
+      "item_definition_id_candidates": [
+        3501001
+      ],
+      "name": "The Express Snail",
+      "name_string_id": 7010003,
+      "image_set_id": 3501101,
+      "model_id": 3501001,
+      "mount_type_id": 9,
+      "max_movement_speed": 11.0,
+      "members_only": false,
+      "is_upgradable": false,
+      "is_upgraded": false,
+      "tint_id": 0,
+      "tint_alias": "",
+      "seat_count": 1,
+      "source": [
+        {
+          "kind": "reconstructed",
+          "evidence": "(R) New in this mod. Quicker than anybody expects."
+        }
+      ],
+      "field_sources": {}
+    }
+  ]
+}

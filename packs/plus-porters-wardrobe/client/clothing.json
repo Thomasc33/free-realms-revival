@@ -1,0 +1,18 @@
+{
+  "models": [
+    {
+      "file": "plus_porters_wardrobe_<race>_<gender>_cap.adr",
+      "like": "freestyle_<race>_<gender>_head_militarycap.adr",
+      "textures": [
+        "porter-cap"
+      ]
+    },
+    {
+      "file": "plus_porters_wardrobe_<race>_<gender>_cape.adr",
+      "like": "warrior_<race>_<gender>_shoulders_fangedcloak.adr",
+      "textures": [
+        "porter-cape"
+      ]
+    }
+  ]
+}

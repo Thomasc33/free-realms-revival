@@ -1,0 +1,49 @@
+{
+  "name": "plus_creatures_attic_bunny",
+  "gltf": "bunny.gltf",
+  "materials": {
+    "paint": {
+      "definition": "SimpleSkin",
+      "diffuse": "plus_creatures_attic_bunny.dds"
+    }
+  },
+  "clips": {
+    "loc_stand": "stand",
+    "loc_walk": "walk",
+    "loc_run": "run",
+    "loc_backpedal": "backpedal",
+    "loc_turn_left": "turn_left",
+    "loc_turn_right": "turn_right",
+    "loc_jump": "jump",
+    "loc_fall": "fall",
+    "loc_land": "land",
+    "loc_swim": "swim",
+    "loc_swim_stand": "swim_stand",
+    "loc_swim_backpedal": "swim",
+    "loc_fidget_01": "fidget_01",
+    "loc_fidget_02": "fidget_02",
+    "com_stand": "com_stand",
+    "com_h2h_attack_01": "bump",
+    "com_h2h_attack_02": "sneeze",
+    "com_h2h_attack_03": "bump",
+    "com_h2h_special_01": "sneeze",
+    "com_range_attack_01": "sneeze",
+    "com_recoil_01": "recoil_01",
+    "com_recoil_02": "recoil_02",
+    "com_stunned": "stunned",
+    "com_knock_down": "knock_down",
+    "com_get_up": "get_up",
+    "com_death_01": "death",
+    "com_death_static_01": "lie",
+    "com_spawn": "spawn",
+    "emo_dance_basic": "dance",
+    "emo_talk_basic": "talk"
+  },
+  "sounds": {
+    "hop": {"files": ["plus_creatures_attic_hop_1.wav", "plus_creatures_attic_hop_2.wav"], "volume": 0.35, "reach": 16, "starts": {"loc_walk": [0.5], "loc_run": [0.36]}},
+    "sneeze": {"files": ["plus_creatures_attic_sneeze.wav"], "volume": 0.8, "reach": 32, "starts": {"com_h2h_attack_02": [0], "com_h2h_special_01": [0], "com_range_attack_01": [0]}},
+    "thump": {"files": ["plus_creatures_attic_thump.wav"], "volume": 0.7, "reach": 28, "starts": {"com_h2h_attack_01": [0.35], "com_h2h_attack_03": [0.35]}},
+    "eep": {"files": ["plus_creatures_attic_eep.wav"], "volume": 0.6, "reach": 28, "starts": {"com_recoil_01": [0], "com_recoil_02": [0]}},
+    "poof": {"files": ["plus_creatures_attic_poof.wav"], "volume": 0.8, "reach": 32, "starts": {"com_death_01": [0.05], "com_spawn": [0.1]}}
+  }
+}
