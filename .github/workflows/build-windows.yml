@@ -1,0 +1,113 @@
+# The launcher and the server for Windows PCs: the programs that a release signs. Called by the release workflow, and by the
+# packaging checks, so that nothing of it runs for the first time on the day of a release.
+name: Build for Windows
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Release version without the "v", the same as in launcher/Cargo.toml
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      RUSTUP_TOOLCHAIN: 1.99.0
+      TARGET: x86_64-pc-windows-gnullvm
+      # One pinned C toolchain for all programs. With a static C runtime they need only Windows' own DLLs.
+      LLVM_MINGW: llvm-mingw-20261215-ucrt-x86_64
+      LLVM_MINGW_URL: https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-x86_64.zip
+      LLVM_MINGW_SHA256: 3a8a99a53ba23f48e8f9c41214e3170a97aeb1b0b7d9dd2eb4e2c514669a2797
+      OSFR_RELEASE_VERSION: ${{ inputs.version }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust and llvm-mingw
+        run: |
+          rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --target $env:TARGET --no-self-update
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $zip = Join-Path $env:RUNNER_TEMP 'llvm-mingw.zip'
+          Invoke-WebRequest $env:LLVM_MINGW_URL -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:LLVM_MINGW_SHA256) { throw 'llvm-mingw is not the pinned file' }
+          Expand-Archive $zip $env:RUNNER_TEMP
+          $root = Join-Path $env:RUNNER_TEMP $env:LLVM_MINGW
+          @(
+            "LLVM_MINGW_ROOT=$root"
+            "OSFR_WINDRES=$root\bin\x86_64-w64-mingw32-windres.exe"
+            # The tests refuse the runner's shortened C:\Users\RUNNER~1 temp folder.
+            "TEMP=$env:RUNNER_TEMP"
+            "TMP=$env:RUNNER_TEMP"
+          ) | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Launcher tests
+        run: ./launcher/build.ps1 test -TestArgs "--no-fail-fast"
+      - name: Release signing tests (throwaway key, checked by the launcher's own verifier)
+        run: |
+          python -m pip install --disable-pip-version-check --require-hashes --only-binary :all: -r packaging/requirements.txt
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python packaging/test_sign_release.py
+      - name: Build the launcher
+        run: ./launcher/build.ps1 build -Release
+      - name: Build the server programs
+        working-directory: prototype/osfr-tools
+        run: |
+          $env:CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER = "$env:LLVM_MINGW_ROOT\bin\x86_64-w64-mingw32-clang.exe"
+          $env:CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_RUSTFLAGS = "-C target-feature=+crt-static --remap-path-prefix=$env:USERPROFILE=~"
+          cargo build --release --locked --target $env:TARGET --bin osfr-gateway --bin osfr-login --bin osfr-account --bin freerealms-server
+      - name: Check that the programs need nothing but Windows
+        run: |
+          $windows = 'advapi32 bcrypt bcryptprimitives comctl32 comdlg32 crypt32 dwmapi gdi32 imm32 iphlpapi kernel32 ntdll ole32 oleaut32 opengl32 propsys secur32 setupapi shell32 shlwapi uiautomationcore user32 userenv uxtheme version winhttp winmm ws2_32' -split ' '
+          New-Item -ItemType Directory launcher-windows, server-windows | Out-Null
+          Copy-Item "launcher/target/$env:TARGET/release/osfr-launcher.exe" launcher-windows
+          if (-not (Select-String -Path launcher-windows/osfr-launcher.exe -Pattern 'releases/download/player-count' -SimpleMatch -Quiet)) { throw 'this launcher counts no players' }
+          foreach ($name in 'osfr-gateway', 'osfr-login', 'osfr-account', 'freerealms-server') {
+            $exe = Copy-Item "prototype/osfr-tools/target/$env:TARGET/release/$name.exe" server-windows -PassThru
+            if ($exe.VersionInfo.ProductVersion -ne $env:OSFR_RELEASE_VERSION) { throw "$name.exe has no matching version resource" }
+          }
+          python packaging/home_paths.py (Get-ChildItem launcher-windows, server-windows).FullName
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($exe in Get-ChildItem launcher-windows, server-windows) {
+            $imports = & "$env:LLVM_MINGW_ROOT\bin\llvm-objdump.exe" -p $exe.FullName |
+              Select-String 'DLL Name: (.+)\.dll' | ForEach-Object { $_.Matches[0].Groups[1].Value.Trim().ToLower() }
+            if ($LASTEXITCODE -or -not $imports) { throw "could not read what $($exe.Name) imports" }
+            $missing = $imports | Where-Object { $_ -notlike 'api-ms-win-*' -and $_ -notin $windows }
+            if ($missing) { throw "$($exe.Name) needs DLLs that Windows does not have: $missing" }
+            "$((Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower())  $($exe.Name)"
+          }
+      - name: Pack the server for Windows computers without the launcher
+        run: |
+          $zip = 'server-windows/free-realms-server-windows-x86_64.zip'
+          python packaging/server_zip.py --version $env:OSFR_RELEASE_VERSION --programs server-windows --out $zip
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Expand-Archive $zip unpacked
+          # The one thing a fresh setup may miss is the host's own game.
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'no-launcher'
+          $server = './unpacked/free-realms-server/freerealms-server.exe'
+          & $server setup --yes --name Test --data "$env:RUNNER_TEMP/realm" 2>&1 | Out-String
+          $said = & $server doctor --data "$env:RUNNER_TEMP/realm"
+          $said
+          foreach ($line in 'Server programs are there', 'World content is there') {
+            if (-not ($said -match $line)) { throw "the unpacked server does not say: $line" }
+          }
+          $problems = $said | Where-Object { $_ -match '^PROBLEM' -and $_ -notmatch 'your own copy of the game' }
+          if ($problems) { throw "the unpacked server has another problem: $problems" }
+          exit 0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: launcher-windows
+          path: launcher-windows/osfr-launcher.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: server-windows
+          path: server-windows/*
+          if-no-files-found: error

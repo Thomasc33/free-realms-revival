@@ -45,7 +45,7 @@ PARTS = {"launcher": ("parts-windows", "parts-installer", "parts-appimage"), "se
 MINGW = ("parts-windows", "llvm-mingw {},", r"LLVM_MINGW: llvm-mingw-(\d+)-")
 VERSIONS = [
     ("rust-std", "Rust {}:", r"RUSTUP_TOOLCHAIN: (\S+)", ".github/workflows/native-launchers.yml"),
-    (*MINGW, ".github/workflows/release.yml"),
+    (*MINGW, ".github/workflows/build-windows.yml"),
     (*MINGW, ".github/workflows/native-launchers.yml"),
     (*MINGW, ".github/workflows/package-server.yml"),
     ("parts-installer", "Inno Setup {} ", r"INNO_VERSION: (\S+)", ".github/workflows/package-windows.yml"),

@@ -1,5 +1,5 @@
 # The server for ARM Linux, for Macs and for Windows on ARM. Each job uploads its "package-server-..." artifact only after
-# its tests, and a release needs all of them (packaging/release_files.py). PCs are in package-linux.yml and release.yml.
+# its tests, and a release needs all of them (packaging/release_files.py). PCs are in package-linux.yml and build-windows.yml.
 name: Package the server for other computers
 
 on:

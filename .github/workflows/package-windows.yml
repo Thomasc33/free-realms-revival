@@ -1,4 +1,5 @@
-# Wraps the finished launcher in the two Windows installers (packaging/windows). Called by the release workflow.
+# Wraps the finished launcher in the two Windows installers (packaging/windows). Called by the release workflow
+# and by the packaging checks.
 name: Package for Windows
 
 on:

@@ -1,4 +1,4 @@
-# The launcher as a program for each kind of computer besides Windows x64, which release.yml builds itself. Called
+# The launcher as a program for each kind of computer besides Windows x64, which build-windows.yml builds. Called
 # by the release workflow and by the packaging checks. Each file has the name that packaging/sign_release.py
 # (NATIVE_LAUNCHERS) knows, and is an artifact "launcher-KIND". The packages are made from these same files.
 name: Native launchers

@@ -17,6 +17,7 @@ on:
       - 'prototype/osfr-tools/src/bin/freerealms*'
       - 'prototype/osfr-tools/src/bin/freerealms_server/**'
       - '.github/workflows/packag*.yml'
+      - '.github/workflows/build-windows.yml'
       - '.github/workflows/native-launchers.yml'
       - '.github/workflows/release.yml'
 
@@ -92,6 +93,18 @@ jobs:
               --skip four_crashes_in_a_row_are_the_end_of_it --skip letting_go_of_the_game_cancels_the_next_try \
               --skip no_other_ending_starts_it_again --skip sandbox::tests::
 
+  windows: # the programs and both installers of a release
+    needs: version
+    uses: ./.github/workflows/build-windows.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
+  windows-installers:
+    needs: [version, windows]
+    uses: ./.github/workflows/package-windows.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
   linux:
     needs: [version, launchers]
     uses: ./.github/workflows/package-linux.yml
@@ -105,7 +118,7 @@ jobs:
       version: ${{ needs.version.outputs.version }}
 
   # The launcher's own tests in Windows, on a PC and on ARM: its pages, moving a world to another device, and the sandbox,
-  # which starts real programs with the game's limits. The released programs are built elsewhere (release.yml for PCs,
+  # which starts real programs with the game's limits. The released programs are built elsewhere (build-windows.yml for PCs,
   # native-launchers.yml for ARM).
   launcher-tests-windows:
     strategy:
