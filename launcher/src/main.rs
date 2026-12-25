@@ -369,7 +369,8 @@ fn start_local(
         settings,
         login.as_mut(),
     )?
-    .with_portrait_upload(realm.gateway)?;
+    .with_portrait_upload(realm.gateway)?
+    .with_full_screen(platform::main_screen());
     plan.apply()?;
     let (child, responder) = plan.launch(protection, login)?;
     Ok((child, responder, realm))
@@ -1044,6 +1045,7 @@ impl Launcher {
                 None => Ok(plan),
             })
             .and_then(|plan| {
+                let plan = plan.with_full_screen(platform::main_screen());
                 plan.apply()?;
                 plan.launch(protection, login)
             });

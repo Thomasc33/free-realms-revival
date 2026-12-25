@@ -792,6 +792,21 @@ impl LaunchPlan {
         Ok(self)
     }
 
+    /// The game's full-screen button takes the size of the main `screen`. Without these lines the game writes the
+    /// smallest size of that shape itself, 1280 x 768 on a wide screen (exe 0x790ab0), and full screen is then blurred.
+    /// Options that have either line stay as they are: the player may have chosen it, even 1280 x 768.
+    pub fn with_full_screen(mut self, screen: Option<(u32, u32)>) -> Self {
+        let options = self.changes.iter_mut().find(|change| change.relative == "UserOptions.ini");
+        if let (Some((width, height)), Some(options)) = (screen.filter(|size| size.0 >= 1024 && size.1 >= 768), options)
+            && let Ok(text) = std::str::from_utf8(&options.contents)
+            && !text.contains("FullscreenWidth") && !text.contains("FullscreenHeight")
+        {
+            let lines = format!("FullscreenWidth={width}\nFullscreenHeight={height}\nWindowedWidth=");
+            options.contents = text.replacen("WindowedWidth=", &lines, 1).into_bytes();
+        }
+        self
+    }
+
     pub fn changed_files(&self) -> impl Iterator<Item = &str> {
         self.changes.iter().map(|change| change.relative.as_str())
     }

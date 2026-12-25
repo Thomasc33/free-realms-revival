@@ -974,3 +974,29 @@ fn the_old_launchers_mute_is_undone_once_and_a_chosen_volume_stays() {
     assert_eq!(play("0.350000"), "0.350000");
     assert_eq!(play("0.000000"), "0.000000", "now the player muted it");
 }
+
+/// Full screen starts at the screen's own size, once: any size already in the options may be the player's.
+#[test]
+fn full_screen_takes_the_screen_s_size_only_when_the_options_have_none() {
+    let scratch = Scratch::new();
+    let path = scratch.0.join("UserOptions.ini");
+    let start = |screen| {
+        let plan = LaunchPlan::build(&scratch.0, "127.0.0.1:20042", None, LaunchSettings::default(), &mut LocalLoginStub);
+        plan.unwrap().with_full_screen(screen).apply().unwrap();
+        fs::read_to_string(&path).unwrap()
+    };
+    let wide = Some((5120, 2160));
+    assert!(!start(None).contains("FullscreenWidth"), "an unknown screen is left to the game");
+    assert!(!start(Some((800, 600))).contains("FullscreenWidth"));
+    let first = start(wide);
+    assert!(first.contains("FullscreenWidth=5120\nFullscreenHeight=2160\nWindowedWidth=1280\n"), "{first}");
+    assert_eq!(start(Some((1920, 1080))), first, "another screen later changes nothing");
+    fs::remove_file(&path).unwrap();
+    assert!(start(wide).contains("[Display]\nFullscreenWidth=5120\nFullscreenHeight=2160\n"), "a new install");
+    // The game's own value and a choice look the same, so both stay; so does half a choice.
+    for kept in ["FullscreenWidth=1280\nFullscreenHeight=768\n", "FullscreenWidth=1920\nFullscreenHeight=1080\n", "FullscreenHeight=768\n"] {
+        fs::write(&path, format!("{kept}WindowedWidth=1280\nWindowedHeight=720\nMode=Windowed\nMaximized=0\nMaster=1.000000\n")).unwrap();
+        let after = start(wide);
+        assert!(after.starts_with(kept) && !after.contains("5120"), "{after}");
+    }
+}

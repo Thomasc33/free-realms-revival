@@ -17,7 +17,7 @@ const PROGRAM: Fix = Fix {
     path: "FreeRealms.exe",
     original: "26cc1c522a45e71fb57882da515f65bac45c8c8b8c7e740c0cea81c52a733351",
     // `tools/client-fixes/interface_scale.py` prints it.
-    fixed: "cf82806717260bdb99a99024826f57d9881ac31ea3f2e018455d94b9dd73a260",
+    fixed: "c4cc5055877a01f5de3c71bae14b1872c7a5cb793ed31f360bb831cf86dd3e06",
     // Every later patch must list here the `fixed` hash of each one that was released, or players who
     // have that program keep it.
     previous: &[
@@ -26,6 +26,8 @@ const PROGRAM: Fix = Fix {
         "63cd9e49778da900cb3a2a795c8c8afd91d6d790ec61ce1466a2c58e340ff18e",
         "a1419fd0764728e53db0f282cde45468f5d7db3f89163b950fdb5dfbccd760f5",
         "67b57cd471831c45c0ac09770d005f6df99168234d0160287acb6bff9ee47d6f",
+        "cf82806717260bdb99a99024826f57d9881ac31ea3f2e018455d94b9dd73a260",
+        "c8bcf710af5d9282b49de44db2a9000692f6d7170ddcecb790dfe0d069677ae5",
     ],
     make: |program| patched(program, include_bytes!("../../tools/client-fixes/interface_scale.patch")),
 };

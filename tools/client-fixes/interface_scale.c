@@ -89,11 +89,9 @@ static void __thiscall write_size(void *options, const char *section, const char
     ((void (__thiscall *)(void *, const char *, const char *, int, int, int))0x009109c0)(options, section, key, value * 96 / desktop_dpi(), a, b);
 }
 
-static void __cdecl update(void) {
-    char *window = EXE(char *, 0x01be11d0);
-    RECT r;
-    if (!window || !EXE(int (WINAPI *)(HANDLE, RECT *), 0x017514d0)(*(HANDLE *)(window + 0x34), &r) || r.bottom <= 0) return;
-    float scale = chosen_scale(r.right, r.bottom, desktop_dpi());
+static void update(int width, int height) {
+    if (width <= 0 || height <= 0) return;
+    float scale = chosen_scale(width, height, desktop_dpi());
     if (scale == SCALE) return;
     ((void (__thiscall *)(void *, float))0x00818360)(GUI, scale);   // SetUiScale
     // It tells the scripts too. Theirs is a smaller screen already, so for them the scale is 1 (the Esc menu multiplies by it).
@@ -146,6 +144,20 @@ static void __thiscall wide_view(char *view, float degrees) {     // 00b01315
     *near_plane = usual;                                          // the other views read it too
 }
 
+/* back from being minimised */
+
+// The program follows its window by itself: seeing it back, it marks it as before and asks Windows to restore it. When a click on
+// the taskbar asked, that is how it comes back. But another program or Windows itself can have brought it back already. A maximised
+// window was then restored a second time, to its small size, while the program still took it for maximised and kept the large
+// picture, squeezed. Now a window that is back is left alone, and marked as what it is: 0xc8 is 0 usual, 2 maximised, 3 full screen.
+__attribute__((naked)) static void window_back(void) {       // 0044d5ce: edi = window; ecx, esi = place, still needed
+    __asm__("movl %edx, 0xcc(%edi)\n cmpl $3, 0xc8(%edi)\n je 1f\n"
+            "pushl %ecx\n pushl 0x34(%edi)\n calll *0x175151c\n popl %ecx\n testl %eax, %eax\n jne 1f\n"     // IsIconic
+            "movb $0, 0xd4(%edi)\n pushl $-16\n pushl 0x34(%edi)\n calll *0x17514cc\n"                       // GetWindowLong, the style
+            "shrl $23, %eax\n andl $2, %eax\n movl %eax, 0xc8(%edi)\n"                                        // WS_MAXIMIZE, 1 << 24
+            "movl $0x44d787, (%esp)\n 1: ret");             // to the end of the function: done
+}
+
 /* places in the program that come here */
 
 static void __thiscall init(void *gui, float one) {          // 008a684d, was SetUiScale(1)
@@ -155,10 +167,20 @@ static void __thiscall init(void *gui, float one) {          // 008a684d, was Se
         redirect(gfx + 0x5382, 0x3c, &render_scale_at);
         redirect(gfx + 0x2153, 0x2c, &viewport_scale_at);
     }
-    update();
+    char *window = EXE(char *, 0x01be11d0);
+    RECT r;
+    if (window && EXE(int (WINAPI *)(HANDLE, RECT *), 0x017514d0)(*(HANDLE *)(window + 0x34), &r)) update(r.right, r.bottom);
 }
-__attribute__((naked)) static void resized(void) {           // 00917226, before the scripts' HUD:onResize
-    __asm__("pushal\n call %P0\n popal\n movl $0x9797a0, %%eax\n jmp *%%eax" :: "i"(update));
+// By the picture's size, not by the window's: coming from full screen, or back from maximised to a window that had been dragged to
+// another size, the program gives the window its size only after this.
+static void card_follow(int width, int height);
+static void __cdecl new_size(char *view) {
+    int width = *(int *)(view + 0x244), height = *(int *)(view + 0x248);
+    update(width, height);
+    card_follow(width, height);
+}
+__attribute__((naked)) static void resized(void) {           // 00917226, after the device's reset, before the scripts' HUD:onResize; esi = the client
+    __asm__("pushal\n pushl 0xe8(%%esi)\n call %P0\n popl %%eax\n popal\n movl $0x9797a0, %%eax\n jmp *%%eax" :: "i"(new_size));
 }
 static void *__thiscall set_x(void *window, int x, int y, int w, int h, int flags) { return MOVE(window, (int)(x * SCALE), y, w, h, flags); }
 static void *__thiscall set_y(void *window, int x, int y, int w, int h, int flags) { return MOVE(window, x, (int)(y * SCALE), w, h, flags); }
@@ -259,12 +281,22 @@ static float card_scale(int w, int h) {
     if (h > 2160 * scale) scale = h / 2160.0f;
     return scale;
 }
-// The game's place for the cards, in screen pixels. It stays as it is when the window changes during a duel, and so does the picture.
+// The game's place for the cards, in screen pixels.
 static int card_place[2];
 static void __thiscall card_size(void *cards, int w, int h) {     // 00ad408d at the start, 010ce171 and 010ce1cd when the place changes
     float scale = card_scale(w, h);
     card_place[0] = w, card_place[1] = h;
     ((void (__thiscall *)(void *, int, int))0x010d08f0)(cards, (int)(w / scale), (int)(h / scale));
+}
+// The program gives the cards the window's size when they open and never again, so in a smaller window the hand and END were
+// cut off. Their control passes a new size on by itself (010ce140), to card_size above.
+static void card_follow(int width, int height) {
+    void *found = 0;
+    DWORD name = ((DWORD (__cdecl *)(const char *))0x00705bc0)(EXE(const char *, 0x01b55514));    // "TcgMainWindow"
+    if (!((char (__thiscall *)(void *, DWORD, void **))0x00819650)(GUI, name, &found) || !found) return;
+    void *control = ((void *(__cdecl *)(void *, int, DWORD, DWORD, int))0x00d8d382)(found, 0, 0x01b349c0, 0x01b552e0, 0);
+    if (!control || width <= 0 || height <= 0) return;
+    if (width != card_place[0] || height != card_place[1]) MOVE(control, 0, 0, width, height, 5);
 }
 // By the sizes there are, not by the scale: Qt has a smallest size.
 static void __cdecl card_point(int *at) {
@@ -425,6 +457,7 @@ __attribute__((used, section(".hooks"))) static const struct { int kind, at, was
     { BYTES, 0x010ce430, 0x1d740000, (const void *)0x90900000 },
     { CODE, 0x00ad3a34, 0x010c828b, card_drawn },
     { CODE, 0x00454a5f, 0x89a84d89, font_made },
+    { CODE, 0x0044d5ce, 0x00cc9789, window_back },
     { POINTER, 0, 0x00c29050, window_get_position },
     { POINTER, 0, 0x00c290f0, window_get_size },
     { POINTER, 0, 0x00c29170, window_get_canvas },

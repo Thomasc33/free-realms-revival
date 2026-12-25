@@ -96,6 +96,42 @@ pub fn window_room() -> Option<(f32, f32)> {
     None
 }
 
+/// The main screen's own size in real pixels, whatever its scale: the game goes full screen there. `None` where that is not
+/// known to work: not tried in Wine.
+#[cfg(windows)]
+pub fn main_screen() -> Option<(u32, u32)> {
+    use std::ffi::c_void;
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn GetDC(window: *mut c_void) -> *mut c_void;
+        fn ReleaseDC(window: *mut c_void, screen: *mut c_void) -> i32;
+    }
+    #[link(name = "gdi32")]
+    unsafe extern "system" {
+        fn GetDeviceCaps(screen: *mut c_void, what: i32) -> i32;
+    }
+    if crate::on_wine() {
+        return None;
+    }
+    let none = std::ptr::null_mut();
+    // SAFETY: the screen's context is asked for, read (DESKTOPHORZRES, DESKTOPVERTRES) and given back here.
+    let size = unsafe {
+        let screen = GetDC(none);
+        if screen.is_null() {
+            return None;
+        }
+        let size = (GetDeviceCaps(screen, 118), GetDeviceCaps(screen, 117));
+        ReleaseDC(none, screen);
+        size
+    };
+    Some((size.0.try_into().ok()?, size.1.try_into().ok()?))
+}
+
+#[cfg(not(windows))]
+pub fn main_screen() -> Option<(u32, u32)> {
+    None
+}
+
 /// The main screen has two pixels for each point, as all Macs' own screens do now.
 #[cfg(target_os = "macos")]
 pub fn retina() -> bool {
