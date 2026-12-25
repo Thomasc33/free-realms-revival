@@ -59916,32 +59916,6 @@
       "position_w": null
     },
     {
-      "spawn_guid": 100000031570,
-      "legacy_npc_id": 31570,
-      "model_id": 299,
-      "model_file_name": "hum_coffee_table_01.adr",
-      "name": null,
-      "name_string_id": null,
-      "position": [
-        -1883.326,
-        -43.3061,
-        516.6727
-      ],
-      "heading": 3.025243,
-      "capture_match": null,
-      "source": [
-        {
-          "kind": "legacy-data",
-          "evidence": "../lab/references/FreeRealms-Legacy/src/Scripts/Zone/FabledRealms.lua:4215; ../lab/references/FreeRealms-Legacy/src/Resources/Npcs.json Id=31570 (ModelId=3182, ModelFileName=hsg_int_hum_coffeetable_01_med_bbe.adr, NameId=None)."
-        },
-        {
-          "kind": "reconstructed",
-          "evidence": "(R) Drawn as model 299, the other first human coffee table: the mesh of 3182 is in no client pack."
-        }
-      ],
-      "position_w": null
-    },
-    {
       "spawn_guid": 100000032246,
       "legacy_npc_id": 32246,
       "model_id": 1855,
