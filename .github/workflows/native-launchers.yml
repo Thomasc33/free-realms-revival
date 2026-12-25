@@ -82,7 +82,11 @@ jobs:
           python3 ../packaging/home_paths.py ../dist/*
       - name: The launcher's own tests
         working-directory: launcher
-        run: cargo test --locked --no-fail-fast --lib --test auth --test patch --test release --test ui
+        run: |
+          # The launcher refuses folders behind a link, and a Mac's usual temp folder is in /var, a link to /private/var.
+          TMPDIR="$(cd "$RUNNER_TEMP" && pwd -P)"
+          export TMPDIR
+          cargo test --locked --no-fail-fast --lib --test auth --test patch --test release --test ui
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: launcher-macos-arm64
