@@ -59,4 +59,4 @@ is an admin before that. `freerealms-server help` lists all commands.
 
 **Backup:** `sudo systemctl stop free-realms-server`, then `freerealms-server backup` as above. It holds secret keys.
 
-**Update:** stop the service, unpack the new archive over the old one, run `prepare.py` again, start the service.
+**Update:** stop the service, make a backup (nothing goes back without it), unpack the new archive over the old one, run `prepare.py` again, start the service.

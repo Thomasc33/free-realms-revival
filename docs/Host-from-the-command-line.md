@@ -42,11 +42,17 @@ The download leaves out the shape of the land (570 MB). Without it creatures may
 this computer has played once, `setup` copies the land from it. Otherwise copy the folder
 `%LOCALAPPDATA%\FreeRealmsExpanded\server\terrain` from a computer that has it into your server folder.
 
-**To update:** stop the server, unpack the new download over the old one, and bring in the new world content. Your
-players and settings stay.
+**To update:** stop the server and make a backup first. Once somebody has played on the new version, the old one no longer
+opens their character, so this backup is the only way back.
 
 ```powershell
 .\freerealms-server stop
+.\freerealms-server backup
+```
+
+Then unpack the new download over the old one, and bring in the new world content. Your players and settings stay.
+
+```powershell
 .\freerealms-server setup --yes --content content
 ```
 
