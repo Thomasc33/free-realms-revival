@@ -1,0 +1,960 @@
+{
+ "assets": {
+  "v0.4.0/151f7fc5de4e_content_npcs_briarwood.json": {
+   "counts": {
+    "919387641": 2
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/35d6480df7ac_content_quests_adventurer.json": {
+   "counts": {
+    "919387640": 2
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/36c5d5212e7d_content_quest_nodes.json": {
+   "counts": {
+    "919387639": 2
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/59d2a44fcc04_content_npcs_farnum_farmstead.json": {
+   "counts": {
+    "919387642": 2
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/61d895b78f1e_content_npcs_merry_vale.json": {
+   "counts": {
+    "919387638": 2
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/627e13d7226e_content_npcs_stillwater_crossing.json": {
+   "counts": {
+    "919387695": 2
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/71c1824802d1_content_npcs_quest_spawned.json": {
+   "counts": {
+    "919387736": 2
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/81dd8932eb28_content_quests_demo_derby_driver.json": {
+   "counts": {
+    "919387701": 2
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/8dfa0364e85a_content_npcs_snowhill.json": {
+   "counts": {
+    "919387724": 2
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/9a1bb2ba554f_content_quests_soccer_star.json": {
+   "counts": {
+    "919387786": 2
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/FreeRealmsRevival-Setup-x64.exe": {
+   "counts": {
+    "919373808": 5
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/FreeRealmsRevival-x64.msi": {
+   "counts": {
+    "919373817": 4
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/FreeRealmsRevival-x86_64.AppImage": {
+   "counts": {
+    "919373820": 4
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/FreeRealmsRevival.dmg": {
+   "counts": {
+    "919373822": 4
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/SHA256SUMS.txt": {
+   "counts": {
+    "919387964": 3
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/SHA256SUMS.txt.sig": {
+   "counts": {
+    "919387997": 2
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/aded884ab371_content_housing_settings.json": {
+   "counts": {
+    "919387791": 2
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/b50ccba8ec55_content_npcs_sanctuary.json": {
+   "counts": {
+    "919387800": 2
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/c5cd8e6e2b28_content_npcs_wilds.json": {
+   "counts": {
+    "919387815": 2
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/c7fe6841fd79_content_npc_spawns_extra.json": {
+   "counts": {
+    "919387828": 2
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/e67a62f65ffc_content_quests_fisherman.json": {
+   "counts": {
+    "919387861": 2
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/fa07116aaa52_content_splash_screens.json": {
+   "counts": {
+    "919387860": 3
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/free-realms-revival_amd64.deb": {
+   "counts": {
+    "919373815": 4
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/free-realms-server-linux-x86_64.tar.gz": {
+   "counts": {
+    "919373895": 4
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/free-realms-server-windows-x86_64.zip": {
+   "counts": {
+    "919373910": 4
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/launcher-manifest.json": {
+   "counts": {
+    "919387914": 2
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/launcher-manifest.json.sig": {
+   "counts": {
+    "919387951": 1
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/osfr-account.exe": {
+   "counts": {
+    "919373907": 5
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/osfr-gateway.exe": {
+   "counts": {
+    "919373936": 5
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/osfr-launcher.exe": {
+   "counts": {
+    "919373971": 4
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/osfr-login.exe": {
+   "counts": {
+    "919373982": 5
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/server-manifest.json": {
+   "counts": {
+    "919387943": 4
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.0/server-manifest.json.sig": {
+   "counts": {
+    "919387952": 4
+   },
+   "from": "2026-12-22T03:48:12Z"
+  },
+  "v0.4.1/151f7fc5de4e_content_npcs_briarwood.json": {
+   "counts": {
+    "923746807": 0
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/35d6480df7ac_content_quests_adventurer.json": {
+   "counts": {
+    "923746796": 1
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/36c5d5212e7d_content_quest_nodes.json": {
+   "counts": {
+    "923746806": 0
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/59d2a44fcc04_content_npcs_farnum_farmstead.json": {
+   "counts": {
+    "923746798": 0
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/61d895b78f1e_content_npcs_merry_vale.json": {
+   "counts": {
+    "923746799": 0
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/627e13d7226e_content_npcs_stillwater_crossing.json": {
+   "counts": {
+    "923746917": 0
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/71c1824802d1_content_npcs_quest_spawned.json": {
+   "counts": {
+    "923746911": 0
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/81dd8932eb28_content_quests_demo_derby_driver.json": {
+   "counts": {
+    "923746931": 1
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/8dfa0364e85a_content_npcs_snowhill.json": {
+   "counts": {
+    "923746943": 0
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/9a1bb2ba554f_content_quests_soccer_star.json": {
+   "counts": {
+    "923746967": 1
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/FreeRealmsRevival-Setup-x64.exe": {
+   "counts": {
+    "923717335": 6
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/FreeRealmsRevival-x64.msi": {
+   "counts": {
+    "923717338": 3
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/FreeRealmsRevival-x86_64.AppImage": {
+   "counts": {
+    "923717343": 3
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/FreeRealmsRevival.dmg": {
+   "counts": {
+    "923717333": 3
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/SHA256SUMS.txt": {
+   "counts": {
+    "923747351": 3
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/SHA256SUMS.txt.sig": {
+   "counts": {
+    "923747352": 3
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/aded884ab371_content_housing_settings.json": {
+   "counts": {
+    "923747032": 1
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/b50ccba8ec55_content_npcs_sanctuary.json": {
+   "counts": {
+    "923747035": 0
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/c5cd8e6e2b28_content_npcs_wilds.json": {
+   "counts": {
+    "923747047": 0
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/c7fe6841fd79_content_npc_spawns_extra.json": {
+   "counts": {
+    "923747076": 0
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/e67a62f65ffc_content_quests_fisherman.json": {
+   "counts": {
+    "923747122": 0
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/fa07116aaa52_content_splash_screens.json": {
+   "counts": {
+    "923747136": 2
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/free-realms-revival_amd64.deb": {
+   "counts": {
+    "923717336": 3
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/free-realms-server-linux-x86_64.tar.gz": {
+   "counts": {
+    "923717402": 4
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/free-realms-server-windows-x86_64.zip": {
+   "counts": {
+    "923717408": 3
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/launcher-manifest.json": {
+   "counts": {
+    "923747234": 2
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/launcher-manifest.json.sig": {
+   "counts": {
+    "923747266": 2
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/osfr-account.exe": {
+   "counts": {
+    "923717421": 4
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/osfr-gateway.exe": {
+   "counts": {
+    "923717420": 4
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/osfr-launcher.exe": {
+   "counts": {
+    "923717478": 6
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/osfr-login.exe": {
+   "counts": {
+    "923717495": 4
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/server-manifest.json": {
+   "counts": {
+    "923747247": 3
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.4.1/server-manifest.json.sig": {
+   "counts": {
+    "923747274": 1
+   },
+   "from": "2026-12-22T20:22:39Z"
+  },
+  "v0.5.0/151f7fc5de4e_content_npcs_briarwood.json": {
+   "counts": {
+    "931017793": 0
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/2420df50271b_content_recipes.json": {
+   "counts": {
+    "931017783": 2
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/35d6480df7ac_content_quests_adventurer.json": {
+   "counts": {
+    "931017788": 0
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/36c5d5212e7d_content_quest_nodes.json": {
+   "counts": {
+    "931017775": 0
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/59d2a44fcc04_content_npcs_farnum_farmstead.json": {
+   "counts": {
+    "931017781": 0
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/61d895b78f1e_content_npcs_merry_vale.json": {
+   "counts": {
+    "931017893": 0
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/627e13d7226e_content_npcs_stillwater_crossing.json": {
+   "counts": {
+    "931017906": 0
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/71c1824802d1_content_npcs_quest_spawned.json": {
+   "counts": {
+    "931017910": 0
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/81dd8932eb28_content_quests_demo_derby_driver.json": {
+   "counts": {
+    "931017933": 0
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/8dfa0364e85a_content_npcs_snowhill.json": {
+   "counts": {
+    "931017969": 0
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/9a1bb2ba554f_content_quests_soccer_star.json": {
+   "counts": {
+    "931018041": 0
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/FreeRealmsRevival-Setup-x64.exe": {
+   "counts": {
+    "930996918": 3
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/FreeRealmsRevival-x64.msi": {
+   "counts": {
+    "930996921": 3
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/FreeRealmsRevival-x86_64.AppImage": {
+   "counts": {
+    "930996922": 3
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/FreeRealmsRevival.dmg": {
+   "counts": {
+    "930996919": 3
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/SHA256SUMS.txt": {
+   "counts": {
+    "931018358": 4
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/SHA256SUMS.txt.sig": {
+   "counts": {
+    "931018353": 4
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/aded884ab371_content_housing_settings.json": {
+   "counts": {
+    "931018058": 0
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/b50ccba8ec55_content_npcs_sanctuary.json": {
+   "counts": {
+    "931018047": 0
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/b652f508e984_NOTICE": {
+   "counts": {
+    "931018076": 2
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/c5cd8e6e2b28_content_npcs_wilds.json": {
+   "counts": {
+    "931018198": 0
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/c7fe6841fd79_content_npc_spawns_extra.json": {
+   "counts": {
+    "931018222": 0
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/e67a62f65ffc_content_quests_fisherman.json": {
+   "counts": {
+    "931018230": 0
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/fa07116aaa52_content_splash_screens.json": {
+   "counts": {
+    "931018245": 0
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/free-realms-revival_amd64.deb": {
+   "counts": {
+    "930996915": 3
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/free-realms-server-linux-x86_64.tar.gz": {
+   "counts": {
+    "930997019": 6
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/free-realms-server-windows-x86_64.zip": {
+   "counts": {
+    "930997042": 4
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/launcher-manifest.json": {
+   "counts": {
+    "931018244": 2
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/launcher-manifest.json.sig": {
+   "counts": {
+    "931018348": 2
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/osfr-account.exe": {
+   "counts": {
+    "930997036": 5
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/osfr-gateway.exe": {
+   "counts": {
+    "930997044": 5
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/osfr-launcher.exe": {
+   "counts": {
+    "930997090": 5
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/osfr-login.exe": {
+   "counts": {
+    "930997115": 5
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/server-manifest.json": {
+   "counts": {
+    "931018349": 5
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.0/server-manifest.json.sig": {
+   "counts": {
+    "931018354": 3
+   },
+   "from": "2026-12-23T23:11:18Z"
+  },
+  "v0.5.1/151f7fc5de4e_content_npcs_briarwood.json": {
+   "counts": {
+    "931259960": 5
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/2420df50271b_content_recipes.json": {
+   "counts": {
+    "931259958": 5
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/35d6480df7ac_content_quests_adventurer.json": {
+   "counts": {
+    "931259956": 5
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/36c5d5212e7d_content_quest_nodes.json": {
+   "counts": {
+    "931259957": 5
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/59d2a44fcc04_content_npcs_farnum_farmstead.json": {
+   "counts": {
+    "931259950": 5
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/61d895b78f1e_content_npcs_merry_vale.json": {
+   "counts": {
+    "931260108": 5
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/627e13d7226e_content_npcs_stillwater_crossing.json": {
+   "counts": {
+    "931260102": 5
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/71c1824802d1_content_npcs_quest_spawned.json": {
+   "counts": {
+    "931260066": 5
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/81dd8932eb28_content_quests_demo_derby_driver.json": {
+   "counts": {
+    "931260113": 5
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/8dfa0364e85a_content_npcs_snowhill.json": {
+   "counts": {
+    "931260112": 5
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/9a1bb2ba554f_content_quests_soccer_star.json": {
+   "counts": {
+    "931260182": 5
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/FreeRealmsRevival-Setup-x64.exe": {
+   "counts": {
+    "931235630": 5
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/FreeRealmsRevival-x64.msi": {
+   "counts": {
+    "931235625": 3
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/FreeRealmsRevival-x86_64.AppImage": {
+   "counts": {
+    "931235620": 3
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/FreeRealmsRevival.dmg": {
+   "counts": {
+    "931235633": 3
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/SHA256SUMS.txt": {
+   "counts": {
+    "931260397": 10
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/SHA256SUMS.txt.sig": {
+   "counts": {
+    "931260428": 9
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/aded884ab371_content_housing_settings.json": {
+   "counts": {
+    "931260193": 5
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/b50ccba8ec55_content_npcs_sanctuary.json": {
+   "counts": {
+    "931260192": 5
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/b652f508e984_NOTICE": {
+   "counts": {
+    "931260217": 5
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/c5cd8e6e2b28_content_npcs_wilds.json": {
+   "counts": {
+    "931260212": 5
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/c7fe6841fd79_content_npc_spawns_extra.json": {
+   "counts": {
+    "931260266": 5
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/e67a62f65ffc_content_quests_fisherman.json": {
+   "counts": {
+    "931260291": 5
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/fa07116aaa52_content_splash_screens.json": {
+   "counts": {
+    "931260301": 5
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/free-realms-revival_amd64.deb": {
+   "counts": {
+    "931235622": 3
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/free-realms-server-linux-x86_64.tar.gz": {
+   "counts": {
+    "931235761": 9
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/free-realms-server-windows-x86_64.zip": {
+   "counts": {
+    "931235776": 5
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/launcher-manifest.json": {
+   "counts": {
+    "931260314": 4
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/launcher-manifest.json.sig": {
+   "counts": {
+    "931260375": 4
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/osfr-account.exe": {
+   "counts": {
+    "931235779": 17
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/osfr-gateway.exe": {
+   "counts": {
+    "931235780": 17
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/osfr-launcher.exe": {
+   "counts": {
+    "931235883": 6
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/osfr-login.exe": {
+   "counts": {
+    "931235907": 16
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/server-manifest.json": {
+   "counts": {
+    "931260327": 39
+   },
+   "from": "2026-12-24T00:07:03Z"
+  },
+  "v0.5.1/server-manifest.json.sig": {
+   "counts": {
+    "931260377": 18
+   },
+   "from": "2026-12-24T00:07:03Z"
+  }
+ },
+ "at": "2026-12-25T19:47:18+00:00",
+ "since": "2026-12-25T19:47:18+00:00",
+ "start": {
+  "v0.4.0/151f7fc5de4e_content_npcs_briarwood.json": 2,
+  "v0.4.0/35d6480df7ac_content_quests_adventurer.json": 2,
+  "v0.4.0/36c5d5212e7d_content_quest_nodes.json": 2,
+  "v0.4.0/59d2a44fcc04_content_npcs_farnum_farmstead.json": 2,
+  "v0.4.0/61d895b78f1e_content_npcs_merry_vale.json": 2,
+  "v0.4.0/627e13d7226e_content_npcs_stillwater_crossing.json": 2,
+  "v0.4.0/71c1824802d1_content_npcs_quest_spawned.json": 2,
+  "v0.4.0/81dd8932eb28_content_quests_demo_derby_driver.json": 2,
+  "v0.4.0/8dfa0364e85a_content_npcs_snowhill.json": 2,
+  "v0.4.0/9a1bb2ba554f_content_quests_soccer_star.json": 2,
+  "v0.4.0/FreeRealmsRevival-Setup-x64.exe": 5,
+  "v0.4.0/FreeRealmsRevival-x64.msi": 4,
+  "v0.4.0/FreeRealmsRevival-x86_64.AppImage": 4,
+  "v0.4.0/FreeRealmsRevival.dmg": 4,
+  "v0.4.0/SHA256SUMS.txt": 3,
+  "v0.4.0/SHA256SUMS.txt.sig": 2,
+  "v0.4.0/aded884ab371_content_housing_settings.json": 2,
+  "v0.4.0/b50ccba8ec55_content_npcs_sanctuary.json": 2,
+  "v0.4.0/c5cd8e6e2b28_content_npcs_wilds.json": 2,
+  "v0.4.0/c7fe6841fd79_content_npc_spawns_extra.json": 2,
+  "v0.4.0/e67a62f65ffc_content_quests_fisherman.json": 2,
+  "v0.4.0/fa07116aaa52_content_splash_screens.json": 3,
+  "v0.4.0/free-realms-revival_amd64.deb": 4,
+  "v0.4.0/free-realms-server-linux-x86_64.tar.gz": 4,
+  "v0.4.0/free-realms-server-windows-x86_64.zip": 4,
+  "v0.4.0/launcher-manifest.json": 2,
+  "v0.4.0/launcher-manifest.json.sig": 1,
+  "v0.4.0/osfr-account.exe": 5,
+  "v0.4.0/osfr-gateway.exe": 5,
+  "v0.4.0/osfr-launcher.exe": 4,
+  "v0.4.0/osfr-login.exe": 5,
+  "v0.4.0/server-manifest.json": 4,
+  "v0.4.0/server-manifest.json.sig": 4,
+  "v0.4.1/151f7fc5de4e_content_npcs_briarwood.json": 0,
+  "v0.4.1/35d6480df7ac_content_quests_adventurer.json": 1,
+  "v0.4.1/36c5d5212e7d_content_quest_nodes.json": 0,
+  "v0.4.1/59d2a44fcc04_content_npcs_farnum_farmstead.json": 0,
+  "v0.4.1/61d895b78f1e_content_npcs_merry_vale.json": 0,
+  "v0.4.1/627e13d7226e_content_npcs_stillwater_crossing.json": 0,
+  "v0.4.1/71c1824802d1_content_npcs_quest_spawned.json": 0,
+  "v0.4.1/81dd8932eb28_content_quests_demo_derby_driver.json": 1,
+  "v0.4.1/8dfa0364e85a_content_npcs_snowhill.json": 0,
+  "v0.4.1/9a1bb2ba554f_content_quests_soccer_star.json": 1,
+  "v0.4.1/FreeRealmsRevival-Setup-x64.exe": 6,
+  "v0.4.1/FreeRealmsRevival-x64.msi": 3,
+  "v0.4.1/FreeRealmsRevival-x86_64.AppImage": 3,
+  "v0.4.1/FreeRealmsRevival.dmg": 3,
+  "v0.4.1/SHA256SUMS.txt": 3,
+  "v0.4.1/SHA256SUMS.txt.sig": 3,
+  "v0.4.1/aded884ab371_content_housing_settings.json": 1,
+  "v0.4.1/b50ccba8ec55_content_npcs_sanctuary.json": 0,
+  "v0.4.1/c5cd8e6e2b28_content_npcs_wilds.json": 0,
+  "v0.4.1/c7fe6841fd79_content_npc_spawns_extra.json": 0,
+  "v0.4.1/e67a62f65ffc_content_quests_fisherman.json": 0,
+  "v0.4.1/fa07116aaa52_content_splash_screens.json": 2,
+  "v0.4.1/free-realms-revival_amd64.deb": 3,
+  "v0.4.1/free-realms-server-linux-x86_64.tar.gz": 4,
+  "v0.4.1/free-realms-server-windows-x86_64.zip": 3,
+  "v0.4.1/launcher-manifest.json": 2,
+  "v0.4.1/launcher-manifest.json.sig": 2,
+  "v0.4.1/osfr-account.exe": 4,
+  "v0.4.1/osfr-gateway.exe": 4,
+  "v0.4.1/osfr-launcher.exe": 6,
+  "v0.4.1/osfr-login.exe": 4,
+  "v0.4.1/server-manifest.json": 3,
+  "v0.4.1/server-manifest.json.sig": 1,
+  "v0.5.0/151f7fc5de4e_content_npcs_briarwood.json": 0,
+  "v0.5.0/2420df50271b_content_recipes.json": 2,
+  "v0.5.0/35d6480df7ac_content_quests_adventurer.json": 0,
+  "v0.5.0/36c5d5212e7d_content_quest_nodes.json": 0,
+  "v0.5.0/59d2a44fcc04_content_npcs_farnum_farmstead.json": 0,
+  "v0.5.0/61d895b78f1e_content_npcs_merry_vale.json": 0,
+  "v0.5.0/627e13d7226e_content_npcs_stillwater_crossing.json": 0,
+  "v0.5.0/71c1824802d1_content_npcs_quest_spawned.json": 0,
+  "v0.5.0/81dd8932eb28_content_quests_demo_derby_driver.json": 0,
+  "v0.5.0/8dfa0364e85a_content_npcs_snowhill.json": 0,
+  "v0.5.0/9a1bb2ba554f_content_quests_soccer_star.json": 0,
+  "v0.5.0/FreeRealmsRevival-Setup-x64.exe": 3,
+  "v0.5.0/FreeRealmsRevival-x64.msi": 3,
+  "v0.5.0/FreeRealmsRevival-x86_64.AppImage": 3,
+  "v0.5.0/FreeRealmsRevival.dmg": 3,
+  "v0.5.0/SHA256SUMS.txt": 4,
+  "v0.5.0/SHA256SUMS.txt.sig": 4,
+  "v0.5.0/aded884ab371_content_housing_settings.json": 0,
+  "v0.5.0/b50ccba8ec55_content_npcs_sanctuary.json": 0,
+  "v0.5.0/b652f508e984_NOTICE": 2,
+  "v0.5.0/c5cd8e6e2b28_content_npcs_wilds.json": 0,
+  "v0.5.0/c7fe6841fd79_content_npc_spawns_extra.json": 0,
+  "v0.5.0/e67a62f65ffc_content_quests_fisherman.json": 0,
+  "v0.5.0/fa07116aaa52_content_splash_screens.json": 0,
+  "v0.5.0/free-realms-revival_amd64.deb": 3,
+  "v0.5.0/free-realms-server-linux-x86_64.tar.gz": 6,
+  "v0.5.0/free-realms-server-windows-x86_64.zip": 4,
+  "v0.5.0/launcher-manifest.json": 2,
+  "v0.5.0/launcher-manifest.json.sig": 2,
+  "v0.5.0/osfr-account.exe": 5,
+  "v0.5.0/osfr-gateway.exe": 5,
+  "v0.5.0/osfr-launcher.exe": 5,
+  "v0.5.0/osfr-login.exe": 5,
+  "v0.5.0/server-manifest.json": 5,
+  "v0.5.0/server-manifest.json.sig": 3,
+  "v0.5.1/151f7fc5de4e_content_npcs_briarwood.json": 5,
+  "v0.5.1/2420df50271b_content_recipes.json": 5,
+  "v0.5.1/35d6480df7ac_content_quests_adventurer.json": 5,
+  "v0.5.1/36c5d5212e7d_content_quest_nodes.json": 5,
+  "v0.5.1/59d2a44fcc04_content_npcs_farnum_farmstead.json": 5,
+  "v0.5.1/61d895b78f1e_content_npcs_merry_vale.json": 5,
+  "v0.5.1/627e13d7226e_content_npcs_stillwater_crossing.json": 5,
+  "v0.5.1/71c1824802d1_content_npcs_quest_spawned.json": 5,
+  "v0.5.1/81dd8932eb28_content_quests_demo_derby_driver.json": 5,
+  "v0.5.1/8dfa0364e85a_content_npcs_snowhill.json": 5,
+  "v0.5.1/9a1bb2ba554f_content_quests_soccer_star.json": 5,
+  "v0.5.1/FreeRealmsRevival-Setup-x64.exe": 5,
+  "v0.5.1/FreeRealmsRevival-x64.msi": 3,
+  "v0.5.1/FreeRealmsRevival-x86_64.AppImage": 3,
+  "v0.5.1/FreeRealmsRevival.dmg": 3,
+  "v0.5.1/SHA256SUMS.txt": 10,
+  "v0.5.1/SHA256SUMS.txt.sig": 9,
+  "v0.5.1/aded884ab371_content_housing_settings.json": 5,
+  "v0.5.1/b50ccba8ec55_content_npcs_sanctuary.json": 5,
+  "v0.5.1/b652f508e984_NOTICE": 5,
+  "v0.5.1/c5cd8e6e2b28_content_npcs_wilds.json": 5,
+  "v0.5.1/c7fe6841fd79_content_npc_spawns_extra.json": 5,
+  "v0.5.1/e67a62f65ffc_content_quests_fisherman.json": 5,
+  "v0.5.1/fa07116aaa52_content_splash_screens.json": 5,
+  "v0.5.1/free-realms-revival_amd64.deb": 3,
+  "v0.5.1/free-realms-server-linux-x86_64.tar.gz": 9,
+  "v0.5.1/free-realms-server-windows-x86_64.zip": 5,
+  "v0.5.1/launcher-manifest.json": 4,
+  "v0.5.1/launcher-manifest.json.sig": 4,
+  "v0.5.1/osfr-account.exe": 17,
+  "v0.5.1/osfr-gateway.exe": 17,
+  "v0.5.1/osfr-launcher.exe": 6,
+  "v0.5.1/osfr-login.exe": 16,
+  "v0.5.1/server-manifest.json": 39,
+  "v0.5.1/server-manifest.json.sig": 18
+ }
+}
