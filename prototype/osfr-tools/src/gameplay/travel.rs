@@ -460,6 +460,12 @@ impl Gameplay {
             return Ok(out);
         }
         let mut out = Outcome::default();
+        // A won battle with its results sent is over: safety is the world, not the arena's
+        // start. The client may have no results card left to close.
+        if let Some(home) = self.encounter.as_mut().and_then(EncounterEngine::leave_won_run) {
+            self.apply_encounter(home?, &mut out)?;
+            return Ok(out);
+        }
         let start = (self.encounter.as_ref())
             .and_then(EncounterEngine::zone)
             .filter(|zone| zone.zone_id == character.zone_id);

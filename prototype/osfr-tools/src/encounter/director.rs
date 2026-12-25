@@ -211,9 +211,9 @@ pub struct FightState {
     /// Enemies cannot hurt this player before then: they stood up from a knockout (the fight
     /// grace of `combat_rules.json` `revive.fight_grace_ms`).
     pub(super) guarded_until: u64,
-    /// When the tick first saw this player's run lost with its results card up (the fallback
-    /// return of `revive.lost_exit_ms` counts from it).
-    pub(super) lost_since: Option<u64>,
+    /// When the tick first saw this player's run over with its results card up (the fallback
+    /// returns `revive.lost_exit_ms` and `won_exit_ms` count from it).
+    pub(super) over_since: Option<u64>,
     /// Session-only lower bound after cancelling a card. A preview never advances the save.
     pub(super) card_instance_floor: i32,
     /// Reconfigure Atlas after a refused Go's 39/7 confirms hub removal.

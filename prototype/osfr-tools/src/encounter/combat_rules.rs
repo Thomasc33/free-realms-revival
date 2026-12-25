@@ -58,6 +58,14 @@ pub struct Revive {
     /// knockouts doesn't send you back to the over world"). 0 (or absent) keeps the old wait.
     #[serde(default)]
     pub lost_exit_ms: u64,
+    /// (R) The same fallback for a won run: longer, so that nobody reading the card or turning
+    /// the prize wheel is cut off. 0 (or absent) waits for the close, as before.
+    #[serde(default)]
+    pub won_exit_ms: u64,
+    /// (R) How long after the win the exit door ignores another click, so that a double click
+    /// does not take the player past the results card. After that the door leads home.
+    #[serde(default)]
+    pub won_door_ms: u64,
     /// (R) Server fallback: an overworld knockout with no 41/122 by then is revived at the
     /// safe location anyway, so a client that never shows the window (its 41/125 field order
     /// is inferred, not captured) cannot leave a player down.
@@ -132,6 +140,8 @@ impl CombatRules {
             || rules.revive.field_grace_ms > 10 * minute
             || rules.revive.fight_grace_ms > minute
             || rules.revive.lost_exit_ms > 10 * minute
+            || rules.revive.won_exit_ms > 10 * minute
+            || rules.revive.won_door_ms > minute
             || !(1_000..=10 * minute).contains(&rules.revive.auto_ms)
             || u64::from(rules.death_delay_ms.field.max(rules.death_delay_ms.battle)) > minute
         {
@@ -214,6 +224,8 @@ mod tests {
                 field_grace_ms: 8_000,
                 fight_grace_ms: 3_500,
                 lost_exit_ms: 20_000,
+                won_exit_ms: 60_000,
+                won_door_ms: 3_000,
                 auto_ms: 15_000,
             },
             death_delay_ms: DeathDelay {

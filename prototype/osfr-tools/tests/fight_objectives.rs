@@ -3,7 +3,7 @@
 //! the score arithmetic. The runs are replayed from facts; the knockout test also walks the
 //! engine (damage, the knockout window, the client's stand-up request).
 use osfr_tools::encounter::{
-    EncounterPhase, FightFact,
+    EncounterEngine, EncounterOutcome, EncounterPhase, FightFact,
     brain::Act,
     director::{DirectorAct, Signal, fight::GoalState},
 };
@@ -595,6 +595,60 @@ fn a_lost_run_returns_to_the_world_when_its_card_is_never_closed() {
         back.replies.iter().any(|r| r.starts_with(&[41, 0, 121, 0])),
         "the client lets go of the battle too, or it refuses the group's next one"
     );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A one-hit fight won by a click on its exit door: the time of the win, the door's guid and
+/// place. The win was paid in that click, once.
+fn won_at_the_door(engine: &mut EncounterEngine, id: u32) -> (u64, u64, [f32; 3]) {
+    enter(engine, id, 1_000);
+    let boss = engine.standing_enemies()[0].0;
+    engine.attack(boss, [0.0; 3], BRAWLER, 0, 2_000).unwrap();
+    let def = engine.fight_run().unwrap().definition();
+    let (door, at) = (def.guid(None), def.exit_spot());
+    let won = engine.handle(&click(door), 1, at, BRAWLER, 3_000).unwrap();
+    assert_eq!((won.win_completed, won.rewards.len()), (Some(id), 1), "paid by the door");
+    assert!(won.zoning.is_none(), "the results card comes first");
+    assert!(engine.tick(at, BRAWLER, 3_100).unwrap().zoning.is_none());
+    (3_100, door, at)
+}
+
+/// The way home from a won run: into the world, the client's battle let go, nothing paid again.
+fn assert_home(back: &EncounterOutcome, engine: &EncounterEngine) {
+    assert!(back.zoning.is_some(), "back to the world");
+    assert!(back.replies.iter().any(|r| r.starts_with(&[41, 0, 121, 0])));
+    assert!(back.rewards.is_empty() && back.win_completed.is_none(), "paid once");
+    assert_eq!(engine.run_phase(), None, "the run is closed");
+}
+
+/// 0.6.0 play test: a new player won, the results card never opened and nothing led home. The
+/// tick (`won_exit_ms`) and another click on the door both do now; the second half of a double
+/// click (`won_door_ms`) does not skip the card.
+#[test]
+fn a_won_run_returns_to_the_world_when_its_card_is_never_closed() {
+    let (dir, mut engine) = engine_with(&[fight(
+        631,
+        json!({
+            "kinds": {"weak": {"definition_id": 7003, "name": "Weak", "name_id": 1, "model_id": 3,
+                               "max_health": 1}},
+            "actors": {"boss": {"definition": "weak", "at": [0, 0, 1]}},
+            "objectives": [{"id": "boss", "kind": "defeat", "text_id": 14, "target": {"actor": "boss"}}]
+        }),
+    )]);
+    let (shown, door, at) = won_at_the_door(&mut engine, 631);
+    let mut waiting = engine.clone();
+    let early = waiting.tick(at, BRAWLER, shown + 30_000).unwrap();
+    assert!(early.zoning.is_none(), "time to read the card and turn the wheel");
+    let back = waiting.tick(at, BRAWLER, shown + 600_001).unwrap();
+    assert_home(&back, &waiting);
+
+    let twice = engine.handle(&click(door), 1, at, BRAWLER, shown + 200).unwrap();
+    assert!(twice.zoning.is_none(), "a double click leaves the card alone");
+    let far = [at[0] + 50.0, at[1], at[2]];
+    let distant = engine.handle(&click(door), 1, far, BRAWLER, shown + 60_001).unwrap();
+    assert!(distant.zoning.is_none(), "only from beside the door");
+    let back = engine.handle(&click(door), 1, at, BRAWLER, shown + 60_001).unwrap();
+    assert_home(&back, &engine);
     let _ = std::fs::remove_dir_all(dir);
 }
 

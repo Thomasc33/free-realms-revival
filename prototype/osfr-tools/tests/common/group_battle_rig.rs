@@ -537,12 +537,17 @@ impl Rig {
 
     /// `guid` leaves the run (41/109) and loads back into the open world.
     pub fn leaves_battle(&mut self, guid: u64, run: i32) {
-        let returning = self.host(move |s| s.test_location(guid).unwrap().0.zone_id != 0);
         let mut exit = vec![41, 0, 109, 0];
         exit.extend(0_i32.to_le_bytes());
         exit.extend(run.to_le_bytes());
+        self.goes_home(guid, &exit);
+    }
+
+    /// `guid` sends `request`, which leads out of the run, and loads back into the open world.
+    pub fn goes_home(&mut self, guid: u64, request: &[u8]) {
+        let returning = self.host(move |s| s.test_location(guid).unwrap().0.zone_id != 0);
         self.bot(guid)
-            .send_message(&bot::wrap(&exit), "41/109")
+            .send_message(&bot::wrap(request), "leaving the run")
             .unwrap();
         self.until("the player back in the world", |rig| {
             rig.host(move |s| s.test_location(guid).is_some_and(|row| row.0.zone_id == 0))

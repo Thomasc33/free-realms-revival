@@ -351,8 +351,9 @@ fn a_win_pays_every_member_once_and_a_close_returns_only_that_member() {
     assert_payout(&before_a, &after_a, &row, &prizes, WIN_XP);
     assert_payout(&before_b, &after_b, &row, &prizes, WIN_XP);
 
-    // A closes its results: only A returns. B is still in the run, still Won, unpaid again.
-    rig.leaves_battle(A, run);
+    // A's results card never opened (0.6.0 play test), so A uses Teleport to Safety: only A
+    // returns. B is still in the run, still Won, unpaid again.
+    rig.goes_home(A, &[122, 0]);
     let at_b = rig.host(|s| s.test_location(B).unwrap());
     assert_eq!((at_b.0.zone_id, at_b.1), (9600, run), "B stays in the run");
     assert_eq!(phase(&rig, B), Some(EncounterPhase::Won));

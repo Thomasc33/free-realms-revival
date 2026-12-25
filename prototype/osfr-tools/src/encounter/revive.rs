@@ -23,6 +23,8 @@ pub(super) const RETAIL_REVIVE_COST: u32 = 1_000;
 /// (R) Sanity ceiling for the data price (it also keeps the wire `i32`
 /// positive), not a tuning pin.
 const MAX_REVIVE_COST: u32 = 1_000_000;
+/// How near the exit door its click must come from, as before the win (`actor_talked`).
+const DOOR_CLICK_M: f32 = 12.0;
 
 /// `field_enemies.json` `paid_revive`: the "Revive here" price of an overworld
 /// knockout and its provenance. The client greys the paid button while the
@@ -125,27 +127,53 @@ impl EncounterEngine {
         (out, cost)
     }
 
-    /// (R) Safe location: the world checkpoint the opening already uses.
-    /// A lost run whose results card is never closed still returns the player to the world
-    /// (owner 2026-11-13: "running out of knockouts doesn't send you back to the over world").
-    /// The first tick that sees it starts the clock; a later one ends the wait.
-    pub(super) fn lost_run_exit(&mut self, now_ms: u64) -> Option<io::Result<EncounterOutcome>> {
-        let lost = (self.state.active.as_ref()).is_some_and(|a| a.phase == EncounterPhase::Lost);
-        if !lost || !self.results_presented || self.rules.revive.lost_exit_ms == 0 {
+    /// A finished run whose results card is never closed still returns the player to the world:
+    /// a lost one after `lost_exit_ms` (owner 2026-11-13: "running out of knockouts doesn't send
+    /// you back to the over world"), a won one after `won_exit_ms`, long enough for the card and
+    /// its prize wheel. The win was paid when it happened, so nothing is paid or lost here.
+    /// The first tick that sees the card up starts the clock; a later one ends the wait.
+    pub(super) fn unclosed_results_exit(&mut self, now_ms: u64) -> Option<io::Result<EncounterOutcome>> {
+        let wait = match self.state.active.as_ref()?.phase {
+            EncounterPhase::Lost => self.rules.revive.lost_exit_ms,
+            EncounterPhase::Won => self.rules.revive.won_exit_ms,
+            _ => return None,
+        };
+        if !self.results_presented {
             return None;
         }
-        match self.fight_state.lost_since {
-            None => self.fight_state.lost_since = Some(now_ms),
-            Some(at) if now_ms >= at.saturating_add(self.rules.revive.lost_exit_ms) => {
-                // 41/121 too: nobody closed the card, so the client still holds the battle and
-                // would refuse the group's next one ("You must exit your mini-game").
-                return Some(self.exit_to_world(true));
-            }
-            Some(_) => {}
-        }
-        None
+        let since = *self.fight_state.over_since.get_or_insert(now_ms);
+        // 41/121 too: nobody closed the card, so the client still holds the battle and
+        // would refuse the group's next one ("You must exit your mini-game").
+        (wait > 0 && now_ms.saturating_sub(since) >= wait).then(|| self.exit_to_world(true))
     }
 
+    /// The player asks to go home from a won run whose results were sent: a client that never
+    /// showed its card (or lost it) has no close button, so any way out must do. `None` while
+    /// the run is still played.
+    pub(crate) fn leave_won_run(&mut self) -> Option<io::Result<EncounterOutcome>> {
+        let won = (self.state.active.as_ref()).is_some_and(|a| a.phase == EncounterPhase::Won);
+        (won && self.results_presented).then(|| self.exit_to_world(true))
+    }
+
+    /// The exit door clicked again after the win. The click that won the run can come twice
+    /// (a double click), so the door waits `won_door_ms` for the card to open first.
+    pub(super) fn won_door_exit(
+        &mut self,
+        guid: u64,
+        position: [f32; 3],
+        now_ms: u64,
+    ) -> Option<io::Result<EncounterOutcome>> {
+        let shown = self.fight_state.over_since?;
+        let def = self.fight_run()?.definition();
+        let at_door = guid == def.guid(None)
+            && distance(position, self.ground().snapped(def.exit_spot())) <= DOOR_CLICK_M;
+        if !at_door || now_ms.saturating_sub(shown) < self.rules.revive.won_door_ms {
+            return None;
+        }
+        self.leave_won_run()
+    }
+
+    /// (R) Safe location: the world checkpoint the opening already uses.
     pub(super) fn revive_at_safe_location(&mut self, now_ms: u64) -> EncounterOutcome {
         EncounterOutcome {
             zoning: Some(self.content.world.clone()),

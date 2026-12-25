@@ -1472,6 +1472,9 @@ impl EncounterEngine {
                     self.tick_power_ups(position, now_ms, Some(guid), &mut out);
                     return Ok(out);
                 }
+                if let Some(home) = self.won_door_exit(guid, position, now_ms) {
+                    return home;
+                }
                 if self.is_battle_spawner(guid) {
                     return Ok(self.battle_screen(guid, position, profile_id));
                 }
@@ -1668,7 +1671,7 @@ impl EncounterEngine {
                 return Ok(self.revive_at_safe_location(now_ms));
             }
         }
-        if let Some(exit) = self.lost_run_exit(now_ms) {
+        if let Some(exit) = self.unclosed_results_exit(now_ms) {
             return exit;
         }
         // The run's own clock goes first, on every call: a run keeps time while the player is
@@ -1779,7 +1782,7 @@ impl EncounterEngine {
         let Some(a) = self.state.active.take() else {
             return Ok(EncounterOutcome::default());
         };
-        self.fight_state.lost_since = None;
+        self.fight_state.over_since = None;
         let mut zone = self.content.world.clone();
         zone.zone_id = a.return_location.zone_id;
         zone.position = a.return_location.position;
@@ -1846,7 +1849,7 @@ impl EncounterEngine {
         };
         a.enemies = enemies;
         a.phase = EncounterPhase::Loading;
-        self.fight_state.lost_since = None;
+        self.fight_state.over_since = None;
         let mut replies = Vec::new();
         self.release_player_statuses(&mut replies);
         let stood_up = (self.state.player_health == 0).then(|| self.knockout_state(false));

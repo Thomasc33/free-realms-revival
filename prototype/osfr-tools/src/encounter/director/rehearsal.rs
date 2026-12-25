@@ -113,7 +113,7 @@ impl EncounterEngine {
             return None;
         }
         let home = self.state.active.take()?.return_location;
-        self.fight_state.lost_since = None;
+        self.fight_state.over_since = None;
         self.run_closed();
         self.end_rehearsal();
         Some(home)

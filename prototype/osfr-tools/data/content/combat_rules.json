@@ -11,7 +11,7 @@
     "35": {"health": 1.0, "crit_percent": 3},
     "43": {"health": 1.0, "crit_percent": 3}
   },
-  "revive": {"timer_ms": 10000, "field_grace_ms": 8000, "fight_grace_ms": 3500, "lost_exit_ms": 20000, "auto_ms": 15000},
+  "revive": {"timer_ms": 10000, "field_grace_ms": 8000, "fight_grace_ms": 3500, "lost_exit_ms": 20000, "won_exit_ms": 60000, "won_door_ms": 3000, "auto_ms": 15000},
   "death_delay_ms": {"field": 0, "battle": 0},
   "player_hit_wire": false,
   "source": [
@@ -59,6 +59,11 @@
       "field": "revive",
       "kind": "reconstructed",
       "evidence": "(R) lost_exit_ms: 20 s after a lost run's results card is shown, a player who never closed it (no 26/42) is sent back to the world (owner 2026-11-13: 'when running out of knockouts it doesn't send you back to the over world'); the card's own close still leaves at once"
+    },
+    {
+      "field": "revive",
+      "kind": "reconstructed",
+      "evidence": "(R) won_exit_ms and won_door_ms: a new player won a battle in the original client, the results card never opened and nothing but a restart led home (0.6.0 play test). 60 s after the results the server sends the player back, time enough to read the card and turn the prize wheel. The exit door and Teleport to Safety lead home at once, the door only from 3 s after the win, so that a double click does not skip the card"
     },
     {
       "field": "death_delay_ms",
