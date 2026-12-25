@@ -303,7 +303,13 @@ fn a_stall_past_the_idle_budget_ends_no_rig_session() {
     stall(&mut rig);
     rig.step();
     assert!(keys.iter().all(|key| rig.live(*key)));
-    // The cause, not just the cure: the bare production step does idle them out.
+    // The bare production step does not hold a stall of its own loop against them. The clock went on.
+    stall(&mut rig);
+    rig.server.start -= Duration::from_secs(62);
+    rig.server.pace = loop_pace::LoopPace::after(Duration::from_secs(62));
+    rig.server.step().unwrap();
+    assert!(keys.iter().all(|key| rig.live(*key)));
+    // The cause, not just the cure: without a stall it does idle them out.
     stall(&mut rig);
     rig.server.step().unwrap();
     assert!(

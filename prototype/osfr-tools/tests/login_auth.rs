@@ -64,8 +64,18 @@ fn login(
     key: &SigningKey,
     now: Instant,
 ) -> Result<String, AuthError> {
-    let nonce = auth.issue_challenge(store, HANDLE, now)?;
-    let signature = key.sign(&signing_message(&SERVER, &nonce, HANDLE)?);
+    login_as(auth, store, HANDLE, key, now)
+}
+
+fn login_as(
+    auth: &mut LoginAuth,
+    store: &AccountStore,
+    handle: &str,
+    key: &SigningKey,
+    now: Instant,
+) -> Result<String, AuthError> {
+    let nonce = auth.issue_challenge(store, handle, now)?;
+    let signature = key.sign(&signing_message(&SERVER, &nonce, handle)?);
     auth.verify(
         store,
         &nonce,
@@ -170,7 +180,7 @@ fn signature_is_bound_to_server_handle_and_nonce() {
 }
 
 #[test]
-fn expiry_is_exactly_sixty_seconds_for_challenges_and_tokens() {
+fn a_challenge_lasts_one_minute_and_a_token_five() {
     let (store, _, key, mut auth, now) = setup();
     let nonce = auth.issue_challenge(&store, HANDLE, now).unwrap();
     let signature = key
@@ -188,7 +198,7 @@ fn expiry_is_exactly_sixty_seconds_for_challenges_and_tokens() {
     );
     let token = login(&mut auth, &store, &key, now).unwrap();
     assert_eq!(
-        auth.redeem(&store, token.as_bytes(), now + Duration::from_secs(60)),
+        auth.redeem(&store, token.as_bytes(), now + Duration::from_secs(300)),
         Err(AuthError::InvalidCredentials)
     );
     let token = login(&mut auth, &store, &key, now).unwrap();
@@ -196,7 +206,7 @@ fn expiry_is_exactly_sixty_seconds_for_challenges_and_tokens() {
         auth.redeem(
             &store,
             token.as_bytes(),
-            now + Duration::from_millis(59_999)
+            now + Duration::from_millis(299_999)
         )
         .is_ok()
     );
@@ -204,7 +214,7 @@ fn expiry_is_exactly_sixty_seconds_for_challenges_and_tokens() {
 
 #[test]
 fn table_caps_refuse_growth_and_expired_entries_free_capacity() {
-    let (store, _, key, mut auth, now) = setup();
+    let (store, _, _, mut auth, now) = setup();
     for _ in 0..MAX_CHALLENGES {
         auth.issue_challenge(&store, HANDLE, now).unwrap();
     }
@@ -215,15 +225,67 @@ fn table_caps_refuse_growth_and_expired_entries_free_capacity() {
     let later = now + Duration::from_secs(60);
     assert!(auth.issue_challenge(&store, HANDLE, later).is_ok());
 
+    // A full token table: the oldest one makes room once it is a minute old, and only that one.
+    let mut store = AccountStore::new();
+    let players: Vec<_> = (0..=MAX_TOKENS)
+        .map(|n| {
+            let handle = format!("player_{n}");
+            let mut seed = [9; 32];
+            seed[..2].copy_from_slice(&(n as u16).to_le_bytes());
+            let key = SigningKey::from_bytes(&seed);
+            let id = store
+                .create_account(
+                    login_handle_hash(&handle).unwrap(),
+                    AccountFlags::default(),
+                    SlotPolicy { max_characters: 2 },
+                )
+                .unwrap();
+            store
+                .add_public_key(id, &key.verifying_key().to_bytes())
+                .unwrap();
+            (handle, key, id)
+        })
+        .collect();
     let mut auth = LoginAuth::new(SERVER);
-    for _ in 0..MAX_TOKENS {
-        login(&mut auth, &store, &key, now).unwrap();
-    }
+    let enter = |auth: &mut LoginAuth, n: usize, at| {
+        login_as(auth, &store, &players[n].0, &players[n].1, at)
+    };
+    let ms = Duration::from_millis;
+    let mut tokens: Vec<_> = (0..MAX_TOKENS)
+        .map(|n| enter(&mut auth, n, now + ms(n as u64)).unwrap())
+        .collect();
+    // Player 0 gets in and starts again. The newest token took the first place in the table, and
+    // player 1 has the oldest.
+    auth.redeem(&store, tokens[0].as_bytes(), now + ms(300)).unwrap();
+    tokens[0] = enter(&mut auth, 0, now + ms(300)).unwrap();
+    let later = later + ms(1);
     assert_eq!(
-        login(&mut auth, &store, &key, now),
+        enter(&mut auth, MAX_TOKENS, later - ms(1)),
         Err(AuthError::Capacity)
     );
-    assert!(login(&mut auth, &store, &key, later).is_ok());
+    let newest = enter(&mut auth, MAX_TOKENS, later).unwrap();
+    for (n, token) in tokens.iter().chain([&newest]).enumerate() {
+        let wanted = if n == 1 { Err(AuthError::InvalidCredentials) } else { Ok(players[n].2) };
+        assert_eq!(auth.redeem(&store, token.as_bytes(), later), wanted, "player {n}");
+    }
+}
+
+#[test]
+fn a_new_token_ends_the_unused_one_of_the_same_account_and_key_only() {
+    let (mut store, id, key, mut auth, now) = setup();
+    let laptop = SigningKey::from_bytes(&[8; 32]);
+    store
+        .add_public_key(id, &laptop.verifying_key().to_bytes())
+        .unwrap();
+    let old = login(&mut auth, &store, &key, now).unwrap();
+    let other = login(&mut auth, &store, &laptop, now).unwrap();
+    let new = login(&mut auth, &store, &key, now).unwrap();
+    assert_eq!(
+        auth.redeem(&store, old.as_bytes(), now),
+        Err(AuthError::InvalidCredentials)
+    );
+    assert_eq!(auth.redeem(&store, other.as_bytes(), now), Ok(id));
+    assert_eq!(auth.redeem(&store, new.as_bytes(), now), Ok(id));
 }
 
 #[test]

@@ -15,9 +15,14 @@ impl std::fmt::Display for SaveFailed {
 }
 impl Error for SaveFailed {}
 
-/// `game_store::save`, with its error marked.
+/// `game_store::save`, with its error marked and its time watched (`slow_saves`).
 pub(super) fn save(path: &Path, snapshot: &osfr_tools::game_store::Snapshot) -> io::Result<()> {
-    osfr_tools::game_store::save(path, snapshot).map_err(marked)
+    save_as("character", path, snapshot)
+}
+
+/// [`save`] under another kind, a word for the log.
+pub(super) fn save_as(kind: &'static str, path: &Path, snapshot: &osfr_tools::game_store::Snapshot) -> io::Result<()> {
+    timed(kind, || osfr_tools::game_store::save(path, snapshot)).map_err(marked)
 }
 
 pub(super) fn marked(error: io::Error) -> io::Error {

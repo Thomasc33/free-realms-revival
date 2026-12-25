@@ -57,8 +57,9 @@ const CRASHED: u32 = 0xC000_0005;
 const STARTING: Duration = Duration::from_secs(20);
 const MAX_TRIES: u32 = 4;
 const PAUSE: Duration = Duration::from_secs(1);
-/// The login server forgets an unused session token after 60 s (`login_auth.rs` AUTH_LIFETIME), and
-/// the client needs some of that to load. An older one is replaced before another try.
+/// The login server forgets an unused session token after five minutes (`login_auth.rs`
+/// TOKEN_LIFETIME), one up to 0.6.0 after 60 s. The client needs some of that to load, so an older one
+/// is replaced before another try.
 const TOKEN_FRESH: Duration = Duration::from_secs(20);
 
 /// Everything one start needs, kept for the next.

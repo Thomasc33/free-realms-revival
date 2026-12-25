@@ -192,13 +192,13 @@ fn server_line(line: &str) -> Option<String> {
     }
     let row: Value = serde_json::from_str(line).ok()?;
     let event = row["event"].as_str().filter(|event| plain_word(event))?;
-    let known = ["listening", "auth_listening", "stopped", "session_started", "session_ended", "world_ready", "mod_loaded"];
+    let known = ["listening", "auth_listening", "stopped", "session_started", "session_ended", "session_silent", "slow_save", "world_ready", "mod_loaded"];
     let trouble = ["_error", "_failed", "_fault", "_refused", "_rejected", "_unhandled"];
     if !known.contains(&event) && !trouble.iter().any(|end| event.ends_with(end)) {
         return None;
     }
     let mut out = event.to_owned();
-    for key in ["reason", "error", "stage", "direction", "class", "opcode", "count", "dev_tools"] {
+    for key in ["reason", "error", "stage", "direction", "class", "opcode", "count", "dev_tools", "longest_pass_ms", "unknown_port_packets", "undecodable", "unacknowledged", "kind", "ms", "untold"] {
         match &row[key] {
             Value::String(text) if plain_word(text) => out += &format!(" {key}={text}"),
             Value::String(text) => out += &os_error(text),

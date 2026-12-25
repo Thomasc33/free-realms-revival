@@ -21,7 +21,12 @@ use subtle::ConstantTimeEq;
 // (R) Fixed local budgets and lifetimes; not original server limits.
 pub const MAX_CHALLENGES: usize = 256;
 pub const MAX_TOKENS: usize = 256;
+/// A challenge, which a launcher answers at once, and the pause after too many failures.
 pub const AUTH_LIFETIME: Duration = Duration::from_secs(60);
+/// A Session token: from PLAY until the client has loaded and opens its login connection. That took
+/// 75 s on a busy PC, which 60 s refused. It is still 128 random bits, good for one login, held only
+/// here and as a hash, and dead with the key it was issued for or this process.
+pub const TOKEN_LIFETIME: Duration = Duration::from_secs(300);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AuthError {
@@ -277,8 +282,18 @@ impl LoginAuth {
         handle: String,
         now: Instant,
     ) -> Result<String, AuthError> {
+        // One start of the game needs one token: a new one ends the unused one before it, such as
+        // that of a client that crashed.
+        self.tokens.retain(|token| token.account_id != account_id || token.public_key != key_bytes);
         if self.tokens.len() >= MAX_TOKENS {
-            return Err(AuthError::Capacity);
+            // The longer life must not let unused tokens keep others out for longer.
+            let oldest = (self.tokens.iter().enumerate()).min_by_key(|(_, token)| token.issued);
+            match oldest {
+                Some((index, token)) if now.saturating_duration_since(token.issued) >= AUTH_LIFETIME => {
+                    self.tokens.swap_remove(index);
+                }
+                _ => return Err(AuthError::Capacity),
+            }
         }
         for _ in 0..4 {
             // (R) 128 bits of OS entropy, encoded as 32 lowercase ASCII bytes
@@ -381,12 +396,12 @@ impl LoginAuth {
 
     /// Also safe to call from the owner's timer when no requests arrive.
     pub fn expire(&mut self, now: Instant) {
-        let fresh = |issued| {
+        let fresh = |issued, life| {
             now.checked_duration_since(issued)
-                .is_some_and(|age| age < AUTH_LIFETIME)
+                .is_some_and(|age| age < life)
         };
-        self.challenges.retain(|_, entry| fresh(entry.issued));
-        self.tokens.retain(|entry| fresh(entry.issued));
+        self.challenges.retain(|_, entry| fresh(entry.issued, AUTH_LIFETIME));
+        self.tokens.retain(|entry| fresh(entry.issued, TOKEN_LIFETIME));
     }
 }
 

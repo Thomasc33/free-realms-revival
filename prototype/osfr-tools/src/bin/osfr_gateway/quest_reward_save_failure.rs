@@ -1145,7 +1145,7 @@ fn the_save_failure_harness_is_the_real_commit_path() {
     let commit = function_body(production, "fn commit_outcome(")
         .expect("commit_outcome must exist in the gateway hub");
     let save = commit
-        .find("save(&self.state_path, &staged_gateway.snapshot())?;")
+        .find("save_as(kind, &self.state_path, &staged_gateway.snapshot())?;")
         .expect("commit_outcome must save the staged character");
     let install = commit
         .find("self.gateway = staged_gateway;")

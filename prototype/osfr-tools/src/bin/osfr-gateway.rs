@@ -55,7 +55,10 @@ mod shared_field_tick;
 mod save_failure;
 #[path = "osfr_gateway/silent_runner.rs"]
 mod silent_runner;
-use save_failure::{retry_placement, save};
+use save_failure::{retry_placement, save, save_as};
+#[path = "osfr_gateway/slow_saves.rs"]
+mod slow_saves;
+use slow_saves::timed;
 #[path = "osfr_gateway/direct_packets.rs"]
 mod direct_packets;
 #[path = "osfr_gateway/encounter_invites.rs"]
@@ -475,6 +478,7 @@ struct Session {
     position_saved_ms: Option<u64>,
     position_dirty: bool,
     last_activity: Instant,
+    silence: loop_pace::Silence,
     /// A checked login that waits for its account's silent session to be ended (`silent_owner`).
     held_login: Option<(SessionKey, Vec<u8>)>,
     packets: Bucket,
@@ -1162,6 +1166,7 @@ impl Session {
             position_saved_ms: None,
             position_dirty: false,
             last_activity: Instant::now(),
+            silence: Default::default(),
             held_login: None,
             packets: Bucket::full(PACKET_BUDGET.1, Instant::now()),
             refusals: Bucket::full(50.0, Instant::now()),
@@ -2137,11 +2142,12 @@ impl Session {
             // (R) A pose-only change (no gameplay change, zone transfer or run binding) is
             // written at most every POSITION_SAVE_MS; `tick` and logout flush it. One save per
             // accepted pose would be thousands of file writes a second at 1,000 players.
-            let deferred = outcome.state_changed
+            let pose_only = outcome.state_changed
                 && !outcome.gameplay_changed
                 && !outcome.entered_world
                 && !transfer
-                && !bound
+                && !bound;
+            let deferred = pose_only
                 && self
                     .position_saved_ms
                     .is_some_and(|saved| now_ms < saved.saturating_add(POSITION_SAVE_MS));
@@ -2150,16 +2156,15 @@ impl Session {
             if outcome.state_changed && !deferred && gift.is_none() {
                 // S17: the snapshot carries the pet roster, so an adoption's spent item and its
                 // new pet land in this ONE atomic write or not at all.
-                save(&self.state_path, &staged_gateway.snapshot())?;
+                let kind = if pose_only { "position" } else { "character" };
+                save_as(kind, &self.state_path, &staged_gateway.snapshot())?;
             }
-            persist_social_changes(world, &staged_world)?;
-            staged_world
-                .chat_settings
-                .save_changed(&world.chat_settings)?;
-            staged_world.guilds.save_changed()?;
+            timed("friends", || persist_social_changes(world, &staged_world))?;
+            timed("chat_settings", || staged_world.chat_settings.save_changed(&world.chat_settings))?;
+            timed("guilds", || staged_world.guilds.save_changed())?;
             // No later pre-commit failure may abandon a character whose claim was debited.
             if let Some(settlement) = gift {
-                settlement.commit(&self.state_path, &staged_gateway.snapshot())?;
+                timed("claim", || settlement.commit(&self.state_path, &staged_gateway.snapshot()))?;
             }
             let deliveries = staged_world.with_rides(deliveries);
             let deliveries = staged_world.with_pets(deliveries);
@@ -2435,7 +2440,7 @@ impl Session {
             .position_saved_ms
             .is_none_or(|saved| now_ms >= saved.saturating_add(POSITION_SAVE_MS));
         if self.position_dirty && due {
-            save(&self.state_path, &self.gateway.snapshot())?;
+            save_as("position", &self.state_path, &self.gateway.snapshot())?;
             self.position_dirty = false;
             self.position_saved_ms = Some(now_ms);
         }
@@ -2572,7 +2577,7 @@ fn commit_trade_parties(
     }
     if let Err(error) = serde_json::to_vec(&entries)
         .map_err(io::Error::from)
-        .and_then(|bytes| osfr_tools::character_store::replace_bytes(&journal, &bytes))
+        .and_then(|bytes| timed("trade", || osfr_tools::character_store::replace_bytes(&journal, &bytes)))
     {
         event(json!({"event":"trade_journal_refused","kind":format!("{:?}", error.kind())}));
         return Ok(None);
@@ -3145,6 +3150,7 @@ impl Server {
                                 self.sessions.insert(key, current);
                                 self.refuse("packet_budget");
                             } else {
+                                let received = current.received;
                                 let result = contain(|| {
                                     current.handle(
                                         &self.socket,
@@ -3160,6 +3166,7 @@ impl Server {
                                     self.admit_held_login(&mut current)?;
                                     Ok(done)
                                 });
+                                current.silence.note(current.received != received, self.pace.strays);
                                 match result {
                                     Ok(false) => {
                                         self.sessions.insert(key, current);
@@ -3169,6 +3176,8 @@ impl Server {
                                 }
                             }
                         }
+                    } else {
+                        self.pace.strays += 1;
                     }
                 }
                 Some(_) => {}
@@ -3254,7 +3263,8 @@ impl Server {
             } else if self.login_overdue(&current) {
                 // Not logged in yet: KeepAlive does not extend this (Security Model L6).
                 self.end_session(key, current, "login_deadline");
-            } else if current.last_activity.elapsed() > Duration::from_secs(60) {
+            } else if self.is_idle(&current) {
+                self.tell_silence(&current);
                 self.end_session(key, current, "idle_timeout");
             } else if current.kicked {
                 self.end_session(key, current, "moderation");
@@ -3959,7 +3969,7 @@ impl Server {
             let mut failed_pose = None;
             let saved = contain(|| {
                 let snapshot = session.gateway.snapshot();
-                if let Err(error) = save(&session.state_path, &snapshot) {
+                if let Err(error) = save_as("leaving", &session.state_path, &snapshot) {
                     failed_pose = Some(snapshot.character);
                     session.fault = Some(save_failure::marked(error.kind().into()));
                     return Err(error.into());
