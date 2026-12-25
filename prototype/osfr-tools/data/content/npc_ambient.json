@@ -875,10 +875,11 @@
       "text_ids": [
         8130
       ],
+      "on_approach": true,
       "radius_m": 50.0,
-      "min_interval_ms": 10000,
-      "max_interval_ms": 20000,
-      "source": "FreeRealms-Legacy, Lxzxrus and Sanctuary src/Scripts/Npc/welcomer.lua: sayLocalized(8130) 'Welcome to Free Realms!' to her visible players every 10-20 s; Npcs.json Id 2045 Samantha, NameId 19685 (= our name_string_id). Radius (R): she stands about 40 m from the new-player start, so a 50 m reach greets a player who spawns in."
+      "min_interval_ms": 120000,
+      "max_interval_ms": 120000,
+      "source": "FreeRealms-Legacy, Lxzxrus and Sanctuary src/Scripts/Npc/welcomer.lua: sayLocalized(8130) 'Welcome to Free Realms!' to her visible players every 10-20 s; Npcs.json Id 2045 Samantha, NameId 19685 (= our name_string_id). Radius (R): she stands about 40 m from the new-player start, so a 50 m reach greets a player who spawns in. (R) Once on coming near, then not again for 2 minutes: every 10-20 s filled a new player's chat."
     },
     {
       "actor_ids": [
