@@ -1,6 +1,6 @@
 # Project Map
 
-Generated from the code at `35f40108` by `scripts/project_map.py`; rerun it after a merge instead of editing by hand.
+Generated from the code at `23a9065f` by `scripts/project_map.py`; rerun it after a merge instead of editing by hand.
 System status (what works in the client) is not here: it lives in the per-game checklist sheets and native runs.
 
 Columns: module, lines, used by the gateway/gameplay hub/a binary, test files naming it, purpose (its first doc line).
@@ -42,7 +42,7 @@ Columns: module, lines, used by the gateway/gameplay hub/a binary, test files na
 | `derby_gateway.rs` | 1266 | yes | 12 | Optional ordinary-entry binding for the native demolition derby. |
 | `dev_teleport.rs` | 828 | yes | 7 | Developer-only `realm goto` relocation to a named actor in the world zone. |
 | `embedded.rs` | 11 |  | 27 | The servers and the headless client as library calls, for the mobile client (`mobile/net`): iOS starts no other programs. |
-| `encounter.rs` | 1963 | yes | 156 | Local opening encounters over community-documented native packets. |
+| `encounter.rs` | 1966 | yes | 156 | Local opening encounters over community-documented native packets. |
 | `encounter_invite.rs` | 294 |  | 4 | T440 (Shared World slice 5): the ordinary group-encounter invitation. |
 | `enemies.rs` | 854 |  | 109 | Instance-scoped enemies. |
 | `event_calendar.rs` | 791 |  | 15 | The event calendar: which events exist, what each brings, and when each runs. |
@@ -114,7 +114,7 @@ Columns: module, lines, used by the gateway/gameplay hub/a binary, test files na
 | `nameplate.rs` | 258 |  | 17 | Whose name the client draws over an actor: AddNpc (35/2) `hide_nameplate`, set the way the 2014 servers set it (nameplates piece, lead spec 2026-11-11). |
 | `net_policy.rs` | 298 | yes | 1 | Which addresses the servers may listen on and accept packets from (Security Model L1). |
 | `npc_ambient.rs` | 566 | yes | 3 | T507/T552: per-model ambient animations for passive content NPCs. |
-| `npc_interaction.rs` | 2556 | yes | 86 | Content-backed NPC interaction state for the restoration server. |
+| `npc_interaction.rs` | 2562 | yes | 86 | Content-backed NPC interaction state for the restoration server. |
 | `npc_life.rs` | 393 |  | 4 | F6 (op-P-npc-life): how a passive world actor stands: its idle pose and its floor. |
 | `npc_notifications.rs` | 131 |  | 2 | Actor notifications: the 35/10 `PlayerUpdatePacketAddNotifications` packet and the content row behind it (a minimap indicator and an overhead icon for an actor) |
 | `npc_presentation.rs` | 327 |  | 6 | T899: what an NPC's name id says about how it looks and answers a hover (`npc_presentation.json`): the hover cursor (35/12), the shop or combat marker rows (35/ |
@@ -380,7 +380,7 @@ Columns: module, lines, used by the gateway/gameplay hub/a binary, test files na
 | `encounter/brain/step.rs` | 352 |  | 220 | One decision of one enemy: what it remembers between decisions and the pure function that turns a view into acts (combat design 8.3). |
 | `encounter/brain.rs` | 179 |  | 10 | The behaviour language's runtime: one stance plus when / if / do rules per enemy (combat design section 8). |
 | `encounter/card.rs` | 312 |  | 119 | The encounter's start card (41/114 EncounterDetailsResponse) and the goal rows it lists. |
-| `encounter/combat_rules.rs` | 257 |  | 4 | Combat rules that are timing and chance, not scale: the attack gate, energy, critical hits, job identity, the knockout timers and the death delay. |
+| `encounter/combat_rules.rs` | 269 |  | 4 | Combat rules that are timing and chance, not scale: the attack gate, energy, critical hits, job identity, the knockout timers and the death delay. |
 | `encounter/combat_scale.rs` | 561 |  | 32 | The combat scale: how hard players hit, how tough they are, which levels open each weapon tier, and how enemy rows follow. |
 | `encounter/director/bind.rs` | 2120 |  | 63 | The engine side of a fight: loading the files, turning a roster into engine rows, and carrying out what a run asks for (spawns, the exit door, goal rows, the sc |
 | `encounter/director/entrances.rs` | 770 |  | 24 | The actors a player clicks to open a dungeon or a battle (`entrances.json`): a dungeon's door at its point of interest, a wandering battle's starter creature, a |
@@ -405,7 +405,7 @@ Columns: module, lines, used by the gateway/gameplay hub/a binary, test files na
 | `encounter/pickups.rs` | 580 |  | 33 | Personal ground pickups. |
 | `encounter/power_up_use.rs` | 153 |  | 0 | T222: the held combat power-up on its own action-bar key. |
 | `encounter/restore.rs` | 278 |  | 42 | L085 (Sanctuary port P4a): a potion's heal over time. |
-| `encounter/revive.rs` | 180 |  | 13 | Knockout and revive: the respawn window, the client's resume request and the reconstructed revive rules (moved out of `encounter.rs` by T402). |
+| `encounter/revive.rs` | 229 |  | 13 | Knockout and revive: the respawn window, the client's resume request and the reconstructed revive rules (moved out of `encounter.rs` by T402). |
 | `encounter/scale/catalogue.rs` | 166 |  | 198 | The enemy catalogue: the kinds of `enemies.json` as the live engine reads them (combat design section 7). |
 | `encounter/scale.rs` | 197 |  | 72 | Combat numbers by rank and tier: the one place kits, the brain and the director ask for health and damage (combat design section 5), and the enemy catalogue (se |
 | `encounter/shared.rs` | 842 |  | 252 | Shared field state: one overworld enemy simulation per instance, shared by every participant, and its engine entry points. |
@@ -414,7 +414,7 @@ Columns: module, lines, used by the gateway/gameplay hub/a binary, test files na
 | `encounter/skirmish.rs` | 148 |  | 3 | (R) A field creature outside open combat is a way into a fight, not a second target. |
 | `encounter/strikes.rs` | 279 |  | 4 | Direct hits and shared enemy-death settlement for players and allies. |
 | `encounter/threat.rs` | 95 |  | 4 | L083 (Sanctuary port P2): a field enemy's threat table. |
-| `encounter/wire.rs` | 911 | yes | 190 | Every combat packet writer (combat design section 4). |
+| `encounter/wire.rs` | 916 | yes | 190 | Every combat packet writer (combat design section 4). |
 | `encounter/wire_templates.rs` | 460 |  | 0 | Combat wire data: the values and captured packets that are bytes, not rules (combat design section 4). |
 
 ## gameplay
@@ -511,7 +511,7 @@ Columns: module, lines, used by the gateway/gameplay hub/a binary, test files na
 | `gameplay/t013_objective_events.rs` | 2661 | yes | 2 |  |
 | `gameplay/t018_station_refresh.rs` | 272 | yes | 0 |  |
 | `gameplay/tower_defense_table.rs` | 131 | yes | 0 | L962: Tower Defense's glue for `Gameplay`: Play on a Games window row offers that game, and its lifecycle and movie packets route to it. |
-| `gameplay/travel.rs` | 808 | yes | 23 | Travel: the Atlas table as content, the friend teleport and the rescues that keep a player from being stranded. |
+| `gameplay/travel.rs` | 814 | yes | 23 | Travel: the Atlas table as content, the friend teleport and the rescues that keep a player from being stranded. |
 | `gameplay/treasure_war_table.rs` | 167 | yes | 1 | Treasure War's glue for `Gameplay`: Play on the Games window row, the client's own card doors (they send the same join) or the arena keeper offers a game agains |
 | `gameplay/w104_quest_tests.rs` | 505 | yes | 0 |  |
 | `gameplay/w64_regional_quest_tests.rs` | 3280 | yes | 0 |  |
