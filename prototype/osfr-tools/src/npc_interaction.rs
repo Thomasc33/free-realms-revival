@@ -14,7 +14,7 @@ use osfr_tools::{
     content::NpcRole,
     le,
     profiles::Trainer,
-    quest_engine::{QuestEngine, QuestOutcome, QuestStatus},
+    quest_engine::{QuestDenial, QuestEngine, QuestOutcome, QuestStatus},
 };
 use serde::Deserialize;
 use std::{
@@ -1105,7 +1105,13 @@ impl NpcInteraction {
                 let engine = quests
                     .as_deref_mut()
                     .ok_or(NpcInteractionError::NeedsQuestEngine)?;
-                Ok(NpcSelection::Quest(engine.begin_turnin(quest_id, npc_id)))
+                let turnin = engine.begin_turnin(quest_id, npc_id);
+                // The menu lists every active quest this person takes back. Before its goals are
+                // done (the last is often this very talk), its row talks instead of staying silent.
+                if turnin.denial == Some(QuestDenial::Incomplete) {
+                    return Ok(NpcSelection::Talk(self.dialogue_context(npc)));
+                }
+                Ok(NpcSelection::Quest(turnin))
             }
         }
     }

@@ -448,7 +448,11 @@ fn brazenfist_referral_pays_brawler_after_relogging_as_an_adventurer() {
     let mut game = fixture.game(Some(state));
     let carlos = character_at(CARLOS);
     let before = profile_xp(&game, ADVENTURER);
-    talk_step(&mut game, &carlos, CARLOS, 1_020, "Talk to Carlos");
+    // The quest's own row in his menu talks to him too: it used to answer nothing until the
+    // talk was counted (seen in the real client).
+    let menu = interact(&mut game, &carlos, CARLOS, 1_020);
+    let own_row = npc_select(CARLOS, menu_option(&menu, 140_531));
+    assert!(send(&mut game, &carlos, &own_row, 1_021).changed);
     assert_eq!(counts(&game, REFERRAL), [1]);
     release_end_screen(&mut game, &carlos, REFERRAL, CARLOS, 140_533, 25, 1_030);
     finish_quest(&mut game, &carlos, REFERRAL, BRAWLER, 6, 25, 1_040);
