@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end test of the built Linux packages, for a throwaway Ubuntu machine such as a CI runner, on a PC or on ARM.
 # Usage: packaging/tests/linux.sh PACKAGE-FOLDER RESULTS-FOLDER VERSION
-# Needs xvfb, xdotool, imagemagick, python3-gi and Mesa. Installs and removes the .deb with sudo. The game is not started.
+# Needs xvfb, xdotool, x11-utils, imagemagick, python3-gi and Mesa. Installs and removes the .deb with sudo. The game is not started.
 set -euo pipefail
 packages="$(readlink -f "$1")"
 mkdir -p "$2"
@@ -35,7 +35,8 @@ sleep 10
 import -window root "$picture.png"
 kill "$job" 2>/dev/null
 [ -n "$window" ] || { echo 'the launcher window did not open' >&2; cat "$picture.txt" >&2; exit 1; }
-xdotool getwindowclassname "$window"
+# Ubuntu 24.04's xdotool cannot tell the class yet: WM_CLASS = "instance", "class"
+xprop -id "$window" -notype WM_CLASS | sed -n 's/^WM_CLASS = .*, "\(.*\)"$/\1/p'
 WINDOW
 chmod +x "$results/window.sh"
 opens() {
