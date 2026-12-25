@@ -23,6 +23,8 @@ use sha2::{Digest, Sha256};
 
 #[path = "inventory_item_table.rs"]
 mod item_table;
+#[path = "inventory_missing_models.rs"]
+pub(crate) mod missing_models;
 #[path = "inventory_v2_fixes.rs"]
 mod v2_fixes;
 #[path = "inventory_waiting.rs"]
@@ -497,12 +499,19 @@ pub struct ItemLook {
 pub struct Inventory {
     content: Arc<Content>,
     state: InventoryState,
+    /// The wearer's player model (`missing_models`), 0 until an identity is applied. Never saved.
+    body: i32,
 }
 
 impl Inventory {
     /// The same item catalogue with nobody's bag.
     pub(crate) fn emptied(&self) -> Self {
-        Self { content: Arc::clone(&self.content), state: empty_state() }
+        Self { content: Arc::clone(&self.content), state: empty_state(), body: 0 }
+    }
+
+    /// The same player with another `state`, checked against the content of `directory`.
+    pub(crate) fn reloaded(&self, directory: &Path, state: InventoryState) -> io::Result<Self> {
+        Ok(Self { body: self.body, ..Self::load(directory, Some(state))? })
     }
 }
 
@@ -570,7 +579,7 @@ impl Inventory {
         let state = state
             .or_else(|| content.initial_state.clone())
             .unwrap_or_else(|| content.default_state.clone());
-        let result = Self { content, state };
+        let result = Self { content, state, body: 0 };
         result.validate_content_state()?;
         result.warn_undefined_items();
         Ok(result)
@@ -584,6 +593,7 @@ impl Inventory {
         Self {
             content: Arc::new(Content::empty()),
             state: state.unwrap_or_else(empty_state),
+            body: 0,
         }
     }
 
@@ -1470,7 +1480,8 @@ impl Inventory {
             let defined = worn.and_then(|item| self.content.definitions.get(&item.definition_id));
             let shown = defined.is_some_and(|definition| {
                 let profile = self.content.profiles.get(&equipment.profile_id);
-                profile.is_some_and(|profile| profile.fits(definition, equipment.slot))
+                !self.lacks_model(definition.id)
+                    && profile.is_some_and(|profile| profile.fits(definition, equipment.slot))
             });
             let waits = worn.is_some_and(|item| defined.is_some() || !self.of_the_start(item));
             if equipment.item_id != 0 && !shown {
@@ -2061,6 +2072,9 @@ impl Inventory {
         if let Some(reason) = player.and_then(|p| ineligible(p, item, definition, profile_id, slot))
         {
             return Ok(refused(&reason));
+        }
+        if player.is_some() && self.lacks_model(definition.id) {
+            return Ok(refused(missing_models::MESSAGE));
         }
         // A save made from the captured rows has none for a later slot; `profile.slots` allows it.
         let has_row = |entry: &EquippedItem| entry.profile_id == profile_id && entry.slot == slot;

@@ -1,0 +1,132 @@
+//! The game has no model of the Oversized Ears for a pixie boy (`inventory::missing_models`): he is
+//! never sent them, cannot put them on and is not sold them; the save keeps them. A human boy has all.
+use osfr_tools::{
+    character_store::CharacterState,
+    gameplay::{Gameplay, GameplayState},
+    identity::{CharacterIdentity, NativeCreation},
+    station_cash::Wallet,
+};
+use std::path::{Path, PathBuf};
+
+const EARS: i32 = 22_928;
+/// Another Marketplace row, to have a purchase go through.
+const DANCE_FLOOR: i32 = 11_037;
+const HUMAN_BOY: i32 = 1;
+const PIXIE_BOY: i32 = 2;
+const HEAD: i32 = 1;
+const LINE: &str = "That item does not fit your character.";
+
+fn data(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("data").join(name)
+}
+
+fn enter(model: i32, state: Option<GameplayState>) -> Gameplay {
+    let mut game = Gameplay::load(&data("release"), state).unwrap();
+    let identity = CharacterIdentity {
+        guid: 1,
+        first_name: "Ari".into(),
+        last_name: "Vale".into(),
+        model,
+        head: "head.adr".into(),
+        hair: "hair.adr".into(),
+        model_customization: String::new(),
+        face_paint: "none".into(),
+        skin_tone: "skin".into(),
+        eye_color: 262,
+        hair_color: 116,
+        gender: 1,
+        creation: NativeCreation {
+            first_name: "Ari".into(),
+            last_name: "Vale".into(),
+            temporary_first_name: String::new(),
+            temporary_last_name: String::new(),
+            choices: [0; 21],
+        },
+        attachments: Vec::new(),
+    };
+    game.apply_identity(&identity).unwrap();
+    game
+}
+
+fn send(game: &mut Gameplay, packet: &[u8]) -> Vec<Vec<u8>> {
+    let who = CharacterState { guid: 1, zone_id: 0, position: [0.0; 3], rotation: [1.0, 0.0, 0.0] };
+    game.handle_in_world(packet, &who, 1_000).unwrap().replies
+}
+
+/// 66/3: one unit from the Marketplace (store 1).
+fn order(item: i32) -> Vec<u8> {
+    let text = |out: &mut Vec<u8>, text: &str| {
+        out.extend((text.len() as u32).to_le_bytes());
+        out.extend(text.as_bytes());
+    };
+    let mut out = vec![66, 0, 3, 0];
+    ["", ""].iter().for_each(|t| text(&mut out, t));
+    out.extend(item.to_le_bytes());
+    ["en_US", "", "", ""].iter().for_each(|t| text(&mut out, t));
+    [1, item as u32, 1, 1].iter().for_each(|v| out.extend(v.to_le_bytes()));
+    ["0", ""].iter().for_each(|t| text(&mut out, t));
+    out
+}
+
+fn says(replies: &[Vec<u8>], text: &str) -> bool {
+    replies.iter().any(|packet| packet.windows(text.len()).any(|part| part == text.as_bytes()))
+}
+
+fn instance(state: &GameplayState) -> Option<i32> {
+    state.inventory.items.iter().find(|item| item.definition_id == EARS).map(|item| item.id)
+}
+
+fn on_the_head(inventory: &osfr_tools::inventory::InventoryState, job: i32) -> i32 {
+    let mut worn = inventory.equipment.iter().filter(|e| (e.profile_id, e.slot) == (job, HEAD));
+    worn.next().map_or(0, |entry| entry.item_id)
+}
+
+#[test]
+fn a_body_without_the_model_is_not_sold_or_shown_it_and_cannot_put_it_on() {
+    let rich = |model| {
+        let mut state = enter(model, None).state();
+        state.sc_wallet = Some(Wallet { balance: 1_000, welcomed: true, ..Wallet::default() });
+        enter(model, Some(state))
+    };
+    let balance = |game: &Gameplay| game.state().sc_wallet.map_or(0, |wallet| wallet.balance);
+
+    // Whoever has the model buys the ears, puts them on and wears them after the next login.
+    let mut human = rich(HUMAN_BOY);
+    send(&mut human, &order(EARS));
+    assert!(balance(&human) < 1_000);
+    let ears = instance(&human.state()).unwrap();
+    let job = human.state().profiles.unwrap().active;
+    let put_on = |id: i32| {
+        let mut packet = vec![42, 0, 3, 0];
+        [id, job, HEAD].iter().for_each(|v| packet.extend(v.to_le_bytes()));
+        packet
+    };
+    assert!(!says(&send(&mut human, &put_on(ears)), LINE));
+    let worn = human.state();
+    let human = enter(HUMAN_BOY, Some(worn));
+    assert_eq!(on_the_head(&human.shown_inventory(), job), ears);
+    assert!(says(&[human.profile_attachments(job).unwrap()], "head_giantears"));
+
+    // The other pays nothing and is told why, also right after a purchase that went through.
+    let mut pixie = rich(PIXIE_BOY);
+    send(&mut pixie, &order(DANCE_FLOOR));
+    let left = balance(&pixie);
+    assert!(left < 1_000);
+    assert!(says(&send(&mut pixie, &order(EARS)), LINE));
+    assert_eq!((balance(&pixie), instance(&pixie.state())), (left, None));
+
+    // One who bought them from an older release: worn in the save, not shown, and not put on again.
+    let mut state = pixie.state();
+    let next = state.inventory.next_instance_id.unwrap() as i32;
+    let row = human.state().inventory.items.into_iter().find(|item| item.id == ears).unwrap();
+    state.inventory.items.push(osfr_tools::inventory::InventoryItem { id: next, ..row });
+    state.inventory.next_instance_id = Some(i64::from(next) + 1);
+    let head = |e: &&mut osfr_tools::inventory::EquippedItem| (e.profile_id, e.slot) == (job, HEAD);
+    state.inventory.equipment.iter_mut().find(head).unwrap().item_id = next;
+    let mut pixie = enter(PIXIE_BOY, Some(state));
+    assert_eq!(on_the_head(&pixie.shown_inventory(), job), 0);
+    assert!(!says(&[pixie.profile_attachments(job).unwrap()], "head_giantears"));
+    let replies = send(&mut pixie, &put_on(next));
+    assert!(says(&replies, LINE) && !says(&replies, "head_giantears"));
+    assert_eq!(on_the_head(&pixie.state().inventory, job), next, "the save keeps them");
+}

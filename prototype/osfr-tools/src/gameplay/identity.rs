@@ -5,6 +5,7 @@ impl Gameplay {
     pub fn apply_identity(&mut self, identity: &CharacterIdentity) -> io::Result<bool> {
         self.remember_identity_look(identity);
         self.set_character_name(identity.display_name());
+        self.inventory.set_body(identity.model);
         if self.profiles.is_none() {
             return Ok(false);
         }
