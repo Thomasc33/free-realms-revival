@@ -5,7 +5,7 @@
 //! at the first tent or fence. This searches a small grid of steps over the ground, refusing
 //! the ones a baked obstacle blocks, and keeps only the corners.
 
-use crate::terrain::Terrain;
+use crate::{obstacles::Work, terrain::Terrain};
 use std::{
     cmp::Reverse,
     collections::{BinaryHeap, HashMap},
@@ -15,15 +15,18 @@ use std::{
 const CELL: f32 = 2.0;
 /// Near enough to the goal: the goal can be a hut or a person behind a counter.
 const NEAR_M: f32 = 3.5;
-/// Half a walker's width; both sides of a step must be free.
+/// Half a walker's width; the middle and both sides of a step must be free.
 const HALF_WIDTH_M: f32 = 0.5;
 /// What a walker steps over, and how tall it is: the values the enemies' chase uses.
 const STEP_UP_M: f32 = 0.5;
 const BODY_M: f32 = 1.8;
 /// The steepest climb, height per metre of ground.
 const MAX_CLIMB: f32 = 1.2;
-/// Steps one request may test; then the straight line stands, as without obstacles.
-const MAX_CHECKS: u32 = 6_000;
+/// What a step costs besides the triangles it is tested against, in triangles.
+const STEP_WORK: usize = 40;
+/// Places the search still looks at for one with a free walk all the way to the goal, once it
+/// has one near the goal.
+const LOOK_ON: u32 = 40;
 
 type Point = [f32; 4];
 type Cell = (i32, i32);
@@ -35,7 +38,7 @@ fn flat(a: Point, b: Point) -> f32 {
 struct Ground<'a> {
     terrain: &'a Terrain,
     zone: u32,
-    checks: u32,
+    work: &'a mut Work,
 }
 
 impl Ground<'_> {
@@ -43,20 +46,22 @@ impl Ground<'_> {
         Some([x, self.terrain.height_at(self.zone, x, z)?, z, 1.0])
     }
 
-    /// One short step, tested along both sides of the walker.
+    /// One short step, tested along the middle and both sides of the walker.
     fn free(&mut self, a: Point, b: Point) -> bool {
-        self.checks += 1;
+        self.work.spend(STEP_WORK);
         let length = flat(a, b);
-        if self.checks > MAX_CHECKS || (a[1] - b[1]).abs() > MAX_CLIMB * length {
+        if self.work.0 == 0 || (a[1] - b[1]).abs() > MAX_CLIMB * length {
             return false;
         }
         if length <= f32::EPSILON {
             return true;
         }
         let (x, z) = ((b[2] - a[2]) / length * HALF_WIDTH_M, (a[0] - b[0]) / length * HALF_WIDTH_M);
-        [1.0, -1.0].into_iter().all(|side| {
+        [0.0, 1.0, -1.0].into_iter().all(|side| {
             let beside = |p: Point| [p[0] + x * side, p[1], p[2] + z * side];
-            !self.terrain.obstacles().segment_blocked(self.zone, beside(a), beside(b), STEP_UP_M, BODY_M)
+            let hit = self.terrain.obstacles()
+                .segment_blocked_for(self.zone, beside(a), beside(b), STEP_UP_M, BODY_M, self.work);
+            hit == Some(false)
         })
     }
 
@@ -77,16 +82,28 @@ impl Ground<'_> {
     }
 }
 
-/// The corners between `from` and `to` when the straight walk is blocked and a way around
-/// exists; `None` keeps the straight line.
-pub(super) fn around(terrain: &Terrain, zone: u32, from: Point, to: Point) -> Option<Vec<Point>> {
+pub(super) enum Way {
+    /// The straight walk is free.
+    Straight,
+    /// The corners of the way around.
+    Around(Vec<Point>),
+    /// No way around, or none found for the work allowed: the straight line stands.
+    None,
+}
+
+/// The way from `from` to `to` for what `work` still allows.
+pub(super) fn around(terrain: &Terrain, zone: u32, from: Point, to: Point, work: &mut Work) -> Way {
     if !terrain.obstacles().has(zone) {
-        return None;
+        return Way::Straight;
     }
-    let mut ground = Ground { terrain, zone, checks: 0 };
+    let mut ground = Ground { terrain, zone, work };
     if ground.clear(from, to, NEAR_M) {
-        return None;
+        return Way::Straight;
     }
+    search(&mut ground, from, to).map_or(Way::None, Way::Around)
+}
+
+fn search(ground: &mut Ground<'_>, from: Point, to: Point) -> Option<Vec<Point>> {
     let place = |ground: &Ground<'_>, (x, z): Cell| {
         ground.on(from[0] + x as f32 * CELL, from[2] + z as f32 * CELL)
     };
@@ -94,18 +111,27 @@ pub(super) fn around(terrain: &Terrain, zone: u32, from: Point, to: Point) -> Op
     let cost = |metres: f32| (metres * 1_000.0) as u64;
     let mut best: HashMap<Cell, (u64, Cell)> = HashMap::from([((0, 0), (0, (0, 0)))]);
     let mut open = BinaryHeap::from([Reverse((cost(flat(from, to)), 0, (0, 0)))]);
+    // The first place near the goal, and how many more to look at for a better one.
+    let (mut near, mut look_on) = (None, LOOK_ON);
     let goal = loop {
-        let Reverse((_, spent, cell)) = open.pop()?;
+        if near.is_some() && (look_on == 0 || ground.work.0 == 0) {
+            break near?;
+        }
+        let Some(Reverse((_, spent, cell))) = open.pop() else { break near? };
+        look_on -= u32::from(near.is_some());
         if best[&cell].0 < spent {
             continue;
         }
-        let here = if cell == (0, 0) { from } else { place(&ground, cell)? };
+        let here = if cell == (0, 0) { from } else { place(ground, cell)? };
         if flat(here, to) <= NEAR_M {
-            break cell;
+            if ground.clear(here, to, 0.0) {
+                break cell;
+            }
+            near = near.or(Some(cell));
         }
         for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
             let next = (cell.0 + dx, cell.1 + dz);
-            let Some(there) = place(&ground, next) else { continue };
+            let Some(there) = place(ground, next) else { continue };
             let total = spent + cost(flat(here, there));
             if best.get(&next).is_some_and(|&(known, _)| known <= total) || !ground.free(here, there) {
                 continue;
@@ -113,7 +139,7 @@ pub(super) fn around(terrain: &Terrain, zone: u32, from: Point, to: Point) -> Op
             best.insert(next, (total, cell));
             open.push(Reverse((total + cost(flat(there, to)), total, next)));
         }
-        if ground.checks > MAX_CHECKS {
+        if ground.work.0 == 0 && near.is_none() {
             return None;
         }
     };
@@ -122,9 +148,9 @@ pub(super) fn around(terrain: &Terrain, zone: u32, from: Point, to: Point) -> Op
         path.push(best[&path[path.len() - 1]].1);
     }
     path.reverse();
-    let path: Vec<Point> = path.into_iter().skip(1).filter_map(|cell| place(&ground, cell)).collect();
-    // Keep a corner only where the straight walk to the one after it is blocked.
-    ground.checks = 0;
+    let path: Vec<Point> = path.into_iter().skip(1).filter_map(|cell| place(ground, cell)).collect();
+    // Keep a corner only where the straight walk to the one after it is blocked (all that are
+    // left, when the work is used up).
     let (mut corners, mut here) = (Vec::new(), from);
     for pair in path.windows(2) {
         if !ground.clear(here, pair[1], 0.0) {

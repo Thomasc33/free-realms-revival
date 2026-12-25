@@ -750,7 +750,7 @@ fn the_straight_line_goes_around_a_wall() {
     let grid = terrain_support::surface([-50.0, -50.0], [150.0, 50.0], 20.0, |_, _| 3.0);
     fs::write(dir.join(format!("zone_{ZONE}.hgt")), grid.to_bytes()).unwrap();
     let mesh = osfr_tools::obstacles::ZoneObstacles::from_world_triangles(
-        [wall(40.0, -15.0, 12.0), wall(140.0, -50.0, 50.0)].concat(), osfr_tools::obstacles::CELL_M).unwrap();
+        [wall(40.0, -15.0, 12.0), wall(140.0, -50.0, 50.0), wall(25.0, -0.15, 0.15)].concat(), osfr_tools::obstacles::CELL_M).unwrap();
     fs::write(dir.join(format!("zone_{ZONE}.obs")), mesh.to_bytes()).unwrap();
     let terrain = Terrain::load(&dir).unwrap();
     fs::remove_dir_all(&dir).unwrap();
@@ -766,6 +766,9 @@ fn the_straight_line_goes_around_a_wall() {
         let at = |p: [f32; 4]| [p[0], p[1], p[2]];
         terrain.obstacles().segment_blocked(ZONE, at(pair[0]), at(pair[1]), 0.5, 1.8)
     });
+    assert!(!blocked(&points), "{points:?}");
+    // A post narrower than the walker, in the middle of the line.
+    let points = ask([35.0, 3.0, 0.0, 1.0]);
     assert!(!blocked(&points), "{points:?}");
     // A player who stood still for a while is led around it too, however often they ask.
     let mut path = Pathing::default();

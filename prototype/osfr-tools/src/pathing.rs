@@ -49,6 +49,7 @@
 //! 10 m from it who has moved less than 2 m is stalled and gets a different line — the straight
 //! route, with its final anchor shifted 3 m to the side when that repeats the last reply.
 use crate::{
+    obstacles::Work,
     road_graph::RoadGraph,
     terrain::{HeightGrid, Terrain},
 };
@@ -70,6 +71,14 @@ const MAX_RANGE_SQ: f32 = 90_000.0;
 pub const STEP: f32 = 5.0;
 /// (R) The same on a route led around things, so no corner is cut.
 const DETOUR_STEP: f32 = 2.0;
+/// (R) What the ways around things may cost one answer, in obstacle triangles looked at (about
+/// 10 ms on a 2024 laptop at worst); then the straight line stands. A session earns this much
+/// again every `SEARCH_EVERY_MS` and saves up two of them: the client asks for both kinds every 5 s.
+const ANSWER_WORK: usize = 1_500_000;
+const SEARCH_EVERY_MS: u64 = 2_000;
+/// (R) How long a stretch without a way is remembered, and how near its start counts as the same.
+const NO_WAY_MS: u64 = 30_000;
+const SAME_START_M: f32 = 5.0;
 /// Hard cap on points per reply; 300 m / `STEP` + 1 = 61 never reaches it.
 pub const MAX_POINTS: usize = 80;
 /// (R) Answered requests per second per session. The client sends one every 5 s as the
@@ -102,6 +111,60 @@ pub struct Pathing {
     window_start_ms: u64,
     used: u32,
     last_walk: Option<Box<LastWalk>>,
+    search: Search,
+}
+
+/// What this session's ways around things have cost lately, and where there was none.
+#[derive(Clone, Debug, Default)]
+struct Search {
+    /// Work spent and not yet earned back, at `at_ms`.
+    spent: usize,
+    at_ms: u64,
+    /// The last stretches without a way: from, to and when that was found.
+    no_way: Vec<([f32; 4], [f32; 4], u64)>,
+}
+
+impl Search {
+    /// The work the next answer may use.
+    fn allowance(&mut self, now_ms: u64) -> Work {
+        let earned = now_ms.saturating_sub(self.at_ms).saturating_mul(ANSWER_WORK as u64) / SEARCH_EVERY_MS;
+        self.spent = self.spent.saturating_sub(usize::try_from(earned).unwrap_or(usize::MAX));
+        self.at_ms = now_ms;
+        self.no_way.retain(|(.., at)| now_ms.saturating_sub(*at) < NO_WAY_MS);
+        Work((2 * ANSWER_WORK).saturating_sub(self.spent).min(ANSWER_WORK))
+    }
+
+    /// Lead the first and the last stretch (the client's own points to and from the road, or the
+    /// whole straight line) around what stands in the way. The roads between are free.
+    fn around_things(&mut self, terrain: &Terrain, zone: u32, mut anchors: Vec<[f32; 4]>, now_ms: u64) -> Vec<[f32; 4]> {
+        let mut work = self.allowance(now_ms);
+        let given = work.0;
+        // The first stretch has the first call on the work: the walker is there now.
+        let stretches = BTreeSet::from([1, anchors.len() - 1]);
+        let ways: Vec<_> = stretches.into_iter().map(|at| {
+            let (from, to) = (anchors[at - 1], anchors[at]);
+            let same = |a: [f32; 4], b: [f32; 4], within: f32| (a[0] - b[0]).hypot(a[2] - b[2]) <= within;
+            if self.no_way.iter().any(|(a, b, _)| same(*a, from, SAME_START_M) && same(*b, to, 1.0)) {
+                return (at, detour::Way::None);
+            }
+            let whole = work.0 == ANSWER_WORK;
+            let way = detour::around(terrain, zone, from, to, &mut work);
+            // Only a search that had the whole allowance says anything about the place.
+            if matches!(way, detour::Way::None) && (whole || work.0 > 0) {
+                self.no_way.truncate(3);
+                self.no_way.insert(0, (from, to, now_ms));
+            }
+            (at, way)
+        }).collect();
+        self.spent += given - work.0;
+        // The last stretch first: its corners do not move the first one's place.
+        for (at, way) in ways.into_iter().rev() {
+            if let detour::Way::Around(corners) = way {
+                anchors.splice(at..at, corners);
+            }
+        }
+        anchors
+    }
 }
 
 /// (R) The last kind-2 reply, so the next ask for the same target can tell a stalled
@@ -247,7 +310,7 @@ impl Pathing {
         };
         // Also for a stalled walker: a player who only paused in front of a tent stalls too.
         let plain = lines.len();
-        let anchors = around_things(terrain, zone, lines);
+        let anchors = self.search.around_things(terrain, zone, lines, now_ms);
         let step = if anchors.len() > plain { DETOUR_STEP } else { STEP };
         let points = sample(grid, &anchors, step);
         // Remember this kind-2 reply so the next ask can tell a stalled walker from one
@@ -303,18 +366,6 @@ fn beside(a: [f32; 3], b: [f32; 3], point: [f32; 4]) -> [f32; 3] {
     }
     let part = (((point[0] - a[0]) * dx + (point[2] - a[2]) * dz) / length).clamp(0.0, 1.0);
     std::array::from_fn(|k| a[k] + (b[k] - a[k]) * part)
-}
-
-/// Lead the first and the last stretch (the client's own points to and from the road, or the
-/// whole straight line) around what stands in the way. The roads between are free.
-fn around_things(terrain: &Terrain, zone: u32, mut anchors: Vec<[f32; 4]>) -> Vec<[f32; 4]> {
-    // The last stretch first: its corners do not move the first one's place.
-    for at in BTreeSet::from([1, anchors.len() - 1]).into_iter().rev() {
-        if let Some(corners) = detour::around(terrain, zone, anchors[at - 1], anchors[at]) {
-            anchors.splice(at..at, corners);
-        }
-    }
-    anchors
 }
 
 /// One point every `step` metres along the x/z polyline, with the ground height between
@@ -393,4 +444,48 @@ fn offset_final(anchors: Vec<[f32; 4]>, grid: &HeightGrid, side: f32) -> Vec<[f3
         anchors[last_idx][1] = height;
     }
     anchors
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{obstacles::{CELL_M, ZoneObstacles}, terrain::HeightGrid};
+
+    /// A goal behind walls on all sides, and much low clutter round the start: every search looks
+    /// until its work is used up. One answer, and one session, still cost no more than allowed.
+    #[test]
+    fn a_goal_without_a_way_costs_a_bounded_search() {
+        let mut ground = HeightGrid::new([-100.0, -100.0], [100.0, 100.0], 2.0).unwrap();
+        let p = |x: f32, z: f32| [x, 0.0, z];
+        ground.add_triangle([p(-100.0, -100.0), p(100.0, -100.0), p(100.0, 100.0)]);
+        ground.add_triangle([p(-100.0, -100.0), p(100.0, 100.0), p(-100.0, 100.0)]);
+        let mut faces = Vec::new();
+        for ([x0, z0], [x1, z1]) in [([40., -9.], [58., -9.]), ([58., -9.], [58., 9.]), ([58., 9.], [40., 9.]), ([40., 9.], [40., -9.])] {
+            faces.push([[x0, 0.0, z0], [x1, 0.0, z1], [x1, 5.0, z1]]);
+            faces.push([[x0, 0.0, z0], [x1, 5.0, z1], [x0, 5.0, z0]]);
+        }
+        for i in 0..12_000 {
+            let (x, z) = ((i % 110) as f32 * 0.14 - 7.7, (i / 110) as f32 * 0.14 - 7.7);
+            faces.push([[x, 0.1, z], [x + 0.1, 0.1, z], [x, 0.1, z + 0.1]]);
+        }
+        let dir = std::env::temp_dir().join(format!("osfr-path-budget-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("zone_7.hgt"), ground.to_bytes()).unwrap();
+        let mesh = ZoneObstacles::from_world_triangles(faces, CELL_M).unwrap();
+        std::fs::write(dir.join("zone_7.obs"), mesh.to_bytes()).unwrap();
+        for terrain in [Terrain::load(&dir).unwrap(), Terrain::load_paged(&dir).unwrap()] {
+            let mut search = Search::default();
+            let mut ask = |x: f32, now_ms: u64| {
+                let line = vec![[0.0, 0.0, 0.0, 1.0], [x, 0.0, 0.0, 1.0]];
+                assert_eq!(search.around_things(&terrain, 7, line.clone(), now_ms), line, "the straight line stands");
+                search.spent
+            };
+            assert_eq!(ask(49.0, 10_000), ANSWER_WORK);
+            assert_eq!(ask(49.0, 10_000), ANSWER_WORK, "the same goal is not searched again");
+            assert_eq!(ask(47.0, 10_000), 2 * ANSWER_WORK);
+            assert_eq!(ask(51.0, 10_000), 2 * ANSWER_WORK, "nothing left");
+            assert_eq!(ask(53.0, 10_000 + SEARCH_EVERY_MS), 2 * ANSWER_WORK, "one more after a while");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

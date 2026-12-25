@@ -13,6 +13,14 @@ const KEPT_TRIANGLES: usize = 16_384;
 /// (R) What a cell costs at least, so walking over open ground stays bounded too.
 const CELL_COST: usize = 16;
 
+/// (R) What one read from the file costs a [`Work`], in triangles looked at.
+const READ_WORK: usize = 200;
+/// (R) The same for each triangle such a read brings.
+const FACE_WORK: usize = 4;
+/// (R) A gap between two runs of a cell's triangles that is read through (about 1 KB) instead of
+/// starting another read.
+const READ_THROUGH: u32 = 32;
+
 type Faces = Arc<Vec<[[f32; 3]; 3]>>;
 
 #[derive(Debug)]
@@ -57,9 +65,27 @@ impl PagedZone {
         clearance: f32,
         body_height: f32,
     ) -> bool {
-        self.grid.segment_blocked_in(a, b, clearance, body_height, |col, row, budget| {
-            faces_hit(self.faces(col, row).iter(), a, b, clearance, body_height, budget)
-        })
+        self.segment_blocked_within(a, b, clearance, body_height, &mut { MAX_QUERY_TRIANGLES }).0
+    }
+
+    /// The answer, and what reading the cells for it cost.
+    pub(super) fn segment_blocked_within(
+        &self,
+        a: [f32; 3],
+        b: [f32; 3],
+        clearance: f32,
+        body_height: f32,
+        budget: &mut usize,
+    ) -> (bool, usize) {
+        let mut cost = 0;
+        let hit = self.grid.segment_blocked_in(a, b, clearance, body_height, budget, |col, row, budget| {
+            let (faces, reads) = self.faces(col, row);
+            if reads > 0 {
+                cost += reads * READ_WORK + faces.len() * FACE_WORK;
+            }
+            faces_hit(faces.iter(), a, b, clearance, body_height, budget)
+        });
+        (hit, cost)
     }
 
     pub(super) fn surface_below_where(
@@ -72,26 +98,27 @@ impl PagedZone {
         prefer: impl Fn(f32, f32) -> bool,
     ) -> Option<f32> {
         let (col, row) = self.grid.cell_of(x, z)?;
-        best_surface(self.faces(col, row).iter(), x, z, from_y, step_down, accept, prefer)
+        best_surface(self.faces(col, row).0.iter(), x, z, from_y, step_down, accept, prefer)
     }
 
+    /// A cell's triangles, and how many reads of the file they took: none for a cell still kept.
     /// A cell that cannot be read holds nothing, as a zone whose file was refused at load.
-    fn faces(&self, col: u32, row: u32) -> Faces {
+    fn faces(&self, col: u32, row: u32) -> (Faces, usize) {
         let bucket = row as usize * self.grid.cols as usize + col as usize;
         let mut pages = self.pages.lock().unwrap_or_else(PoisonError::into_inner);
-        let known = pages.recent.iter().position(|(kept, _)| *kept == bucket);
+        let known = pages.recent.iter().rposition(|(kept, _)| *kept == bucket);
         if let Some(page) = known.and_then(|at| pages.recent.remove(at)) {
             let faces = page.1.clone();
             pages.recent.push_back(page);
-            return faces;
+            return (faces, 0);
         }
-        let faces = match self.read(&mut pages.file, bucket) {
-            Ok(faces) => Arc::new(faces),
+        let (faces, reads) = match self.read(&mut pages.file, bucket) {
+            Ok((faces, reads)) => (Arc::new(faces), reads),
             Err(error) => {
                 if !std::mem::replace(&mut pages.failed, true) {
                     eprintln!("obstacles: cell {bucket}: {error}");
                 }
-                return Faces::default();
+                return (Faces::default(), 1);
             }
         };
         pages.kept += faces.len().max(CELL_COST);
@@ -102,10 +129,10 @@ impl PagedZone {
             };
             pages.kept -= dropped.len().max(CELL_COST);
         }
-        faces
+        (faces, reads)
     }
 
-    fn read(&self, file: &mut File, bucket: usize) -> Result<Vec<[[f32; 3]; 3]>, String> {
+    fn read(&self, file: &mut File, bucket: usize) -> Result<(Vec<[[f32; 3]; 3]>, usize), String> {
         let mut at = |offset: usize, bytes: &mut [u8]| {
             file.seek(SeekFrom::Start(offset as u64))
                 .and_then(|_| file.read_exact(bytes))
@@ -133,10 +160,15 @@ impl PagedZone {
         }
         let mut faces = Vec::with_capacity(ids.len());
         // The baker writes an object's triangles together, so a cell is a few runs of ids.
-        for run in ids.chunk_by(|a, b| a.checked_add(1) == Some(*b)) {
-            let mut bytes = vec![0; run.len() * 36];
-            at(HEADER + run[0] as usize * 36, &mut bytes)?;
-            for face in bytes.chunks_exact(36) {
+        let mut reads = 2;
+        for run in ids.chunk_by(|a, b| b.checked_sub(*a).is_some_and(|gap| (1..=READ_THROUGH).contains(&gap))) {
+            let (first, last) = (run[0], run[run.len() - 1]);
+            let mut bytes = vec![0; (last - first + 1) as usize * 36];
+            at(HEADER + first as usize * 36, &mut bytes)?;
+            reads += 1;
+            for id in run {
+                let from = (id - first) as usize * 36;
+                let face = &bytes[from..from + 36];
                 let mut triangle = [[0.0f32; 3]; 3];
                 for (value, bytes) in triangle.as_flattened_mut().iter_mut().zip(face.chunks_exact(4)) {
                     *value = crate::le::f32(bytes, 0)
@@ -146,7 +178,7 @@ impl PagedZone {
                 faces.push(triangle);
             }
         }
-        Ok(faces)
+        Ok((faces, reads))
     }
 }
 

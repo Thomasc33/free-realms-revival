@@ -256,7 +256,19 @@ impl ZoneObstacles {
         clearance: f32,
         body_height: f32,
     ) -> bool {
-        self.segment_blocked_in(a, b, clearance, body_height, |col, row, budget| {
+        self.segment_blocked_within(a, b, clearance, body_height, &mut { MAX_QUERY_TRIANGLES })
+    }
+
+    /// [`Self::segment_blocked`] on a budget the caller holds.
+    fn segment_blocked_within(
+        &self,
+        a: [f32; 3],
+        b: [f32; 3],
+        clearance: f32,
+        body_height: f32,
+        budget: &mut usize,
+    ) -> bool {
+        self.segment_blocked_in(a, b, clearance, body_height, budget, |col, row, budget| {
             faces_hit(self.faces(col, row), a, b, clearance, body_height, budget)
         })
     }
@@ -269,6 +281,7 @@ impl ZoneObstacles {
         b: [f32; 3],
         clearance: f32,
         body_height: f32,
+        budget: &mut usize,
         cell_hits: impl FnMut(u32, u32, &mut usize) -> bool,
     ) -> bool {
         if !a.iter().chain(&b).all(|value| value.is_finite())
@@ -282,7 +295,7 @@ impl ZoneObstacles {
         if (a[0] - b[0]).abs() <= 1e-4 && (a[2] - b[2]).abs() <= 1e-4 {
             return false;
         }
-        self.segment_hits(a, b, cell_hits)
+        self.segment_hits(a, b, budget, cell_hits)
     }
 
     /// The highest horizontal surface at `(x, z)` at or below `from_y` and at most
@@ -327,6 +340,7 @@ impl ZoneObstacles {
         &self,
         a: [f32; 3],
         b: [f32; 3],
+        budget: &mut usize,
         mut cell_hits: impl FnMut(u32, u32, &mut usize) -> bool,
     ) -> bool {
         // Only the cells the segment's x/z box overlaps can hold a hit. A segment
@@ -347,10 +361,9 @@ impl ZoneObstacles {
         let row = |z: f32| {
             (((z - self.min_z) / self.cell).floor()).clamp(0.0, (self.rows - 1) as f32) as u32
         };
-        let mut budget = MAX_QUERY_TRIANGLES;
         for row in row(low_z)..=row(high_z) {
             for col in col(low_x)..=col(high_x) {
-                if cell_hits(col, row, &mut budget) {
+                if cell_hits(col, row, budget) {
                     return true;
                 }
             }
@@ -552,16 +565,38 @@ fn faces_hit<'a>(
     body_height: f32,
     budget: &mut usize,
 ) -> bool {
+    // The box the walk's band fills; a triangle wholly beside it cannot cross the band. The
+    // margin is wider than the tolerance of the exact test.
+    const MARGIN: f32 = 0.05;
+    let low = [0, 1, 2].map(|k| a[k].min(b[k]) + if k == 1 { clearance } else { 0.0 } - MARGIN);
+    let high = [0, 1, 2].map(|k| a[k].max(b[k]) + if k == 1 { body_height } else { 0.0 } + MARGIN);
     for triangle in faces {
         if *budget == 0 {
             return true;
         }
         *budget -= 1;
+        let [u, v, w] = triangle;
+        if (0..3).any(|k| {
+            (u[k] < low[k] && v[k] < low[k] && w[k] < low[k])
+                || (u[k] > high[k] && v[k] > high[k] && w[k] > high[k])
+        }) {
+            continue;
+        }
         if triangle_crosses_band(a, b, *triangle, clearance, body_height) {
             return true;
         }
     }
     false
+}
+
+/// What one search may still spend: the triangles it looks at and the file reads behind them.
+#[derive(Debug)]
+pub(crate) struct Work(pub(crate) usize);
+
+impl Work {
+    pub(crate) fn spend(&mut self, cost: usize) {
+        self.0 = self.0.saturating_sub(cost);
+    }
 }
 
 /// Indices of the buckets that cover one axis' `[min, max]`.
@@ -834,6 +869,30 @@ impl Obstacles {
                 Zone::Loaded(mesh) => mesh.segment_blocked(a, b, clearance, body_height),
                 Zone::Paged(file) => file.segment_blocked(a, b, clearance, body_height),
             })
+    }
+
+    /// [`Self::segment_blocked`] for a search of many steps, paid from one [`Work`]; `None` when
+    /// that is used up. Each triangle looked at costs one, a cell read from its file more.
+    pub(crate) fn segment_blocked_for(
+        &self,
+        zone: u32,
+        a: [f32; 3],
+        b: [f32; 3],
+        clearance: f32,
+        body_height: f32,
+        work: &mut Work,
+    ) -> Option<bool> {
+        let Some(zone) = self.zones.get(&zone) else {
+            return Some(false);
+        };
+        let given = work.0.min(MAX_QUERY_TRIANGLES);
+        let mut budget = given;
+        let (hit, read) = match zone {
+            Zone::Loaded(mesh) => (mesh.segment_blocked_within(a, b, clearance, body_height, &mut budget), 0),
+            Zone::Paged(file) => file.segment_blocked_within(a, b, clearance, body_height, &mut budget),
+        };
+        work.spend(given - budget + read);
+        (work.0 > 0).then_some(hit)
     }
 
     pub fn surface_below(
