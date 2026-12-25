@@ -46,7 +46,10 @@ pub fn restore(world: &World, args: &Arguments) -> Result<u8, String> {
     let from = Path::new(from);
     world.must_be_stopped("restore a backup")?;
     // Everything is checked before anything is replaced.
-    Config::load(&from.join("server.conf")).map_err(|error| format!("This is not a backup: {error}"))?;
+    let mut settings =
+        Config::load(&from.join("server.conf")).map_err(|error| format!("This is not a backup: {error}"))?;
+    // Somebody else may have made the backup, and `run` starts what is in this folder: it stays this server's own.
+    settings.programs = if world.config().is_file() { world.load_config()?.programs } else { None };
     // It may be the folder of another server.
     let _source = hold_saves(from)?;
     AccountStore::load(&from.join("state").join("identity.accounts.json"))
@@ -56,7 +59,6 @@ pub fn restore(world: &World, args: &Arguments) -> Result<u8, String> {
     if !keys.iter().any(|(name, bytes)| *name == "server.id" && bytes.len() == 32) {
         return Err("This backup has no server identity (keys/server.id).".into());
     }
-    let settings = fs::read(from.join("server.conf")).map_err(|error| format!("Cannot read the settings: {error}"))?;
     if !args.has("--yes") {
         if !std::io::stdin().is_terminal() {
             return Err("Restoring replaces the players and settings of this server. Add --yes to go on.".into());
@@ -73,7 +75,7 @@ pub fn restore(world: &World, args: &Arguments) -> Result<u8, String> {
     let _lock = world.lock_run()?;
     let _saves = hold_saves(&world.data)?;
     copy_world(from, world)?;
-    if let Some(kept) = world.replace_state("before-restore", &keys, Some(&settings))? {
+    if let Some(kept) = world.replace_state("before-restore", &keys, Some(settings.text().as_bytes()))? {
         println!("What was here is kept in {}", kept.display());
     }
     println!("Restored. Check it with: freerealms-server doctor");
