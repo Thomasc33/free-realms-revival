@@ -15,6 +15,8 @@ const FAMILY_ENCOUNTER: u16 = 41;
 const FAMILY_OBJECTIVE: u16 = 45;
 const FAMILY_UI: u16 = 47;
 const HEADER_LEN: usize = 15;
+/// The daily wheel's client game type.
+const WHEEL_TYPE: i32 = 22;
 const EMPTY_REWARD_BUNDLES_BYTES: usize = 3 * 69;
 /// (R) The most goals one offer carries.
 pub const MAX_GOALS: usize = 64;
@@ -573,7 +575,11 @@ impl RunSpec {
             // which re-entered the leave and overflowed the client on a card exit (T856). L960: an
             // encounter with no end screen of its own (fishing) clears it, so that Lua restores
             // the HUD; with the flag set, 39/19 left fishing's HUD half hidden (native 2026-11-04).
-            || (self.flags[4] != 1 && !matches!(self.mode, RunMode::Encounter { .. }))
+            // The daily wheel (type 22) clears it too: its dialog path runs `HUD:showMain` while
+            // `HUD.mainShown` is still true, which stops before the action bar and the portrait.
+            || (self.flags[4] != 1
+                && self.type_id != WHEEL_TYPE
+                && !matches!(self.mode, RunMode::Encounter { .. }))
             || self.preload_file.len() > 1024
             || self
                 .preload_file
@@ -1102,26 +1108,6 @@ impl MinigameRuns {
             accepted: true,
             changed: true,
             state: Some(RunState::Lost),
-            replies,
-            ..Default::default()
-        })
-    }
-
-    /// rc-0137: end a run that has no result of its own (the daily wheel, whose movie closes
-    /// itself) through the end-screen path the client takes on 39/19 (flag `+616`): 39/18 won,
-    /// 39/47 and 39/19, as a match end sends. 39/19 alone left that screen with nothing to show
-    /// and the HUD hidden after the wheel (the L957 soccer quit, again). Nothing waits for the
-    /// screen's Close: the run is closed at once and pays nothing here.
-    pub fn close_with_end_screen(&mut self) -> io::Result<RunOutcome> {
-        let Some(run) = self.current.as_ref() else {
-            return Ok(RunOutcome::default());
-        };
-        let replies = result_packets(run.instance_id, run.spec.game_id, true, 0, 0, 0)?;
-        self.retire(RunState::Closed);
-        Ok(RunOutcome {
-            accepted: true,
-            changed: true,
-            state: Some(RunState::Closed),
             replies,
             ..Default::default()
         })

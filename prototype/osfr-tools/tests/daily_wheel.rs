@@ -155,8 +155,8 @@ fn start_wheel_offers_the_type_22_run_and_the_clients_start_launches_the_movie()
     let flags = 15 + 24 + 1 + 3 * 69 + 4;
     assert_eq!(
         offer[flags..flags + 5],
-        [1, 1, 1, 0, 1],
-        "start-screen byte +0x267 off, the rest the client default"
+        [1, 1, 1, 0, 0],
+        "start-screen byte +0x267 and end-dialog byte +0x268 off, the rest the client default"
     );
     assert!(!out.changed, "a session-only run marks no save");
 
@@ -201,10 +201,11 @@ fn leaving_the_wheel_frees_the_player_and_costs_no_spin() {
     let (mut game, _entry, _scratch) = session(None);
     open(&mut game);
     send(&mut game, &lifecycle(5, FIRST_INSTANCE));
-    // The HUD's Leave (39/6) ends like the movie's Close: 39/19 alone left the HUD hidden.
+    // Leave (39/6) is answered with 39/19 alone; the offer's cleared end-dialog flag makes the
+    // client bring its HUD back on it.
     let left = send(&mut game, &lifecycle(6, FIRST_INSTANCE));
     let kinds: Vec<_> = left.replies.iter().map(|packet| packet[..3].to_vec()).collect();
-    assert_eq!(kinds, [[39, 0, 18], [39, 0, 47], [39, 0, 19]]);
+    assert_eq!(kinds, [[39, 0, 19]]);
     assert_eq!(game.state().last_spin_day, None, "no spin used");
     // The player is free again: the wheel opens anew, on the next instance id.
     assert_eq!(open(&mut game), FIRST_INSTANCE + 1);

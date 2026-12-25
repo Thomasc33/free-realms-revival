@@ -81,8 +81,7 @@
 
 use crate::{
     minigame::{
-        MinigameRuns, RunMode, RunOutcome, RunSpec, RunState, family39_header, movie_text,
-        payload_packet,
+        MinigameRuns, RunMode, RunOutcome, RunSpec, movie_text, payload_packet, state_remove_packet,
     },
     power_ups::{Rng, pick_weighted},
     rewards::{ItemGrant, RewardDisplay, RewardGrant},
@@ -294,6 +293,9 @@ impl Content {
         // `009bfdb0` passes flags[3] (+0x267) as "show the start screen": off, the client starts
         // the run by itself.
         spec.flags[3] = 0;
+        // The wheel has no end page, so its 39/19 takes the client's no-end-screen path, the one
+        // that brings the HUD back (see `RunSpec::validate`).
+        spec.flags[4] = 0;
         spec
     }
 
@@ -577,22 +579,12 @@ impl DailyWheel {
 
     /// A lifecycle packet naming the wheel's current or just-ended run (39/5 start, 39/6 leave,
     /// 39/7 acknowledgement); `None` leaves every other packet to later owners. A leave mid-turn
-    /// still delivers the prize the spin already paid. Once the movie runs, the HUD's Leave ends
-    /// like the movie's own Close: 39/19 alone left the HUD hidden (native 2026-12-25).
+    /// still delivers the prize the spin already paid.
     pub fn route(&mut self, packet: &[u8]) -> io::Result<Option<RunOutcome>> {
         if !self.runs.names_run(packet) {
             return Ok(None);
         }
-        let leaves = self.runs.current_instance_id().is_some_and(|id| {
-            matches!(self.runs.state(id), Some(RunState::Starting | RunState::Playing))
-                && packet == family39_header(6, id, -1)
-        });
-        let mut outcome = if leaves {
-            self.connected = false;
-            self.runs.close_with_end_screen()?
-        } else {
-            self.runs.handle_client(packet)?
-        };
+        let mut outcome = self.runs.handle_client(packet)?;
         if outcome.accepted && !self.is_active() {
             let unseen = self.take_unseen();
             outcome.replies.splice(0..0, unseen);
@@ -817,16 +809,17 @@ impl DailyWheel {
     }
 
     /// End the run from the server's side (the movie's close, or a refused payout): anything not
-    /// shown yet, then the end-screen set ending in 39/19 (`MinigameRuns::close_with_end_screen`).
-    /// rc-0137: 39/19 alone "broke the UI after finishing" the wheel (run 20261112T020333Z: the
-    /// client logged `ShowMiniGameEndDialog` with no result and the HUD stayed down). (R) No source
-    /// shows what retail showed after the wheel; this is the client's own end-screen path.
+    /// shown yet, then 39/19.
     pub fn close(&mut self) -> io::Result<Vec<Vec<u8>>> {
-        if self.runs.current_instance_id().is_none() || self.content.is_none() {
+        let (Some(instance), Some(content)) =
+            (self.runs.current_instance_id(), self.content.as_ref())
+        else {
             return Ok(Vec::new());
-        }
+        };
+        let removal = state_remove_packet(instance, content.minigame_id);
         let mut out = self.take_unseen();
-        out.extend(self.runs.close_with_end_screen()?.replies);
+        out.push(removal);
+        self.runs.disconnect();
         self.connected = false;
         Ok(out)
     }
