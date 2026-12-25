@@ -2374,8 +2374,10 @@ impl QuestEngine {
 
     /// Rehydrate every active regional record using the accept-path QuestAdd and objective wire
     /// sequence. `excluded` contains opening IDs, whose journal owns their login synchronization.
+    /// The tracked quest goes last: with auto-switch on, the client tracks every quest it is
+    /// sent, whatever the record's select byte says (`00c7cd40` case 3, `manager+0x10f8`).
     pub fn active_login_packets(&self, excluded: &BTreeSet<u32>) -> io::Result<Vec<Vec<u8>>> {
-        let active: Vec<u32> = self
+        let mut active: Vec<u32> = self
             .state
             .quests
             .iter()
@@ -2383,6 +2385,7 @@ impl QuestEngine {
                 (progress.status == QuestStatus::Active && !excluded.contains(&id)).then_some(id)
             })
             .collect();
+        active.sort_by_key(|id| self.state.selected_quest_id == Some(*id));
         let mut packets = Vec::new();
         for quest_id in active {
             let (Some(definition), Some(progress)) = (

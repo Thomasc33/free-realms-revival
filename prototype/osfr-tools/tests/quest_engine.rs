@@ -207,6 +207,25 @@ fn quest_opcodes(outcome: &quest_engine::QuestOutcome) -> Vec<(u16, u32)> {
         .collect()
 }
 
+/// With auto-switch on the client tracks every quest it is sent, so the tracked one goes last.
+#[test]
+fn login_sends_the_tracked_quest_last() {
+    let talk = |id| vec![objective(id, 1, ObjectiveKind::TalkToNpc { npc_id: 9 })];
+    let quests = [1, 2, 3].map(|id| definition(id, u64::from(id), 9, talk(1), 0));
+    let mut engine = QuestEngine::new(CHARACTER, quests.to_vec(), eligibility(8), None).unwrap();
+    for id in 1..=3 {
+        engine.offer(id, u64::from(id));
+        assert_eq!(engine.accept(id).denial, None);
+    }
+    for (tracked, order) in [(1, [2, 3, 1]), (2, [1, 3, 2]), (3, [1, 2, 3])] {
+        engine.select_quest(tracked);
+        let login = engine.active_login_packets(&BTreeSet::new()).unwrap();
+        let added = login.iter().filter(|packet| packet.starts_with(&[49, 0, 3, 0, 0, 0]));
+        let ids: Vec<u8> = added.map(|packet| packet[6]).collect();
+        assert_eq!(ids, order);
+    }
+}
+
 #[test]
 fn content_db_definitions_drive_accept_progress_and_turnin_packets() {
     let content = ContentDb::load(content_fixture()).unwrap();
