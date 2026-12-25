@@ -1789,11 +1789,17 @@ impl EncounterEngine {
         zone.position = a.return_location.position;
         zone.rotation = a.return_location.rotation;
         let results_presented = self.results_presented;
-        let mut replies = vec![
+        let was_down = self.state.player_health == 0;
+        let mut replies = Vec::new();
+        if was_down {
+            // Left while lying down: the knockout window does not come along.
+            replies.push(respawn_hide((a.encounter_id, a.instance_id)));
+        }
+        replies.extend([
             rules(false),
             combat_flag(132, 0, 0, false),
             combat_flag(133, a.encounter_id, a.instance_id, false),
-        ];
+        ]);
         if !results_presented {
             self.close_fight_bars(&a, &mut replies);
             // A guide or server exit lacks QuitMiniGame's no-score flag; unlink
@@ -1810,7 +1816,6 @@ impl EncounterEngine {
             replies.push(wire::terminate(a.encounter_id, a.instance_id));
         }
         self.release_player_statuses(&mut replies);
-        let was_down = self.state.player_health == 0;
         let rehearsal = self.in_rehearsal();
         if rehearsal {
             self.end_rehearsal();

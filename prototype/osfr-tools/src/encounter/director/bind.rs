@@ -1967,6 +1967,9 @@ impl EncounterEngine {
         out.replies.push(self.knockout_state(true));
         out.replies
             .push(wire::respawn_window(self.battle_ids(), (recover * 1000) as i32, 0));
+        // The window lays an invisible click blocker over the whole screen (`RespawnWindow:Show`),
+        // so the red X and its Leave were dead while the player lay down.
+        out.replies.extend(crate::base_ui::execute_script("ClickBlockerHighZ.Hide", &[]));
         out.feedback = Some(format!("Knocked out. Knockouts remaining: {left}."));
         true
     }

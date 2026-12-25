@@ -675,6 +675,15 @@ fn a_player_who_stands_up_takes_no_damage_for_the_fight_grace() {
         out.replies.iter().any(|r| r.starts_with(&[41, 0, sub, 0]) && r[4..12] == battle)
     };
     assert!(names_the_run(&down, 125));
+    // The window's click blocker goes again, and Leave takes a player home who still lies there.
+    let clickable = osfr_tools::base_ui::execute_script("ClickBlockerHighZ.Hide", &[]).unwrap();
+    let at = |packet: &dyn Fn(&Vec<u8>) -> bool| down.replies.iter().position(packet);
+    assert!(at(&|r| r.starts_with(&[41, 0, 125, 0])) < at(&|r| *r == clickable));
+    let mut leaving = engine.clone();
+    let quit = [&[41, 0, 109, 0][..], &battle].concat();
+    let home = leaving.handle(&quit, 1, [0.0; 3], BRAWLER, 2_100).unwrap();
+    assert!(names_the_run(&home, 126) && home.zoning.is_some());
+    assert_eq!(leaving.player_health().0, leaving.player_health().1, "home on their feet");
     for (encounter, run) in [(620_u32, instance), (621, instance + 1)] {
         let mut stale = stand_up();
         stale[4..8].copy_from_slice(&encounter.to_le_bytes());
