@@ -259,7 +259,59 @@ __attribute__((naked)) static void card_mouse(void) {        // 010ce2dd: is it 
             "popl %%ecx\n popl %%ebp\n popl %%ebx\n movb $1, %%al\n 1: ret" :: "i"(card_point));
 }
 
+__attribute__((naked)) static void card_mouse_on(void) {     // 010ce3a4: the game's own handler gets x, y as they came in
+    __asm__("movl 56(%esp), %eax\n movl %eax, 16(%esp)\n movl 60(%esp), %eax\n movl %eax, 20(%esp)\n movl $0x4065d8, %eax\n jmp *%eax");
+}
+
 typedef struct { void **calls; } Com;
+#define RELEASE(object) ((DWORD (WINAPI *)(Com *))(object)->calls[2])(object)
+
+// How the picture is drawn: number, value. Everything else the program has set makes no difference to it.
+static const DWORD card_render[][2] = {      // no depth, alpha test, culling, blending, fog, stencil, clip planes, scissors, sRGB
+    { 7, 0 }, { 8, 3 }, { 14, 0 }, { 15, 0 }, { 22, 1 }, { 27, 0 }, { 28, 0 }, { 29, 0 }, { 52, 0 }, { 128, 0 }, { 152, 0 },
+    { 162, 0xffffffff }, { 168, 15 }, { 174, 0 }, { 194, 0 } };
+static const DWORD card_sampler[][2] = { { 1, 3 }, { 2, 3 }, { 5, 2 }, { 6, 2 }, { 7, 0 }, { 9, 0 }, { 11, 0 } };   // clamp, linear, no mipmaps
+static const DWORD card_stage[][3] = { { 0, 1, 2 }, { 0, 2, 2 }, { 0, 4, 2 }, { 0, 5, 2 }, { 0, 11, 0 }, { 0, 24, 0 }, { 1, 1, 1 }, { 1, 4, 1 } };   // the texture alone
+
+// The graphics card enlarges the picture: one rectangle. (StretchRect refuses it: the texture is in the managed pool.)
+// Nothing is kept from frame to frame, so there is nothing to release before a Reset, and a lost device only makes the calls fail.
+static int card_enlarge(Com *d3d, Com *to, Com *image, int w, int h) {
+    int (WINAPI *state)(Com *, DWORD, DWORD) = d3d->calls[57], (WINAPI *stage)(Com *, DWORD, DWORD, DWORD) = d3d->calls[67],
+        (WINAPI *sampler)(Com *, DWORD, DWORD, DWORD) = d3d->calls[69], (WINAPI *set_texture)(Com *, DWORD, Com *) = d3d->calls[65],
+        (WINAPI *get_target)(Com *, DWORD, Com **) = d3d->calls[38], (WINAPI *set_target)(Com *, DWORD, Com *) = d3d->calls[37],
+        (WINAPI *get_depth)(Com *, Com **) = d3d->calls[40], (WINAPI *set_depth)(Com *, Com *) = d3d->calls[39],
+        (WINAPI *shader)(Com *, void *), (WINAPI *draw)(Com *, DWORD, DWORD, const void *, DWORD) = d3d->calls[83];
+    Com *before = 0, *target = 0, *depth = 0;
+    int about[8], done = -1;
+    if (((int (WINAPI *)(Com *, DWORD, int *))image->calls[17])(image, 0, about) < 0 || about[6] <= 0 || about[7] <= 0) return -1;   // GetLevelDesc
+    if (((int (WINAPI *)(Com *, int, Com **))d3d->calls[59])(d3d, 1, &before) < 0 || !before) return -1;      // CreateStateBlock, all
+    if (get_target(d3d, 0, &target) >= 0 && target) {
+        if (get_depth(d3d, &depth) < 0) depth = 0;
+        int begun = ((int (WINAPI *)(Com *))d3d->calls[41])(d3d) >= 0;       // refused inside a scene; then that scene is used
+        if (set_target(d3d, 0, to) >= 0) {                                   // and the whole of it becomes the viewport
+            set_depth(d3d, 0);
+            shader = d3d->calls[92], shader(d3d, 0);
+            shader = d3d->calls[107], shader(d3d, 0);
+            ((int (WINAPI *)(Com *, DWORD))d3d->calls[89])(d3d, 0x104);      // SetFVF: finished screen places and a texture place
+            for (unsigned i = 0; i < sizeof card_render / sizeof *card_render; i++) state(d3d, card_render[i][0], card_render[i][1]);
+            for (unsigned i = 0; i < sizeof card_sampler / sizeof *card_sampler; i++) sampler(d3d, 0, card_sampler[i][0], card_sampler[i][1]);
+            for (unsigned i = 0; i < sizeof card_stage / sizeof *card_stage; i++) stage(d3d, card_stage[i][0], card_stage[i][1], card_stage[i][2]);
+            set_texture(d3d, 0, image);
+            // Direct3D 9 has its pixel centres at whole numbers: half a pixel up and left.
+            float right = card_place[0] - 0.5f, bottom = card_place[1] - 0.5f, u = (float)w / about[6], v = (float)h / about[7];
+            float corners[4][6] = { { -0.5f, -0.5f, 0, 1, 0, 0 }, { right, -0.5f, 0, 1, u, 0 }, { -0.5f, bottom, 0, 1, 0, v }, { right, bottom, 0, 1, u, v } };
+            done = draw(d3d, 5, 2, corners, sizeof *corners);
+        }
+        if (begun) ((int (WINAPI *)(Com *))d3d->calls[42])(d3d);
+        set_target(d3d, 0, target);
+        set_depth(d3d, depth);
+        RELEASE(target);
+        if (depth) RELEASE(depth);
+    }
+    ((int (WINAPI *)(Com *))before->calls[5])(before);                       // Apply, after the target: that changes the viewport
+    RELEASE(before);
+    return done;
+}
 static void __thiscall card_draw(char *device, char *texture) {
     Com *from = 0, *to = *(Com **)(device + 0x1774), *image = *(Com **)(texture + 0x24), *d3d = *(Com **)(device + 0x5d8);
     int w = *(int *)(texture + 0x3c), h = *(int *)(texture + 0x40), about[8];      // D3DSURFACE_DESC; 6 and 7 are width and height
@@ -268,14 +320,14 @@ static void __thiscall card_draw(char *device, char *texture) {
         ((void (__thiscall *)(void *, void *))0x00fb07c0)(device, texture);
         return;
     }
-    // A window that became smaller cuts the picture off, as it always did.
+    if (card_enlarge(d3d, to, image, w, h) >= 0) return;
+    // The last resort, by the processor. A window that became smaller cuts the picture off, as it always did.
     RECT whole = { 0, 0, card_place[0], card_place[1] }, part = { 0, 0, w, h };
     if (whole.right > about[6]) whole.right = about[6], part.right = about[6] * w / card_place[0];
     if (whole.bottom > about[7]) whole.bottom = about[7], part.bottom = about[7] * h / card_place[1];
     if (((int (WINAPI *)(Com *, int, Com **))image->calls[18])(image, 0, &from) < 0) return;          // GetSurfaceLevel
-    if (((int (WINAPI *)(Com *, Com *, RECT *, Com *, RECT *, int))d3d->calls[34])(d3d, from, &part, to, &whole, 2) < 0)   // StretchRect, linear
-        ((int (WINAPI *)(Com *, void *, RECT *, Com *, void *, RECT *, int, DWORD))0x01111488)(to, 0, &whole, from, 0, &part, 3, 0);   // by the processor
-    ((DWORD (WINAPI *)(Com *))from->calls[2])(from);
+    ((int (WINAPI *)(Com *, void *, RECT *, Com *, void *, RECT *, int, DWORD))0x01111488)(to, 0, &whole, from, 0, &part, 3, 0);
+    RELEASE(from);
 }
 __attribute__((naked)) static void card_drawn(void) { __asm__("movl %0, %%eax\n ret" :: "i"(card_draw)); }   // 00ad3a34, was eax = the call
 
@@ -308,8 +360,8 @@ static void replace(int slot, const char *name, const void *now) {
 }
 static void __cdecl card_start(int level, const char *format, const char *line) {   // 010d1f77: loaded, not started yet
     ((void (__cdecl *)(int, const char *, const char *))0x00704dd0)(level, format, line);
-    qt = EXE(char *(WINAPI *)(LPCSTR), 0x017512d8)("QtGui4.dll");
-    if (!qt) return;
+    qt = EXE(char *(WINAPI *)(LPCSTR), 0x017512e0)("QtGui4.dll");
+    if (!qt || *(DWORD *)(qt + *(int *)(qt + 0x3c) + 0x50) < 0x6341d8) return;      // another, smaller one: its size in memory
     replace(0x491a78, "GetCursorPos", card_get_pointer);
     replace(0x4919ec, "GetClientRect", card_get_client);
 }
@@ -344,6 +396,7 @@ __attribute__((used, section(".hooks"))) static const struct { int kind, at, was
     { CALL, 0x010ce171, 0x010d08f0, card_size },
     { CALL, 0x010ce1cd, 0x010d08f0, card_size },
     { CALL, 0x010ce2dd, 0x010cff50, card_mouse },
+    { CALL, 0x010ce3a4, 0x004065d8, card_mouse_on },
     { CALL, 0x010d1f77, 0x00704dd0, card_start },
     { CODE, 0x00ad3a34, 0x010c828b, card_drawn },
     { CODE, 0x00454a5f, 0x89a84d89, font_made },
