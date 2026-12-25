@@ -313,14 +313,23 @@ fn a_host_sets_up_runs_uses_and_stops_a_server() {
     let backup = fs::read_dir(&backups).unwrap().next().unwrap().unwrap().path();
     assert!(!backup.join("keys/client-login-key.bin").exists(), "the game's key is not the host's");
     fs::remove_file(host.data.join("state/identity.accounts.json")).unwrap();
-    // A backup from somebody else does not choose which programs this server starts.
+    // A backup from somebody else does not choose which programs this server starts, also when this
+    // server's own settings are damaged: then it is the folder beside the program.
     let conf = |at: &Path| fs::read_to_string(at.join("server.conf")).unwrap();
     let programs = |text: &str| text.lines().find(|line| line.starts_with("programs =")).unwrap().to_owned();
-    let (own, theirs) = (programs(&conf(&host.data)), format!("programs = {}", std::env::temp_dir().display()));
-    fs::write(backup.join("server.conf"), conf(&backup).replace(&programs(&conf(&backup)), &theirs)).unwrap();
+    let name = |at: &Path, dir: &Path| {
+        let text = conf(at).replace(&programs(&conf(at)), &format!("programs = {}", dir.display()));
+        fs::write(at.join("server.conf"), text).unwrap();
+    };
+    name(&backup, &std::env::temp_dir());
+    name(&host.data, Path::new(env!("CARGO_BIN_EXE_osfr-gateway")).parent().unwrap());
+    let own = programs(&conf(&host.data));
     assert!(host.refused(&["restore", backup.to_str().unwrap()]).contains("--yes"));
+    assert!(host.ok(&["restore", backup.to_str().unwrap(), "--yes"]).contains("another programs folder"));
+    assert_eq!(programs(&conf(&host.data)), own);
+    fs::write(host.data.join("server.conf"), "damaged").unwrap();
     host.ok(&["restore", backup.to_str().unwrap(), "--yes"]);
-    assert!(own != theirs && programs(&conf(&host.data)) == own);
+    assert_eq!(programs(&conf(&host.data)).trim_end(), "programs =");
     assert_eq!(hex(&fs::read(host.data.join("keys/server.id")).unwrap()), identity);
     assert_eq!(AccountStore::load(&host.data.join("state/identity.accounts.json")).unwrap().characters().count(), 1);
     host.ok(&["doctor"]);

@@ -49,7 +49,10 @@ pub fn restore(world: &World, args: &Arguments) -> Result<u8, String> {
     let mut settings =
         Config::load(&from.join("server.conf")).map_err(|error| format!("This is not a backup: {error}"))?;
     // Somebody else may have made the backup, and `run` starts what is in this folder: it stays this server's own.
-    settings.programs = if world.config().is_file() { world.load_config()?.programs } else { None };
+    // Settings that are missing or damaged here mean the folder beside this program, never the backup's.
+    let own = world.load_config().ok().and_then(|own| own.programs);
+    let dropped = settings.programs.is_some() && settings.programs != own;
+    settings.programs = own;
     // It may be the folder of another server.
     let _source = hold_saves(from)?;
     AccountStore::load(&from.join("state").join("identity.accounts.json"))
@@ -77,6 +80,9 @@ pub fn restore(world: &World, args: &Arguments) -> Result<u8, String> {
     copy_world(from, world)?;
     if let Some(kept) = world.replace_state("before-restore", &keys, Some(settings.text().as_bytes()))? {
         println!("What was here is kept in {}", kept.display());
+    }
+    if dropped {
+        println!("The backup named another programs folder; this server keeps its own.");
     }
     println!("Restored. Check it with: freerealms-server doctor");
     Ok(0)
