@@ -12,8 +12,8 @@ use std::cell::RefCell;
 use zeroize::Zeroizing;
 
 const LIFE: Duration = Duration::from_secs(3 * 60);
-/// (R) The first server that holds `state.lock`, without which it could write to a world that is moving.
-const FIRST_SERVER: savesync::Version = savesync::Version(0, 5, 2);
+/// The first server that holds `state.lock`, without which it could write to a world that is moving.
+const FIRST_SERVER: savesync::Version = savesync::Version(0, 6, 0);
 /// The Windows launcher also runs on Macs and Linux, in Wine.
 const HERE: &str = if cfg!(target_os = "macos") { "Mac" } else { "computer" };
 /// Of a list of characters, in a line.
