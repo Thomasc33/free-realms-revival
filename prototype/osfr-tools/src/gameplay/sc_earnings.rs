@@ -89,7 +89,13 @@ impl Gameplay {
             self.reward_bag_capacity(),
         )
         .with_boost(self.payout_boost())
-        .with_curves(self.profiles.as_ref().map(Profiles::curves).unwrap_or_default())
+        .with_curves(self.reward_curves())
+    }
+
+    /// The jobs' XP curves for a reward transaction: without them its level packets would count
+    /// a flat 100 XP a level.
+    pub(super) fn reward_curves(&self) -> Arc<BTreeMap<i32, crate::profiles::RankCurve>> {
+        self.profiles.as_ref().map(Profiles::curves).unwrap_or_default()
     }
 
     /// Adopt the inventory, profiles and Station Cash wallet from a staged minigame transaction.
@@ -113,7 +119,9 @@ impl Gameplay {
                 .profile_content_directory
                 .as_deref()
                 .ok_or_else(|| invalid("minigame XP needs profile content"))?;
+            let level = self.active_job_level();
             self.profiles = Some(Profiles::adopt(&self.profiles, directory, next.profiles)?);
+            self.settle_new_job_level(level, out)?;
             self.npc_quest_profiles_changed(out)?;
         }
         // The wallet is part of the transaction: a refused grant never reaches this adopt.

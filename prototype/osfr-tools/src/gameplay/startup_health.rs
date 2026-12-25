@@ -24,6 +24,11 @@ impl Gameplay {
         self.sync_weapon();
     }
 
+    /// The active job's level, for a payer to read before its XP lands.
+    pub(super) fn active_job_level(&self) -> u32 {
+        self.profiles.as_ref().map_or(1, |profiles| profiles.rank(profiles.active()))
+    }
+
     /// After the active job was paid XP: when that moved its level from `before`, the ability bar
     /// shows what the level opened and the fight engine takes the level over. The level packets
     /// themselves (38/18, 38/14) are the payer's. Returns whether the level moved.

@@ -467,6 +467,8 @@ fn a_level_from_a_quest_reward_reaches_the_fight_engine_and_the_bar() {
     let fixture = Fixture::for_character(CHARACTER);
     fixture.copy_content("weapon_kits.json");
     fixture.copy_content("status_effects.json");
+    // The jobs' own curve: a level counted at a flat 100 XP would show in the packets below.
+    fs::copy(content_dir().join("../release/job_xp_curve.json"), fixture.path().join("job_xp_curve.json")).unwrap();
     let (samantha, carlos) = (character_at(SAMANTHA), character_at(CARLOS));
     let mut game = seeded(&fixture, BRAWLER, &[ADVENTURER, NINJA, BRAWLER]);
     // Level 4 opens the second weapon tier, so the bar changes with it.

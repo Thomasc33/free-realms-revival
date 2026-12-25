@@ -793,6 +793,7 @@ impl Gameplay {
             let mut reward_state =
                 RewardState::new(self.inventory.clone(), profile_state.clone(), bag_capacity)
                     .with_boost(self.payout_boost())
+                    .with_curves(self.reward_curves())
                     .with_gender(self.gender);
             let mut staged_engine = engine.clone();
             let Ok(bow) = self.present_turnin(quest_id) else {
@@ -833,7 +834,7 @@ impl Gameplay {
                 // A denied reward must leave the hand-in items and the original bag intact.
                 out.replies.clear();
             }
-            let level = self.profiles.as_ref().map_or(1, |p| p.rank(p.active()));
+            let level = self.active_job_level();
             if let Some(profiles) = next_profiles {
                 self.profiles = Some(profiles);
             }

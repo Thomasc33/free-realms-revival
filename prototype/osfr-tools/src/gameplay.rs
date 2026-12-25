@@ -2084,6 +2084,7 @@ impl Gameplay {
         if self.kart_entry.as_ref().is_some_and(|k| k.active()) {
             let mut staged = self.clone();
             let boost = staged.payout_boost();
+            let level = staged.active_job_level();
             let kart = staged.kart_entry.as_mut().ok_or_else(|| unloaded("kart"))?;
             let before = kart.state().clone();
             let mut replies = kart.tick(now_ms)?;
@@ -2125,6 +2126,7 @@ impl Gameplay {
                     result,
                     &mut out,
                 )?;
+                staged.settle_new_job_level(level, &mut out)?;
                 staged.npc_quest_profiles_changed(&mut out)?;
                 // T229: the paid finish is the one-shot completion record.
                 staged.pay_earned_station_cash(EarnSource::KartRace, &mut out)?;
@@ -2460,7 +2462,8 @@ impl Gameplay {
         }
         let capacity = self.reward_bag_capacity();
         let rewards = RewardState::new(self.inventory.clone(), self.reward_profiles(), capacity)
-            .with_boost(self.payout_boost());
+            .with_boost(self.payout_boost())
+            .with_curves(self.reward_curves());
         let mut staged = self.progression_extras.clone();
         let change = staged.handle(inner, &rewards, &self.achievement_bindings)?;
         if !change.handled {
@@ -2493,7 +2496,9 @@ impl Gameplay {
             self.progression_extras = staged;
             self.inventory = next.inventory;
             if let Some(profiles) = next_profiles {
+                let level = self.active_job_level();
                 self.profiles = Some(profiles);
+                self.settle_new_job_level(level, &mut out)?;
                 self.npc_quest_profiles_changed(&mut out)?;
             }
             self.npc_inventory_events(&before, &mut out)?;
@@ -2690,6 +2695,7 @@ impl Gameplay {
     ) -> io::Result<Outcome> {
         let mut out = Outcome::default();
         let boost = self.payout_boost();
+        let level = self.active_job_level();
         let kart = self.kart_entry.as_mut().ok_or_else(|| unloaded("kart"))?;
         if !kart.active() {
             if self.activity_busy() {
@@ -2734,6 +2740,7 @@ impl Gameplay {
             out.changed = before.changed_for_save(kart.state());
             if let Some((minigame_id, result)) = minigame {
                 self.credit_minigame(minigame_id, result, &mut out)?;
+                self.settle_new_job_level(level, &mut out)?;
                 self.npc_quest_profiles_changed(&mut out)?;
                 // T229: the paid finish is the one-shot completion record.
                 self.pay_earned_station_cash(EarnSource::KartRace, &mut out)?;
@@ -4219,6 +4226,7 @@ impl Gameplay {
         for reward in result.rewards {
             self.grant_earned(reward.coins, &reward.items, out)?;
             let xp = self.payout_boost().stars(25);
+            let level = self.active_job_level();
             let profiles = self.profiles_mut()?;
             let previous_xp = profiles
                 .state()
@@ -4228,6 +4236,7 @@ impl Gameplay {
                 .unwrap_or(0);
             out.changed |= profiles.add_experience(xp)?;
             out.replies.extend(profiles.experience_packets(previous_xp));
+            self.settle_new_job_level(level, out)?;
             self.npc_quest_profiles_changed(out)?;
         }
         out.changed |= self.settle_opening_twins(result.completed_title_ids);

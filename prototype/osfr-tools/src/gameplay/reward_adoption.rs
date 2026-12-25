@@ -222,3 +222,46 @@ fn a_fishing_payout_keeps_the_sessions_staff_jobs() {
         "both staff jobs stay granted"
     );
 }
+
+/// A paid level counts at once here too: the bar and the fight engine follow the job being
+/// played, and the payer's level packet stays the only one.
+#[test]
+fn an_adopted_level_reaches_the_bar_and_the_fight_engine_once() {
+    let mut game = game();
+    let content = crate::content::bundled_content();
+    game.abilities = Some(OpeningAbilities::load(&content).unwrap());
+    game.encounter = Some(EncounterEngine::load(&content, None).unwrap());
+    let sent = |out: &Outcome, head: [u8; 4]| out.replies.iter().filter(|p| p.starts_with(&head)).count();
+
+    // Level 4 opens the second weapon tier of a Brawler's bar.
+    const BRAWLER: i32 = 43;
+    let profiles = game.profiles_mut().unwrap();
+    profiles.unlock(BRAWLER).unwrap();
+    profiles.activate(BRAWLER).unwrap();
+    let four = profiles.curve(BRAWLER).xp_for(4);
+    profiles.set_experience(four - 10);
+    game.sync_player_level(&mut Outcome::default());
+    let three = game.startup_health().unwrap().1;
+    let mut paid = game.profiles.as_ref().unwrap().state().clone();
+    paid.experience.insert(BRAWLER, four);
+    for bars in [1, 0] {
+        let next = RewardState::new(game.inventory.clone(), paid.clone(), game.reward_bag_capacity());
+        let mut out = Outcome::default();
+        game.adopt_reward_state(next, &mut out).unwrap();
+        assert_eq!((sent(&out, [36, 0, 5, 0]), sent(&out, [38, 0, 18, 0])), (bars, 0));
+        assert!(game.startup_health().unwrap().1 > three);
+    }
+
+    begin(&mut game);
+    let profiles = game.profiles_mut().unwrap();
+    profiles.activate(FISHERMAN_PROFILE).unwrap();
+    let two = profiles.curve(FISHERMAN_PROFILE).xp_for(2);
+    profiles.set_experience(two - 10);
+    let mut caught = catch(&mut game, FISHING_T0 + 10_000).expect("paid catch");
+    assert_eq!(game.active_job_level(), 2);
+    // The catch's own packets wait for the fish to be held up.
+    for wait in [20_000, 30_000] {
+        caught.replies.extend(game.tick(&character(), FISHING_T0 + 10_000 + wait).unwrap().replies);
+    }
+    assert_eq!(sent(&caught, [38, 0, 18, 0]), 1, "one level packet for a caught level");
+}
