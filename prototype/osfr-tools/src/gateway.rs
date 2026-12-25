@@ -1320,6 +1320,18 @@ impl Gateway {
         self.trace_enabled = enabled;
     }
 
+    /// For a clone of the start template, which serves one session of its own from here on.
+    pub fn own_path_budget(&mut self) {
+        if let Some(gameplay) = self.gameplay.as_deref_mut() {
+            gameplay.own_path_budget();
+        }
+    }
+
+    /// What became of the path requests since the last call, for the trace.
+    pub fn take_path_notes(&self) -> Vec<crate::pathing::Note> {
+        self.gameplay.as_deref().map(|game| game.pathing().take_notes()).unwrap_or_default()
+    }
+
     pub fn set_packs(&mut self, packs: std::collections::BTreeSet<String>) {
         if let Some(gameplay) = self.gameplay.as_deref_mut() {
             gameplay.set_packs(packs);
@@ -1741,6 +1753,8 @@ impl Gateway {
                     }
                     if let Some(game) = gameplay.as_mut() {
                         if !loaded && !(ready && game.accepts_kart_loading_application(&inner)) {
+                            let failed = game.pathing().not_arrived(&inner);
+                            outcome.replies.extend(failed.map(|reply| wrapped(&reply)));
                             set_trace(
                                 &mut trace,
                                 event_index,

@@ -1085,6 +1085,7 @@ impl Session {
         };
         gateway.take_shared_fields();
         gateway.set_trace_enabled(trace.is_some());
+        gateway.own_path_budget();
         let mut social_identity = None;
         let mut account_guid = gateway.state().guid;
         let selected_character = options.account_store.is_none();
@@ -1781,7 +1782,15 @@ impl Session {
         room_routing::lend(&mut staged_gateway, world);
         house_visits::admit(&mut staged_gateway, sessions, world, message, options);
         travel_routing::lend(&mut staged_gateway, sessions, world, membership, message);
-        let mut outcome = match staged_gateway.handle_at(message, now_ms) {
+        let handled = staged_gateway.handle_at(message, now_ms);
+        let notes = staged_gateway.take_path_notes();
+        if let Some(trace) = &self.trace {
+            for note in notes {
+                trace.record(json!({"event":"path_request","session":self.id.0,"kind":note.kind,
+                    "points":note.points.ok(),"refused":note.points.err(),"work":note.work}))?;
+            }
+        }
+        let mut outcome = match handled {
             Ok(outcome) => outcome,
             Err(error) => {
                 if let Some(trace) = &self.trace {

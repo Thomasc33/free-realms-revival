@@ -1042,6 +1042,62 @@ fn seeds() -> Vec<(&'static str, Vec<u8>)> {
     result
 }
 
+/// The path searches of a bundle that is refused as a whole stay paid: the work, the remembered
+/// "no way" and the asks of this second. Otherwise two asks and one bad message, repeated,
+/// hold the server's only loop.
+#[test]
+fn a_refused_bundle_still_costs_its_path_searches() {
+    use osfr_tools::{obstacles, terrain::{HeightGrid, Terrain}};
+    let fixture = Fixture::new();
+    let mut gateway = fixture.unloaded(true, false);
+    let zone = gateway.state().zone_id;
+    let mut ground = HeightGrid::new([-100.0, -100.0], [100.0, 100.0], 2.0).unwrap();
+    ground.add_triangle([[-100.0, 0.0, -100.0], [100.0, 0.0, -100.0], [100.0, 0.0, 100.0]]);
+    ground.add_triangle([[-100.0, 0.0, -100.0], [100.0, 0.0, 100.0], [-100.0, 0.0, 100.0]]);
+    // A wall across all of the ground.
+    let wall = vec![
+        [[40.0, 0.0, -110.0], [40.0, 0.0, 110.0], [40.0, 5.0, 110.0]],
+        [[40.0, 0.0, -110.0], [40.0, 5.0, 110.0], [40.0, 5.0, -110.0]],
+    ];
+    let wall = obstacles::ZoneObstacles::from_world_triangles(wall, obstacles::CELL_M).unwrap();
+    let dir = fixture.content.join("path-terrain");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join(format!("zone_{zone}.hgt")), ground.to_bytes()).unwrap();
+    fs::write(dir.join(format!("zone_{zone}.obs")), wall.to_bytes()).unwrap();
+    gateway.gameplay_mut().unwrap().set_terrain(Some(Terrain::load(&dir).unwrap().into()));
+
+    let ask = |x: f32| {
+        let mut packet = vec![98, 0, 1];
+        packet.extend(1u64.to_le_bytes());
+        packet.extend(2u32.to_le_bytes());
+        packet.extend(0u32.to_le_bytes());
+        packet.extend([0.0, 0.0, 0.0, 1.0, x, 0.0, 0.0, 1.0f32].iter().flat_map(|v| v.to_le_bytes()));
+        packet.extend(0u32.to_le_bytes());
+        wrap(&packet)
+    };
+    gateway.handle_at(&login(), NOW).unwrap();
+    gateway.handle_at(&wrap(&[13, 0]), NOW).unwrap();
+    // Asked before the arrival is complete: the failure reply, not ten seconds of silence.
+    let early = gateway.handle_at(&ask(60.0), NOW).unwrap();
+    assert_eq!(early.replies.len(), 1);
+    assert_eq!(unwrap_reply(&early.replies[0]).unwrap()[11..], [0; 4]);
+    gateway.handle_at(&wrap(&[10, 0]), NOW).unwrap();
+    assert_eq!(gateway.take_path_notes()[0].points, Err("not_arrived"));
+
+    let refused = bundle(&[ask(60.0), ask(80.0), wrap(&[26, 0, 10, 0])]);
+    let mut asks = || {
+        // As the server does: the refused copy is dropped.
+        let mut staged = gateway.clone();
+        assert!(staged.handle_at(&refused, NOW).is_err());
+        let notes = gateway.take_path_notes();
+        assert_eq!(notes.len(), 2);
+        notes
+    };
+    assert!(asks().iter().all(|note| note.points.is_ok() && note.work > 0));
+    assert!(asks().iter().all(|note| note.points.is_ok() && note.work == 0), "searched again");
+    assert!(asks().iter().all(|note| note.points == Err("too_fast")));
+}
+
 #[test]
 fn t3_source_inventory_covers_all_gateway_labels_and_gameplay_dispatch_families() {
     let source = include_str!("../src/gateway.rs");

@@ -582,7 +582,7 @@ fn path_request_without_terrain_gets_the_failure_reply() {
 }
 
 #[test]
-fn path_requests_are_capped_per_second_and_refusals_are_silent() {
+fn path_requests_are_capped_per_second_and_only_forged_ones_get_silence() {
     let content = content_directory();
     let mut game = Gameplay::load(&content, None).unwrap();
     game.set_terrain(Some(flat_terrain("path-rate", 42.0)));
@@ -592,14 +592,14 @@ fn path_requests_are_capped_per_second_and_refusals_are_silent() {
         game.handle_in_world(packet, &start, now).unwrap()
     };
     let valid = path_request(start.position, goal);
-    let answered = (0..8)
-        .filter(|i| !path_replies(&ask(&mut game, &valid, 5_000 + i)).is_empty())
-        .count();
+    // Every ask is answered; past the cap with the failure reply (no points).
+    let points = |out: Outcome| path_replies(&out)[0][11];
+    let answered = (0..8).filter(|i| points(ask(&mut game, &valid, 5_000 + i)) > 0).count();
     assert_eq!(answered, crate::pathing::MAX_PER_SECOND as usize);
-    assert!(
-        !path_replies(&ask(&mut game, &valid, 6_000)).is_empty(),
-        "next second"
-    );
+    assert!(points(ask(&mut game, &valid, 6_000)) > 0, "next second");
+    // Asked from somewhere the server does not have the player (a teleport in between).
+    let elsewhere = [start.position[0] + 5_000.0, 42.0, start.position[2]];
+    assert_eq!(points(ask(&mut game, &path_request(elsewhere, elsewhere), 8_000)), 0);
     // Too far, and a truncated packet: no reply and no error.
     let far = path_request(start.position, [start.position[0] + 400.0, 0.0, 0.0]);
     assert!(ask(&mut game, &far, 9_000).replies.is_empty());

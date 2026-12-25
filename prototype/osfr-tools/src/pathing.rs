@@ -43,6 +43,11 @@
 //! means both points are covered by the zone's height grid and the start is within 300 m
 //! of the server's position for the player.
 
+//! (R) A refusal an honest client can meet is answered with the empty reply, not with silence:
+//! a point off the height grid, a start far from the server's position (the request crossed a
+//! teleport), more asks in a second than the cap, or an ask before the arrival is complete.
+//! The client then retries at once and every 5 s; silence costs it 10 s and the walk.
+//!
 //! (R) Stall retry, reconstructed: no client message reports arrival, so the server can only
 //! notice a stall on the next ask. After a kind-2 reply it remembers the target, the player's
 //! position and the time; on the next kind-2 ask for the same target, a player still more than
@@ -53,7 +58,10 @@ use crate::{
     road_graph::RoadGraph,
     terrain::{HeightGrid, Terrain},
 };
-use std::collections::BTreeSet;
+use std::{
+    collections::BTreeSet,
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+};
 
 mod detour;
 
@@ -62,6 +70,8 @@ const REQUEST: u8 = 1;
 const REPLY: u8 = 2;
 /// The objective breadcrumb (`009cd010` writes 1) and Take Me There (`009ce560` writes 2).
 const KINDS: [u32; 2] = [1, 2];
+/// Bytes of a reply before its points: header 3, kind 4, aux 4, count 4.
+const REPLY_HEADER: usize = 15;
 /// Bytes after the 3-byte header: handle 8, kind 4, aux 4, two vec4 32, tail 4.
 const BODY: usize = 52;
 /// The client's own limit: `01810054` = 90000.0 = 300 squared.
@@ -105,7 +115,94 @@ pub enum Refusal {
     TooFast,
 }
 
-/// Per-session request budget. Lives in `Gameplay`.
+impl Refusal {
+    /// Never sent by a real client: such a request gets no answer at all.
+    fn is_forged(self) -> bool {
+        matches!(self, Self::Malformed | Self::NotFinite | Self::TooFar)
+    }
+}
+
+/// What became of one path request, for the diagnostic trace. No names, places or addresses.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Note {
+    /// 1 breadcrumb, 2 Take Me There; `None` when the request could not be read.
+    pub kind: Option<u32>,
+    /// The points sent, or why there were none.
+    pub points: Result<usize, &'static str>,
+    /// Obstacle triangles (and their like) looked at.
+    pub work: usize,
+}
+
+/// Notes kept when nobody reads them.
+const MAX_NOTES: usize = 64;
+
+/// One session's path budget. Every staged copy of the gameplay holds the same one, so a
+/// message that is refused as a whole still pays for the searches it asked for.
+#[derive(Clone, Debug, Default)]
+pub struct SessionPathing(Arc<Mutex<(Pathing, Vec<Note>)>>);
+
+impl SessionPathing {
+    fn lock(&self) -> MutexGuard<'_, (Pathing, Vec<Note>)> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// `None`: not a path request, the caller carries on. Otherwise the reply, if there is one.
+    pub fn answer(
+        &self,
+        inner: &[u8],
+        zone: u32,
+        player: [f32; 3],
+        terrain: Option<&Terrain>,
+        road: Option<&RoadGraph>,
+        now_ms: u64,
+    ) -> Option<Option<Vec<u8>>> {
+        let mut session = self.lock();
+        let spent = session.0.search.total;
+        let answer = session.0.answer(inner, zone, player, terrain, road, now_ms)?;
+        let work = session.0.search.total.wrapping_sub(spent);
+        let points = match &answer {
+            Ok(reply) => Ok((reply.len() - REPLY_HEADER) / 16),
+            Err(why) => Err(match why {
+                Refusal::Malformed => "malformed",
+                Refusal::NotFinite => "not_finite",
+                Refusal::TooFar => "too_far",
+                Refusal::OutOfZone => "out_of_zone",
+                Refusal::TooFast => "too_fast",
+            }),
+        };
+        note(&mut session.1, inner, points, work);
+        Some(match answer {
+            Ok(reply) => Some(reply),
+            Err(why) if why.is_forged() => None,
+            Err(_) => failure(inner),
+        })
+    }
+
+    /// The empty reply for a path request that came before the arrival was complete.
+    pub fn not_arrived(&self, inner: &[u8]) -> Option<Vec<u8>> {
+        let reply = failure(inner)?;
+        note(&mut self.lock().1, inner, Err("not_arrived"), 0);
+        Some(reply)
+    }
+
+    pub fn take_notes(&self) -> Vec<Note> {
+        std::mem::take(&mut self.lock().1)
+    }
+}
+
+fn note(notes: &mut Vec<Note>, inner: &[u8], points: Result<usize, &'static str>, work: usize) {
+    if notes.len() < MAX_NOTES {
+        notes.push(Note { kind: parse(inner).map(|request| request.kind), points, work });
+    }
+}
+
+/// The client's own failure reply to a request that can be read: no points.
+fn failure(inner: &[u8]) -> Option<Vec<u8>> {
+    let request = parse(inner).filter(|request| KINDS.contains(&request.kind))?;
+    Some(reply(request.kind, request.aux, &[]))
+}
+
+/// The budget itself. The gameplay holds it as `SessionPathing`.
 #[derive(Clone, Debug, Default)]
 pub struct Pathing {
     window_start_ms: u64,
@@ -120,8 +217,10 @@ struct Search {
     /// Work spent and not yet earned back, at `at_ms`.
     spent: usize,
     at_ms: u64,
-    /// The last stretches without a way: from, to and when that was found.
-    no_way: Vec<([f32; 4], [f32; 4], u64)>,
+    /// All work ever done, for the trace.
+    total: usize,
+    /// The last stretches without a way: zone, from, to and when that was found.
+    no_way: Vec<(u32, [f32; 4], [f32; 4], u64)>,
 }
 
 impl Search {
@@ -144,7 +243,7 @@ impl Search {
         let ways: Vec<_> = stretches.into_iter().map(|at| {
             let (from, to) = (anchors[at - 1], anchors[at]);
             let same = |a: [f32; 4], b: [f32; 4], within: f32| (a[0] - b[0]).hypot(a[2] - b[2]) <= within;
-            if self.no_way.iter().any(|(a, b, _)| same(*a, from, SAME_START_M) && same(*b, to, 1.0)) {
+            if self.no_way.iter().any(|(z, a, b, _)| *z == zone && same(*a, from, SAME_START_M) && same(*b, to, 1.0)) {
                 return (at, detour::Way::None);
             }
             let whole = work.0 == ANSWER_WORK;
@@ -152,11 +251,12 @@ impl Search {
             // Only a search that had the whole allowance says anything about the place.
             if matches!(way, detour::Way::None) && (whole || work.0 > 0) {
                 self.no_way.truncate(3);
-                self.no_way.insert(0, (from, to, now_ms));
+                self.no_way.insert(0, (zone, from, to, now_ms));
             }
             (at, way)
         }).collect();
         self.spent += given - work.0;
+        self.total = self.total.wrapping_add(given - work.0);
         // The last stretch first: its corners do not move the first one's place.
         for (at, way) in ways.into_iter().rev() {
             if let detour::Way::Around(corners) = way {
@@ -215,7 +315,7 @@ fn reply(kind: u32, aux: u32, points: &[[f32; 4]]) -> Vec<u8> {
 
 impl Pathing {
     /// `None`: not a 98/1 kind 1 or 2 request, the caller carries on. `Some(Err)`: refused,
-    /// send nothing. `Some(Ok)`: the 98/2 reply, a path or the client's empty failure reply.
+    /// see `Refusal::is_forged`. `Some(Ok)`: the 98/2 reply, a path or the client's empty failure reply.
     /// `road` is the content set's road graph (`None`: straight lines).
     pub fn answer(
         &mut self,
@@ -260,8 +360,7 @@ impl Pathing {
         if !(sq(from[0], player[0]) + sq(from[2], player[2]) <= MAX_RANGE_SQ) {
             return Err(Refusal::OutOfZone);
         }
-        // Only an answered request spends budget: the gateway drops state for a silent
-        // refusal, and silence costs nothing to send.
+        // Only an answered request spends budget: a refusal costs next to nothing.
         if now_ms.saturating_sub(self.window_start_ms) >= WINDOW_MS {
             self.window_start_ms = now_ms;
             self.used = 0;

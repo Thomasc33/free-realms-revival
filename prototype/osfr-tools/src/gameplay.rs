@@ -274,8 +274,8 @@ pub struct Gameplay {
     /// Developer-only chat commands stay off unless the launcher opts in.
     dev_tools: bool,
     terrain: Option<std::sync::Arc<crate::terrain::Terrain>>,
-    /// 98/1 path-request budget for this session (W164).
-    pathing: crate::pathing::Pathing,
+    /// 98/1 path-request budget for this session (W164); staged copies share it.
+    pathing: crate::pathing::SessionPathing,
     /// The content set's road graph for 98/1 breadcrumbs (T554); `None` keeps straight lines.
     road_graph: Option<Arc<crate::road_graph::RoadGraph>>,
     // World Builder live layer (`--world`); None keeps building in content_dir.
@@ -1304,7 +1304,7 @@ impl Gameplay {
             opening_twins,
             dev_tools: false,
             terrain: None,
-            pathing: crate::pathing::Pathing::default(),
+            pathing: Default::default(),
             road_graph: cloned(directory, "roads", || {
                 Ok(crate::road_graph::RoadGraph::load(npc_content)?.map(Arc::new))
             })?,
@@ -1367,6 +1367,15 @@ impl Gameplay {
     /// Diagnostics and wire experiments still need `--dev-tools`.
     pub fn set_role_commands(&mut self, enabled: bool) {
         self.role_commands = enabled;
+    }
+
+    pub(crate) fn pathing(&self) -> &crate::pathing::SessionPathing {
+        &self.pathing
+    }
+
+    /// A clone that becomes another player's session must not share this one's budget.
+    pub(crate) fn own_path_budget(&mut self) {
+        self.pathing = Default::default();
     }
 
     pub fn set_terrain(&mut self, terrain: Option<std::sync::Arc<crate::terrain::Terrain>>) {
@@ -2326,7 +2335,7 @@ impl Gameplay {
         if let Some(out) = self.handle_pets(inner, character, now_ms)? {
             return Ok(out);
         }
-        // 98/1 "Take Me There" path request (W164). A refusal sends nothing.
+        // 98/1 "Take Me There" path request (W164).
         if let Some(answer) = self.pathing.answer(
             inner,
             character.zone_id,
