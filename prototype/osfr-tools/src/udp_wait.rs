@@ -34,6 +34,11 @@ pub fn receive(socket: &UdpSocket, buffer: &mut [u8], wait: bool) -> io::Result<
     socket.set_nonblocking(true)?;
     let read = socket.recv_from(buffer);
     socket.set_nonblocking(false)?;
+    // WSAENOBUFS: the datagram stays, so the next wait would end at once, too.
+    #[cfg(windows)]
+    if wait && read.as_ref().is_err_and(|error| error.raw_os_error() == Some(10055)) {
+        std::thread::sleep(IDLE_WAIT);
+    }
     read
 }
 
