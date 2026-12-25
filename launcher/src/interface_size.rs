@@ -25,6 +25,7 @@ const PROGRAM: Fix = Fix {
         "9c5b9584e16d0869ceabacb70b6e44c5c02c810480c8c3dd2108c317bfff4a00",
         "63cd9e49778da900cb3a2a795c8c8afd91d6d790ec61ce1466a2c58e340ff18e",
         "a1419fd0764728e53db0f282cde45468f5d7db3f89163b950fdb5dfbccd760f5",
+        "67b57cd471831c45c0ac09770d005f6df99168234d0160287acb6bff9ee47d6f",
     ],
     make: |program| patched(program, include_bytes!("../../tools/client-fixes/interface_scale.patch")),
 };
