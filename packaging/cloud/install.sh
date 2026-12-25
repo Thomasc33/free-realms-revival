@@ -386,7 +386,7 @@ if [ -n "$game" ]; then
 fi
 ready=yes
 if ! server setup "${flags[@]}"; then
-    [ -f "$DATA/server.conf" ] && [ ! -d "$DATA/client" ] && [ -z "$game" ] || fail 'The server is not ready. What to do is written above.'
+    if [ ! -f "$DATA/server.conf" ] || [ -d "$DATA/client" ] || [ -n "$game" ]; then fail 'The server is not ready. What to do is written above.'; fi
     ready=no
 fi
 
