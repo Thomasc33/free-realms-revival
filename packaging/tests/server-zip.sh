@@ -6,7 +6,12 @@
 set -euo pipefail
 zip="$1"
 shift
-work="$(mktemp -d)"
+if [ -n "${SYSTEMROOT:-}" ]; then # a folder that Git Bash makes has rules of its own, so what is made in it is not private in Windows' eyes
+    work="$(cygpath -u "${RUNNER_TEMP:-$TEMP}")/server-zip-$$"
+    "$SYSTEMROOT/System32/cmd.exe" //d //c mkdir "$(cygpath -w "$work")"
+else
+    work="$(mktemp -d)"
+fi
 trap 'rm -rf "$work"' EXIT
 if command -v unzip >/dev/null; then
     unzip -q "$zip" -d "$work"
@@ -18,7 +23,8 @@ server="$work/free-realms-server/freerealms-server"
 [ -s "$work/free-realms-server/THIRD-PARTY-LICENSES.txt" ] || { echo "the licences of its libraries are missing" >&2; exit 1; }
 mkdir "$work/no-launcher"
 export LOCALAPPDATA="$work/no-launcher" # do not find a game on this computer
-"$@" "$server" setup --yes --name Test --data "$work/realm" || true
+"$@" "$server" setup --yes --name Test --data "$work/realm" ||
+    { [ -z "${SYSTEMROOT:-}" ] || "$SYSTEMROOT/System32/icacls.exe" "$(cygpath -w "$work/realm")"; }
 said="$("$@" "$server" doctor --data "$work/realm" || true)"
 printf '%s\n' "$said"
 for line in 'Server programs are there' 'World content is there'; do
