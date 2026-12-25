@@ -78,6 +78,7 @@ say 'AppImage: the same launcher, its own menu entry, a path with difficult char
 folder="$HOME/My \$Games \"fun\""
 mkdir -p "$folder"
 cp "$packages/$appimage" "$folder/"
+chmod +x "$folder/$appimage" # a download loses the mark; players set it by hand too
 export APPIMAGE_EXTRACT_AND_RUN=1
 rm "$copy"
 opens appimage "$folder/$appimage"
