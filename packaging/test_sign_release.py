@@ -29,6 +29,15 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 TAG, UPSTREAM = "v0.4.0", "v0.1.52"
 real_run = tool.run
+real_packs = packs.make
+
+
+def packs_without_paint(commit, run):
+    """The packs, also where nobody painted their pictures, as on GitHub: the row of such a pack is the list's, and its zip
+    lacks them. The tool itself refuses that; packaging/test_packs.py tests it."""
+    made = real_packs(commit, run, unpainted := [])
+    packs.check(made, unpainted)
+    return made
 
 
 def header(platform):
@@ -192,6 +201,9 @@ class SignRelease(unittest.TestCase):
         for name, data in self.built.items():
             (self.temp / name).write_bytes(data)
 
+        painted = mock.patch.object(packs, "make", packs_without_paint)
+        painted.start()
+        self.addCleanup(painted.stop)
         verified = tool.upstream_manifest
         for name, value in {"PUBLIC_KEY": public,
                             "UPSTREAM_KEY": upstream.public_key().public_bytes_raw().hex(),
