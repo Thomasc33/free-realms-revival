@@ -1,6 +1,7 @@
 //! Clothes whose model file the game never had for one of the four bodies: not in the client's packs
-//! and not on the asset host (asked 2026-12-24). (R) The client closes at the login when a file of its
-//! own figure is missing, so whoever wore such a piece could not enter the world again. To that body
+//! and not on the asset host (asked 2026-12-24). The client closes at the login when a model of its own
+//! figure is missing ("Failed first profile for player", seen with the ears on a pixie boy), so whoever
+//! wore such a piece could not enter the world again; put on in the world it only stays unseen. To that body
 //! the piece is never sent as part of a figure; it cannot be put on, by staff either, and is not sold.
 //! The bag still lists it and the save keeps it.
 
