@@ -1140,8 +1140,10 @@ mod tests {
         let broker = other.local_addr().unwrap();
         let refused = nobody_answers(broker).unwrap_err();
         assert_eq!((refused.kind(), refused.to_string().as_str()), (io::ErrorKind::AddrInUse, PORTS_TAKEN));
-        drop(other);
-        nobody_answers(broker).unwrap();
+        // The near end of a connection: a port that is ours until the end of the test, so no other test can listen
+        // there, and on which nobody answers. A port that was let go may be a neighbour's a moment later.
+        let held = TcpStream::connect(broker).unwrap();
+        nobody_answers(held.local_addr().unwrap()).unwrap();
         // A server that found the port taken by itself, and no second try without the mods.
         assert_eq!(why_refused("osfr-login: Address already in use (os error 48)\n"), Some(PORTS_TAKEN));
         let mut tries = 0;
