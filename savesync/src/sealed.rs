@@ -254,7 +254,7 @@ mod tests {
         });
         let mut named = BTreeSet::new();
         each(&server.join("src"), &mut |path| {
-            let code = fs::read_to_string(path).unwrap_or_default();
+            let code = fs::read_to_string(path).unwrap_or_default().replace("\r\n", "\n"); // as Windows checks it out
             let code = code.split("#[cfg(test)]\nmod ").next().unwrap();
             for line in code.lines().filter(|line| !line.trim_start().starts_with("//")) {
                 let words = line.split('"').skip(1).step_by(2).filter(|word| word.ends_with(".json") && !word.contains(' '));
