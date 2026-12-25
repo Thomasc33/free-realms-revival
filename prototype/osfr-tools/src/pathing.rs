@@ -34,11 +34,11 @@
 //! within the graph's `snap_radius_m`; A* over the roads gives the polyline, resampled
 //! every [`STEP`] metres and ground-snapped. An end with no node in range, no path, a
 //! route longer than `max_route_m`, another zone, or no loaded graph falls back to the
-//! straight line.
+//! straight line. The stretches off the road go around the baked obstacles (`detour`).
 //!
 //! (R) Not recovered, chosen here: kind 2 gets the same path as kind 1; the reply echoes
 //! the request's `kind` (the client routes the reply by it) and `aux`; the fallback is a
-//! straight line sampled every [`STEP`] metres (no obstacle avoidance); road nodes in the
+//! straight line sampled every [`STEP`] metres; road nodes in the
 //! reply carry w = 1.0; the request handle and tail are ignored; the rate cap; "own zone"
 //! means both points are covered by the zone's height grid and the start is within 300 m
 //! of the server's position for the player.
@@ -52,6 +52,9 @@ use crate::{
     road_graph::RoadGraph,
     terrain::{HeightGrid, Terrain},
 };
+use std::collections::BTreeSet;
+
+mod detour;
 
 const FAMILY: u16 = 98;
 const REQUEST: u8 = 1;
@@ -65,6 +68,8 @@ const MAX_RANGE_SQ: f32 = 90_000.0;
 /// (R) Metres between samples. The client walks an effect along the polyline
 /// (`009cbcf0`), so the shape matters more than the spacing.
 pub const STEP: f32 = 5.0;
+/// (R) The same on a route led around things, so no corner is cut.
+const DETOUR_STEP: f32 = 2.0;
 /// Hard cap on points per reply; 300 m / `STEP` + 1 = 61 never reaches it.
 pub const MAX_POINTS: usize = 80;
 /// (R) Answered requests per second per session. The client sends one every 5 s as the
@@ -201,7 +206,7 @@ impl Pathing {
         if self.used >= MAX_PER_SECOND {
             return Err(Refusal::TooFast);
         }
-        let Some(grid) = terrain.and_then(|t| t.grid(zone)) else {
+        let Some((terrain, grid)) = terrain.and_then(|t| Some((t, t.grid(zone)?))) else {
             self.used += 1;
             return Ok(reply(request.kind, request.aux, &[]));
         };
@@ -226,6 +231,7 @@ impl Pathing {
             Some(last) if stalled => last.stalls.saturating_add(1),
             _ => 0,
         };
+        let mut step = STEP;
         let anchors = if stalled {
             // Skip the road graph: the straight line between the client's own two points.
             let straight = route_anchors(None, zone, from, to);
@@ -238,9 +244,14 @@ impl Pathing {
                 offset_final(straight, grid, if stalls % 2 == 1 { 1.0 } else { -1.0 })
             }
         } else {
-            road_anchors
+            let plain = road_anchors.len();
+            let anchors = around_things(terrain, zone, road_anchors);
+            if anchors.len() > plain {
+                step = DETOUR_STEP;
+            }
+            anchors
         };
-        let points = sample(grid, &anchors);
+        let points = sample(grid, &anchors, step);
         // Remember this kind-2 reply so the next ask can tell a stalled walker from one
         // still moving. Only a reply with nodes is worth remembering.
         if request.kind == 2 && !points.is_empty() {
@@ -276,14 +287,26 @@ fn route_anchors(
     anchors
 }
 
-/// One point every [`STEP`] metres along the x/z polyline, with the ground height between
+/// Lead the first and the last stretch (the client's own points to and from the road, or the
+/// whole straight line) around what stands in the way. The roads between are free.
+fn around_things(terrain: &Terrain, zone: u32, mut anchors: Vec<[f32; 4]>) -> Vec<[f32; 4]> {
+    // The last stretch first: its corners do not move the first one's place.
+    for at in BTreeSet::from([1, anchors.len() - 1]).into_iter().rev() {
+        if let Some(corners) = detour::around(terrain, zone, anchors[at - 1], anchors[at]) {
+            anchors.splice(at..at, corners);
+        }
+    }
+    anchors
+}
+
+/// One point every `step` metres along the x/z polyline, with the ground height between
 /// the client's own ends and the last height held across a hole in the grid.
-fn sample(grid: &HeightGrid, anchors: &[[f32; 4]]) -> Vec<[f32; 4]> {
+fn sample(grid: &HeightGrid, anchors: &[[f32; 4]], step: f32) -> Vec<[f32; 4]> {
     let run: f32 = anchors
         .windows(2)
         .map(|pair| ((pair[1][0] - pair[0][0]).powi(2) + (pair[1][2] - pair[0][2]).powi(2)).sqrt())
         .sum();
-    let segments = ((run / STEP).ceil() as usize).clamp(1, MAX_POINTS - 1);
+    let segments = ((run / step).ceil() as usize).clamp(1, MAX_POINTS - 1);
     let first = anchors.first().copied().unwrap_or([0.0; 4]);
     let last = anchors.last().copied().unwrap_or(first);
     let mut y = first[1];

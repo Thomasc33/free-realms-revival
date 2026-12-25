@@ -712,3 +712,37 @@ fn a_breadcrumb_ask_is_unaffected_by_the_stall_rule() {
     let reply = ask(&mut path, &terrain, &packet, 5_000).unwrap().unwrap();
     assert_eq!(reply, straight_reply(&terrain, &packet), "kind 1 is unaffected");
 }
+
+/// Jones's camp to the Brawling Club: a wall stands across the straight line, no road is near.
+#[test]
+fn the_straight_line_goes_around_a_wall() {
+    let wall = |x: f32, from: f32, to: f32| {
+        let (a, b) = ([x, 3.0, from], [x, 3.0, to]);
+        let up = |p: [f32; 3]| [p[0], 7.0, p[2]];
+        [[a, b, up(b)], [a, up(b), up(a)]]
+    };
+    let dir = temp_dir("wall");
+    fs::create_dir_all(&dir).unwrap();
+    let grid = terrain_support::surface([-50.0, -50.0], [150.0, 50.0], 20.0, |_, _| 3.0);
+    fs::write(dir.join(format!("zone_{ZONE}.hgt")), grid.to_bytes()).unwrap();
+    let mesh = osfr_tools::obstacles::ZoneObstacles::from_world_triangles(
+        [wall(40.0, -15.0, 12.0), wall(140.0, -50.0, 50.0)].concat(), osfr_tools::obstacles::CELL_M).unwrap();
+    fs::write(dir.join(format!("zone_{ZONE}.obs")), mesh.to_bytes()).unwrap();
+    let terrain = Terrain::load(&dir).unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+    let ask = |to: [f32; 4]| match Pathing::default()
+        .answer(&request(2, [10.0, 3.0, 0.0, 1.0], to), ZONE, [10.0, 3.0, 0.0], Some(&terrain), None, 0) {
+        Some(Ok(reply)) => decode(&reply).points,
+        other => panic!("no path: {other:?}"),
+    };
+    let points = ask([70.0, 3.0, 0.0, 1.0]);
+    assert_eq!((points[0][0], points[points.len() - 1][0]), (10.0, 70.0));
+    let blocked = |points: &[[f32; 4]]| points.windows(2).any(|pair| {
+        let at = |p: [f32; 4]| [p[0], p[1], p[2]];
+        terrain.obstacles().segment_blocked(ZONE, at(pair[0]), at(pair[1]), 0.5, 1.8)
+    });
+    assert!(!blocked(&points), "{points:?}");
+    // No way through: the straight line stands, as before.
+    let points = ask([148.0, 3.0, 0.0, 1.0]);
+    assert!(points.iter().all(|p| p[2].abs() < 0.01), "{points:?}");
+}
