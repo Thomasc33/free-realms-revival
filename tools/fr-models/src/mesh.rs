@@ -51,8 +51,14 @@ const DEFINITIONS: &[(&str, &[Param])] = &[
     ("SimpleSkinAlphaTest", &[DIFFUSE, Bias, ScrollV, ScrollU, Tint, FadeStencil, BOTH]),
     ("GlowSkinAlphaTest", &[GLOW, DIFFUSE, Bias, ScrollV, ScrollU, Glow, Tint, FadeStencil, BOTH]),
     ("TintMaskSkinAlphaTest", &[MASK, DIFFUSE, Bias, ScrollV, ScrollU, Tint, FadeStencil, BOTH]),
-    ("GhostRigid", &[Ghost("ZRange", 0), Ghost("FallOff", 1), Ghost("Intensity", 2), Ghost("Opacity", 3), DIFFUSE, Tint]),
-    ("GhostSkin", &[Fade, Ghost("ZRange", 0), Ghost("FallOff", 1), Ghost("Intensity", 2), Ghost("Opacity", 3), DIFFUSE, Tint]),
+    (
+        "GhostRigid",
+        &[Ghost("ZRange", 0), Ghost("FallOff", 1), Ghost("Intensity", 2), Ghost("Opacity", 3), DIFFUSE, Tint],
+    ),
+    (
+        "GhostSkin",
+        &[Fade, Ghost("ZRange", 0), Ghost("FallOff", 1), Ghost("Intensity", 2), Ghost("Opacity", 3), DIFFUSE, Tint],
+    ),
 ];
 
 /// The hash of a material value's name in the shaders.
@@ -97,7 +103,17 @@ impl Material {
         }
         let double_sided = DEFINITIONS[at].0.contains("AlphaTest");
         let name = name_hash(name);
-        Ok(Self { name, definition: at, textures, bias: 0, glow: 0.0, scroll: [0.0; 2], tint: [1.0; 3], double_sided, ghost: GLASS })
+        Ok(Self {
+            name,
+            definition: at,
+            textures,
+            bias: 0,
+            glow: 0.0,
+            scroll: [0.0; 2],
+            tint: [1.0; 3],
+            double_sided,
+            ghost: GLASS,
+        })
     }
 
     fn skinned(&self) -> bool {
@@ -252,7 +268,6 @@ pub struct Draw {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Part {
-    pub material: usize,
     pub draws: Vec<Draw>,
 }
 
@@ -274,6 +289,7 @@ impl Bone {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Mesh {
     pub materials: Vec<Material>,
+    /// One for each material, in the same order: the file has no other link between them.
     pub parts: Vec<Part>,
     /// Empty for a mesh that does not bend.
     pub bones: Vec<Bone>,
@@ -297,7 +313,8 @@ impl Mesh {
         textures(&self.materials)
     }
 
-    fn valid(&self) -> Result<()> {
+    /// `of` is the number of the material of each part.
+    fn valid(&self, of: &[u32]) -> Result<()> {
         let draws = || self.parts.iter().flat_map(|p| &p.draws);
         if self.parts.is_empty() || self.parts.len() > limits::MATERIALS || draws().count() > limits::DRAWS {
             return fail("a mesh needs at least one part, and not so many");
@@ -305,7 +322,7 @@ impl Mesh {
         if self.bones.len() > limits::JOINTS {
             return fail("too many joints");
         }
-        for part in &self.parts {
+        for (part, of) in self.parts.iter().zip(of) {
             let vertices: usize = part.draws.iter().map(|d| d.vertices.len()).sum();
             let indices: usize = part.draws.iter().map(|d| d.indices.len()).sum();
             if vertices > limits::VERTICES || indices > limits::TRIANGLES * 3 {
@@ -316,7 +333,7 @@ impl Mesh {
                     limits::TRIANGLES
                 ));
             }
-            let Some(material) = self.materials.get(part.material) else { return fail("a part without a material") };
+            let Some(material) = self.materials.get(*of as usize) else { return fail("a part without a material") };
             if material.skinned() == self.bones.is_empty() {
                 return fail("a mesh that bends needs a Skin material, and one that does not a Rigid one");
             }
@@ -350,7 +367,17 @@ impl Mesh {
     }
 
     pub fn write(&self) -> Result<Vec<u8>> {
-        self.valid()?;
+        if self.parts.len() != self.materials.len() {
+            return fail("a mesh needs one part for each material");
+        }
+        self.valid(&(0..self.parts.len() as u32).collect::<Vec<_>>())?;
+        let first = self.parts.iter().scan(0, |next, part| Some(std::mem::replace(next, *next + part.draws.len() as u32)));
+        self.bytes(&first.collect::<Vec<_>>())
+    }
+
+    /// The file, with this number in front of each part: that of its first group of triangles. The
+    /// first release of fr-models took it for the number of a material.
+    fn bytes(&self, numbers: &[u32]) -> Result<Vec<u8>> {
         let materials = write_materials(&self.materials)?;
         let skinned = !self.bones.is_empty();
         let mut out = b"DMOD\x03\0\0\0".to_vec();
@@ -374,12 +401,12 @@ impl Mesh {
         f32s(&mut out, whole.as_flattened());
 
         u32s(&mut out, [self.parts.len() as u32]);
-        for part in &self.parts {
+        for (part, number) in self.parts.iter().zip(numbers) {
             let count = |f: fn(&Draw) -> usize| part.draws.iter().map(f).sum::<usize>() as u32;
             let (stride, palette) = if skinned { (52, limits::PALETTE as u32) } else { (36, 0) };
             let (vertices, indices) = (count(|d| d.vertices.len()), count(|d| d.indices.len()));
             let draws = part.draws.len() as u32;
-            u32s(&mut out, [part.material as u32, draws, palette, u32::MAX, stride, vertices, 2, indices]);
+            u32s(&mut out, [*number, draws, palette, u32::MAX, stride, vertices, 2, indices]);
             for v in part.draws.iter().flat_map(|d| &d.vertices) {
                 f32s(&mut out, &v.position);
                 if skinned {
@@ -427,15 +454,25 @@ impl Mesh {
     }
 
     pub fn read(bytes: &[u8]) -> Result<Self> {
+        Self::numbered(bytes).map(|(mesh, _)| mesh)
+    }
+
+    /// Whether the first release of fr-models takes this file.
+    pub(crate) fn is_old(bytes: &[u8]) -> bool {
+        let same = |(mesh, of): (Self, Vec<u32>)| mesh.valid(&of).is_ok() && mesh.bytes(&of).is_ok_and(|again| again == bytes);
+        Self::numbered(bytes).is_ok_and(same)
+    }
+
+    fn numbered(bytes: &[u8]) -> Result<(Self, Vec<u32>)> {
         let mut r = Reader(bytes);
         r.expect(b"DMOD\x03\0\0\0", "mesh")?;
         let size = r.count(64 << 10, "material bytes")?;
         let materials = read_materials(r.take(size)?)?;
         r.floats::<6>()?;
-        type Raw = (usize, usize, Vec<Vertex>, Vec<u16>);
-        let mut raw: Vec<Raw> = Vec::new();
+        type Raw = (usize, Vec<Vertex>, Vec<u16>);
+        let (mut raw, mut numbers): (Vec<Raw>, _) = (Vec::new(), Vec::new());
         for _ in 0..r.count(limits::MATERIALS, "parts")? {
-            let material = r.count(limits::MATERIALS, "materials")?;
+            numbers.push(r.u32()?);
             let draws = r.count(limits::DRAWS, "triangle groups")?;
             r.take(8)?;
             let skinned = match r.u32()? {
@@ -458,7 +495,7 @@ impl Mesh {
                 let color = [r.u8()?, r.u8()?, r.u8()?, r.u8()?];
                 read.push(Vertex { position, normal, uv: r.floats()?, color, weights, bones });
             }
-            raw.push((material, draws, read, (0..indices).map(|_| r.u16()).collect::<Result<_>>()?));
+            raw.push((draws, read, (0..indices).map(|_| r.u16()).collect::<Result<_>>()?));
         }
         let mut calls = Vec::new();
         for _ in 0..r.count(limits::DRAWS, "triangle groups")? {
@@ -473,9 +510,9 @@ impl Mesh {
         let mut palette = (0..palette).map(|_| Ok((r.u16()?, r.u16()?).0)).collect::<Result<Vec<_>>>()?.into_iter();
         let mut calls = calls.into_iter();
         let mut parts = Vec::new();
-        for (material, draws, vertices, indices) in raw {
+        for (draws, vertices, indices) in raw {
             let (mut v, mut i) = (0, 0);
-            let mut part = Part { material, draws: Vec::new() };
+            let mut part = Part { draws: Vec::new() };
             for (bones, points, corners) in calls.by_ref().take(draws) {
                 let (Some(own), Some(run)) = (vertices.get(v..v + points), indices.get(i..i + corners)) else {
                     return fail("a triangle group reaches past its part");
@@ -494,9 +531,8 @@ impl Mesh {
             .map(|_| Ok([r.floats()?, r.floats()?, r.floats()?, r.floats()?]))
             .collect::<Result<Vec<Place>>>()?;
         r.take(count * 24)?;
-        let bones =
-            places.into_iter().map(|inverse| Ok(Bone { name: r.u32()?, inverse })).collect::<Result<_>>()?;
-        Ok(Self { materials, parts, bones })
+        let bones = places.into_iter().map(|inverse| Ok(Bone { name: r.u32()?, inverse })).collect::<Result<_>>()?;
+        Ok((Self { materials, parts, bones }, numbers))
     }
 }
 
@@ -504,4 +540,31 @@ impl Mesh {
 pub fn bones(joints: &[crate::skeleton::Joint]) -> Result<Vec<Bone>> {
     let places = crate::skeleton::world(joints);
     joints.iter().zip(places).map(|(joint, place)| Bone::new(&joint.name, back(&place))).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The first release read the number in front of a part as that of its material.
+    #[test]
+    fn what_the_first_release_takes_is_taken_and_the_rest_is_newer() {
+        let corner = |x, y| Vertex { position: [x, y, 0.0], normal: [0.0, 0.0, 1.0], uv: [x, y], color: [128; 4], weights: [1.0, 0.0, 0.0], bones: [0; 4] };
+        let draw = Draw { vertices: vec![corner(0.0, 0.0), corner(1.0, 0.0), corner(0.0, 1.0)], indices: vec![0, 1, 2], ..Default::default() };
+        let part = |draws| Part { draws: vec![draw.clone(); draws] };
+        let material = |name: &str| Material::new(name, "SimpleRigid", vec![(Use::Diffuse, "a.dds".into())]).unwrap();
+        let mesh = |materials: &[&str], parts: &[usize]| Mesh {
+            materials: materials.iter().copied().map(material).collect(),
+            parts: parts.iter().copied().map(part).collect(),
+            bones: Vec::new(),
+        };
+        let newer = |bytes: &[u8]| crate::check("a.dme", bytes).map(|_| crate::is_newer("a.dme", bytes)).ok();
+        assert_eq!(newer(&mesh(&["a", "b"], &[1, 1]).write().unwrap()), Some(false));
+        assert_eq!(newer(&mesh(&["a", "b"], &[1, 2]).write().unwrap()), Some(false));
+        assert_eq!(newer(&mesh(&["a", "b"], &[2, 1]).write().unwrap()), Some(true));
+        // As the first release wrote them: two parts of one material, and the second material's number.
+        assert_eq!(newer(&mesh(&["a"], &[1, 1]).bytes(&[0, 0]).unwrap()), Some(false));
+        assert_eq!(newer(&mesh(&["a", "b"], &[2, 1]).bytes(&[0, 1]).unwrap()), Some(false));
+        assert_eq!(newer(&mesh(&["a"], &[1, 1]).bytes(&[0, 1]).unwrap()), None);
+    }
 }

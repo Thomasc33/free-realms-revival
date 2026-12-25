@@ -33,6 +33,9 @@ pub mod limits {
     pub const SECONDS: f32 = 30.0;
     pub const KEYS: usize = 2_000;
     pub const ROWS: usize = 64;
+    pub const SOUND_FILES: usize = 8;
+    /// The furthest of the game's own is 97.
+    pub const REACH: f32 = 100.0;
     pub const FILE: usize = 8 << 20;
 }
 
@@ -51,13 +54,14 @@ pub(crate) fn fail<T>(why: impl Into<String>) -> Result<T> {
     Err(Error(why.into()))
 }
 
-/// Check one model file by what is in it. Returns the files it needs (textures, skeleton, clips),
+/// Check one model file by what is in it. Returns the files it needs (textures, skeleton, clips, sounds),
 /// in small letters: the caller must know that each is in the pack, or is the game's own.
 pub fn check(name: &str, bytes: &[u8]) -> Result<Vec<String>> {
     if bytes.len() > limits::FILE {
         return fail("this file is too big");
     }
     let (again, needs) = match name.rsplit('.').next().unwrap_or_default().to_ascii_lowercase().as_str() {
+        "dme" if mesh::Mesh::is_old(bytes) => return mesh::Mesh::read(bytes).map(|m| m.needs()),
         "dme" => mesh::Mesh::read(bytes).map(|m| (m.write(), m.needs()))?,
         "dma" => mesh::read_materials(bytes).map(|m| (mesh::write_materials(&m), mesh::textures(&m)))?,
         "adr" => actor::Actor::read(bytes).map(|a| (a.write(), a.needs()))?,
@@ -71,6 +75,13 @@ pub fn check(name: &str, bytes: &[u8]) -> Result<Vec<String>> {
     Ok(needs)
 }
 
+/// Whether the first release of fr-models, and the launcher with it, refuses this model file, which
+/// [`check`] has passed: a mesh whose parts are not numbered like its materials. It does not know a
+/// model with sounds either, which the caller sees by what the model needs.
+pub fn is_newer(name: &str, bytes: &[u8]) -> bool {
+    name.to_ascii_lowercase().ends_with(".dme") && !mesh::Mesh::is_old(bytes)
+}
+
 /// A file name the client can open and that cannot leave its folder.
 pub(crate) fn file_name(name: &str, extensions: &[&str]) -> Result<()> {
     let plain = !name.is_empty()
@@ -78,7 +89,11 @@ pub(crate) fn file_name(name: &str, extensions: &[&str]) -> Result<()> {
         && !name.starts_with('.')
         && name.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b));
     let known = name.rsplit_once('.').is_some_and(|(_, e)| extensions.iter().any(|x| e.eq_ignore_ascii_case(x)));
-    if plain && known { Ok(()) } else { fail(format!("{name:?} is not a usable file name ({})", extensions.join(", "))) }
+    if plain && known {
+        Ok(())
+    } else {
+        fail(format!("{name:?} is not a usable file name ({})", extensions.join(", ")))
+    }
 }
 
 /// Names of joints, slots and colours.

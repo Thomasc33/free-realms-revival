@@ -23,6 +23,9 @@ struct Recipe {
     /// Slot to a clip of the glTF, or to a `.gr2` that the player's game has.
     #[serde(default)]
     clips: BTreeMap<String, Slot>,
+    /// By their names.
+    #[serde(default)]
+    sounds: BTreeMap<String, Sound>,
     seat: Option<Seat>,
     /// `Head`, `Chest` and so on, for what is worn.
     place: Option<String>,
@@ -70,6 +73,21 @@ struct Tint {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Sound {
+    files: Vec<String>,
+    #[serde(default)]
+    lasting: bool,
+    #[serde(default)]
+    always: bool,
+    volume: f32,
+    reach: f32,
+    /// Slot to the seconds at which its clip starts the sound.
+    #[serde(default)]
+    starts: BTreeMap<String, Vec<f32>>,
+}
+
+#[derive(Deserialize)]
 #[serde(untagged)]
 enum Slot {
     Own(String),
@@ -112,13 +130,12 @@ fn make(recipe: &Recipe, model: Model, rests: Option<&[skeleton::Joint]>) -> Res
         material.ghost = paint.ghost.unwrap_or(material.ghost);
         materials.push(material);
     }
-    let mut parts: Vec<Part> = Vec::new();
+    let mut parts = vec![Part { draws: Vec::new() }; materials.len()];
     for shape in model.shapes {
-        let material = place(&shape.material)?;
-        match parts.iter_mut().find(|p| p.material == material && model.joints.is_empty()) {
-            Some(part) => part.draws.extend(shape.draws),
-            None => parts.push(Part { material, draws: shape.draws }),
-        }
+        parts[place(&shape.material)?].draws.extend(shape.draws);
+    }
+    if let Some(at) = parts.iter().position(|p| p.draws.is_empty()) {
+        return fail(format!("nothing has the material {}", names[at]));
     }
     // A piece that is worn lies on its wearer's joints, at rest.
     let joints = match rests {
@@ -149,7 +166,9 @@ fn make(recipe: &Recipe, model: Model, rests: Option<&[skeleton::Joint]>) -> Res
         let (file, seconds) = match clip {
             Slot::Game { file, seconds } => (file.clone(), *seconds),
             Slot::Own(own) => {
-                let Some(clip) = model.clips.get(own) else { return fail(format!("the glTF has no clip {own}")) };
+                let Some(clip) = model.clips.get(own) else {
+                    return fail(format!("the glTF has no clip {own}"));
+                };
                 let file = format!("{name}_{own}.gr2");
                 files.insert(file.clone(), clip.write()?);
                 (file, clip.seconds)
@@ -165,6 +184,15 @@ fn make(recipe: &Recipe, model: Model, rests: Option<&[skeleton::Joint]>) -> Res
         let (name, color, default) = (t.name.clone(), t.color, t.default);
         Ok(actor::Tint { name, material: place(&t.material)? as u8, color, default })
     });
+    let sounds = recipe.sounds.iter().map(|(name, s)| actor::Sound {
+        name: name.clone(),
+        files: s.files.clone(),
+        lasting: s.lasting,
+        always: s.always,
+        volume: s.volume,
+        reach: s.reach,
+        starts: s.starts.clone().into_iter().collect(),
+    });
     let actor = actor::Actor {
         skeleton: own_skeleton.then(|| format!("{name}.dsk")),
         mesh: format!("{name}.dme"),
@@ -172,6 +200,7 @@ fn make(recipe: &Recipe, model: Model, rests: Option<&[skeleton::Joint]>) -> Res
         looks: looks.collect::<Result<_>>()?,
         tints: tints.collect::<Result<_>>()?,
         animations,
+        sounds: sounds.collect(),
         hides: recipe.hides,
         held: match (&recipe.carried_by, rests) {
             (Some(joint), _) => actor::Held::Carried(joint.clone()),
