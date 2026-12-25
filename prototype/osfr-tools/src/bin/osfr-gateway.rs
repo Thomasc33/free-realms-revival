@@ -3336,8 +3336,7 @@ impl Server {
                 recover_trade_journals(directory, &mut world.trade_recovery)?;
             }
         }
-        let socket = UdpSocket::bind(options.bind)?;
-        socket.set_read_timeout(Some(Duration::from_millis(10)))?;
+        let socket = osfr_tools::udp_wait::bind(options.bind)?;
         // Studio developer tooling: loopback only, and only with --dev-tools.
         let studio_at = SocketAddr::from(([127, 0, 0, 1], options.studio_port));
         let studio = (options.dev_tools && options.studio_port != 0)

@@ -29,17 +29,7 @@ pub(super) fn receive_window(began: u64, next_tick: u64) -> (bool, u64) {
 pub(super) type DatagramRead = io::Result<Option<(usize, SocketAddr)>>;
 
 pub(super) fn recv_datagram(socket: &UdpSocket, buffer: &mut [u8], wait: bool) -> DatagramRead {
-    let read = if wait {
-        socket.recv_from(buffer) // the existing 10 ms idle timeout
-    } else {
-        // Dispatch can also send. Restore blocking writes before returning,
-        // even after WouldBlock; a full send buffer mustn't end a session.
-        socket.set_nonblocking(true)?;
-        let read = socket.recv_from(buffer);
-        socket.set_nonblocking(false)?;
-        read
-    };
-    match read {
+    match osfr_tools::udp_wait::receive(socket, buffer, wait) {
         Ok(datagram) => Ok(Some(datagram)),
         Err(e) if osfr_tools::net_policy::nothing_received(&e) => Ok(None),
         Err(e) => Err(e),

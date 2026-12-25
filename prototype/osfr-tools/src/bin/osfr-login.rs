@@ -1115,8 +1115,7 @@ pub fn run(
     } else {
         None
     };
-    let socket = UdpSocket::bind(options.bind)?;
-    socket.set_read_timeout(Some(Duration::from_millis(10)))?;
+    let socket = osfr_tools::udp_wait::bind(options.bind)?;
     println!(
         "{}",
         json!({"event":"listening","address":socket.local_addr()?.to_string(),
@@ -1151,7 +1150,7 @@ pub fn run(
         if let Some(broker) = &mut broker {
             broker.poll(&options.account_store, instant);
         }
-        match socket.recv_from(&mut buffer) {
+        match osfr_tools::udp_wait::receive(&socket, &mut buffer, true) {
             Ok((n, peer))
                 if osfr_tools::net_policy::admits(
                     options.bind.ip(),

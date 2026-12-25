@@ -128,6 +128,7 @@ pub mod mystery_chest_loot;
 pub mod name_filter;
 pub mod nameplate;
 pub mod net_policy;
+pub mod udp_wait;
 pub mod offer_boosts;
 pub mod npc_ambient;
 pub mod npc_interaction;
