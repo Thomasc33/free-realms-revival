@@ -1,47 +1,18 @@
-# Free Realms Expanded launcher
+# Free Realms Revival launcher
 
-## Hello, Free Realmers!
+The launcher downloads the game, keeps it up to date, and lets you play in your own world or with friends.
 
-Welcome back to the Realms! This launcher is the easy way into
-[Free Realms Expanded](https://github.com/FadedSociety/free-realms-expanded), the
-fan revival of Free Realms. It downloads the game, keeps it up to date, and lets you
-play on your own PC or host a realm for your friends.
+**You only want to play?** You need nothing from this page:
 
-### Get playing in three steps
+1. Get the launcher from the [download page](https://thomasc33.github.io/free-realms-revival/download.html).
+2. On **Play**, press **Download Client**.
+3. Press **PLAY NOW!** Your first login makes your account.
 
-1. Grab `osfr-launcher.exe` from the
-   [latest release](https://github.com/FadedSociety/free-realms-launcher/releases/latest)
-   and run it.
-2. On the **Play** tab, press **Download Client**. Already have the Free Realms
-   client? Choose the folder with `FreeRealms.exe` instead.
-3. Press **PLAY NOW!** Your first login makes your account. Want company? The
-   **Host** tab sets up a realm for your friends, and the **Servers** tab lists
-   realms you can join.
+Something does not work? See [Help](https://thomasc33.github.io/free-realms-revival/help.html), or press **Report a
+problem** at the bottom of the launcher. What the game can do today is in the [roadmap](../ROADMAP.md).
 
-**Already using v0.3.19 or earlier?** Those versions cannot update themselves. Download
-v0.3.20 or newer from the link above once. Close the old launcher after playing and replace
-only `osfr-launcher.exe` in the same folder; keep your server, client and settings.
-Starting with v0.3.20, the launcher offers newer versions when idle. **Update now**
-verifies the signed download, replaces the launcher and restarts it. **Later** keeps this
-version for the rest of the session. If the install folder is read-only, use the release
-page to update manually.
-
-### Here's where we're at
-
-It's an early preview. Hundreds of quests, the combat jobs, battles, dungeons and
-minigames are in, and every update brings more. Some things are still rough, so you
-will find bugs. The game's own
-[README](https://github.com/FadedSociety/free-realms-expanded#hello-free-realmers)
-has the latest news.
-
-### Here's how you can help
-
-- **Tell us what breaks.** Open an issue on
-  [Free Realms Expanded](https://github.com/FadedSociety/free-realms-expanded/issues)
-  (game problems) or [here](https://github.com/FadedSociety/free-realms-launcher/issues)
-  (launcher problems), with what you did and what happened. A screenshot helps a lot.
-- **Share what you remember.** Old screenshots, videos and memories of where things
-  stood help us put the world back together.
+This launcher comes from the [Free Realms Expanded launcher](https://github.com/FadedSociety/free-realms-launcher)
+v0.3.21. The folder name `FreeRealmsExpanded` stays, so that old installations keep working.
 
 The rest of this page is for people building or hosting the launcher.
 
@@ -117,7 +88,7 @@ manifest fills that folder. Every other request, including `..`, separators,
 
 The launcher can run its own realm on your PC, so no host is needed. The server files live in a `server/`
 folder beside `osfr-launcher.exe`, and the launcher gets and updates them itself from the latest
-[GitHub Release of free-realms-expanded](https://github.com/FadedSociety/free-realms-expanded/releases):
+[GitHub Release of this project](https://github.com/Thomasc33/free-realms-revival/releases):
 
 - **First use.** Until `server/` is complete the button reads **Play locally (downloads the server first)**.
   Pressing it downloads the latest release into `server/`, checks every file, installs it and stops. Nothing is
@@ -132,7 +103,7 @@ folder beside `osfr-launcher.exe`, and the launcher gets and updates them itself
 ```text
 server/
   bin/        osfr-gateway.exe, osfr-login.exe, osfr-account.exe
-  content/    gameplay content (data/content from free-realms-expanded)
+  content/    gameplay content (prototype/osfr-tools/data/content)
   state/      character.json and identity.json, your saves (created and kept here)
   keys/       client-login-key.bin   (copied from your FreeRealms.exe on first local play)
   terrain/    optional
@@ -166,8 +137,8 @@ others (friends on a VPN too), listing a realm and the shared ID are for players
 ### Host for friends
 
 Tick **Host for friends (LAN or VPN)** before **Play locally** to run the realm on this PC's LAN address, or
-its Tailscale (100.64.0.0/10) address when one is up, on ports 20041 (game, UDP), 20042 (login, UDP) and 20043
-(key-pair login, TCP). Windows asks once to let osfr-gateway and osfr-login through its firewall: allow private
+its Tailscale (100.64.0.0/10) address when one is up, on ports 20041 (game, UDP), 20042 (login, UDP), 20043
+(key-pair login, TCP) and 17782 (card game, TCP). Windows asks once to let osfr-gateway and osfr-login through its firewall: allow private
 networks. While hosting, the launcher shows the address and the server fingerprint, and **Copy join details**
 copies both for your friends. The realm is open: a friend's first login makes their player account, at most
 three new accounts an hour from one address and 64 in all. To let only certain players in, list their handles,
@@ -180,7 +151,7 @@ press the button to read them. They are in `server/reports` on this PC only, in 
 
 Tick **On the internet** under Host for friends and enter your public IP (search "what is my IP"). Then forward
 these ports from your router to this PC, or open them at your server host: **UDP 20041 and 20042, and TCP
-20043**. The realm listens on every network address, players join at `<your public IP>:20042` with the server
+20043 and 17782** (17782 is the card game). The realm listens on every network address, players join at `<your public IP>:20042` with the server
 identity from **Copy join details**, and your own game keeps using this PC directly, so it works even when the
 router cannot loop back to its own public address. The same account limits, whitelist and key-pair logins apply.
 The game's own network traffic is not encrypted (the original client's protocol); logins never send a password.
@@ -188,7 +159,8 @@ The game's own network traffic is not encrypted (the original client's protocol)
 ### No client yet?
 
 **Play → Download Client** installs the game and its completed asset packs into
-`%LOCALAPPDATA%\FreeRealmsExpanded\client`. Allow about 3 GB of downloads and 5 GB on disk.
+`%LOCALAPPDATA%\FreeRealmsExpanded\client`. Allow about 3.1 GB of downloads and 8 GB on disk,
+the server included.
 The launcher checks the Cloudflare R2 index against a built-in SHA-256 digest, verifies each
 downloaded chunk and checks every file before replacing it. Resume and repair reuse verified
 chunks from partial and installed packs. If the index is unreachable on an empty install, the
@@ -684,6 +656,6 @@ are never changed.
 The project's launcher code is licensed under the [GNU AGPL v3 or later](LICENSE)
 since 2026-10-29 (previously MIT OR Apache-2.0). See [dependencies and artwork](DEPENDENCIES.md)
 and [historical overlay credits](assets/gm/CREDITS.md) for separate terms.
-For release builds, use the [source tag](https://github.com/FadedSociety/free-realms-launcher/tags)
+For release builds, use the [source tag](https://github.com/Thomasc33/free-realms-revival/tags)
 matching the launcher version. Distributors of modified binaries must provide
 the corresponding source for their own builds under the applicable terms.
