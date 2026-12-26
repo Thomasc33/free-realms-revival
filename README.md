@@ -52,7 +52,7 @@ Before joining an unfamiliar realm or opening yours to the public, read the [pla
 
 ## What's new
 
-The launcher on `main` downloads prebuilt asset packs from Cloudflare R2. The current snapshot transfers about **3 GB** and takes about **5 GB** on disk, plus space for the server and updates. The launcher checks each chunk against a SHA-256 digest and can reuse intact parts of a damaged pack during repair.
+The launcher on `main` downloads prebuilt asset packs from Cloudflare R2. The current snapshot transfers about **3.1 GB** and takes about **5 GB** on disk, plus about 0.7 GB for the server. The launcher checks each chunk against a SHA-256 digest and can reuse intact parts of a damaged pack during repair.
 
 See the [release notes](https://github.com/Thomasc33/free-realms-revival/releases) for what ships in each published build. The [snapshot guide](launcher/R2.md) explains how maintainers package and verify the client.
 
