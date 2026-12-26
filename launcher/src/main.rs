@@ -310,6 +310,18 @@ fn size_trouble() -> Option<&'static str> {
 /// Everything a start changes in the client, while no other launcher does. The game's own files as
 /// they were before the last start's mods, first of all: what comes after may add to the same files.
 /// Trouble with a single step never stops play.
+/// Tests only: a login that is not on the disk, of a server that does not answer.
+#[cfg(test)]
+const TEST_LOGIN: &str = "test-login";
+
+fn saved_login(id: &str) -> Result<auth::Profile, AuthError> {
+    #[cfg(test)]
+    if id == TEST_LOGIN {
+        return auth::Profile::new(id, "Test", "127.0.0.1:1", [7; 32], "Rowan");
+    }
+    auth::load_profile(id)
+}
+
 fn prepare_client(
     client: &Path,
     content: Option<&Path>,
@@ -676,6 +688,12 @@ pub(crate) struct Launcher {
     starting: String,
     /// The realm whose sandbox could not be set up, and why: the player is asked what to do.
     unprotected: Option<(String, String)>,
+    /// The realm of a start without the sandbox that waits for the server's mods. Only that start
+    /// may use it: every such wait sets it anew, and it is never saved.
+    waits_unprotected: Option<String>,
+    /// Tests only: how a start for [`TEST_LOGIN`] would have treated the sandbox.
+    #[cfg(test)]
+    would_start: Vec<Protection>,
     runner: runner::Runner,
     moving: moving::Moving,
     /// The asset responder lives exactly as long as the client it serves.
@@ -867,6 +885,9 @@ impl Launcher {
             sandbox: true,
             starting: String::new(),
             unprotected: None,
+            waits_unprotected: None,
+            #[cfg(test)]
+            would_start: Vec::new(),
             runner: runner::Runner::default(),
             moving: moving::Moving::default(),
             client_job: None,
@@ -962,6 +983,13 @@ impl Launcher {
         self.play_with(false);
     }
 
+    /// The server's mods are settled: the start that waited for them goes on. Its answer to
+    /// "Play without protection?" still counts, but only for the realm it was given for.
+    fn play_on(&mut self) {
+        let realm = self.waits_unprotected.take();
+        self.play_with(realm.is_some_and(|realm| realm == self.servers[self.selected].address));
+    }
+
     /// The game started on someone's server: it goes to the recently played ones.
     fn note_played(&mut self) {
         let server = &self.servers[self.selected];
@@ -1035,7 +1063,7 @@ impl Launcher {
         }
         let mut offer = osfr_launcher::mods::Offer::default();
         if !profile_id.is_empty() {
-            let profile = match auth::load_profile(&profile_id) {
+            let profile = match saved_login(&profile_id) {
                 Ok(profile) => profile,
                 Err(error) => {
                     self.message = auth_error_message(error);
@@ -1059,6 +1087,7 @@ impl Launcher {
                 });
             });
             let Some(agreed) = agreed else {
+                self.waits_unprotected = unprotected.then_some(address);
                 self.message = "Asking the server which mods it uses...".into();
                 return;
             };
@@ -1075,6 +1104,11 @@ impl Launcher {
             (true, true) => Protection::Preferred,
             (true, false) => Protection::Required,
         };
+        #[cfg(test)]
+        if profile_id == TEST_LOGIN {
+            self.would_start.push(protection);
+            return;
+        }
         let fixes = Choice { original: self.original_files, interface: self.interface_size };
         let content = self
             .launcher_dir

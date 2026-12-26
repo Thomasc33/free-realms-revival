@@ -214,8 +214,11 @@ impl Launcher {
         if self.modding.busy() {
             ctx.request_repaint_after(Duration::from_millis(50));
         }
+        // Another realm was picked while the server was asked: the answer was not for that one.
+        let selected = &self.servers[self.selected].address;
+        self.waits_unprotected.take_if(|realm| realm != selected);
         if self.modding.hear() {
-            self.play();
+            self.play_on();
         } else if self.modding.offer.is_some() {
             self.message = "This server has its own look. Choose whether to use it.".into();
         }
@@ -426,9 +429,10 @@ impl Launcher {
             });
         if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
             self.modding.offer = None;
+            self.waits_unprotected = None;
             self.message = "The game was not started.".into();
         } else if choice.is_some_and(|yes| self.modding.answer(yes)) {
-            self.play();
+            self.play_on();
         }
     }
 
@@ -494,5 +498,104 @@ mod tests {
         let mut modding = Modding::default();
         assert!(ask(&mut modding, "a:1", Err("old server".into())));
         assert!(modding.agreed("a:1", |_, _| ()).unwrap().packs.is_empty());
+    }
+
+    use crate::redesign::update_popup_tests::{caption, click, frame};
+    use osfr_launcher::Protection::{Off, Required};
+
+    /// Two realms of other people, with the first one selected.
+    fn launcher(ctx: &egui::Context, client: &Path) -> Launcher {
+        std::fs::create_dir_all(client).unwrap();
+        for file in ["FreeRealms.exe", "d3dx9_31.dll"] {
+            std::fs::write(client.join(file), "").unwrap();
+        }
+        let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+        let mut app = Launcher::new(&cc, None, false, Default::default(), false, Some(1.0)).unwrap();
+        app.client = client.display().to_string();
+        app.age.answer = Some(osfr_launcher::age::Answer { allowed: true, day: osfr_launcher::age::today() });
+        app.selected = app.servers.len();
+        for address in ["203.0.113.7:20042", "203.0.113.8:20042"] {
+            app.strangers.known.insert(address.into(), "07".repeat(32));
+            app.servers.push(crate::Server {
+                name: address.into(),
+                address: address.into(),
+                profile_id: crate::TEST_LOGIN.into(),
+                patch: Default::default(),
+            });
+        }
+        app
+    }
+
+    fn press(ctx: &egui::Context, app: &mut Launcher, label: &str) {
+        frame(ctx, app, vec![]); // Let egui center its newly measured modal.
+        let at = caption(&frame(ctx, app, vec![]), label).unwrap_or_else(|| panic!("{label} is not on screen"));
+        click(ctx, app, at.center());
+    }
+
+    fn play_without_protection(ctx: &egui::Context, app: &mut Launcher) {
+        let realm = app.servers[app.selected].address.clone();
+        app.unprotected = Some((realm, osfr_launcher::UNPROTECTED.into()));
+        press(ctx, app, "Play without protection");
+        assert!(app.modding.busy(), "the server is asked first");
+        let (sender, receiver) = mpsc::channel();
+        std::mem::forget(sender); // no answer until `hear`
+        app.modding.asking.as_mut().unwrap().1 = receiver;
+    }
+
+    /// The server's answer comes, with these packs.
+    fn hear(ctx: &egui::Context, app: &mut Launcher, packs: Vec<Pack>) {
+        let (sender, receiver) = mpsc::channel();
+        sender.send(Ok(Offer { packs, ..Offer::default() })).unwrap();
+        app.modding.asking.as_mut().unwrap().1 = receiver;
+        app.poll_mods(ctx);
+    }
+
+    /// A PC without a sandbox asked the same question forever.
+    #[test]
+    fn play_without_protection_outlives_the_question_for_mods_once_and_for_that_realm_only() {
+        let ctx = egui::Context::default();
+        let client = std::env::temp_dir().join(format!("osfr-unprotected-{}", std::process::id()));
+        let mut app = launcher(&ctx, &client);
+        play_without_protection(&ctx, &mut app);
+        hear(&ctx, &mut app, vec![]);
+        assert_eq!(app.would_start, [Off]);
+        app.play();
+        hear(&ctx, &mut app, vec![]);
+        assert_eq!(app.would_start, [Off, Required], "the next PLAY is protected again");
+
+        // Another realm is picked before the server answers, and then the first one again.
+        play_without_protection(&ctx, &mut app);
+        app.selected += 1;
+        app.poll_mods(&ctx);
+        app.selected -= 1;
+        hear(&ctx, &mut app, vec![]);
+        play_without_protection(&ctx, &mut app);
+        app.selected += 1;
+        hear(&ctx, &mut app, vec![]);
+        assert_eq!(app.would_start[2..], [Required, Required]);
+        std::fs::remove_dir_all(client).unwrap();
+    }
+
+    #[test]
+    fn play_without_protection_outlives_the_window_about_the_servers_look() {
+        let ctx = egui::Context::default();
+        let client = std::env::temp_dir().join(format!("osfr-unprotected-look-{}", std::process::id()));
+        let mut app = launcher(&ctx, &client);
+        play_without_protection(&ctx, &mut app);
+        hear(&ctx, &mut app, vec![pack('a')]);
+        assert!(app.would_start.is_empty(), "the player chooses first");
+        press(&ctx, &mut app, "Play without");
+        assert_eq!(app.would_start, [Off]);
+
+        // Escape there ends that start and its answer.
+        play_without_protection(&ctx, &mut app);
+        hear(&ctx, &mut app, vec![pack('b')]);
+        let escape = egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() };
+        frame(&ctx, &mut app, vec![escape]);
+        assert!(app.modding.offer.is_none() && app.waits_unprotected.is_none());
+        app.play();
+        hear(&ctx, &mut app, vec![]);
+        assert_eq!(app.would_start, [Off, Required]);
+        std::fs::remove_dir_all(client).unwrap();
     }
 }
