@@ -76,13 +76,13 @@
     "named_video_stock_claims_without_item_id": 0,
     "named_content_stock_claims": 11,
     "item_names_considered": 1145,
-    "items_resolved": 2502,
+    "items_resolved": 2494,
     "items_ambiguous": 18,
     "items_unmatched": 82,
     "unique_name_id_matches_missing_from_startup": 0,
     "no_exact_name_id_match": 81,
     "member_only_flags_recovered": 0,
-    "items_with_stores_price": 2502,
+    "items_with_stores_price": 2494,
     "mapped_items_without_stores_price": 0,
     "vendors_with_runtime_item_ids": 175,
     "t797_pet_kit_rows": 326,
@@ -68528,37 +68528,6 @@
           "runtime_eligibility_reason": "Priced in stores.json (P1079); the definition is in the client catalogue."
         },
         {
-          "item_id": 59611,
-          "item_name": "Test Racing Engine - T5",
-          "source_stock_name": "Test Racing Engine - T5",
-          "item_name_id": 114859,
-          "purchase_price_coins": 25,
-          "member_price_coins": 25,
-          "sell_price_coins": null,
-          "member_only": false,
-          "price_basis": "(R) P1079 stores.json price (see its source tag); no captured retail NPC quote.",
-          "source_tags": [
-            "client",
-            "wiki",
-            "reconstructed"
-          ],
-          "stock_source": {
-            "kind": "reconstructed",
-            "claim": "Mechanics: 'You must purchase parts from the Merchants' (fanbyte category_mechanic_fr_mob_type_d6c2d9.html); the mechanic is the one merchant at a speedway, so the kart tree is sold here (R)."
-          },
-          "item_source": {
-            "kind": "client_item_definitions",
-            "name_id": 114859,
-            "english_text": "Test Racing Engine - T5"
-          },
-          "price_source": {
-            "kind": "stores.json",
-            "tag": "P1079"
-          },
-          "runtime_eligible": true,
-          "runtime_eligibility_reason": "Priced in stores.json (P1079); the definition is in the client catalogue."
-        },
-        {
           "item_id": 59613,
           "item_name": "Derby Basic Engine",
           "source_stock_name": "Derby Basic Engine",
@@ -68643,37 +68612,6 @@
             "kind": "client_item_definitions",
             "name_id": 114864,
             "english_text": "Derby Elite Engine"
-          },
-          "price_source": {
-            "kind": "stores.json",
-            "tag": "P1079"
-          },
-          "runtime_eligible": true,
-          "runtime_eligibility_reason": "Priced in stores.json (P1079); the definition is in the client catalogue."
-        },
-        {
-          "item_id": 59617,
-          "item_name": "Test Derby Engine - T5",
-          "source_stock_name": "Test Derby Engine - T5",
-          "item_name_id": 114865,
-          "purchase_price_coins": 25,
-          "member_price_coins": 25,
-          "sell_price_coins": null,
-          "member_only": false,
-          "price_basis": "(R) P1079 stores.json price (see its source tag); no captured retail NPC quote.",
-          "source_tags": [
-            "client",
-            "wiki",
-            "reconstructed"
-          ],
-          "stock_source": {
-            "kind": "reconstructed",
-            "claim": "Mechanics: 'You must purchase parts from the Merchants' (fanbyte category_mechanic_fr_mob_type_d6c2d9.html); the mechanic is the one merchant at a speedway, so the kart tree is sold here (R)."
-          },
-          "item_source": {
-            "kind": "client_item_definitions",
-            "name_id": 114865,
-            "english_text": "Test Derby Engine - T5"
           },
           "price_source": {
             "kind": "stores.json",
@@ -68807,37 +68745,6 @@
           "runtime_eligibility_reason": "Priced in stores.json (P1079); the definition is in the client catalogue."
         },
         {
-          "item_id": 59623,
-          "item_name": "Test Racing Turbo - T5",
-          "source_stock_name": "Test Racing Turbo - T5",
-          "item_name_id": 114871,
-          "purchase_price_coins": 25,
-          "member_price_coins": 25,
-          "sell_price_coins": null,
-          "member_only": false,
-          "price_basis": "(R) P1079 stores.json price (see its source tag); no captured retail NPC quote.",
-          "source_tags": [
-            "client",
-            "wiki",
-            "reconstructed"
-          ],
-          "stock_source": {
-            "kind": "reconstructed",
-            "claim": "Mechanics: 'You must purchase parts from the Merchants' (fanbyte category_mechanic_fr_mob_type_d6c2d9.html); the mechanic is the one merchant at a speedway, so the kart tree is sold here (R)."
-          },
-          "item_source": {
-            "kind": "client_item_definitions",
-            "name_id": 114871,
-            "english_text": "Test Racing Turbo - T5"
-          },
-          "price_source": {
-            "kind": "stores.json",
-            "tag": "P1079"
-          },
-          "runtime_eligible": true,
-          "runtime_eligibility_reason": "Priced in stores.json (P1079); the definition is in the client catalogue."
-        },
-        {
           "item_id": 59625,
           "item_name": "Basic Turbo Tank",
           "source_stock_name": "Basic Turbo Tank",
@@ -68953,37 +68860,6 @@
             "kind": "client_item_definitions",
             "name_id": 114876,
             "english_text": "Elite Turbo Tank"
-          },
-          "price_source": {
-            "kind": "stores.json",
-            "tag": "P1079"
-          },
-          "runtime_eligible": true,
-          "runtime_eligibility_reason": "Priced in stores.json (P1079); the definition is in the client catalogue."
-        },
-        {
-          "item_id": 59629,
-          "item_name": "Test Derby Turbo - T5",
-          "source_stock_name": "Test Derby Turbo - T5",
-          "item_name_id": 114877,
-          "purchase_price_coins": 25,
-          "member_price_coins": 25,
-          "sell_price_coins": null,
-          "member_only": false,
-          "price_basis": "(R) P1079 stores.json price (see its source tag); no captured retail NPC quote.",
-          "source_tags": [
-            "client",
-            "wiki",
-            "reconstructed"
-          ],
-          "stock_source": {
-            "kind": "reconstructed",
-            "claim": "Mechanics: 'You must purchase parts from the Merchants' (fanbyte category_mechanic_fr_mob_type_d6c2d9.html); the mechanic is the one merchant at a speedway, so the kart tree is sold here (R)."
-          },
-          "item_source": {
-            "kind": "client_item_definitions",
-            "name_id": 114877,
-            "english_text": "Test Derby Turbo - T5"
           },
           "price_source": {
             "kind": "stores.json",
@@ -71401,21 +71277,17 @@
         59608,
         59609,
         59610,
-        59611,
         59613,
         59615,
         59616,
-        59617,
         59618,
         59620,
         59621,
         59622,
-        59623,
         59625,
         59626,
         59627,
         59628,
-        59629,
         59639,
         59640,
         59641,
@@ -74050,37 +73922,6 @@
           "runtime_eligibility_reason": "Priced in stores.json (P1079); the definition is in the client catalogue."
         },
         {
-          "item_id": 59611,
-          "item_name": "Test Racing Engine - T5",
-          "source_stock_name": "Test Racing Engine - T5",
-          "item_name_id": 114859,
-          "purchase_price_coins": 25,
-          "member_price_coins": 25,
-          "sell_price_coins": null,
-          "member_only": false,
-          "price_basis": "(R) P1079 stores.json price (see its source tag); no captured retail NPC quote.",
-          "source_tags": [
-            "client",
-            "wiki",
-            "reconstructed"
-          ],
-          "stock_source": {
-            "kind": "reconstructed",
-            "claim": "Mechanics: 'You must purchase parts from the Merchants' (fanbyte category_mechanic_fr_mob_type_d6c2d9.html); the mechanic is the one merchant at a speedway, so the kart tree is sold here (R)."
-          },
-          "item_source": {
-            "kind": "client_item_definitions",
-            "name_id": 114859,
-            "english_text": "Test Racing Engine - T5"
-          },
-          "price_source": {
-            "kind": "stores.json",
-            "tag": "P1079"
-          },
-          "runtime_eligible": true,
-          "runtime_eligibility_reason": "Priced in stores.json (P1079); the definition is in the client catalogue."
-        },
-        {
           "item_id": 59613,
           "item_name": "Derby Basic Engine",
           "source_stock_name": "Derby Basic Engine",
@@ -74165,37 +74006,6 @@
             "kind": "client_item_definitions",
             "name_id": 114864,
             "english_text": "Derby Elite Engine"
-          },
-          "price_source": {
-            "kind": "stores.json",
-            "tag": "P1079"
-          },
-          "runtime_eligible": true,
-          "runtime_eligibility_reason": "Priced in stores.json (P1079); the definition is in the client catalogue."
-        },
-        {
-          "item_id": 59617,
-          "item_name": "Test Derby Engine - T5",
-          "source_stock_name": "Test Derby Engine - T5",
-          "item_name_id": 114865,
-          "purchase_price_coins": 25,
-          "member_price_coins": 25,
-          "sell_price_coins": null,
-          "member_only": false,
-          "price_basis": "(R) P1079 stores.json price (see its source tag); no captured retail NPC quote.",
-          "source_tags": [
-            "client",
-            "wiki",
-            "reconstructed"
-          ],
-          "stock_source": {
-            "kind": "reconstructed",
-            "claim": "Mechanics: 'You must purchase parts from the Merchants' (fanbyte category_mechanic_fr_mob_type_d6c2d9.html); the mechanic is the one merchant at a speedway, so the kart tree is sold here (R)."
-          },
-          "item_source": {
-            "kind": "client_item_definitions",
-            "name_id": 114865,
-            "english_text": "Test Derby Engine - T5"
           },
           "price_source": {
             "kind": "stores.json",
@@ -74329,37 +74139,6 @@
           "runtime_eligibility_reason": "Priced in stores.json (P1079); the definition is in the client catalogue."
         },
         {
-          "item_id": 59623,
-          "item_name": "Test Racing Turbo - T5",
-          "source_stock_name": "Test Racing Turbo - T5",
-          "item_name_id": 114871,
-          "purchase_price_coins": 25,
-          "member_price_coins": 25,
-          "sell_price_coins": null,
-          "member_only": false,
-          "price_basis": "(R) P1079 stores.json price (see its source tag); no captured retail NPC quote.",
-          "source_tags": [
-            "client",
-            "wiki",
-            "reconstructed"
-          ],
-          "stock_source": {
-            "kind": "reconstructed",
-            "claim": "Mechanics: 'You must purchase parts from the Merchants' (fanbyte category_mechanic_fr_mob_type_d6c2d9.html); the mechanic is the one merchant at a speedway, so the kart tree is sold here (R)."
-          },
-          "item_source": {
-            "kind": "client_item_definitions",
-            "name_id": 114871,
-            "english_text": "Test Racing Turbo - T5"
-          },
-          "price_source": {
-            "kind": "stores.json",
-            "tag": "P1079"
-          },
-          "runtime_eligible": true,
-          "runtime_eligibility_reason": "Priced in stores.json (P1079); the definition is in the client catalogue."
-        },
-        {
           "item_id": 59625,
           "item_name": "Basic Turbo Tank",
           "source_stock_name": "Basic Turbo Tank",
@@ -74475,37 +74254,6 @@
             "kind": "client_item_definitions",
             "name_id": 114876,
             "english_text": "Elite Turbo Tank"
-          },
-          "price_source": {
-            "kind": "stores.json",
-            "tag": "P1079"
-          },
-          "runtime_eligible": true,
-          "runtime_eligibility_reason": "Priced in stores.json (P1079); the definition is in the client catalogue."
-        },
-        {
-          "item_id": 59629,
-          "item_name": "Test Derby Turbo - T5",
-          "source_stock_name": "Test Derby Turbo - T5",
-          "item_name_id": 114877,
-          "purchase_price_coins": 25,
-          "member_price_coins": 25,
-          "sell_price_coins": null,
-          "member_only": false,
-          "price_basis": "(R) P1079 stores.json price (see its source tag); no captured retail NPC quote.",
-          "source_tags": [
-            "client",
-            "wiki",
-            "reconstructed"
-          ],
-          "stock_source": {
-            "kind": "reconstructed",
-            "claim": "Mechanics: 'You must purchase parts from the Merchants' (fanbyte category_mechanic_fr_mob_type_d6c2d9.html); the mechanic is the one merchant at a speedway, so the kart tree is sold here (R)."
-          },
-          "item_source": {
-            "kind": "client_item_definitions",
-            "name_id": 114877,
-            "english_text": "Test Derby Turbo - T5"
           },
           "price_source": {
             "kind": "stores.json",
@@ -76923,21 +76671,17 @@
         59608,
         59609,
         59610,
-        59611,
         59613,
         59615,
         59616,
-        59617,
         59618,
         59620,
         59621,
         59622,
-        59623,
         59625,
         59626,
         59627,
         59628,
-        59629,
         59639,
         59640,
         59641,

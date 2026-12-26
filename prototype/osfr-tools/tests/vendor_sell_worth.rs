@@ -386,12 +386,12 @@ fn member_quotes_survive_login_definition_requests_and_seasonal_grants() {
     shop.follow_events(|key| (key == "halloween").then_some(1));
     let mut request = vec![165, 0, 2, 0];
     request.extend(3_i32.to_le_bytes());
-    for id in [59_611_i32, 10_501, 69_827] {
+    for id in [58_566_i32, 10_501, 69_827] {
         request.extend(id.to_le_bytes());
     }
     let requested = decoded(&shop.handle(&request).unwrap().replies);
     let dynamic = decoded(&shop.handle(&[165, 0, 8, 0]).unwrap().replies);
-    for (id, price) in [(59_611, 25), (10_501, 1), (69_827, 60)] {
+    for (id, price) in [(58_566, 25), (10_501, 1), (69_827, 60)] {
         let quote = &requested[&id];
         assert_eq!((quote.cost, quote.member_discount), (price, 0), "{id}");
         if id == 69_827 {
@@ -404,6 +404,50 @@ fn member_quotes_survive_login_definition_requests_and_seasonal_grants() {
         let granted = decoded(&buy.replies);
         let row = &granted[&id];
         assert_eq!((row.cost, row.member_discount), (price, 0), "{id}");
+    }
+}
+
+/// The client's own test parts (power 42 where the best racing part has 5) and a table whose only
+/// name is a file key left the shops. Nobody can buy one any more, and a player who owns one keeps
+/// it: the save loads with it, and no shop buys it, as before.
+#[test]
+fn withdrawn_items_are_sold_nowhere_and_stay_with_their_owner() {
+    const WITHDRAWN: [i32; 5] = [59_611, 59_617, 59_623, 59_629, 36_550];
+    let fixture = Fixture::new(&[]);
+    let mut state = fixture.state();
+    give(&mut state, &WITHDRAWN.map(|id| (id, 1)));
+    let mut gateway = fixture.connect(state);
+    fixture.open_shop(&mut gateway);
+    for instance in 900_001..900_006 {
+        let done = completions(&send(&mut gateway, &sell_packet(0, instance, 1)));
+        assert_ne!(done[0].result, RESULT_SUCCESS, "instance {instance} sold");
+    }
+    let saved = serde_json::to_vec(&gateway.snapshot().gameplay.unwrap()).unwrap();
+    let bag = inventory_of(&fixture.connect(serde_json::from_slice(&saved).unwrap()));
+    assert!(WITHDRAWN.iter().all(|id| count_definition(&bag, *id) == 1), "kept over a relog");
+
+    let mut state = Inventory::load(&fixture.content, None).unwrap().state().clone();
+    state.coins = 1_000;
+    let mut shop = CoinShop::new(
+        &fixture.content,
+        Inventory::load(&fixture.content, Some(state)).unwrap(),
+        StoreCatalogue::load(&data().join("stores.json")).unwrap(),
+        100,
+        None,
+        Wallet::default(),
+    )
+    .unwrap();
+    let on_sale: Vec<i32> = shop.sc_catalogue().listings().iter().map(|l| l.item_id).collect();
+    assert!(on_sale.contains(&36_551), "the same table in another texture is still sold");
+    let vendors = read_json(&data().join("vendors.json"));
+    for id in WITHDRAWN {
+        assert!(!on_sale.contains(&id), "{id}");
+        let buy = shop.handle(&gateway_vendor::coin_buy_packet(0, 0, id, 1)).unwrap();
+        assert_ne!(buy.result_code, RESULT_SUCCESS, "{id}");
+        let stocked = |vendor: &serde_json::Value| {
+            vendor["item_ids"].as_array().unwrap().iter().any(|item| *item == id)
+        };
+        assert!(!vendors["vendors"].as_array().unwrap().iter().any(stocked), "{id}");
     }
 }
 
