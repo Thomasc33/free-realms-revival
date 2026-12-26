@@ -435,7 +435,7 @@ def main() -> int:
     for name, content in rows().items():
         path = args.out / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(content, indent=1, ensure_ascii=False) + "\n", "utf-8")
+        path.write_text(json.dumps(content, indent=1, ensure_ascii=False) + "\n", "utf-8", newline="\n")
     client = args.out / "client"
     client.mkdir(exist_ok=True)
     if not args.no_art:

@@ -44,8 +44,11 @@ python3 packs/tools/build.py
 This paints the first six packs of the list into `packs/build`, compares each file with `packs/SHA256SUMS`, and makes one
 `.zip` per pack for a release. It takes two to three minutes and up to 7 GB of memory. The list was made
 with Python 3.14.2, numpy 2.4.2, scipy 1.17.0 and Pillow 12.1.1 on an Apple processor. If files differ, the
-program names them and any version that is not the one above, and zips nothing. Another kind of
-processor has not been tried.
+program names them and any version that is not the one above, and zips nothing.
+
+**Another kind of computer paints other pictures.** On a Windows PC with the same versions 38 of the 252 files differed (tried
+with 0.6.0), in up to 2 % of their pixels. They look the same, but the launcher accepts only the listed bytes. So for a release copy `packs/build`
+from the computer that made the list, and never run `--accept` only because a second computer disagrees.
 
 After a change to a drawing, look at the result, then run `build.py --accept` and commit the new list.
 After a change to `plus_outfits_rows.py`, run that program first: it writes the outfit pack's tables.

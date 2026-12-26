@@ -5,10 +5,10 @@
     python3 packaging/packs.py --out DIR  also write the zips, to try them
 
 packs/finished.txt names the packs that players may get, one id in a line. The others do not exist for them. The launcher
-holds the list with every SHA-256, and sign_release.py puts the zips on the release, so both must make the same bytes on every
-computer: files in order, without dates and without compression. They are Git's own files and, for a pack with lines in
-packs/SHA256SUMS, the painted pictures too. Those are not in Git: run `python3 packs/tools/build.py` first, which paints them
-into packs/build. Each must have the SHA-256 of its line, and none may be missing or left over. Standard library only.
+holds the list with every SHA-256, and sign_release.py puts the zips on the release, so both must make the same bytes from the
+same files: in order, without dates and without compression. They are Git's own files and, for a pack with lines in
+packs/SHA256SUMS, the painted pictures too. Those are not in Git, and not every computer paints the same bytes: take the
+folder packs/build from the computer that made the list, or paint there with `python3 packs/tools/build.py`. Each must have the SHA-256 of its line, and none may be missing or left over. Standard library only.
 """
 import argparse
 import hashlib

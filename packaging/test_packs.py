@@ -3,6 +3,7 @@
 A pack whose pictures are painted, not committed (packs/SHA256SUMS)."""
 import hashlib
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -69,6 +70,20 @@ class PaintedPack(unittest.TestCase):
         where.write_text(packs.listed(made).replace("A hat.", "A cap."), "utf-8", newline="\n")
         with self.assertRaises(packs.Wrong):
             check()
+
+    def test_windows_writes_the_same_tables(self):
+        """Seven tables of the outfit pack had other line ends on Windows, so signing 0.6.0 stopped there."""
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "packs/tools"))
+        import plus_outfits_rows
+
+        def windows(path, text, encoding=None, errors=None, newline=None):
+            path.write_bytes((text if newline == "\n" else text.replace("\n", "\r\n")).encode(encoding))
+        out = Path(self.build, "outfits")
+        with mock.patch.object(Path, "write_text", windows), mock.patch.object(sys, "argv", ["rows", "--out", str(out)]):
+            self.assertEqual(plus_outfits_rows.main(), 0)
+        tables = list(out.rglob("*.json"))
+        self.assertGreater(len(tables), 5)
+        self.assertEqual([path.name for path in tables if b"\r" in path.read_bytes()], [])
 
 
 if __name__ == "__main__":

@@ -238,7 +238,7 @@ def main() -> int:
     for name, table in files.items():
         path = args.out / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(table, indent=1, ensure_ascii=False) + "\n", "utf-8")
+        path.write_text(json.dumps(table, indent=1, ensure_ascii=False) + "\n", "utf-8", newline="\n")
     wrong = check(files, args.painted, args.locale)
     for line in wrong:
         log.error(line)
