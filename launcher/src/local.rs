@@ -10,7 +10,10 @@ use std::{
     net::{IpAddr, SocketAddr, TcpStream, UdpSocket},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
-    sync::atomic::{AtomicBool, Ordering},
+    sync::{
+        OnceLock,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -28,6 +31,8 @@ const START_TIMEOUT: Duration = Duration::from_secs(300);
 const SLOW_START: Duration = Duration::from_secs(20);
 /// (R) How long a server may take to save and end by itself before it is ended.
 const STOP_TIMEOUT: Duration = Duration::from_secs(10);
+/// The last servers stop, and then those of a start that was cancelled.
+const CLOSE_TIMEOUT: Duration = Duration::from_secs(2 * STOP_TIMEOUT.as_secs() + 5);
 /// SHA-256 of the client's 16-byte login protocol key. Every Free Realms client holds the key in
 /// FreeRealms.exe as a NUL-terminated base64 string; the launcher copies it from the player's own
 /// client on first local play, so no release ever ships it.
@@ -775,6 +780,8 @@ fn why_refused(log: &str) -> Option<&'static str> {
     } else if ["(os error 48)", "(os error 98)", "(os error 10048)"].iter().any(|taken| log.contains(taken)) {
         // "Address already in use" on macOS, Linux and Windows; its words are in the system's language.
         Some(PORTS_TAKEN)
+    } else if log.contains("account store lock") && log.contains("is held") {
+        Some("The last start of your world was cut off. Wait a minute, then press PLAY again.")
     } else {
         (log.contains("save lease") && log.contains("would block")).then_some(PLAYED_ELSEWHERE)
     }
@@ -791,23 +798,52 @@ fn last_words(log: &[u8]) -> String {
 pub struct StartWatch {
     /// Set by the player: the start stops, and its servers with it.
     pub cancel: AtomicBool,
-    /// A server runs but is not ready after [`SLOW_START`].
-    pub slow: AtomicBool,
+    /// Servers of this start, or the last ones that it waits for, may be running. See [`Self::close`].
+    servers: AtomicBool,
+    /// Since when the world loads. Set once, so that CANCEL stays from server to server.
+    loads: OnceLock<Instant>,
     slow_after: Duration,
     limit: Duration,
 }
 
 impl Default for StartWatch {
     fn default() -> Self {
-        Self { cancel: false.into(), slow: false.into(), slow_after: SLOW_START, limit: START_TIMEOUT }
+        Self { cancel: false.into(), servers: false.into(), loads: OnceLock::new(), slow_after: SLOW_START, limit: START_TIMEOUT }
     }
 }
 
 impl StartWatch {
     pub fn cancelled(&self) -> io::Result<()> {
-        match self.cancel.load(Ordering::Relaxed) {
+        match self.cancel.load(Ordering::SeqCst) {
             true => Err(io::Error::new(io::ErrorKind::Interrupted, "The start was cancelled.")),
             false => Ok(()),
+        }
+    }
+
+    /// The world starts to load: what came before, such as preparing Wine, has its own words.
+    pub fn loading(&self) {
+        self.loads.get_or_init(Instant::now);
+    }
+
+    /// The world takes longer than [`SLOW_START`], and the player has not cancelled.
+    pub fn slow(&self) -> bool {
+        self.loads.get().is_some_and(|since| since.elapsed() >= self.slow_after) && self.cancelled().is_ok()
+    }
+
+    /// `work` starts, holds or stops servers. Not after [`Self::close`] has looked: one of the two always sees the other.
+    pub fn with_servers<T>(&self, work: impl FnOnce() -> T) -> T {
+        self.servers.store(true, Ordering::SeqCst);
+        let done = work();
+        self.servers.store(false, Ordering::SeqCst);
+        done
+    }
+
+    /// The launcher ends: no more servers, and those that run get the time to save, but no more than [`CLOSE_TIMEOUT`].
+    pub fn close(&self) {
+        self.cancel.store(true, Ordering::SeqCst);
+        let since = Instant::now();
+        while self.servers.load(Ordering::SeqCst) && since.elapsed() < CLOSE_TIMEOUT {
+            std::thread::sleep(Duration::from_millis(20));
         }
     }
 }
@@ -854,8 +890,11 @@ fn without_faulty<T>(
         Err(error) if mods.is_empty() || no_mods_fault(&error) => return Err(error),
         Err(error) => error,
     };
-    let Ok(started) = start(&[]) else { return Err(first) };
-    let mut running = Some(started);
+    let mut running = match start(&[]) {
+        Ok(started) => Some(started),
+        Err(error) if error.kind() == io::ErrorKind::Interrupted => return Err(error),
+        Err(_) => return Err(first),
+    };
     let (mut good, mut faulty) = (Vec::new(), Vec::new());
     for one in mods {
         // The one before stops first: both want the same world.
@@ -895,6 +934,7 @@ impl LocalRealm {
     /// Start the gateway, then login, in `realm_dir` (the profile's local-realm folder), and wait
     /// until both listen. A failure stops whatever started and names the log to read.
     pub fn start(settings: &LocalSettings, client: &Path, realm_dir: &Path, watch: &StartWatch) -> io::Result<Self> {
+        watch.cancelled()?;
         if let Some(missing) = settings.missing().first() {
             return Err(io::Error::new(
                 io::ErrorKind::NotFound,
@@ -1023,17 +1063,10 @@ impl LocalRealm {
     }
 
     /// Until the last server is `ready`: as long as it lives, up to the limit, and until the player cancels.
-    fn wait(&mut self, ready: impl FnMut() -> bool, name: &str, watch: &StartWatch) -> io::Result<()> {
-        let done = self.wait_watched(ready, name, watch);
-        watch.slow.store(false, Ordering::Relaxed);
-        done
-    }
-
-    fn wait_watched(&mut self, mut ready: impl FnMut() -> bool, name: &str, watch: &StartWatch) -> io::Result<()> {
+    fn wait(&mut self, mut ready: impl FnMut() -> bool, name: &str, watch: &StartWatch) -> io::Result<()> {
         let started = Instant::now();
         while started.elapsed() < watch.limit {
             watch.cancelled()?;
-            watch.slow.store(started.elapsed() >= watch.slow_after, Ordering::Relaxed);
             if ready() {
                 return Ok(());
             }
@@ -1045,7 +1078,7 @@ impl LocalRealm {
                     return Err(match why_refused(&String::from_utf8_lossy(&said)) {
                         Some(why) => {
                             log::warn!("{what}");
-                            io::Error::new(if why == PORTS_TAKEN { io::ErrorKind::AddrInUse } else { io::ErrorKind::Other }, why)
+                            io::Error::new(io::ErrorKind::AddrInUse, why) // never the fault of a mod
                         }
                         None => io::Error::other(what),
                     });
@@ -1185,6 +1218,12 @@ mod tests {
             Err(io::Error::other(format!("disk, {} mods", mods.len())))
         });
         assert_eq!((failed.unwrap_err().to_string().as_str(), tries), ("disk, 4 mods", 2));
+        // Cancelled in the try without mods: that is what the player hears, and no word of mods.
+        let cancelled = without_faulty::<()>(&mods, |mods| match mods {
+            [] => Err(io::ErrorKind::Interrupted.into()),
+            _ => Err(io::Error::other("a mistake")),
+        });
+        assert_eq!(cancelled.unwrap_err().kind(), io::ErrorKind::Interrupted);
     }
 
     /// Another server on the port of the player's own world is on this computer, and no reason to warn of a stranger.
@@ -1232,6 +1271,20 @@ mod tests {
         let quick = stop(&format!("sleep 1; echo saved >'{}/saved'", dir.display()));
         assert!(dir.join("saved").is_file() && quick < STOP_TIMEOUT);
         assert!(stop("exec sleep 60") < STOP_TIMEOUT + Duration::from_secs(5));
+        // The launcher closes while a start still waits for the last servers: they save too.
+        fs::remove_file(dir.join("saved")).unwrap();
+        let watch = StartWatch::default();
+        std::thread::scope(|scope| {
+            let (begun, wait) = std::sync::mpsc::channel();
+            let (watch, stop, dir) = (&watch, &stop, &dir);
+            scope.spawn(move || watch.with_servers(|| {
+                begun.send(()).unwrap();
+                stop(&format!("sleep 1; echo saved >'{}/saved'", dir.display()))
+            }));
+            wait.recv().unwrap();
+            watch.close();
+            assert!(dir.join("saved").is_file() && watch.cancelled().is_err());
+        });
         fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -1531,13 +1584,11 @@ mod tests {
         };
         let secs = Duration::from_secs;
         let watch = StartWatch { slow_after: Duration::from_millis(500), limit: secs(20), ..Default::default() };
-        let mut told = false;
-        start("exec sleep 60", &watch, &mut |since| {
-            told |= watch.slow.load(Ordering::Relaxed);
-            since > secs(1)
-        })
-        .unwrap();
-        assert!(told && !watch.slow.load(Ordering::Relaxed), "the player hears of it, until it is ready");
+        assert!(!watch.slow(), "nothing loads yet");
+        watch.loading();
+        start("exec sleep 60", &watch, &mut |since| since > secs(1)).unwrap();
+        watch.loading();
+        assert!(watch.slow(), "CANCEL stays for the next server");
 
         let ended = start("echo 'osfr-gateway: a mistake' >&2; exit 3", &watch, &mut |_| false).unwrap_err();
         let short = StartWatch { limit: secs(1), ..Default::default() };
@@ -1547,6 +1598,7 @@ mod tests {
             false
         })
         .unwrap_err();
+        assert!(!watch.slow());
         for (error, kind, blamed) in [
             (ended, io::ErrorKind::Other, true),
             (too_slow, io::ErrorKind::TimedOut, false),
