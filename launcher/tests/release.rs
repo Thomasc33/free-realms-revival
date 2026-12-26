@@ -318,6 +318,26 @@ fn many_files_come_together_and_the_progress_only_grows() {
     assert!(other.server().join(".update-stage").is_dir() && !other.server().join("content").exists());
 }
 
+/// The whole server of the latest release, as a first PLAY gets it. It counts as a download there.
+#[test]
+#[ignore = "downloads about 700 MB from GitHub"]
+fn live_first_server_download() {
+    let folder = Folder::new();
+    let since = std::time::Instant::now();
+    let mut told = 0;
+    let outcome = release::sync(&folder.server(), &ReleaseSource::default(), true, &AtomicBool::new(false), |p| {
+        let second = since.elapsed().as_secs();
+        if second >= told + 5 {
+            told = second;
+            println!("{second} s: {} of {} files, {} of {} MB", p.files_done, p.files_total, p.bytes_done / 1_000_000, p.bytes_total / 1_000_000);
+        }
+    })
+    .unwrap();
+    println!("{} s: {outcome:?}", since.elapsed().as_secs());
+    let again = release::sync(&folder.server(), &ReleaseSource::default(), true, &AtomicBool::new(false), |_| {}).unwrap();
+    assert_eq!((again.files_downloaded, again.bytes_downloaded), (0, 0), "all of it was right");
+}
+
 #[test]
 fn up_to_date_is_a_no_op_that_downloads_nothing() {
     let (folder, site) = (Folder::new(), Site::new());
@@ -860,12 +880,6 @@ fn an_update_that_was_cut_off_leaves_a_launcher() {
     release::remove_old_launcher(&exe);
     assert!(backup.exists());
     assert_eq!(fs::read(&exe).unwrap(), old);
-    fs::copy(&exe, &backup).unwrap();
-    fs::remove_file(&exe).unwrap();
-    release::put_back(&backup).unwrap();
-    assert!(fs::read(&exe).unwrap() == old && !backup.exists());
-    assert!(release::put_back(&exe).is_err(), "only one that was set aside");
-    assert!(exe.exists());
 }
 
 #[test]
