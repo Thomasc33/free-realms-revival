@@ -599,8 +599,10 @@ fn reload_battles_keeps_chess_soccer_and_card_rows() {
             .collect::<Vec<_>>()
     };
     let at_startup = listed(&loaded);
+    // Treasure War (1078) is closed, so it is not listed.
     for id in card_ids().into_iter().chain([515, 72, 73, 18, 511, 195]) {
-        assert!(at_startup.iter().any(|row| row.0 == id), "{id} at startup");
+        let listed = at_startup.iter().any(|row| row.0 == id);
+        assert_eq!(listed, id != 1078, "{id} at startup");
     }
     let reloaded = send(
         &mut gateway,
