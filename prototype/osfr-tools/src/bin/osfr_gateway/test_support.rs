@@ -918,7 +918,7 @@ impl Table {
         Some(table)
     }
 
-    fn dispatch(&mut self, index: usize, message: &[u8], now: u64) {
+    pub fn dispatch(&mut self, index: usize, message: &[u8], now: u64) {
         let key = self.keys[index];
         let server = &mut self.server;
         let mut session = server.sessions.remove(&key).unwrap();
@@ -945,7 +945,7 @@ impl Table {
         self.collect_replies(index, now, false)
     }
 
-    fn collect_replies(&mut self, index: usize, now: u64, reassemble: bool) -> Vec<Vec<u8>> {
+    pub fn collect_replies(&mut self, index: usize, now: u64, reassemble: bool) -> Vec<Vec<u8>> {
         let session = self.server.sessions.get_mut(&self.keys[index]).unwrap();
         let replies: Vec<_> = super::f120_fishing_hour_reconnect::drain(session, now, reassemble)
             .into_iter()

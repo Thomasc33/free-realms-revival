@@ -334,8 +334,9 @@ fn handle(
     Ok((replies, changed))
 }
 
-/// Called for a single gateway-validated tunnel after the account action budget. Mixed
-/// gameplay bundles never commit an independent directory mutation ahead of their character.
+/// Called for each gateway-validated tunnel after the account action budget, before the rest of its
+/// bundle. The directory has its own file and checks the saved lot on every use, so it needs nothing
+/// from its neighbours.
 pub(super) fn route(
     me: &mut Session,
     child: &[u8],

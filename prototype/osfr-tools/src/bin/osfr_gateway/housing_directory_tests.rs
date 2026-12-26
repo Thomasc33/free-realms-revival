@@ -267,6 +267,19 @@ fn housing_directory_gateway_visits_get_the_vote_panel_and_old_links_stop_workin
     publish.extend([0; 12]);
     let replies = table.send(0, &publish, 1200);
     assert_eq!(candidate(&replies).owner_name, "Alice Tester");
+    // The window opens with the popular and the featured list. The client puts both into one bundle
+    // with the telemetry (family 194) of the same frame.
+    let system = text("Housing");
+    let popular = [&[174, 0, 3], &system[..], &1i32.to_le_bytes(), &0i32.to_le_bytes()].concat();
+    let featured = [&[174, 0, 20], &system[..], &2u64.to_le_bytes()].concat();
+    let opening = [&[194, 0, 2, 1, 0, 0, 0, 0x58, 0, 0, 0][..], &popular, &featured]
+        .map(wrap_application);
+    table.dispatch(1, &osfr_tools::soe::group(&opening), 1250);
+    let lists = table.collect_replies(1, 1250, true);
+    for sub in [5, 22] {
+        let page = lists.iter().find(|p| p.starts_with(&[174, 0, sub])).expect("a list for the window");
+        assert!(page.windows(10).any(|bytes| bytes == b"Tree House"));
+    }
     let loaded = visit(&mut table, 1, 1300);
     let packet = loaded.iter().find(|p| p.starts_with(&[127, 0, 45, 0])).unwrap();
     let row = osfr_tools::housing_native::ZoneData::decode(&packet[2..]).unwrap().instance;

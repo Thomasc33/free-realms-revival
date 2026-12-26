@@ -1742,6 +1742,14 @@ impl Session {
             });
             drop(security);
             children.retain(|child| !house_visits::invite(self, child, world, sessions));
+            // The client bundles its directory requests with telemetry sent in the same frame.
+            let mut others = Vec::with_capacity(children.len());
+            for child in children {
+                if !housing_directory::route(self, &child, options, world, sessions, now_ms)? {
+                    others.push(child);
+                }
+            }
+            children = others;
             if children.is_empty() {
                 return Ok(());
             }
@@ -1780,11 +1788,6 @@ impl Session {
         if combat
             && let Some(inner) = children[0].get(7..)
             && cake_routing::refuse_unseen_target(self, inner, world, now_ms)
-        {
-            return Ok(());
-        }
-        if let [child] = children.as_slice()
-            && housing_directory::route(self, child, options, world, sessions, now_ms)?
         {
             return Ok(());
         }
