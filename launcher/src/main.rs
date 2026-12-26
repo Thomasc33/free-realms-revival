@@ -155,7 +155,7 @@ fn server_message(
     done: Option<&Result<release::Outcome, String>>,
     pace: &download::Pace,
 ) -> Option<String> {
-    let reason = |error: &str| error.split(" Try again.").next().unwrap_or_default().trim_end_matches('.').to_owned();
+    let reason = |error: &str| error.split(" Try again").next().unwrap_or_default().trim_end_matches('.').to_owned();
     Some(match done {
         Some(Ok(outcome)) if !outcome.installed => return None,
         Some(Ok(outcome)) if had_server => format!(
@@ -731,6 +731,8 @@ pub(crate) struct Launcher {
     client_job: Option<ClientJob>,
     /// Only the launcher's managed client/ is unfinished, regardless of the selected folder.
     download_pending: bool,
+    /// The last press on the download only warned of too little room.
+    room_told: bool,
     download_preview: bool,
     admin_page: bool,
     staff: admin::Panel,
@@ -869,6 +871,7 @@ impl Launcher {
             moving: moving::Moving::default(),
             client_job: None,
             download_pending: false,
+            room_told: false,
             download_preview: false,
             admin_page: false,
             staff: admin::Panel::default(),
@@ -1472,6 +1475,22 @@ impl Launcher {
         }
     }
 
+    /// Too little room for the game, as far as the system says: a Mac leaves out what it can free by itself. So the
+    /// first press only warns, and the second goes on.
+    fn warns_of_room(&mut self, root: &Path, free: Option<u64>) -> bool {
+        // (R) The own world comes along, under 1 GB, less what an earlier try left.
+        let world = self.own_world_missing();
+        let extra = if world { 1_000_000_000_u64.saturating_sub(patch::size_of(&root.join("server").join(release::STAGE))) } else { 0 };
+        let needs = patch::client_needs(&root.join("client"), extra).unwrap_or(0);
+        let short = free.filter(|free| *free < needs);
+        self.room_told = short.is_some() && !self.room_told;
+        if let Some(free) = short.filter(|_| self.room_told) {
+            let who = if world { "The game and your own world need" } else { "The game needs" };
+            self.message = format!("{who} about {:.1} GB free on this disk; you have {:.1} GB. Press again to download anyway.", (needs as f64 / 1e8).ceil() / 10.0, (free as f64 / 1e8).floor() / 10.0);
+        }
+        self.room_told
+    }
+
     /// L070: download (or repair) the client into the managed `client/` folder from the
     /// community host; the client folder setting points there once every file checks out.
     fn start_client_download(&mut self) {
@@ -1490,14 +1509,8 @@ impl Launcher {
             return;
         }
         let folder = root.join("client");
-        // (R) The own world comes along, under 1 GB.
-        let world = self.own_world_missing();
         let free = folder.ancestors().find(|path| path.exists()).and_then(platform::free_space);
-        if let (Some(needs), Some(free)) = (patch::client_needs(&folder, if world { 1_000_000_000 } else { 0 }), free)
-            && free < needs
-        {
-            let who = if world { "The game and your own world need" } else { "The game needs" };
-            self.message = format!("{who} about {:.1} GB free on this disk; you have {:.1} GB.", (needs as f64 / 1e8).ceil() / 10.0, (free as f64 / 1e8).floor() / 10.0);
+        if self.warns_of_room(&root, free) {
             return;
         }
         // A partial install can contain FreeRealms.exe long before the assets land.
@@ -1594,10 +1607,7 @@ impl Launcher {
                     }
                 }
                 Ok((_, Ok(_))) => "FreeRealms.exe is missing. Resume to check the download.".into(),
-                Ok((_, Err(error))) | Err(error) if error == osfr_launcher::NO_CONNECTION => {
-                    error.replace("Try again.", "Try again; it continues where it stopped.")
-                }
-                Ok((_, Err(error))) | Err(error) => error,
+                Ok((_, Err(error))) | Err(error) => error.replace("Try again.", "Try again; it continues where it stopped."),
             }
         };
         self.client_job = None;

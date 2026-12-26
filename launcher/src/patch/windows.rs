@@ -252,9 +252,12 @@ pub(super) fn send(url: &Url, offset: u64, body: Option<&[u8]>) -> Result<Respon
         ) == 0
             || WinHttpReceiveResponse(request.0, null_mut()) == 0
         {
-            // ERROR_WINHTTP_SECURE_CERT_DATE_INVALID and ERROR_WINHTTP_SECURE_FAILURE, which mostly is the clock.
-            let clock = matches!(io::Error::last_os_error().raw_os_error(), Some(12037 | 12175));
-            return Err(if clock { crate::WRONG_CLOCK } else { crate::NO_CONNECTION }.into());
+            return Err(match io::Error::last_os_error().raw_os_error() {
+                Some(12037) => crate::WRONG_CLOCK, // ERROR_WINHTTP_SECURE_CERT_DATE_INVALID
+                Some(12175) => crate::NOT_SECURE, // ERROR_WINHTTP_SECURE_FAILURE: any trouble with the certificate
+                _ => crate::NO_CONNECTION,
+            }
+            .into());
         }
         let status = header(request.0, 19)?
             .ok_or("Missing patch HTTP status.")?

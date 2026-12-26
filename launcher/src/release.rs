@@ -120,7 +120,7 @@ const LIMITS: Limits = Limits {
 const API_LIMIT: u64 = 2 * 1024 * 1024;
 const MARKER: &str = ".osfr-release.json";
 const MARKER_SIGNATURE: &str = ".osfr-release.json.sig";
-const STAGE: &str = ".update-stage";
+pub const STAGE: &str = ".update-stage";
 const OLD: &str = ".update-old";
 const JOURNAL: &str = ".update-journal";
 

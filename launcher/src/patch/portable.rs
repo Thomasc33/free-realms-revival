@@ -37,7 +37,13 @@ pub(super) struct Response {
 /// The words of rustls for a certificate that is too old, or not valid yet, by this computer's clock.
 fn trouble(error: &str) -> &'static str {
     let dates = ["certificate expired", "certificate not valid yet"];
-    if dates.iter().any(|words| error.contains(words)) { crate::WRONG_CLOCK } else { crate::NO_CONNECTION }
+    if dates.iter().any(|words| error.contains(words)) {
+        crate::WRONG_CLOCK
+    } else if error.contains("invalid peer certificate") {
+        crate::NOT_SECURE
+    } else {
+        crate::NO_CONNECTION
+    }
 }
 
 pub(super) fn get(url: &Url, offset: u64) -> Result<Response> {

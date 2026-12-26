@@ -11,6 +11,8 @@ const CHIP_H: f32 = 40.0;
 const PLAY_H: f32 = 78.0;
 const NEWS_H: f32 = 32.0;
 const GAP: f32 = 10.0;
+/// (R) On the disk: the game, the own world, and room to work in.
+const DOWNLOAD_SIZE: &str = "About 3 GB to download, 6.5 GB on your disk";
 /// Keep the original content inset inside the brass corner caps.
 pub(super) const PANEL_PAD: f32 = 36.0;
 /// The play dock: realm chip, PLAY and the latest-news pill.
@@ -1468,7 +1470,7 @@ impl Launcher {
         }
         let safe = self.launcher_dir.as_ref().is_some_and(|root| osfr_launcher::bring::has_world(root));
         Some(format!(
-            "The game is missing from its folder: {folder}. {}Move it back, or download the game again.",
+            "The game is missing from its folder: {folder}. {}Move it back, or download the game again (about 3 GB).",
             if safe { "Your characters are safe. " } else { "" }
         ))
     }
@@ -1476,11 +1478,12 @@ impl Launcher {
     fn install_controls(&mut self, ui: &mut egui::Ui, width: f32) {
         let paused = self.download_pending;
         ui.add_space(CHIP_H + GAP);
-        if let Some(text) = self.missing_game() {
+        if let Some(text) = self.missing_game().or((!paused).then(|| DOWNLOAD_SIZE.to_owned())) {
             // Right above the button, up into the sky as far as the folder's name needs.
             let galley = ui.painter().layout(text, egui::FontId::proportional(15.0), Color32::WHITE, width - 32.0);
             let foot = egui::pos2(ui.max_rect().center().x, ui.cursor().top() - GAP);
-            let card = egui::Rect::from_min_max(foot - Vec2::new(width / 2.0, galley.size().y + 20.0), foot + Vec2::X * (width / 2.0));
+            let half = galley.size().x / 2.0 + 16.0;
+            let card = egui::Rect::from_min_max(foot - Vec2::new(half, galley.size().y + 20.0), foot + Vec2::X * half);
             ui.painter().rect_filled(card, 14, Color32::from_rgb(13, 34, 56));
             ui.painter().galley(card.min + Vec2::new(16.0, 10.0), galley, Color32::WHITE);
         }
@@ -1511,11 +1514,7 @@ impl Launcher {
             self.start_client_download();
         }
         ui.add_space(GAP);
-        let hint = if paused {
-            "Already installed? Choose folder"
-        } else {
-            "About 3 GB   ·   Already installed?"
-        };
+        let hint = "Already installed? Choose folder";
         let choose = ui.add(
             egui::Button::new(
                 RichText::new(hint)
@@ -2337,7 +2336,7 @@ Welcome back to the Realms! Free Realms Revival brings the game back on your own
 It's an early preview. Hundreds of quests, the combat jobs, battles, dungeons and minigames are in, and every update brings more. Some things are still rough, so you will find bugs.
 
 ### Get playing in three steps
-**1.** Press **Download Client** on the Play tab (about 3 GB; the game then takes 5 GB on your disk). Already have the Free Realms client? Choose the folder with FreeRealms.exe instead.
+**1.** Press **Download Client** on the Play tab (about 3 GB to download, 6.5 GB on your disk). Already have the Free Realms client? Choose the folder with FreeRealms.exe instead.
 
 **2.** Come back to **Play** and press **PLAY NOW!** If your own world is not here yet, the launcher downloads it first (under 1 GB). The first start can take a minute, and it makes your account.
 
@@ -2613,6 +2612,17 @@ pub(super) mod update_popup_tests {
         let whole = patch::client_needs(&managed, 0).unwrap();
         std::fs::write(managed.join("part.osfr-part"), [1; 1000]).unwrap();
         assert_eq!(patch::client_needs(&managed, 7), Some(whole - 1000 + 7));
+        // Too little room is said once, and the next press goes on. What came of the own world is not asked for again.
+        let stage = root.join("server").join(osfr_launcher::release::STAGE);
+        std::fs::create_dir_all(&stage).unwrap();
+        std::fs::write(stage.join("a"), [1; 1000]).unwrap();
+        let needs = whole - 1000 + 1_000_000_000 - 1000;
+        assert!(!app.warns_of_room(&root, None) && !app.warns_of_room(&root, Some(needs)));
+        assert!(app.warns_of_room(&root, Some(needs - 1)) && app.message.ends_with("Press again to download anyway."), "{}", app.message);
+        assert!(!app.warns_of_room(&root, Some(needs - 1)), "the second press");
+        app.client.clear();
+        let small = frame_at(&ctx, &mut app, vec![], Vec2::new(640.0, 480.0));
+        assert!(caption(&small, DOWNLOAD_SIZE).is_some() && caption(&small, "Already installed? Choose folder").is_some());
         std::fs::remove_dir_all(root).unwrap();
     }
 

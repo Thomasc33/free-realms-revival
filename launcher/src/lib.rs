@@ -306,9 +306,12 @@ pub fn validate_endpoint(value: &str) -> Result<()> {
 /// (R) The game takes 5 GB, a download needs the largest file once more.
 pub const DISK_FULL: &str = "The disk is full. Free some space on this computer, then try again. Nothing you already have is lost.";
 
-/// The two troubles of a download that a player can do something about.
+/// The troubles of a download that a player can do something about.
 pub const NO_CONNECTION: &str = "No internet connection, or the download server does not answer. Try again.";
 pub const WRONG_CLOCK: &str = "Your computer's date and time may be wrong. Check them and try again.";
+pub const NOT_SECURE: &str = "A secure connection was not possible. Check the computer's date and time, and whether this network needs a sign-in.";
+pub const TOO_SLOW: &str = "The connection is too slow or was interrupted. Try again.";
+pub const TOO_SLOW_RESUMES: &str = "The connection is too slow or was interrupted. Try again; it continues where it stopped.";
 
 pub fn disk_full(error: &io::Error) -> bool {
     matches!(error.kind(), io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded)

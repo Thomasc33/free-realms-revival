@@ -455,7 +455,7 @@ fn read_body(
     loop {
         cancelled(cancel)?;
         if Instant::now() > deadline {
-            return Err("Patch manifest timed out.".into());
+            return Err(crate::TOO_SLOW.into());
         }
         let count = response.read(&mut buffer).map_err(|_| crate::NO_CONNECTION)?;
         if count == 0 {
@@ -467,7 +467,7 @@ fn read_body(
         bytes.extend_from_slice(&buffer[..count]);
     }
     if response.length.is_some_and(|n| n != bytes.len() as u64) {
-        return Err("Incomplete patch manifest.".into());
+        return Err(crate::TOO_SLOW.into());
     }
     Ok(bytes)
 }
@@ -538,7 +538,7 @@ pub(crate) fn download(
         loop {
             cancelled(cancel)?;
             if Instant::now() > deadline {
-                return Err("Patch transfer timed out. Retry to resume.".into());
+                return Err(crate::TOO_SLOW_RESUMES.into());
             }
             let count = response.read(&mut buffer).map_err(|_| crate::NO_CONNECTION)?;
             if count == 0 {
@@ -555,7 +555,7 @@ pub(crate) fn download(
     }
     file.sync_all().map_err(io_error)?;
     if offset != entry.size {
-        return Err("Patch download was interrupted. Retry to resume.".into());
+        return Err(crate::TOO_SLOW_RESUMES.into());
     }
     cancelled(cancel)?;
     file.seek(SeekFrom::Start(0)).map_err(io_error)?;
@@ -643,12 +643,14 @@ const CLIENT_SPARE: u64 = 500_000_000;
 
 /// How much room the rest of the game still needs on its disk, with `extra` for what comes along. `None`: it is all here.
 pub fn client_needs(client: &Path, extra: u64) -> Option<u64> {
-    fn size(folder: &Path) -> u64 {
-        let files = fs::read_dir(folder).into_iter().flatten().flatten();
-        files.filter_map(|file| Some((file.metadata().ok()?, file.path()))).map(|(about, path)| if about.is_dir() { size(&path) } else { about.len() }).sum()
-    }
-    let left = CLIENT_SIZE.saturating_sub(size(client));
+    let left = CLIENT_SIZE.saturating_sub(size_of(client));
     (left > 0).then_some(left + CLIENT_SPARE + extra)
+}
+
+/// All files in a folder, in bytes; none if it is not there.
+pub fn size_of(folder: &Path) -> u64 {
+    let files = fs::read_dir(folder).into_iter().flatten().flatten();
+    files.filter_map(|file| Some((file.metadata().ok()?, file.path()))).map(|(about, path)| if about.is_dir() { size_of(&path) } else { about.len() }).sum()
 }
 
 /// Prefer a pinned snapshot with all packs. For an empty folder with the index offline, the first
