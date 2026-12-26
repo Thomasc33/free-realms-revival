@@ -8,6 +8,8 @@
 //! file list names what the card window would download, and an install already has all of that, so
 //! it gets an empty list from a local folder. Nothing is fetched, and every step can run again at
 //! every launch.
+//!
+//! `CODE` holds small repairs of the DLL's own faults.
 use crate::{
     Result,
     assets::crc32,
@@ -37,6 +39,21 @@ const CRC: &str = "assets/manifest.crc";
 /// The address in the DLL and what replaces it, both with the end of the string.
 const DEAD: &[u8] = b"http://fr.patch.station.sony.com/patch/freerealmstcg/live/assets/\0";
 const LOCAL: &[u8] = b"file://./assets/\0";
+/// Stock code and what replaces it, always the same length; code that differs is left alone.
+const CODE: &[(&[u8], &[u8])] = &[
+    // The deck list selects the deck of last time (`104bde70`, setting `ui/lastdeckselection`). A
+    // new player has none, so no deck was chosen while the only row's darker shade looked like a
+    // choice. `103499b0` now also takes a deck when no deck is remembered; the padding behind it
+    // asks for the length of the remembered name (`QString` data + 8).
+    (
+        b"\x84\xc0\x74\x20\x57\x8b\xce\xe8\xff\x9b\x1c\x00\x8d\x4c\x24\x08\xc6\x46\x12\x01\
+          \xff\x15\x20\xbb\x63\x10\x50\x8d\x4e\x08\xff\x15\x08\xd2\x63\x10\x5f\x5e\x83\xc4\x20\
+          \xc2\x04\x00\xcc\xcc\xcc\xcc\xcc\xcc\xcc\xcc\xcc\xcc\xcc\xcc\xcc\xcc",
+        b"\x84\xc0\x74\x28\x57\x8b\xce\xe8\xff\x9b\x1c\x00\x8d\x4c\x24\x08\xc6\x46\x12\x01\
+          \xff\x15\x20\xbb\x63\x10\x50\x8d\x4e\x08\xff\x15\x08\xd2\x63\x10\x5f\x5e\x83\xc4\x20\
+          \xc2\x04\x00\x8b\x44\x24\x2c\x8b\x00\x83\x78\x08\x00\x74\xcc\xeb\xea",
+    ),
+];
 /// More rows than the 9,756 of the art manifest; a pack past this is damaged.
 const MAX_ROWS: u32 = 1 << 20;
 /// Card faces the client's own pack lacks, as one read-only pack on our bucket (owner 2026-11-08),
@@ -115,7 +132,8 @@ pub fn install(client: &Path) -> Result<()> {
     write_changed(client, MANIFEST, &kept)?;
     write_changed(client, CRC, &crc_file(&kept))?;
     let dll = fs::read(client.join(DLL)).map_err(|e| e.to_string())?;
-    if let Some(patched) = local_address(&dll) {
+    let patched = repaired(local_address(&dll).unwrap_or_else(|| dll.clone()));
+    if patched != dll {
         write(client, DLL, &patched)?;
     }
     Ok(())
@@ -185,6 +203,16 @@ fn local_address(dll: &[u8]) -> Option<Vec<u8>> {
     patched[at..at + DEAD.len()].fill(0);
     patched[at..at + LOCAL.len()].copy_from_slice(LOCAL);
     Some(patched)
+}
+
+/// The DLL with every stock piece of `CODE` replaced in place.
+fn repaired(mut dll: Vec<u8>) -> Vec<u8> {
+    for (stock, ours) in CODE {
+        if let Some(at) = dll.windows(stock.len()).position(|bytes| bytes == *stock) {
+            dll[at..at + stock.len()].copy_from_slice(ours);
+        }
+    }
+    dll
 }
 
 /// The manifest's `name,crc,size` rows that the pack holds at that crc, byte for byte.
@@ -345,6 +373,25 @@ mod tests {
         assert_eq!(manifest, b"a.png,1,10\r\nc.png,3,10\r\n");
         let crc = format!("{},{}\r\n", crc32(&manifest), manifest.len());
         assert_eq!(fs::read(client.0.join(CRC)).unwrap(), crc.into_bytes());
+    }
+
+    /// Same length and no stock code in ours, so a second launch changes nothing.
+    #[test]
+    fn the_code_repairs_fit_and_are_made_once() {
+        for (stock, ours) in CODE {
+            assert_eq!(stock.len(), ours.len());
+            let dll = [b"before".as_slice(), stock, b"after"].concat();
+            let once = repaired(dll);
+            assert_eq!(once, [b"before".as_slice(), ours, b"after"].concat());
+            assert_eq!(repaired(once.clone()), once);
+        }
+        // The real DLL, when there is one: every repair finds its place.
+        if let Some(path) = std::env::var_os("CARD_DLL") {
+            let dll = fs::read(path).unwrap();
+            let out = repaired(dll.clone());
+            assert!(CODE.iter().all(|(_, ours)| out.windows(ours.len()).any(|b| b == *ours)));
+            assert_eq!(out.len(), dll.len());
+        }
     }
 
     /// The game may write the pack, so what a realm left in it is gone at the next launch.
