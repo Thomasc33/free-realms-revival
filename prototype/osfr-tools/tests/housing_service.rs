@@ -1220,6 +1220,56 @@ fn a_non_finite_rotation_is_refused_and_rolled_back() {
     assert_eq!(stock.instances.len(), 1);
 }
 
+/// House Options: every button answers, the choices are saved, and only the owner has them.
+#[test]
+fn the_house_options_toggle_rename_and_survive_a_reload() {
+    let frame = |sub: u8, body: &[u8]| [&[127, 0, sub, 0], body].concat();
+    let name = |text: &str| {
+        let mut body = Vec::new();
+        append_text(&mut body, text);
+        body.push(0);
+        frame(17, &body)
+    };
+    let mut service = service_with_lot();
+    let mut stock = TestStock::new(vec![]);
+    enter(&mut service, &mut stock);
+    let mut info = |sub: u8| {
+        let out = service.handle(OWNER, &frame(sub, &[]), &mut stock).unwrap();
+        assert!(out.changed);
+        let info = housing_native::HouseInfo::decode(&out.replies[0].encode().unwrap()).unwrap();
+        (info.is_locked, info.is_flora_allowed, info.pet_autospawn)
+    };
+    assert_eq!(info(11), (true, true, false));
+    assert_eq!(info(12), (true, false, false));
+    assert_eq!(info(13), (true, false, true));
+    assert_eq!(info(11), (false, false, true));
+
+    let out = service.handle(OWNER, &name("Seaside Rest"), &mut stock).unwrap();
+    // The request comes back with its last byte set.
+    let mut accepted = name("Seaside Rest");
+    *accepted.last_mut().unwrap() = 1;
+    assert_eq!((out.changed, out.replies[0].encode_inner().unwrap()), (true, accepted));
+    let out = service.handle(OWNER, &name("Fuck House"), &mut stock).unwrap();
+    assert!(!out.changed && out.replies[0].encode_inner().unwrap().ends_with(&[0]));
+    // Cut, overlong and trailing bodies are refusals.
+    for bad in [frame(17, &[]), frame(17, &[5, 0, 0, 0, 65]), name(&"a".repeat(500)), frame(12, &[1])] {
+        assert!(service.handle(OWNER, &bad, &mut stock).is_err());
+    }
+    assert!(service.handle(STRANGER, &frame(11, &[]), &mut stock).is_err());
+
+    // An invitation is a visit permission, and declining one is no error.
+    assert!(service.handle(OWNER, &frame(15, &GUEST.to_le_bytes()), &mut stock).unwrap().changed);
+    assert!(!service.handle(OWNER, &frame(16, &GUEST.to_le_bytes()), &mut stock).unwrap().changed);
+
+    let saved = serde_json::to_vec(&service.state()).unwrap();
+    let state: HousingServiceState = serde_json::from_slice(&saved).unwrap();
+    let options = &state.lots[0].options;
+    assert_eq!(options.name, "Seaside Rest");
+    assert!(options.flora_hidden && options.pet_autospawn && !state.lots[0].locked);
+    let pass = &state.lots[0].permissions[0];
+    assert_eq!((pass.guid, pass.level), (GUEST, PERMISSION_CAN_VISIT));
+}
+
 #[test]
 fn a_picture_dropped_on_a_wall_hangs_upright_and_one_on_a_table_stays_as_it_was() {
     use std::f32::consts::{FRAC_PI_2, PI};
@@ -3309,11 +3359,11 @@ fn hand_decoded_request_bodies_refuse_every_wrong_length() {
     let cases = [
         (vec![0x7f, 0x00, 0x17], Err(RequestError::TooShort)),
         (frame(23, &[]), Ok(Request::RequestGrant)),
-        (frame(23, &[0]), one_extra),
+        (frame(23, &[0]), one_extra.clone()),
         (frame(14, &[0; 11]), Err(RequestError::Truncated)),
         (houses(4_097, &[]), Err(RequestError::BodyRejected)),
         (houses(3, b"ab"), Err(RequestError::Truncated)),
-        (houses(3, b"abcd"), one_extra),
+        (houses(3, b"abcd"), one_extra.clone()),
         (
             houses(3, b"abc"),
             Ok(Request::RequestHouses { owner_guid: OWNER }),

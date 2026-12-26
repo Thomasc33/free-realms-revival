@@ -321,6 +321,26 @@ pub struct LotSnapshot {
     pub permissions: Vec<LotPermission>,
     #[serde(default)]
     pub locked: bool,
+    #[serde(default, skip_serializing_if = "HouseOptions::is_default")]
+    pub options: HouseOptions,
+}
+
+/// What the owner chose in the client's House Options window, the lock aside.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct HouseOptions {
+    /// The owner's name for the house; empty shows the property's own name.
+    pub name: String,
+    pub flora_hidden: bool,
+    /// The client's Pet Autospawn flag. No pet spawns by itself in a house yet, so it is only
+    /// remembered.
+    pub pet_autospawn: bool,
+}
+
+impl HouseOptions {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -623,6 +643,7 @@ struct Lot {
     max_fixtures: u32,
     max_landmarks: u32,
     locked: bool,
+    options: HouseOptions,
     build_areas: Vec<[f32; 6]>,
     fixtures: BTreeMap<u64, SavedFixture>,
     surfaces: BTreeMap<Surface, SurfaceFinish>,
@@ -652,6 +673,7 @@ impl Lot {
                 })
                 .collect(),
             locked: self.locked,
+            options: self.options.clone(),
         }
     }
 }
@@ -756,6 +778,7 @@ impl Housing {
                 max_fixtures,
                 max_landmarks,
                 locked: false,
+                options: HouseOptions::default(),
                 build_areas,
                 fixtures: BTreeMap::new(),
                 surfaces: BTreeMap::new(),
@@ -830,6 +853,7 @@ impl Housing {
             .map(|permission| (permission.guid, permission.level))
             .collect();
         lot.locked = snapshot.locked;
+        lot.options = snapshot.options;
         lot.surfaces = snapshot.surfaces;
         Ok(())
     }
@@ -888,6 +912,21 @@ impl Housing {
             return Err(HousingError::NotPropertyOwner);
         }
         lot.locked = locked;
+        Ok(())
+    }
+
+    /// Change the owner's house options.
+    pub fn set_options(
+        &mut self,
+        actor_guid: u64,
+        house_guid: u64,
+        change: impl FnOnce(&mut HouseOptions),
+    ) -> Result<(), HousingError> {
+        let lot = (self.lots.get_mut(&house_guid)).ok_or(HousingError::LotNotFound)?;
+        if lot.owner_guid != actor_guid {
+            return Err(HousingError::NotPropertyOwner);
+        }
+        change(&mut lot.options);
         Ok(())
     }
 
@@ -1009,7 +1048,8 @@ impl Housing {
     ) -> Result<PlacementOutcome, HousingError> {
         let staged_lot = self.clone_lot(house_guid)?;
         self.permission_for(&staged_lot, owner_guid)?;
-        if staged_lot.locked {
+        // The lock keeps others out; the owner still decorates.
+        if staged_lot.locked && staged_lot.owner_guid != owner_guid {
             return Err(HousingError::LotLocked);
         }
         if fixture_definition_id <= 0 || item_instance_id == 0 {
@@ -1087,7 +1127,8 @@ impl Housing {
     ) -> Result<PickupOutcome, HousingError> {
         let staged_lot = self.clone_lot(house_guid)?;
         self.permission_for(&staged_lot, owner_guid)?;
-        if staged_lot.locked {
+        // The lock keeps others out; the owner still decorates.
+        if staged_lot.locked && staged_lot.owner_guid != owner_guid {
             return Err(HousingError::LotLocked);
         }
         let fixture = staged_lot
@@ -1139,7 +1180,8 @@ impl Housing {
     ) -> Result<FixtureTransform, HousingError> {
         let staged_lot = self.clone_lot(house_guid)?;
         self.permission_for(&staged_lot, owner_guid)?;
-        if staged_lot.locked {
+        // The lock keeps others out; the owner still decorates.
+        if staged_lot.locked && staged_lot.owner_guid != owner_guid {
             return Err(HousingError::LotLocked);
         }
         if !staged_lot.fixtures.contains_key(&fixture_guid) {
@@ -1175,7 +1217,8 @@ impl Housing {
     ) -> Result<SaveFixtureProposal, HousingError> {
         let staged_lot = self.clone_lot(command.house_guid)?;
         self.permission_for(&staged_lot, command.owner_guid)?;
-        if staged_lot.locked {
+        // The lock keeps others out; the owner still decorates.
+        if staged_lot.locked && staged_lot.owner_guid != command.owner_guid {
             return Err(HousingError::LotLocked);
         }
         if command.placed.item_instance_id == 0 || command.placed.fixture_definition_id <= 0 {
@@ -1423,6 +1466,7 @@ impl Housing {
                 max_fixtures: snapshot.max_fixtures,
                 max_landmarks: snapshot.max_landmarks,
                 locked: snapshot.locked,
+                options: snapshot.options,
                 build_areas: snapshot.build_areas,
                 fixtures,
                 surfaces: snapshot.surfaces,
@@ -1452,6 +1496,7 @@ impl Clone for Lot {
             max_fixtures: self.max_fixtures,
             max_landmarks: self.max_landmarks,
             locked: self.locked,
+            options: self.options.clone(),
             build_areas: self.build_areas.clone(),
             fixtures: self.fixtures.clone(),
             surfaces: self.surfaces.clone(),

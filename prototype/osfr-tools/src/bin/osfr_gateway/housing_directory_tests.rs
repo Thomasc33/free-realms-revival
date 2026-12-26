@@ -144,6 +144,7 @@ fn published_permission_is_bound_to_the_current_lot_and_fails_closed_on_corrupti
         surfaces: Default::default(),
         permissions: Vec::new(),
         locked: false,
+        options: Default::default(),
     };
     let permitted = publications(&state);
     assert!(permitted(&lot, HOST.account));

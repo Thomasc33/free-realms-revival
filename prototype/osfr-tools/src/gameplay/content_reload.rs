@@ -240,6 +240,7 @@ mod tests {
                     surfaces: Default::default(),
                     permissions: Vec::new(),
                     locked: false,
+                    options: Default::default(),
                 },
                 packets: vec![vec![5]],
             }),

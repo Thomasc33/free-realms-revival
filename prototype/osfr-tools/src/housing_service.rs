@@ -82,6 +82,15 @@ pub const OP_PICKUP_ALL: u16 = 4;
 pub const OP_SAVE: u16 = 5;
 pub const OP_SET_EDIT_MODE: u16 = 6;
 pub const OP_LEAVE: u16 = 10;
+/// The House Options window: lock, flora and pets are empty toggles, the name is a string and a
+/// byte the client leaves unset (writer `00abcf40`). The answer to a name is the same packet with
+/// the byte set when it was accepted (`00aca5d0` case 17, reader `00ab2c80`).
+pub const OP_TOGGLE_LOCKED: u16 = 11;
+pub const OP_TOGGLE_FLORA: u16 = 12;
+pub const OP_TOGGLE_PETS: u16 = 13;
+pub const OP_INVITE: u16 = 15;
+pub const OP_DECLINE_INVITE: u16 = 16;
+pub const OP_NAME: u16 = 17;
 /// `RequestPlayerHouses` (`00ac3f40`): `u64` owner guid, then a length-prefixed string.
 pub const OP_REQUEST_HOUSES: u16 = 14;
 pub const OP_ENTER: u16 = 19;
@@ -120,10 +129,11 @@ const MAX_FIXTURE_CONTENT_BYTES: usize = 4 * 1024 * 1024;
 /// RECONSTRUCTED sanity bound on the fixtures a starter kit stands in a new lot (L040).
 pub const MAX_STARTER_KIT_FIXTURES: usize = 16;
 
+/// (R) Longest name for a house, in bytes.
+const MAX_HOUSE_NAME: usize = 128;
+
 /// (R) Placeholder for the `127/44` field whose retail server value is not recovered.
 const RECONSTRUCTED_HOUSE_UNUSED: i32 = 10;
-/// (R) Default flora policy; the retail server value is not recovered.
-const RECONSTRUCTED_FLORA_ALLOWED: bool = true;
 /// 127/45 head scale in tenths: the client's own constructor default (`00ab07a0`), read at
 /// `00ab6c80` and applied through `CuteMode:SetSizeInstant` (`00ac36c0` -> `00ab96e0`); 0 hides
 /// the head. A future tunable should stay within about 1..60 (`CuteMode:Inflate` reaches 5.2).
@@ -490,7 +500,7 @@ pub enum RequestError {
 /// selector; it must resolve through the reconstructed `offer` binding to a currently owned item.
 /// The other 127/1 fields and 127/5 nested block remain opaque. The 127/20 item-definition field is
 /// decoded, but its preview response is outside this service slice.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Request {
     Place {
         selection_id: u32,
@@ -524,6 +534,16 @@ pub enum Request {
     },
     SaveFixture,
     PreviewByItemDefinition,
+    ToggleLocked,
+    ToggleFlora,
+    TogglePets,
+    /// 127/15: the owner asks a player in. The gateway sends the prompt.
+    Invite {
+        guest_guid: u64,
+    },
+    DeclineInvite,
+    /// 127/17: the owner's name for the house.
+    SetName(String),
     /// 127/23: the client asks once per session whether it has a house to receive.
     RequestGrant,
     /// 127/14: list one player's houses (the trailing string is not used).
@@ -564,10 +584,39 @@ pub fn decode_request(inner: &[u8]) -> Result<Request, RequestError> {
     if matches!(opcode, 59 | 60) {
         return surfaces::decode(opcode, body);
     }
-    if opcode == OP_REQUEST_GRANT {
+    let toggle = match opcode {
+        OP_REQUEST_GRANT => Some(Request::RequestGrant),
+        OP_TOGGLE_LOCKED => Some(Request::ToggleLocked),
+        OP_TOGGLE_FLORA => Some(Request::ToggleFlora),
+        OP_TOGGLE_PETS => Some(Request::TogglePets),
+        _ => None,
+    };
+    if let Some(request) = toggle {
         return match body.len() {
-            0 => Ok(Request::RequestGrant),
+            0 => Ok(request),
             count => Err(RequestError::TrailingBytes { count }),
+        };
+    }
+    if matches!(opcode, OP_INVITE | OP_DECLINE_INVITE) {
+        let guest_guid = crate::le::u64(body, 0).ok_or(RequestError::Truncated)?;
+        return match body.len() - 8 {
+            0 if opcode == OP_INVITE => Ok(Request::Invite { guest_guid }),
+            0 => Ok(Request::DeclineInvite),
+            count => Err(RequestError::TrailingBytes { count }),
+        };
+    }
+    if opcode == OP_NAME {
+        let end = crate::le::u32(body, 0).ok_or(RequestError::Truncated)? as usize;
+        if end > MAX_HOUSE_NAME {
+            return Err(RequestError::BodyRejected);
+        }
+        // The string, then one byte.
+        let name = body.get(4..4 + end).ok_or(RequestError::Truncated)?;
+        return match (std::str::from_utf8(name), body.len() - 4 - end) {
+            (Err(_), _) => Err(RequestError::BodyRejected),
+            (Ok(name), 1) => Ok(Request::SetName(name.trim().to_owned())),
+            (Ok(_), 0) => Err(RequestError::Truncated),
+            (Ok(_), count) => Err(RequestError::TrailingBytes { count }),
         };
     }
     if opcode == OP_REQUEST_HOUSES {
@@ -995,6 +1044,9 @@ impl ServiceError {
             Self::WrongSurface => "That item doesn't match this wall or floor.",
             Self::NotInHouse { .. } => "Enter a lot before editing it.",
             Self::StockRejected { .. } => "The inventory could not apply that change.",
+            Self::MalformedRequest(RequestError::UnknownOpcode { .. }) => {
+                "This house option does not work yet."
+            }
             Self::MalformedRequest(_) | Self::UnresolvedRequest { .. } | Self::Housing(_) => {
                 "Fixture placement denied."
             }
@@ -1030,6 +1082,8 @@ pub enum HousingReply {
     PlacementDenied(PlacementDenied),
     InstanceList(InstanceList),
     NotifyHouseAdded(NotifyHouseAdded),
+    /// 127/17: the name the house now has, or the refused one.
+    HouseName { name: String, accepted: bool },
     Unrecovered { opcode: u16 },
 }
 
@@ -1047,6 +1101,7 @@ impl HousingReply {
             Self::PlacementDenied(_) => REPLY_PLACEMENT_DENIED,
             Self::InstanceList(_) => REPLY_INSTANCE_LIST,
             Self::NotifyHouseAdded(_) => REPLY_NOTIFY_HOUSE_ADDED,
+            Self::HouseName { .. } => OP_NAME,
             Self::Unrecovered { opcode } => *opcode,
         }
     }
@@ -1066,6 +1121,13 @@ impl HousingReply {
             Self::PlacementDenied(value) => value.encode(),
             Self::InstanceList(value) => value.encode(),
             Self::NotifyHouseAdded(value) => value.encode(),
+            Self::HouseName { name, accepted } => {
+                let mut body = OP_NAME.to_le_bytes().to_vec();
+                body.extend((name.len() as u32).to_le_bytes());
+                body.extend(name.as_bytes());
+                body.push(u8::from(*accepted));
+                Ok(body)
+            }
             Self::Unrecovered { opcode } => Err(io::Error::new(
                 io::ErrorKind::Unsupported,
                 format!("housing reply {opcode} body is not recovered"),
@@ -1925,6 +1987,51 @@ impl HousingService {
         match request {
             Request::Enter { house_guid } => self.enter(actor_guid, house_guid, stock),
             Request::Leave => self.leave(actor_guid),
+            Request::ToggleLocked => {
+                let house_guid = self.house_of(actor_guid)?;
+                let locked = self.housing.saved_fixtures(house_guid)?.locked;
+                (self.housing).set_locked(actor_guid, house_guid, !locked)?;
+                self.options_changed(actor_guid, house_guid)
+            }
+            Request::ToggleFlora | Request::TogglePets => {
+                let house_guid = self.house_of(actor_guid)?;
+                (self.housing).set_options(actor_guid, house_guid, |options| {
+                    let flag = if request == Request::ToggleFlora {
+                        &mut options.flora_hidden
+                    } else {
+                        &mut options.pet_autospawn
+                    };
+                    *flag = !*flag;
+                })?;
+                self.options_changed(actor_guid, house_guid)
+            }
+            // (R) An invitation is a lasting visit permission: while the house is unlocked the
+            // guest may come back, as from the house list.
+            Request::Invite { guest_guid } => {
+                let house_guid = self.house_of(actor_guid)?;
+                let lot = self.housing.saved_fixtures(house_guid)?;
+                let level = (lot.permissions.iter()).find(|held| held.guid == guest_guid);
+                let level = level.map_or(0, |held| held.level).max(PERMISSION_CAN_VISIT);
+                self.set_permission(actor_guid, house_guid, guest_guid, level)?;
+                Ok(ServiceOutcome { changed: true, ..ServiceOutcome::default() })
+            }
+            Request::DeclineInvite => Ok(ServiceOutcome::default()),
+            Request::SetName(name) => {
+                let house_guid = self.house_of(actor_guid)?;
+                // An empty name goes back to the property's own.
+                let accepted =
+                    !name.chars().any(char::is_control) && !crate::name_filter::refuses(&name);
+                if accepted {
+                    (self.housing).set_options(actor_guid, house_guid, |options| {
+                        options.name.clone_from(&name);
+                    })?;
+                }
+                Ok(ServiceOutcome {
+                    replies: vec![HousingReply::HouseName { name, accepted }],
+                    changed: accepted,
+                    ..ServiceOutcome::default()
+                })
+            }
             Request::RequestGrant => self.request_grant(actor_guid, stock),
             Request::RequestHouses { owner_guid } => self.house_list(actor_guid, owner_guid),
             Request::Place {
@@ -2250,6 +2357,20 @@ impl HousingService {
         })
     }
 
+    /// The client redraws the options from the 127/44 that answers a toggle.
+    fn options_changed(
+        &self,
+        actor_guid: u64,
+        house_guid: u64,
+    ) -> Result<ServiceOutcome, ServiceError> {
+        let lot = self.housing.saved_fixtures(house_guid)?;
+        Ok(ServiceOutcome {
+            replies: vec![HousingReply::HouseInfo(self.house_info(actor_guid, &lot))],
+            changed: true,
+            ..ServiceOutcome::default()
+        })
+    }
+
     fn set_edit_mode(
         &mut self,
         actor_guid: u64,
@@ -2542,8 +2663,8 @@ impl HousingService {
             in_edit_mode: self.edit_mode.contains_key(&actor_guid),
             unused: RECONSTRUCTED_HOUSE_UNUSED,
             is_locked: lot.locked,
-            is_flora_allowed: RECONSTRUCTED_FLORA_ALLOWED,
-            pet_autospawn: false,
+            is_flora_allowed: !lot.options.flora_hidden,
+            pet_autospawn: lot.options.pet_autospawn,
             cur_fixture_count: lot.count.min(i32::MAX as u32) as i32,
             cur_landmark_count: 0,
             furniture_score: 0,
@@ -2573,7 +2694,7 @@ impl HousingService {
             owner_guid: lot.owner_guid,
             instance_guid: lot.lot_guid,
             name_id: lot.name_id,
-            house_name: String::new(),
+            house_name: lot.options.name.clone(),
             owner_name: String::new(),
             icon_id: definition.icon_id,
             fixture_count: lot.count.min(i32::MAX as u32) as i32,
@@ -2581,7 +2702,7 @@ impl HousingService {
             last_visited: [0; 2],
             is_locked: lot.locked,
             is_members_only: false,
-            is_flora_allowed: RECONSTRUCTED_FLORA_ALLOWED,
+            is_flora_allowed: !lot.options.flora_hidden,
             description: String::new(),
             keyword_list: String::new(),
             rating: 0.0,
@@ -2641,14 +2762,14 @@ impl HousingService {
             owner_name: String::new(),
             unknown4: 0,
             name_id: lot.name_id as u32,
-            name: String::new(),
+            name: lot.options.name.clone(),
             unknown7: 0,
             max_fixtures: lot.max_fixtures,
             max_landmarks: lot.max_landmarks,
             fixtures,
             permissions,
             is_locked: lot.locked,
-            is_flora_allowed: RECONSTRUCTED_FLORA_ALLOWED,
+            is_flora_allowed: !lot.options.flora_hidden,
             cur_fixture_count: lot.count,
             cur_landmark_count: 0,
             unknown14: false,

@@ -282,6 +282,7 @@ mod tests {
                 .map(|level| LotPermission { guid: GUEST, level })
                 .collect(),
             locked,
+            options: Default::default(),
         }
     }
 
