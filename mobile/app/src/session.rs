@@ -7,7 +7,7 @@ use crate::{
     worlds::{self, Trip},
 };
 use freerealms_net::{
-    Actor, Character, CharacterRow, Client, Event, NOT_IN_YET, NOT_LET_IN, NativeCreation, OLD_SAVE, Offer, Solo, SoloConfig, StartingLook, Verdict, new_character,
+    Actor, Character, CharacterRow, Client, Event, NOT_IN_YET, NOT_LET_IN, NativeCreation, OLD_SAVE, Offer, Realm, Solo, SoloConfig, StartingLook, Verdict, new_character,
 };
 use serde_json::{Value, json};
 use std::{
@@ -107,7 +107,8 @@ enum Job {
     /// broke, so the server may have lost its sockets too.
     Connect { who: Who, lost: bool, trip: Option<Trip> },
     Check(String, String),
-    Create(Box<NativeCreation>),
+    /// In the own world, or on this other server.
+    Create(Option<Box<Realm>>, Box<NativeCreation>),
     Delete(u64),
     /// The player's body as it is now dressed.
     Worn(Box<Actor>),
@@ -255,7 +256,21 @@ impl Session {
 
     /// Enter the world as this character.
     pub fn enter(&mut self, guid: u64) {
-        self.who = Who::This(guid);
+        match &mut self.trip {
+            Some(trip) => trip.who = Some(guid),
+            None => self.who = Who::This(guid),
+        }
+        self.connect(false);
+    }
+
+    /// Whether the player makes a character for somebody else's world. The own one waits.
+    pub fn abroad(&self) -> bool {
+        self.trip.is_some()
+    }
+
+    /// Back to the own world, without a character for the other one.
+    pub fn home(&mut self) {
+        self.trip = None;
         self.connect(false);
     }
 
@@ -265,7 +280,11 @@ impl Session {
     }
 
     pub fn create(&mut self, new: NativeCreation) {
-        self.ask(Job::Create(Box::new(new)));
+        let there = self.trip.as_mut().map(|trip| {
+            trip.name = format!("{} {}", new.first_name, new.last_name);
+            Box::new(trip.realm.clone())
+        });
+        self.ask(Job::Create(there, Box::new(new)));
     }
 
     /// Delete a character for ever; the answer is the list without it.
@@ -315,7 +334,7 @@ impl Session {
             Ok(News::Entered(Ok(client))) => {
                 if let Some(trip) = &mut self.trip {
                     // Coming back after a lost connection makes nobody new.
-                    trip.who = Character::Guid(client.guid());
+                    trip.who = Some(client.guid());
                 }
                 worlds::arrived(self.trip.as_ref());
                 (self.client, self.state) = (Some(client), State::Playing);
@@ -371,7 +390,8 @@ impl Session {
         // The first answer after [`Session::connect`] or [`Session::retry`].
         if matches!(self.state, State::Connecting | State::Unsaved(_)) {
             // Somebody is entering already: this is late, about a name perhaps.
-            if self.who != Who::Ask {
+            let asks = self.trip.as_ref().map_or(self.who == Who::Ask, |trip| trip.who.is_none());
+            if !asks {
                 return;
             }
             match &answer {
@@ -493,7 +513,20 @@ fn work(config: &SoloConfig, jobs: &Receiver<Job>, done: &Sender<News>, saves: &
     let mut offer = None;
     for job in jobs {
         let news = match job {
-            Job::Connect { lost, trip: Some(trip), .. } => News::Entered(visit(config, &mut solo, &trip, lost)),
+            Job::Connect { lost, trip: Some(trip), .. } => match trip.who {
+                Some(guid) => News::Entered(visit(config, &mut solo, &trip.realm, guid, lost)),
+                // The other server hears of the character only when it is made.
+                None => {
+                    let ready = stay_or_go(config, solo.as_ref()).and_then(|()| offered(config, &mut offer));
+                    ready.map_or_else(
+                        |error| News::Entered(Err(error)),
+                        |offer| News::Answer(Answer::Characters { rows: Vec::new(), last: None, offer }),
+                    )
+                }
+            },
+            Job::Create(Some(realm), new) => News::Answer(
+                age::create(&realm, &new, folder(config)).map_or_else(Answer::Trouble, Answer::Created),
+            ),
             Job::Connect { who, lost, trip: None } => {
                 let started = Instant::now();
                 // The server notices lost sockets up to 0.16 s after the client.
@@ -578,19 +611,31 @@ fn stop(config: &SoloConfig, solo: Solo) -> Result<(), String> {
     Ok(())
 }
 
-/// Enter somebody else's world. One world at a time, for the phone's memory: the own one waits on disk,
-/// so whoever's cannot be saved stays at home.
-fn visit(config: &SoloConfig, solo: &mut Option<Solo>, trip: &Trip, lost: bool) -> Result<Client, String> {
-    if let Some(fault) = solo.as_ref().filter(|solo| solo.running()).and_then(|solo| unsaved(config, solo)) {
-        return Err(format!("Your own world cannot be saved now, so you did not leave it. {fault}"));
-    }
-    // A lost connection gets a few tries; the first one gets one, because it may make a character.
+/// Whoever's own world cannot be saved stays at home.
+fn stay_or_go(config: &SoloConfig, solo: Option<&Solo>) -> Result<(), String> {
+    let fault = solo.filter(|solo| solo.running()).and_then(|solo| unsaved(config, solo));
+    fault.map_or(Ok(()), |fault| Err(format!("Your own world cannot be saved now, so you did not leave it. {fault}")))
+}
+
+/// What a character can be made of, from the player's own game files. The own server has run by then: it
+/// gives the text ids their words.
+fn offered(config: &SoloConfig, offer: &mut Option<Arc<Offer>>) -> Result<Arc<Offer>, String> {
+    Ok(match offer {
+        Some(offer) => offer.clone(),
+        None => offer.insert(Arc::new(Offer::load(&config.client)?)).clone(),
+    })
+}
+
+/// Enter somebody else's world. One world at a time, for the phone's memory: the own one waits on disk.
+fn visit(config: &SoloConfig, solo: &mut Option<Solo>, realm: &Realm, guid: u64, lost: bool) -> Result<Client, String> {
+    stay_or_go(config, solo.as_ref())?;
+    // A lost connection gets a few tries.
     let mut result = Err(String::new());
     for attempt in 0..if lost { 3 } else { 1 } {
         if attempt > 0 {
             std::thread::sleep(Duration::from_secs(2));
         }
-        result = age::enter(Place::Other(&trip.realm), trip.who.clone(), folder(config));
+        result = age::enter(Place::Other(realm), Character::Guid(guid), folder(config));
         if result.is_ok() {
             break;
         }
@@ -654,13 +699,9 @@ fn answer(
             let verdict = freerealms_net::check_name(realm, &first, &last)?;
             Answer::Name(first, last, verdict)
         }
-        Job::Create(new) => Answer::Created(freerealms_net::create(realm, &new)?),
+        Job::Create(_, new) => Answer::Created(freerealms_net::create(realm, &new)?),
         _ => {
-            // Only now: the server has given the text ids their words.
-            let offer = match offer {
-                Some(offer) => offer,
-                None => offer.insert(Arc::new(Offer::load(&config.client)?)),
-            };
+            let offer = offered(config, offer)?;
             let mut rows = freerealms_net::characters(realm)?;
             dress_as_last_seen(&config.device, &mut rows);
             if rows.is_empty() && solo.has_characters()? {
@@ -671,7 +712,7 @@ fn answer(
             Answer::Characters {
                 rows,
                 last: last.and_then(|last| last.trim().parse().ok()),
-                offer: offer.clone(),
+                offer,
             }
         }
     })
@@ -835,6 +876,45 @@ mod tests {
         done.send(News::Answer(Answer::Trouble("damaged".into()))).unwrap();
         session.listen();
         assert_eq!(*session.state(), State::Failed("damaged".into()));
+    }
+
+    #[test]
+    fn a_character_for_another_world_is_made_before_going_there_and_nobody_at_home_is_mixed_up_with_it() {
+        let (jobs, queue) = mpsc::channel();
+        let (done, news) = mpsc::channel::<News>();
+        let place = "203.0.113.7:20042".parse().unwrap();
+        let realm = Realm { login: place, broker: place, server_id: [1; 32], handle: "somebody".into(), key: [2; 32], login_key: [3; 16] };
+        let mut session = Session {
+            jobs: Some(jobs),
+            news,
+            worker: None,
+            client: None,
+            state: State::Playing,
+            again: None,
+            who: Who::This(7),
+            trip: Some(Trip { realm, who: None, name: String::new() }),
+            at_once: true,
+            answers: VecDeque::new(),
+            saves: Shared::default(),
+        };
+        let hears = |session: &mut Session| {
+            done.send(News::Answer(Answer::Created(Err(Verdict::Taken)))).unwrap();
+            session.listen();
+            session.answer().is_some()
+        };
+        session.connect(false);
+        assert!(hears(&mut session) && session.abroad(), "the player is asked, whoever plays at home");
+        let [first_name, last_name] = ["Rowan", "Fernhill"].map(String::from);
+        let new = NativeCreation { first_name, last_name, temporary_first_name: String::new(), temporary_last_name: String::new(), choices: [0; 21] };
+        session.create(new);
+        session.enter(9);
+        assert!(!hears(&mut session), "somebody enters already");
+        session.home();
+        let mut asked = queue.try_iter();
+        assert!(matches!(asked.next(), Some(Job::Connect { trip: Some(Trip { who: None, .. }), .. })));
+        assert!(matches!(asked.next(), Some(Job::Create(Some(realm), _)) if realm.login == place));
+        assert!(matches!(asked.next(), Some(Job::Connect { trip: Some(Trip { who: Some(9), name, .. }), .. }) if name == "Rowan Fernhill"));
+        assert!(matches!(asked.next(), Some(Job::Connect { who: Who::This(7), trip: None, .. })));
     }
 
     /// Needs `FREEREALMS_GAME`, the folder of an installed game, which is only read.

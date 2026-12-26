@@ -6,7 +6,7 @@
 //! The rules are the launcher's (`launcher/src/strangers.rs`, `auth.rs`): an identity is kept from the
 //! first visit on, and an address that shows another one is not entered.
 use crate::session;
-use freerealms_net::{Character, Realm, SoloConfig, keep_login_key, kept_login_key};
+use freerealms_net::{Realm, SoloConfig, keep_login_key, kept_login_key};
 use serde_json::{Value, json};
 use std::{
     cell::RefCell,
@@ -26,7 +26,8 @@ const OTHER_SERVER: &str = "server identity mismatch";
 #[derive(Clone)]
 pub struct Trip {
     pub realm: Realm,
-    pub who: Character,
+    /// The character; `None`: the player makes a new one first, in `creator::Lobby`.
+    pub who: Option<u64>,
     /// The character's name, to show.
     pub name: String,
 }
@@ -75,7 +76,7 @@ pub fn take_wanted() -> Option<Option<Trip>> {
 pub fn arrived(trip: Option<&Trip>) {
     travel(|travel| travel.at = trip.map(|trip| (trip.realm.login, trip.realm.server_id)));
     let (Some(trip), Some(config)) = (trip, config()) else { return };
-    let Character::Guid(guid) = trip.who else { return };
+    let Some(guid) = trip.who else { return };
     let visited = Known {
         login: trip.realm.login,
         broker: trip.realm.broker,

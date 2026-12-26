@@ -3,7 +3,7 @@
 //!
 //! The month and year of birth are never kept, logged or sent: only the outcome and the day it was given.
 //! This is the app's own rule. A server cannot check it.
-use freerealms_net::{Character, CharacterRow, Client, Realm, Solo};
+use freerealms_net::{Character, CharacterRow, Client, NativeCreation, Realm, Solo, Verdict};
 use serde_json::{Value, json};
 use std::{
     net::SocketAddr,
@@ -83,6 +83,12 @@ pub fn server_identity(broker: SocketAddr, folder: &Path) -> Result<[u8; 32], St
 pub fn characters(realm: &Realm, folder: &Path) -> Result<Vec<CharacterRow>, String> {
     open(folder)?;
     freerealms_net::characters(realm)
+}
+
+/// Make a character there. Its guid, or why the server refuses.
+pub fn create(realm: &Realm, new: &NativeCreation, folder: &Path) -> Result<Result<u64, Verdict>, String> {
+    open(folder)?;
+    freerealms_net::create(realm, new)
 }
 
 fn open(folder: &Path) -> Result<(), String> {
@@ -220,6 +226,9 @@ mod tests {
         let realm = Realm { login: broker, broker, server_id, handle: "somebody".into(), key, login_key };
         assert!(server_identity(broker, &folder).is_err() && characters(&realm, &folder).is_err());
         assert!(enter(Place::Other(&realm), Character::First, &folder).is_err());
+        let [first_name, last_name, temporary_first_name, temporary_last_name] = Default::default();
+        let new = NativeCreation { first_name, last_name, temporary_first_name, temporary_last_name, choices: [0; 21] };
+        assert!(create(&realm, &new, &folder).is_err());
         assert!(server.accept().is_err(), "a connection came");
         std::fs::remove_dir_all(folder).unwrap();
 

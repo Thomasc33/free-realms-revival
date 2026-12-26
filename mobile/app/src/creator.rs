@@ -21,9 +21,10 @@ use crate::{
     sky,
     stage::Paint,
     ui::{Entry, GAP, ROW, Ui},
+    worlds,
 };
 use fr_assets::xml;
-use freerealms_net::{Actor, CharacterRow, Choice, Draft, MAX_CHARACTERS, Offer, Part, Verdict};
+use freerealms_net::{Actor, CharacterRow, Choice, Draft, MAX_CHARACTERS, Offer, Part, Verdict, wire::server::identity::valid_name};
 use glam::{Mat4, Vec2, Vec3};
 use std::{collections::HashMap, f32::consts::FRAC_PI_2, sync::Arc};
 
@@ -87,6 +88,11 @@ pub struct Lobby {
     asked: Option<(String, String)>,
     verdict: Option<Verdict>,
     since_written: f32,
+    /// The character is for somebody else's world. That server hears of it only when it is made: it lets
+    /// a phone ask a few times a minute, too few for a name that is still being written.
+    abroad: bool,
+    /// The player goes back home from there.
+    leaves: bool,
     /// What the server is doing for the player now.
     busy: Option<&'static str>,
     note: Option<String>,
@@ -141,6 +147,8 @@ impl Default for Lobby {
             asked: None,
             verdict: None,
             since_written: 0.0,
+            abroad: false,
+            leaves: false,
             busy: None,
             note: None,
             worn: None,
@@ -176,7 +184,7 @@ fn random(seed: &mut u64) -> usize {
 }
 
 /// Spaces around a name are slips of the finger, and phones write ’ and – where the server takes ' and -.
-pub fn tidy_name(name: &str) -> String {
+fn tidy_name(name: &str) -> String {
     let plain = |c| match c {
         '\u{2018}' | '\u{2019}' | '\u{201b}' | '\u{2bc}' | '`' | '\u{b4}' => '\'',
         '\u{2010}'..='\u{2015}' | '\u{2212}' => '-',
@@ -211,7 +219,7 @@ impl Lobby {
             // The body of whoever played last is still there.
             let seed = self.seed;
             let (light, tints) = (self.light.take(), std::mem::take(&mut self.tints));
-            *self = Self { open, seed, light, tints, ..Self::default() };
+            *self = Self { open, seed, light, tints, abroad: session.abroad(), ..Self::default() };
             self.prepare(&cast.library);
         }
         self.open = open;
@@ -222,6 +230,10 @@ impl Lobby {
             }
             return false;
         }
+        if std::mem::take(&mut self.leaves) {
+            session.home();
+            return false;
+        }
         (self.calm, self.surprised) = (calm, self.surprised + dt);
         while let Some(answer) = session.answer() {
             self.hear(session, answer);
@@ -230,6 +242,7 @@ impl Lobby {
         self.since_written += dt;
         let name = self.name();
         if self.page == Page::Name
+            && !self.abroad
             && self.since_written > PAUSE_S
             && self.asked.as_ref() != Some(&name)
             && !(name.0.is_empty() || name.1.is_empty())
@@ -294,14 +307,20 @@ impl Lobby {
             Answer::Created(Ok(guid)) => session.enter(guid),
             Answer::Created(Err(why)) => {
                 self.busy = None;
-                self.note = Some(why.words().into());
+                self.note = Some(match why {
+                    // Characters are deleted only at home.
+                    Verdict::Full if self.abroad => "That server has no room for another character of yours.".into(),
+                    why => why.words().into(),
+                });
             }
             Answer::Trouble(why) => {
                 // The same name may be asked about again.
                 (self.busy, self.asked) = (None, None);
                 self.since_written = -5.0;
                 log::warn!("creator: {why}");
-                self.note = Some(if backup::is_full(&why) {
+                self.note = Some(if self.abroad {
+                    worlds::plain(&why)
+                } else if backup::is_full(&why) {
                     format!("{NO_SPACE} Make some room, then try again.")
                 } else {
                     "Your world did not answer. Please try again.".into()
@@ -528,6 +547,10 @@ impl Lobby {
         self.page = match self.page {
             Page::Name => Page::Look,
             Page::Look if !self.rows.is_empty() => Page::List,
+            Page::Look if self.abroad => {
+                self.leaves = true;
+                return true;
+            }
             _ => return false,
         };
         true
@@ -637,13 +660,13 @@ impl Lobby {
         let mut left = Rect { max: Vec2::new(stage.min.x + 64.0, stage.max.y), ..stage };
         let mut middle = Rect { min: Vec2::new(left.max.x, stage.min.y), ..stage };
         let mut other_world = false;
-        if !self.rows.is_empty() {
+        if !self.rows.is_empty() || self.abroad {
             if back(ui, left.top(ROW)) {
-                self.page = Page::List;
+                self.back();
             }
             left.top(4.0);
         }
-        if self.rows.is_empty() && leads {
+        if self.rows.is_empty() && leads && !self.abroad {
             // There is nobody to go back to, but perhaps the PC's world or an earlier one.
             let place = Rect::around(Vec2::new(middle.center().x, middle.min.y + 19.0), Vec2::new(116.0, 38.0));
             other_world = kit::button(ui, place, Plate::Quiet, "Your world");
@@ -820,6 +843,8 @@ impl Lobby {
             (self.since_written, self.verdict) = (0.0, None);
         }
         let verdict = self.verdict.filter(|_| self.asked.as_ref() == Some(&now));
+        // Another server is asked by "Enter the world"; until then only the letters are looked at.
+        let ready = if self.abroad { valid_name(&now.0, &now.1) && !now.1.is_empty() } else { verdict == Some(Verdict::Good) };
         const CALM: Color = [1.0, 1.0, 1.0, 0.85];
         let (color, words) = match verdict {
             Some(Verdict::Good) => ([0.72, 1.0, 0.45, 1.0], format!("{} {} is free. It suits you!", now.0, now.1)),
@@ -827,6 +852,8 @@ impl Lobby {
             None if now.0.is_empty() && now.1.is_empty() => (CALM, "Make one up. Do not use your real name.".into()),
             None if now.1.is_empty() => (CALM, "And a last name?".into()),
             None if now.0.is_empty() => (CALM, "And a first name?".into()),
+            None if self.abroad && ready => (CALM, "Everybody there sees this name. Do not use your real one.".into()),
+            None if self.abroad => ([1.0, 0.84, 0.45, 1.0], Verdict::Letters.words().into()),
             None => (CALM, "Let me see...".into()),
         };
         let mut line = body;
@@ -842,7 +869,7 @@ impl Lobby {
             }
             ui.line(line, Face::Body, 13.5, color, &words, 0.0);
         }
-        if kit::button_with(ui, buttons, Plate::Main, good, "Enter the world", None)
+        if kit::button_with(ui, buttons, Plate::Main, ready, "Enter the world", None)
             && let Some(new) = offer.creation(&self.draft, &now.0, &now.1)
         {
             self.busy = Some("Making your character...");

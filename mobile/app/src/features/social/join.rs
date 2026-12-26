@@ -4,13 +4,12 @@
 use super::GRID;
 use crate::{
     age::{self, Answer, Gate},
-    creator::tidy_name,
     fonts::Face,
     hud::{GOLD, WHITE},
     ui::{Entry, FAINT, GAP, ROW, TEXT, Ui},
     worlds::{self, Book, Details, Known, Trip},
 };
-use freerealms_net::{Character, CharacterRow, Realm, StartingLook, new_character};
+use freerealms_net::{CharacterRow, Realm};
 use glam::Vec2;
 use std::{
     path::Path,
@@ -29,12 +28,6 @@ const STRANGER: [&str; 4] = [
     "What the game sends is not encrypted. The person who runs the server, and others on the network, can see your chat and everything you do.",
     "Never write a real password, your real name, your address or anything else that is private.",
     "Not an adult? Ask a parent or guardian before you go on.",
-];
-const LOOKS: [(&str, StartingLook); 4] = [
-    ("Girl", StartingLook::HumanFemale),
-    ("Boy", StartingLook::HumanMale),
-    ("Pixie girl", StartingLook::PixieFemale),
-    ("Pixie boy", StartingLook::PixieMale),
 ];
 /// (R) Longer than any join details.
 const PASTED: usize = 1000;
@@ -55,7 +48,6 @@ pub enum Step {
     Busy(&'static str, Receiver<Result<Found, String>>, Stop),
     Server(Details, [u8; 32]),
     Characters(Realm, Vec<CharacterRow>),
-    New(Realm),
     /// It did not work; `Some`: the address shows another server than before.
     Failed(String, Option<Known>),
     Going,
@@ -86,9 +78,6 @@ pub struct Join {
     year: String,
     pasted: String,
     handle: String,
-    first: String,
-    last: String,
-    look: usize,
     error: String,
     /// The list, read when it comes up.
     known: Option<Vec<Known>>,
@@ -174,7 +163,6 @@ impl Join {
             }
             Step::Server(details, identity) => (self.server(details, identity, ui), false),
             Step::Characters(realm, rows) => (self.characters(realm, rows, ui), false),
-            Step::New(realm) => (self.new_one(realm, ui), false),
             Step::Failed(error, changed) => (Self::failed(error, changed, ui), false),
             Step::Going => {
                 let body = ui.window("Play with others", Vec2::new(560.0, 200.0));
@@ -286,7 +274,7 @@ impl Join {
             return self.realm(world.login, world.broker, world.identity, None).map_or_else(
                 |error| Step::Failed(error, None),
                 |realm| {
-                    go(realm, Character::Guid(world.character), world.name.clone());
+                    go(realm, Some(world.character), world.name.clone());
                     Step::Going
                 },
             );
@@ -414,7 +402,7 @@ impl Join {
 
     fn characters(&mut self, realm: Realm, rows: Vec<CharacterRow>, ui: &mut Ui) -> Step {
         if rows.is_empty() {
-            return self.new_one(realm, ui);
+            return new_one(realm);
         }
         let mut body = ui.window("Who do you want to be there?", GRID);
         let mut buttons = body.bottom(ROW);
@@ -426,52 +414,13 @@ impl Join {
             }
         });
         if let Some(row) = chosen.map(|i| &rows[i]) {
-            go(realm, Character::Guid(row.guid), row.name.clone());
+            go(realm, Some(row.guid), row.name.clone());
             return Step::Going;
         }
         if ui.button(buttons.left(140.0), "Go back") {
             return Step::List;
         }
-        if ui.button(buttons.right(200.0), "New character") { Step::New(realm) } else { Step::Characters(realm, rows) }
-    }
-
-    fn new_one(&mut self, realm: Realm, ui: &mut Ui) -> Step {
-        let mut body = ui.window("A new character for this world", Vec2::new(620.0, 330.0));
-        let mut buttons = body.bottom(ROW);
-        ui.tabs(body.top(ROW), &LOOKS.map(|look| look.0), &mut self.look);
-        body.top(GAP);
-        let mut names = body.top(ROW);
-        let half = (names.size().x - GAP) * 0.5;
-        let go_on = ui.entry("social.first", names.left(half), &mut self.first, "First name", 32, (Entry::Name, TEXT));
-        names.left(GAP);
-        ui.entry("social.last", names, &mut self.last, "Last name", 32, (Entry::LastName, TEXT));
-        if go_on {
-            ui.ask_with("social.last", &self.last);
-        }
-        body.top(GAP);
-        let high = ui.paragraph(body, FAINT, "Everybody there sees this name. Do not use your real one.");
-        body.top(high);
-        ui.paragraph(body, GOLD, &self.error);
-        if ui.button(buttons.left(140.0), "Go back") {
-            return Step::List;
-        }
-        let (first, last) = (&*tidy_name(&self.first), &*tidy_name(&self.last));
-        let valid = freerealms_net::wire::server::identity::valid_name(first, last);
-        if !ui.button_if(valid, buttons.right(180.0), "Create and play") {
-            return Step::New(realm);
-        }
-        let Some(config) = worlds::config() else { return Step::Start };
-        match new_character(&config.client, LOOKS[self.look.min(3)].1, first, last) {
-            Ok(new) => {
-                go(realm, Character::New(new), format!("{first} {last}").trim().into());
-                Step::Going
-            }
-            Err(error) => {
-                log::error!("a new character: {error}");
-                self.error = "The game files on this device have no such character.".into();
-                Step::New(realm)
-            }
-        }
+        if ui.button(buttons.right(200.0), "New character") { new_one(realm) } else { Step::Characters(realm, rows) }
     }
 
     fn failed(error: String, changed: Option<Known>, ui: &mut Ui) -> Step {
@@ -497,7 +446,13 @@ fn book() -> Result<Book, String> {
     Book::open(&worlds::config().ok_or("There is no world here.")?.device)
 }
 
-fn go(realm: Realm, who: Character, name: String) {
+/// The creator makes somebody new for that world.
+fn new_one(realm: Realm) -> Step {
+    go(realm, None, String::new());
+    Step::Going
+}
+
+fn go(realm: Realm, who: Option<u64>, name: String) {
     worlds::go(Some(Trip { realm, who, name }));
 }
 
