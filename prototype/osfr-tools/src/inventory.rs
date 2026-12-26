@@ -1924,14 +1924,15 @@ impl Inventory {
 
     /// Pure lookup/encoding: no I/O or mutation. W87's 00a3da40 writer and
     /// 008d7980 reader carry family, subtype, ID, blob length and blob.
-    /// (R) Cap at one ID, require an empty request blob and ignore unknown IDs.
+    /// (R) Cap at one ID, require an empty request blob and ignore unknown IDs. The client also
+    /// asks for ID 0, an empty slot: no item, so no answer and no refusal.
     /// Replies are bounded by the validated 65,536-byte row limit plus header.
     pub fn definition_replies(&self, inner: &[u8]) -> io::Result<Vec<Vec<u8>>> {
         if inner.len() != 12 || !inner.starts_with(&[35, 0, 34, 0]) || read(inner, 8)? != 0 {
             return Err(invalid("invalid item definition request"));
         }
         let id = read(inner, 4)?;
-        if id <= 0 {
+        if id < 0 {
             return Err(invalid("invalid item definition ID"));
         }
         let Some(definition) = self.sent(id) else {

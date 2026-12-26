@@ -143,7 +143,7 @@ fn definition_requests_reject_malformed_and_oversized_input_without_mutating_sta
         assert!(inventory.handle(&valid[..length]).is_err());
         assert!(inventory.definition_replies(&valid[..length]).is_err());
     }
-    let mut invalid = vec![request(0), request(-1), request(i32::MIN)];
+    let mut invalid = vec![request(-1), request(i32::MIN)];
     for length in [1i32, -1, i32::MAX] {
         let mut packet = valid.clone();
         packet[8..12].copy_from_slice(&length.to_le_bytes());
@@ -157,7 +157,7 @@ fn definition_requests_reject_malformed_and_oversized_input_without_mutating_sta
         assert!(inventory.definition_replies(&packet).is_err());
         assert!(inventory.handle(&packet).is_err());
     }
-    for id in [200, i32::MAX] {
+    for id in [0, 200, i32::MAX] {
         let outcome = inventory.handle(&request(id)).unwrap();
         assert!(outcome.replies.is_empty());
         assert!(!outcome.changed);
