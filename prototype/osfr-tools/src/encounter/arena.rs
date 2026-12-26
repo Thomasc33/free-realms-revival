@@ -272,12 +272,10 @@ impl EncounterEngine {
             d.objective_id,
             EncounterReward {
                 victory_wheel_coins: Some(wheel_coins),
-                // (R) 50 job XP per battle win (half a rank on the
-                // local 100-XP curve); the cave's XP stays with the
-                // opening's own rewards.
+                // The cave's XP stays with the opening's own rewards.
                 job_xp: match &pay {
                     Some((job_xp, bonus)) => job_xp + bonus.job_xp,
-                    None if d.guide.is_none() => BATTLE_JOB_XP,
+                    None if d.guide.is_none() => self.row_xp(d.id),
                     None => 0,
                 },
                 coins: (d.reward_coins.saturating_add(wheel_coins))

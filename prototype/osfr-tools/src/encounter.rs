@@ -92,7 +92,6 @@ fn difficulty_level(difficulty: i32) -> u32 {
         _ => 13,
     }
 }
-const BATTLE_JOB_XP: u32 = 50;
 /// Job type of combat jobs in the profile definitions (field 3).
 const COMBAT_PROFILE_TYPE: i32 = 2;
 pub const GUIDE_GUID: u64 = 0x4f50_454e_0000_f001;

@@ -81,7 +81,7 @@ const NAME_HANDS: [i32; 2] = [389678, 389699];
 const MODEL: i32 = 199;
 const BRAWLER: i32 = 43;
 const REFUSAL_PRIZE: &str = "one of its rewards cannot be granted";
-const BATTLE_JOB_XP: u32 = 50;
+const BATTLE_JOB_XP: u32 = 100;
 
 // ---------------------------------------------------------------------------
 // Fixture seam: the T282 start screen needs a level-5 combat job in the bag

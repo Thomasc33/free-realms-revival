@@ -31,9 +31,29 @@ impl FieldBattle {
     pub(super) fn goal_total(&self) -> usize {
         if self.completion_only { 1 } else { self.enemies.len() }
     }
+
+    /// The coins its start card names: the wheel's slot, or without a wheel (the client spins
+    /// none for coins alone) what the win pays.
+    pub(super) fn card_coins(&self) -> u32 {
+        if self.prizes.is_empty() { self.reward_coins.saturating_add(self.wheel_coins) } else { self.wheel_coins }
+    }
 }
 
 impl EncounterEngine {
+    /// The stars its start card shows. An open-world enemy's fight asks for no level, so its
+    /// card never shows more than the client lets this job start.
+    pub(super) fn card_difficulty(&self, b: &FieldBattle) -> i32 {
+        if b.field_only { b.difficulty.min(combat_rules::difficulty_of(self.job_level)) } else { b.difficulty }
+    }
+
+    /// The job XP of a won row without a fight file.
+    pub(super) fn row_xp(&self, id: u32) -> u32 {
+        let pay = &self.rules.pay;
+        self.battles.iter().find(|b| b.id == id).map_or(pay.battle_xp[0], |b| {
+            combat_rules::by_difficulty(if b.field_only { &pay.field_xp } else { &pay.battle_xp }, b.difficulty)
+        })
+    }
+
     /// The rows a card lists: every goal of the encounter's fight file that shows a row, each
     /// with the total the fight starts it at, else the encounter's one goal, named by its own
     /// text, with `total` (one completion or the roster).

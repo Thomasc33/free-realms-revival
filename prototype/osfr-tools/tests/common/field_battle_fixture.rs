@@ -757,6 +757,11 @@ pub fn won_flag(replies: &[Vec<u8>]) -> Option<u8> {
         .map(|packet| packet[15])
 }
 
+/// What a won battle row pays its job (`pay.battle_xp` of `combat_rules.json`).
+pub fn battle_xp(row: &Value) -> u32 {
+    [50, 100, 150, 225, 325][u32_field(row, "difficulty") as usize - 1]
+}
+
 /// One win pays the row's coins, exactly one of the previewed prizes and the
 /// active job's XP; no other profile gains any.
 pub fn assert_payout(

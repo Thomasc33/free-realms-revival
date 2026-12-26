@@ -43,8 +43,6 @@ mod field_battle_fixture;
 use field_battle_fixture::*;
 
 const BRAWLER: i32 = 43;
-/// One battle win pays 50 job XP (src/encounter.rs).
-const BATTLE_JOB_XP: u32 = 50;
 /// `Profiles::rank` caps the job level at 20 (src/profiles.rs) and
 /// `set_player_job` clamps 1..=20, so a row above the cap can never be played.
 const MAX_JOB_LEVEL: u32 = 20;
@@ -1094,7 +1092,7 @@ fn one_marker_battle_and_one_guide_battle_start_win_pay_once_and_return() {
         &marker_paid,
         marker_row,
         &marker_prizes,
-        BATTLE_JOB_XP,
+        battle_xp(marker_row),
     );
     assert_eq!(
         economy(&guide, &guide_prizes),
@@ -1147,7 +1145,7 @@ fn one_marker_battle_and_one_guide_battle_start_win_pay_once_and_return() {
         &guide_paid,
         guide_row,
         &guide_prizes,
-        BATTLE_JOB_XP,
+        battle_xp(guide_row),
     );
     let guide_closed = send(&mut guide, &CLOSE_RESULTS, guide_now + 900);
     assert!(guide_closed.began_zoning, "Close returns to the open world");

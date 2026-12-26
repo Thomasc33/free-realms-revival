@@ -72,7 +72,7 @@ fn battle_id(a: &Actor) -> io::Result<u32> {
 }
 
 impl Rules {
-    fn register(&self, actor: &mut Actor, rows: &mut BTreeMap<u32, FieldBattle>) -> io::Result<u32> {
+    fn register(&self, actor: &mut Actor, coins: &[u32; 5], rows: &mut BTreeMap<u32, FieldBattle>) -> io::Result<u32> {
         let id = battle_id(actor)?;
         let pack = self.encounters.get(&actor.definition_id);
         if let Some(p) = pack {
@@ -91,14 +91,15 @@ impl Rules {
                 enemy
             }).collect();
             let objective_id = pack.map_or(self.objective_id, |p| p.objective_id);
+            let difficulty = combat_rules::difficulty_of(actor.level);
             FieldBattle {
                 field_only: true, id, title_id: pack.map_or(actor.name_id, |p| p.title_id),
-                description_id: objective_id, objective_id, difficulty: 1, required_combat_level: 0,
+                description_id: objective_id, objective_id, difficulty, required_combat_level: 0,
                 completion_only: false,
                 spawner, enemies, zone: self.zone.clone(), marker: None, combat_marker: Default::default(),
                 icon_id: self.panel_by_definition.get(&actor.definition_id).copied().unwrap_or_else(no_icon),
                 nameplate_image_id: default_battle_icon(), prizes: Vec::new(),
-                wheel_coins: 0, drops: Vec::new(), reward_coins: 0, source: serde_json::Value::Null,
+                wheel_coins: 0, drops: Vec::new(), reward_coins: combat_rules::by_difficulty(coins, difficulty), source: serde_json::Value::Null,
             }
         });
         Ok(id)
@@ -110,14 +111,14 @@ impl EncounterEngine {
     pub(super) fn bind_skirmishes(&mut self) -> io::Result<()> {
         let Some(policy) = &self.skirmishes else { return Ok(()) };
         let mut rows = BTreeMap::new();
-        let rules = &policy.rules;
+        let (rules, coins) = (&policy.rules, &self.rules.pay.field_coins);
         let content = Arc::make_mut(&mut self.content);
         let old: BTreeSet<_> = self.battles.iter().filter(|b| b.field_only).map(|b| b.id).collect();
         Arc::make_mut(&mut self.battles).retain(|b| !b.field_only);
         content.dungeons.retain(|d| !old.contains(&d.id));
         content.opening_starters.clear();
         for a in &mut content.world_enemies {
-            let id = rules.register(a, &mut rows)?;
+            let id = rules.register(a, coins, &mut rows)?;
             content.opening_starters.insert(a.guid, id);
         }
         for f in self.field_sim.enemies.iter_mut() {
@@ -134,7 +135,7 @@ impl EncounterEngine {
             }));
             f.starter = Some(match authored {
                 Some(b) => b.id,
-                None => rules.register(&mut f.actor, &mut rows)?,
+                None => rules.register(&mut f.actor, coins, &mut rows)?,
             });
         }
         for (_, b) in rows {

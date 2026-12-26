@@ -293,10 +293,10 @@ impl EncounterEngine {
             details_packet(
                 b.id,
                 instance,
-                [b.title_id, b.icon_id, b.description_id, b.difficulty],
+                [b.title_id, b.icon_id, b.description_id, self.card_difficulty(b)],
                 false,
                 false,
-                &prize_bundle(&wheel_rows(&b.prizes, profile), b.wheel_coins),
+                &prize_bundle(&wheel_rows(&b.prizes, profile), b.card_coins()),
                 &self.card_goals(b.id, b.objective_id, b.goal_total()),
             ),
             encounter_header(107, b.id, instance),
@@ -492,14 +492,14 @@ impl EncounterEngine {
             return EncounterOutcome::default();
         };
         let instance = self.next_battle_instance();
-        let preview = prize_bundle(&wheel_rows(&b.prizes, profile), b.wheel_coins);
+        let preview = prize_bundle(&wheel_rows(&b.prizes, profile), b.card_coins());
         let (id, icon, title, description, objective, difficulty, count) = (
             b.id,
             b.icon_id,
             b.title_id,
             b.description_id,
             b.objective_id,
-            b.difficulty,
+            self.card_difficulty(b),
             b.goal_total(),
         );
         // A marker cannot inherit the previous linked actor's click location.

@@ -2110,7 +2110,11 @@ impl EncounterEngine {
         } else {
             Purse::default()
         };
-        Some((run.def.rewards.job_xp.unwrap_or(BATTLE_JOB_XP), bonus))
+        // The table is the least a fight pays; a file's own number counts above it, and 0 pays none.
+        let pay = &self.rules.pay;
+        let xp = if run.def.kind == Kind::Dungeon { &pay.dungeon_xp } else { &pay.battle_xp };
+        let least = combat_rules::by_difficulty(xp, run.def.difficulty);
+        Some((run.def.rewards.job_xp.map_or(least, |own| if own == 0 { 0 } else { own.max(least) }), bonus))
     }
 
     /// Living actors per tag in the run, for an enemy's rules (`brain::View::tags_alive`).

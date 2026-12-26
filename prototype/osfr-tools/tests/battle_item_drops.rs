@@ -31,8 +31,6 @@ mod field_battle_fixture;
 use field_battle_fixture::*;
 
 const BRAWLER: i32 = 43;
-/// One battle win pays 50 job XP (src/encounter.rs).
-const BATTLE_JOB_XP: u32 = 50;
 /// The shipped battle whose row carries the Yeti drop, and one without a drop.
 const YETI_BATTLE: u32 = 12_310;
 const PLAIN_BATTLE: u32 = 12_350;
@@ -212,7 +210,7 @@ fn a_forced_drop_lands_with_the_win_and_the_prize_stays_one() {
         "the drop is in the bag"
     );
     // The wheel still pays coins, one prize and the active job's XP.
-    assert_payout(&run.before, &run.after, row, &prizes, BATTLE_JOB_XP);
+    assert_payout(&run.before, &run.after, row, &prizes, battle_xp(row));
     let _ = fs::remove_dir_all(content);
 }
 
@@ -225,7 +223,7 @@ fn a_zero_chance_drops_nothing_and_the_win_pays_as_before() {
     let prizes = prize_ids(row);
     let run = win(&content, YETI_BATTLE, &prizes, 8_602);
     assert_eq!(count(&run.gateway, item), 0, "chance 0 never drops");
-    assert_payout(&run.before, &run.after, row, &prizes, BATTLE_JOB_XP);
+    assert_payout(&run.before, &run.after, row, &prizes, battle_xp(row));
     let _ = fs::remove_dir_all(content);
 }
 
@@ -238,7 +236,7 @@ fn a_battle_without_a_drop_row_awards_nothing_new() {
     let prizes = prize_ids(row);
     let run = win(&content, PLAIN_BATTLE, &prizes, 8_603);
     assert_eq!(count(&run.gateway, yeti_item()), 0, "no drop row, no drop");
-    assert_payout(&run.before, &run.after, row, &prizes, BATTLE_JOB_XP);
+    assert_payout(&run.before, &run.after, row, &prizes, battle_xp(row));
     let _ = fs::remove_dir_all(content);
 }
 
@@ -256,7 +254,7 @@ fn a_bag_with_no_slot_loses_only_the_drop() {
         full_bag(&bag, MAX_ITEMS - 1, YETI_BATTLE, PrizeStacks::Keep)
     });
     assert_eq!(count(&open.gateway, item), 1, "the drop fits the free slot");
-    assert_payout(&open.before, &open.after, row, &prizes, BATTLE_JOB_XP);
+    assert_payout(&open.before, &open.after, row, &prizes, battle_xp(row));
     // No free slot: the same win pays coins, prize and XP and loses the drop.
     let full = run_battle(&content, YETI_BATTLE, &prizes, 8_605, Route::Fight, |bag| {
         full_bag(&bag, MAX_ITEMS, YETI_BATTLE, PrizeStacks::Keep)
@@ -273,7 +271,7 @@ fn a_bag_with_no_slot_loses_only_the_drop() {
             .all(|stack| stack.definition_id != item),
         "the shaped bag starts without the chance drop"
     );
-    assert_payout(&full.before, &full.after, row, &prizes, BATTLE_JOB_XP);
+    assert_payout(&full.before, &full.after, row, &prizes, battle_xp(row));
     let bag = full.gateway.snapshot().gameplay.unwrap().inventory;
     assert_eq!(bag.items.len(), MAX_ITEMS, "the bag did not grow");
     // F688 review BLOCKER: the skip is silent. A later change that announces
@@ -325,7 +323,7 @@ fn the_dev_win_never_grants_the_chance_drop() {
         held,
         "realm win never mints the drop"
     );
-    assert_payout(&run.before, &run.after, row, &prizes, BATTLE_JOB_XP);
+    assert_payout(&run.before, &run.after, row, &prizes, battle_xp(row));
     let _ = fs::remove_dir_all(content);
 }
 

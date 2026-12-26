@@ -80,6 +80,28 @@ pub struct DeathDelay {
     pub battle: u32,
 }
 
+/// (R) What a won battle pays the job, by its difficulty 1..5 (levels 1, 3, 5, 9 and 13).
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Pay {
+    /// The least XP of a battle and of a dungeon; a fight file's higher `job_xp` counts.
+    pub battle_xp: [u32; 5],
+    pub dungeon_xp: [u32; 5],
+    /// A fight started by an enemy of the open world.
+    pub field_xp: [u32; 5],
+    pub field_coins: [u32; 5],
+}
+
+/// The row of a difficulty; one outside 1..5 reads the nearest.
+pub(super) fn by_difficulty(row: &[u32; 5], difficulty: i32) -> u32 {
+    row[(difficulty.clamp(1, 5) - 1) as usize]
+}
+
+/// The hardest difficulty a job level is admitted to (`difficulty_level`).
+pub(super) fn difficulty_of(level: u32) -> i32 {
+    (2..=5).rev().find(|&d| difficulty_level(d) <= level).unwrap_or(1)
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct CombatRules {
@@ -93,6 +115,7 @@ pub struct CombatRules {
     pub jobs: BTreeMap<i32, Job>,
     pub revive: Revive,
     pub death_delay_ms: DeathDelay,
+    pub pay: Pay,
     /// P1's switch: `true` sends a player hit in the live shape (36/3, 36/4, 35/35, 36/14),
     /// `false` the 35/8, 32/7, 35/5 the server has always sent.
     pub player_hit_wire: bool,
@@ -143,6 +166,10 @@ impl CombatRules {
             || rules.revive.won_exit_ms > 10 * minute
             || rules.revive.won_door_ms > minute
             || !(1_000..=10 * minute).contains(&rules.revive.auto_ms)
+            || [rules.pay.battle_xp, rules.pay.dungeon_xp, rules.pay.field_xp, rules.pay.field_coins]
+                .iter()
+                .flatten()
+                .any(|&n| n > 10_000)
             || u64::from(rules.death_delay_ms.field.max(rules.death_delay_ms.battle)) > minute
         {
             return Err(refuse(&"value outside its sanity bounds"));
@@ -232,6 +259,7 @@ mod tests {
                 field: 0,
                 battle: 0,
             },
+            pay: rules.pay.clone(),
             player_hit_wire: false,
             source: Vec::new(),
         };

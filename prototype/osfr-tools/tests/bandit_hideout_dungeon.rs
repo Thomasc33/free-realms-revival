@@ -108,7 +108,7 @@ const NAMEPLATE: i32 = 11970;
 /// Images.txt 660: icon_ui_combatstart_panelgraphic_bandithideout.dds.
 const BATTLE_ICON: i32 = 660;
 const BRAWLER: i32 = 43;
-const BATTLE_JOB_XP: u32 = 50;
+const BATTLE_JOB_XP: u32 = 225;
 const ARENA_ZONE: u32 = 9600;
 const ARENA_ARRIVAL: [f32; 3] = [136.0, -0.5, 155.0];
 /// The designated five-battle roster from `field_battle_roster`; the new row

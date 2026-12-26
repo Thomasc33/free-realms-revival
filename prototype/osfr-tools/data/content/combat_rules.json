@@ -13,8 +13,19 @@
   },
   "revive": {"timer_ms": 10000, "field_grace_ms": 8000, "fight_grace_ms": 3500, "lost_exit_ms": 20000, "won_exit_ms": 60000, "won_door_ms": 3000, "auto_ms": 15000},
   "death_delay_ms": {"field": 0, "battle": 0},
+  "pay": {
+    "battle_xp": [50, 100, 150, 225, 325],
+    "dungeon_xp": [100, 150, 250, 325, 400],
+    "field_xp": [50, 60, 75, 100, 125],
+    "field_coins": [5, 10, 15, 20, 25]
+  },
   "player_hit_wire": false,
   "source": [
+    {
+      "field": "pay",
+      "kind": "reconstructed",
+      "evidence": "(R) By difficulty 1..5, in place of a flat 50 XP: about three times that for a difficulty 3 battle, and dungeons near the star totals their guides list (difficulty 3: 160 to 339). The least a fight pays: a fight file's higher job_xp counts, and 0 pays none. Fights started by an open-world enemy take under a minute, so they pay less. Local balance: tune here"
+    },
     {
       "field": "basic_gate_ms",
       "kind": "capture",
