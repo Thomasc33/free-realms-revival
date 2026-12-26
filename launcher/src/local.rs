@@ -10,6 +10,7 @@ use std::{
     net::{IpAddr, SocketAddr, TcpStream, UdpSocket},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
+    sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
 };
 
@@ -20,8 +21,11 @@ pub const GATEWAY_PORT: u16 = 20041;
 pub const LOGIN_PORT: u16 = 20042;
 /// The account handle the local profile is enrolled under.
 pub const LOCAL_HANDLE: &str = "local";
-/// How long a server may take to open its port before PLAY gives up and shows its log.
-const START_TIMEOUT: Duration = Duration::from_secs(45);
+/// (R) How long a server that still runs may take to open its port before PLAY gives up and shows its log. On a
+/// computer that was 93 to 97 % busy the gateway needed 8 to 66 s.
+const START_TIMEOUT: Duration = Duration::from_secs(300);
+/// (R) After this long the player hears that it takes longer, and may cancel.
+const SLOW_START: Duration = Duration::from_secs(20);
 /// (R) How long a server may take to save and end by itself before it is ended.
 const STOP_TIMEOUT: Duration = Duration::from_secs(10);
 /// SHA-256 of the client's 16-byte login protocol key. Every Free Realms client holds the key in
@@ -132,7 +136,7 @@ const OVERLAY_FILE_LIMIT: u64 = 64 << 20;
 /// against its pin before it is written. Files already matching are left alone, so this costs
 /// one hash per file after the first run.
 pub fn ensure_creator_overlay(client: &Path) -> io::Result<()> {
-    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let cancel = AtomicBool::new(false);
     for (path, pin) in CREATOR_OVERLAY {
         let target = client.join(path);
         if fs::read(&target).is_ok_and(|bytes| crate::patch::sha256(&bytes).is_ok_and(|h| h == pin))
@@ -781,6 +785,41 @@ fn last_words(log: &[u8]) -> String {
     last.map_or_else(String::new, |(_, error)| format!(": {}", error.chars().take(300).collect::<String>()))
 }
 
+/// What the window and a start of the local realm tell each other while the servers load.
+pub struct StartWatch {
+    /// Set by the player: the start stops, and its servers with it.
+    pub cancel: AtomicBool,
+    /// A server runs but is not ready after [`SLOW_START`].
+    pub slow: AtomicBool,
+    slow_after: Duration,
+    limit: Duration,
+}
+
+impl Default for StartWatch {
+    fn default() -> Self {
+        Self { cancel: false.into(), slow: false.into(), slow_after: SLOW_START, limit: START_TIMEOUT }
+    }
+}
+
+impl StartWatch {
+    pub fn cancelled(&self) -> io::Result<()> {
+        match self.cancel.load(Ordering::Relaxed) {
+            true => Err(io::Error::new(io::ErrorKind::Interrupted, "The start was cancelled.")),
+            false => Ok(()),
+        }
+    }
+}
+
+/// A failed start in the player's words. World mods are named only when a server ended by itself.
+pub fn start_trouble(error: &io::Error, world_mods: bool) -> String {
+    let hint = if world_mods && error.kind() == io::ErrorKind::Other {
+        " Mods that change your world are on; if one of them is the cause, turn it off on the Mods page."
+    } else {
+        ""
+    };
+    format!("{error}{hint}")
+}
+
 /// The running local realm. Dropping it stops both servers.
 pub struct LocalRealm {
     children: Vec<Child>,
@@ -795,9 +834,9 @@ pub struct LocalRealm {
     pub identity: [u8; 32],
 }
 
-/// Too slow, or another server has the ports ([`PORTS_TAKEN`]): trying without some mods would not help.
+/// Too slow, cancelled, or another server has the ports ([`PORTS_TAKEN`]): trying without some mods would not help.
 fn no_mods_fault(error: &io::Error) -> bool {
-    matches!(error.kind(), io::ErrorKind::TimedOut | io::ErrorKind::AddrInUse)
+    matches!(error.kind(), io::ErrorKind::TimedOut | io::ErrorKind::Interrupted | io::ErrorKind::AddrInUse)
 }
 
 /// Start with all of `mods`, or else without those that keep the server from starting, which are
@@ -844,15 +883,16 @@ impl LocalRealm {
         settings: &LocalSettings,
         client: &Path,
         realm_dir: &Path,
+        watch: &StartWatch,
     ) -> io::Result<(Self, Vec<(PathBuf, String)>)> {
         without_faulty(&settings.mods, |mods| {
-            Self::start(&LocalSettings { mods: mods.to_vec(), ..settings.clone() }, client, realm_dir)
+            Self::start(&LocalSettings { mods: mods.to_vec(), ..settings.clone() }, client, realm_dir, watch)
         })
     }
 
     /// Start the gateway, then login, in `realm_dir` (the profile's local-realm folder), and wait
     /// until both listen. A failure stops whatever started and names the log to read.
-    pub fn start(settings: &LocalSettings, client: &Path, realm_dir: &Path) -> io::Result<Self> {
+    pub fn start(settings: &LocalSettings, client: &Path, realm_dir: &Path, watch: &StartWatch) -> io::Result<Self> {
         if let Some(missing) = settings.missing().first() {
             return Err(io::Error::new(
                 io::ErrorKind::NotFound,
@@ -921,10 +961,11 @@ impl LocalRealm {
                     })
                 },
                 "gateway",
+                watch,
             )?;
             realm.admin_addr = admin_address(&startup);
         } else {
-            realm.wait(|| udp_taken(plan.gateway), "gateway")?;
+            realm.wait(|| udp_taken(plan.gateway), "gateway", watch)?;
         }
         // Not earlier: for a second window with the same world the gateway has the better answer.
         nobody_answers(realm.broker)?;
@@ -933,6 +974,7 @@ impl LocalRealm {
         realm.wait(
             || TcpStream::connect_timeout(&reach(plan.broker), Duration::from_millis(200)).is_ok(),
             "login",
+            watch,
         )?;
         Ok(realm)
     }
@@ -978,9 +1020,18 @@ impl LocalRealm {
         Ok(())
     }
 
-    fn wait(&mut self, mut ready: impl FnMut() -> bool, name: &str) -> io::Result<()> {
+    /// Until the last server is `ready`: as long as it lives, up to the limit, and until the player cancels.
+    fn wait(&mut self, ready: impl FnMut() -> bool, name: &str, watch: &StartWatch) -> io::Result<()> {
+        let done = self.wait_watched(ready, name, watch);
+        watch.slow.store(false, Ordering::Relaxed);
+        done
+    }
+
+    fn wait_watched(&mut self, mut ready: impl FnMut() -> bool, name: &str, watch: &StartWatch) -> io::Result<()> {
         let started = Instant::now();
-        while started.elapsed() < START_TIMEOUT {
+        while started.elapsed() < watch.limit {
+            watch.cancelled()?;
+            watch.slow.store(started.elapsed() >= watch.slow_after, Ordering::Relaxed);
             if ready() {
                 return Ok(());
             }
@@ -1003,7 +1054,8 @@ impl LocalRealm {
         Err(io::Error::new(
             io::ErrorKind::TimedOut,
             format!(
-                "The local {name} did not start; see {}",
+                "The local {name} was still not ready after {} minutes. Is this computer very busy? Close other programs and press PLAY again. See {}",
+                watch.limit.as_secs() / 60,
                 self.log_dir.join(format!("{name}.log")).display()
             ),
         ))
@@ -1439,7 +1491,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("osfr-local-{}", std::process::id()));
         let s = LocalSettings::packaged(&dir);
         assert!(!s.missing().is_empty());
-        let error = LocalRealm::start(&s, &dir, &dir.join("realm"))
+        let error = LocalRealm::start(&s, &dir, &dir.join("realm"), &StartWatch::default())
             .err()
             .unwrap();
         assert!(error.to_string().contains("missing"), "{error}");
@@ -1452,6 +1504,58 @@ mod tests {
         let first = server_identity(&path).unwrap();
         assert_eq!(server_identity(&path).unwrap(), first);
         let _ = fs::remove_dir_all(dir);
+    }
+
+    /// Found with 0.6.0 on a busy PC: PLAY gave up on a server that was still loading, and blamed the mods.
+    #[cfg(unix)]
+    #[test]
+    fn a_slow_server_is_waited_for_and_only_one_that_ended_points_at_the_mods() {
+        let dir = std::env::temp_dir().join(format!("osfr-slow-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let exe = dir.join("server");
+        let start = |program: &str, watch: &StartWatch, ready: &mut dyn FnMut(Duration) -> bool| {
+            fs::write(&exe, format!("#!/bin/sh\n{program}\n")).unwrap();
+            crate::platform::make_runnable(&exe).unwrap();
+            let any = SocketAddr::from(([127, 0, 0, 1], 9));
+            let mut realm = LocalRealm {
+                children: Vec::new(), gateway: any, login: any, broker: any, admin_addr: None,
+                log_dir: dir.clone(), identity: [0; 32],
+            };
+            let _ = fs::remove_file(dir.join("gateway.log"));
+            realm.spawn(&exe, &[], "gateway", false).unwrap();
+            let started = Instant::now();
+            realm.wait(|| ready(started.elapsed()), "gateway", watch)
+        };
+        let secs = Duration::from_secs;
+        let watch = StartWatch { slow_after: Duration::from_millis(500), limit: secs(20), ..Default::default() };
+        let mut told = false;
+        start("exec sleep 60", &watch, &mut |since| {
+            told |= watch.slow.load(Ordering::Relaxed);
+            since > secs(1)
+        })
+        .unwrap();
+        assert!(told && !watch.slow.load(Ordering::Relaxed), "the player hears of it, until it is ready");
+
+        let ended = start("echo 'osfr-gateway: a mistake' >&2; exit 3", &watch, &mut |_| false).unwrap_err();
+        let short = StartWatch { limit: secs(1), ..Default::default() };
+        let too_slow = start("exec sleep 60", &short, &mut |_| false).unwrap_err();
+        let cancelled = start("exec sleep 60", &watch, &mut |since| {
+            watch.cancel.store(since > secs(1), Ordering::Relaxed);
+            false
+        })
+        .unwrap_err();
+        for (error, kind, blamed) in [
+            (ended, io::ErrorKind::Other, true),
+            (too_slow, io::ErrorKind::TimedOut, false),
+            (cancelled, io::ErrorKind::Interrupted, false),
+        ] {
+            assert_eq!(error.kind(), kind, "{error}");
+            assert_eq!(start_trouble(&error, true).contains("Mods"), blamed, "{error}");
+            assert!(!start_trouble(&error, false).contains("Mods"));
+            assert_eq!(no_mods_fault(&error), !blamed, "no second try without the mods: {error}");
+        }
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
