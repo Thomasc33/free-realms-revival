@@ -598,8 +598,13 @@ pub fn decode_request(inner: &[u8]) -> Result<Request, RequestError> {
         };
     }
     if matches!(opcode, OP_INVITE | OP_DECLINE_INVITE) {
+        // An invitation is two guids (writer `00ac11f0`): the guest, then one the client leaves empty
+        // (`00ac4cd0`, from `House.InviteToHouse` `00c0beb0`). A decline is the prompt's guid alone
+        // (`00ac1310`).
+        let length = if opcode == OP_INVITE { 16 } else { 8 };
+        let count = body.len().checked_sub(length).ok_or(RequestError::Truncated)?;
         let guest_guid = crate::le::u64(body, 0).ok_or(RequestError::Truncated)?;
-        return match body.len() - 8 {
+        return match count {
             0 if opcode == OP_INVITE => Ok(Request::Invite { guest_guid }),
             0 => Ok(Request::DeclineInvite),
             count => Err(RequestError::TrailingBytes { count }),
@@ -1047,7 +1052,8 @@ impl ServiceError {
             Self::MalformedRequest(RequestError::UnknownOpcode { .. }) => {
                 "This house option does not work yet."
             }
-            Self::MalformedRequest(_) | Self::UnresolvedRequest { .. } | Self::Housing(_) => {
+            Self::MalformedRequest(_) => "The server could not read that house request.",
+            Self::UnresolvedRequest { .. } | Self::Housing(_) => {
                 "Fixture placement denied."
             }
         };

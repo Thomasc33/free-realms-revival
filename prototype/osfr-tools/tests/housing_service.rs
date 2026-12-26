@@ -1260,7 +1260,8 @@ fn the_house_options_toggle_rename_and_survive_a_reload() {
     assert!(service.handle(STRANGER, &frame(11, &[]), &mut stock).is_err());
 
     // An invitation is a visit permission, and declining one is no error.
-    assert!(service.handle(OWNER, &frame(15, &GUEST.to_le_bytes()), &mut stock).unwrap().changed);
+    let invited = [GUEST.to_le_bytes(), [0; 8]].concat();
+    assert!(service.handle(OWNER, &frame(15, &invited), &mut stock).unwrap().changed);
     assert!(!service.handle(OWNER, &frame(16, &GUEST.to_le_bytes()), &mut stock).unwrap().changed);
 
     let saved = serde_json::to_vec(&service.state()).unwrap();
@@ -1285,7 +1286,14 @@ fn locking_the_house_keeps_out_an_invited_player() {
         }
     };
     assert!(refused(&mut service, &mut stock), "a stranger");
-    let invite = [&[127, 0, 15, 0], &GUEST.to_le_bytes()[..]].concat();
+    // The friends window's button: the guest, then a second guid the client leaves empty.
+    let invite = [&[127, 0, 15, 0], &GUEST.to_le_bytes()[..], &[0; 8]].concat();
+    assert_eq!(decode_request(&invite), Ok(Request::Invite { guest_guid: GUEST }));
+    assert_eq!(decode_request(&invite[..12]), Err(RequestError::Truncated));
+    let longer = [invite.as_slice(), &[0]].concat();
+    assert_eq!(decode_request(&longer), Err(RequestError::TrailingBytes { count: 1 }));
+    let decline = [&[127, 0, 16, 0], &HOUSE.to_le_bytes()[..]].concat();
+    assert_eq!(decode_request(&decline), Ok(Request::DeclineInvite));
     service.handle(OWNER, &invite, &mut stock).unwrap();
     assert!(!refused(&mut service, &mut stock), "invited");
     service.handle(GUEST, &[127, 0, 10, 0], &mut stock).unwrap();
