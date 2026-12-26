@@ -93,6 +93,11 @@ impl OfflineStore {
         Some(index)
     }
 
+    /// Who the account store says a character is, whether or not they are in the world.
+    pub(super) fn identity(&self, guid: u64) -> Option<SocialIdentity> {
+        self.clone().index()?.identities.get(&guid).cloned()
+    }
+
     fn social_path(&self, guid: u64) -> PathBuf {
         social_path(&character_state_path(&self.state, guid))
     }
@@ -764,6 +769,9 @@ mod tests {
         let (gamma, account) = people[0];
         let state = rig.scratch.state();
         rig.world.friend_store = Some(OfflineStore::new(accounts.clone(), state.clone()));
+
+        let away = rig.world.friend_store.as_ref().unwrap().identity(gamma).unwrap();
+        assert_eq!((away.account_id, away.name.display().as_str()), (account, "Gamma Fixture"));
 
         let out = route(&mut rig, 0, &add_request("gamma fixture"));
         assert_eq!(out.len(), 1);

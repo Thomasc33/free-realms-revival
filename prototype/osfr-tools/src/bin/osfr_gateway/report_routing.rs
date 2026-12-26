@@ -66,10 +66,22 @@ pub(super) fn route(session: &Session, inner: &[u8], world: &SharedWorld) -> Opt
             let visited = session.gateway.gameplay().and_then(|gameplay| {
                 gameplay.visit_catalog()?.lot(gameplay.visiting_house()?).ok()
             });
-            let owner = visited.map_or(0, |lot| lot.owner_guid);
-            let name = here(owner).map_or("the owner".into(), |owner| owner.person.name);
-            let words = "About the house they decorated.".into();
-            let outcome = book.take(from, owner, here(owner), Kind::NotSaid, words, now);
+            let Some(lot) = visited else {
+                let line = "Your report was not kept: visit the house you want to report first.";
+                return osfr_tools::chat::system(line);
+            };
+            // A house can be visited while its owner is away.
+            let owner = here(lot.owner_guid).or_else(|| {
+                let away = world.friend_store.as_ref()?.identity(lot.owner_guid)?;
+                let person = Person { character: away.character_guid, name: away.name.display() };
+                Some(Someone { account: away.account_id, person })
+            });
+            let name = owner.as_ref().map_or("the owner".into(), |owner| owner.person.name.clone());
+            let words = match lot.options.name.as_str() {
+                "" => format!("About their house {}.", lot.lot_guid),
+                title => format!("About their house {}, named \"{title}\".", lot.lot_guid),
+            };
+            let outcome = book.take(from, lot.owner_guid, owner, Kind::NotSaid, words, now);
             osfr_tools::chat::system(&outcome.line(&name))
         }
         Request::Named(name) => {
