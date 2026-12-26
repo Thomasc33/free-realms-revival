@@ -55,18 +55,44 @@ fn candidate(name: &NameData) -> std::borrow::Cow<'_, str> {
 
 /// The two readers have different field orders (`00a18db0` vs `00a18e50`/`00a18ef0`).
 fn name_reply(actor: u64, guild: u64, sub: u8, name: &NameData, result: i32) -> GuildMessage {
+    GuildMessage { recipient_guid: actor, bytes: name_body(3, guild, sub, name, result) }
+}
+
+fn name_body(kind: u32, handle: u64, sub: u8, name: &NameData, result: i32) -> Vec<u8> {
     let mut bytes = vec![192, 0, sub, 0];
     if sub != 2 {
-        bytes.extend_from_slice(&3u32.to_le_bytes());
-        bytes.extend_from_slice(&guild.to_le_bytes());
+        bytes.extend_from_slice(&kind.to_le_bytes());
+        bytes.extend_from_slice(&handle.to_le_bytes());
     }
     put_name_data(&mut bytes, name);
     bytes.extend_from_slice(&result.to_le_bytes());
     if sub == 2 {
-        bytes.extend_from_slice(&3u32.to_le_bytes());
-        bytes.extend_from_slice(&guild.to_le_bytes());
+        bytes.extend_from_slice(&kind.to_le_bytes());
+        bytes.extend_from_slice(&handle.to_le_bytes());
     }
-    GuildMessage { recipient_guid: actor, bytes }
+    bytes
+}
+
+/// The paid name change of a character, pet or house (kinds 0 to 2), which this server does not
+/// sell: the window hears "no token" when it opens and "service unavailable" when a name is
+/// entered (`00a20f30`, results -5 and -9), so it never waits. `true` when a name was entered.
+pub fn refuse_name_request(bytes: &[u8]) -> Option<(Vec<u8>, bool)> {
+    let [192, 0, sub @ (1 | 3), 0, kind @ 0..=2, 0, 0, 0, ..] = *bytes else {
+        return None;
+    };
+    let mut as_guild = bytes.to_vec();
+    as_guild[4] = 3;
+    let (name, handle, token) = match decode(&as_guild).ok()? {
+        GuildRequest::NameCheck { guild_guid, name, token } => (name, guild_guid, token),
+        GuildRequest::NameChange { guild_guid, name } => (name, guild_guid, false),
+        _ => return None,
+    };
+    let (reply, result) = match (sub, token) {
+        (1, true) => (2, -5),
+        (1, false) => (2, -9),
+        _ => (4, 2),
+    };
+    Some((name_body(u32::from(kind), handle, reply, &name, result), !token))
 }
 
 impl GuildStore {

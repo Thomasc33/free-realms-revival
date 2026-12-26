@@ -2481,6 +2481,12 @@ impl Gameplay {
                 Err(line) => Ok(Some(Outcome { replies: vec![chat::system(&line)], ..Outcome::default() })),
             };
         }
+        if let Some((reply, entered)) = crate::guilds::refuse_name_request(inner) {
+            let line = "New names are not sold here. A pet and a house can be renamed for free.";
+            let line = entered.then(|| chat::system(line));
+            let replies = std::iter::once(reply).chain(line).collect();
+            return Ok(Some(Outcome { replies, ..Outcome::default() }));
+        }
         if !inner.starts_with(&[108, 0]) && !inner.starts_with(&[152, 0]) {
             return Ok(None);
         }
