@@ -11,6 +11,8 @@ use savesync::{Device, Error, Version, World};
 use std::{
     fs,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
+    time::Duration,
 };
 
 /// PLAY: everything before the servers start. No other launcher window may put a world here meanwhile.
@@ -18,6 +20,25 @@ use std::{
 pub(crate) fn start(root: &Path, new: bool) -> Result<(), String> {
     let _making = bring::starting(root, new)?;
     Own::of(root)?.prepare()
+}
+
+/// A server that was killed while it saved leaves a lock, which goes once it is a minute old
+/// (`save_moves::drop_left_locks`). A server that starts before would load for that minute and then refuse, so
+/// the start waits here and goes on by itself. `shown`: the seconds that are left, for the window.
+pub(crate) fn wait_for_left_locks(root: &Path, watch: &local::StartWatch, shown: &AtomicU64) -> Result<(), String> {
+    let state = root.join("server").join("state");
+    // A running server has such a lock for milliseconds only: look twice.
+    let mut seen = false;
+    while let Some(rest) = savesync::left_locks_go(&state) {
+        watch.cancelled().map_err(|error| error.to_string())?;
+        if seen {
+            shown.store(rest.as_secs() + 1, Ordering::Relaxed);
+        }
+        seen = true;
+        std::thread::sleep(rest.min(Duration::from_millis(200)));
+    }
+    shown.store(0, Ordering::Relaxed);
+    Ok(())
 }
 
 /// In `state-backups`, to try whether it can be written to. It was a folder once, and one that is left is no world.
@@ -312,6 +333,35 @@ pub(crate) mod tests {
 
     pub(crate) fn asked(root: &Path) -> String {
         fs::read_to_string(root.join("asked")).unwrap_or_default().split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn a_start_waits_until_a_leftover_lock_is_old_enough_and_goes_on_by_itself() {
+        let (root, own) = played("left-lock", "Rosa");
+        let lock = own.server.join("state/identity.accounts.json.lock");
+        fs::write(&lock, b"").unwrap();
+        let made = |seconds: f32| {
+            let at = std::time::SystemTime::now() - Duration::from_secs_f32(seconds);
+            fs::File::options().write(true).open(&lock).unwrap().set_modified(at).unwrap();
+        };
+        let (watch, shown) = (local::StartWatch::default(), AtomicU64::new(0));
+        made(59.0);
+        let since = std::time::Instant::now();
+        wait_for_left_locks(&root, &watch, &shown).unwrap();
+        assert!((800..5000).contains(&since.elapsed().as_millis()), "{:?}", since.elapsed());
+        assert_eq!(shown.load(Ordering::Relaxed), 0);
+        own.prepare().unwrap();
+        assert!(!lock.exists(), "the start took it away");
+        // CANCEL ends the wait, and the window heard how long it takes.
+        fs::write(&lock, b"").unwrap();
+        std::thread::scope(|scope| {
+            let waits = scope.spawn(|| wait_for_left_locks(&root, &watch, &shown));
+            std::thread::sleep(Duration::from_millis(600));
+            assert!((55..=60).contains(&shown.load(Ordering::Relaxed)));
+            watch.cancel.store(true, Ordering::Relaxed);
+            assert!(waits.join().unwrap().is_err());
+        });
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

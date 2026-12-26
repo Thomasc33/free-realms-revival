@@ -45,7 +45,7 @@ use std::{
     rc::Rc,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         mpsc,
     },
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -678,6 +678,9 @@ pub(crate) struct Launcher {
     pending_local: Option<mpsc::Receiver<Result<(Game, Option<Responder>, LocalRealm), String>>>,
     /// Of the start in `pending_local`.
     start_watch: Arc<StartWatch>,
+    /// Seconds until a start goes on that waits for a leftover lock (`own_world::wait_for_left_locks`).
+    lock_wait: Arc<AtomicU64>,
+    lock_told: bool,
     /// The player has heard that it takes longer.
     slow_told: bool,
     /// The last realm's servers, while they save and end.
@@ -814,6 +817,8 @@ impl Launcher {
             local: None,
             pending_local: None,
             start_watch: Arc::default(),
+            lock_wait: Arc::default(),
+            lock_told: false,
             slow_told: false,
             stopping: None,
             launcher_dir: None,
@@ -1157,6 +1162,8 @@ impl Launcher {
         self.start_watch = Arc::default();
         self.slow_told = false;
         let watch = self.start_watch.clone();
+        self.lock_wait = Arc::default();
+        let wait = self.lock_wait.clone();
         self.starting = self.servers.iter().find(|s| s.is_local()).map(|s| s.address.clone()).unwrap_or_default();
         self.message = starting("Starting the local realm...");
         // Before the thread runs: a launcher that closes at once must wait for the last servers too.
@@ -1167,6 +1174,7 @@ impl Launcher {
             drop(last);
             let cancelled = || watch.cancelled().map_err(|error| error.to_string());
             let ready = cancelled().and_then(|()| osfr_launcher::room_to_play(&root)).and_then(|()| ready_to_run()).and_then(|()| cancelled()).and_then(|()| {
+                own_world::wait_for_left_locks(&root, &watch, &wait)?;
                 watch.loading();
                 let made = own_world::start(&root, new_world.load(Ordering::Relaxed));
                 if osfr_launcher::bring::has_world(&root) {
@@ -1185,7 +1193,13 @@ impl Launcher {
 
     /// The servers of the local realm are still loading after a while, and the player has not cancelled.
     fn start_is_slow(&self) -> bool {
-        self.pending_local.is_some() && self.start_watch.slow()
+        self.pending_local.is_some()
+            && (self.start_watch.slow() || self.lock_wait.load(Ordering::Relaxed) > 0 && !self.start_is_stopping())
+    }
+
+    /// The player pressed CANCEL, and the servers still save and end.
+    fn start_is_stopping(&self) -> bool {
+        self.pending_local.is_some() && self.start_watch.cancel.load(Ordering::Relaxed)
     }
 
     fn cancel_start(&mut self) {
@@ -2502,6 +2516,15 @@ impl eframe::App for Launcher {
                     self.message =
                         "The local realm stopped starting. Restart the launcher to try again."
                             .into();
+                }
+                Err(mpsc::TryRecvError::Empty) if !self.start_is_stopping() && self.lock_wait.load(Ordering::Relaxed) > 0 => {
+                    let seconds = self.lock_wait.load(Ordering::Relaxed);
+                    self.message = format!("The last game was cut off while it saved. Your world starts by itself in {seconds} s.");
+                    self.lock_told = true;
+                }
+                Err(mpsc::TryRecvError::Empty) if self.lock_told && !self.start_is_stopping() => {
+                    self.lock_told = false;
+                    self.message = starting("Starting your own world...");
                 }
                 Err(mpsc::TryRecvError::Empty) if !self.slow_told && self.start_is_slow() => {
                     self.slow_told = true;

@@ -43,6 +43,15 @@ pub fn drop_left_locks(state: &Path) {
     }
 }
 
+/// How long until [`drop_left_locks`] takes the last of them away; `None` when nothing is left to wait for.
+pub fn left_locks_go(state: &Path) -> Option<std::time::Duration> {
+    let ages = change_locks(state).into_iter().filter_map(|lock| {
+        std::fs::metadata(lock).and_then(|found| found.modified()).ok()?.elapsed().ok()
+    });
+    let rest = ages.filter(|age| *age <= LEFT_LOCK).map(|age| LEFT_LOCK - age).max()?;
+    Some(rest + std::time::Duration::from_millis(1))
+}
+
 pub fn beside(folder: &Path, ending: &str) -> PathBuf {
     let mut name = folder.file_name().unwrap_or_default().to_owned();
     name.push(".");
