@@ -120,6 +120,8 @@ pub struct Memory {
     field: Option<Field>,
     asking: bool,
     line: Option<Line>,
+    /// The one of the frame before.
+    was: Option<Line>,
     /// That line, when it stands above the keyboard because its own place is covered: the words and the hint.
     bar: Option<(String, String)>,
     /// So many points at the bottom are under the system's keyboard.
@@ -173,8 +175,8 @@ impl Memory {
             }
         }
         // The next line of a form may have been drawn before it was asked for.
-        let drawn = self.line.take().is_some();
-        self.field.take_if(|field| !std::mem::take(&mut field.fresh) && !drawn);
+        self.was = self.line.take();
+        self.field.take_if(|field| !std::mem::take(&mut field.fresh) && self.was.is_none());
         self.bar = None;
         self.clicked = false;
         self.labels.clear();
@@ -209,7 +211,13 @@ impl Memory {
 
     /// Whether the system's keyboard should come up now.
     pub fn take_asking(&mut self) -> bool {
-        std::mem::take(&mut self.asking)
+        !self.between() && std::mem::take(&mut self.asking)
+    }
+
+    /// Return goes on in another line of the form, and that is drawn in the next frame. Until then the old one
+    /// stays as it is, or the shell would end the writing.
+    fn between(&self) -> bool {
+        self.line.is_none() && self.was.is_some() && self.field.as_ref().is_some_and(|field| field.fresh)
     }
 
     /// The text the system's keyboard starts with.
@@ -226,7 +234,8 @@ impl Memory {
 
     /// Where the player writes now. `None`: the keyboard is to go away.
     pub fn line(&self) -> Option<Line> {
-        self.line.filter(|_| self.field.is_some())
+        let line = if self.between() { self.was } else { self.line };
+        line.filter(|_| self.field.is_some())
     }
 
     /// The line has this text now. When something else than the keyboard changed it, that has to show it
@@ -928,5 +937,14 @@ mod tests {
         memory.field = Some(Field { key: "name".into(), text: String::new(), news: None, left: false, fresh: false });
         memory.begin((false, vec![]));
         assert!(memory.field.is_none());
+        // From one line of a form to the next the keyboard stays, and hears of the new line once that is drawn.
+        drawn(&mut memory);
+        memory.begin((false, vec![]));
+        memory.field = Some(Field { key: "last".into(), text: String::new(), news: None, left: false, fresh: true });
+        memory.asking = true;
+        assert!(memory.line().is_some() && !memory.take_asking());
+        memory.begin((false, vec![]));
+        drawn(&mut memory);
+        assert!(memory.line().is_some() && memory.take_asking());
     }
 }
