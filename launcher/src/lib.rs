@@ -640,7 +640,6 @@ const MENDED: &str = ".full-screen-size-checked";
 
 /// No Debug: arguments contain the short-lived Session handoff.
 pub struct LaunchPlan {
-    mended: bool,
     root: PathBuf,
     changes: Vec<Change>,
     arguments: Vec<String>,
@@ -794,7 +793,6 @@ impl LaunchPlan {
             login.session(endpoint)?,
         )?;
         Ok(Self {
-            mended: false,
             root,
             changes,
             arguments,
@@ -834,15 +832,17 @@ impl LaunchPlan {
         if let (Some((width, height)), Some(options)) = (screen.filter(|size| size.0 >= 1024 && size.1 >= 768), options)
             && let Ok(text) = std::str::from_utf8(&options.contents)
         {
-            self.mended = true;
+            let first = !self.root.join(MENDED).exists();
             let own = |line: &str| matches!(line.trim_end(), "FullscreenWidth=1280" | "FullscreenHeight=768");
             let kept: String = text.split_inclusive('\n').filter(|line| !own(line)).collect();
-            let text = if text.split('\n').filter(|line| own(line)).count() == 2 && !self.root.join(MENDED).exists() { &kept } else { text };
-            if text.contains("FullscreenWidth") || text.contains("FullscreenHeight") {
-                return self;
+            let text = if text.split('\n').filter(|line| own(line)).count() == 2 && first { &kept } else { text };
+            if !text.contains("FullscreenWidth") && !text.contains("FullscreenHeight") {
+                let lines = format!("FullscreenWidth={width}\nFullscreenHeight={height}\nWindowedWidth=");
+                options.contents = text.replacen("WindowedWidth=", &lines, 1).into_bytes();
             }
-            let lines = format!("FullscreenWidth={width}\nFullscreenHeight={height}\nWindowedWidth=");
-            options.contents = text.replacen("WindowedWidth=", &lines, 1).into_bytes();
+            if first {
+                self.changes.push(Change { relative: MENDED.into(), contents: Vec::new(), original: None });
+            }
         }
         self
     }
@@ -873,9 +873,6 @@ impl LaunchPlan {
             if current != change.original {
                 return Err("Client files changed since preparation. Prepare again.".into());
             }
-        }
-        if self.mended {
-            let _ = fs::write(self.root.join(MENDED), "");
         }
         let parent = self.backup.parent().ok_or("Missing backup parent")?;
         if !parent.exists() {
