@@ -193,6 +193,33 @@ impl Rig {
         self.server.sessions[&key].gateway.gameplay().unwrap()
     }
 
+    /// The client gets a zone change and shows its loading screen.
+    fn start_zone_change(&mut self, key: SessionKey) {
+        let gateway = &mut self.server.sessions.get_mut(&key).unwrap().gateway;
+        let zone = gateway.state().zone_id;
+        let scene = osfr_tools::encounter::ZoneTransition {
+            zone_id: zone,
+            name: "FabledRealms".into(),
+            sky: String::new(),
+            geometry_id: 0,
+            position: gateway.state().position,
+            rotation: gateway.state().rotation,
+            tutorial: false,
+        };
+        let there = osfr_tools::players::ZoneInstance { zone_id: zone, instance_id: 1 };
+        gateway.stage_instance_transfer(there, scene, 1).unwrap();
+        gateway.take_pending_transfer();
+        self.step(key);
+    }
+
+    /// The loading screen ends; what the next two ticks send.
+    fn arrive(&mut self, key: SessionKey) -> Vec<Vec<u8>> {
+        self.send(key, &wrap_application(&[13, 0]));
+        self.send(key, &wrap_application(&[10, 0]));
+        assert!(self.server.sessions[&key].gateway.is_world_loaded());
+        [self.step(key), self.step(key)].concat()
+    }
+
     fn count(&self, key: SessionKey, definition: i32) -> u32 {
         (self.gameplay(key).inventory_state().items.iter())
             .filter(|item| item.definition_id == definition)
@@ -252,30 +279,24 @@ fn gc_gifts_sent_from_the_panel_list_claim_once_and_a_full_bag_refuses() {
     assert!(!said(&rig.step(pip), "waiting"), "told once per login");
     // A zone change: the client is loading for a while, then in the world again. It keeps its own
     // list, so nothing is told twice.
-    let gateway = &mut rig.server.sessions.get_mut(&pip).unwrap().gateway;
-    let zone = gateway.state().zone_id;
-    let scene = osfr_tools::encounter::ZoneTransition {
-        zone_id: zone,
-        name: "FabledRealms".into(),
-        sky: String::new(),
-        geometry_id: 0,
-        position: gateway.state().position,
-        rotation: gateway.state().rotation,
-        tutorial: false,
-    };
-    let there = osfr_tools::players::ZoneInstance { zone_id: zone, instance_id: 1 };
-    gateway.stage_instance_transfer(there, scene, 1).unwrap();
-    gateway.take_pending_transfer();
-    rig.step(pip);
-    rig.send(pip, &wrap_application(&[13, 0]));
-    rig.send(pip, &wrap_application(&[10, 0]));
-    assert!(rig.server.sessions[&pip].gateway.is_world_loaded());
-    let back = [rig.step(pip), rig.step(pip)].concat();
+    rig.start_zone_change(pip);
+    let back = rig.arrive(pip);
     assert!(!said(&back, "waiting") && !has(&back, &[108, 0, 2, 0]), "once per login, not per zone");
-
-    // The panel's send (the facade `POST /admin/api/gifts/send` calls), to an online player.
+    // A gift sent during the loading screen is told once, on arrival.
     let catalog = catalog();
     let hat = catalog.get("promo-domo-hat").unwrap();
+    rig.start_zone_change(pip);
+    let (_, id) = gift_admin::send(&rig.store(), hat, guid(PIP), "Ada Admin", "").unwrap();
+    let loading = [rig.step(pip), rig.step(pip)].concat();
+    assert!(!said(&loading, "waiting") && !has(&loading, &[108, 0, 2, 0]), "not while loading");
+    let back = rig.arrive(pip);
+    let lists = back.iter().filter(|packet| packet.windows(4).any(|head| head == [108, 0, 2, 0]));
+    assert_eq!(lists.count(), 1, "one list");
+    let lines = back.iter().filter(|packet| said(std::slice::from_ref(*packet), "waiting in your"));
+    assert_eq!(lines.count(), 1, "one chat line");
+    assert!(has(&back, &listed(CLAIM_TAG | u64::from(id))), "with the new gift");
+
+    // The panel's send (the facade `POST /admin/api/gifts/send` calls), to an online player.
     let (to, id) = gift_admin::send(&rig.store(), hat, guid(PIP), "Ada Admin", "event winner").unwrap();
     assert_eq!(to, account(PIP));
     let told = rig.step(pip);
