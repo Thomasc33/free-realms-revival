@@ -830,6 +830,7 @@ fn the_chest_that_ends_a_battle_gets_its_dot_when_it_can_be_claimed() {
     let fight = engine.fight_run().unwrap().definition();
     let guid = |key: &str| fight.guid(Some(fight.roster.iter().position(|slot| slot.key == key).unwrap()));
     let chest = guid("treasure");
+    let chest_spot = fight.roster.iter().find(|slot| slot.key == "treasure").unwrap().spot;
     let shamans = ["shaman_1", "shaman_2", "shaman_3"].map(guid);
     let dots = |packets: &[Vec<u8>]| packets.iter()
         .filter(|p| p.starts_with(&[35, 0, 10, 0, 1, 0, 0, 0]) && p[8..16] == chest.to_le_bytes()).count();
@@ -848,6 +849,12 @@ fn the_chest_that_ends_a_battle_gets_its_dot_when_it_can_be_claimed() {
         packets.extend(engine.tick([128.0, 0.0, 170.0], BRAWLER, now).unwrap().replies);
     }
     assert_eq!(dots(&packets), 1);
+    // The chest is the last goal the list shows, so claiming it opens the exit with trolls about.
+    assert!(!engine.fight_run().unwrap().exit_is_open());
+    engine.handle(&gateway_packets::interact(chest), 77, chest_spot, BRAWLER, now + 500).unwrap();
+    engine.tick(chest_spot, BRAWLER, now + 1_000).unwrap();
+    assert!(!engine.standing_enemies().is_empty(), "nobody beat the troll waves");
+    assert!(engine.fight_run().unwrap().exit_is_open());
 }
 
 #[test]

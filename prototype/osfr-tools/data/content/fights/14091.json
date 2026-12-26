@@ -252,19 +252,6 @@
       },
       "count": 1,
       "primary": true
-    },
-    {
-      "id": "waves",
-      "kind": "defeat",
-      "text_id": 0,
-      "target": {
-        "waves": [
-          "w1",
-          "w2",
-          "w3"
-        ]
-      },
-      "primary": true
     }
   ],
   "script": [
@@ -494,7 +481,7 @@
     },
     {
       "kind": "reconstructed",
-      "evidence": "(R) A75, 2026-11-30: three Troll Bone Shamans (the fork had one, its boss) stand round a Treasure Chest (sg_treasure_chest_01.adr, model 151, as in fights 13016, 13032, 13050, 13052, 13075, 14003, 14016, 14024, 14027, 14034, 14037, 14047 and 14067; with the ships' chest, model 1786, a player standing 11 m away saw it in one of five pictures on 2026-12-26) at the fork's boss spot, wrapped in a purple dark-energy sphere; the trolls' waves are the fork's. When the last shaman falls the fight says 423069, and a click on the chest claims it (the goal), which lifts its sphere and opens it (com_cast_01, 1111, which those fights play as `open_animation`). 'Don't get knocked out 5 times!' (wiki). Not proven in the client: this scene needs one native load, and the starter of `entry` is drawn by the entrances row, not by this file."
+      "evidence": "(R) A75, 2026-11-30: three Troll Bone Shamans (the fork had one, its boss) stand round a Treasure Chest (sg_treasure_chest_01.adr, model 151, as in fights 13016, 13032, 13050, 13052, 13075, 14003, 14016, 14024, 14027, 14034, 14037, 14047 and 14067; with the ships' chest, model 1786, a player standing 11 m away saw it in one of five pictures on 2026-12-26) at the fork's boss spot, wrapped in a purple dark-energy sphere; the trolls' waves are the fork's. When the last shaman falls the fight says 423069, and a click on the chest claims it (the goal), which lifts its sphere and opens it (com_cast_01, 1111, which those fights play as `open_animation`). That claim ends the battle: it is the wiki's only goal, and the last row the goal list shows. Until 2026-12-26 the fork's troll waves were a third goal without a row, so the exit stayed shut with everything ticked while a wave stood. 'Don't get knocked out 5 times!' (wiki). Not proven in the client: this scene needs one native load, and the starter of `entry` is drawn by the entrances row, not by this file."
     }
   ]
 }
