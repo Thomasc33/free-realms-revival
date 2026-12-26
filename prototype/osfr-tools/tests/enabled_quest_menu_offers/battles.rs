@@ -2337,7 +2337,21 @@ impl Client {
                 arena.position = site.position;
                 self.game.update_npc_visibility(&arena).unwrap();
                 self.game.take_group_credits();
-                self.now += 300;
+                // Hailstorm's helpers fight on after his fall and may knock the player out, by how
+                // the random power-ups healed. Then Sven waits, and answers once the player stands.
+                let stand = [41, 0, 122, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+                self.now += 100;
+                send(&mut self.game, &arena, &stand, self.now);
+                self.now += 5_000; // Past the grace after standing up (`fight_grace_ms`).
+                self.game.receive_arena_damage(u32::MAX, self.now).unwrap();
+                assert_eq!(self.game.state().encounter.unwrap().player_health, 0);
+                let down = send(&mut self.game, &arena, &npc_interact(site.guid), self.now);
+                assert!(!npc_quest_chain::removed(&down, site.guid));
+                assert_eq!(counts(&self.game, id), [1, 1, 0, 0], "a knocked-out player frees nobody");
+                self.now += 100;
+                let up = send(&mut self.game, &arena, &stand, self.now);
+                assert!(up.zoning.is_none() && up.replies.iter().any(|p| p.starts_with(&[41, 0, 126, 0])));
+                self.now += 100;
                 let talk = send(&mut self.game, &arena, &npc_interact(site.guid), self.now);
                 assert!(npc_quest_chain::removed(&talk, site.guid));
                 assert!(talk.replies.iter().any(|p| p.starts_with(&[15, 0, 4, 0])
