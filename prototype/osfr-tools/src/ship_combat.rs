@@ -1207,9 +1207,10 @@ fn scored(guid: u64, gold: u32) -> Vec<u8> {
 }
 
 /// "`sinker` has SUNK `victim` (`streak` STREAK)!" (kind 1, `bbe_pirates_sunkstring`), or the
-/// revenge line (`bbe_pirates_revengestring`) when the victim had last sunk the sinker.
+/// revenge line (`bbe_pirates_revengestring`) when the victim had last sunk the sinker. For this
+/// kind `00a62280` makes the second ship player1, the sinker, so the victim goes first.
 fn sunk(sinker: u64, victim: u64, streak: u32, revenge: bool) -> Vec<u8> {
-    announce_line(1, 0, (sinker, victim), [0, streak, u32::from(revenge)])
+    announce_line(1, 0, (victim, sinker), [0, streak, u32::from(revenge)])
 }
 
 /// What a ship has done in the match, beyond its gold: its kills, its run of them since it last
@@ -3001,7 +3002,7 @@ mod tests {
         let line = sunk(1, 2, 3, true);
         assert_eq!(line.len(), open_ship_selection(1).len(), "the reader's whole body");
         assert_eq!(line[4..8], 1_u32.to_le_bytes(), "kind");
-        assert_eq!(line[12..28], [1_u64.to_le_bytes(), 2_u64.to_le_bytes()].concat(), "who, whom");
+        assert_eq!(line[12..28], [2_u64.to_le_bytes(), 1_u64.to_le_bytes()].concat(), "whom, who");
         assert_eq!(line[32..40], [3_u32.to_le_bytes(), 1_u32.to_le_bytes()].concat(), "+0x2c, +0x30");
         assert_eq!(collected(1, 3250)[28..32], 3250_u32.to_le_bytes(), "+0x28");
         assert_eq!(scored(1, 6500)[4..8], 3_u32.to_le_bytes());
