@@ -817,7 +817,7 @@ impl Launcher {
             !s.profile_id.is_empty()
                 && s.address == address
                 && auth::load_profile(&s.profile_id)
-                    .is_ok_and(|p| Some(p.server_identity) == identity)
+                    .is_ok_and(|p| Some(p.server_identity) == identity && p.account_handle.eq_ignore_ascii_case(self.join_handle.trim()))
         });
         if let Some(index) = known {
             self.pick_server(index);
@@ -1442,7 +1442,8 @@ impl Launcher {
     fn cheats_button(&mut self, ui: &mut egui::Ui, scene: egui::Rect) {
         let own = self.local.is_some()
             || self.servers.get(self.selected).is_some_and(Server::is_local);
-        if !own {
+        // In a small window the chooser reaches under it.
+        if !own || self.realm_popup && scene.width() < 640.0 {
             return;
         }
         let size = Vec2::new(150.0, 50.0);
@@ -1755,6 +1756,10 @@ impl Launcher {
             scene.min + Vec2::new(16.0, 16.0),
             Vec2::new(scene.width().min(468.0) - 32.0, (scene.height() - 32.0).clamp(300.0, 350.0)),
         );
+        // Just opened, the list shows the chosen realm.
+        let pass = ui.ctx().cumulative_pass_nr();
+        let last = ui.ctx().data_mut(|d| d.get_temp_mut_or_default::<Option<u64>>(egui::Id::new("rd-realms-pass")).replace(pass));
+        let opened = last.is_none_or(|last| last + 1 < pass);
         egui::Area::new(egui::Id::new("rd-realms"))
             .fixed_pos(rect.min)
             .show(ui.ctx(), |ui| {
@@ -1771,12 +1776,25 @@ impl Launcher {
                         for index in 0..self.servers.len() {
                             let mut text = egui::text::LayoutJob::default();
                             let font = egui::TextStyle::Button.resolve(ui.style());
-                            text.append(self.server_name(index), 0.0, egui::TextFormat::simple(font, Color32::WHITE));
-                            if let Some(handle) = self.login_name(&self.servers[index].profile_id) {
-                                let small = egui::TextFormat::simple(egui::FontId::proportional(12.0), Color32::from_rgb(222, 222, 250));
-                                text.append(&format!("as {handle}"), 8.0, small);
+                            let small = egui::FontId::proportional(12.0);
+                            let (name, id) = (self.server_name(index), &self.servers[index].profile_id);
+                            // Only the name gets shorter, never the code that tells two apart or the player's name.
+                            let login = self.login_name(id).map(|handle| (format!("as {handle}"), &profile_label(id, &self.profiles)[handle.len()..]));
+                            let (name, code) = login.as_ref().and_then(|(_, code)| Some((name.strip_suffix(code)?, *code))).unwrap_or((name, ""));
+                            let handle = login.as_ref().map_or("", |(handle, _)| handle);
+                            let room = ui.available_width() - 2.0 * ui.spacing().button_padding.x - 10.0;
+                            let name = ui.fonts_mut(|fonts| {
+                                let room = room - text_width(fonts, code, &font) - text_width(fonts, handle, &small);
+                                shortened(fonts, name, &font, room.max(60.0))
+                            });
+                            text.append(&(name + code), 0.0, egui::TextFormat::simple(font, Color32::WHITE));
+                            if !handle.is_empty() {
+                                text.append(handle, 8.0, egui::TextFormat::simple(small, Color32::from_rgb(222, 222, 250)));
                             }
                             let row = ui.selectable_label(index == self.selected, text);
+                            if opened && index == self.selected {
+                                row.scroll_to_me(None);
+                            }
                             let row = row.on_hover_text(&self.servers[index].address);
                             self.record_focus(FocusTarget::RealmRow(index), &row);
                             if row.clicked() {
@@ -1785,11 +1803,13 @@ impl Launcher {
                         }
                         });
                         ui.horizontal(|ui| {
+                        ui.spacing_mut().button_padding.x = 6.0;
+                        // The rest is for Done and Remove.
                         let join = theme::button(
                             ui,
                             &self.art,
                             "Join a friend's realm",
-                            Vec2::new((ui.available_width() - 160.0).min(280.0), 44.0),
+                            Vec2::new((ui.available_width() - 148.0).min(280.0), 44.0),
                             true,
                             theme::ButtonSkin::Standard,
                         );
@@ -1842,9 +1862,11 @@ impl Launcher {
         }
         let login = self.login_name(&id).unwrap_or_default();
         let again = format!("To play there again, press Join a friend's realm and use the host's join details with the same name: {login}");
-        let title = format!("Remove \"{}\"?", self.server_name(index));
+        let name = self.server_name(index);
         let buttons = [(KEEP, 150.0, true), (REMOVE, 150.0, true)];
-        let pressed = self.dialog(ctx, "rd-remove", Vec2::new(560.0, 300.0), &title, &buttons, |ui| {
+        let pressed = self.dialog(ctx, "rd-remove", Vec2::new(560.0, 300.0), "Remove this realm?", &buttons, |ui| {
+            ui.label(RichText::new(name).size(18.0).strong().color(Color32::WHITE));
+            ui.add_space(6.0);
             for text in [
                 "This only takes it off your list. Your character on that server stays.",
                 &again,
@@ -2320,6 +2342,24 @@ impl Launcher {
 const NOBODY_NEW: &str = "Nobody new can join until you add names here. People who\nalready joined still can.";
 
 /// A purple panel's title, centred below its corner ornaments.
+fn text_width(fonts: &mut egui::epaint::text::FontsView<'_>, text: &str, font: &egui::FontId) -> f32 {
+    text.chars().map(|c| fonts.glyph_width(font, c)).sum()
+}
+
+/// The text, or as much of its beginning as fits, with "…".
+fn shortened(fonts: &mut egui::epaint::text::FontsView<'_>, text: &str, font: &egui::FontId, room: f32) -> String {
+    if text_width(fonts, text, font) <= room {
+        return text.to_owned();
+    }
+    let mut left = room - fonts.glyph_width(font, '…');
+    let fits = |c: &char| {
+        left -= fonts.glyph_width(font, *c);
+        left >= 0.0
+    };
+    let start: String = text.chars().take_while(fits).collect();
+    format!("{}…", start.trim_end())
+}
+
 pub(super) fn panel_title(ui: &mut egui::Ui, text: &str) {
     ui.vertical_centered(|ui| {
         ui.label(
@@ -3118,6 +3158,7 @@ pub(super) mod update_popup_tests {
         let address = "203.0.113.7:30042".to_owned();
         app.servers.push(Server { name: "Test".into(), address: address.clone(), profile_id: "realm-9".into(), patch: PatchSource::default() });
         (app.join_address, app.join_identity) = (address, "07".repeat(32));
+        app.join_handle = "acct_001".into();
         let broker = || auth::load_profile("realm-9").unwrap().broker_endpoint;
         let mut join = |account: &str, edited: bool| {
             (app.join_broker, app.join_broker_edited) = (account.into(), edited);
@@ -3211,6 +3252,19 @@ pub(super) mod update_popup_tests {
         app.save_prefs();
         let mut app = start();
         assert!(app.servers.len() == 2 && app.servers[0].is_local() && auth::profiles().len() == 3);
+        // Two characters on one server: the typed name decides, not the row that is still there.
+        auth::save_profile(&auth::Profile::new("realm-2p", "pip (0202-0202-0202-0202)", "203.0.113.2:20043", [2; 32], "pip").unwrap()).unwrap();
+        app.remove_server(1, "realm-2");
+        for (typed, login) in [("pip", "realm-2p"), ("Rowan", "realm-2"), ("PIP", "realm-2p"), ("rowan", "realm-2")] {
+            (app.join_address, app.join_identity) = ("203.0.113.2:20042".into(), "02".repeat(32));
+            (app.join_broker, app.join_handle) = ("203.0.113.2:20043".into(), typed.into());
+            app.age.answer = Some(Answer { allowed: true, day: today() });
+            app.strangers.known.insert(app.join_broker.clone(), app.join_identity.clone());
+            assert!(app.join_realm(), "{}", app.message);
+            assert_eq!(chosen(&app), login, "{typed}");
+        }
+        assert_eq!(app.servers.len(), 3, "each of them has one row");
+        app.remove_server(app.servers.iter().position(|s| s.profile_id == "realm-2p").unwrap(), "realm-2p");
         // The answer "solo only" wins over a friend's server that was saved.
         app.pick_server(1);
         app.save_prefs();
