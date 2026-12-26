@@ -2753,7 +2753,8 @@ impl Gameplay {
             return self.begin_kart_race(character);
         }
         // T392: the client's mid-race quit (41/109) is answered with 41/121, then the same exit.
-        let quit = kart.quit_reply(inner)?;
+        // So is a start window closed before Go.
+        let quit = kart.quit_reply(inner)?.or_else(|| kart.close_offer(inner));
         let exit = command.is_some_and(|c| c.trim().eq_ignore_ascii_case("realm exit"))
             || inner == [26, 0, 42, 0]
             || quit.is_some()

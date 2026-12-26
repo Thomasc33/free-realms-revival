@@ -448,6 +448,15 @@ pub(crate) fn available_cars<'a>(
     visible
 }
 
+/// 41/121 EncounterParticipantTerminateEncounter for this race, flag byte 0.
+fn terminate(context: &RaceEntryContext) -> Vec<u8> {
+    let mut reply = vec![41, 0, 121, 0];
+    reply.extend(context.encounter_id.to_le_bytes());
+    reply.extend(context.instance_id.to_le_bytes());
+    reply.push(0);
+    reply
+}
+
 impl KartGateway {
     /// The race's parts for the garage; `load` keeps exactly one kart. The vehicle stops at
     /// `vehicle_guid_offset`: what follows is 33/11's (owner, positions, flags), not the definition,
@@ -1019,11 +1028,22 @@ impl KartGateway {
         if le::u32(inner, 4) != Some(0) || le::u32(inner, 8) != Some(a.context.instance_id) {
             return Ok(None);
         }
-        let mut reply = vec![41, 0, 121, 0];
-        reply.extend(a.context.encounter_id.to_le_bytes());
-        reply.extend(a.context.instance_id.to_le_bytes());
-        reply.push(0);
-        Ok(Some(reply))
+        Ok(Some(terminate(&a.context)))
+    }
+    /// The start window closed before Go: X sends 26/42 and then 41/124, Escape 41/124 and then
+    /// 26/42 (`00938fe0`; the window came by 41/114). Whichever is first ends the entry, answered
+    /// with the 41/121 of a quit: without it the client keeps the race's row (`009bd240`) and its
+    /// main menu stays grey. `None` once the race has started, for another race's 41/124 (its last
+    /// word is the 41/107 instance, as in the quit) and for anything else.
+    pub fn close_offer(&self, inner: &[u8]) -> Option<Vec<u8>> {
+        use crate::kart_service::RacePhase::{Idle, Preparing};
+        let context = &self.state.active.as_ref()?.context;
+        let waiting = (self.race.as_ref()).is_none_or(|r| matches!(r.phase(), Idle | Preparing));
+        let closes = inner == [26, 0, 42, 0]
+            || (inner.len() == 12
+                && inner.starts_with(&[41, 0, 124, 0])
+                && le::u32(inner, 8) == Some(context.instance_id));
+        (waiting && closes).then(|| terminate(context))
     }
     pub fn scene(&self) -> Option<&zone_transition::ZoneTransition> {
         self.state.active.as_ref().map(|a| &a.context.scene)

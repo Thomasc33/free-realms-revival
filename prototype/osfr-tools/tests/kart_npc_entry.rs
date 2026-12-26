@@ -1862,6 +1862,65 @@ fn the_client_quit_mid_race_ends_it_unpaid_in_the_kart_job_and_a_replay_changes_
     assert_eq!(reloaded.state().profiles, after.profiles);
 }
 
+/// Closing the start window before Go, in the client's own order: X sends 26/42 and then 41/124,
+/// Escape 41/124 and then 26/42 (`00938fe0`). The first ends the entry with one 41/121 and one way
+/// home; the rest of the client's messages find nothing. The race opens again, and once it has
+/// started a stray 41/124 leaves it running.
+#[test]
+fn closing_the_start_window_ends_the_race_offer_once_and_never_a_started_race() {
+    let fixture = GameplayFixture::new();
+    let character = character();
+    let mut game = fixture.load(None);
+    game.set_dev_tools(true);
+    game.set_role(osfr_tools::account_store::AccountRole::Admin);
+    let coins = game.state().inventory.coins;
+    let named = |sub: u8, encounter: u32, instance: u32| {
+        [&[41, 0, sub, 0][..], &encounter.to_le_bytes(), &instance.to_le_bytes()].concat()
+    };
+    let close = vec![26, 0, 42, 0];
+    let mut now = T0;
+    for (escape, registered) in [(false, false), (true, false), (false, true), (true, true)] {
+        now += 10_000;
+        let entered = game.handle_in_world(&chat_request("realm race"), &character, now).unwrap();
+        assert!(entered.scene_zoning.is_some(), "the window opens at the track");
+        let active = game.state().kart_entry.unwrap().active.unwrap();
+        let (encounter, instance) = (active.context.encounter_id, active.context.instance_id);
+        game.initialize_world(&character, now + 100).unwrap();
+        if registered {
+            game.handle_in_world(&register(PLAYER), &character, now + 200).unwrap();
+        }
+        let foreign = named(124, encounter, instance + 1);
+        let out = game.handle_in_world(&foreign, &character, now + 300).unwrap();
+        assert!(out.replies.is_empty() && out.scene_zoning.is_none(), "another race's cancel");
+
+        let cancel = named(124, encounter, instance);
+        let order = if escape { [&cancel, &close] } else { [&close, &cancel] };
+        let out = game.handle_in_world(order[0], &character, now + 400).unwrap();
+        let ended = [named(121, encounter, instance), vec![0]].concat();
+        assert_eq!(out.replies.first(), Some(&ended), "escape {escape}");
+        assert!(out.changed);
+        let home = out.scene_zoning.expect("the way home");
+        assert_eq!((home.scene.as_str(), &home.position[..3]), ("SyntheticWorld", &character.position[..]));
+        let after = game.state();
+        assert!(after.kart_entry.as_ref().unwrap().active.is_none());
+        for late in [order[1].clone(), quit(instance), close.clone()] {
+            let out = game.handle_in_world(&late, &character, now + 500).unwrap();
+            assert!(out.replies.is_empty() && !out.changed && out.scene_zoning.is_none(), "{late:?}");
+        }
+        assert_eq!(game.state(), after);
+        assert_eq!(after.inventory.coins, coins, "a closed offer pays nothing");
+    }
+
+    let green = enter_to_green(&mut game, &character);
+    let active = game.state().kart_entry.unwrap().active.unwrap();
+    let stray = named(124, active.context.encounter_id, active.context.instance_id);
+    let racing = game.state();
+    let out = game.handle_in_world(&stray, &character, green + 10).unwrap();
+    assert!(out.replies.is_empty() && !out.changed && out.scene_zoning.is_none());
+    assert_eq!(game.state(), racing);
+    assert_eq!(race_phase(&game), RacePhase::Racing);
+}
+
 // ---- private gateway proof (needs a playtest bundle; fails until the shared patch lands) ----
 
 mod gateway_route {
