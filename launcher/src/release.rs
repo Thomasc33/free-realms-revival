@@ -16,7 +16,7 @@
 use crate::{
     Result, bounded_read, hard_link, io_error, no_link,
     patch::{
-        Entry, Limits, MANIFEST_LIMIT, Manifest, Progress, Url, backoff, cancelled, download,
+        Entry, Limits, MANIFEST_LIMIT, Manifest, PART, Progress, Url, backoff, cancelled, download,
         fetch_bytes, fetch_optional, hash_reader, matches, parse, root, target, valid_path,
     },
     platform::{self, WINDOWS_X64},
@@ -441,9 +441,19 @@ fn swap(
 
 /// (R) Files at once: most of a release's files are small, and one after another they spend their time waiting.
 const AT_ONCE: usize = 8;
-/// (R) An attempt that brought this much was no failure: a large file on a slow line needs several, each goes on
+/// The game itself downloads: then only one file at a time, or a slow line has nothing left for the game.
+pub static GENTLE: AtomicBool = AtomicBool::new(false);
+/// (R) An attempt that got this much further was no failure: a large file on a slow line needs several, each goes on
 /// where the last one stopped.
 const HEADWAY: u64 = 1 << 20;
+
+/// How many attempts in a row have failed now. `kept` is what is on the disk after this one, `best` the most so far:
+/// a server that starts at the beginning each time, or sends wrong bytes, gets no further.
+fn failed(tries: u32, best: &mut u64, kept: u64) -> u32 {
+    let further = kept >= *best + HEADWAY;
+    *best = kept.max(*best);
+    if further { 1 } else { tries + 1 }
+}
 
 /// Download and verify `entries` into `staging`, [`AT_ONCE`] at a time, and return how many files and bytes came.
 /// Half of the workers take the largest files first, half the smallest, so that the bytes and the files both move.
@@ -470,13 +480,14 @@ fn stage_files(
         };
         if !matches(&target(staging, &entry.path)?, entry, &stop)? {
             let url = address(entry)?;
-            let mut tries = 0;
+            let kept = || target(staging, &format!("{}{PART}", entry.path)).ok().and_then(|part| fs::metadata(part).ok()).map_or(0, |part| part.len());
+            let (mut tries, mut best) = (0, kept());
             loop {
                 let mut came = 0;
                 let result = download(staging, entry, &url, &stop, &mut count, &mut came);
                 bytes.fetch_add(came, Ordering::Relaxed);
                 let Err(error) = result else { break };
-                tries = if came >= HEADWAY && !error.contains("mismatch") { 1 } else { tries + 1 };
+                tries = failed(tries, &mut best, kept());
                 if tries >= 3 {
                     return Err(error);
                 }
@@ -491,9 +502,13 @@ fn stage_files(
         files_done.fetch_add(1, Ordering::Relaxed);
         Ok(())
     };
-    let work = |largest: bool| {
+    let work = |worker: usize| {
         while !stop.load(Ordering::Relaxed) {
-            let next = waiting.lock().ok().and_then(|mut all| if largest { all.pop_back() } else { all.pop_front() });
+            if worker > 0 && GENTLE.load(Ordering::Relaxed) && waiting.lock().is_ok_and(|all| !all.is_empty()) {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                continue;
+            }
+            let next = waiting.lock().ok().and_then(|mut all| if worker % 2 == 0 { all.pop_back() } else { all.pop_front() });
             let Some(entry) = next else { return };
             if let Err(error) = one(entry) {
                 if let Ok(mut trouble) = trouble.lock() {
@@ -504,7 +519,7 @@ fn stage_files(
         }
     };
     std::thread::scope(|scope| {
-        let running: Vec<_> = (0..workers).map(|n| scope.spawn(move || work(n % 2 == 0))).collect();
+        let running: Vec<_> = (0..workers).map(|n| scope.spawn(move || work(n))).collect();
         loop {
             let ended = running.iter().all(|worker| worker.is_finished());
             if cancel.load(Ordering::Relaxed) {
@@ -1164,6 +1179,19 @@ mod tests {
             assert_eq!(text(&downloads).as_deref(), Some(&b"old"[..]));
         }
         fs::remove_dir_all(top).unwrap();
+    }
+
+    #[test]
+    fn only_an_attempt_that_gets_further_is_no_failure() {
+        let (mut best, mut tries) = (0, 0);
+        for part in 1..50 {
+            tries = failed(tries, &mut best, part * HEADWAY);
+            assert_eq!(tries, 1, "a slow line gets there");
+        }
+        // The same half again and again, then nothing after a wrong hash.
+        assert_eq!(failed(tries, &mut best, 30 * HEADWAY), 2);
+        assert_eq!(failed(2, &mut best, 0), 3);
+        assert_eq!(best, 49 * HEADWAY);
     }
 
     #[test]

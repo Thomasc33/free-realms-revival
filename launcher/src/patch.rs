@@ -16,7 +16,7 @@ use std::{
 };
 
 pub(crate) const MANIFEST_LIMIT: u64 = 4 * 1024 * 1024;
-const PART: &str = ".osfr-part";
+pub(crate) const PART: &str = ".osfr-part";
 
 /// Trusted, local, per-realm settings. The pin must come from the operator,
 /// never from the downloaded manifest. Mirrors serve the identical manifest.

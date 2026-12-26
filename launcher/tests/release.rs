@@ -310,6 +310,14 @@ fn many_files_come_together_and_the_progress_only_grows() {
     for (path, bytes) in files {
         assert_eq!(fs::read(folder.server().join(path)).unwrap(), bytes);
     }
+    // While the game itself downloads, one after another: the largest is first.
+    let (gentle, before) = (Folder::new(), site.blob_hits());
+    release::GENTLE.store(true, Ordering::Relaxed);
+    site.sync(&gentle.server()).unwrap();
+    release::GENTLE.store(false, Ordering::Relaxed);
+    let hits: Vec<String> = site.hits.lock().unwrap().iter().filter(|hit| hit.starts_with("/blob/")).skip(before).cloned().collect();
+    let order: Vec<usize> = hits.iter().map(|hit| hit.split(".bin").next().unwrap().rsplit('_').next().unwrap().parse().unwrap()).collect();
+    assert_eq!(order, (0..40).rev().collect::<Vec<_>>());
     // One that stays wrong ends all of them, and what came stays for the next try.
     let other = Folder::new();
     let corrupt = names[39].clone();

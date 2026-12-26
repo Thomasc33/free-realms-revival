@@ -1499,6 +1499,7 @@ impl Launcher {
             result,
             progress,
         });
+        release::GENTLE.store(true, Ordering::Relaxed);
         self.bring_own_world();
     }
 
@@ -1522,6 +1523,7 @@ impl Launcher {
                 Err("The download stopped. Resume to continue.".into())
             }
         };
+        release::GENTLE.store(false, Ordering::Relaxed);
         let folder = job.folder.to_string_lossy();
         self.message = if job.cancel.load(Ordering::Relaxed) {
             "Download paused. Your files are saved.".into()
