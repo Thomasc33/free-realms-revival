@@ -51,7 +51,6 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-const AUTH_BROKER_ENDPOINT: &str = "127.0.0.1:20043";
 const AUTH_BROKER_PORT: u16 = 20043;
 
 fn load_banner(ctx: &egui::Context) -> Result<egui::TextureHandle, String> {
@@ -228,15 +227,25 @@ pub(crate) fn short_fingerprint(identity: &[u8; 32]) -> String {
         .join("-")
 }
 
+pub(crate) const BAD_ADDRESS: &str = "Use an address like 203.0.113.7:20042.";
+
+/// A realm or account address a login can go to: a literal IP with its port. The login never looks
+/// up a host name, so such a realm could be listed but never played.
+pub(crate) fn realm_address(address: &str) -> Option<std::net::SocketAddr> {
+    let address: std::net::SocketAddr = address.trim().parse().ok()?;
+    (address.port() != 0 && auth::broker_ip_allowed(address.ip())).then_some(address)
+}
+
 /// The broker listens on the realm host's address, by default one port above the login; a host with ports of its own is
 /// first tried the same way, and its join details name the port where that is wrong;
 /// a host on loopback or a LAN/VPN address shares it (Security Model decision 2).
+/// Nothing for an address that cannot be read, never this computer instead.
 pub(crate) fn default_broker(address: &str) -> String {
     address
         .trim()
         .parse::<std::net::SocketAddr>()
         .map(|realm| std::net::SocketAddr::new(realm.ip(), realm.port().checked_add(1).unwrap_or(AUTH_BROKER_PORT)).to_string())
-        .unwrap_or_else(|_| AUTH_BROKER_ENDPOINT.into())
+        .unwrap_or_default()
 }
 
 /// T771: the local realm's launcher profile id.
@@ -405,7 +414,7 @@ pub(crate) fn create_join_profile_with(
     create_key: impl FnOnce(&str) -> Result<String, AuthError>,
     save_profile: impl FnOnce(&auth::Profile) -> Result<(), AuthError>,
 ) -> Result<JoinedRealm, String> {
-    osfr_launcher::validate_endpoint(address)?;
+    realm_address(address).ok_or(BAD_ADDRESS)?;
     let identity = parse_server_identity(identity_hex)
         .ok_or_else(|| "Paste the host's 64-digit hexadecimal server identity.".to_owned())?;
     let fingerprint = short_fingerprint(&identity);
@@ -2017,6 +2026,10 @@ impl Launcher {
     /// Settings: ask the typed broker for its identity, once the player accepts contacting it.
     pub(crate) fn ask_identity(&mut self) {
         if !self.age.allows(age_gate::Next::AskIdentity) {
+            return;
+        }
+        if realm_address(&self.join_broker).is_none() {
+            self.message = BAD_ADDRESS.into();
             return;
         }
         let next = strangers::Next::AskIdentity;

@@ -148,7 +148,7 @@ impl Profile {
 /// Security Model decision 2 (2026-10-16) kept public brokers closed; the owner opened them on
 /// 2026-10-30 (L075) for port-forwarded and hosted realms. AUTH2 pins the server identity either
 /// way; wildcard, multicast, broadcast and link-local addresses stay refused.
-fn broker_ip_allowed(ip: IpAddr) -> bool {
+pub fn broker_ip_allowed(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v4) => {
             !(v4.is_unspecified() || v4.is_multicast() || v4.is_broadcast() || v4.is_link_local())

@@ -176,7 +176,7 @@ fn broker_defaults_to_the_realm_host_and_refuses_unusable_hosts() {
     assert_eq!(app::default_broker("[fd12::7]:20042"), "[fd12::7]:20043");
     assert_eq!(app::default_broker("10.0.0.5:30042"), "10.0.0.5:30043");
     assert_eq!(app::default_broker("10.0.0.5:65535"), "10.0.0.5:20043");
-    assert_eq!(app::default_broker("not an address"), "127.0.0.1:20043");
+    assert_eq!(app::default_broker("not an address"), "", "never this computer instead");
     // L075: a public (port-forwarded or hosted) realm is a valid broker; wildcard is not.
     for (broker, ok) in [
         ("100.64.0.9:20043", true),

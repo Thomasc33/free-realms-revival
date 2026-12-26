@@ -660,7 +660,10 @@ impl Launcher {
                             Vec2::new(width, 42.0),
                             64,
                         );
+                        let refused = self.message == BAD_ADDRESS && realm_address(&self.join_address).is_none();
                         let note = match parse_server_identity(&self.join_identity) {
+                            // In a small window this one covers the line with the messages.
+                            _ if refused => BAD_ADDRESS.into(),
                             Some(identity) => format!(
                                 "Fingerprint {}: check it matches the one your host sees.",
                                 short_fingerprint(&identity)
@@ -738,6 +741,10 @@ impl Launcher {
         }
         if cut_off(&self.join_identity) {
             self.message = CUT_OFF.into();
+            return false;
+        }
+        if realm_address(&self.join_address).is_none() {
+            self.message = BAD_ADDRESS.into();
             return false;
         }
         // Pasted details may name any account address: only the realm's own host may see the login.
@@ -2392,8 +2399,7 @@ fn own_ports(address: &str, broker: &str) -> bool {
 /// Whether the account address is on the realm's own computer. Only the port may differ.
 fn same_host(address: &str, broker: &str) -> bool {
     let host = |text: &str| text.trim().parse::<std::net::SocketAddr>().ok().map(|a| a.ip());
-    // An address that cannot be read is refused later with its own message; its broker is this PC.
-    host(address).map_or_else(|| strangers::on_this_pc(broker), |ip| host(broker) == Some(ip))
+    host(address).is_some_and(|ip| host(broker) == Some(ip))
 }
 
 /// What stood in the address field.
@@ -2960,6 +2966,47 @@ pub(super) mod update_popup_tests {
         click(&ctx, &mut app, caption(&view, "Go back").unwrap().center());
         assert!(app.strangers.caution.is_none());
         assert!(!app.join_realm(), "going back does not forget the old identity");
+    }
+
+    #[test]
+    fn joining_checks_the_address_before_it_asks_or_saves_anything() {
+        let ctx = egui::Context::default();
+        let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+        let mut app = Launcher::new(&cc, Some("preview.png".into()), false, Rc::new(Cell::new(false)), false, Some(1.0)).unwrap();
+        app.age.answer = Some(osfr_launcher::age::Answer { allowed: true, day: (2026, 12, 23) });
+        (app.join_open, app.join_handle) = (true, "rowan".into());
+        let rows = app.servers.len();
+        // An own world that answers here must never stand in for the friend's.
+        let own = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        own.set_nonblocking(true).unwrap();
+        let broker = own.local_addr().unwrap();
+        for address in ["203.0.113.7", "friend.example.org:20042", "203.0.113.7:0"] {
+            for identity in [String::new(), "07".repeat(32)] {
+                (app.join_address, app.join_identity) = (address.into(), identity);
+                app.join_broker = broker.to_string();
+                app.message.clear();
+                assert!(!app.join_realm() && app.message == BAD_ADDRESS, "{address}: {}", app.message);
+                assert!(app.strangers.caution.is_none() && app.join_public_key.is_none() && app.servers.len() == rows);
+            }
+        }
+        assert!(own.accept().is_err(), "nothing was asked");
+        let small = Vec2::new(640.0, 480.0);
+        frame_at(&ctx, &mut app, vec![], small);
+        let view = frame_at(&ctx, &mut app, vec![], small);
+        let shown = view.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Text(t)
+            if t.galley.text() == BAD_ADDRESS && t.galley.rows.len() == 1
+                && egui::Rect::from_min_size(egui::Pos2::ZERO, small).shrink(40.0).contains_rect(t.visual_bounding_rect())));
+        assert!(shown, "the join window says it");
+        // The own world, typed on purpose, is asked at once; a stranger's only after the warning.
+        app.join_identity.clear();
+        app.join_address = format!("127.0.0.1:{}", broker.port() - 1);
+        app.join_broker = default_broker(&app.join_address);
+        assert!(!app.join_realm() && app.message != BAD_ADDRESS);
+        assert!(own.accept().is_ok(), "the own world was asked");
+        app.join_address = "203.0.113.7:20042".into();
+        app.join_broker = default_broker(&app.join_address);
+        assert!(!app.join_realm() && app.message != BAD_ADDRESS);
+        assert!(matches!(&app.strangers.caution, Some(strangers::Caution::Stranger { broker, .. }) if broker == "203.0.113.7:20043"));
     }
 
     /// The login folder is the process's own, so this runs in a child process with a home of its own.
