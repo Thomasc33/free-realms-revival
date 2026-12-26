@@ -1276,11 +1276,46 @@ fn a_new_exit_accepts_the_first_crossing_but_not_a_player_already_inside() {
         if from == door {
             assert_eq!(run.tick(door, BRAWLER, 2100).unwrap().win_completed, None);
             assert_eq!(run.tick(outside, BRAWLER, 2500).unwrap().win_completed, None);
+            // Its new door stands elsewhere, so this is the place's own way out.
+            assert_eq!(run.tick(door, BRAWLER, 2900).unwrap().win_completed, Some(500));
+            continue;
         }
         // Whoever runs on into the new door after the last kill still gets to read the message.
         assert_eq!(run.tick(door, BRAWLER, 2900).unwrap().win_completed, None);
         assert_eq!(run.tick(door, BRAWLER, 5100).unwrap().win_completed, Some(500));
     }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// Whoever wins at the place's own exit reads the message and walks straight to the new door,
+/// which stands so near that the way never leaves both: the door still takes them (14093).
+#[test]
+fn a_winner_at_the_old_exit_walks_straight_out_of_the_new_door() {
+    let mut file = battle();
+    file["waves"] = json!([]);
+    file["actors"]["chief"]["at"] = json!([0, 0, 24]);
+    file["kinds"]["chief"]["max_health"] = json!(1);
+    let (dir, mut engine) = engine_with(&[file]);
+    enter(&mut engine, 500, 1000);
+    let boss = engine.standing_enemies()[0].0;
+    let me = [0.0, 0.0, 22.0];
+    engine.tick(me, BRAWLER, 1100).unwrap();
+    engine.attack(boss, me, BRAWLER, 0, 2000).unwrap();
+    let door = engine.open_exit().unwrap();
+    assert!((14.0..=16.0).contains(&door[2]), "beyond the old exit at 20: {door:?}");
+    let mut now = 2000;
+    while now < 5500 {
+        now += 100;
+        assert_eq!(engine.tick(me, BRAWLER, now).unwrap().win_completed, None, "still reading");
+    }
+    let mut at = me;
+    let mut won = None;
+    while won.is_none() && at[2] > door[2] {
+        now += 100;
+        at[2] = (at[2] - 0.8).max(door[2]);
+        won = engine.tick(at, BRAWLER, now).unwrap().win_completed;
+    }
+    assert_eq!(won, Some(500));
     std::fs::remove_dir_all(dir).unwrap();
 }
 

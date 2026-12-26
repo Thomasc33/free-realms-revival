@@ -202,7 +202,7 @@ pub(in crate::encounter) struct Bind {
     pub(super) followers: BTreeMap<usize, Follower>,
     /// Exact remaining HP. Rounding through the director's percent on every bite loses health.
     pub(super) wounded_allies: BTreeMap<usize, u32>,
-    /// A player has stood clear of the open exit door (walking back in then leaves).
+    /// A player has stood clear of the place's own exit since it opened (walking back in then leaves).
     pub clear_of_exit: bool,
     /// Where and when the door opened near a player (`nearby_exit`); else it is at the place's
     /// own spot.

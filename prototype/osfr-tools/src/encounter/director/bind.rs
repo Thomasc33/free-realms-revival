@@ -1043,15 +1043,18 @@ impl EncounterEngine {
         if run.exit_is_open() && !def.place.exit_requires_use {
             // (R) The first moments after the win are for the message and the loot: whoever runs
             // through the new door then stays, and leaves once the time is over.
-            let early = run.bind.exit_at.filter(|(_, opened)| {
+            let early = run.bind.exit_at.is_some_and(|(_, opened)| {
                 now_ms < opened.saturating_add(self.rules.exit.walk_in_ms)
             });
-            let at_door = players.iter().any(|p| {
-                run.at_exit(*p, EXIT_REACH) && !early.is_some_and(|(at, _)| near(*p, at, EXIT_REACH))
-            });
-            if !at_door {
-                run.bind.clear_of_exit = true;
-            } else if run.bind.clear_of_exit {
+            // Only the place's own spot can open around a player, who must step out of it first.
+            // The door near the winner opens steps away: it asks for no such step, or the short
+            // way there from the own spot would never count as one.
+            let in_new = |p: &[f32; 3]| run.bind.exit_at.is_some_and(|(at, _)| near(*p, at, EXIT_REACH));
+            let in_own = |p: &[f32; 3]| near(*p, def.exit_spot(), EXIT_REACH);
+            let clear = run.bind.clear_of_exit || !players.iter().any(in_own);
+            let leaves = players.iter().any(|p| if in_new(p) { !early } else { clear && in_own(p) });
+            run.bind.clear_of_exit = clear;
+            if leaves {
                 let place = "exit".to_owned();
                 self.feed(run, &Signal::Reached { place }, now_ms, out);
             }
@@ -2026,7 +2029,7 @@ impl EncounterEngine {
         // test the whole party together in places().
         if !was_open && run.exit_is_open() && !run.def.place.exit_requires_use && self.arena.acting.is_none() {
             run.bind.clear_of_exit = self.arena.pace.center
-                .is_some_and(|at| !run.at_exit(at, EXIT_REACH));
+                .is_some_and(|at| !near(at, run.def.exit_spot(), EXIT_REACH));
         }
         let ended = self.tell(&run, out);
         self.save_run(&run, out);
