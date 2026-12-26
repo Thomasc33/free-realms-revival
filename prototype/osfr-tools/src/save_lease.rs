@@ -11,7 +11,7 @@
 //! | 2 | `state.accounts.lock` | [`hold`]; `savesync` | every change of the accounts, codes or shop counters, for the moment it takes ([`accounts`], in `AccountStoreLock`): `osfr-login`, `osfr-account`, the gateway, `freerealms-server`, `Solo` |
 //! | 3 | `state/characters/.osfr-gateway.lock` | as 1 | as 1 |
 //! | 4 | `state/character.json.gateway.lock` | as 1, and each gateway without accounts | |
-//! | 5 | `state/identity.accounts.json.lock` | every change of the accounts (`AccountStoreLock`) | |
+//! | 5 | `state/identity.accounts.json.lock`, and beside the codes and shop counters (`save_moves::change_locks`) | every change of that file (`AccountStoreLock`) | |
 //!
 //! So accounts can change while a server runs, which does not take 2, but not while the folder is
 //! copied or replaced. Whoever changes accounts takes only 2 and 5. The gateway does so while it holds

@@ -19,7 +19,7 @@ use osfr_tools::account::{AccountFlags, SlotPolicy};
 use osfr_tools::account_store::{AccountRole, AccountStore, AccountStoreLock};
 use osfr_tools::login_auth::login_handle_hash;
 use osfr_tools::save_lease::{self, Unfinished};
-use osfr_tools::save_moves::{PREVIOUS, READY, REPLACED};
+use osfr_tools::save_moves::{PREVIOUS, READY, REPLACED, change_locks, drop_left_locks};
 use osfr_tools::server_rules;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -483,27 +483,19 @@ impl World {
         store.save(&self.accounts()).map_err(|error| format!("Cannot save the accounts: {error}"))
     }
 
-    /// Every writer holds the account file for milliseconds. One that is minutes old was left by a
-    /// writer that was killed, or by a power cut. Only `run` calls this, while it holds the run lock
-    /// and before it starts a server.
-    pub fn clear_old_account_lock(&self) {
-        let old = fs::metadata(self.account_lock())
-            .and_then(|found| found.modified())
-            .is_ok_and(|at| at.elapsed().is_ok_and(|age| age > Duration::from_secs(60)));
-        if old {
-            let _ = fs::remove_file(self.account_lock());
-        }
+    /// The locks that a killed server of ours, or a power cut, left. Only `run` calls this, while it holds the
+    /// run lock and before it starts a server.
+    pub fn clear_old_locks(&self) {
+        drop_left_locks(&self.state());
     }
 
-    /// The lock names its writer: remove the one left by a server of ours that has just ended.
-    pub fn clear_account_lock_of(&self, pid: u32) {
-        if fs::read_to_string(self.account_lock()).is_ok_and(|text| text.trim() == format!("pid={pid}")) {
-            let _ = fs::remove_file(self.account_lock());
+    /// Such a lock names its writer: remove those left by a server of ours that has just ended.
+    pub fn clear_locks_of(&self, pid: u32) {
+        for lock in change_locks(&self.state()) {
+            if fs::read_to_string(&lock).is_ok_and(|text| text.trim() == format!("pid={pid}")) {
+                let _ = fs::remove_file(lock);
+            }
         }
-    }
-
-    fn account_lock(&self) -> PathBuf {
-        self.state().join("identity.accounts.json.lock")
     }
 
     pub fn console(&self) -> Option<Console> {
@@ -662,7 +654,9 @@ pub fn copy_world(from: &Path, world: &World) -> Result<PathBuf, String> {
     if server_rules::cheats_used(&world.state()) {
         server_rules::remember_cheats(&fresh).map_err(|error| format!("Cannot keep the cheats mark: {error}"))?;
     }
-    let _ = fs::remove_file(fresh.join("identity.accounts.json.lock"));
+    for lock in change_locks(&fresh) {
+        let _ = fs::remove_file(lock);
+    }
     Ok(fresh)
 }
 
@@ -794,6 +788,21 @@ mod tests {
         fs::remove_file(world.key("console.json")).unwrap();
         world.renew_console().unwrap();
         assert_ne!(world.console().unwrap().account, first.account);
+        // What a killed server left goes at the next start when it is old, and at once when its writer is known.
+        for name in ["identity.accounts.json", "shop-stock.json", "marketplace-sales.json", "redeem-codes.json"] {
+            let lock = world.state().join(format!("{name}.lock"));
+            fs::write(&lock, "pid=7\n").unwrap();
+            world.clear_old_locks();
+            world.clear_locks_of(8);
+            assert!(lock.exists(), "{name}: perhaps in use");
+            world.clear_locks_of(7);
+            assert!(!lock.exists(), "{name}");
+            let old = File::create(&lock).unwrap();
+            old.set_modified(std::time::SystemTime::now() - Duration::from_secs(120)).unwrap();
+            drop(old);
+            world.clear_old_locks();
+            assert!(!lock.exists(), "{name}");
+        }
         fs::remove_dir_all(&world.data).unwrap();
     }
 

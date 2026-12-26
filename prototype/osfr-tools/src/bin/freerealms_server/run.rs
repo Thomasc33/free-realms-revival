@@ -76,7 +76,7 @@ pub fn run(world: &World) -> Result<u8, String> {
     for old in [world.stop_note(), world.session(), world.run().join("server.json")] {
         let _ = fs::remove_file(old);
     }
-    world.clear_old_account_lock();
+    world.clear_old_locks();
     let identity = world.identity()?;
     world.secret("listing.key")?;
     world.ensure_accounts()?;
@@ -143,7 +143,7 @@ impl Supervisor<'_> {
                 self.show(which);
                 let Some(child) = &mut self.servers[which].child else { continue };
                 let Ok(Some(status)) = child.try_wait() else { continue };
-                self.world.clear_account_lock_of(child.id());
+                self.world.clear_locks_of(child.id());
                 self.servers[which].child = None;
                 self.crashed(which, &status.to_string())?;
             }

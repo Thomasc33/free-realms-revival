@@ -21,6 +21,28 @@ pub const ACCOUNTS_LOCK: &str = "accounts.lock";
 /// How long a mover waits for the accounts lock: a change of the accounts takes milliseconds.
 pub const ACCOUNTS_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
 
+/// (R) No change of the accounts, codes or shop counters takes this long.
+const LEFT_LOCK: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Beside each file in `state` that a server changes only under its `AccountStoreLock`: a file whose
+/// existence is that lock.
+pub fn change_locks(state: &Path) -> [PathBuf; 4] {
+    ["identity.accounts.json", "shop-stock.json", "marketplace-sales.json", "redeem-codes.json"]
+        .map(|name| state.join(format!("{name}.lock")))
+}
+
+/// A server that was killed during such a change leaves the lock. Then no login server starts again, or
+/// limited shop items and codes stay busy. Every writer has it for milliseconds, so one that is more than a
+/// minute old goes. Only for a program that keeps the servers out meanwhile.
+pub fn drop_left_locks(state: &Path) {
+    for lock in change_locks(state) {
+        let made = std::fs::metadata(&lock).and_then(|found| found.modified());
+        if made.is_ok_and(|at| at.elapsed().is_ok_and(|age| age > LEFT_LOCK)) {
+            drop(std::fs::remove_file(lock)); // or the server says that it is there
+        }
+    }
+}
+
 pub fn beside(folder: &Path, ending: &str) -> PathBuf {
     let mut name = folder.file_name().unwrap_or_default().to_owned();
     name.push(".");

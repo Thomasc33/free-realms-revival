@@ -190,7 +190,7 @@ pub struct AccountStore {
 /// Every writer acquires it before loading the store and holds it across one load-modify-save
 /// only (L042: login per request, not for its life). A stale lock is never removed on age or PID
 /// alone, but only by a program that also keeps the others out: `savesync::World::open`, which the
-/// launcher calls before it starts a server, and `freerealms-server` for the accounts. The second
+/// launcher calls before it starts a server, and `freerealms-server` (`save_moves::drop_left_locks`). The second
 /// part keeps the whole folder in its place meanwhile (`save_lease::accounts`): without it the
 /// change could go into a new, empty `state/`.
 pub struct AccountStoreLock(PathBuf, #[expect(dead_code, reason = "held until the drop")] Option<std::fs::File>);
