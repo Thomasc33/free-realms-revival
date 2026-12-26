@@ -54,7 +54,7 @@ pub(super) const NOTICE: &str = "The server could not save your character, so it
 
 /// The same with the reason, where the player can tell the owner what to do.
 const NOTICE_FULL: &str = "The disk of the computer that runs this world is full, so your character could not be saved \
-    and your visit ended. What you did last may be lost. Free some space there, then log in again.";
+    and your visit ended. What you did last may be lost. If it is not yours, ask the host to free some space. Then log in again.";
 
 fn notice(kind: io::ErrorKind) -> &'static str {
     match kind {

@@ -52,8 +52,8 @@ Return to **Play** and use **Change** to select the saved realm.
 
 The trusted server identity is the one you saved: pasted from the host, or
 fetched once and checked by its fingerprint. Login refuses any other identity.
-Login goes to the realm's AUTH2 broker: by default the game address's IP at port
-20043, given as an IP literal (`default_broker` in `src/main.rs`, `broker_ip_allowed` in
+Login goes to the realm's AUTH2 broker: by default the game address's IP at the port
+after the game's (20043 for the usual 20042), given as an IP literal (`default_broker` in `src/main.rs`, `broker_ip_allowed` in
 `src/auth.rs`; since v0.2.2 public addresses are allowed, wildcard, multicast and link-local are not). The host must enroll the
 public key for the supplied account handle. A refused login explains that the
 host may still need to add the key. The broker intentionally returns one

@@ -740,7 +740,7 @@ impl Launcher {
                     self.join_identity = identity.iter().map(|b| format!("{b:02x}")).collect();
                 }
                 Err(error) => {
-                    self.message = if own_ports(&self.join_address, &self.join_broker) && !self.join_broker_edited {
+                    self.message = if matches!(error, auth::AuthError::ServerUnreachable | auth::AuthError::Timeout) && own_ports(&self.join_address, &self.join_broker) && !self.join_broker_edited {
                         format!("No answer at {}. This server uses ports of its own: ask your host for the whole join details, with the line \"Account address\", and paste them here.", self.join_broker)
                     } else {
                         auth_error_message(error)
@@ -2312,7 +2312,7 @@ It's an early preview. Hundreds of quests, the combat jobs, battles, dungeons an
 ### Get playing in three steps
 **1.** Press **Download Client** on the Play tab (about 3 GB; the game then takes 5 GB on your disk). Already have the Free Realms client? Choose the folder with FreeRealms.exe instead.
 
-**2.** Come back to **Play** and press **PLAY NOW!** Your own world came along with the game. The first start can take a minute, and it makes your account.
+**2.** Come back to **Play** and press **PLAY NOW!** If your own world is not here yet, the launcher downloads it first (under 1 GB). The first start can take a minute, and it makes your account.
 
 **3.** Want company? The **Host** tab sets up a realm for your friends, and the **Servers** tab lists realms you can join.
 
@@ -2327,7 +2327,7 @@ const GUIDE: &str = "\
 Free Realms Revival runs on your own copy of the original Free Realms client (version 1.910.1.530630). On **Play**, press **Download Client**. You can pause and resume the download. Already installed? Paste the folder containing FreeRealms.exe in **Settings**.
 
 ## 2. Play on this computer
-Press **Change** above PLAY NOW!, pick **Your own world** and press **PLAY NOW!**. Your own world comes along with the game; if it is missing, the launcher downloads it first. The first start makes your account.
+Press **Change** above PLAY NOW!, pick **Your own world** and press **PLAY NOW!**. If your own world is not here yet, the launcher downloads it first. The first start makes your account.
 
 ## 3. Host a realm for friends
 Open the **Host** tab and pick who can join:
