@@ -58,12 +58,12 @@ function showHome(system, release) {
     return;
   }
   if (system === "phone") {
-    note.textContent = "You need a computer to play. Come back on a Windows computer. Linux and Mac work too, but are experimental.";
+    note.textContent = "You need a computer to play: Windows, or Mac and Linux, which are experimental. A first version for iPhone and iPad is in a small private test, by invitation only. The Download page says how to ask.";
     return;
   }
   if (system === "mac") {
     button.textContent = "See all downloads";
-    note.textContent = "Mac is experimental: the game was played on one Mac only, for a few minutes at a time. Windows works best.";
+    note.textContent = "Mac is experimental. We have tried it only on Macs with Apple chips.";
     return;
   }
   const choice = SYSTEMS[system];
