@@ -1786,15 +1786,8 @@ impl Launcher {
                         .desired_height(24.0)
                         .fill(Color32::from_rgb(83, 211, 159))
                         .text(
-                            RichText::new(format!(
-                                "{}  {}/{} files | {}/{} bytes | {}",
-                                progress.phase,
-                                progress.files_done,
-                                progress.files_total,
-                                progress.bytes_done,
-                                progress.bytes_total,
-                                progress.current_file
-                            ))
+                            // One short line: a file's name made it wrap.
+                            RichText::new(format!("{}   {}", progress.phase, download::amount(progress.bytes_done, progress.bytes_total)))
                             .size(13.0)
                             .color(Color32::from_rgb(10, 42, 46)),
                         ),
