@@ -32,13 +32,14 @@ Read [Rent a server for your realm](README.md) first and do its steps 1 to 3.
    |---|---|---|
    | `0.0.0.0/0` | UDP | 20041-20042 |
    | `0.0.0.0/0` | TCP | 20043 |
+   | `0.0.0.0/0` | TCP | 17782 |
 
    Then change the rule for port 22: put your own home address with `/32` at the end in place of `0.0.0.0/0`
    ([what is it?](https://checkip.amazonaws.com)).
 
 Go on with [step 5](README.md#5-start-your-realm).
 
-Never use `ufw` on Oracle's Ubuntu: it can remove rules the computer needs to start. Our installer knows this, and only adds the three ports to
+Never use `ufw` on Oracle's Ubuntu: it can remove rules the computer needs to start. Our installer knows this, and only adds the four ports to
 Oracle's own rules. ([Oracle's note](https://docs.oracle.com/iaas/Content/Compute/known-issues.htm))
 
 ## Budget alert

@@ -34,7 +34,7 @@ This always makes a **public** server, for invited players only. For friends on 
    docker compose exec server freerealms-server status
    ```
 
-Open **UDP 20041**, **UDP 20042** and **TCP 20043** in your provider's firewall, and nothing else. Docker goes around `ufw`, so a rule there
+Open **UDP 20041**, **UDP 20042**, **TCP 20043** and **TCP 17782** (the card game) in your provider's firewall, and nothing else. Docker goes around `ufw`, so a rule there
 does not close a port that Docker opened.
 
 **Backup:** there is none by itself. The server must be stopped for it:

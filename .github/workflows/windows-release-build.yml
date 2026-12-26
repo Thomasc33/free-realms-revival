@@ -46,7 +46,7 @@ jobs:
           foreach ($name in 'osfr-gateway', 'osfr-login', 'osfr-account') {
             $info = (Get-Item "target/release/$name.exe").VersionInfo
             Write-Host "$name.exe: $($info.ProductName) $($info.ProductVersion) ($($info.OriginalFilename))"
-            if ($info.ProductName -ne 'Free Realms Expanded' -or $info.ProductVersion -ne $env:OSFR_RELEASE_VERSION) {
+            if ($info.ProductName -ne 'Free Realms Revival' -or $info.ProductVersion -ne $env:OSFR_RELEASE_VERSION) {
               throw "$name.exe has no matching version resource"
             }
           }

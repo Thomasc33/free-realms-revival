@@ -91,6 +91,15 @@ resource "aws_vpc_security_group_ingress_rule" "accounts" {
   cidr_ipv4         = "0.0.0.0/0"
 }
 
+resource "aws_vpc_security_group_ingress_rule" "cards" {
+  security_group_id = aws_security_group.server.id
+  description       = "Card game"
+  ip_protocol       = "tcp"
+  from_port         = 17782
+  to_port           = 17782
+  cidr_ipv4         = "0.0.0.0/0"
+}
+
 resource "aws_vpc_security_group_ingress_rule" "ssh" {
   count             = var.my_ip == "" ? 0 : 1
   security_group_id = aws_security_group.server.id

@@ -87,7 +87,7 @@ resource "google_compute_firewall" "players" {
   }
   allow {
     protocol = "tcp"
-    ports    = ["20043"]
+    ports    = ["17782", "20043"]
   }
 }
 

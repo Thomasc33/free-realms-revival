@@ -19,6 +19,7 @@ as it was when we looked, try another place, or look at the "Regular Performance
    |---|---|---|
    | UDP | 20041-20042 | Any IPv4 |
    | TCP | 20043 | Any IPv4 |
+   | TCP | 17782 | Any IPv4 |
    | TCP | 22 | your own home address ([what is it?](https://checkip.amazonaws.com)) |
 
 3. Open **Servers** and choose **Add Server**:

@@ -38,6 +38,7 @@ Open **Billing and Cost Management** > **Budgets** > **Create budget**. Choose *
 3. Open your instance > **Networking**. In the **IPv4 firewall**:
    - add **Custom**, **UDP**, `20041-20042`;
    - add **Custom**, **TCP**, `20043`;
+   - add **Custom**, **TCP**, `17782` (the card game);
    - change **SSH** to only your own home address ([what is it?](https://checkip.amazonaws.com));
    - delete the rule for **HTTP**.
 

@@ -159,10 +159,10 @@ Is it on your PC, and the server is a new one? Set the new server up first, copy
 
 ## Staying safe
 
-- Only three ports are for everyone: **UDP 20041**, **UDP 20042** and **TCP 20043**. Port 22 (SSH) is for you alone: allow
+- Only four ports are for everyone: **UDP 20041**, **UDP 20042**, **TCP 20043** and **TCP 17782** (the card game). Port 22 (SSH) is for you alone: allow
   only your own home address. If your home address changes, change that rule.
-- The card game needs a fourth port, **TCP 17782**. `free-realms-install` and the provider pages do not open it yet, so on these servers the
-  players who join cannot play cards. The rest works.
+- Was your server set up with version 0.6.1 or older? Then TCP 17782 is still closed, and the players who join cannot play cards. Open it in
+  your provider's firewall, and on the server with `sudo ufw allow 17782/tcp` (not on Oracle Cloud: see [its page](Oracle-Cloud.md)).
 - Only people you invited can make an account.
 - What the game sends is not scrambled: others on the way could read the chat. See
   [Who may join](../Host-from-the-command-line.md#who-may-join).

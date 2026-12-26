@@ -22,7 +22,7 @@ ENV FREEREALMS_SERVER_DATA=/data PATH=/opt/free-realms-server/bin:/usr/local/bin
 USER 10001:10001
 WORKDIR /data
 VOLUME /data
-EXPOSE 20041/udp 20042/udp 20043/tcp
+EXPOSE 20041/udp 20042/udp 20043/tcp 17782/tcp
 # SIGTERM makes it save and stop; give it 90 seconds: docker stop -t 90.
 STOPSIGNAL SIGTERM
 HEALTHCHECK --interval=60s --timeout=15s --start-period=15m CMD freerealms-server status | grep -q ' is running\.$'

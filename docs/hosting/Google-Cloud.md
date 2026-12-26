@@ -32,7 +32,7 @@ The free e2-micro has only 1 GB. That is too small.
 
    | Name | From (source IPv4 ranges) | Ports |
    |---|---|---|
-   | players | `0.0.0.0/0` | UDP `20041-20042`, TCP `20043` |
+   | players | `0.0.0.0/0` | UDP `20041-20042`, TCP `20043,17782` |
    | ssh | your own home address with `/32` at the end ([what is it?](https://checkip.amazonaws.com)) | TCP `22` |
 
 3. **Compute Engine** > **VM instances** > **Create instance**:

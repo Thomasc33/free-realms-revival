@@ -26,7 +26,7 @@ Return to Sacred Grove, follow the Royal Courier's quest line, or take a break f
 
 The original Free Realms service closed in 2014. This project pairs the 2014 Windows client with a new server written in Rust. The launcher handles installation and starts the server for local play.
 
-**The game is still in development.** You can explore, take on quests, fight enemies, collect pets and try minigames. Some activities have missing stages or rewards, and some dungeons still have entry issues. The [roadmap](ROADMAP.md) records known gaps and the evidence behind each reconstruction.
+**The game is still in development.** You can explore, take on quests, fight enemies, collect pets and try minigames. A few things from the original are not here yet, and most quests and battles were tested by programs more than by people. The [roadmap](ROADMAP.md) says what works, what is missing and how sure we are.
 
 ## Getting started
 
@@ -52,11 +52,13 @@ Before joining an unfamiliar realm or opening yours to the public, read the [pla
 
 ## What's new
 
-The launcher on `main` downloads prebuilt asset packs from Cloudflare R2. The current snapshot transfers about **3.1 GB** and takes about **5 GB** on disk, plus about 0.7 GB for the server. The launcher checks each chunk against a SHA-256 digest and can reuse intact parts of a damaged pack during repair.
+The launcher on `main` downloads prebuilt asset packs from Cloudflare R2. The current snapshot transfers about **3.1 GB** and takes about **5 GB** on disk. The server adds about 0.7 GB. Have about 8 GB free. The launcher checks each chunk against a SHA-256 digest and can reuse intact parts of a damaged pack during repair.
 
 See the [release notes](https://github.com/Thomasc33/free-realms-revival/releases) for what ships in each published build. The [snapshot guide](launcher/R2.md) explains how maintainers package and verify the client.
 
 ## Help restore the game
+
+**Something does not work?** The [help page](https://thomasc33.github.io/free-realms-revival/help.html) has the ten most likely problems, and how to back up your world.
 
 **Found a bug?** Use **Report a problem** in the launcher or [open an issue](https://github.com/Thomasc33/free-realms-revival/issues). Include the game location, quest or activity name, the steps you took, and what happened. For a stuck quest, the last objective that worked is especially helpful.
 
