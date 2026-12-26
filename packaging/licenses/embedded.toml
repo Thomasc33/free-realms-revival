@@ -77,6 +77,17 @@ what = "This project's own project files, shaders, lists and game text"
 files = ["mobile/*", "launcher/release-key.pub", "prototype/osfr-tools/data/release/locale-additions.json"]
 
 [[phone]]
+what = "This project's own pictures: the leaf of its icon"
+no_text = "Drawn for this project by mobile/ios/icon/make_icon.py and, for Android, packaging/icon/make_icon.py"
+files = [
+    "mobile/android/res/drawable-xxxhdpi/icon_leaf.png",
+    "mobile/ios/FreeRealms/Assets.xcassets/AppIcon.appiconset/icon-dark.png",
+    "mobile/ios/FreeRealms/Assets.xcassets/AppIcon.appiconset/icon-tinted.png",
+    "mobile/ios/FreeRealms/Assets.xcassets/AppIcon.appiconset/icon.png",
+    "mobile/ios/FreeRealms/Assets.xcassets/LaunchLeaf.imageset/leaf.png",
+]
+
+[[phone]]
 what = "Code that the phone app follows or ports, and the font in its Flash library"
 files = ["mobile/THIRD-PARTY.txt"]
 text = "mobile/THIRD-PARTY.txt"

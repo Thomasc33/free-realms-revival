@@ -296,6 +296,31 @@ fn a_pause_during_the_check_counts_the_download() {
     }
 }
 
+/// Such a file passed the check, which reads only what belongs into it, and was not playable all the same: the
+/// download said it was ready, for ever.
+#[test]
+fn a_file_that_grew_is_cut_and_the_download_ends() {
+    let game = Game::new("grown");
+    let sources = game.version("v1.0.0", b"<blue/>", "");
+    let (fetcher, _) = game.run(&sources);
+    let folder = fetcher.folder().unwrap();
+    drop(fetcher);
+    let sky = folder.join("client/Resources/SKY/a.xml");
+    game.host.asked();
+    // Everything is there and only "complete" is not, as after an end in the middle of the check; then the same with it.
+    for finished in [false, true] {
+        fs::write(&sky, "<blue/> and more").unwrap();
+        if !finished {
+            fs::remove_file(folder.join("complete")).unwrap();
+        }
+        let (fetcher, status) = game.run(&sources);
+        assert_eq!((status.phase, status.problem), (Phase::Ready, Problem::None));
+        assert_eq!(fetcher.folder(), Some(folder.clone()));
+        assert_eq!(fs::read(&sky).unwrap(), b"<blue/>");
+    }
+    assert_eq!(game.host.asked(), Vec::<String>::new(), "nothing is fetched again");
+}
+
 /// Where a copy costs its size, as on Android: files move to the new version, and all of them can go back.
 #[test]
 fn an_update_moves_what_stays_and_can_be_given_up() {

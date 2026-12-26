@@ -730,6 +730,14 @@ impl Shared {
                     Ok(())
                 })?;
             }
+            // The check reads what belongs into a client file, and does not see what stands behind that.
+            for (file, listed) in self.sources.plan.files.iter().enumerate() {
+                let Some(path) = version.client(&self.sources.plan, file) else { continue };
+                if fs::metadata(&path).is_ok_and(|there| there.len() > listed.size) {
+                    log::warn!("download: {} is longer than it should be", listed.path);
+                    OpenOptions::new().write(true).open(path)?.set_len(listed.size)?;
+                }
+            }
             let bad = self.unlike(&version, Phase::Checking, (0..count).collect())?;
             if bad.is_empty() {
                 break;
@@ -746,7 +754,8 @@ impl Shared {
         let sizes = sizes.chain(version.files.iter().map(|file| format!("{} server/{}\n", file.size, file.path)));
         let text = format!("{}\n{}", self.version_line(), sizes.collect::<String>());
         put(&version.folder.join("complete"), text.as_bytes())?;
-        Ok(())
+        // Never "ready" for what the next look would send here again.
+        whole(&version.folder).map(drop).ok_or(End::Failed(Problem::Disk))
     }
 
     /// What is not in the player's own folder. The launcher changes some files, so another size says something only

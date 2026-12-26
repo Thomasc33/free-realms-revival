@@ -366,9 +366,9 @@ pub struct App {
     pub screen: Screen,
     /// The device's points in one of the app's, see [`crate::input::zoom`].
     pub zoom: f32,
-    /// Always show the touch controls, whatever the last input was.
     /// So long the action button does nothing but attack: a fight has just ended, and the thumb still taps.
     calm_down: f32,
+    /// Always show the touch controls, whatever the last input was.
     pub show_controls: bool,
     pub show_hud: bool,
     /// The window cannot be seen.

@@ -61,7 +61,7 @@ pub fn plain(error: &str, save: Option<&Path>, game: &Path) -> (String, bool) {
     };
     match (save.and_then(file), file(game)) {
         _ if backup::is_full(error) => (NO_SPACE.into(), true),
-        _ if error.starts_with(OLD_SAVE) => (error.into(), true),
+        _ if error.starts_with(OLD_SAVE) || error.starts_with("Your world ") => (error.into(), true),
         (Some(name), _) => (format!("A file of your world cannot be used: {name}"), true),
         (None, Some(name)) => (format!("A game file cannot be used: {name}"), false),
         // What the server says of its content names the entry and not the file.

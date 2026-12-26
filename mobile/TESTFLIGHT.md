@@ -59,8 +59,9 @@ should put a name, an age or an address into it.
 >
 > 1. Use Wi-Fi and a device with 6 GB of free space.
 > 2. Open the app and press Download (3.52 GB). It contains the original game's art, sound, text, maps and its Flash
->    minigames. The minigames' scripts run inside an interpreter built into the app. They come only from a fixed set of
->    files, each checked against a checksum. No native code in it is run.
+>    minigames. The minigames' scripts run inside an interpreter built into the app. What the app downloads is a
+>    fixed set of files, each checked against a checksum. A player may instead choose a folder with their own copy of
+>    the game, which is not checked that way. No native code in it is run.
 > 3. Press New world. Pick a look, press Next, then Surprise me for a name, and Enter the world.
 > 4. Walk with the left thumb and press TALK next to somebody. The world runs on the device itself.
 >

@@ -4,7 +4,7 @@
 mod common;
 use common::Scratch;
 use fr_app::{
-    backup::{after_stop, arrive, before_start, before_upgrade, entered, undecided},
+    backup::{self, after_stop, arrive, before_start, before_upgrade, entered, undecided},
     transfer::{Answer, Phase, Standing, Transfer, standing, start},
 };
 use freerealms_net::{Character, Client, SoloConfig};
@@ -106,6 +106,28 @@ fn a_world_of_0_6_that_cannot_be_kept_or_loaded_stays_whole() {
     let sealed = fs::read_dir(scratch.join("refused/backup/aside")).map_or(0, |files| files.count());
     assert!(sealed > 0 || kept.iter().any(|kept| kept.same_saves(odd.header())), "the copy waits or is there");
     assert!(world(&config).look().unwrap().unwrap().header().same_saves(odd.header()));
+}
+
+/// The old app ended in the middle of a save. Its files are no world that can be copied, but its backup is.
+#[test]
+fn an_unfinished_world_of_0_6_leaves_its_backup_before_the_update() {
+    let scratch = Scratch::new();
+    for (name, file, starts) in [("cut", "characters/1.json", true), ("damaged", "identity.accounts.json", false)] {
+        let config = old_app(&scratch.join(name));
+        let before = world(&config).look().unwrap().unwrap();
+        let file = config.state.join(file);
+        if starts { fs::write(&file, "{").unwrap() } else { fs::remove_file(&file).unwrap() }
+        for _ in 0..2 {
+            let said = before_upgrade(&config);
+            assert_eq!(said.is_ok(), starts, "{said:?}");
+            assert!(said.err().is_none_or(|why| why.contains("damaged") && why.contains("copy")));
+            assert_eq!(fs::read_dir(scratch.join(name).join("backup/aside")).unwrap().count(), 1, "one copy");
+        }
+        backup::hand_over(&config, &world(&config));
+        let kept = earlier(&config);
+        let header = kept[0].header.as_ref().unwrap();
+        assert!(kept.len() == 1 && header.server == OLD && header.same_saves(before.header()));
+    }
 }
 
 /// The phone's own backup of the old app, on a new phone with this one.

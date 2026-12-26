@@ -415,7 +415,7 @@ final class DownloadController: UIViewController {
             heading.text = "Downloading"
             detail.text = "Keep the app open. If you leave it, it goes on where it was when you come back."
             speed.take(status.done)
-            if let left = speed.left(status.total - status.done) { amount.text! += "  ·  \(left)" }
+            if let left = speed.left(status.total - min(status.done, status.total)) { amount.text! += "  ·  \(left)" }
             button = "Pause"
         case FRFetchWaiting:
             speed = Speed()

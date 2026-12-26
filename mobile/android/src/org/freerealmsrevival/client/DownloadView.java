@@ -248,7 +248,7 @@ final class DownloadView extends Panel {
         String left = null;
         if (status.phase() == Fetch.DOWNLOADING) {
             speed.take(SystemClock.elapsedRealtime(), status.done());
-            left = speed.left(status.total() - status.done());
+            left = speed.left(Math.max(status.total() - status.done(), 0));
         } else if (status.phase() == Fetch.WAITING) {
             speed = new Words.Speed();
         }
