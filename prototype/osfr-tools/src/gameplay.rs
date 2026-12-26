@@ -3485,6 +3485,8 @@ impl Gameplay {
                 | "accept"
                 | "turnin"
                 | "redeem"
+                | "title"
+                | "titles"
         ) || (first == "race" && self.kart_entry.is_none()) || crate::mail::chat::is_reader(command);
         Ok(!ordinary && !self.may_run(command))
     }

@@ -799,6 +799,23 @@ fn job_rank_completion_awards_a_data_bound_title_and_select_request_equips_it() 
     let (worn, line) = say(&format!("Realm Title {name}"));
     assert_eq!((worn, line), (title_id, format!("You now wear the title {name}.")));
     assert_eq!(say("realm title Nobody's").0, title_id, "an unowned title changes nothing");
+
+    // The same for an ordinary player on a server without cheats.
+    gateway.set_dev_tools(false);
+    gateway.set_role_commands(true);
+    gateway.set_role(AccountRole::Player);
+    let mut say = |text: &str| -> (u32, String) {
+        let out = send(&mut gateway, &chat::local_request(text));
+        let lines: Vec<String> =
+            inner_packets(&out).iter().filter_map(|packet| chat::system_text(packet)).collect();
+        (gateway.public_look().unwrap().active_title, lines.join(" "))
+    };
+    assert_eq!(say("realm title none"), (0, "You wear no title now.".into()));
+    assert!(say("realm titles").1.starts_with(&format!("Your titles: {name}")));
+    let (worn, line) = say("realm title Nobody's");
+    assert!(worn == 0 && line.starts_with("Your titles: "), "not earned: {line}");
+    assert_eq!(say(&format!("realm title {name}")), (title_id, format!("You now wear the title {name}.")));
+    assert!(say("realm level 5").1.contains("your account role does not allow this command"));
 }
 
 /// The claim reply copies catalogue definition bytes, so the test must not

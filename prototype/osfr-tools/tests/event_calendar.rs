@@ -1276,9 +1276,9 @@ fn no_shipped_event_key_is_a_realm_command_word() {
     use osfr_tools::account_store::can_run_realm_command;
     // The words every role may type (`Gameplay::developer_command_denied`), then the lists of
     // the two roles the role table names commands for.
-    const ORDINARY: [&str; 14] = [
+    const ORDINARY: [&str; 16] = [
         "help", "status", "quest", "quests", "attack", "respawn", "inventory", "exit", "retry",
-        "accept", "turnin", "redeem", "race", "mail",
+        "accept", "turnin", "redeem", "race", "mail", "title", "titles",
     ];
     let areas = ClientAreas::load(&content_dir()).unwrap();
     for key in areas.calendar().keys() {
