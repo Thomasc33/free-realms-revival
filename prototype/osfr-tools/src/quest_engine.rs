@@ -291,6 +291,24 @@ fn take_optional_locale_id(record: &mut Value, field: &str) -> io::Result<Option
     Ok(Some(id))
 }
 
+/// The numbers a quest's record sends as an i32 (`quest_record`). A larger one is refused here,
+/// by name, so that the content's author sees it; at login the quest could only be left out.
+fn check_record_numbers(quest: &Value) -> io::Result<()> {
+    let check = |field: &str, value: &Value| match value.as_u64() {
+        Some(number) if number > i32::MAX as u64 => Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("quest {}: {field} {number} is above {}", quest["id"], i32::MAX),
+        )),
+        _ => Ok(()),
+    };
+    check("description_string_id", &quest["description_string_id"])?;
+    for goal in quest["objectives"].as_array().into_iter().flatten() {
+        check("objective id", &goal["id"])?;
+        check("objective text_string_id", &goal["text_string_id"])?;
+    }
+    Ok(())
+}
+
 #[derive(Deserialize)]
 struct SplitNpcRecord {
     npc_id: u64,
@@ -1419,6 +1437,7 @@ impl QuestEngine {
                 return Err(invalid("unsupported split quest schema"));
             }
             for mut record in file.records {
+                check_record_numbers(&record)?;
                 let object = record
                     .as_object_mut()
                     .ok_or_else(|| invalid("split quest record is not an object"))?;

@@ -1075,11 +1075,10 @@ fn enabled_split_quests_send_their_goal_text_and_live_keys() {
     assert!(checked > 0, "the catalogue has enabled quests");
 }
 
-/// A zero goal text id is the client's "<STRING 0 NOT FOUND>"; the loader refuses it.
-#[test]
-fn a_zero_goal_text_id_is_a_load_error() {
+/// The load error of a content copy whose quest 3000059 was changed by `edit`.
+fn load_error(name: &str, edit: impl Fn(&mut Value)) -> std::io::Error {
     let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/content");
-    let scratch = std::env::temp_dir().join(format!("osfr-goal-text-{}", std::process::id()));
+    let scratch = std::env::temp_dir().join(format!("osfr-{name}-{}", std::process::id()));
     for folder in ["quests", "npcs"] {
         fs::create_dir_all(scratch.join(folder)).unwrap();
         for entry in fs::read_dir(source.join(folder)).unwrap() {
@@ -1098,11 +1097,48 @@ fn a_zero_goal_text_id_is_a_load_error() {
         .iter_mut()
         .find(|quest| quest["id"] == json!(3_000_059))
         .unwrap();
-    call_the_crew["objectives"][0]["text_string_id"] = json!(0);
+    edit(call_the_crew);
     fs::write(&path, serde_json::to_vec(&document).unwrap()).unwrap();
-    let error = load().err().expect("a zero goal text id must not load");
-    assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
+    let error = load().err().expect("the changed quest must not load");
     fs::remove_dir_all(&scratch).unwrap();
+    assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
+    error
+}
+
+/// A zero goal text id is the client's "<STRING 0 NOT FOUND>"; the loader refuses it.
+#[test]
+fn a_zero_goal_text_id_is_a_load_error() {
+    load_error("goal-text", |quest| quest["objectives"][0]["text_string_id"] = json!(0));
+}
+
+const TOO_LARGE: u32 = i32::MAX as u32 + 1;
+
+#[test]
+fn a_goal_id_above_i32_is_a_load_error_that_names_it() {
+    let error = load_error("large-goal", |quest| quest["objectives"][0]["id"] = json!(TOO_LARGE));
+    assert_eq!(error.to_string(), "quest 3000059: objective id 2147483648 is above 2147483647");
+}
+
+#[test]
+fn a_goal_text_id_above_i32_is_a_load_error_that_names_it() {
+    let error = load_error("large-goal-text", |quest| {
+        quest["objectives"][0]["text_string_id"] = json!(TOO_LARGE);
+    });
+    assert_eq!(
+        error.to_string(),
+        "quest 3000059: objective text_string_id 2147483648 is above 2147483647"
+    );
+}
+
+#[test]
+fn a_quest_description_id_above_i32_is_a_load_error_that_names_it() {
+    let error = load_error("large-description", |quest| {
+        quest["description_string_id"] = json!(TOO_LARGE);
+    });
+    assert_eq!(
+        error.to_string(),
+        "quest 3000059: description_string_id 2147483648 is above 2147483647"
+    );
 }
 
 #[test]
