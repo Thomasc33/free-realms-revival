@@ -285,6 +285,8 @@ mod tests {
                 battle: 0,
             },
             pay: rules.pay.clone(),
+            exit: rules.exit.clone(),
+            alone_attackers: rules.alone_attackers,
             player_hit_wire: false,
             source: Vec::new(),
         };
