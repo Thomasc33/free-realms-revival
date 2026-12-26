@@ -153,8 +153,11 @@ pub(super) fn attack_processed(
     attack(attacker, target, damage, hp, max, 0, [critical, false])
 }
 /// 32/7 AttackProcessed, 50 bytes (client reader `0x00a2a910`): the attacker twice, the
-/// target, damage, the target's maximum, a composite effect id, two flag bytes, an int the
-/// 83 captured rows leave 0, and the target's health.
+/// target, damage, the target's maximum, a composite effect id for the target (0 is none:
+/// `0x00a2bf16`), two flag bytes, a composite effect id for the attacker, and the target's
+/// health. The attacker's effect is 0 in all 83 captured rows. The client looks that 0 up too
+/// (`0x00a2bc7a`, no test) and logs "Failed to QueueCompositeEffectAtLocation ... Id #0" for
+/// every hit, creating nothing: harmless, and there is no value for "none".
 fn attack(
     attacker: u64,
     target: u64,

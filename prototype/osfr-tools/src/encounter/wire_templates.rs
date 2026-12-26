@@ -159,6 +159,15 @@ pub struct Template {
     pub t: f64,
 }
 
+/// The impact effect a 36/4 shows on each of its targets, 0 for none. It follows the
+/// 32-byte target rows, which start at 16 (`WireData::projectile`).
+pub(in crate::encounter) fn launch_impact(packet: &[u8]) -> i32 {
+    crate::le::u32(packet, 12)
+        .and_then(|targets| (targets as usize).checked_mul(32)?.checked_add(16 + 26))
+        .and_then(|at| crate::le::i32(packet, at))
+        .unwrap_or(0)
+}
+
 impl Template {
     fn fits(&self, head: &[u8]) -> bool {
         self.hex.starts_with(head)

@@ -371,6 +371,8 @@ impl EncounterEngine {
         // both GUIDs on a player cast; the actual victims belong to 36/4 and 32/7.
         let wire_id = ability.wire_id(tier);
         out.replies.push(wire::cast(me, me, wire_id));
+        // What each 32/7 shows on its victim: `None` picks the captured flash. An impact that
+        // the launch or the ability already shows on every victim is not doubled (0 shows none).
         let mut impact = None;
         let launch = if ability.projectile_effect > 0 {
             self.wire_state.data.projectile(
@@ -381,6 +383,9 @@ impl EncounterEngine {
             self.kit_launch(wire_id, &strike.wire, &targets)
         };
         if let Some(launch) = launch {
+            if wire::templates::launch_impact(&launch) > 0 {
+                impact = Some(0);
+            }
             out.replies.push(launch);
         } else {
             let swing = if strike.animation > 0 { strike.animation } else { 1099 };
@@ -389,6 +394,7 @@ impl EncounterEngine {
                 out.replies.push(composite_effect(me, ability.caster_effect, position));
             }
             if ability.impact_effect > 0 {
+                impact = Some(0);
                 for body in &targets {
                     out.replies.push(composite_effect(body.guid, ability.impact_effect, body.position));
                 }

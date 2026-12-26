@@ -775,6 +775,33 @@ fn a_cast_ends_its_looping_effect() {
     }
 }
 
+/// Every victim of a cast shows one impact: the cast's own, or else the flash of the 32/7.
+#[test]
+fn a_hit_shows_one_impact_on_its_victim() {
+    let f = Fixture::new(100_000, 0, false);
+    std::fs::copy(shipped("combat_wire.json"), f.0.join("combat_wire.json")).unwrap();
+    let id = |p: &[u8], at: usize| i32::from_le_bytes(p[at..at + 4].try_into().unwrap());
+    for (job, kit, slot, launch, own) in [
+        (35, "archer/ember_arrow+firebomb", 0, Some(5415), None), // the launch carries it
+        (2, "ninja/flame_flash+dragonstrike", 1, None, Some(16186)), // the ability plays it
+        (11, "medic/incision+triage", 0, None, None),             // nothing else shows
+    ] {
+        let mut e = f.load(job, 20);
+        let (item_id, _) = item_of(kit);
+        e.equip_weapon(job, WeaponFacts { item_id, ..Default::default() });
+        let out = e.cast_slot(slot, 101, [0.0; 3], job, 1000).unwrap();
+        let of = |head: [u8; 4]| out.replies.iter().filter(move |p| p.starts_with(&head));
+        let landing = of([36, 0, 4, 0]).next().map(|p| id(p, 16 + 32 * id(p, 12) as usize + 26));
+        assert_eq!(landing, launch, "{kit}");
+        assert!(slot == 0 && launch.is_none() || kit_fixture::hits(&out).len() > 1, "{kit}: several victims");
+        for hit in of([32, 0, 7, 0]) {
+            let played = of([35, 0, 16, 0]).filter(|p| p[4..12] == hit[20..28] && Some(id(p, 20)) == own).count();
+            assert_eq!(played, usize::from(own.is_some()), "{kit}");
+            assert_eq!(id(hit, 36) == 0, launch.is_some() || own.is_some(), "{kit}: the flash only fills in");
+        }
+    }
+}
+
 #[test]
 fn wizard_circles_refuse_a_distant_target_without_spending_the_nearby_cast() {
     let f = Fixture::new(100_000, 0, false);

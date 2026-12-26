@@ -36,7 +36,8 @@ pub(crate) const PADDLES_LESSON: u32 = 14098;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Cast {
     pub ability: i32,
-    /// The hit effect the client plays on the target, if the ability has one.
+    /// The hit effect the client plays on the target, if the ability has one; 0 for none,
+    /// when the cast itself already shows an impact there.
     pub effect: Option<i32>,
 }
 
