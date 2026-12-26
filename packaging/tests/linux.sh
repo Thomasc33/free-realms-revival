@@ -27,7 +27,7 @@ shift
 "$@" >"$picture.txt" 2>&1 &
 job=$!
 for _ in $(seq 60); do
-    window="$(xdotool search --onlyvisible --name 'Free Realms .* - Launcher' 2>/dev/null | head -n 1)"
+    window="$(xdotool search --onlyvisible --name '^Free Realms Revival$' 2>/dev/null | head -n 1)"
     [ -z "$window" ] || break
     sleep 1
 done
