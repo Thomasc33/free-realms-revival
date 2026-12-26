@@ -502,6 +502,10 @@ impl EncounterEngine {
             self.card_difficulty(b),
             b.goal_total(),
         );
+        // The client's card has words for levels 5, 9 and 13 only (locale 4199-4201).
+        let level = (b.required_combat_level > difficulty_level(b.difficulty)
+            && self.job_level < b.required_combat_level)
+            .then(|| crate::chat::system(&format!("This fight needs a level {} job.", b.required_combat_level)));
         // A marker cannot inherit the previous linked actor's click location.
         self.fight_state.card_from = None;
         self.pending_battle = Some((id, instance));
@@ -521,7 +525,10 @@ impl EncounterEngine {
                 // (00aa3fdf), turning the start screen's "Loading..." into Go!
                 // (native run 023211 stayed on Loading without it).
                 encounter_header(107, id, instance),
-            ],
+            ]
+            .into_iter()
+            .chain(level)
+            .collect(),
             ..Default::default()
         }
     }
