@@ -471,7 +471,9 @@ impl EncounterEngine {
             hit.ability = Some(cast.ability);
             hit.effect = cast.effect;
         }
-        if hit.dealt > 0 && hit.effect.is_none() {
+        // An impact shown elsewhere (0) replaces the ordinary flash, not a critical's or a knockout's.
+        let telling = hit.critical || hit.health == 0;
+        if hit.dealt > 0 && (hit.effect.is_none() || telling && hit.effect == Some(0)) {
             hit.effect = Some(self.wire_state.data.hit_effects.pick(hit.critical, hit.health == 0));
         }
         if self.rules.player_hit_wire {
@@ -493,7 +495,7 @@ impl EncounterEngine {
             // emitters load (0096bb80). Suppress the inline effect even on a warm client.
             let removal = templates::Death { effect_id: 0, ..Default::default() };
             replies.push(death_with(&removal, guid, delay_ms));
-            replies.push(composite_effect(guid, effect, [0.0; 3]));
+            replies.push(composite_effect(guid, crate::endless_effects::parting(effect), [0.0; 3]));
         } else {
             replies.push(death(guid, delay_ms));
         }

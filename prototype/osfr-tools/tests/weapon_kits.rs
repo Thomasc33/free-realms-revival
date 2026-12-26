@@ -775,7 +775,8 @@ fn a_cast_ends_its_looping_effect() {
     }
 }
 
-/// Every victim of a cast shows one impact: the cast's own, or else the flash of the 32/7.
+/// Every victim of a cast shows one impact: the cast's own, or else the flash of the 32/7. A
+/// critical and a knockout keep their own flash beside the cast's impact.
 #[test]
 fn a_hit_shows_one_impact_on_its_victim() {
     let f = Fixture::new(100_000, 0, false);
@@ -797,8 +798,16 @@ fn a_hit_shows_one_impact_on_its_victim() {
         for hit in of([32, 0, 7, 0]) {
             let played = of([35, 0, 16, 0]).filter(|p| p[4..12] == hit[20..28] && Some(id(p, 20)) == own).count();
             assert_eq!(played, usize::from(own.is_some()), "{kit}");
-            assert_eq!(id(hit, 36) == 0, launch.is_some() || own.is_some(), "{kit}: the flash only fills in");
+            let critical = hit[40] == 1;
+            assert_eq!(id(hit, 36) == 0, !critical && (launch.is_some() || own.is_some()), "{kit}: the flash only fills in");
         }
+        let weak = Fixture::new(1, 0, false);
+        std::fs::copy(shipped("combat_wire.json"), weak.0.join("combat_wire.json")).unwrap();
+        let mut e = weak.load(job, 20);
+        e.equip_weapon(job, WeaponFacts { item_id, ..Default::default() });
+        let out = e.cast_slot(slot, 101, [0.0; 3], job, 1000).unwrap();
+        let hits: Vec<_> = out.replies.iter().filter(|p| p.starts_with(&[32, 0, 7, 0])).collect();
+        assert!(!hits.is_empty() && hits.iter().all(|p| id(p, 36) == 5631), "{kit}: a knockout shows");
     }
 }
 

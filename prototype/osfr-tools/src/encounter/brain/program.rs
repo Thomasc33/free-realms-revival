@@ -81,6 +81,9 @@ pub struct Attack {
     /// An actor-bound melee tell. Stop it on impact, miss or interrupt.
     pub windup_effect: Option<i32>,
     pub projectile_effect: i32,
+    /// (R) A burst's `projectile_effect` starts again this often until it lands: one that ends by
+    /// itself may be shorter than the warning. 0 shows it once.
+    pub warning_every_ms: u32,
     pub land_effect: i32,
     /// An event enemy's area attack shows this along the edge of its `radius` while it winds up. An
     /// effect has one size, so the one in the middle cannot say how far to walk.
@@ -109,6 +112,7 @@ impl Default for Attack {
             wire: None,
             windup_effect: None,
             projectile_effect: 0,
+            warning_every_ms: 0,
             land_effect: 0,
             edge_effect: 0,
             at: None,
@@ -170,6 +174,11 @@ impl Attack {
         }
         if self.windup_ms > 60_000 || self.travel_ms > 60_000 {
             return Err(format!("attack {id}: wind-up or travel is over a minute"));
+        }
+        if self.warning_every_ms > 0 && (self.kind != AttackKind::Burst || self.at_target()
+            || self.warning_every_ms < 250 || self.windup_ms + self.travel_ms > 8 * u64::from(self.warning_every_ms))
+        {
+            return Err(format!("attack {id}: warning_every_ms needs a burst around the enemy, 250 ms and at most 8 starts"));
         }
         if !matches!(self.at.as_deref(), None | Some("self" | "target")) {
             return Err(format!("attack {id}: at must be self or target"));

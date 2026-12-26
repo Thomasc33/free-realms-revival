@@ -3334,7 +3334,7 @@
    "shape": "front",
    "range": 15.0,
    "power5": 10674,
-   "effect": 16202,
+   "effect": 5022,
    "icon_id": 23002,
    "source": [
     {
@@ -3344,6 +3344,10 @@
     {
      "kind": "client",
      "evidence": "Images.txt icon_abil_warrior_cleave_64"
+    },
+    {
+     "kind": "reconstructed",
+     "evidence": "(R) The client's own Cleave trail 16202 never ends where it is placed; the blue slashes 5022 stand in."
     },
     {
      "kind": "reconstructed",
@@ -4389,10 +4393,10 @@
     },
     {
      "kind": "client",
-     "evidence": "16036 is the hand cast, not a victim impact."
+     "evidence": "16036 is the hand cast, not a victim impact. (R) Shown as 40, which ends by itself."
     }
    ],
-   "caster_effect": 16036
+   "caster_effect": 40
   },
   "freeze": {
    "name": "Freeze",
@@ -4690,7 +4694,7 @@
     "ms": 6000,
     "status": "burn"
    },
-   "effect": 5361,
+   "effect": 44,
    "icon_id": 281,
    "source": [
     {

@@ -31,11 +31,11 @@ pub(crate) fn parting(effect: i32) -> i32 {
     TABLE.instead.get(&effect).copied().unwrap_or(effect)
 }
 
-/// The load check for such a burst.
+/// The load check for such a burst. A pack chose the row's name: it is written escaped.
 pub(crate) fn warn_parting(row: &str, effect: i32) {
     match parting(effect) {
         same if same == effect => warn_placed(row, [effect]),
-        other => eprintln!("{row}: effect {effect} never ends by itself; {other} is shown in its place"),
+        other => eprintln!("{}: effect {effect} never ends by itself; {other} is shown in its place", row.escape_debug()),
     }
 }
 
@@ -44,7 +44,7 @@ pub(crate) fn warn_parting(row: &str, effect: i32) {
 pub(crate) fn warn_placed(row: &str, effects: impl IntoIterator<Item = i32>) {
     let known = |id: &i32| TABLE.known.get(row).is_some_and(|ids| ids.contains(id));
     for id in effects.into_iter().filter(|id| is_endless(*id) && !known(id)) {
-        eprintln!("{row}: effect {id} never ends by itself; where it is placed it stays until the client closes");
+        eprintln!("{}: effect {id} never ends by itself; where it is placed it stays until the client closes", row.escape_debug());
     }
 }
 

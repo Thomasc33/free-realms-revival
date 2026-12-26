@@ -1,19 +1,11 @@
 {
  "source": "ids: scripts/build_endless_effects.py, from the client's effect tables. known: our own rows that still start one, for want of a proven effect that ends by itself. instead: (R) what an actor that goes shows in place of an endless one.",
  "known": {
-  "dome_flame": [16895],
-  "dome_shock": [16894, 16896],
-  "boomer_bomb": [5479],
-  "mugwort_bolt": [5607],
-  "frog_poison": [15339],
-  "poison_dart": [15339],
   "chugawug_volley": [16204],
   "volley": [16204],
   "old_school_volley": [16204],
   "volcanic_rain": [16204],
-  "cleave": [16202],
   "chain_lightning": [16291],
-  "arcane_chain": [16036],
   "14133/script/1/do/3": [16854]
  },
  "instead": {"5192": 15534},

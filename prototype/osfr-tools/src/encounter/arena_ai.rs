@@ -6,6 +6,7 @@
 //! the brain holds; everything else the brain decides is applied by `acts.rs`.
 use super::brain::{Act, Attack, AttackKind, Memory, Move, Rider, TargetRule, View};
 use super::*;
+use crate::abilities::effect_packets::encode_delayed_composite_effect;
 
 // Separate from the actor's persistent overhead marker and director casts.
 const WINDUP_TAG: i32 = 6;
@@ -396,7 +397,11 @@ impl ArenaSim {
             return;
         }
         if attack.projectile_effect != 0 {
-            out.replies.push(composite_effect(guid, attack.projectile_effect, point));
+            let wait = u32::try_from(attack.windup_ms + attack.travel_ms).unwrap_or(0).max(1);
+            let every = if attack.warning_every_ms == 0 { wait } else { attack.warning_every_ms };
+            for delay in (0..wait).step_by(every as usize) {
+                out.replies.push(encode_delayed_composite_effect(guid, attack.projectile_effect, point, delay));
+            }
         }
         self.floor.push(FloorBurst {
             expires: None,
