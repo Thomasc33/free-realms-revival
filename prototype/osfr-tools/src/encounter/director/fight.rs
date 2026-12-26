@@ -411,6 +411,8 @@ pub struct ActorRow {
     pub max_health: Option<u32>,
     /// A captive cannot be freed, or an enemy join combat, until all tagged guards fall.
     pub guarded_by: Option<String>,
+    /// What a click is told while the guards stand; without it the click gets no answer.
+    pub guarded_text_id: Option<i32>,
     pub side: Option<Side>,
     pub interact: Option<ActorInteract>,
     /// An ally's held pose until it goes free (the Bixie Hive's stunned workers).
@@ -1727,6 +1729,11 @@ impl Fight {
             .iter()
             .flat_map(|slot| slot.tags.iter().map(String::as_str))
             .collect();
+        for (key, row) in &self.actors {
+            if row.guarded_text_id.is_some_and(|id| id <= 0 || row.guarded_by.is_none()) {
+                return Err(format!("/actors/{key}/guarded_text_id: a positive id, with guarded_by"));
+            }
+        }
         for slot in &roster {
             if let Some(guard) = &slot.guarded_by {
                 if !known.contains(guard.as_str()) {

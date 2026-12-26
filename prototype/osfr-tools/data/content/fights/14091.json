@@ -89,6 +89,7 @@
         "treasure"
       ],
       "guarded_by": "guards",
+      "guarded_text_id": 1887,
       "pose": {
         "animation": 1,
         "effect": 5265,
@@ -730,7 +731,7 @@
     },
     {
       "kind": "reconstructed",
-      "evidence": "(R) A75, 2026-11-30: three Troll Bone Shamans (the fork had one, its boss) stand round a Treasure Chest (sg_treasure_chest_01.adr, model 151, as in fights 13016, 13032, 13050, 13052, 13075, 14003, 14016, 14024, 14027, 14034, 14037, 14047 and 14067; with the ships' chest, model 1786, a player standing 11 m away saw it in one of five pictures on 2026-12-26) at the fork's boss spot, wrapped in a purple dark-energy sphere; the trolls' waves are the fork's, twice over. The trolls guard the chest as well as the shamans: when the last of all of them falls the fight says 423069, and a click on the chest claims it (the goal), which lifts its sphere and opens it (com_cast_01, 1111, which those fights play as `open_animation`). That claim ends the battle: it is the wiki's only goal, and the last row the goal list shows. If the shamans fall first the fight says 1887 'Defeat the Trolls', the client's own line, and a wave still to come follows the one before after 3 s instead of the pause of instance_pacing.json. 'Don't get knocked out 5 times!' (wiki). Not proven in the client: this scene needs one native load, and the starter of `entry` is drawn by the entrances row, not by this file."
+      "evidence": "(R) A75, 2026-11-30: three Troll Bone Shamans (the fork had one, its boss) stand round a Treasure Chest (sg_treasure_chest_01.adr, model 151, as in fights 13016, 13032, 13050, 13052, 13075, 14003, 14016, 14024, 14027, 14034, 14037, 14047 and 14067; with the ships' chest, model 1786, a player standing 11 m away saw it in one of five pictures on 2026-12-26) at the fork's boss spot, wrapped in a purple dark-energy sphere; the trolls' waves are the fork's, twice over. The trolls guard the chest as well as the shamans: when the last of all of them falls the fight says 423069, and a click on the chest claims it (the goal), which lifts its sphere and opens it (com_cast_01, 1111, which those fights play as `open_animation`). That claim ends the battle: it is the wiki's only goal, and the last row the goal list shows. If the shamans fall first the fight says 1887 'Defeat the Trolls', the client's own line, and a click on the chest is answered with it while a guard is left; a wave cleared after that is followed by the next in 3 s, while a pause that had already begun runs its length of instance_pacing.json. 'Don't get knocked out 5 times!' (wiki). Not proven in the client: this scene needs one native load, and the starter of `entry` is drawn by the entrances row, not by this file."
     }
   ]
 }

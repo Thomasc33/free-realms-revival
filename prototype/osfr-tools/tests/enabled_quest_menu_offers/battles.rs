@@ -2208,7 +2208,7 @@ impl Client {
                         let click = npc_interact(fight.guid(Some(slot)));
                         shot = Some(send(&mut self.game, &arena, &click, self.now));
                     }
-                } else if let Some(slot) = chest { // refused while a wave is still to come
+                } else if let Some(slot) = chest { // answered with a line while a wave is still to come
                     arena.position = fight.roster[slot].spot;
                     shot = Some(send(&mut self.game, &arena, &npc_interact(fight.guid(Some(slot))), self.now));
                 } else if let Some((_, pos)) = escort {

@@ -29,6 +29,8 @@ const ROAD_SNAP_M: f32 = 3.0;
 /// (R) A freed captive's run for the way out: how far, and how long until it is gone.
 const FLEE_M: f32 = 6.0;
 const FLEE_MS: u64 = 3_000;
+/// (R) A click on a guarded actor is answered at most this often per player.
+const GUARDED_ANSWER_MS: u64 = 1_500;
 /// The effect tag (35/41) an ally's pose effect hangs on; live put its one tag on 2.
 const POSE_TAG: i32 = 2;
 /// A one-shot emergence must not replace the enemy's overhead marker (tag 3).
@@ -1444,9 +1446,11 @@ impl EncounterEngine {
                     }
                 }
                 // A speaker that is leaving speaks at once, and so does a run that has just ended.
+                // The answer to a click stays with the member who clicked.
                 DirectorAct::Actor { guid, act: Act::Say(line) }
                     if self.arena.acting.is_some() && !run.bind.shared_tick && run.outcome().is_none()
-                        && (guid == 0 || run.life(guid) == Some(Life::Alive)) =>
+                        && (guid == 0 || run.life(guid) == Some(Life::Alive))
+                        && !run.answers_click(&line) =>
                 {
                     run.bind.held_lines.push(self.said(guid, &line.pick(guid, now_ms)));
                 }
@@ -2005,6 +2009,19 @@ impl EncounterEngine {
                 if !self.in_rehearsal() {
                     out.rewards.push(EncounterReward { coins: chest.coins, ..Default::default() });
                 }
+            }
+            return;
+        }
+        if was_live && run.held_back(guid)
+            && let Some(text) = run.slot_of(guid)
+                .and_then(|i| def.actors.get(&def.roster[i].key)?.guarded_text_id)
+        {
+            let clock = format!("guarded:{}", self.arena.acting.unwrap_or_else(|| self.solo_guid()));
+            if let Some(run) = self.run.run.as_mut()
+                && run.bind.clocks.get(&clock).is_none_or(|&at| now_ms >= at + GUARDED_ANSWER_MS)
+            {
+                run.bind.clocks.insert(clock, now_ms);
+                out.replies.push(crate::chat::notice(text, 3));
             }
             return;
         }

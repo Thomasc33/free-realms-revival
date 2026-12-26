@@ -842,7 +842,12 @@ fn the_chest_that_ends_a_battle_gets_its_dot_when_it_can_be_claimed() {
     let shamans = ["shaman_1", "shaman_2", "shaman_3"].map(guid);
     let dots = |packets: &[Vec<u8>]| packets.iter()
         .filter(|p| p.starts_with(&[35, 0, 10, 0, 1, 0, 0, 0]) && p[8..16] == chest.to_le_bytes()).count();
-    let (mut now, mut at, mut quiet) = (2_000, chest_spot, 0);
+    // Too early, the click is told why, and a hammered button is not told every time.
+    for (at, answers) in [(1_100, 1), (1_200, 0), (2_700, 1)] {
+        let told = engine.handle(&gateway_packets::interact(chest), 77, chest_spot, BRAWLER, at).unwrap();
+        assert_eq!(notices(&told.replies, 1887), answers, "at {at}");
+    }
+    let (mut now, mut at, mut quiet) = (3_000, chest_spot, 0);
     while dots(&packets) == 0 {
         now += 500;
         assert!(now < 900_000, "the last guard never fell");
@@ -878,12 +883,16 @@ fn a_line_set_off_by_one_member_reaches_the_group() {
     file["kinds"]["grunt"]["max_health"] = json!(1);
     file["script"] = json!([{"id": "lines", "when": {"died": {"tag": "actor:first"}}, "do": [
         {"say": {"text_id": 1887, "how": "notice_yellow"}},
-        {"on": "actor:chief", "say": {"text_id": 4321, "how": "red"}}]}]);
+        {"on": "actor:chief", "say": {"text_id": 4321, "how": "red"}}]},
+        {"id": "sign", "when": {"talked": {"tag": "actor:sign"}}, "do": [
+            {"say": {"text_id": 1888, "how": "notice_green"}}]}]);
+    file["actors"]["sign"] = json!({"definition": "captive", "at": [2, 0, 0]});
     let (dir, mut alone) = engine_with(&[file]);
     open_gate(&dir, &mut alone);
     enter(&mut alone, 500, 1_000);
     let run = alone.fight_run().unwrap().definition();
-    let first = run.guid(Some(run.roster.iter().position(|slot| slot.key == "first").unwrap()));
+    let [first, sign] = ["first", "sign"]
+        .map(|key| run.guid(Some(run.roster.iter().position(|slot| slot.key == key).unwrap())));
     let lines = |packets: &[Vec<u8>]| {
         let spoken = packets.iter().filter(|p| p.starts_with(&[15, 0, 4, 0]) && p[12..16] == 4321_i32.to_le_bytes());
         (notices(packets, 1887), spoken.count())
@@ -898,6 +907,9 @@ fn a_line_set_off_by_one_member_reaches_the_group() {
     assert_eq!(lines(&hit), (0, 0), "only the one who struck would see them");
     assert_eq!(lines(&pair.tick_shared_run(&members, 2_100)), (1, 1));
     assert_eq!(lines(&pair.tick_shared_run(&members, 2_200)), (0, 0));
+    let read = pair.handle(&gateway_packets::interact(sign), 77, me, BRAWLER, 2_250).unwrap();
+    assert_eq!(notices(&read.replies, 1888), 1, "a sign answers its reader");
+    assert_eq!(notices(&pair.tick_shared_run(&members, 2_300), 1888), 0, "and nobody else");
 
     alone.tick(me, BRAWLER, 1_100).unwrap();
     assert_eq!(lines(&alone.attack(first, me, BRAWLER, 0, 2_000).unwrap().replies), (1, 1));

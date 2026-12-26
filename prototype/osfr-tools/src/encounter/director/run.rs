@@ -536,6 +536,17 @@ impl Run {
             })
     }
 
+    /// A notice that only answers the member who clicked (a sign read, a fire that will not
+    /// light): the click does nothing else.
+    pub(super) fn answers_click(&self, line: &wire::Line) -> bool {
+        use wire::How::{NoticeGreen, NoticeRed, NoticeYellow};
+        matches!(line.how, NoticeRed | NoticeGreen | NoticeYellow)
+            && self.def.script.iter().any(|rule| {
+                matches!(rule.when, Trigger::Talked { .. })
+                    && rule.steps.iter().all(|s| matches!(&s.action, Action::Brain(Act::Say(said)) if said == line))
+            })
+    }
+
     /// A guard with `tag` stands or is still to come (a wave not yet sent): its captive stays.
     pub(super) fn guarded(&self, tag: &str) -> bool {
         self.tagged(tag)
