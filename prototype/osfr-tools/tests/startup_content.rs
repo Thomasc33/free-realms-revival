@@ -223,7 +223,7 @@ fn the_start_promises_no_bonus_the_server_does_not_pay() {
     let quiet = startup_snapshot::decode_hex(QUIET_TAG).unwrap();
     let tags: Vec<&[u8]> = messages
         .iter()
-        .filter(|m| m[7..11] == [38, 0, 16, 0])
+        .filter(|m| m.get(7..11) == Some(&[38, 0, 16, 0][..]))
         .map(|m| &m[11..])
         .collect();
     assert_eq!(tags, [[&[4, 0, 0, 0, 85, 0, 0, 0][..], quiet.as_slice()].concat()]);
