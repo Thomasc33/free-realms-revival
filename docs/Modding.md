@@ -14,7 +14,8 @@ This is an unofficial fan project, not affiliated with Daybreak Game Company or 
 > **Share only what you made yourself.** The game's pictures and sounds belong to their owners. You may look at them on
 > your own computer, but do not put them in a mod you share, not even with small changes. Draw your own.
 
-Mods need version 0.5.0 or newer of the launcher and the server. [New things](#new-things) need the version after 0.5.
+Mods need version 0.5.0 or newer of the launcher and the server. [New things](#new-things)
+need 0.6.0 or newer, and [some of them](#what-needs-format-3) 0.7.0.
 
 - [Quick start](#quick-start)
 - [What is in a mod](#what-is-in-a-mod)
@@ -290,7 +291,7 @@ Our example, **Storyteller's Cap** (`examples/mods/story-hat`), is a new hat in 
 
 ### What needs format 3
 
-These came after the first release with new things. A mod that has one of them says `"format": 3`:
+These need version 0.7.0 or newer of the launcher and the server. A mod that has one of them says `"format": 3`:
 
 - a [place](#places) (`server/areas/`);
 - a realm event (`server/realm_events.json`);

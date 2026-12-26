@@ -25,7 +25,7 @@ Format 1 packs work with today's launcher: drop the pack's `.zip` on the Mods pa
 into the launcher's `mods` folder, and switch it on. Use one of the three `plus-looks` packs or
 `plus-town-sanctuary` at a time, because they replace the same pictures.
 
-Format 3 packs need a server that knows places (`server/areas/`); an older one says so.
+Format 3 packs need a server of version 0.7.0 or newer, which knows places (`server/areas/`); an older one says so.
 The events pack is format 3: a server that only knows format 2 has no realm events, and refuses the lines its enemies say.
 
 Format 2 packs need a launcher and a server with format 2. The outfit pack's clothes have the game's own class "All
