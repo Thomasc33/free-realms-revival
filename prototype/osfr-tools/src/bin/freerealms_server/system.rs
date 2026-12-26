@@ -520,6 +520,9 @@ mod tests {
             assert!(refused.contains("another user"), "{refused}");
             let after = rights(&given, &dir);
             assert!(after.contains("ID;"), "{after}");
+            // Back to the administrators, whose rights this program has. A rule for the owner may no longer
+            // count after another owner, so everybody may open the empty folder until it is gone.
+            assert!(icacls(&given, &["/setowner", "*S-1-5-32-544"]) && icacls(&given, &["/grant", "*S-1-1-0:F"]));
         }
         std::fs::remove_dir_all(&dir).unwrap();
     }

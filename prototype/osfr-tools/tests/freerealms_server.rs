@@ -490,8 +490,11 @@ fn the_next_command_puts_back_the_world_of_a_killed_restore() {
 /// Killed, or stopped by a full disk, after the world came in and before its keys and settings did.
 #[test]
 fn the_next_command_finishes_a_restore_or_import_without_its_keys() {
-    let (source, new, host) = (Host::new("source"), Host::new("again"), Host::new("again-host"));
+    let (source, home, mut new, host) = (Host::new("source"), Host::new("again-home"), Host::new("again"), Host::new("again-host"));
     source.setup();
+    // The test makes this one's folder itself: see `a_world_with_missing_files_is_moved_to_the_backups_and_not_deleted`.
+    home.setup();
+    new.data = home.data.join("again");
     source.ok(&["backup"]);
     let backup = only_backup(&source);
     let restore = ["restore", backup.to_str().unwrap(), "--yes"];
