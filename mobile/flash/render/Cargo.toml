@@ -1,0 +1,25 @@
+# Ruffle's wgpu renderer (`render/wgpu`), changed for this workspace. See README.md.
+[package]
+name = "ruffle_render_wgpu"
+version = "0.8.0"
+authors = ["Ruffle LLC <ruffle@ruffle.rs>"]
+edition = "2024"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/ruffle-rs/ruffle"
+publish = false
+
+[dependencies]
+bytemuck = { version = "1.25", features = ["derive"] }
+enum-map = "2.7"
+fnv = "1.0"
+futures = "0.3"
+image = { version = "0.25", default-features = false }
+indexmap = "2.13"
+ruffle_render = { git = "https://github.com/ruffle-rs/ruffle", rev = "a2040c9aea45a91f73cfef708bf5f8a9b74446a4", features = ["tessellator"] }
+smallvec = { version = "1.15", features = ["const_new", "union"] }
+swf = { git = "https://github.com/ruffle-rs/ruffle", rev = "a2040c9aea45a91f73cfef708bf5f8a9b74446a4" }
+tracing = "0.1"
+wgpu = { version = "31.0", default-features = false, features = ["std", "wgsl", "vulkan", "metal", "dx12"] }
+
+[features]
+render_debug_labels = []

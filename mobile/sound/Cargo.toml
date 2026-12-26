@@ -1,0 +1,22 @@
+[package]
+name = "fr-sound"
+description = "Plays the original Free Realms client's music, ambience and effects from a player's own files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+cpal = "0.18.2"
+fr-assets = { path = "../assets" }
+log = "0.4"
+rtrb = "0.3.2"
+
+[dependencies.symphonia]
+version = "0.6.1"
+default-features = false
+features = ["id3v1", "id3v2", "mp3", "ogg", "opt-simd", "pcm", "vorbis", "wav"]
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2 = "0.6.5"
+objc2-avf-audio = { version = "0.3.2", default-features = false, features = ["std", "AVAudioSession", "AVAudioSessionRoute", "AVAudioSessionTypes"] }

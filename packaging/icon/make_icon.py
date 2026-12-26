@@ -5,7 +5,7 @@
 """Draw the Free Realms Revival icon: one leaf on a night-blue tile, in the launcher's woodland colours.
 
 Original artwork drawn from the numbers below; no game art is read. Writes icon.svg, icon.ico,
-icon-256.png and icon-512.png here, and the installer pictures in ../windows/art.
+icon-256.png and icon-512.png here, the installer pictures in ../windows/art, and the phone apps' icons.
 Run: uv run packaging/icon/make_icon.py
 """
 from math import hypot
@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw
 
 HERE = Path(__file__).resolve().parent
 ART = HERE.parent / "windows" / "art"
+MOBILE = HERE.parent.parent / "mobile"
 SIZE = 512
 TILE = ["#376471", "#214557", "#102a3d"]
 RIM = "#f8ba48"
@@ -92,6 +93,16 @@ def draw(size, tile=True):
     return out.resize((size, size), Image.Resampling.LANCZOS)
 
 
+def phone(size, share):
+    """The leaf alone, `share` of the picture high, in the middle; the phone cuts the tile's corners itself."""
+    leaf = draw(size, tile=False)
+    leaf = leaf.crop(leaf.getbbox())
+    leaf = leaf.resize([round(side * size * share / leaf.height) for side in leaf.size], Image.Resampling.LANCZOS)
+    out = Image.new("RGBA", (size, size))
+    out.paste(leaf, ((size - leaf.width) // 2, (size - leaf.height) // 2))
+    return out
+
+
 def svg():
     def stops(name, colours):
         inner = "".join(f'<stop offset="{i / (len(colours) - 1):g}" stop-color="{c}"/>' for i, c in enumerate(colours))
@@ -130,6 +141,13 @@ def main():
     sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256]
     images = [draw(s) for s in sizes]
     images[-1].save(HERE / "icon.ico", sizes=[(s, s) for s in sizes], append_images=images[:-1], bitmap_format="bmp")
+
+    # iOS wants one picture without transparency; Android moves a leaf before a tile of its own (res/drawable).
+    whole = gradient((1024, 1024), TILE)
+    leaf = phone(1024, 0.68)
+    whole.paste(leaf, (0, 0), leaf)
+    whole.save(MOBILE / "ios/FreeRealms/Assets.xcassets/AppIcon.appiconset/icon.png", optimize=True)
+    phone(432, 0.46).save(MOBILE / "android/res/drawable-xxxhdpi/icon_leaf.png", optimize=True)
 
     # MSI pictures (Windows Installer draws its text over the white parts).
     side = Image.new("RGB", (493 * 2, 312 * 2), "white")

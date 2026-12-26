@@ -31,6 +31,10 @@ client.interact(npc_guid);
 client.chat("hello");
 ```
 
+The words behind text ids come from the player's locale plus our own rows in `data/release/locale-additions.json`, which
+is built in. The launcher writes those into the PC's files; here they join in memory (`load_names`), because a changed
+download would count as damaged. A row of the original always wins.
+
 Another realm is a `Realm` value instead of `solo.realm()`:
 
 | Field | From |
@@ -42,12 +46,14 @@ Another realm is a `Realm` value instead of `solo.realm()`:
 
 The login is the launcher's key-pair login (AUTH2). The protocol key is never in this repository or
 in the app: it is taken from the player's client and checked by its SHA-256. `Solo` keeps it in
-`device/client-login-key.bin`, after which `FreeRealms.exe` is no longer needed.
+`device/client-login-key.bin`, after which `FreeRealms.exe` is no longer needed. Without that file, as after a
+download on a phone, a solo world uses a key made at each start: its login never leaves the app. Before a
+visit to another world, `fr_fetch::program` brings the part of the program that has the key, and
+`keep_login_key` keeps it.
 
 ### Events
 
-`Zone`, `SelfMoved`, `Own`, `Added`, `Moved`, `Animated`, `Removed`, `Chat`, `System`, `Menu`,
-`Dialogue`, `QuestOffer`, `Packet`, `Expired`, `Disconnected`. What a renderer does with each is in the next section.
+`Zone`, `SelfMoved`, `Own`, `Added`, `Moved`, `Animated`, `Removed`, `Chat`, `System`, `Packet`, `Expired`, `Disconnected`. What a renderer does with each is in the next section.
 
 - `Own` is the player's own body with everything worn. It comes on arrival (perhaps first without
   clothes, a moment later with them) and again after a change of look, job or clothes.
@@ -55,7 +61,9 @@ in the app: it is taken from the player's client and checked by its SHA-256. `So
   scale, place and heading. The same guid can be added again with a new look.
 - `SelfMoved` is the server placing the player. `walk` is not echoed.
 - `Zone` ends every actor known so far. The client answers the zone change itself.
-- `Menu` (26/9), `Dialogue` (26/3) and `QuestOffer` (49/1) carry text ids; `text(id)` gives the words.
+- Everything else is a `Packet`. `wire/` reads them, one file per feature with its decoders and requests:
+  `wire::talk` has `menu` (26/9), `dialogue` (26/3) and `quest_offer` (49/1). They carry text ids;
+  `text(id)` gives the words.
   They can also come unasked, on arrival for example.
 - `Expired` or `Disconnected` is the last event. `Expired`: the server ended the session because it
   heard nothing from this client for a minute. It does not say so; the client notices that it stopped
@@ -90,10 +98,7 @@ while let Some(event) = client.next_event(Duration::ZERO) {
         Event::Removed { guid } => { actors.remove(&guid); }
         Event::Chat { speaker, name, text } => say(speaker, name, text),
         Event::System(text) => note(text),
-        Event::Menu(menu) => choose(menu),
-        Event::Dialogue(dialogue) => talk(dialogue),
-        Event::QuestOffer(offer) => quest(offer),
-        Event::Packet(_) => {}
+        Event::Packet(packet) => features.hear(&packet), // by `wire::Op`
         Event::Expired => enter_again(), // both: see "In the background"
         Event::Disconnected(why) => reconnect(why),
     }
@@ -145,13 +150,9 @@ no model in the packs.
   as a `Chat` with `speaker == client.guid()`, so do not print it when sending.
 - Send with `client.chat(text)`.
 - A tap on an actor with `interactable`: `client.interact(guid)`. The server wants the player near it.
-  The answer is a `Menu`; NPCs may also speak at once. Send the player's answer with `client.send`:
-
-  | To | Bytes |
-  |---|---|
-  | `Menu` | `26, 0, 10, 0`, `guid` (u64), the choice's `id` (i32) |
-  | `Dialogue` | `26, 0, 6, 0`, the choice's `id` (i32) |
-  | `QuestOffer` | `49, 0, 2, 0, 0, 0`, `quest` (u32), `1` for yes or `0` for no |
+  The answer is a menu (`wire::talk::menu`); NPCs may also speak at once. Send the player's answer
+  with `client.send`: `talk::select(guid, id)` for a menu, `talk::answer(id)` for a dialogue and
+  `talk::answer_quest(quest, yes)` for an offer.
 
   Numbers are little-endian. The server closes a dialogue with the `Packet` `26, 0, 4, 0`.
 
@@ -211,9 +212,8 @@ move to the background: starting again in the same process took 0.7 s on a PC an
 **Android** can keep the process for a long time, freeze it or kill it. Do the same in `onStop`.
 Loopback sockets need the `INTERNET` permission too.
 
-**Other apps on the device** can reach loopback ports. The solo server opens the world's UDP port and,
-when it is free, the card game's; there is no login port or key broker, whose limits every program on
-the device would share. The world wants a ticket that only the login inside the app gives. A program
+**Other apps on the device** can reach loopback ports. The solo server opens the world's UDP port and
+nothing else; there is no login port or key broker, whose limits every program on the device would share. The world wants a ticket that only the login inside the app gives. A program
 that kept opening connections to the world's port did not keep the player out.
 
 **Tried** with `examples/phone.sh`, on a Mac and in an iPhone simulator (iOS 27): the process frozen
@@ -236,7 +236,7 @@ whole Mac; solo play no longer uses TCP to log in. **Not tried:** a real iPhone 
   the renderer's job.
 - Characters are created with the client's four starting looks; `NativeCreation` allows any other.
 - The solo player is not made an admin, as the PC launcher does.
-- The card game's fixed port (17782) is opened when free; the client here does not use it.
+- The card game's port (17782) is not opened, because the client here has no card game (`Solo::start`).
 - Server events are printed to standard output, as on the desktop.
 
 ### Memory, start and size

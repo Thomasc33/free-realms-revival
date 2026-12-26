@@ -29,11 +29,17 @@ Not covered by our licence (it stays under its own terms):
   (087414c), of the GameplayFootball / Google Research Football lineage. The adapted material retains
   its Apache License 2.0 terms (LICENSE-Apache-2.0.txt).
   Copyright 2019 Google LLC & Bastiaan Konings
+- The native client's animation reader (mobile/assets/src/gr2), ported to Rust from nwn2mdk by Arbos (Apache-2.0).
+  Its decompressor comes from the granny decoder of berenm's xoreos-tools (Boost Software License 1.0).
+- The native client's terrain reader (mobile/assets/src/terrain.rs), which follows the chunk layout of
+  ForgeLightToolkit (MIT). Copyright (c) 2023 EDITz
+  mobile/THIRD-PARTY.txt has the MIT and Boost licence texts.
 
 Pictures of the game
 
 - site/assets/game/, site/assets/img/social.png and launcher/assets/ui/flight.mjpg were recorded in the running
-  game. They are not covered by this project's license: Free Realms and its art belong to their owners.
+  game. Nine of site/assets/game/ are also in the app for iPhone and iPad, which shows them during its download. None
+  of these pictures is covered by this project's license: Free Realms and its art belong to their owners.
 
 Libraries
 
@@ -62,6 +68,12 @@ Credits
 - FreeRealmsLocaleTools, used to build the client's text packs.
 - fr-adr-toolkit, used to check our reading of the client's actor and model files.
 - nwn2mdk (Arbos), whose description of the animation format helped us write movements for new models.
+- ForgeLightToolkit (EDITzDev), nwn2mdk (Arbos) and xoreos-tools (berenm), for the terrain and animation formats the
+  native client reads.
+- Ruffle (https://github.com/ruffle-rs/ruffle at a2040c9aea45a91f73cfef708bf5f8a9b74446a4, MIT or Apache-2.0) plays the
+  original client's Flash movies in the native client. mobile/flash/render is a changed copy of its wgpu renderer, and
+  mobile/flash/asc has its ActionScript 3 library, compiled. It contains a part of the font Noto Sans (SIL Open Font
+  License 1.1, in mobile/THIRD-PARTY.txt).
 - League-Soccer (awest813) and GameplayFootball, for the soccer ball physics and AI we adapted (Apache-2.0).
 - The Free Realms Wiki on Fandom and its editors.
 - Everyone who kept Free Realms alive after 2014.

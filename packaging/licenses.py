@@ -30,13 +30,14 @@ PROGRAMS = {
     "phone": ("mobile/app/Cargo.toml", ["aarch64-apple-ios", "aarch64-linux-android"]),
 }
 # Libraries published without their licence text: {file in upstream/, from the library's own repository: its libraries}.
-# rust-dispatch has no such file anywhere, so that one is the MIT text with the author that its Cargo.toml names.
+# rust-dispatch and intl_pluralrules have no such file anywhere: theirs is the MIT text with the authors that their Cargo.toml names.
 UPSTREAM = {
     "accesskit-apache": "accesskit_winit", "accesskit": "accesskit.*", "atspi": "atspi.*", "clipboard-win": "clipboard-win",
     "egui": "ecolor|eframe|egui.*|emath|epaint", "gilrs": "gilrs.*", "objc2": "objc2.*|objc-sys|block2|dispatch2",
     "profiling": "profiling", "rust-dispatch": "dispatch", "zune-image": "zune-.*",
     "android-ndk-rs": "ndk-context", "dasp": "dasp_.*", "jni": "jni|jni-macros", "jni-sys": "jni-sys.*",
-    "ndk": "ndk|ndk-sys", "rspirv": "spirv",
+    "ndk": "ndk|ndk-sys", "rspirv": "spirv", "bitter": "bitter", "fluent-langneg": "fluent-langneg",
+    "fluent-templates": "fluent-template-macros", "gc-arena": "gc-arena-derive", "intl-pluralrules": "intl_pluralrules", "lyon": "lyon.*",
 }
 MORE = {"epaint_default_fonts": "fonts/*.txt"}  # {library: licence files of the things inside it}
 # What is not from Rust: {program: the texts, put together by hand from the official sources}. The phone app has none of these.
@@ -83,13 +84,20 @@ def read(path):
 
 
 def shipped(crate, *beginnings):
-    folder = Path(crate["manifest_path"]).parent
+    return beside(Path(crate["manifest_path"]).parent, *beginnings)
+
+
+def beside(folder, *beginnings):
     return sorted(path for path in folder.iterdir() if path.is_file() and path.name.lower().startswith(beginnings))
 
 
 def missing_text(crate, licence):
     """The licence of a library for which cargo-about knows only the general wording, without its authors."""
     own = shipped(crate, "licen", "copying")
+    if not own and (crate["source"] or "").startswith("git+"):
+        # A part of a repository that keeps its licence at the top: .../checkouts/NAME/COMMIT.
+        top = next(folder for folder in Path(crate["manifest_path"]).parents if folder.parent.parent.name == "checkouts")
+        own = beside(top, "licen", "copying")
     named = [path for path in own if licence.split("-")[0].lower() in path.name.lower()]
     if own:
         return [read(path) for path in named or own]
@@ -156,6 +164,14 @@ def embedded(name):
     return [f"{LINE}\n{group['what']}\n{LINE}\n\n{read(ROOT / group['text']).strip()}\n" for group in groups if "text" in group]
 
 
+def source(crate):
+    """Where the code of a library came from."""
+    address, _, commit = (crate["source"] or "").removeprefix("git+").partition("#")
+    if commit:
+        return f"{address.partition('?')[0].removesuffix('.git')}/tree/{commit}"
+    return f"https://crates.io/crates/{crate['name']}/{crate['version']}"
+
+
 def render(name):
     path, targets = PROGRAMS[name]
     found = libraries(ROOT / path, targets)
@@ -177,9 +193,8 @@ def render(name):
     for crate in crates:
         if f"{crate['name']} {crate['version']}" not in covered:
             fail(f"{crate['name']} {crate['version']} has no licence text")
-    listed = sorted({f"{crate['name']} {crate['version']}: {crate['license'] or 'see below'}. "
-                     f"https://crates.io/crates/{crate['name']}/{crate['version']}" for crate in crates})
-    out = [f"The {name} of Free Realms Revival contains the Rust libraries below, on one kind of computer or another.\n"
+    listed = sorted({f"{crate['name']} {crate['version']}: {crate['license'] or 'see below'}. {source(crate)}" for crate in crates})
+    out = [f"The {'phone game' if name == 'phone' else name} of Free Realms Revival contains the Rust libraries below, on one kind of computer or another.\n"
            "Each stays under its own licence; the texts follow the list, and then those of the parts that are not in the list. The project's own licence is AGPL-3.0-or-later.\n"
            "Written by packaging/licenses.py. Do not edit.\n", "\n".join(listed) + "\n"]
     for text, users in sorted(texts.values(), key=lambda entry: (sorted(entry[1]), entry[0])):

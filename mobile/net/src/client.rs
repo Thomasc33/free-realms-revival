@@ -1,7 +1,8 @@
 //! One player's connection: the key-pair login (AUTH2), the character list and the world session.
 //! The protocol is `osfr-bot`'s, the client the server's own tests play with.
 use crate::{
-    packets::{Event, Reader, decode},
+    creator::Verdict,
+    packets::{Actor, Event, decode, listed},
     solo::Door,
 };
 use ed25519_dalek::SigningKey;
@@ -9,7 +10,6 @@ use osfr_tools::{
     chat,
     embedded::bot::{self, Bot, BotConfig, NativeLogin},
     identity::NativeCreation,
-    npc_interaction::NpcInteractRequest,
 };
 use std::{
     net::{IpAddr, SocketAddr},
@@ -30,6 +30,11 @@ const WALK_EVERY: Duration = Duration::from_millis(100);
 const MAX_EVENTS: usize = 32_768;
 /// (R) And their bytes: a realm may send large messages, and a phone has little memory.
 const MAX_EVENT_BYTES: usize = 64 << 20;
+/// The solo server ends the session of a character that it cannot load without a word to the client, and says why only
+/// in its log.
+pub const NOT_LET_IN: &str = "It was started, but your character did not get in. Either the save or a game file is damaged, or they do not fit together.";
+/// The same without a refusal: the server is slow, or put the character nowhere. That says nothing about the save.
+pub const NOT_IN_YET: &str = "It was started, but your character did not get in: it took too long. This device may be busy.";
 const TICK: Duration = Duration::from_millis(10);
 /// The server ends a session it has not heard from for this long (`idle_timeout`), without a word.
 const SILENCE: Duration = Duration::from_secs(60);
@@ -59,6 +64,13 @@ pub struct Realm {
 
 impl Realm {
     pub const BROKER_PORT: u16 = 20043;
+
+    /// A new `key`.
+    pub fn new_key() -> Result<[u8; 32], String> {
+        let mut key = [0; 32];
+        getrandom::getrandom(&mut key).map_err(|_| "no secure random numbers")?;
+        Ok(key)
+    }
 
     /// What the realm's owner enrolls: the public half of `key`.
     pub fn public_key(&self) -> [u8; 32] {
@@ -111,6 +123,8 @@ pub struct CharacterRow {
     pub guid: u64,
     pub name: String,
     pub model: i32,
+    /// How it looked when it was made: the login service knows nothing newer.
+    pub look: Actor,
 }
 
 /// Who enters the world.
@@ -124,16 +138,53 @@ pub enum Character {
     New(NativeCreation),
 }
 
-/// The account's playable characters.
+/// The account's playable characters. One that cannot be read is an error: left out, it would seem
+/// to be gone.
 pub fn characters(realm: &Realm) -> Result<Vec<CharacterRow>, String> {
     let rows = realm.open()?.characters()?;
     let row = |row: &bot::ListedCharacter| {
-        let mut look = Reader(&row.look);
-        look.text()?;
-        look.u64()?;
-        Some(CharacterRow { guid: row.guid, name: look.text()?, model: look.i32()? })
+        let look = listed(&row.look).ok_or_else(|| format!("character {} cannot be read", row.guid))?;
+        Ok(CharacterRow { guid: row.guid, name: look.name.clone(), model: look.model, look })
     };
-    Ok(rows.iter().filter(|listed| listed.status == 1).filter_map(row).collect())
+    rows.iter().filter(|listed| listed.status == 1).map(row).collect()
+}
+
+/// Whether a new character may have this name.
+pub fn check_name(realm: &Realm, first: &str, last: &str) -> Result<Verdict, String> {
+    Ok(Verdict::of_name(realm.open()?.check_name(first, last)?))
+}
+
+/// Make a character. Its guid, or why the server refuses; an error when it did not answer and there is no
+/// such character.
+pub fn create(realm: &Realm, new: &NativeCreation) -> Result<Result<u64, Verdict>, String> {
+    // Not in the `match`: that would hold the connection, and the solo server lets in one at a time.
+    let answer = realm.open()?.try_create(new);
+    let (code, guid) = match answer {
+        Ok(answer) => answer,
+        Err(error) => {
+            // It may be there all the same: the disk was full, or the connection broke, only after that.
+            let name = format!("{} {}", new.first_name, new.last_name);
+            let rows = characters(realm).unwrap_or_default();
+            let made = rows.iter().find(|row| row.name == name).ok_or_else(|| error.clone())?;
+            log::warn!("{} was made, but the answer was: {error}", made.guid);
+            return Ok(Ok(made.guid));
+        }
+    };
+    Ok(match Verdict::of_creation(code) {
+        Verdict::Good if guid != 0 => Ok(guid),
+        Verdict::Good => Err(Verdict::Trouble),
+        // One code for every name that may not be. The check says what is wrong with this one.
+        Verdict::Rude => Err(match check_name(realm, &new.first_name, &new.last_name) {
+            Ok(Verdict::Good) | Err(_) => Verdict::Rude,
+            Ok(why) => why,
+        }),
+        refused => Err(refused),
+    })
+}
+
+/// Delete a character for ever. False when the account has no such character.
+pub fn delete(realm: &Realm, guid: u64) -> Result<bool, String> {
+    realm.open()?.delete(guid)
 }
 
 enum Command {
@@ -192,7 +243,11 @@ impl Client {
         bot.tap = Some(Vec::new());
         if let Err(error) = bot.login() {
             bot.disconnect();
-            return Err(format!("world server: {error}"));
+            return Err(match Door::world(realm) {
+                Some(world) if world.refused(guid) => NOT_LET_IN.into(),
+                Some(_) if error.contains("timed out") => NOT_IN_YET.into(),
+                _ => format!("world server: {error}"),
+            });
         }
         let (commands, inbox) = channel();
         let (outbox, events) = sync_channel(MAX_EVENTS);
@@ -200,10 +255,18 @@ impl Client {
         let reason = ended.clone();
         let unread = Arc::<AtomicUsize>::default();
         let waiting = unread.clone();
+        let world = Door::world(realm);
+        let mut there = false;
+        // The solo server is asked itself: it can end a session without a word.
+        let mut gone = move || {
+            let was = there;
+            there = world.as_ref().is_some_and(|world| world.plays(guid));
+            was && !there
+        };
         let thread = std::thread::Builder::new()
             .name("realm-client".into())
             .spawn(move || {
-                let end = play(&mut bot, guid, &inbox, &outbox, &waiting, SILENCE)
+                let end = play(&mut bot, guid, &inbox, &outbox, &waiting, SILENCE, &mut gone)
                     .unwrap_or_else(Event::Disconnected);
                 if end == Event::Expired {
                     bot.hang_up(); // Nobody is there to take what is still unsent.
@@ -257,10 +320,9 @@ impl Client {
         self.send(&chat::local_request(text));
     }
 
-    /// Click on an actor. What follows is mostly an `Event::Menu` or `Event::Dialogue`; a shop
-    /// arrives as `Event::Packet`.
+    /// Click on an actor. What follows is an `Event::Packet` that `wire::talk` reads.
     pub fn interact(&self, guid: u64) {
-        self.send(&NpcInteractRequest { target: guid, trailing_flag: false }.encode());
+        self.send(&crate::wire::talk::interact(guid));
     }
 
     /// Any other request, without its tunnel header.
@@ -349,6 +411,7 @@ fn play(
     events: &SyncSender<Event>,
     unread: &AtomicUsize,
     silence: Duration,
+    gone: &mut dyn FnMut() -> bool,
 ) -> Result<Event, String> {
     let mut pulse = Pulse::new(silence);
     let (mut place, mut sent) = (None, None::<Instant>);
@@ -384,7 +447,7 @@ fn play(
             sent = Some(Instant::now());
         }
         bot.pump(TICK)?;
-        if pulse.over(bot)? {
+        if pulse.over(bot)? || gone() {
             return Ok(Event::Expired);
         }
     }
@@ -451,7 +514,7 @@ mod tests {
         .unwrap();
         let (_commands, inbox) = channel();
         let (outbox, _events) = sync_channel(8);
-        let end = play(&mut bot, 1, &inbox, &outbox, &AtomicUsize::new(0), silence);
+        let end = play(&mut bot, 1, &inbox, &outbox, &AtomicUsize::new(0), silence, &mut || false);
         assert_eq!(end, Ok(Event::Expired));
         assert!(began.elapsed() >= lives, "a quiet server that answers is not reported");
         server.join().unwrap();

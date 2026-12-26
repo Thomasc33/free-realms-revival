@@ -1,0 +1,284 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		F00000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2700;
+			};
+			buildConfigurationList = F00000000000000000000010;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = F00000000000000000000002;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = F00000000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				F00000000000000000000004 /* FreeRealms */,
+			);
+		};
+		F00000000000000000000100 /* scenery.webp in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = F00000000000000000000200 /* scenery.webp */;
+		};
+		F00000000000000000000101 /* snowhill.webp in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = F00000000000000000000201 /* snowhill.webp */;
+		};
+		F00000000000000000000102 /* friends.webp in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = F00000000000000000000202 /* friends.webp */;
+		};
+		F00000000000000000000103 /* home.webp in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = F00000000000000000000203 /* home.webp */;
+		};
+		F00000000000000000000104 /* pet.webp in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = F00000000000000000000204 /* pet.webp */;
+		};
+		F00000000000000000000105 /* race.webp in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = F00000000000000000000205 /* race.webp */;
+		};
+		F00000000000000000000106 /* fight.webp in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = F00000000000000000000206 /* fight.webp */;
+		};
+		F00000000000000000000107 /* dragon.webp in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = F00000000000000000000207 /* dragon.webp */;
+		};
+		F00000000000000000000108 /* phoenix.webp in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = F00000000000000000000208 /* phoenix.webp */;
+		};
+		F00000000000000000000200 /* scenery.webp */ = {
+			isa = PBXFileReference;
+			name = scenery.webp;
+			path = ../../site/assets/game/scenery.webp;
+			sourceTree = SOURCE_ROOT;
+		};
+		F00000000000000000000201 /* snowhill.webp */ = {
+			isa = PBXFileReference;
+			name = snowhill.webp;
+			path = ../../site/assets/game/snowhill.webp;
+			sourceTree = SOURCE_ROOT;
+		};
+		F00000000000000000000202 /* friends.webp */ = {
+			isa = PBXFileReference;
+			name = friends.webp;
+			path = ../../site/assets/game/friends.webp;
+			sourceTree = SOURCE_ROOT;
+		};
+		F00000000000000000000203 /* home.webp */ = {
+			isa = PBXFileReference;
+			name = home.webp;
+			path = ../../site/assets/game/home.webp;
+			sourceTree = SOURCE_ROOT;
+		};
+		F00000000000000000000204 /* pet.webp */ = {
+			isa = PBXFileReference;
+			name = pet.webp;
+			path = ../../site/assets/game/pet.webp;
+			sourceTree = SOURCE_ROOT;
+		};
+		F00000000000000000000205 /* race.webp */ = {
+			isa = PBXFileReference;
+			name = race.webp;
+			path = ../../site/assets/game/race.webp;
+			sourceTree = SOURCE_ROOT;
+		};
+		F00000000000000000000206 /* fight.webp */ = {
+			isa = PBXFileReference;
+			name = fight.webp;
+			path = ../../site/assets/game/fight.webp;
+			sourceTree = SOURCE_ROOT;
+		};
+		F00000000000000000000207 /* dragon.webp */ = {
+			isa = PBXFileReference;
+			name = dragon.webp;
+			path = ../../site/assets/game/dragon.webp;
+			sourceTree = SOURCE_ROOT;
+		};
+		F00000000000000000000208 /* phoenix.webp */ = {
+			isa = PBXFileReference;
+			name = phoenix.webp;
+			path = ../../site/assets/game/phoenix.webp;
+			sourceTree = SOURCE_ROOT;
+		};
+		F00000000000000000000014 /* Pictures */ = {
+			isa = PBXGroup;
+			children = (
+				F00000000000000000000200 /* scenery.webp */,
+				F00000000000000000000201 /* snowhill.webp */,
+				F00000000000000000000202 /* friends.webp */,
+				F00000000000000000000203 /* home.webp */,
+				F00000000000000000000204 /* pet.webp */,
+				F00000000000000000000205 /* race.webp */,
+				F00000000000000000000206 /* fight.webp */,
+				F00000000000000000000207 /* dragon.webp */,
+				F00000000000000000000208 /* phoenix.webp */,
+			);
+			name = Pictures;
+			sourceTree = "<group>";
+		};
+		F00000000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				F00000000000000000000005 /* FreeRealms */,
+				F00000000000000000000014 /* Pictures */,
+				F00000000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		F00000000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F00000000000000000000006 /* FreeRealms.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		F00000000000000000000004 /* FreeRealms */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F00000000000000000000011;
+			buildPhases = (
+				F00000000000000000000007 /* Sources */,
+				F00000000000000000000008 /* Frameworks */,
+				F00000000000000000000009 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				F00000000000000000000005 /* FreeRealms */,
+			);
+			name = FreeRealms;
+			productName = FreeRealms;
+			productReference = F00000000000000000000006 /* FreeRealms.app */;
+			productType = "com.apple.product-type.application";
+		};
+		F00000000000000000000005 /* FreeRealms */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = FreeRealms;
+			sourceTree = "<group>";
+		};
+		F00000000000000000000006 /* FreeRealms.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = FreeRealms.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		F00000000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F00000000000000000000008 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F00000000000000000000009 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F00000000000000000000100 /* scenery.webp in Resources */,
+				F00000000000000000000101 /* snowhill.webp in Resources */,
+				F00000000000000000000102 /* friends.webp in Resources */,
+				F00000000000000000000103 /* home.webp in Resources */,
+				F00000000000000000000104 /* pet.webp in Resources */,
+				F00000000000000000000105 /* race.webp in Resources */,
+				F00000000000000000000106 /* fight.webp in Resources */,
+				F00000000000000000000107 /* dragon.webp in Resources */,
+				F00000000000000000000108 /* phoenix.webp in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F00000000000000000000010 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F00000000000000000000012 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F00000000000000000000011 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F00000000000000000000013 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F00000000000000000000012 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		F00000000000000000000013 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				FR_LIBRARY_DIR = "$(SRCROOT)/../target/aarch64-apple-ios/release";
+				"FR_LIBRARY_DIR[sdk=iphonesimulator*]" = "$(SRCROOT)/../target/aarch64-apple-ios-sim/release";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				LIBRARY_SEARCH_PATHS = "$(FR_LIBRARY_DIR)";
+				MARKETING_VERSION = 0.1.0;
+				OTHER_LDFLAGS = (
+					"-lfr_app",
+					"-framework",
+					CFNetwork,
+					"-framework",
+					AVFAudio,
+					"-framework",
+					AudioToolbox,
+					"-framework",
+					Metal,
+					"-framework",
+					Network,
+					"-framework",
+					QuartzCore,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "org.freerealmsrevival.client";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_OBJC_BRIDGING_HEADER = FreeRealms/Client.h;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+	};
+	rootObject = F00000000000000000000001 /* Project object */;
+}

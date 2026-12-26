@@ -11,6 +11,16 @@ pub enum StartingLook {
     PixieFemale = 3,
 }
 
+impl StartingLook {
+    pub fn female(self) -> bool {
+        matches!(self, Self::HumanFemale | Self::PixieFemale)
+    }
+
+    pub fn pixie(self) -> bool {
+        matches!(self, Self::PixieMale | Self::PixieFemale)
+    }
+}
+
 /// The character the original creator opens with. `client` holds the player's own `Resources`.
 /// Its ids are creator item ids: the item mappings lead to an item definition, whose PARAM2
 /// (column 25) is the id the server is sent (`osfr_tools::identity`, `pinned_looks`).
@@ -31,12 +41,11 @@ pub fn new_character(
     let item = |at: usize| find(&mappings, cell(&set, at)?);
     let id = |at: usize| find(&params, item(at)?);
     let clothes = row(&tables.join("CharacterCreateItemClothingSets.txt"), item(12)?)?;
-    let pixie = matches!(look, StartingLook::PixieMale | StartingLook::PixieFemale);
     let mut choices = [0; 21];
     choices[0] = cell(&set, 4)?; // model
     choices[1] = id(13)?; // head
     choices[2] = id(6)?; // hair
-    choices[3] = id(if pixie { 11 } else { 9 })?; // (R) wings, or facial hair
+    choices[3] = id(if look.pixie() { 11 } else { 9 })?; // (R) wings, or facial hair
     choices[4] = id(10)?; // face paint
     choices[5] = id(5)?; // skin
     choices[7] = cell(&clothes, 4)?; // feet
@@ -45,16 +54,20 @@ pub fn new_character(
     choices[18] = id(8)?; // eyes
     choices[19] = id(7)?; // hair colour
     choices[20] = 1; // (R) location, as in a character the original client created
-    Ok(NativeCreation {
+    Ok(creation(choices, first_name, last_name))
+}
+
+pub(crate) fn creation(choices: [i32; 21], first_name: &str, last_name: &str) -> NativeCreation {
+    NativeCreation {
         first_name: first_name.into(),
         last_name: last_name.into(),
         temporary_first_name: String::new(),
         temporary_last_name: String::new(),
         choices,
-    })
+    }
 }
 
-fn read(path: &Path) -> Result<String, String> {
+pub(crate) fn read(path: &Path) -> Result<String, String> {
     fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))
 }
 
@@ -72,7 +85,12 @@ fn row(path: &Path, id: i32) -> Result<Vec<String>, String> {
         .ok_or(format!("{} has no row {id}", path.display()))
 }
 
-fn column(path: &Path, at: usize) -> Result<HashMap<i32, i32>, String> {
+/// All rows of a table that begin with a number.
+pub(crate) fn table(path: &Path) -> Result<Vec<Vec<String>>, String> {
+    Ok(rows(&read(path)?).map(|(_, cells)| cells.into_iter().map(str::to_owned).collect()).collect())
+}
+
+pub(crate) fn column(path: &Path, at: usize) -> Result<HashMap<i32, i32>, String> {
     Ok(rows(&read(path)?)
         .filter_map(|(id, cells)| Some((id, cells.get(at)?.parse().ok()?)))
         .collect())

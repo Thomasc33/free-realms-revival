@@ -1,0 +1,15 @@
+[package]
+name = "fr-driving"
+description = "Kart racing and demolition derby without graphics: the car, the arena's collision and the packets"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+fr-assets = { path = "../assets" }
+freerealms-net = { path = "../net" }
+glam = "0.34"
+
+[dev-dependencies]
+serde_json = "1"

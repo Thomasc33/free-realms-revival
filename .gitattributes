@@ -6,3 +6,6 @@
 # Their SHA-256 is in the launcher (packaging/packs.py): the same bytes on every computer.
 /packs/** -text
 /launcher/assets/packs.json text eol=lf
+
+# A sealed world names the SHA-256 of these files.
+/mobile/app/tests/world-0.6/** -text
