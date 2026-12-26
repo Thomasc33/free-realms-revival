@@ -512,17 +512,16 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         private_dir(&dir).unwrap();
         assert!(!imp::foreign(&dir));
-        // Only an administrator may give a folder away. Refused, it keeps its rights, here the inherited ones.
+        // Only an administrator may give a folder away. Refused, it keeps its rights.
         let given = dir.join("given");
         std::fs::create_dir(&given).unwrap();
+        // Set before it is given away, so that the test can still remove it.
+        assert!(icacls(&given, &["/grant", "*S-1-1-0:F"]));
         if icacls(&given, &["/setowner", "*S-1-5-32-545"]) {
+            let before = rights(&given, &dir);
             let refused = private_dir(&given).unwrap_err();
             assert!(refused.contains("another user"), "{refused}");
-            let after = rights(&given, &dir);
-            assert!(after.contains("ID;"), "{after}");
-            // Back to the administrators, whose rights this program has. A rule for the owner may no longer
-            // count after another owner, so everybody may open the empty folder until it is gone.
-            assert!(icacls(&given, &["/setowner", "*S-1-5-32-544"]) && icacls(&given, &["/grant", "*S-1-1-0:F"]));
+            assert_eq!(rights(&given, &dir), before);
         }
         std::fs::remove_dir_all(&dir).unwrap();
     }
