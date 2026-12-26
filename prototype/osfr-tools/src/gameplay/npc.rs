@@ -1512,6 +1512,14 @@ impl Gameplay {
                             granted_items: outcome.granted,
                             ..Outcome::default()
                         };
+                        // The client's Sell page shows nothing for a refused sale.
+                        if subtype == 5
+                            && outcome.result_code != crate::coin_shop::RESULT_SUCCESS
+                        {
+                            out.replies.push(chat::system(
+                                "That was not sold. You may be wearing it, or it cannot be sold.",
+                            ));
+                        }
                         // F3: a kart bought in a mechanic's window is a loadout at once (66/43's
                         // rule), not only at the next garage visit.
                         if out.changed {

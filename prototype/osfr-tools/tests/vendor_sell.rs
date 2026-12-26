@@ -530,7 +530,7 @@ fn sell_without_an_open_shop_or_out_of_range_is_refused_visibly() {
     let mut counter = Counter::new(100, |_| {});
     counter.refused(
         "never opened",
-        &sell_packet(0, SELLABLE_INSTANCE, 1),
+        &sell_packet(VENDOR_ID, SELLABLE_INSTANCE, 1),
         coin_shop::RESULT_INVALID_MERCHANT,
     );
     // Opened, then closed by the native 66/46 hide.
@@ -538,7 +538,7 @@ fn sell_without_an_open_shop_or_out_of_range_is_refused_visibly() {
     counter.service.close(VENDOR_ID).unwrap();
     counter.refused(
         "after close",
-        &sell_packet(0, SELLABLE_INSTANCE, 1),
+        &sell_packet(VENDOR_ID, SELLABLE_INSTANCE, 1),
         coin_shop::RESULT_INVALID_MERCHANT,
     );
     // Opened, then the player walks away.
@@ -550,15 +550,29 @@ fn sell_without_an_open_shop_or_out_of_range_is_refused_visibly() {
     ];
     counter.refused(
         "out of range",
-        &sell_packet(0, SELLABLE_INSTANCE, 1),
+        &sell_packet(VENDOR_ID, SELLABLE_INSTANCE, 1),
         coin_shop::RESULT_INVALID_MERCHANT,
     );
     counter.zone += 1;
     counter.refused(
         "other zone",
-        &sell_packet(0, SELLABLE_INSTANCE, 1),
+        &sell_packet(VENDOR_ID, SELLABLE_INSTANCE, 1),
         coin_shop::RESULT_INVALID_MERCHANT,
     );
+}
+
+/// The gamedock Coin Shop window sells with no NPC near: it names no merchant.
+#[test]
+fn the_coin_shop_window_sells_once_with_no_vendor_open() {
+    let mut counter = Counter::new(100, |_| {});
+    let packet = sell_packet(0, SELLABLE_INSTANCE, 1);
+    let sold = counter.send(&packet).unwrap();
+    assert_eq!(sold.result_code, RESULT_OK);
+    let paid = parse_completion(sold.replies.last().unwrap()).price;
+    assert!(paid > 0);
+    assert_eq!(counter.state().coins, 100 + paid);
+    counter.refused("the item is gone", &packet, coin_shop::RESULT_INVALID_ITEM);
+    assert_eq!(counter.state().coins, 100 + paid);
 }
 
 #[test]

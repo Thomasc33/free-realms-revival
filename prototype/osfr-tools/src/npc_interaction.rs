@@ -1117,7 +1117,8 @@ impl NpcInteraction {
     }
 
     /// Route Coin Store requests. Buys, sells and buy-backs (165/4, 5, 12) need the open shop and
-    /// range; the rest (165/2 definitions, 165/8 list, 165/14 gift) are session-free and stateless.
+    /// range, except a buy or sell from the gamedock Coin Shop window; the rest (165/2 definitions,
+    /// 165/8 list, 165/14 gift) are session-free and stateless.
     ///
     /// A rejected sell (165/5) is answered with a client-readable 165/6 failure completion
     /// instead of an error, so the native window is told the sale did not happen (W148). A rejected
@@ -1147,7 +1148,12 @@ impl NpcInteraction {
                 && le::u32(packet, 12) == Some(u32::MAX)
                 && shop.window_lists(item)
         });
-        let session_free = window_item.is_some() || [2, 8, 14].into_iter().any(is);
+        // The same window's Sell page names no merchant either (`00c77030`), and no NPC shop need be
+        // open for it. The price does not depend on the merchant, and the shop's own sale still
+        // checks that the item is owned, free, not worn and sellable.
+        let window_sale = is_sell && packet.len() == 20 && le::u64(packet, 4) == Some(0);
+        let session_free =
+            window_item.is_some() || window_sale || [2, 8, 14].into_iter().any(is);
         let result = (if window_item.is_some_and(|item| shop.window_buy_disabled(item)) {
             Err(NpcInteractionError::InvalidOption)
         } else if session_free {
