@@ -281,10 +281,11 @@ fn submit_guild_name(guild: u64, name: &str) -> Vec<u8> {
     bytes
 }
 
+/// The client's order (`00c0f830`): the player, the guild, the name.
 fn invite(guild: u64, target: u64, name: &str) -> Vec<u8> {
     let mut bytes = vec![129, 0, 3, 0];
-    bytes.extend(guild.to_le_bytes());
     bytes.extend(target.to_le_bytes());
+    bytes.extend(guild.to_le_bytes());
     string(&mut bytes, name);
     bytes
 }
@@ -490,8 +491,16 @@ fn invite_accept_presence_and_guild_chat_reach_the_real_router() {
     // The target accepts: 27 to the inviter, 17 and 22 to the joiner.
     let accepted = route(&mut rig, 1, &one_guid(8, guild));
     assert!(has(&accepted, 0, 27), "inviter accept notice");
-    assert!(has(&accepted, 1, 17), "joiner member status");
-    assert!(has(&accepted, 1, 22), "joiner roster");
+    assert!(has(&accepted, 0, 17), "inviter sees the new member");
+    // The client drops a member status of a guild it has no roster of (`00b1d7d0`).
+    // The roster after it redraws the list, which the status gave a second row.
+    let joiner: Vec<u16> = accepted
+        .iter()
+        .filter(|d| d.recipient == SessionId(18))
+        .map(|d| family_sub(d).1)
+        .filter(|sub| [17, 22].contains(sub))
+        .collect();
+    assert_eq!(joiner, [22, 17, 22], "roster, join line, roster");
     assert_eq!(
         rig.world.guilds.store().guild_guid_for(GUIDS[1]),
         Some(guild)
@@ -542,6 +551,60 @@ fn invite_accept_presence_and_guild_chat_reach_the_real_router() {
             .iter()
             .any(|d| d.recipient == SessionId(18) && family_sub(d).1 == 17)
     );
+}
+
+/// `Guild.Invite(guild, player, 0)` from a friend row, then Decline, a second try and Accept.
+#[test]
+fn an_invite_by_guid_can_be_declined_sent_again_and_accepted() {
+    if !super::tests::test_support::bin_test_target("t006") {
+        return;
+    }
+    let mut rig = rig("invite-guid", true);
+    let guild = rig.world.guilds.store().guild_guid_for(GUIDS[0]).unwrap();
+    for (answer, notice) in [(9, 28), (8, 27)] {
+        let sent = route(&mut rig, 0, &invite(guild, GUIDS[1], "0"));
+        assert!(has(&sent, 1, 24), "invitee pop-up");
+        assert!(!has(&sent, 0, 23), "no error for the inviter");
+        let answered = route(&mut rig, 1, &one_guid(answer, guild));
+        assert!(has(&answered, 0, notice), "the inviter reads the answer");
+        assert!(!rig.world.guilds.store().has_pending_invite(GUIDS[1]));
+    }
+    assert_eq!(rig.world.guilds.store().guild_guid_for(GUIDS[1]), Some(guild));
+}
+
+/// Whoever cannot get the pop-up (nobody of that name, an unknown GUID, a player who left) is
+/// "not found" each time, and leaves nothing behind that blocks a later invitation.
+#[test]
+fn an_invite_nobody_can_receive_gets_a_line_and_blocks_nothing() {
+    if !super::tests::test_support::bin_test_target("t006") {
+        return;
+    }
+    let mut rig = rig("invite-nobody", true);
+    let guild = rig.world.guilds.store().guild_guid_for(GUIDS[0]).unwrap();
+    let refused = |rig: &mut Rig, target, name: &str| {
+        for _ in 0..2 {
+            let sent = route(rig, 0, &invite(guild, target, name));
+            assert_eq!(sent.len(), 1, "{target} {name:?}");
+            assert!(has(&sent, 0, 23), "{target} {name:?}");
+            let key = b"GuildInvitePlayerNotFound";
+            assert!(sent[0].bytes.windows(key.len()).any(|part| part == key));
+        }
+    };
+    for (target, name) in [(0, "Nobody"), (0, ""), (0, "0"), (guild, ""), (999, "0"), (u64::MAX, "0")] {
+        refused(&mut rig, target, name);
+        assert!(!rig.world.guilds.store().has_pending_invite(target));
+    }
+
+    // The identity of a player who left stays known; a namesake who is here still gets it.
+    let away = rig.world.active_sessions.remove(&GUIDS[1]).unwrap();
+    refused(&mut rig, 0, NAMES[1]);
+    refused(&mut rig, GUIDS[1], "0");
+    assert!(!rig.world.guilds.store().has_pending_invite(GUIDS[1]));
+    rig.world.active_sessions.insert(GUIDS[1], away);
+    let mut namesake = identity(1);
+    namesake.character_guid = 5;
+    rig.world.identities.insert(5, namesake);
+    assert!(has(&route(&mut rig, 0, &invite(guild, 0, NAMES[1])), 1, 24));
 }
 
 #[test]

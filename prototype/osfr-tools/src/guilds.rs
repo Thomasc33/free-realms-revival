@@ -1491,18 +1491,18 @@ impl GuildService {
                 }
             }
             GuildRequest::Invite {
-                first_guid,
-                second_guid,
+                player_guid,
+                guild_guid: claimed,
                 player_name,
             } => {
                 let Some(guild_guid) = self.store.guild_guid_for(actor) else {
                     return out;
                 };
-                if first_guid != 0 && first_guid != guild_guid {
+                if claimed != 0 && claimed != guild_guid {
                     return out;
                 }
-                let target = if second_guid != 0 {
-                    Some(second_guid)
+                let target = if player_guid != 0 {
+                    Some(player_guid)
                 } else {
                     resolve(player_name.trim()).filter(|guid| *guid != 0)
                 };
@@ -1601,12 +1601,19 @@ impl GuildService {
                         }
                         let snapshot = self.snapshot(guild_guid);
                         let guild_name = self.guild_name(guild_guid);
+                        // The roster goes first: 129/17 for a guild the client has no record of
+                        // is dropped (`00b1d7d0`), and with it "You have joined the guild".
+                        if joined {
+                            self.push_full_data(&mut out, actor, guild_guid);
+                        }
                         out.messages.extend(self.notice_messages(
                             &notices,
                             &snapshot,
                             &guild_name,
                             Some(caller.name),
                         ));
+                        // That line also inserts the joiner's row, which the roster already had;
+                        // a repeated roster redraws the member list (`00b1ec10`).
                         if joined {
                             self.push_full_data(&mut out, actor, guild_guid);
                         }
@@ -2029,10 +2036,11 @@ pub fn decode_request(bytes: &[u8]) -> Result<GuildRequest, GuildProtocolError> 
         2 => GuildRequest::Delete {
             guild_guid: reader.u64()?,
         },
-        // Client writer `00c0f830`: two 8-byte GUIDs then an IString.
+        // Client writer `00c0f830`: the player (+0x10), the guild (+0x18), then the name. The
+        // script binding `00c10330` stores its first argument, the guild, at +0x18.
         3 => GuildRequest::Invite {
-            first_guid: reader.u64()?,
-            second_guid: reader.u64()?,
+            player_guid: reader.u64()?,
+            guild_guid: reader.u64()?,
             player_name: reader.string()?,
         },
         // Writers `00c0fba0`, `00c0fcc0`, `00c0f960`: two 8-byte GUIDs.
@@ -2115,9 +2123,10 @@ pub enum GuildRequest {
     Delete {
         guild_guid: u64,
     },
+    /// The player GUID is 0 when the player typed a name.
     Invite {
-        first_guid: u64,
-        second_guid: u64,
+        player_guid: u64,
+        guild_guid: u64,
         player_name: String,
     },
     Promote {

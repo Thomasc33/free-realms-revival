@@ -80,10 +80,11 @@ fn create(name: &str) -> Vec<u8> {
     bytes
 }
 
+/// The client's order (`00c0f830`): the player, the guild, the name.
 fn invite(guild: u64, target: u64, player: &str) -> Vec<u8> {
     let mut bytes = header(3);
-    bytes.extend_from_slice(&guild.to_le_bytes());
     bytes.extend_from_slice(&target.to_le_bytes());
+    bytes.extend_from_slice(&guild.to_le_bytes());
     push_string(&mut bytes, player);
     bytes
 }

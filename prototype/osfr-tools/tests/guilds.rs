@@ -341,10 +341,15 @@ fn all_supported_client_guild_request_bodies_decode() {
     invite.extend_from_slice(&1u64.to_le_bytes());
     invite.extend_from_slice(&2u64.to_le_bytes());
     push_string(&mut invite, "");
-    assert!(matches!(
+    assert_eq!(
         decode_request(&invite),
-        Ok(guilds::GuildRequest::Invite { .. })
-    ));
+        Ok(guilds::GuildRequest::Invite {
+            player_guid: 1,
+            guild_guid: 2,
+            player_name: String::new(),
+        }),
+        "the client writes the player, then the guild (00c0f830)"
+    );
 
     for sub in [4, 5, 6] {
         let mut pair = request_header(sub);

@@ -65,29 +65,36 @@ fn member_name(identity: Option<&SocialIdentity>) -> NameData {
         .unwrap_or_default()
 }
 
-/// Resolve a 129/3 name invite against the online identities. Duplicate display names resolve
-/// to the lowest guid so the result never depends on map order.
-fn resolve_target(identities: &BTreeMap<u64, SocialIdentity>, raw: &str) -> Option<u64> {
-    let raw = raw.trim();
-    if raw.is_empty() {
-        return None;
-    }
-    identities
-        .values()
-        .filter(|identity| member_name(Some(identity)).matches_display(raw))
-        .map(|identity| identity.character_guid)
-        .min()
-}
-
 impl SharedWorld {
-    /// One guild reply to the live session of its recipient character.
-    fn guild_delivery(&self, message: &GuildMessage) -> Option<Delivery> {
-        let session = *self.active_sessions.get(&message.recipient_guid)?;
-        if !self.joined.contains(&session) {
+    /// The live session of a character who is in the world and can be told something.
+    fn guild_session(&self, character_guid: u64) -> Option<SessionId> {
+        let session = *self.active_sessions.get(&character_guid)?;
+        self.joined.contains(&session).then_some(session)
+    }
+
+    /// The player a 129/3 names, by GUID or by a typed name, if the pop-up can reach them. An
+    /// invitation to anyone else would only block the next one. Duplicate display names resolve
+    /// to the lowest guid so the result never depends on map order.
+    fn invite_target(&self, player_guid: u64, raw_name: &str) -> Option<u64> {
+        if player_guid != 0 {
+            return self.guild_session(player_guid).map(|_| player_guid);
+        }
+        let raw = raw_name.trim();
+        if raw.is_empty() {
             return None;
         }
+        self.identities
+            .values()
+            .filter(|identity| member_name(Some(identity)).matches_display(raw))
+            .map(|identity| identity.character_guid)
+            .filter(|guid| self.guild_session(*guid).is_some())
+            .min()
+    }
+
+    /// One guild reply to the live session of its recipient character.
+    fn guild_delivery(&self, message: &GuildMessage) -> Option<Delivery> {
         Some(Delivery {
-            recipient: session,
+            recipient: self.guild_session(message.recipient_guid)?,
             bytes: wrap_application(&message.bytes),
         })
     }
@@ -259,7 +266,7 @@ impl Session {
         }
         // Decode before touching the staged store: a malformed family-129 body must not
         // make the copy-on-write service clone. A silent refusal is skipped the same way.
-        let Ok(request) = decode_request(inner) else {
+        let Ok(mut request) = decode_request(inner) else {
             return Vec::new();
         };
         if !world
@@ -275,12 +282,14 @@ impl Session {
             .gameplay()
             .is_some_and(Gameplay::guild_eligible);
         // Resolve once: a nonzero target GUID takes precedence over any accompanying name.
+        // Nobody found leaves GUID 0, which the service answers with "player not found".
         // Responses contain a guild ID, not the identity to check against the ignore lists.
-        let peer = match &request {
-            GuildRequest::Invite { second_guid: 0, player_name, .. } => {
-                resolve_target(&world.identities, player_name)
+        let peer = match &mut request {
+            GuildRequest::Invite { player_guid, player_name, .. } => {
+                let target = world.invite_target(*player_guid, player_name);
+                *player_guid = target.unwrap_or(0);
+                target
             }
-            GuildRequest::Invite { second_guid, .. } => Some(*second_guid),
             GuildRequest::InviteAccept { guild_guid }
             | GuildRequest::InviteDecline { guild_guid }
             | GuildRequest::InviteTimeout { guild_guid } => {
