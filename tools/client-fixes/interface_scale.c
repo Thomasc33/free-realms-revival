@@ -583,4 +583,20 @@ __attribute__((used, section(".hooks"))) static const struct { int kind, at, was
     { POINTER, 0, 0x00c27870, edit_set_size },
     { POINTER, 0, 0x00c27e80, edit_set_placement },
     { CALL, 0x0090d442, 0x00b50330, portraits },
+    // Orbit, the part of an effect that lets its particles circle (00886ea0). One of its loops compares its counter with the end at
+    // 00886f22, works out a sine and a cosine, and only then jumps back at 00886f6e. What was seen in the crashes is a write past the end
+    // of an emitter's array of positions. In tests on a Mac with 200 effects a second the program without this change
+    // crashed in all four runs, after 14 to 38 seconds; with only this change it kept running in both runs of 201 seconds. That the
+    // compare's result is lost on the way is a guess; it was not seen directly. The same instructions in the same order otherwise:
+    // the ones between neither use the flags nor write the counter or the end.
+    { BYTES, 0x00886f22, 0xd8104d3b, (const void *)0xfc8a4cd8 }, { BYTES, 0x00886f26, 0x8bfc8a4c, (const void *)0x1024548b },
+    { BYTES, 0x00886f2a, 0xd9102454, (const void *)0xffd9c0d9 }, { BYTES, 0x00886f2e, 0xd9ffd9c0, (const void *)0x0c245cd9 },
+    { BYTES, 0x00886f32, 0xf30c245c, (const void *)0x44100ff3 }, { BYTES, 0x00886f36, 0x2444100f, (const void *)0xfed90c24 },
+    { BYTES, 0x00886f3a, 0x0ffed90c, (const void *)0x074c280f }, { BYTES, 0x00886f3e, 0xf0074c28, (const void *)0xc0c60ff0 },
+    { BYTES, 0x00886f42, 0x00c0c60f, (const void *)0xc1590f00 }, { BYTES, 0x00886f46, 0x0fc1590f, (const void *)0xf048280f },
+    { BYTES, 0x00886f4a, 0x0ff04828, (const void *)0xd9c1580f }, { BYTES, 0x00886f4e, 0x5cd9c158, (const void *)0xf30c245c },
+    { BYTES, 0x00886f52, 0x0ff30c24, (const void *)0x244c100f }, { BYTES, 0x00886f56, 0x0c244c10, (const void *)0x54280f0c },
+    { BYTES, 0x00886f5a, 0x0254280f, (const void *)0xc60ff002 }, { BYTES, 0x00886f5e, 0xc9c60ff0, (const void *)0x590f00c9 },
+    { BYTES, 0x00886f62, 0xca590f00, (const void *)0xc1580fca }, { BYTES, 0x00886f66, 0x0fc1580f, (const void *)0x0344290f },
+    { BYTES, 0x00886f6a, 0xf0034429, (const void *)0x104d3bf0 },
 };

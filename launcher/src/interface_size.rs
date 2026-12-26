@@ -17,7 +17,7 @@ const PROGRAM: Fix = Fix {
     path: "FreeRealms.exe",
     original: "26cc1c522a45e71fb57882da515f65bac45c8c8b8c7e740c0cea81c52a733351",
     // `tools/client-fixes/interface_scale.py` prints it.
-    fixed: "a0ab6cb171fb06f9c25da1f054bae48777791a428c2192e1608bc69a84ec839b",
+    fixed: "5454e75de95a6d935ba993b38323edad1dea6b2296ca6c99e15da3d88017babd",
     // Every later patch must list here the `fixed` hash of each one that was released, or players who
     // have that program keep it.
     previous: &[
@@ -30,6 +30,7 @@ const PROGRAM: Fix = Fix {
         "c8bcf710af5d9282b49de44db2a9000692f6d7170ddcecb790dfe0d069677ae5",
         "c4cc5055877a01f5de3c71bae14b1872c7a5cb793ed31f360bb831cf86dd3e06",
         "a8b83c5034b1fdd8ff9027055cf88a1892a7a1f8e015a7dc6c348d358b2c6672",
+        "a0ab6cb171fb06f9c25da1f054bae48777791a428c2192e1608bc69a84ec839b",
     ],
     make: |program| patched(program, include_bytes!("../../tools/client-fixes/interface_scale.patch")),
 };
@@ -117,18 +118,47 @@ mod tests {
         assert!(patched(b"abcde", &edit(u32::MAX, b"x")).is_none());
     }
 
-    /// The call at 0090d442 has to reach our code, and that has to try the render lock (00fc45c0), draw the portraits
-    /// (00b50330) and give the lock back (00fc4610), in this order. Without the lock the 3D picture can break for good.
-    #[test]
-    fn the_portraits_are_drawn_under_the_render_lock() {
+    /// The patch as (offset in the file, new bytes).
+    fn edits() -> std::collections::BTreeMap<u32, &'static [u8]> {
         let mut rest: &[u8] = include_bytes!("../../tools/client-fixes/interface_scale.patch");
-        let number = |bytes: &[u8], at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
-        let mut edits = std::collections::HashMap::new();
+        let mut edits = std::collections::BTreeMap::new();
         while !rest.is_empty() {
             let end = 8 + number(rest, 4) as usize;
             edits.insert(number(rest, 0), &rest[8..end]);
             rest = &rest[end..];
         }
+        edits
+    }
+
+    fn number(bytes: &[u8], at: usize) -> u32 {
+        u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap())
+    }
+
+    /// Orbit's loop (00886f11 to 00886f70) in the file: from its compare up to its jump back, which stays as it is.
+    const ORBIT: std::ops::Range<usize> = 0x0048_6f22..0x0048_6f6e;
+    const COMPARE: [u8; 3] = [0x3b, 0x4d, 0x10]; // cmp ecx, [ebp+10]
+
+    /// The compare has to be the last thing before the jump. Earlier, an effect can write past its particles and crash the game.
+    #[test]
+    fn the_orbit_loop_compares_right_before_its_jump() {
+        let edits = edits();
+        let inside = edits.range(ORBIT.start as u32..ORBIT.end as u32);
+        let mut next = ORBIT.start;
+        let mut new = Vec::new();
+        for (at, bytes) in inside {
+            assert_eq!(*at as usize, next);
+            next += bytes.len();
+            new.extend_from_slice(bytes);
+        }
+        assert_eq!(next, ORBIT.end);
+        assert!(new.ends_with(&COMPARE) && !new.starts_with(&COMPARE));
+    }
+
+    /// The call at 0090d442 has to reach our code, and that has to try the render lock (00fc45c0), draw the portraits
+    /// (00b50330) and give the lock back (00fc4610), in this order. Without the lock the 3D picture can break for good.
+    #[test]
+    fn the_portraits_are_drawn_under_the_render_lock() {
+        let edits = edits();
         // The program ends at 25,067,520 bytes in the file and at 01ce6000 in memory; there our code begins.
         let code = edits[&25_067_520];
         let target = 0x0090_d447_u32.wrapping_add(number(edits[&0x0050_d443], 0));
@@ -178,6 +208,18 @@ mod tests {
             assert_eq!(apply(&folder, size), Ok(changed));
             assert_eq!(patch::sha256(&fs::read(&file).unwrap()).unwrap(), hash);
         }
+        // Orbit's loop holds the same instructions, only the compare went from the front to the end; the jump is the same.
+        let (old, new) = (&program[ORBIT], &(PROGRAM.make)(&program).unwrap()[ORBIT.start..ORBIT.end + 2]);
+        assert_eq!(new, [&old[3..], &COMPARE, &program[ORBIT.end..ORBIT.end + 2]].concat());
+        assert_eq!(old[..3], COMPARE);
+        // A program with anything else in that place is not the known one, and stays as it is.
+        let mut other = program.clone();
+        other[ORBIT.start] ^= 1;
+        let elsewhere = folder.join("other");
+        fs::create_dir_all(&elsewhere).unwrap();
+        fs::write(elsewhere.join(PROGRAM.path), &other).unwrap();
+        assert!(apply(&elsewhere, InterfaceSize::AUTOMATIC).is_err());
+        assert!(fs::read(elsewhere.join(PROGRAM.path)).unwrap() == other);
         if let Some(older) = std::env::var_os("OSFR_TEST_OLDER_EXES") {
             let mut seen = Vec::new();
             for older in std::env::split_paths(&older).map(|path| fs::read(path).unwrap()) {

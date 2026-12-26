@@ -184,6 +184,12 @@ height, so people lose their heads and legs. The view now keeps the height of 16
 has the original view too. Known limit: camera scenes set their own angle and still lose height on very wide windows.
 Character creation was not opened in such a window; from the code it probably does the same.
 
+It also moves one compare in the code that lets an effect's particles circle. The game could write past the end of an effect's list
+of positions and crash. In tests on a Mac with 200 effects a second the program without this change crashed in all four
+runs, after 14 to 38 seconds; with only this change it kept running in both runs of 201 seconds. That the compare's result is lost
+on the way is a guess; it was not seen directly.
+*Original* is the untouched program and has neither this nor any other repair of the program.
+
 **Fill the screen**, under Window size, opens the game maximised: all but the taskbar, or the Mac's menu bar and Dock. It is
 the first choice of a new install on a screen of more than 1920 x 1080 pixels. A size that was chosen before stays. The
 width and height beside it are the window's when the player makes it smaller in the game.
