@@ -6586,6 +6586,7 @@
     },
     {
       "npc_id": 9500000813,
+      "greeting_reason": "No separate greeting identified; its quests' own text carries the talk.",
       "id_kind": "reconstructed_content_key",
       "reference_ids": [],
       "name": "Durgin Shaleskull",
@@ -6656,6 +6657,12 @@
         }
       ],
       "field_sources": {
+        "greeting_reason": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) No separate greeting identified; its quests' own text carries the talk."
+          }
+        ],
         "npc_id": [
           {
             "kind": "client",
@@ -7322,6 +7329,7 @@
     },
     {
       "npc_id": 9500000815,
+      "greeting_reason": "No separate greeting identified; its quests' own text carries the talk.",
       "id_kind": "reconstructed_content_key",
       "reference_ids": [],
       "name": "Feathered Drake Elder",
@@ -7422,6 +7430,12 @@
         }
       ],
       "field_sources": {
+        "greeting_reason": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) No separate greeting identified; its quests' own text carries the talk."
+          }
+        ],
         "npc_id": [
           {
             "kind": "client",
@@ -10240,6 +10254,7 @@
     },
     {
       "npc_id": 9500000821,
+      "greeting_reason": "No separate greeting identified; its quests' own text carries the talk.",
       "id_kind": "reconstructed_content_key",
       "reference_ids": [],
       "name": "Golmie Greasebeard",
@@ -10414,6 +10429,12 @@
         }
       ],
       "field_sources": {
+        "greeting_reason": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) No separate greeting identified; its quests' own text carries the talk."
+          }
+        ],
         "npc_id": [
           {
             "kind": "client",
@@ -10851,6 +10872,7 @@
     },
     {
       "npc_id": 9500000822,
+      "greeting_reason": "No separate greeting identified; its quests' own text carries the talk.",
       "id_kind": "reconstructed_content_key",
       "reference_ids": [],
       "name": "Griff",
@@ -11029,6 +11051,12 @@
         }
       ],
       "field_sources": {
+        "greeting_reason": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) No separate greeting identified; its quests' own text carries the talk."
+          }
+        ],
         "npc_id": [
           {
             "kind": "client",
@@ -19599,6 +19627,7 @@
     },
     {
       "npc_id": 9500000838,
+      "greeting_reason": "No separate greeting identified; its quests' own text carries the talk.",
       "id_kind": "reconstructed_content_key",
       "reference_ids": [],
       "name": "Noggle Cogloose",
@@ -19805,6 +19834,12 @@
         }
       ],
       "field_sources": {
+        "greeting_reason": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) No separate greeting identified; its quests' own text carries the talk."
+          }
+        ],
         "npc_id": [
           {
             "kind": "client",
@@ -20228,6 +20263,7 @@
     },
     {
       "npc_id": 9500000839,
+      "greeting_reason": "No separate greeting identified; its quests' own text carries the talk.",
       "id_kind": "reconstructed_content_key",
       "reference_ids": [],
       "name": "Peace-guana Joe",
@@ -20340,6 +20376,12 @@
         }
       ],
       "field_sources": {
+        "greeting_reason": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) No separate greeting identified; its quests' own text carries the talk."
+          }
+        ],
         "npc_id": [
           {
             "kind": "client",
@@ -27578,6 +27620,7 @@
     },
     {
       "npc_id": 9500000851,
+      "greeting_reason": "No separate greeting identified; its quests' own text carries the talk.",
       "id_kind": "reconstructed_content_key",
       "reference_ids": [],
       "name": "Sarkin Stonehearth",
@@ -27793,6 +27836,12 @@
         }
       ],
       "field_sources": {
+        "greeting_reason": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) No separate greeting identified; its quests' own text carries the talk."
+          }
+        ],
         "npc_id": [
           {
             "kind": "client",

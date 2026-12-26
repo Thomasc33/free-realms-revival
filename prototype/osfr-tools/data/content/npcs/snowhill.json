@@ -8271,6 +8271,7 @@
     },
     {
       "npc_id": 9500000736,
+      "greeting_reason": "No separate greeting identified; its quests' own text carries the talk.",
       "id_kind": "reconstructed_content_key",
       "reference_ids": [],
       "name": "Chip Numbwing",
@@ -8360,6 +8361,12 @@
         }
       ],
       "field_sources": {
+        "greeting_reason": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) No separate greeting identified; its quests' own text carries the talk."
+          }
+        ],
         "npc_id": [
           {
             "kind": "client",
@@ -31055,6 +31062,7 @@
     },
     {
       "npc_id": 9500000760,
+      "greeting_reason": "No separate greeting identified; its quests' own text carries the talk.",
       "id_kind": "reconstructed_content_key",
       "reference_ids": [],
       "name": "Nenjai",
@@ -31132,6 +31140,12 @@
         }
       ],
       "field_sources": {
+        "greeting_reason": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) No separate greeting identified; its quests' own text carries the talk."
+          }
+        ],
         "npc_id": [
           {
             "kind": "client",
@@ -44065,6 +44079,7 @@
     },
     {
       "npc_id": 9500000774,
+      "greeting_reason": "No separate greeting identified; its quests' own text carries the talk.",
       "id_kind": "reconstructed_content_key",
       "reference_ids": [],
       "name": "Tiger the Party Animal",
@@ -44145,6 +44160,12 @@
         }
       ],
       "field_sources": {
+        "greeting_reason": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) No separate greeting identified; its quests' own text carries the talk."
+          }
+        ],
         "npc_id": [
           {
             "kind": "client",

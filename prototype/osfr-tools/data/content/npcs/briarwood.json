@@ -23673,6 +23673,7 @@
     },
     {
       "npc_id": 9500000126,
+      "greeting_reason": "No separate greeting identified; its quests' own text carries the talk.",
       "id_kind": "reconstructed_content_key",
       "reference_ids": [],
       "name": "Estelle LaFrell",
@@ -23748,6 +23749,12 @@
         }
       ],
       "field_sources": {
+        "greeting_reason": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) No separate greeting identified; its quests' own text carries the talk."
+          }
+        ],
         "npc_id": [
           {
             "kind": "client",
@@ -30972,6 +30979,7 @@
     },
     {
       "npc_id": 9500000143,
+      "greeting_reason": "No separate greeting identified; its quests' own text carries the talk.",
       "id_kind": "reconstructed_content_key",
       "reference_ids": [],
       "name": "Guard Reli",
@@ -31055,6 +31063,12 @@
         }
       ],
       "field_sources": {
+        "greeting_reason": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) No separate greeting identified; its quests' own text carries the talk."
+          }
+        ],
         "npc_id": [
           {
             "kind": "client",

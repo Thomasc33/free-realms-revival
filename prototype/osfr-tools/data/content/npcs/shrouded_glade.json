@@ -5,6 +5,7 @@
   "records": [
     {
       "npc_id": 9500000647,
+      "greeting_reason": "No separate greeting identified; its quests' own text carries the talk.",
       "id_kind": "reconstructed_content_key",
       "reference_ids": [],
       "name": "Adrian Treebreeze",
@@ -144,6 +145,12 @@
         }
       ],
       "field_sources": {
+        "greeting_reason": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) No separate greeting identified; its quests' own text carries the talk."
+          }
+        ],
         "npc_id": [
           {
             "kind": "client",
@@ -10654,6 +10661,7 @@
     },
     {
       "npc_id": 9500000668,
+      "greeting_reason": "No separate greeting identified; its quests' own text carries the talk.",
       "id_kind": "reconstructed_content_key",
       "reference_ids": [],
       "name": "Dorn Geargrinder",
@@ -10877,6 +10885,12 @@
         }
       ],
       "field_sources": {
+        "greeting_reason": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) No separate greeting identified; its quests' own text carries the talk."
+          }
+        ],
         "npc_id": [
           {
             "kind": "client",
@@ -11991,6 +12005,7 @@
     },
     {
       "npc_id": 9500000670,
+      "greeting_reason": "No separate greeting identified; its quests' own text carries the talk.",
       "id_kind": "reconstructed_content_key",
       "reference_ids": [],
       "name": "Druid of the Branch",
@@ -12076,6 +12091,12 @@
         }
       ],
       "field_sources": {
+        "greeting_reason": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) No separate greeting identified; its quests' own text carries the talk."
+          }
+        ],
         "npc_id": [
           {
             "kind": "client",
@@ -12525,6 +12546,7 @@
     },
     {
       "npc_id": 9500000671,
+      "greeting_reason": "No separate greeting identified; its quests' own text carries the talk.",
       "id_kind": "reconstructed_content_key",
       "reference_ids": [],
       "name": "Druid of the Viper",
@@ -12610,6 +12632,12 @@
         }
       ],
       "field_sources": {
+        "greeting_reason": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) No separate greeting identified; its quests' own text carries the talk."
+          }
+        ],
         "npc_id": [
           {
             "kind": "client",
@@ -19363,6 +19391,7 @@
     },
     {
       "npc_id": 9500000686,
+      "greeting_reason": "No separate greeting identified; its quests' own text carries the talk.",
       "id_kind": "reconstructed_content_key",
       "reference_ids": [],
       "name": "Golmie Greasebeard",
@@ -19483,6 +19512,12 @@
         }
       ],
       "field_sources": {
+        "greeting_reason": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) No separate greeting identified; its quests' own text carries the talk."
+          }
+        ],
         "npc_id": [
           {
             "kind": "client",
@@ -19856,6 +19891,7 @@
     },
     {
       "npc_id": 9500000687,
+      "greeting_reason": "No separate greeting identified; its quests' own text carries the talk.",
       "id_kind": "reconstructed_content_key",
       "reference_ids": [],
       "name": "Gus Geargrinder",
@@ -20024,6 +20060,12 @@
         }
       ],
       "field_sources": {
+        "greeting_reason": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) No separate greeting identified; its quests' own text carries the talk."
+          }
+        ],
         "npc_id": [
           {
             "kind": "client",
@@ -35425,6 +35467,7 @@
     },
     {
       "npc_id": 9500000722,
+      "greeting_reason": "No separate greeting identified; its quests' own text carries the talk.",
       "id_kind": "reconstructed_content_key",
       "reference_ids": [],
       "name": "Venomlord Breinne Ultrafang",
@@ -35554,6 +35597,12 @@
         }
       ],
       "field_sources": {
+        "greeting_reason": [
+          {
+            "kind": "reconstructed",
+            "evidence": "(R) No separate greeting identified; its quests' own text carries the talk."
+          }
+        ],
         "npc_id": [
           {
             "kind": "client",
