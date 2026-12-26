@@ -53,8 +53,8 @@ we cannot promise a date. Only the newest release gets fixes.
 
 - For friends, use **Friends nearby** with a VPN such as Tailscale. Nothing is then open to the internet.
 - **Internet** hosting shows your home's IP address to everyone who joins, and to everyone if you list it.
-- Forward only the ports the Host page shows: UDP 20041 and 20042, and TCP 20043.
-  The card game also listens on TCP 17782; it cannot be played yet, so keep that port closed.
+- Forward only the ports the Host page shows: UDP 20041 and 20042, and TCP 20043 and 17782.
+  TCP 17782 is for the card game. If it stays closed, players who join cannot play cards; the rest works.
   **Never forward the admin port**, and never put the admin page behind a public proxy.
 - Turn on **Only people I approve can join**. The first person to use an approved name keeps it, so tell
   each friend their name privately.
