@@ -56,6 +56,10 @@ const CRASHED: u32 = 0xC000_0005;
 /// (R) A crash later than this is not the start-up race.
 const STARTING: Duration = Duration::from_secs(20);
 const MAX_TRIES: u32 = 4;
+/// Our own code for a game that Wine's stuck server never let start (`game/unix.rs`). Windows has no such ending.
+const HUNG: u32 = 0x4652_5248;
+/// A hung start is tried once more.
+const HUNG_TRIES: u32 = 2;
 const PAUSE: Duration = Duration::from_secs(1);
 /// The login server forgets an unused session token after five minutes (`login_auth.rs`
 /// TOKEN_LIFETIME), one up to 0.6.0 after 60 s. The client needs some of that to load, so an older one
@@ -218,11 +222,13 @@ impl Game {
             return State::Ended(Ending::Closed);
         };
         drop(now); // with it whatever the crashed client left running in its job
-        if code != CRASHED || clock.elapsed() >= STARTING || start.reached_login(since) {
+        let hung = code == HUNG;
+        if !hung && (code != CRASHED || clock.elapsed() >= STARTING || start.reached_login(since)) {
             return State::Ended(Ending::Closed);
         }
-        log::warn!("the game crashed as it started (try {} of {MAX_TRIES})", self.tries);
-        if self.tries >= MAX_TRIES {
+        let (what, tries) = if hung { ("did not start", HUNG_TRIES) } else { ("crashed as it started", MAX_TRIES) };
+        log::warn!("the game {what} (try {} of {tries})", self.tries);
+        if self.tries >= tries {
             return State::Ended(Ending::NeverStarted);
         }
         self.tries += 1;

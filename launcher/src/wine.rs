@@ -20,8 +20,9 @@ use std::{
     io::Read,
     path::{Path, PathBuf},
     process::{Command, Stdio},
-    sync::{OnceLock, RwLock, atomic::AtomicBool},
-    time::Duration,
+    sync::{OnceLock, RwLock, atomic::AtomicBool, mpsc},
+    thread,
+    time::{Duration, Instant},
 };
 
 /// Starts the error of a launch that found no Wine that can run the game, so the launcher can offer one.
@@ -37,6 +38,16 @@ const PRIVATE: &str = "private";
 /// There while the game gets a Retina screen's real pixels.
 const SHARP: &str = "retina.reg";
 const WHICH: &str = "which-wine";
+/// A launch that got no answer from Wine, however often it was tried.
+const STUCK: &str = "The game could not be prepared. Restart the computer and try again.";
+/// (R) No short Wine tool takes this long, also on a slow and busy computer.
+const SHORT: Duration = Duration::from_secs(if cfg!(test) { 10 } else { 60 });
+/// (R) A first preparation (8 to 28 s on one Mac) stands still when its folder does not grow for this long.
+const NO_GROWTH: Duration = Duration::from_secs(if cfg!(test) { 10 } else { 60 });
+/// (R) Even one that grows ends some time.
+const LONGEST: Duration = Duration::from_secs(20 * 60);
+/// The first try and two more.
+const TRIES: u32 = 3;
 /// The folders that Wine makes as links to the player's own, for each Windows user (`WINE_LINKS`).
 const LINKS: [&str; 7] =
     ["Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos", "AppData/Roaming/Microsoft/Windows/Templates"];
@@ -252,19 +263,174 @@ fn is_crossover(program: &Path) -> bool {
     program.with_file_name("cxbottle").is_file()
 }
 
+/// How a Wine tool ended: whether it was content and what it printed, or not at all.
+enum Ran {
+    Ended(bool, String),
+    NotStarted,
+    Stuck,
+}
+
+/// Every wait for a Wine tool goes through here. Wine's server can deadlock while it takes in a new process
+/// (12.0-rc2 on macOS: `init_process_tracing` waits for a message that never comes), and then nothing that
+/// asks it ever ends. The limit is [`SHORT`], or with a `folder` that this folder stops growing. A stuck tool
+/// is ended here, with what it started in its own process group; its server is for [`Wine::end_server`].
+fn run(what: &str, command: &mut Command, folder: Option<&Path>) -> Ran {
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(command, 0);
+    let mut child = match command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn() {
+        Ok(child) => child,
+        Err(error) => {
+            log::warn!("wine: {what} did not start: {error}");
+            return Ran::NotStarted;
+        }
+    };
+    // Read beside the wait: a server that the tool started may keep the pipe open after it.
+    let (sender, printed) = mpsc::channel();
+    if let Some(mut out) = child.stdout.take() {
+        thread::spawn(move || {
+            let mut part = [0; 1024];
+            while let Ok(count @ 1..) = out.read(&mut part) {
+                if sender.send(part[..count].to_vec()).is_err() {
+                    break;
+                }
+            }
+        });
+    }
+    let begun = Instant::now();
+    let (mut size, mut looked, mut grown) = (0, begun, begun);
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                let mut text = Vec::new();
+                while text.len() < 1 << 16
+                    && let Ok(part) = printed.recv_timeout(Duration::from_secs(3))
+                {
+                    text.extend(part);
+                }
+                return Ran::Ended(status.success(), String::from_utf8_lossy(&text).trim().to_owned());
+            }
+            Ok(None) => (),
+            Err(error) => log::warn!("wine: {what}: {error}"),
+        }
+        if let Some(folder) = folder
+            && looked.elapsed() >= Duration::from_secs(1)
+        {
+            let now = patch::size_of(folder);
+            if now != size {
+                (size, grown) = (now, Instant::now());
+            }
+            looked = Instant::now();
+        }
+        let still = match folder {
+            Some(_) => grown.elapsed() >= NO_GROWTH || begun.elapsed() >= LONGEST,
+            None => begun.elapsed() >= SHORT,
+        };
+        if still {
+            let kept = folder.map(|_| format!(", its folder has {size} bytes")).unwrap_or_default();
+            log::warn!("wine: {what} is stuck after {} s{kept}; ending it", begun.elapsed().as_secs());
+            // Not waited for yet, so the number is still this child's.
+            #[cfg(unix)]
+            unsafe {
+                libc::kill(-(child.id() as i32), libc::SIGKILL);
+            }
+            let _ = child.kill();
+            let _ = child.wait();
+            return Ran::Stuck;
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// The processor time that each running game has used, by process number, but for `mine`.
+fn games_running(mine: Option<u32>) -> Vec<(u32, String)> {
+    let Ok(out) = Command::new("ps").args(["-axo", "pid=,time=,command="]).output() else { return Vec::new() };
+    let text = String::from_utf8_lossy(&out.stdout).into_owned();
+    text.lines()
+        .filter(|line| line.contains("FreeRealms.exe"))
+        .filter_map(|line| {
+            let mut words = line.split_whitespace();
+            Some((words.next()?.parse().ok()?, words.next()?.to_owned()))
+        })
+        .filter(|(process, _)| Some(*process) != mine)
+        .collect()
+}
+
+/// Whether another game is being played in the Windows folder `prefix`: one that uses the processor, for one on
+/// a stuck server does not. Wine names the server's own folder after the Windows folder's place on the disk, and
+/// a game has files in there open. A game that `lsof` cannot tell about counts.
+#[cfg(unix)]
+fn another_plays(prefix: &Path, mine: Option<u32>) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let Ok(about) = fs::metadata(prefix) else { return false };
+    let server = format!("/server-{:x}-{:x}/", about.dev(), about.ino());
+    let here = |process: u32| {
+        let open = Command::new("lsof").args(["-nP", "-p", &process.to_string()]).output().map(|out| out.stdout).unwrap_or_default();
+        let open = String::from_utf8_lossy(&open).into_owned();
+        !open.contains("/server-") || open.contains(&server)
+    };
+    let before: Vec<_> = games_running(mine).into_iter().filter(|(process, _)| here(*process)).collect();
+    if before.is_empty() {
+        return false;
+    }
+    thread::sleep(Duration::from_secs(3)); // Linux counts whole seconds
+    games_running(mine).iter().any(|now| before.iter().any(|old| old.0 == now.0 && old.1 != now.1))
+}
+#[cfg(not(unix))]
+fn another_plays(_: &Path, mine: Option<u32>) -> bool {
+    !games_running(mine).is_empty()
+}
+
 impl Wine {
     fn new(program: PathBuf, data: &Path, kind: Kind) -> Option<Self> {
         let crossover = is_crossover(&program);
         program.is_file().then(|| Self { program, crossover, kind, data: data.to_owned() })
     }
 
-    /// Its own words for its version; `None` when it does not start or is too old.
+    /// Its own words for its version; `None` when it does not start or is too old, an error when it is stuck.
     /// A build that names itself in another way passes: the 32-bit check decides.
-    fn version(&self) -> Option<String> {
-        let out = Command::new(&self.program).arg("--version").stdin(Stdio::null()).output().ok()?;
-        let text = String::from_utf8_lossy(&out.stdout).trim().to_owned();
-        let old = !self.crossover && major(&text).is_some_and(|major| major < OLDEST);
-        (out.status.success() && !old).then_some(text)
+    fn version(&self) -> Result<Option<String>> {
+        match run("--version", Command::new(&self.program).arg("--version"), None) {
+            Ran::Ended(true, text) => {
+                let old = !self.crossover && major(&text).is_some_and(|major| major < OLDEST);
+                Ok((!old).then_some(text))
+            }
+            Ran::Stuck => Err(STUCK.into()),
+            _ => Ok(None),
+        }
+    }
+
+    /// End the server of our Windows folder, and with it every Windows program in that folder: they end when
+    /// their server is gone. `-k9` finds the server by its lock on a file and needs no answer from it.
+    fn end_server(&self) {
+        let beside = |program: &Path| Some(program.with_file_name("wineserver")).filter(|server| server.is_file());
+        let Some(server) = beside(&self.program).or_else(|| beside(&self.program.canonicalize().ok()?)) else {
+            return log::warn!("wine: no wineserver beside {}", self.program.display());
+        };
+        for (what, option) in [("wineserver -k9", "-k9"), ("wineserver -w", "-w")] {
+            run(what, Command::new(&server).arg(option).env("WINEPREFIX", self.prefix()), None);
+        }
+    }
+
+    /// After a stuck step in a folder with a player's things: end its server, but not under a game that is
+    /// being played. Whether it was ended.
+    fn unstick(&self, mine: Option<u32>) -> bool {
+        let free = !another_plays(&self.prefix(), mine);
+        if free {
+            self.end_server();
+        } else {
+            log::warn!("wine: another game is being played, so nothing more was ended");
+        }
+        free
+    }
+
+    /// Whether the server of our Windows folder still takes in a new program.
+    pub(crate) fn answers(&self) -> bool {
+        !matches!(self.echo(), Ran::Stuck)
+    }
+
+    /// End what stands still around the game with this process number, unless another one is being played.
+    pub(crate) fn unstick_game(&self, game: u32) -> bool {
+        self.unstick(Some(game))
     }
 
     /// The Windows folder the game runs in.
@@ -334,28 +500,73 @@ impl Wine {
         command
     }
 
-    /// The game is a 32-bit program. Ask Wine itself: run its 32-bit command prompt.
-    fn runs_32bit(&self) -> bool {
-        self.prefix().join("drive_c/windows/syswow64/cmd.exe").is_file()
-            && self
-                .command("")
-                .args([r"C:\windows\syswow64\cmd.exe", "/c", "echo frr-32bit-ok"])
-                .output()
-                .is_ok_and(|out| String::from_utf8_lossy(&out.stdout).trim() == "frr-32bit-ok")
+    fn echo(&self) -> Ran {
+        let mut command = self.command("");
+        run("the 32-bit check", command.args([r"C:\windows\syswow64\cmd.exe", "/c", "echo frr-32bit-ok"]), None)
     }
 
-    /// Make the Windows folder when there is none, and see that 32-bit programs run in it. A new one
-    /// that does not work is taken away again, so another Wine can start afresh.
-    fn prepare(&self) -> bool {
+    /// The game is a 32-bit program. Ask Wine itself: run its 32-bit command prompt. `None`: it is stuck.
+    fn runs_32bit(&self) -> Option<bool> {
+        if !self.prefix().join("drive_c/windows/syswow64/cmd.exe").is_file() {
+            return Some(false);
+        }
+        match self.echo() {
+            Ran::Ended(_, text) => Some(text == "frr-32bit-ok"),
+            Ran::NotStarted => Some(false),
+            Ran::Stuck => None,
+        }
+    }
+
+    /// Make the Windows folder when there is none, and see that 32-bit programs run in it. When Wine gets
+    /// stuck its processes are ended and it is tried again, a new folder from the start.
+    fn prepare(&self) -> Result<bool> {
+        for attempt in 1..=TRIES {
+            let new = !self.crossover && !self.prefix().join("system.reg").is_file();
+            if let Some(works) = self.prepare_once(new) {
+                return Ok(works);
+            }
+            log::warn!("wine: the preparation got stuck (try {attempt} of {TRIES})");
+            if new && self.unused() {
+                self.remove_new();
+            } else if !self.unstick(None) {
+                break;
+            }
+        }
+        Err(STUCK.into())
+    }
+
+    /// Marked by one of us when it was new, and never used by the player.
+    fn unused(&self) -> bool {
+        let prefix = self.prefix();
+        fs::metadata(prefix.join(CLOSED)).is_ok_and(|marker| marker.len() == 0) && !there(&prefix.join("drive_c/FreeRealmsRevival"))
+    }
+
+    /// Take a new, unused folder away. Its last programs may still write as they end.
+    fn remove_new(&self) {
+        self.end_server();
+        for _ in 0..25 {
+            if fs::remove_dir_all(self.prefix()).is_ok() || !there(&self.prefix()) {
+                return;
+            }
+            thread::sleep(Duration::from_millis(200));
+        }
+        log::warn!("wine: the new Windows folder could not be taken away");
+    }
+
+    /// Whether 32-bit programs run in the Windows folder; `None` when Wine got stuck. A new one that does
+    /// not work is taken away again, so another Wine can start afresh.
+    fn prepare_once(&self, new: bool) -> Option<bool> {
         let prefix = self.prefix();
         if self.crossover {
             if !prefix.exists() {
                 let tool = self.program.with_file_name("cxbottle");
-                let made = Command::new(tool)
-                    .args(["--bottle", BOTTLE, "--create", "--template", "win10_64"])
-                    .stdin(Stdio::null())
-                    .output();
-                log::info!("wine: CrossOver bottle made: {}", made.is_ok_and(|out| out.status.success()));
+                let mut make = Command::new(tool);
+                make.args(["--bottle", BOTTLE, "--create", "--template", "win10_64"]);
+                let made = run("cxbottle", &mut make, Some(&prefix));
+                log::info!("wine: CrossOver bottle made: {}", matches!(made, Ran::Ended(true, _)));
+                if matches!(made, Ran::Stuck) {
+                    return None;
+                }
             }
             return self.runs_32bit(); // a bottle is CrossOver's to remove
         }
@@ -365,26 +576,20 @@ impl Wine {
             || !there(&prefix.join("drive_c"))
                 && fs::write(&marker, "").and_then(|()| fs::write(prefix.join(MAKER), self.name() + "\n")).is_err()
         {
-            return false;
+            return Some(false);
         }
-        let new = !prefix.join("system.reg").is_file();
-        if new {
-            // Without mscoree and mshtml Wine skips its offers to fetch .NET and a web engine.
-            let _ = self.command("mscoree,mshtml=").args(["wineboot", "-i"]).output();
+        // Without mscoree and mshtml Wine skips its offers to fetch .NET and a web engine.
+        if new && matches!(run("wineboot -i", self.command("mscoree,mshtml=").args(["wineboot", "-i"]), Some(&prefix)), Ran::Stuck) {
+            return None;
         }
         if let Err(error) = close(&prefix, &home()) {
             log::warn!("wine: the Windows folder could not be closed: {error}");
         }
-        if self.runs_32bit() {
-            return true;
+        let works = self.runs_32bit()?;
+        if !works && new && self.unused() {
+            self.remove_new();
         }
-        let unused = fs::metadata(&marker).is_ok_and(|marker| marker.len() == 0);
-        if new && unused && !there(&prefix.join("drive_c/FreeRealmsRevival")) {
-            let server = self.program.with_file_name("wineserver");
-            let _ = Command::new(server).arg("-k").env("WINEPREFIX", &prefix).output();
-            let _ = fs::remove_dir_all(&prefix);
-        }
-        false
+        Some(works)
     }
 
     /// Every start closes a marked folder again. After the first, other links in it are the player's.
@@ -428,9 +633,12 @@ impl Wine {
              [HKEY_CURRENT_USER\\Control Panel\\Desktop]\r\n\"LogPixels\"={scale}\r\n"
         );
         let file = self.prefix().join("drive_c").join(SHARP);
-        let done = fs::write(&file, text)
-            .and_then(|()| self.command("").args(["regedit", "/S", &format!(r"C:\{SHARP}")]).output())
-            .is_ok_and(|out| out.status.success());
+        let set = || run("regedit", self.command("").args(["regedit", "/S", &format!(r"C:\{SHARP}")]), None);
+        let done = fs::write(&file, text).is_ok()
+            && match set() {
+                Ran::Stuck => self.unstick(None) && matches!(set(), Ran::Ended(true, _)),
+                ran => matches!(ran, Ran::Ended(true, _)),
+            };
         let _ = fs::remove_file(&file);
         // Gone when the settings are taken back, and when they could not be made.
         if on != done {
@@ -592,8 +800,9 @@ impl Drop for Lock {
 }
 
 /// The Wines that may open our Windows folder, start and are new enough, with their versions. The one that
-/// last worked comes first.
-fn usable(data: &Path, kind: Kind, choice: &Path) -> Vec<(Wine, String)> {
+/// last worked comes first. Also whether one was stuck.
+fn usable(data: &Path, kind: Kind, choice: &Path) -> (Vec<(Wine, String)>, bool) {
+    let mut stuck = false;
     let mut found: Vec<_> = candidates(choice, data, kind)
         .into_iter()
         .filter_map(|program| {
@@ -602,18 +811,21 @@ fn usable(data: &Path, kind: Kind, choice: &Path) -> Vec<(Wine, String)> {
                 log::info!("wine: {} is not the Wine for this Windows folder", wine.program.display());
                 return None;
             }
-            let version = wine.version()?;
+            let version = wine.version().unwrap_or_else(|_| {
+                stuck = true;
+                None
+            })?;
             Some((wine, version))
         })
         .collect();
     found.sort_by_key(|(wine, version)| !wine.worked(version));
-    found
+    (found, stuck)
 }
 
 /// The Wine [`ready`] prepared.
 pub fn find() -> Result<Wine> {
     let (base, choice) = (base()?, choice());
-    let found = kind_in(&base, &choice).and_then(|kind| usable(&data(&base, kind), kind, &choice).into_iter().next());
+    let found = kind_in(&base, &choice).and_then(|kind| usable(&data(&base, kind), kind, &choice).0.into_iter().next());
     found
         .filter(|(wine, version)| wine.worked(version))
         .map(|(wine, _)| wine)
@@ -630,10 +842,15 @@ pub fn ready() -> Result<Wine> {
     let disk = |error: std::io::Error| format!("Could not prepare the Windows folder for the game: {error}");
     fs::create_dir_all(&data).map_err(disk)?;
     let mut tried = Vec::new();
-    for (wine, version) in usable(&data, kind, &choice) {
+    let (found, mut stuck) = usable(&data, kind, &choice);
+    for (wine, version) in found {
         if !wine.worked(&version) {
             log::info!("wine: trying {version}");
-            if !wine.prepare() {
+            let works = wine.prepare().unwrap_or_else(|_| {
+                stuck = true;
+                false
+            });
+            if !works {
                 tried.push(wine.program.display().to_string());
                 continue;
             }
@@ -648,6 +865,9 @@ pub fn ready() -> Result<Wine> {
     if kind == Kind::Normal && needs_rosetta() {
         let other = if mach9_runs_here() { " Or choose Mach9 in Settings, which does not need it." } else { "" };
         return Err(format!("{GET_ROSETTA}{other}"));
+    }
+    if stuck {
+        return Err(STUCK.into());
     }
     if let Some(maker) = maker(&data, kind).filter(|maker| tried.is_empty() && (maker != PRIVATE || !choice.as_os_str().is_empty())) {
         let maker = if maker == PRIVATE { "the one that was downloaded for it".into() } else { maker };
@@ -737,7 +957,7 @@ pub fn download(kind: Kind, cancel: &AtomicBool) -> Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
@@ -875,10 +1095,10 @@ mod tests {
     fn a_prefix_is_made_once_and_a_wine_without_32_bit_leaves_none() {
         let wine = stand_in("once", "no");
         let data = wine.data.clone();
-        assert_eq!(wine.version().as_deref(), Some("wine-11.0"));
-        assert!(!wine.prepare() && !wine.prefix().exists(), "a useless prefix is taken away");
+        assert_eq!(wine.version().unwrap().as_deref(), Some("wine-11.0"));
+        assert!(!wine.prepare().unwrap() && !wine.prefix().exists(), "a useless prefix is taken away");
         let wine = install(&data, "fake-wine", "frr-32bit-ok");
-        assert!(wine.prepare() && wine.prepare());
+        assert!(wine.prepare().unwrap() && wine.prepare().unwrap());
         assert_eq!(fs::read_to_string(data.join("boots")).unwrap(), "boot\nboot\n", "once for each new prefix");
 
         let folder = data.join("client");
@@ -908,7 +1128,7 @@ mod tests {
         fs::write(prefix.join(MAKER), wine.name()).unwrap();
         wine.command("").args(["wineboot", "-i"]).output().unwrap();
         assert_eq!(open_links(&prefix).len(), 4);
-        assert!(wine.prepare() && wine.settle().is_ok());
+        assert!(wine.prepare().unwrap() && wine.settle().is_ok());
         assert_eq!(open_links(&prefix), [""; 0]);
         assert!(LINKS.iter().all(|name| prefix.join("drive_c/users/me").join(name).is_dir()));
         // Wine brings its links back, and the player makes one: only Wine's go.
@@ -922,10 +1142,81 @@ mod tests {
         // A folder that nobody marked when it was new.
         fs::remove_dir_all(&prefix).unwrap();
         wine.command("").args(["wineboot", "-i"]).output().unwrap();
-        assert!(wine.prepare() && wine.settle().is_ok());
+        assert!(wine.prepare().unwrap() && wine.settle().is_ok());
         assert_eq!(open_links(&prefix).len(), 4);
         fs::remove_file(prefix.join("system.reg")).unwrap();
-        assert!(!install(&wine.data, "fake-wine", "no").prepare() && prefix.is_dir(), "nor removed");
+        assert!(!install(&wine.data, "fake-wine", "no").prepare().unwrap() && prefix.is_dir(), "nor removed");
+        fs::remove_dir_all(&wine.data).unwrap();
+    }
+
+    /// As Wine with a stuck server: `wineboot` and `cmd.exe` write their number and wait for ever while there is
+    /// a file `stuck`, which only `wineserver -k9` in the right Windows folder takes away.
+    #[cfg(unix)]
+    pub(crate) fn stuck_stand_in(name: &str) -> Wine {
+        let wine = stand_in(name, "frr-32bit-ok");
+        let data = wine.data.display().to_string();
+        let script = fs::read_to_string(&wine.program).unwrap();
+        let wait = format!(
+            "#!/bin/sh\ncase \"$1\" in --version) ;; *) if [ -e \"{data}/stuck\" ]; then mkdir -p \"$WINEPREFIX\"; \
+             : >\"$WINEPREFIX/half\"; sleep 600 & echo $! >>\"{data}/waiting\"; wait; fi;; esac\n"
+        );
+        fs::write(&wine.program, script.replacen("#!/bin/sh\n", &wait, 1)).unwrap();
+        let server = wine.data.join("wineserver");
+        let script = format!("#!/bin/sh\necho \"$1 $WINEPREFIX\" >>\"{data}/ends\"\n[ \"$1\" = -k9 ] && rm -f \"{data}/stuck\"\nexit 0\n");
+        fs::write(&server, script).unwrap();
+        platform::make_runnable(&server).unwrap();
+        fs::write(wine.data.join("stuck"), "").unwrap();
+        wine
+    }
+    #[cfg(unix)]
+    impl Wine {
+        /// Take a stand-in's folder away.
+        pub(crate) fn forget(&self) {
+            fs::remove_dir_all(&self.data).unwrap();
+        }
+    }
+    #[cfg(unix)]
+    fn none_waits(data: &Path) -> bool {
+        let numbers = fs::read_to_string(data.join("waiting")).unwrap();
+        // The system may take a moment to clear an ended process away.
+        numbers.lines().count() == 1
+            && (0..100).any(|_| {
+                thread::sleep(Duration::from_millis(50));
+                numbers.lines().all(|number| unsafe { libc::kill(number.parse().unwrap(), 0) } != 0)
+            })
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_stuck_first_preparation_is_ended_and_made_again_from_the_start() {
+        let wine = stuck_stand_in("stuck-new");
+        let prefix = wine.prefix();
+        assert!(wine.prepare().unwrap());
+        assert!(!prefix.join("half").exists() && prefix.join("system.reg").is_file(), "a new folder");
+        assert!(none_waits(&wine.data), "what the stuck one started is ended too");
+        let ends = fs::read_to_string(wine.data.join("ends")).unwrap();
+        assert_eq!(ends, format!("-k9 {0}\n-w {0}\n", prefix.display()), "only this folder's server");
+        fs::remove_dir_all(&wine.data).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_stuck_check_leaves_an_existing_folder_and_one_that_stays_stuck_says_so() {
+        let wine = stuck_stand_in("stuck-old");
+        let prefix = wine.prefix();
+        fs::create_dir_all(prefix.join("drive_c/windows/syswow64")).unwrap();
+        for file in ["system.reg", "drive_c/windows/syswow64/cmd.exe", "drive_c/mine"] {
+            fs::write(prefix.join(file), "mine").unwrap();
+        }
+        assert!(wine.prepare().unwrap(), "the second try answers");
+        assert!(prefix.join("drive_c/mine").is_file() && prefix.join("half").is_file(), "the same folder");
+        assert!(none_waits(&wine.data));
+        // A server that nothing ends.
+        fs::write(wine.data.join("stuck"), "").unwrap();
+        fs::write(wine.data.join("wineserver"), "#!/bin/sh\nexit 1\n").unwrap();
+        assert_eq!(wine.prepare().unwrap_err(), STUCK);
+        assert_eq!(fs::read_to_string(prefix.join("drive_c/mine")).unwrap(), "mine");
+        assert_eq!(fs::read_to_string(wine.data.join("waiting")).unwrap().lines().count(), 1 + TRIES as usize);
         fs::remove_dir_all(&wine.data).unwrap();
     }
 
@@ -936,7 +1227,7 @@ mod tests {
         let other = install(&wine.data, "other-wine", "frr-32bit-ok");
         let made_by = || maker(&wine.data, Kind::Normal);
         assert_eq!(made_by(), None);
-        assert!(wine.prepare());
+        assert!(wine.prepare().unwrap());
         assert_eq!(made_by(), Some(wine.name()));
         // On Apple Silicon a script is refused before anyone asks who made the folder.
         assert_eq!((wine.fits(), other.fits()), (!mac().0, false));
