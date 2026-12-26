@@ -108,8 +108,10 @@ pub struct SelfData {
     pub action_keys: Vec<u32>,
     pub tutorial_keys: Vec<u32>,
     pub effects: Vec<EffectRecord>,
-    /// (R) Exact bytes after the decoded effect records. The captured next
-    /// count is 268, which cannot fit the native minimum row size in the span.
+    /// Exact bytes after the decoded effect records. The first dword still belongs to the last
+    /// effect record: that record is 85 bytes, as in 38/16, and [`EFFECT_PAYLOAD_BYTES`] holds 81.
+    /// (R) So an effect may only go together with those four bytes: with the row gone and the
+    /// dword kept, the client reads it as a count and crashes (native 2026-10-28).
     #[serde(with = "hex")]
     pub post_effect_tail: Vec<u8>,
 }

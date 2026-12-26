@@ -46,7 +46,7 @@
       "index": 7,
       "length": 118795,
       "opcode": 12,
-      "sha256": "07736af532c2476fad524adc1dcdecf9f5cf6409e7c725db74e2fbe089f939c7"
+      "sha256": "af7cc18fe95e62d3b1d96b57e182c3b7d1fcd2066829696dfd2e489d35edf78b"
     },
     {
       "index": 8,
@@ -220,63 +220,57 @@
       "index": 36,
       "length": 104,
       "opcode": 38,
-      "sha256": "04045bacb3bfbdcb82ccfa0395ca32a31948f3f0f58f5d4f9d967a8db1fca27e"
-    },
-    {
-      "index": 37,
-      "length": 104,
-      "opcode": 38,
       "sha256": "b3982f79bfc9632792f41f612e904a0e1ef2bfa26841ad4b0069e48c7cf9d701"
     },
     {
-      "index": 38,
+      "index": 37,
       "length": 2165,
       "opcode": 209,
       "sha256": "93e18f76ef5d532637042e91e9a65c7c757b36c708da2e0965c1086024ee0673"
     },
     {
-      "index": 39,
+      "index": 38,
       "length": 17,
       "opcode": 209,
       "sha256": "4b75a72235c250c5f396205c5c122edb88d6ed9f4cb875749a51e8fa3dc3f86f"
     },
     {
-      "index": 40,
+      "index": 39,
       "length": 39273,
       "opcode": 165,
       "sha256": "481405b6f195138f40bf94849800ca7d1e0cdfb76d99a99654046a47f8541944"
     },
     {
-      "index": 41,
+      "index": 40,
       "length": 236,
       "opcode": 93,
       "sha256": "20112804f1539fb1149cc9b59e5454cbb8613fc9c313012a885d975b166e62d0"
     },
     {
-      "index": 42,
+      "index": 41,
       "length": 9,
       "opcode": 14,
       "sha256": "155e84f862c72fa152b05045c8bdc8eb802e34fc2c0f689b28a982e70408f1ab"
     },
     {
-      "index": 43,
+      "index": 42,
       "length": 12,
       "opcode": 38,
       "sha256": "1547c1809ee6e1693c299376af47b74a892dbffc06d04b808188eceeac19bb62"
     },
     {
-      "index": 44,
+      "index": 43,
       "length": 59,
       "opcode": 38,
       "sha256": "73d273263e974aae703679b23de46cf636b70ed44bdc00cef7b4143988d313d5"
     },
     {
-      "index": 45,
+      "index": 44,
       "length": 131,
       "opcode": 87,
       "sha256": "f8f616968cbd27c33fa13dbd9c9b29cd3115c6cdc634482acaae3bdaba6f1dc3"
     }
   ],
-  "note": "Digests of the 46 startup messages a gateway built from data/content/startup sends to the initial character. Where the content is unscrubbed they equal the capture's template digests (see the ignored comparison test); refresh with the exporter.",
+  "note": "Digests of the 45 startup messages a gateway built from data/content/startup sends to the initial character. Where the content is unscrubbed they equal the capture's template digests (see the ignored comparison test); refresh with the exporter.",
   "schema_version": 1
 }

@@ -273,7 +273,7 @@ impl StartupSnapshot {
         if self.schema_version != 1
             || self.login.environment.as_bytes().contains(&0)
             || self.world.npc_spawns.len() != 23
-            || self.catalogues.effect_tags.len() != 2
+            || self.catalogues.effect_tags.len() > 2
             || self.character.journal_entries.len() > MAX_ROWS
             || self.character.stats.len() > MAX_ROWS
             || self.catalogues.item_definitions.len() > MAX_ROWS

@@ -28,6 +28,7 @@ impl Gateway {
             !(gameplay.is_some_and(Gameplay::is_opening) && (10..=32).contains(index))
                 && !(welcomed && *index == 41)
                 && !self.world_draws(*index, gameplay)
+                && !self.no_such_tag(*index)
         }) {
             // D5: the welcome window selects Popular Items (store group 6) as it opens, and the
             // client reads that group's rows at that moment (`0099efd0` -> `009a3a50`). The
@@ -69,6 +70,14 @@ impl Gateway {
             .checked_sub(10)
             .and_then(|row| self.startup_snapshot.world.npc_spawns.get(row));
         matches!((row, gameplay), (Some(npc), Some(game)) if game.draws_startup_npc(npc))
+    }
+
+    /// Whether startup message `index` is an effect tag (36, 37) the snapshot does not hold. The
+    /// shipped one holds only tag 4: tag 2 was the capture's own "Power Hour Coin Boost", which
+    /// promised every player double coins that nobody paid, for an hour after each loading.
+    fn no_such_tag(&self, index: usize) -> bool {
+        let tags = &self.startup_snapshot.catalogues.effect_tags;
+        matches!(index, 36 | 37) && index - 36 >= tags.len()
     }
 
     pub(super) fn build_self_message(

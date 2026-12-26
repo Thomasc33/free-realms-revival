@@ -11,7 +11,7 @@
 use osfr_tools::{
     gateway::Gateway,
     startup_selfdata::{self, SelfData},
-    startup_snapshot::StartupSnapshot,
+    startup_snapshot::{self, StartupSnapshot},
 };
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -47,6 +47,9 @@ const FORBIDDEN: [&str; 3] = ["osfr", "discord", "open source"];
 /// not even here as a forbidden list.
 const NEUTRAL_BIRTHDAY: u64 = 1_240_963_200;
 
+/// The captured effect tag 4, "Enter World Invulnerability" (Global.Text 440404), without a time.
+const QUIET_TAG: &str = "04000000350b000008000000000000000000000000000000100e00000091ca73956acc524b000000000000000001000000a20f000000000000000000000000000000000000000001272d00000054b80600db070000";
+
 /// The fresh-character, scrubbed form of the captured self-data template. Gameplay overwrites
 /// the inventory, equipment, quests and collected flags of a live login anyway
 /// (`Gateway::build_self_message`); a gateway without gameplay sends this fresh character.
@@ -64,8 +67,14 @@ fn scrub_self(data: &mut SelfData) {
     }
     // (R) None of the sample character's progress: its second quest list (101 records) and the
     // achievement-points dword after it (client `00940e60`), known recipes and pet rows. Gameplay
-    // writes none of these at login. The one effect row stays: with none, the client crashes
+    // writes none of these at login. One effect row stays: with none, the client crashes
     // (0xC0000005) while it reads the self packet (native 2026-10-28, bisected over each scrub).
+    // It is tag 4 of the 38/16 messages in place of the capture's "Power Hour Coin Boost" (tag 2),
+    // which our server does not pay. The record's last dword stands at the start of the tail.
+    let quiet = startup_snapshot::decode_hex(QUIET_TAG).unwrap();
+    data.effects[0].key = 4;
+    data.effects[0].payload = quiet[..81].to_vec();
+    data.post_effect_tail[..4].copy_from_slice(&quiet[81..]);
     data.quest_records.second.clear();
     data.quest_records.second_tail = [0; 4];
     data.post_quest_records.recipes.clear();
@@ -90,12 +99,13 @@ fn scrub_self(data: &mut SelfData) {
 }
 
 /// (R) Our own welcome text replaces the capturing server's; its Halloween greeter loses the
-/// server name. Every other value is the capture's, unchanged.
+/// server name and the start its "Power Hour Coin Boost". Every other value is the capture's.
 fn scrub_snapshot(snapshot: &mut StartupSnapshot) {
     snapshot.world.motd.first_string = "Welcome to Free Realms Revival!".into();
     snapshot.world.motd.second_string =
         "This is a community-run server. Things may change or break while it is being built."
             .into();
+    snapshot.catalogues.effect_tags.retain(|tag| tag.id != 2);
     for npc in &mut snapshot.world.npc_spawns {
         npc.npc_name = npc.npc_name.replace(" OSFR", "");
     }
@@ -116,7 +126,7 @@ fn describe(messages: &[Vec<u8>]) -> Value {
         .collect();
     json!({
         "schema_version": 1,
-        "note": "Digests of the 46 startup messages a gateway built from data/content/startup sends \
+        "note": "Digests of the 45 startup messages a gateway built from data/content/startup sends \
                  to the initial character. Where the content is unscrubbed they equal the capture's \
                  template digests (see the ignored comparison test); refresh with the exporter.",
         "messages": rows,
@@ -129,7 +139,7 @@ fn a_gateway_without_a_reference_folder_reaches_world_ready_with_the_golden_star
     let state = Gateway::content_state(&content).unwrap();
     let mut gateway = Gateway::load_from_content(&content, state.clone()).unwrap();
     let messages = startup_of(&mut gateway, &state, &content_version(&content));
-    assert_eq!(messages.len(), 46);
+    assert_eq!(messages.len(), 45);
     assert_eq!(describe(&messages), read_json(&golden_path()));
     let opcodes: Vec<u64> = describe(&messages)["messages"]
         .as_array()
@@ -138,7 +148,7 @@ fn a_gateway_without_a_reference_folder_reaches_world_ready_with_the_golden_star
         .map(|row| row["opcode"].as_u64().unwrap())
         .collect();
     assert_eq!(opcodes[..8], [41, 2, 166, 43, 144, 35, 193, 12]);
-    assert_eq!((opcodes[8], opcodes[45]), (67, 87));
+    assert_eq!((opcodes[8], opcodes[44]), (67, 87));
 }
 
 #[test]
@@ -199,6 +209,29 @@ fn startup_content_has_no_capture_server_text() {
         !manifest.contains(":\\") && !manifest.contains("/Users/"),
         "home path in manifest"
     );
+}
+
+/// The client shows every effect tag it is given, with its clock. The capture's Power Hour promised
+/// double coins that no reward path pays, so the start may only carry the tag that promises nothing.
+/// A live booster sends its own row (`consumable_effects.rs`).
+#[test]
+fn the_start_promises_no_bonus_the_server_does_not_pay() {
+    let content = content();
+    let state = Gateway::content_state(&content).unwrap();
+    let mut gateway = Gateway::load_from_content(&content, state.clone()).unwrap();
+    let messages = startup_of(&mut gateway, &state, &content_version(&content));
+    let quiet = startup_snapshot::decode_hex(QUIET_TAG).unwrap();
+    let tags: Vec<&[u8]> = messages
+        .iter()
+        .filter(|m| m[7..11] == [38, 0, 16, 0])
+        .map(|m| &m[11..])
+        .collect();
+    assert_eq!(tags, [[&[4, 0, 0, 0, 85, 0, 0, 0][..], quiet.as_slice()].concat()]);
+    // The character data holds the same list.
+    let data = startup_selfdata::parse_self(&messages[7]);
+    assert_eq!(data.effects.len(), 1);
+    assert_eq!(data.effects[0].key, 4);
+    assert_eq!([&data.effects[0].payload[..], &data.post_effect_tail[..4]].concat(), quiet);
 }
 
 #[test]
@@ -354,7 +387,7 @@ fn content_startup_equals_the_captured_startup_except_the_scrub() {
     let mut from_content = Gateway::load_from_content(&content(), state.clone()).unwrap();
     let want = startup_of(&mut captured, &state, &version);
     let got = startup_of(&mut from_content, &state, &version);
-    assert_eq!((want.len(), got.len()), (46, 46));
+    assert_eq!((want.len(), got.len()), (45, 45));
     let normalized = |message: &[u8]| {
         let mut data = startup_selfdata::parse_self(message);
         scrub_self(&mut data);
@@ -375,10 +408,10 @@ fn content_startup_equals_the_captured_startup_except_the_scrub() {
 
     // Unscrubbed messages carry the capture's own digests. Messages 6 and 7 are built
     // differently from the capture on purpose (T437 closeWindow, fresh character), and
-    // 12 and 45 hold the two scrubbed texts.
+    // 12 and 45 hold the two scrubbed texts. Message 36, the Power Hour tag, is left out.
     let manifest = read_json(&reference.join("manifest.json"));
     let templates = manifest["templates"].as_array().unwrap();
-    for (index, message) in got.iter().enumerate() {
+    for (index, message) in (0..46).filter(|index| *index != 36).zip(&got) {
         if ![6, 7, 12, 45].contains(&index) {
             assert_eq!(
                 format!("{:x}", Sha256::digest(message)),
