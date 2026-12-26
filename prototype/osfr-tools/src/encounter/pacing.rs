@@ -152,7 +152,7 @@ pub(super) struct PaceRun {
     pub(super) center: Option<[f32; 3]>,
     /// Where the player walked, one spot a metre: ground known to be good.
     pub(super) trail: Vec<[f32; 3]>,
-    /// Every member of a shared run at its last tick.
+    /// Every member of a shared run where it last stood; one knocked out lies there.
     pub(super) party: Vec<(u64, [f32; 3])>,
     /// Health the dropped hearts hold, in percent of max health, and when the next may drop.
     heal_given_pct: u32,
@@ -163,6 +163,16 @@ pub(super) struct PaceRun {
 }
 
 impl PaceRun {
+    /// The ones on their feet; the others keep their place.
+    pub(super) fn meet(&mut self, players: &[FieldParticipant]) {
+        for p in players {
+            match self.party.iter_mut().find(|member| member.0 == p.guid) {
+                Some(member) => member.1 = p.position,
+                None => self.party.push((p.guid, p.position)),
+            }
+        }
+    }
+
     pub(super) fn stand(&mut self, at: [f32; 3]) {
         self.center = Some(at);
         if self.trail.last().is_none_or(|last| horizontal_distance(*last, at) >= 1.0) {

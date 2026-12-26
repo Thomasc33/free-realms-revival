@@ -644,7 +644,7 @@ impl EncounterEngine {
                     players.iter().find(|p| p.guid == leader && p.health > 0).map(|p| p.position)
                 }, now_ms, &mut out);
                 let spots: Vec<[f32; 3]> = players.iter().map(|p| p.position).collect();
-                self.arena.pace.party = players.iter().map(|p| (p.guid, p.position)).collect();
+                self.arena.pace.meet(players);
                 self.drive(&mut run, &spots, now_ms, &mut out);
             }
             self.run.run = Some(run);
@@ -1484,9 +1484,11 @@ impl EncounterEngine {
         let pace = &self.arena.pace;
         let member = pace.party.iter().find(|p| Some(p.0) == self.arena.acting).map(|p| p.1);
         let from = member.or(pace.center).filter(|_| far_m > 0.0)?;
-        // Close by it stays, unless the player stands in it and would have to step out first.
+        // Close by it stays, unless a player stands in it: the winner would have to step out first,
+        // a teammate would end the battle for everyone before the loot is picked up.
         let own = run.def.exit_spot();
-        if near(from, own, far_m) && !near(from, own, EXIT_REACH) {
+        let taken = |at: [f32; 3]| pace.party.iter().any(|p| near(p.1, at, EXIT_REACH));
+        if near(from, own, far_m) && !near(from, own, EXIT_REACH) && !taken(own) {
             return Some(own);
         }
         let ground = self.ground();
@@ -1500,7 +1502,7 @@ impl EncounterEngine {
                 && slot.interact.as_ref().is_some_and(|a| a.chest.is_some()))
             .map(|(_, slot)| slot.spot);
         let loot: Vec<[f32; 3]> = self.pickup_spots().chain(chests).chain(run.bind.fallen_at).collect();
-        let free = |at: [f32; 3]| !loot.iter().any(|spot| near(at, *spot, EXIT_REACH + 1.0));
+        let free = |at: [f32; 3]| !taken(at) && !loot.iter().any(|spot| near(at, *spot, EXIT_REACH + 1.0));
         let middle = (near_m + far_m) * 0.5;
         if ground.has_floor_data() {
             let walked = |angle: f32, length: f32| {

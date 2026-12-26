@@ -1373,6 +1373,17 @@ fn the_exit_opens_near_the_player_who_won() {
     let arena = pair.open_arena(77).unwrap();
     assert!(pair.enter_arena(&arena, 77));
     let mut members = [77, 78].map(|guid| pair.arena_participant(guid, me).unwrap());
+    // Every spot near the winner is where a teammate lies knocked out: the door keeps its own place,
+    // or it would end the battle for both before the loot is picked up.
+    let mut lying = pair.clone();
+    members[1].position = [0.0, 0.0, 9.0];
+    lying.tick_shared_run(&members, now + 100);
+    lying.tick_shared_run(&members[..1], now + 200);
+    lying.attack(boss, me, BRAWLER, 0, now + 1000).unwrap();
+    lying.tick_shared_run(&members[..1], now + 1100);
+    assert_eq!(lying.open_exit(), Some([0.0, 0.0, -40.0]));
+    lying.tick_shared_run(&members, now + 5000);
+    assert_eq!(lying.fight_run().unwrap().outcome(), None);
     members[1].position = [0.0, 0.0, -30.0];
     pair.tick_shared_run(&members, now + 100);
     pair.attack(boss, me, BRAWLER, 0, now + 1000).unwrap();
