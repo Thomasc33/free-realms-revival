@@ -158,6 +158,7 @@ fn server_message(
             "Local server {} installed. Press PLAY NOW! to start it.",
             outcome.tag
         ),
+        Some(Err(error)) if error == osfr_launcher::DISK_FULL => error.clone(),
         Some(Err(error)) if had_server => format!(
             "Could not check for a server update ({}). Using the installed server.",
             reason(error)
@@ -1019,7 +1020,8 @@ impl Launcher {
         self.message = starting("Preparing client files and backups...");
         // One bounded preparation job; keep the window responsive during locale I/O.
         std::thread::spawn(move || {
-            let prepared = ready_to_run()
+            let prepared = osfr_launcher::room_to_play(&client)
+                .and_then(|()| ready_to_run())
                 .and_then(|()| prepare_client(&client, content.as_deref(), fixes, &looks));
             if let Err(error) = prepared {
                 let _ = sender.send(Err(error));
@@ -1162,7 +1164,7 @@ impl Launcher {
             drop(stopping.map(std::thread::JoinHandle::join));
             drop(last);
             let cancelled = || watch.cancelled().map_err(|error| error.to_string());
-            let ready = cancelled().and_then(|()| ready_to_run()).and_then(|()| cancelled()).and_then(|()| {
+            let ready = cancelled().and_then(|()| osfr_launcher::room_to_play(&root)).and_then(|()| ready_to_run()).and_then(|()| cancelled()).and_then(|()| {
                 watch.loading();
                 let made = own_world::start(&root, new_world.load(Ordering::Relaxed));
                 if osfr_launcher::bring::has_world(&root) {
@@ -2465,7 +2467,7 @@ impl eframe::App for Launcher {
                             self.tell_size_trouble();
                         }
                         Err(error) if self.runner.takes(&error, &self.starting) => self.message = "The game was not started.".into(),
-                        Err(error) => self.message = error,
+                        Err(error) => self.message = osfr_launcher::explained(error),
                     }
                 }
                 Err(mpsc::TryRecvError::Disconnected) => {

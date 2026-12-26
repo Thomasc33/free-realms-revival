@@ -657,10 +657,14 @@ fn ban_and_unban_apply_while_login_runs() {
     };
     assert_eq!(run("ban banna target").unwrap().target_account_id, 1);
     let mut banned = NativeClient::connect(server.udp);
-    assert_eq!(
-        banned.login(&token(&server, HANDLE, 7)),
-        login::login_reply(false)
-    );
+    let grant = token(&server, HANDLE, 7);
+    // The launcher hears why before the game opens, without spending the token.
+    let told = exchange(server.auth, &[b"AUTH2\x0b", &grant[..]].concat());
+    assert_eq!(told[..2], [1, 1]);
+    let until = u64::from_le_bytes(told[2..10].try_into().unwrap());
+    assert!(until > moderation::unix_now());
+    assert_eq!(exchange(server.auth, &[&b"AUTH2\x0b"[..], &[0; 32]].concat())[..2], [1, 0]);
+    assert_eq!(banned.login(&grant), login::login_reply(false));
     assert_eq!(run("unban banna target").unwrap().target_account_id, 1);
     let mut lifted = NativeClient::connect(server.udp);
     assert_eq!(lifted.login(&token(&server, HANDLE, 7)), accepted(2));
@@ -668,6 +672,32 @@ fn ban_and_unban_apply_while_login_runs() {
     let store = AccountStore::load(&path).unwrap();
     assert_eq!(store.sanctions(1), Default::default());
     assert!(!server.directory.join("accounts.json.lock").exists());
+}
+
+/// Nothing can be written: a new player hears that this is the server's fault, and one with an account gets in as far as
+/// the login server is concerned, also with packs to note.
+#[test]
+#[cfg(unix)]
+fn a_server_that_cannot_save_says_so_and_a_failed_note_ends_no_login() {
+    use std::os::unix::fs::PermissionsExt;
+    let server = Server::open(&["--open-enrollment", "--mod", concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/mods/story-hat")]);
+    let why = |token: &[u8]| exchange(server.auth, &[b"AUTH2\x0b", token].concat())[..2].to_vec();
+    let allow = |mode| fs::set_permissions(&server.directory, fs::Permissions::from_mode(mode)).unwrap();
+    let grant = token(&server, HANDLE, 7);
+    assert_eq!(why(&grant), [1, 0]);
+    // The note from before names a pack that this launcher does not: it must be written anew, and cannot.
+    fs::write(server.directory.join("accounts.packs.json"), r#"{"1":["gone"]}"#).unwrap();
+    allow(0o500);
+    if fs::write(server.directory.join("root"), "").is_err() {
+        assert_eq!(why(&grant), [1, 2]);
+        let asked = challenge(server.auth, "newcomer");
+        assert_eq!(proof(server.auth, "newcomer", &asked, &SigningKey::from_bytes(&[9; 32]), &SERVER), [0; 69]);
+        assert_eq!(why(&[0; 32]), [1, 2]);
+    }
+    let mut client = NativeClient::connect(server.udp);
+    let login = client.login(&grant);
+    allow(0o700);
+    assert_eq!(login, accepted(2));
 }
 
 /// L042 (third review): osfr-login holds the store writer lock for no request of its own; only

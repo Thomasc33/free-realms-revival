@@ -325,6 +325,8 @@ struct Broker {
     things: Vec<u8>,
     packs: Vec<(u32, String)>,
     shared_ids: LinkedIdentities,
+    /// The last new account could not be saved.
+    unsaved: bool,
 }
 
 impl Broker {
@@ -378,6 +380,7 @@ impl Broker {
             },
             things: osfr_tools::mods::sent_things(&options.mods)?,
             packs: osfr_tools::mods::packs(&options.mods)?,
+            unsaved: false,
             shared_ids: LinkedIdentities::open(
                 options.shared_id,
                 options.shared_id_keys.as_deref(),
@@ -463,14 +466,17 @@ impl Broker {
                             }
                             // A claim writes the store: one load-modify-save under its lock,
                             // waiting no longer than a staff write (L042).
-                            let _lock =
-                                AccountStoreLock::acquire_within(path, STAFF_LOCK_WAIT).ok()?;
+                            let lock = AccountStoreLock::acquire_within(path, STAFF_LOCK_WAIT);
+                            self.unsaved = lock.as_ref().is_err_and(|error| error.kind() != io::ErrorKind::AlreadyExists);
+                            let _lock = lock.ok()?;
                             let mut store = AccountStore::load(path).ok()?;
                             let result = self.auth.verify_or_enroll(
                                 &mut store, nonce, key, signature, now, enrollment,
                             );
                             if let Ok((_, Some(id))) = &result {
-                                store.save(path).ok()?;
+                                let saved = store.save(path);
+                                self.unsaved = saved.is_err();
+                                saved.ok()?;
                                 eprintln!(
                                     "{}",
                                     json!({"event":"account_enrolled","account_id":id,"peer":peer.to_string()})
@@ -520,6 +526,19 @@ impl Broker {
                     let ids = self.packs.iter().filter(|(mark, _)| named.contains(mark)).map(|(_, id)| id.clone());
                     self.auth.name_packs(&body[6..38], ids.collect())?;
                 }
+                // A launcher asks, with the token it got or with zeros after a refusal, why the game would not get in:
+                // 1 banned, then until when (Unix seconds), 2 this server cannot save. A refusal itself gives no
+                // reason, because launchers up to 0.6.1 take one for a damaged reply.
+                11 if body.len() == 38 => {
+                    let account = self.auth.account(&body[6..38]);
+                    let sanctions = account.map(|id| store.sanctions(id)).unwrap_or_default();
+                    if let Some(until) = sanctions.banned_until.filter(|_| sanctions.banned(unix_now())) {
+                        reply[1] = 1;
+                        reply[2..10].copy_from_slice(&until.to_le_bytes());
+                    } else if account.map_or(self.unsaved, |_| !can_save(path)) {
+                        reply[1] = 2;
+                    }
+                }
                 // A launcher asks whether a shared ID is wanted: 1 it may show one, 2 it must.
                 6 if body[6..] == [0; 4] => reply[1] = self.shared_ids.policy().wire()?,
                 _ => return None,
@@ -540,7 +559,7 @@ impl Broker {
     /// Every connection was counted as a login when it came in. One about mods is counted as such
     /// instead, and refused when there were too many of those: then it stays a login, too.
     fn admits_kind(&mut self, body: &[u8], peer: IpAddr, now: Instant) -> bool {
-        if !matches!(body, [b'A', b'U', b'T', b'H', b'2', 9 | 10, ..]) {
+        if !matches!(body, [b'A', b'U', b'T', b'H', b'2', 9 | 10 | 11, ..]) {
             return true;
         }
         let admitted = self.mod_ips.allow(peer, now) && self.mod_global.take(1.0, 2.0, 20.0, now);
@@ -627,6 +646,18 @@ impl Broker {
             index += 1;
         }
     }
+}
+
+/// Whether a small file can be written beside the accounts. A full disk ends every visit at the first save, so the
+/// player hears of it before the game opens.
+fn can_save(accounts: &std::path::Path) -> bool {
+    let trial = accounts.with_extension("trial.tmp");
+    let written = fs::File::create(&trial).and_then(|mut file| {
+        file.write_all(&[1; 16 * 1024])?; // (R) more than a save needs at once
+        file.sync_all()
+    });
+    let _ = fs::remove_file(trial);
+    written.is_ok()
 }
 
 /// L070 `--enroll-handles`: one handle per line; blank lines and `#` comments are skipped, and
@@ -1034,7 +1065,10 @@ impl Session {
                 let packs = broker.auth.packs(token);
                 let redeemed = broker.auth.redeem_identity(&store, token, Instant::now());
                 if let Ok((account, _)) = &redeemed {
-                    named::write(&options.account_store, *account, &packs)?;
+                    // Without the file the player only cannot go where a pack is needed. That is no reason to end the login.
+                    if let Err(error) = named::write(&options.account_store, *account, &packs) {
+                        eprintln!("{}", json!({"event":"named_packs_save_failed","account_id":account,"error":error.kind().to_string()}));
+                    }
                 }
                 redeemed
             } else {

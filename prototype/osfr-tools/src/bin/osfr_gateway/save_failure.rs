@@ -52,6 +52,17 @@ fn kind(error: &(dyn Error + 'static)) -> Option<io::ErrorKind> {
 pub(super) const NOTICE: &str = "The server could not save your character, so it ended your visit. \
     What you did last may be lost. Log in again, and tell the owner of this server if it happens again.";
 
+/// The same with the reason, where the player can tell the owner what to do.
+const NOTICE_FULL: &str = "The disk of the computer that runs this world is full, so your character could not be saved \
+    and your visit ended. What you did last may be lost. Free some space there, then log in again.";
+
+fn notice(kind: io::ErrorKind) -> &'static str {
+    match kind {
+        io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => NOTICE_FULL,
+        _ => NOTICE,
+    }
+}
+
 impl Server {
     /// End a session because of `error`, and remember when that was a failed save.
     pub(super) fn end_failed(&mut self, key: SessionKey, mut session: Session, error: &(dyn Error + 'static)) {
@@ -60,7 +71,7 @@ impl Server {
             // Sent once, without the resends of a live session. The client may be gone already.
             let now_ms = self.start.elapsed().as_millis() as u64;
             if session.selected_character
-                && session.queue_shared_message(&wrap_application(&osfr_tools::chat::broadcast(NOTICE))).is_ok()
+                && session.queue_shared_message(&wrap_application(&osfr_tools::chat::broadcast(notice(kind)))).is_ok()
             {
                 let _ = session.flush(&self.socket, now_ms);
             }
@@ -127,4 +138,5 @@ fn a_failed_save_is_told_from_other_errors_and_keeps_its_cause() {
     assert_eq!(kind(&*mark(saved)), Some(io::ErrorKind::StorageFull), "marked once");
     assert_eq!(kind(&full()), None, "a network error is no failed save");
     assert_eq!(words(io::ErrorKind::StorageFull), "the disk is full");
+    assert!(notice(io::ErrorKind::StorageFull).contains("disk") && notice(io::ErrorKind::PermissionDenied) == NOTICE);
 }

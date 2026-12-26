@@ -209,6 +209,10 @@ fn refused_proof_is_generic_and_never_retried() {
         assert_eq!(&body[..6], b"AUTH2\x02");
         stream.write_all(&[0; 69]).unwrap();
         drop(stream);
+        // The launcher then asks why, without a login: an older server does not know the question.
+        let (mut stream, _) = listener.accept().unwrap();
+        assert_eq!(&request(&mut stream)[..6], b"AUTH2\x0b", "refused proof retried");
+        drop(stream);
         listener.set_nonblocking(true).unwrap();
         thread::sleep(Duration::from_millis(150));
         assert!(listener.accept().is_err(), "refused proof retried");

@@ -303,11 +303,39 @@ pub fn validate_endpoint(value: &str) -> Result<()> {
     Ok(())
 }
 
+/// (R) The game takes 5 GB, a download needs the largest file once more.
+pub const DISK_FULL: &str = "The disk is full. Free some space on this computer, then try again. Nothing you already have is lost.";
+
+pub fn disk_full(error: &io::Error) -> bool {
+    matches!(error.kind(), io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded)
+}
+
+/// A message that ends in the system's own words for a full disk, in ours.
+pub fn explained(message: String) -> String {
+    let codes: &[&str] = if cfg!(windows) { &["(os error 112)", "(os error 39)"] } else { &["(os error 28)", "(os error 69)", "(os error 122)"] };
+    let codes = if cfg!(target_os = "linux") { &["(os error 28)", "(os error 122)"] } else { codes };
+    if codes.iter().any(|code| message.contains(code)) { DISK_FULL.into() } else { message }
+}
+
+/// Before a start: the servers save all the time, so without room the visit would end at the first save.
+pub fn room_to_play(folder: &Path) -> Result<()> {
+    let trial = folder.join(format!(".room-{}.tmp", std::process::id()));
+    let written = fs::write(&trial, vec![1; 8 << 20]); // (R) logs and saves of an evening
+    let _ = fs::remove_file(&trial);
+    match written {
+        Err(error) if disk_full(&error) => Err(DISK_FULL.into()),
+        _ => Ok(()), // any other trouble has its own message where it matters
+    }
+}
+
 fn io_error(error: io::Error) -> String {
     // Local paths and auth-bearing batch/config contents do not enter UI logs.
     if error.kind() == io::ErrorKind::NotFound {
         return "A client file is missing. Download the client again in Settings to repair it."
             .into();
+    }
+    if disk_full(&error) {
+        return DISK_FULL.into();
     }
     "Client file operation failed. Check folder permissions and available disk space.".into()
 }

@@ -333,6 +333,11 @@ impl LoginAuth {
         self.tokens.iter_mut().filter(|pending| bool::from(pending.digest.ct_eq(&digest))).last()
     }
 
+    /// Whose token this is, without spending it.
+    pub fn account(&mut self, token: &[u8]) -> Option<u64> {
+        self.pending(token).map(|pending| pending.account_id)
+    }
+
     /// The packs a launcher has put into the client that will use this token.
     pub fn name_packs(&mut self, token: &[u8], packs: std::collections::BTreeSet<String>) -> Option<()> {
         self.pending(token)?.packs = packs;

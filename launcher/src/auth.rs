@@ -35,11 +35,19 @@ pub enum AuthError {
     RandomUnavailable,
     SharedIdNeeded,
     SharedIdEnded,
+    /// Until when, in Unix seconds.
+    Banned(u64),
+    CannotSave,
 }
 
 impl fmt::Display for AuthError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Self::Banned(until) = self {
+            return write!(f, "This server has banned you {}. Only the person who runs it can change that.", ban_time(*until));
+        }
         f.write_str(match self {
+            Self::Banned(_) => "This server has banned you.",
+            Self::CannotSave => "This server cannot save anything right now, so the game was not started: nothing you do would be kept. The disk of its computer is probably full. If it is your own world, free some space on this computer, then press PLAY again. Else tell the person who runs the server.",
             Self::ServerUnreachable => "Server unreachable. Check the broker or secure tunnel.",
             Self::WrongServerIdentity => "Wrong server identity. Check the trusted server profile.",
             // AUTH2 deliberately gives no separate unknown/disabled/locked status.
@@ -56,6 +64,29 @@ impl fmt::Display for AuthError {
     }
 }
 impl std::error::Error for AuthError {}
+
+fn ban_time(until: u64) -> String {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |time| time.as_secs());
+    let minutes = until.saturating_sub(now).div_ceil(60).max(1);
+    let (count, unit) = match minutes {
+        0..120 => (minutes, "minute"),
+        120..2880 => (minutes.div_ceil(60), "hour"),
+        2880..5_256_000 => (minutes.div_ceil(1440), "day"),
+        _ => return "for good".into(), // (R) ten years
+    };
+    format!("for another {count} {unit}{}", if count == 1 { "" } else { "s" })
+}
+
+/// Why the game would not get in, although the login itself went well (`token`) or was refused. An older server has
+/// no answer to that.
+fn trouble(address: SocketAddr, token: Option<&[u8]>) -> Option<AuthError> {
+    let reply = exchange(address, &[b"AUTH2\x0b", token.unwrap_or(&[0; 32])].concat()).ok()?;
+    match reply[1] {
+        1 => Some(AuthError::Banned(u64::from_le_bytes(reply[2..10].try_into().ok()?))),
+        2 => Some(AuthError::CannotSave),
+        _ => None,
+    }
+}
 
 /// (R) Trusted local configuration. No pin is learned from a network response.
 /// Profile IDs select fixed filenames, never paths supplied by a broker.
@@ -589,6 +620,7 @@ fn login_at(
     proof.extend(statement.iter().flatten());
     let reply = exchange(address, &proof).map_err(|error| match error {
         AuthError::Refused if ended => AuthError::SharedIdEnded,
+        AuthError::Refused => trouble(address, None).unwrap_or(AuthError::Refused),
         error => error,
     })?;
     if !reply[1..33]
@@ -599,6 +631,9 @@ fn login_at(
         return Err(AuthError::InvalidReply);
     }
     let token = std::str::from_utf8(&reply[1..33]).map_err(|_| AuthError::InvalidReply)?;
+    if let Some(error) = trouble(address, Some(token.as_bytes())) {
+        return Err(error);
+    }
     let packs = crate::mods::in_client();
     if !packs.is_empty() {
         // A server that is older, or has none of them, refuses: then it knows of no packs.
