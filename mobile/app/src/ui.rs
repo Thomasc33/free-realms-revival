@@ -14,11 +14,11 @@
 use crate::{
     fonts::Face,
     hud::{Color, GOLD, Hud, Layer, Rect, WHITE},
-    icons::{Icon, Icons},
+    icons::{Icon, Icons, Picture},
     input::{Disc, Phase, Screen, Touch},
 };
 use glam::Vec2;
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 
 /// The least height of anything to tap.
 pub const ROW: f32 = 44.0;
@@ -77,14 +77,39 @@ struct Scroll {
     seen: u64,
 }
 
+/// What is written into a line, for the system's keyboard: its capitals, its corrections and its return key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Entry {
+    /// Sentences to others.
+    #[default]
+    Talk,
+    /// A part of a name with another one after it, then the last.
+    Name,
+    LastName,
+    /// Somebody's name to look for, a code, an address: nothing is corrected.
+    Word,
+    Number,
+}
+
+/// The line that is being written: where the shell lays its own text and caret.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Line {
+    /// Where the words stand, in points.
+    pub rect: Rect,
+    pub em: f32,
+    pub entry: Entry,
+}
+
 struct Field {
     key: String,
-    /// What stood there when the player began to write.
+    /// What the keyboard is to show, and what it showed last.
     text: String,
     /// What the keyboard says, and whether the player pressed return.
     news: Option<(String, bool)>,
     /// The keyboard has gone.
     left: bool,
+    /// Asked for in the last frame.
+    fresh: bool,
 }
 
 /// What the kit keeps from one frame to the next.
@@ -94,6 +119,13 @@ pub struct Memory {
     scrolls: HashMap<String, Scroll>,
     field: Option<Field>,
     asking: bool,
+    line: Option<Line>,
+    /// That line, when it stands above the keyboard because its own place is covered: the words and the hint.
+    bar: Option<(String, String)>,
+    /// So many points at the bottom are under the system's keyboard.
+    pub covered: f32,
+    /// The shell shows the text and the caret itself.
+    pub native: bool,
     /// Whether a button was pressed in this frame: it clicks.
     pub clicked: bool,
     zones: Vec<Rect>,
@@ -126,6 +158,11 @@ impl Memory {
                 let under = self.panels.iter().filter(|(_, panel)| panel.holds(at)).map(|(layer, _)| *layer);
                 let layer = under.max().unwrap_or(0);
                 self.contacts.push(Contact { id, start: at, at, by: Vec2::ZERO, moved: false, up: false, used: false, layer });
+                // Who touches something else has done writing. A button keeps the keyboard: its screen knows
+                // what comes next, and a line that is not drawn any more is closed below.
+                if !self.labels.iter().any(|label| label.rect.holds(at)) {
+                    self.field = None;
+                }
             } else if phase == Phase::Cancel {
                 self.contacts.retain(|c| c.id != id || c.up);
             } else if let Some(contact) = self.contacts.iter_mut().find(|c| c.id == id && !c.up) {
@@ -135,6 +172,10 @@ impl Memory {
                 contact.up = phase != Phase::Move;
             }
         }
+        // The next line of a form may have been drawn before it was asked for.
+        let drawn = self.line.take().is_some();
+        self.field.take_if(|field| !std::mem::take(&mut field.fresh) && !drawn);
+        self.bar = None;
         self.clicked = false;
         self.labels.clear();
         self.words.clear();
@@ -183,10 +224,15 @@ impl Memory {
         }
     }
 
-    /// The line got this text without the keyboard. If that is up, it has to show it too, or it brings the
-    /// old text back when it goes away.
-    fn rewrite(&mut self, key: &str, text: &str) {
-        if let Some(field) = self.field.as_mut().filter(|field| field.key == key) {
+    /// Where the player writes now. `None`: the keyboard is to go away.
+    pub fn line(&self) -> Option<Line> {
+        self.line.filter(|_| self.field.is_some())
+    }
+
+    /// The line has this text now. When something else than the keyboard changed it, that has to show it
+    /// too, or it brings the old text back with the next letter.
+    fn keep(&mut self, key: &str, text: &str) {
+        if let Some(field) = self.field.as_mut().filter(|field| field.key == key && field.text != text) {
             (field.text, field.news, self.asking) = (text.into(), None, true);
         }
     }
@@ -274,8 +320,27 @@ impl<'a> Ui<'a> {
         Self { screen, hud, icons, memory, dt, edges: Default::default(), back: false, layer: 0 }
     }
 
-    pub fn finish(self) -> Layer {
+    pub fn finish(mut self) -> Layer {
+        if let (Some((text, hint)), Some(line)) = (self.memory.bar.take(), self.memory.line) {
+            self.hud.clip = None;
+            let frame = line.rect.shrink(-GAP);
+            self.panel(frame.shrink(-6.0));
+            self.inset(frame, true);
+            self.words(line.rect, line.em, &text, &hint, true);
+        }
         self.hud.layer
+    }
+
+    /// The points at the bottom that the system's keyboard covers.
+    pub fn covered(&self) -> f32 {
+        self.memory.covered
+    }
+
+    /// The part of the screen that neither the device nor the system's keyboard covers.
+    pub fn open_room(&self) -> Rect {
+        let mut safe = self.safe();
+        safe.max.y = safe.max.y.min(self.screen.size.y - self.memory.covered - 6.0);
+        safe
     }
 
     /// Whether a window's way back was pressed since the last call.
@@ -458,6 +523,22 @@ impl<'a> Ui<'a> {
         }
     }
 
+    /// A picture multiplied with a colour, such as a grey one of hair.
+    pub fn tinted(&mut self, rect: Rect, icon: &Icon, color: Color) {
+        if let Some(picture) = self.picture(icon) {
+            self.hud.picture(rect, &picture, color);
+        }
+    }
+
+    pub fn picture(&self, icon: &Icon) -> Option<Arc<Picture>> {
+        self.icons.and_then(|icons| icons.get(icon))
+    }
+
+    /// Letters that the scripts can wait for, drawn by somebody else.
+    pub fn word(&mut self, text: &str) {
+        self.memory.words.push(text.into());
+    }
+
     /// A number in the corner of a picture.
     pub fn count(&mut self, rect: Rect, count: u32) {
         let text = count.to_string();
@@ -480,11 +561,16 @@ impl<'a> Ui<'a> {
 
     // --- panels ---
 
-    /// A box that keeps its fingers from what lies under it.
-    pub fn panel(&mut self, rect: Rect) {
+    /// Keep the fingers here from what lies under it, for panels with a look of their own.
+    pub fn block(&mut self, rect: Rect) {
         self.cover(rect);
         let shown = self.visible(rect);
         self.memory.panels.push((self.layer, shown));
+    }
+
+    /// A box that keeps its fingers from what lies under it.
+    pub fn panel(&mut self, rect: Rect) {
+        self.block(rect);
         self.hud.rounded(rect, 14.0, [1.0, 1.0, 1.0, 0.18]);
         self.hud.rounded(rect.shrink(1.5), 13.0, PANEL);
     }
@@ -516,9 +602,14 @@ impl<'a> Ui<'a> {
     // --- things to press ---
 
     fn press(&mut self, rect: Rect, label: &str, color: Color, draw: impl FnOnce(&mut Self, Rect, Color)) -> bool {
+        self.touch(rect, label, |ui, down| draw(ui, rect, if down { PRESSED } else { color }))
+    }
+
+    /// Something to press that draws itself, told whether a finger is on it.
+    pub fn touch(&mut self, rect: Rect, label: &str, draw: impl FnOnce(&mut Self, bool)) -> bool {
         self.note(rect, label);
-        let color = if self.down(rect) { PRESSED } else { color };
-        draw(self, rect, color);
+        let down = self.down(rect);
+        draw(self, down);
         let pressed = self.tapped(rect);
         self.memory.clicked |= pressed;
         pressed
@@ -697,13 +788,9 @@ impl<'a> Ui<'a> {
         self.ask_with(key, "");
     }
 
-    /// The text of a [`Ui::field`] was changed by something else than the player's writing.
-    pub fn rewrite(&mut self, key: &str, text: &str) {
-        self.memory.rewrite(key, text);
-    }
-
-    fn ask_with(&mut self, key: &str, text: &str) {
-        self.memory.field = Some(Field { key: key.into(), text: text.into(), news: None, left: false });
+    /// Go on writing in another line, as return does in a form.
+    pub fn ask_with(&mut self, key: &str, text: &str) {
+        self.memory.field = Some(Field { key: key.into(), text: text.into(), news: None, left: false, fresh: true });
         self.memory.asking = true;
     }
 
@@ -719,29 +806,60 @@ impl<'a> Ui<'a> {
             self.memory.field = None;
         }
         // One line, whatever was pasted.
+        if let Some(field) = &mut self.memory.field {
+            field.text.clone_from(&text);
+        }
         Some((text.chars().filter(|c| !c.is_control()).collect(), done))
     }
 
     /// A line to write in, at most `most` letters. True when the player pressed return.
     pub fn field(&mut self, key: &str, rect: Rect, value: &mut String, hint: &str, most: usize) -> bool {
+        self.entry(key, rect, value, hint, most, (Entry::Talk, TEXT))
+    }
+
+    /// The same for something else than sentences, with letters of this size.
+    pub fn entry(&mut self, key: &str, rect: Rect, value: &mut String, hint: &str, most: usize, (entry, em): (Entry, f32)) -> bool {
         let news = self.news(key);
         if let Some((text, _)) = &news {
             *value = text.chars().take(most).collect();
         }
+        self.memory.keep(key, value);
         self.note(rect, hint);
-        let writing = self.memory.field.as_ref().is_some_and(|field| field.key == key);
-        self.hud.rounded(rect, 8.0, if writing { GOLD } else { FAINT });
-        self.hud.rounded(rect.shrink(1.5), 7.0, [0.02, 0.04, 0.08, 1.0]);
-        let inside = rect.shrink(8.0);
-        match (value.is_empty(), writing) {
-            (true, false) => self.text(inside, FAINT, hint),
-            (_, true) => self.text(inside, WHITE, &format!("{value}|")),
-            _ => self.text(inside, WHITE, value),
-        }
         if self.tapped(rect) {
             self.ask_with(key, value);
         }
+        let writing = self.memory.field.as_ref().is_some_and(|field| field.key == key);
+        self.inset(rect, writing);
+        let inside = rect.shrink(GAP);
+        // The keyboard may cover the line. Then it is written above that.
+        let open = self.open_room();
+        let covered = writing && self.memory.covered > 0.0 && rect.max.y > open.max.y;
+        if writing {
+            let above = Rect { min: Vec2::new(open.min.x, open.max.y - ROW - 6.0), max: open.max - Vec2::new(0.0, 6.0) };
+            self.memory.line = Some(Line { rect: if covered { above.shrink(GAP) } else { inside }, em, entry });
+        }
+        if covered {
+            self.memory.bar = Some((value.clone(), hint.into()));
+        }
+        self.words(inside, em, value, hint, writing && !covered);
         news.is_some_and(|(_, done)| done)
+    }
+
+    /// The box of a line to write in.
+    fn inset(&mut self, rect: Rect, writing: bool) {
+        self.hud.rounded(rect, 8.0, if writing { GOLD } else { FAINT });
+        self.hud.rounded(rect.shrink(if writing { 2.0 } else { 1.5 }), 7.0, [0.02, 0.04, 0.08, 1.0]);
+    }
+
+    /// What stands in it. Of the line that is being written, the shell may show the text itself.
+    fn words(&mut self, rect: Rect, em: f32, text: &str, hint: &str, writing: bool) {
+        match (writing, text.is_empty()) {
+            (true, true) if self.memory.native => self.line(rect, Face::Body, em, FAINT, hint, 0.0),
+            (true, false) if self.memory.native => self.word(text),
+            (true, _) => self.line(rect, Face::Body, em, WHITE, &format!("{text}|"), 0.0),
+            (false, true) => self.line(rect, Face::Body, em, FAINT, hint, 0.0),
+            (false, false) => self.line(rect, Face::Body, em, WHITE, text, 0.0),
+        }
     }
 }
 
@@ -776,15 +894,16 @@ mod tests {
 
     #[test]
     fn a_keyboard_that_goes_away_leaves_its_text() {
-        let field = Field { key: "name".into(), text: "Fern".into(), news: None, left: false };
+        let field = Field { key: "name".into(), text: "Fern".into(), news: None, left: false, fresh: false };
         let mut memory = Memory { field: Some(field), ..Memory::default() };
         assert_eq!(memory.text(), "Fern");
-        // Another text for the line goes to the keyboard as well.
+        // Another text for the line goes to the keyboard as well; what that wrote itself does not.
         memory.write("Bo", false);
-        memory.rewrite("other", "Moonbee");
+        memory.keep("other", "Moonbee");
+        memory.keep("name", "Fern");
         assert!(!memory.take_asking());
-        memory.rewrite("name", "Fern");
-        assert!(memory.take_asking() && memory.text() == "Fern" && memory.field.as_ref().unwrap().news.is_none());
+        memory.keep("name", "Willow");
+        assert!(memory.take_asking() && memory.text() == "Willow" && memory.field.as_ref().unwrap().news.is_none());
         memory.leave_line("Ferny");
         let news = |memory: &Memory| memory.field.as_ref()?.news.clone();
         assert_eq!(news(&memory), Some(("Ferny".into(), false)));
@@ -792,5 +911,22 @@ mod tests {
         memory.write("Fern W", true);
         memory.leave_line("");
         assert_eq!(news(&memory), Some(("Fern W".into(), true)));
+        // A touch beside it ends the writing, one on a button does not, and neither does a line that is not
+        // drawn any more stay open.
+        let down = |x| (false, vec![Touch { id: 1, phase: Phase::Down, at: Vec2::new(x, 5.0) }]);
+        let place = Rect::new(Vec2::ZERO, Vec2::splat(10.0));
+        let drawn = |memory: &mut Memory| {
+            memory.line = Some(Line { rect: place, em: TEXT, entry: Entry::Name });
+            memory.labels.push(Label { text: "First name".into(), rect: place });
+        };
+        drawn(&mut memory);
+        memory.begin(down(5.0));
+        drawn(&mut memory);
+        assert!(memory.line().is_some());
+        memory.begin(down(50.0));
+        assert!(memory.field.is_none());
+        memory.field = Some(Field { key: "name".into(), text: String::new(), news: None, left: false, fresh: false });
+        memory.begin((false, vec![]));
+        assert!(memory.field.is_none());
     }
 }

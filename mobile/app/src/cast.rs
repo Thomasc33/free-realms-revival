@@ -310,6 +310,8 @@ pub struct Cast {
     own_ride: Option<Ride>,
     /// The newest look of that body, until it is on its way.
     own_look: Option<Box<Actor>>,
+    /// Bodies loaded only to be painted, see [`Cast::pose`].
+    posed: Vec<(u64, Option<Character>)>,
     /// Why the player has no body.
     pub fault: Option<String>,
     own_glow: Vec<Handle>,
@@ -322,6 +324,8 @@ pub struct Cast {
 
 /// The guid of the player's own body in the loader.
 const OWN: u64 = u64::MAX;
+/// The sitters for portraits have the numbers from here on.
+const SITTERS: u64 = OWN - (1 << 32);
 
 /// The work of the loading threads.
 struct Queue {
@@ -405,6 +409,7 @@ impl Cast {
             own_ride: None,
             motion: Motion::default(),
             own_look: None,
+            posed: Vec::new(),
             own_glow: Vec::new(),
             effects,
             sound: Sound::default(),
@@ -460,6 +465,20 @@ impl Cast {
             Character::load(&self.library, outfit, &looks, &crate::actor::PLAYER_SLOTS)
         };
         self.own.1 = load().inspect_err(|error| self.library.failed(outfit, error)).ok();
+    }
+
+    /// Load a body that is only to be painted. False while the loader is busy; [`Cast::posed`] gives it.
+    pub fn pose(&mut self, number: u32, actor: &Actor) -> bool {
+        let room = self.own_look.is_none() && self.jobs.room();
+        if room {
+            self.jobs.dress(SITTERS + u64::from(number), 0, actor, &[STAND]);
+        }
+        room
+    }
+
+    /// The bodies that came since the last call; `None` for one that cannot be loaded.
+    pub fn posed(&mut self) -> Vec<(u32, Option<Character>)> {
+        self.posed.drain(..).map(|(guid, body)| ((guid - SITTERS) as u32, body)).collect()
     }
 
     pub fn own_body(&self) -> Option<&Character> {
@@ -610,6 +629,8 @@ impl Cast {
                     Ok(_) => self.fault = Some("The models of your character are missing.".into()),
                     Err(error) => self.fault = Some(format!("Your character: {error}")),
                 }
+            } else if (SITTERS..OWN).contains(&guid) {
+                self.posed.push((guid, body.ok().filter(Character::visible)));
             } else if let Some(person) = self.people.get_mut(&guid).filter(|p| p.version == version) {
                 let body = body.ok();
                 if let Some(body) = &body {

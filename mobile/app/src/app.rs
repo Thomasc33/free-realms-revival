@@ -1,13 +1,13 @@
 //! The game itself, without a window: the shells (`window.rs`, `ios.rs`, `--screenshot`) feed it
 //! input and give it something to draw on.
 use crate::{
-    actor::{Player, Wish, stand},
+    actor::{Player, Wish},
     cast::{Cast, Tables, View},
     creator::Lobby,
     effects::Drawn,
     feature::{self, Desk, Entry, Feature, Follow, Game},
     features,
-    fonts::{Face, Fonts},
+    fonts::{self, Face, Fonts},
     gpu::Gpu,
     ground,
     hud::{self, Hud, Layer, Rect},
@@ -24,7 +24,7 @@ use crate::{
     sky::{self, Sky, Skies},
     sound::{At, Out, Sound},
     way_out::WayOut,
-    ui::{Edge, GAP, Memory, ROW, Ui},
+    ui::{Edge, GAP, Line, Memory, ROW, Ui},
 };
 use fr_assets::{Packs, terrain};
 use freerealms_net::{Event, NOT_IN_YET, NOT_LET_IN, SILENT, SoloConfig, wire};
@@ -90,6 +90,9 @@ impl Default for Config {
         }
     }
 }
+
+mod backdrop;
+use backdrop::Backdrop;
 
 /// One chunk of the land.
 enum Land {
@@ -202,11 +205,14 @@ impl World {
     /// Collect finished chunks, drop far ones and ask for the nearest missing ones. True when
     /// everything in view is there.
     fn stream(&mut self, eye: Vec3) -> bool {
+        self.stream_within(eye, self.environment.as_ref().map_or(448.0, |e| e.fog_range.w))
+    }
+
+    fn stream_within(&mut self, eye: Vec3, reach: f32) -> bool {
         for (at, land) in self.loaded.try_iter() {
             self.waiting -= 1;
             self.regions.insert(at, land);
         }
-        let reach = self.environment.as_ref().map_or(448.0, |e| e.fog_range.w);
         let gap = |at| Self::gap(eye, at);
         self.regions.retain(|&at, land| !matches!(land, Land::Here(_)) || gap(at) < reach + 64.0);
         let (cx, cz) = chunk_at(eye);
@@ -328,6 +334,8 @@ pub struct App {
     config: Config,
     /// Before the packs it reads: the world's threads end with it.
     world: Option<World>,
+    /// Behind whoever makes or chooses a character.
+    backdrop: Option<Backdrop>,
     cast: Result<Cast, String>,
     play: Option<Play>,
     clock: Option<Running>,
@@ -394,6 +402,7 @@ impl App {
             sight: Sight::default(),
             unclaimed: BTreeMap::new(),
             world: None,
+            backdrop: None,
             cast: Err(String::new()),
             play: None,
             clock: None,
@@ -427,7 +436,7 @@ impl App {
             return;
         }
         let old = assets.map(|new| std::mem::replace(&mut self.config.assets, new.into()));
-        (self.play, self.world, self.settled) = (None, None, false);
+        (self.play, self.world, self.backdrop, self.settled) = (None, None, None, false);
         self.desk.leave_place();
         (self.desk.zone, self.layer) = (None, Layer::default());
         (self.features, self.way_out) = (features::all(), WayOut::default());
@@ -738,6 +747,25 @@ impl App {
         self.ui.take_asking()
     }
 
+    /// Where the player writes now, in the device's own points; `None` when the keyboard is to go away.
+    pub fn line(&self) -> Option<Line> {
+        let line = self.ui.line()?;
+        let Rect { min, max } = line.rect;
+        Some(Line { rect: Rect { min: min * self.zoom, max: max * self.zoom }, em: line.em * self.zoom, ..line })
+    }
+
+    /// The shell lays a line of its own over [`App::line`], and its keyboard covers so many of the device's
+    /// points at the bottom.
+    pub fn keyboard(&mut self, covered: f32) {
+        self.ui.native = true;
+        self.ui.covered = if covered.is_finite() { (covered / self.zoom).max(0.0) } else { 0.0 };
+    }
+
+    /// The file of the letters in that line.
+    pub fn letters(&self) -> PathBuf {
+        client_folder(&self.config.assets).join(fonts::FILES[Face::Body as usize])
+    }
+
     /// Whether the player asked for the screen that moves their world since the last call.
     pub fn take_world(&mut self) -> bool {
         std::mem::take(&mut self.world_wanted)
@@ -1020,10 +1048,16 @@ impl App {
             cast.update(dt);
             self.desk.selected = self.desk.selected.filter(|guid| cast.get(*guid).is_some());
         }
-        if let (Some(play), Ok(cast)) = (&mut self.play, &mut self.cast)
-            && play.lobby.update(&mut play.session, cast, dt)
-        {
-            play.entered = false;
+        if let (Some(play), Ok(cast)) = (&mut self.play, &mut self.cast) {
+            if play.lobby.update(&mut play.session, cast, dt, self.config.calm) {
+                play.entered = false;
+                play.lobby.shade(&backdrop::SPOT);
+                let letters = self.fonts.borrow().group.clone();
+                play.lobby.paint_portrait(&mut self.scene, &self.gpu, &letters);
+                self.backdrop.get_or_insert_with(|| Backdrop::open(&cast.library)).update(dt);
+            } else if self.backdrop.take().is_some() {
+                self.scene.put_easel_away();
+            }
         }
         let pressed = self.input.take_pressed();
         self.each_pressed(&pressed, dt, &mut |feature, game| feature.update(game));
@@ -1297,7 +1331,7 @@ impl App {
 
     fn camera(&self) -> Camera {
         if let Some(play) = self.play.as_ref().filter(|play| play.choosing()) {
-            return play.lobby.camera();
+            return play.lobby.camera(&backdrop::SPOT);
         }
         if let Some(camera) = self.desk.stage.shot.and_then(|(_, shot)| shot.camera()) {
             return camera;
@@ -1393,8 +1427,17 @@ impl App {
         if let (Some(play), Ok(cast)) = (self.play.as_ref().filter(|play| play.choosing()), &self.cast) {
             let (light, paint) = play.lobby.backdrop();
             (frame.environment, frame.paint) = (light, Some(paint));
+            if let Some(backdrop) = &self.backdrop {
+                if let Some(world) = &backdrop.world {
+                    frame.environment = world.environment.as_ref().or(light);
+                    frame.terrain = world.regions().map(|r| &r.terrain).collect();
+                    frame.instances = world.regions().flat_map(|r| &r.instances).collect();
+                }
+                frame.lamps = backdrop.lamps.iter().collect();
+                play.lobby.veil(&mut hud, self.screen.size, backdrop.veil);
+            }
             if let Some(body) = cast.own_body() {
-                body.place(&self.gpu, stand(Vec3::ZERO, play.lobby.yaw(), 1.0));
+                body.place(&self.gpu, play.lobby.stand(&backdrop::SPOT));
                 frame.characters.extend(body.pieces());
             }
         }

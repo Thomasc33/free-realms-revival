@@ -14,7 +14,7 @@ pub enum Face {
 }
 
 /// Where the client keeps them, by [`Face`].
-const FILES: [&str; 3] =
+pub const FILES: [&str; 3] =
     ["UI/Resource/Fonts/FreeRealms.ttf", "UI/Resource/Fonts/Vera.ttf", "UI/Resource/Fonts/VeraBd.ttf"];
 
 /// The texture at first, and the largest it grows to when a screen with many pixels fills it.

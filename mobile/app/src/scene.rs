@@ -4,6 +4,7 @@ use crate::{
     effects::Drawn,
     gpu::{DEPTH, Gpu, SAMPLES},
     hud::Layer,
+    icons::Picture,
     pace::Detail,
     stage::Paint,
 };
@@ -719,6 +720,8 @@ pub struct Scene {
     effects: Stream,
     /// Multisampled colour and depth, for the size last drawn.
     targets: Option<((u32, u32), [wgpu::TextureView; 2])>,
+    /// The same for portraits, while there are some to paint.
+    easel: Option<((u32, u32), [wgpu::TextureView; 2])>,
     /// The world drawn smaller, and the same to draw it with.
     small: Option<(wgpu::TextureView, wgpu::BindGroup)>,
     format: wgpu::TextureFormat,
@@ -759,11 +762,26 @@ impl Scene {
             paint: Stream::new(&gpu, 1 << 12),
             effects: Stream::new(&gpu, 1 << 16),
             targets: None,
+            easel: None,
             small: None,
             layouts,
             format,
             gpu,
         }
+    }
+
+    /// Draw something small into a picture of its own for the interface.
+    pub fn portrait(&mut self, frame: &Frame, side: u32) -> Picture {
+        let view = self.gpu.target(self.format, (side, side), 1).create_view(&Default::default());
+        std::mem::swap(&mut self.targets, &mut self.easel);
+        self.draw(frame, &view, (side, side));
+        std::mem::swap(&mut self.targets, &mut self.easel);
+        Picture { group: self.layouts.picture(&self.gpu, &view), aspect: 1.0 }
+    }
+
+    /// There are no more portraits to paint for now.
+    pub fn put_easel_away(&mut self) {
+        self.easel = None;
     }
 
     pub fn draw(&mut self, frame: &Frame, target: &wgpu::TextureView, whole: (u32, u32)) -> Stats {

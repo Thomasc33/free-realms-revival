@@ -295,6 +295,16 @@ impl Character {
         world
     }
 
+    /// The point between the eyes, and how far the face is turned from the way the body faces, from z to x.
+    /// The standing body looks along +z. `None` without a face.
+    pub fn gaze(&self) -> Option<(Vec3, f32)> {
+        let joints = self.joints(Mat4::IDENTITY);
+        let [left, right] = ["L_EYE", "R_EYE"].map(|eye| Some(joints.get(self.rig.joint(eye)?)?.w_axis.truncate()));
+        let (left, right) = (left?, right?);
+        let ahead = (left - right).cross(Vec3::Y);
+        (ahead.length_squared() > 1e-6).then(|| ((left + right) * 0.5, ahead.x.atan2(ahead.z)))
+    }
+
     /// The bones between [`Character::joints`].
     pub fn bones(&self, joints: &[Mat4]) -> Vec<(Vec3, Vec3)> {
         let at = |joint: usize| joints.get(joint).map(|place| place.w_axis.truncate());

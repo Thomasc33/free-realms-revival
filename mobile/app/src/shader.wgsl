@@ -524,6 +524,10 @@ struct HudOut {
     var alpha = 1.0;
     if in.shape.x == 3.0 {
         return texel * in.color;
+    } else if in.shape.x == 5.0 {
+        // A picture cut round.
+        let r = length(in.uv * 2.0 - 1.0);
+        return vec4f(texel.rgb, saturate((1.0 - r) / in.shape.y)) * in.color;
     } else if in.shape.x == 4.0 {
         return vec4f(texel.rgb / max(texel.a, 0.001), texel.a) * in.color;
     } else if in.shape.x == 1.0 {

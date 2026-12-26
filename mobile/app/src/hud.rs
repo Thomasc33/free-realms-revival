@@ -145,11 +145,25 @@ pub struct Hud {
     fonts: Rc<RefCell<Fonts>>,
     pub layer: Layer,
     pub clip: Option<Rect>,
+    /// What is drawn next stands turned around this point, by this angle. The clip does not turn.
+    pub turn: Option<(Vec2, f32)>,
+    /// Letters throw a shadow. Dark ones on a light ground do better without.
+    pub shadow: bool,
+}
+
+/// Which part of a picture makes a frame of any size: its corners keep their shape, the rest is stretched.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Cut {
+    /// The picture's size in texels, and the part that is used.
+    pub size: Vec2,
+    pub part: Rect,
+    /// Left, top, right and bottom of what keeps its shape, in texels.
+    pub edges: [f32; 4],
 }
 
 impl Hud {
     pub fn new(scale: f32, fonts: Rc<RefCell<Fonts>>) -> Self {
-        Self { scale, fonts, layer: Layer::default(), clip: None }
+        Self { scale, fonts, layer: Layer::default(), clip: None, turn: None, shadow: true }
     }
 
     fn quad(&mut self, corners: [Vec2; 2], uv: [Vec2; 2], color: Color, shape: [f32; 3], picture: Option<Arc<Picture>>) {
@@ -158,11 +172,15 @@ impl Hud {
             return;
         }
         let [from, to] = uv;
-        let corner = |x: bool, y: bool| HudVertex {
-            position: [if x { max.x } else { min.x } * self.scale, if y { max.y } else { min.y } * self.scale],
-            uv: [if x { to.x } else { from.x }, if y { to.y } else { from.y }],
-            color,
-            shape,
+        let corner = |x: bool, y: bool| {
+            let at = Vec2::new(if x { max.x } else { min.x }, if y { max.y } else { min.y });
+            let at = self.turn.map_or(at, |(middle, angle)| middle + Vec2::from_angle(angle).rotate(at - middle));
+            HudVertex {
+                position: (at * self.scale).to_array(),
+                uv: [if x { to.x } else { from.x }, if y { to.y } else { from.y }],
+                color,
+                shape,
+            }
         };
         let [a, b, c, d] = [corner(false, false), corner(true, false), corner(false, true), corner(true, true)];
         let first = self.layer.vertices.len() as u32;
@@ -212,7 +230,8 @@ impl Hud {
         let scale = self.scale;
         self.fonts.borrow_mut().line(face, em * scale, at * scale, text, |glyph, at| letters.push((glyph, at)));
         let shadow = Vec2::splat((em / 13.0).max(1.0 / scale));
-        for (offset, color) in [(shadow, [0.0, 0.0, 0.0, color[3] * 0.6]), (Vec2::ZERO, color)] {
+        let passes = [(shadow, [0.0, 0.0, 0.0, color[3] * 0.6]), (Vec2::ZERO, color)];
+        for (offset, color) in passes.into_iter().skip(usize::from(!self.shadow)) {
             for (glyph, at) in &letters {
                 let min = at / scale + offset;
                 self.quad([min, min + glyph.size / scale], glyph.uv, color, [1.0, 0.0, 0.0], None);
@@ -279,6 +298,32 @@ impl Hud {
         let wide = size.x.min(size.y * picture.aspect);
         let fit = Rect::around(rect.center(), Vec2::new(wide, wide / picture.aspect.max(1e-3)));
         self.quad([fit.min, fit.max], [Vec2::ZERO, Vec2::ONE], color, [shape, 0.0, 0.0], Some(picture.clone()));
+    }
+
+    /// A picture cut round.
+    pub fn round_picture(&mut self, disc: Disc, picture: &Arc<Picture>, color: Color) {
+        let r = Vec2::splat(disc.radius);
+        let shape = [5.0, 1.0 / (disc.radius * self.scale), 0.0];
+        self.quad([disc.center - r, disc.center + r], [Vec2::ZERO, Vec2::ONE], color, shape, Some(picture.clone()));
+    }
+
+    /// A frame made from a picture; `scale` is the points of one of its texels.
+    pub fn frame(&mut self, rect: Rect, picture: &Arc<Picture>, cut: Cut, scale: f32, color: Color) {
+        let [left, top, right, bottom] = cut.edges;
+        // Where the box is smaller than its edges, they shrink.
+        let fit = |a: f32, b: f32, room: f32| scale * (room / ((a + b) * scale).max(1e-3)).min(1.0);
+        let (sx, sy) = (fit(left, right, rect.size().x), fit(top, bottom, rect.size().y));
+        let xs = [rect.min.x, rect.min.x + left * sx, rect.max.x - right * sx, rect.max.x];
+        let ys = [rect.min.y, rect.min.y + top * sy, rect.max.y - bottom * sy, rect.max.y];
+        let us = [cut.part.min.x, cut.part.min.x + left, cut.part.max.x - right, cut.part.max.x];
+        let vs = [cut.part.min.y, cut.part.min.y + top, cut.part.max.y - bottom, cut.part.max.y];
+        for y in 0..3 {
+            for x in 0..3 {
+                let corners = [Vec2::new(xs[x], ys[y]), Vec2::new(xs[x + 1], ys[y + 1])];
+                let uv = [Vec2::new(us[x], vs[y]) / cut.size, Vec2::new(us[x + 1], vs[y + 1]) / cut.size];
+                self.quad(corners, uv, color, [3.0, 0.0, 0.0], Some(picture.clone()));
+            }
+        }
     }
 
     pub fn push_button(&mut self, rect: Rect, label: &str) {
