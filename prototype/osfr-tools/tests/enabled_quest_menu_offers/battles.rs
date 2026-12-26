@@ -2,7 +2,7 @@
 //! The position is supplied at each target; this does not certify pathfinding.
 use super::*;
 use npc_quest_chain::{counts, enemy_hp, send};
-use osfr_tools::encounter::{EncounterPhase, director::{self, entrances::Table, fight::Fight}};
+use osfr_tools::encounter::{EncounterPhase, director::{self, entrances::Table, fight::{Fight, Side}}};
 use std::sync::LazyLock;
 
 #[path = "claw.rs"]
@@ -247,6 +247,43 @@ const FIELD_RUNS: &[(u32, &[u32])] = &[
     (3150011, &[14087, 14087, 14085]), (3010020, &[14006]),
 ];
 
+// Kazuo's shards, Cargug's list, Ty's two hunts, Fastvi's villagers and the event battles.
+const LATER: &[(u32, &[u32])] = &[
+    (3958601, &[14057]), (3958602, &[13052]), (3958603, &[14012]), (3958604, &[13032]),
+    (3958606, &[14024]), (3958607, &[13050]), (3958608, &[14008]),
+    (3958611, &[14011]), (3958612, &[14100]), (3958613, &[14090]), (3958614, &[14050]),
+    (3958615, &[14067]), (3958616, &[13007]), (3958617, &[14075]), (3958618, &[14104]),
+    (3958711, &[14001]), (3958712, &[14008]), (VILLAGERS, &[14016]),
+    (3957927, &[14116]), (3958510, &[14115]), (3958536, &[14115]), (3958537, &[14116]),
+    (3958716, &[14028]), (3958721, &[12303]),
+];
+const VILLAGERS: u32 = 3_958_715;
+
+#[test]
+fn later_hunts_and_event_battles_reach_their_own_end_screen_and_pay_once() {
+    check_battles(LATER, "later hunt or event battle");
+}
+
+/// Smitty's briefing and sale before this Talk are `tests/npc_shop_stock.rs`.
+#[test]
+fn paying_your_dues_ends_with_the_handle_back_at_its_giver() {
+    const DUES: u32 = 3_030_043;
+    let fixture = battle_fixture().with_bulk_quests();
+    let book = shipped();
+    let quest = &book.records[&DUES];
+    let (mut state, _) = book.eligible(&fixture.game(None).state(), &[DUES]);
+    seed_active_profile(&mut state, 43, &[]);
+    npc_quest_chain::seed_quest(&mut state, DUES, QuestStatus::Active, &[10, 10, 1, 1, 0]);
+    let (at, giver) = book.giver(CHARACTER, quest.giver_npc_id).unwrap();
+    let mut client = Client::new(fixture.game(Some(state)), at);
+    npc_quest_chain::talk(&mut client.game, &client.at, giver, client.now);
+    npc_quest_chain::release_end_screen(
+        &mut client.game, &client.at, DUES, giver, quest.end_text_string_id, client.now + 2,
+    );
+    assert!(client.send(quest_end_reply(DUES)).unwrap().changed);
+    assert_eq!(quest_status(&client.game, DUES), QuestStatus::Completed);
+}
+
 // Visit a second fight with the same enemy before the actual destination.
 const DROPS: &[(u32, &[u32])] = &[
     (3090009, &[14043]), (3090010, &[14029]), (3957502, &[14043]), (3957507, &[13003]),
@@ -303,7 +340,7 @@ pub(super) fn route(id: u32) -> Option<&'static [u32]> {
         3160033 => return Some(&[14003]),
         _ => {}
     }
-    [ROUTES, BOSS_ROUTES, CLEARS, CAVE, SAMPLES, HUNTS, FIELD_RUNS, DROPS, world_hunts::ROUTES, story_lines::ROUTES]
+    [ROUTES, BOSS_ROUTES, CLEARS, CAVE, SAMPLES, HUNTS, FIELD_RUNS, LATER, DROPS, world_hunts::ROUTES, story_lines::ROUTES]
         .into_iter().flatten().find(|r| r.0 == id).map(|r| r.1)
 }
 
@@ -412,7 +449,7 @@ pub(super) fn fight_step(goal: &serde_json::Value) -> bool {
             | "quest-oasis-water" | "quest-oasis-scrap-wood"
             | "quest-temple-precursor-artifact" | "quest-temple-tommy-research" | "quest-temple-boril-greybeard"
             | "quest-ice-lotus-q3090031" | "quest-bixie-plans-q3958537" | "quest-snow-turnips-q3958539"))
-        || (goal["kind"] == "interact_actor" && goal["actor_kind_id"] == 1403410)
+        || (goal["kind"] == "interact_actor" && matches!(goal["actor_kind_id"].as_u64(), Some(1403410 | 1401604)))
         || (goal["kind"] == "visit_position" && matches!(goal["zone_id"].as_u64(), Some(1222 | 256671)))
         || (goal["kind"] == "use_ability" && goal["ability_id"] == 62006)
         || (goal["kind"] == "any_of" && goal["alternatives"][0]["kind"] == "complete_dungeon")
@@ -1651,7 +1688,7 @@ impl Client {
         if matches!(battle, 96 | 12301 | 12302) {
             return self.hunt_field(quest, i, battle, needed);
         }
-        if matches!(battle, 12340 | 12400) {
+        if matches!(battle, 12303 | 12340 | 12400) {
             assert_eq!(goal["encounter_id"], battle);
             return self.finish_field_battle(quest, i, battle);
         }
@@ -1761,6 +1798,18 @@ impl Client {
                 quest_battle::leave(&mut self.game, &arena, &mut self.now);
                 assert_eq!(counts(&self.game, id)[i], 1, "quest {id} checkpoint {i}");
                 return;
+            }
+            if id == VILLAGERS {
+                return self.free_villagers(arena, fight);
+            }
+            if battle == 13050 && !pickup && id != 3958562 {
+                self.capture_the_towers(&mut arena, fight);
+                earned += 1;
+                assert_eq!(counts(&self.game, id)[i], earned, "Brutus counts before the exit");
+                self.take_exit(&mut arena, fight);
+                quest_battle::leave(&mut self.game, &arena, &mut self.now);
+                assert_eq!(counts(&self.game, id)[i], earned);
+                continue;
             }
             if rescue {
                 let slot = |key: &str| fight.roster.iter().position(|a| a.key == key).unwrap();
@@ -2340,6 +2389,76 @@ impl Client {
                 assert_eq!(gained, 1, "three Hedge Knights award one Brawler piece");
             }
         }
+    }
+
+    /// Trail of Betrayal: report to the sentry, walk with the captains from tower to tower,
+    /// speak to Brutus and beat him when he shows his colours.
+    fn capture_the_towers(&mut self, arena: &mut CharacterState, fight: &Fight) {
+        let actor = |key: &str| {
+            let slot = fight.roster.iter().position(|a| a.key == key).unwrap();
+            (fight.guid(Some(slot)), fight.roster[slot].spot)
+        };
+        let far = |a: [f32; 3], b: [f32; 3]| (a[0] - b[0]).hypot(a[2] - b[2]);
+        let (sentry, (captain, mut at)) = (actor("sentry"), actor("captain_1"));
+        let (traitor, boss) = (actor("traitor"), actor("boss").0);
+        arena.position = sentry.1;
+        self.now += 500;
+        send(&mut self.game, arena, &npc_interact(sentry.0), self.now);
+        for round in 0..4_000 {
+            let run = self.game.state().encounter.unwrap().active.unwrap();
+            assert_eq!(run.phase, EncounterPhase::Fighting, "round {round}, captain at {at:?}");
+            if run.enemies.iter().any(|e| e.guid == boss && !e.dormant) {
+                self.kill_named(arena, fight, "boss");
+                return;
+            }
+            self.now += 250;
+            arena.position = at;
+            let mut out = vec![self.game.tick(arena, self.now).unwrap()];
+            if round % 3 == 0 {
+                let near = run.enemies.iter()
+                    .filter(|e| e.health > 0 && !e.dormant && far(e.position, at) < 14.0)
+                    .filter(|e| fight.roster.iter().enumerate()
+                        .any(|(n, a)| fight.guid(Some(n)) == e.guid && a.side == Side::Enemy))
+                    .min_by_key(|e| far(e.position, at) as u32);
+                if let Some(e) = near {
+                    arena.position = e.position;
+                    out.push(send(&mut self.game, arena, &npc_select(e.guid, 103), self.now));
+                } else if far(at, traitor.1) < 20.0 {
+                    arena.position = traitor.1;
+                    out.push(send(&mut self.game, arena, &npc_interact(traitor.0), self.now));
+                }
+            }
+            for p in out.iter().flat_map(|o| &o.replies) {
+                if p.starts_with(&[125, 0]) && p[2..10] == captain.to_le_bytes() {
+                    at = [10, 14, 18].map(|a| f32::from_le_bytes(p[a..a + 4].try_into().unwrap()));
+                }
+            }
+        }
+        panic!("Brutus never showed his colours; captain at {at:?}");
+    }
+
+    /// Each villager waits for the fall of its own guards; a click before that frees nobody.
+    fn free_villagers(&mut self, mut arena: CharacterState, fight: &Fight) {
+        let click = |c: &mut Self, arena: &mut CharacterState, slot: usize| {
+            arena.position = fight.roster[slot].spot;
+            c.now += 500;
+            send(&mut c.game, arena, &npc_interact(fight.guid(Some(slot))), c.now);
+            c.now += 500;
+            c.game.tick(arena, c.now).unwrap();
+        };
+        for (freed, key) in ["villager_1", "villager_2", "villager_3"].into_iter().enumerate() {
+            let slot = fight.roster.iter().position(|a| a.key == key).unwrap();
+            let tag = fight.roster[slot].guarded_by.clone().unwrap();
+            click(self, &mut arena, slot);
+            assert_eq!(counts(&self.game, VILLAGERS), [freed as u32, 0], "{key} is still guarded");
+            for guard in fight.roster.iter().filter(|a| a.tags.contains(&tag)) {
+                self.kill_named(&mut arena, fight, &guard.key);
+            }
+            click(self, &mut arena, slot);
+            assert_eq!(counts(&self.game, VILLAGERS), [freed as u32 + 1, 0], "{key}");
+        }
+        quest_battle::leave(&mut self.game, &arena, &mut self.now);
+        assert_eq!(counts(&self.game, VILLAGERS), [3, 0]);
     }
 
     fn reunite_cubs(&mut self, arena: &mut CharacterState, fight: &Fight) {

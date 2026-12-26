@@ -85,6 +85,8 @@ mod quest_battle;
 mod quest_loadout;
 #[path = "enabled_quest_menu_offers/skirmishes.rs"]
 mod skirmishes;
+#[path = "enabled_quest_menu_offers/snowmen.rs"]
+mod snowmen;
 #[path = "enabled_quest_menu_offers/story_lines.rs"]
 mod story_lines;
 #[path = "support/quest_marker_packets.rs"]
@@ -1212,6 +1214,12 @@ fn play_route(
             assert_eq!(gateway_vendor::count_definition(client.game.inventory_state(), 45094), 1);
             let menu = client.send(npc_interact(giver)).unwrap();
             assert_eq!(npc_quest_chain::find_menu_option(&menu, 30139), None);
+            continue;
+        }
+        if objective["item_id"] == snowmen::COAL && objective["kind"] == "collect_item"
+            || objective["model_id"] == snowmen::SNOWMAN
+        {
+            client.pelt_snowmen(quest, i);
             continue;
         }
         if battles::fight_step(objective) || (fights.is_some() && objective["kind"] == "collect_item") {
