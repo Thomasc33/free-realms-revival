@@ -404,6 +404,51 @@ fn a_deed_bought_at_home_grants_its_lot_once_and_leaves_the_player_there() {
     assert_eq!(balance(&again), 1_000 - 75 - BOG_SHORE_PRICE);
 }
 
+/// The paid name change is not sold: both of its buttons get an answer that ends the wait, and
+/// neither a name nor the shop's selected bundle, which its order names, is sold.
+#[test]
+fn the_name_change_window_is_answered_and_charges_nothing() {
+    let content = Content::new();
+    let mut game = content.game_with_balance(1_000);
+    let order_for = |item: u32| {
+        let mut packet = vec![66, 0, 43, 0];
+        for word in [item, 0, 0, 0, 0, 0, 0, 0, 1] {
+            packet.extend(word.to_le_bytes());
+        }
+        packet
+    };
+    let buy_name = order_for(78);
+    let mut check = vec![192, 0, 1, 0];
+    check.extend([0; 4 + 8 + 12]);
+    put_string(&mut check, "Jack");
+    put_string(&mut check, "Oakley");
+    check.push(0);
+    let ended = |replies: &[Vec<u8>]| {
+        let reply = replies.iter().find(|reply| reply.starts_with(&[192, 0, 2, 0]))?;
+        Some(i32::from_le_bytes(reply[reply.len() - 16..][..4].try_into().unwrap()))
+    };
+
+    let early = game.handle_in_world(&buy_name, &character(), 1_000).unwrap();
+    assert_eq!(ended(&early.replies), None, "no name window was opened");
+    let checked = game.handle_in_world(&check, &character(), 2_000).unwrap();
+    assert_eq!(ended(&checked.replies), Some(6), "service unavailable, no guild sentence");
+    let before = game.state();
+    // The window turns its button on again, so a second click is answered too.
+    for (item, now) in [(78, 3_000), (BOG_SHORE_DEED as u32, 4_000)] {
+        let refused = game.handle_in_world(&order_for(item), &character(), now).unwrap();
+        assert!(refused.replies.iter().any(|reply| reply.starts_with(&[66, 0, 44, 0])));
+        assert_eq!(ended(&refused.replies), Some(6), "the window stops waiting");
+        assert!(!refused.changed);
+    }
+    assert_eq!(balance(&game.state()), 1_000);
+    assert_eq!(game.state().inventory, before.inventory);
+
+    // Any other order ends it: a later refusal says nothing about names.
+    game.handle_in_world(&order(1, SEASIDE_DEED), &character(), 5_000).unwrap();
+    let later = game.handle_in_world(&buy_name, &character(), 6_000).unwrap();
+    assert_eq!(ended(&later.replies), None);
+}
+
 #[test]
 fn a_short_wallet_buys_no_lot() {
     let content = Content::new();

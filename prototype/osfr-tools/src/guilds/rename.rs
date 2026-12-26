@@ -73,9 +73,12 @@ fn name_body(kind: u32, handle: u64, sub: u8, name: &NameData, result: i32) -> V
     bytes
 }
 
+/// `CheckNameResponse.ServiceUnavailable` in `00a20f30`.
+const NAME_UNAVAILABLE: i32 = 6;
+
 /// The paid name change of a character, pet or house (kinds 0 to 2), which this server does not
 /// sell: the window hears "no token" when it opens and "service unavailable" when a name is
-/// entered (`00a20f30`, results -5 and -9), so it never waits. `true` when a name was entered.
+/// entered (`00a20f30`, results -5 and 6), so it never waits. `true` when a name was entered.
 pub fn refuse_name_request(bytes: &[u8]) -> Option<(Vec<u8>, bool)> {
     let [192, 0, sub @ (1 | 3), 0, kind @ 0..=2, 0, 0, 0, ..] = *bytes else {
         return None;
@@ -89,10 +92,18 @@ pub fn refuse_name_request(bytes: &[u8]) -> Option<(Vec<u8>, bool)> {
     };
     let (reply, result) = match (sub, token) {
         (1, true) => (2, -5),
-        (1, false) => (2, -9),
+        (1, false) => (2, NAME_UNAVAILABLE),
         _ => (4, 2),
     };
     Some((name_body(u32::from(kind), handle, reply, &name, result), !token))
+}
+
+/// After a refused order the window only raises an alert and keeps "Processing" up
+/// (`PaidNameChange.OnOrderResponse`). A refused name check ends it: `CheckNameResponse` calls
+/// the movie's `deniedUniqueName`, which shows the message and turns both buttons on again.
+pub fn end_name_purchase() -> Vec<u8> {
+    let name = NameData { fields: [0; 3], first: String::new(), last: String::new() };
+    name_body(0, 0, 2, &name, NAME_UNAVAILABLE)
 }
 
 impl GuildStore {

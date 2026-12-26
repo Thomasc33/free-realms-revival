@@ -1579,6 +1579,9 @@ impl Gameplay {
                 ..
             ]
         ) {
+            if inner[2] == 3 {
+                self.name_window = false;
+            }
             // T230: the shared busy table gates a Station Cash order exactly like an activity.
             // A player at home is decorating, not busy: the shop sells there too.
             // P-games-window: an open offer's own advertised bundles may be bought before Go.
@@ -1636,6 +1639,20 @@ impl Gameplay {
             let item_id = i32::try_from(request.initial_dwords[0]).unwrap_or(-1);
             let quantity = request.trailing_dwords[0];
             let transaction_id = request.trailing_dwords[2];
+            // The name window's Buy Name comes here too, always with quantity 0, which no ordinary
+            // buy has, and with the shop's selected bundle, whichever that is. It is refused
+            // before any shop sees it: names are not sold, nor is that bundle instead.
+            self.name_window &= quantity == 0;
+            if self.name_window {
+                return Ok(Some(Outcome {
+                    replies: vec![
+                        crate::coin_shop::merchant_buy_result_packet(false),
+                        crate::guilds::end_name_purchase(),
+                        chat::system(NO_NAMES_SOLD),
+                    ],
+                    ..Outcome::default()
+                }));
+            }
             // F3: the Station Cash window a display opened buys its bundle with Station Cash.
             let busy = self.activity_busy();
             // Both buys below adopt the shop's inventory, so it starts from the live bag.

@@ -14,7 +14,7 @@ use std::{
 use crate::social_chat::{NameData, put_name_data};
 
 mod rename;
-pub use rename::{is_guild_name_request, refuse_name_request};
+pub use rename::{end_name_purchase, is_guild_name_request, refuse_name_request};
 
 pub const GUILD_FAMILY: u16 = 129;
 pub const MAX_GUILD_MEMBERS: usize = 100; // (R) Wiki-era cap; no cap is encoded by the client.

@@ -233,6 +233,8 @@ pub struct GameplayState {
 /// Opt-in Harvesting candidate bound by this gateway integration: Farnum's
 /// Farm (MiniGameData 111) under the recovered Chef job (45).
 const HARVESTING_GAME_ID: i32 = 111;
+const NO_NAMES_SOLD: &str =
+    "New names are not sold here. A pet and a house can be renamed for free.";
 /// (R) Minimum gap between answered activity-portal refreshes (167/1/4).
 const PORTAL_REFRESH_MS: u64 = 250;
 
@@ -428,6 +430,8 @@ pub struct Gameplay {
     achievement_bindings: Arc<crate::progression_extras::AchievementBindings>,
     /// The last overworld region the player stood in (`gameplay/progression.rs`); never saved.
     achievement_session: Box<progression::AchievementSession>,
+    /// The paid name-change window was opened, and nothing else was ordered since; never saved.
+    name_window: bool,
     /// T450 exploration coins and their catalogue; `None` unless both files exist.
     collections: Option<Arc<collection_pickup::CollectionWorld>>,
     /// Player housing (`gameplay/housing.rs`); `None` when the content has no `houses.json`.
@@ -1268,6 +1272,7 @@ impl Gameplay {
             gift_settlement: None,
             achievement_bindings,
             achievement_session: Box::default(),
+            name_window: false,
             collections,
             housing,
             dormant: Arc::new(dormant),
@@ -2488,8 +2493,8 @@ impl Gameplay {
             };
         }
         if let Some((reply, entered)) = crate::guilds::refuse_name_request(inner) {
-            let line = "New names are not sold here. A pet and a house can be renamed for free.";
-            let line = entered.then(|| chat::system(line));
+            self.name_window = true;
+            let line = entered.then(|| chat::system(NO_NAMES_SOLD));
             let replies = std::iter::once(reply).chain(line).collect();
             return Ok(Some(Outcome { replies, ..Outcome::default() }));
         }
