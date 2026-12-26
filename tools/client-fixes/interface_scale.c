@@ -492,6 +492,14 @@ static void __cdecl card_start(int level, const char *format, const char *line) 
     replace(0x4919ec, "GetClientRect", card_get_client);
 }
 
+/* help */
+
+// OnlineHelpWindow.ClearCookies, 00c04baa: the only one of the web page's functions that never asked whether there is a page.
+static void __thiscall clear_cookies(void *help) {
+    void *page = ((void *(__thiscall *)(void *))0x009940f0)(help);
+    if (page) ((void (__thiscall *)(void *))0x008457d0)(page);
+}
+
 /* before anything else: real pixels on a large screen, instead of a picture that Windows enlarges */
 
 __attribute__((naked, used)) void start(void) { __asm__("call %P0\n movl $0x00d83687, %%eax\n jmp *%%eax" :: "i"(entry)); }
@@ -514,6 +522,7 @@ __attribute__((used, section(".hooks"))) static const struct { int kind, at, was
     { CALL, 0x00b01315, 0x007935a0, wide_view },
     { CALL, 0x00a6f285, 0x007935a0, wide_view },    // the story's scenes (ControllerCinematic) and rides on rails (ControllerRail)
     { CALL, 0x00aed785, 0x007935a0, wide_view },
+    { CALL, 0x00c04baa, 0x009943c0, clear_cookies },
     { CALL, 0x0082058c, 0x004072e2, set_x },
     { CALL, 0x008205dc, 0x004072e2, set_y },
     { CALL, 0x00a387c9, 0x00976630, popup_place },
