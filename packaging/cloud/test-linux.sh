@@ -207,10 +207,10 @@ cp "$T/build/free-realms-server/install.sh" "$T/home/install.sh"
 grep -q 'One step is left' "$T/first.txt"
 test -x /usr/local/sbin/free-realms-install
 
-step 'Firewall: the port where SSH really is, and the three ports of the game'
+step 'Firewall: the port where SSH really is, and the four ports of the game'
 ufw status | tee "$T/ufw.txt"
 grep -q 'Status: active' "$T/ufw.txt"
-for port in 2222/tcp 20041/udp 20042/udp 20043/tcp; do grep -q "^$port  *ALLOW" "$T/ufw.txt"; done
+for port in 2222/tcp 20041/udp 20042/udp 20043/tcp 17782/tcp; do grep -q "^$port  *ALLOW" "$T/ufw.txt"; done
 # On systems where sshd itself opens the port, 22 stays closed.
 if [[ "$(ss -H -ltn)" != *':22 '* ]] && grep '^22/tcp' "$T/ufw.txt"; then false; fi
 

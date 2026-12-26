@@ -26,6 +26,7 @@ computer, $3.65 for its address, $2.40 for the disk. B2als_v2 (2 processors, 4 G
    |---|---|---|
    | Any | UDP | 20041-20042 |
    | Any | TCP | 20043 |
+   | Any | TCP | 17782 |
    | your own home address ([what is it?](https://checkip.amazonaws.com)) | TCP | 22 |
 
 7. Copy its public IP address.

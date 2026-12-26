@@ -394,20 +394,21 @@ fi
 # Only the first time, or when asked: after that the firewall is the owner's.
 not_on() {
     echo "This computer's own firewall was left as it is: $1"
-    echo "Your provider's firewall still guards the server. Open there only UDP $game_port, UDP $login_port and TCP $account_port."
+    echo "Your provider's firewall still guards the server. Open there only UDP $game_port, UDP $login_port, TCP $account_port and TCP $CARD_PORT."
     firewall='' # so that the next update looks again
 }
 ssh_ports() { # where SSH really listens; sshd's settings can say something else
     ss -H -ltnp | awk '/"sshd"/ && $4 !~ /^(127\.|\[::1\])/ { sub(/.*:/, "", $4); print $4 }'
     ! systemctl is-active --quiet ssh.socket || systemctl show --property=Listen --value ssh.socket | grep -oE '[0-9]+ \(Stream\)' | cut -d ' ' -f 1
 }
+CARD_PORT=17782 # the game goes there for the card game, whatever the other ports are: CARD_PORT in launcher/src/lib.rs
 if [ "$firewall" = yes ]; then
     say 'Firewall'
     game_port="$(setting game_port)" login_port="$(setting login_port)" account_port="$(setting account_port)"
     ufw="$(ufw status 2>/dev/null || true)"
     if command -v netfilter-persistent >/dev/null && [[ "$ufw" != 'Status: active'* ]]; then
         # Oracle Cloud's images: their own rules also protect the disk connection, so only add to them.
-        for rule in "udp $game_port" "udp $login_port" "tcp $account_port"; do
+        for rule in "udp $game_port" "udp $login_port" "tcp $account_port" "tcp $CARD_PORT"; do
             read -r kind port <<<"$rule"
             iptables -C INPUT -p "$kind" --dport "$port" -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -p "$kind" --dport "$port" -j ACCEPT
         done
@@ -426,6 +427,7 @@ if [ "$firewall" = yes ]; then
             ufw allow "$game_port/udp"
             ufw allow "$login_port/udp"
             ufw allow "$account_port/tcp"
+            ufw allow "$CARD_PORT/tcp"
             ufw --force enable
         else
             not_on 'it is not clear which port you use for SSH, and you must not be locked out.'

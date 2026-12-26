@@ -25,6 +25,7 @@ traffic. Weekly backups of the whole computer cost 20% more.
    |---|---|---|
    | Custom UDP | 20041-20042 | All IPv4 |
    | Custom TCP | 20043 | All IPv4 |
+   | Custom TCP | 17782 | All IPv4 |
    | SSH, TCP | 22 | only your own home address ([what is it?](https://checkip.amazonaws.com)) |
 
    Leave the outgoing rules as they are.

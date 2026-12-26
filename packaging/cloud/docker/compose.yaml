@@ -17,6 +17,7 @@ services:
       - "20041:20041/udp"
       - "20042:20042/udp"
       - "20043:20043/tcp"
+      - "17782:17782/tcp" # the card game
     volumes:
       - data:/data
       - ./import:/import:ro
