@@ -86,7 +86,7 @@ struct Internet(Handle);
 impl Internet {
     fn new(handle: Handle) -> Result<Self> {
         if handle.is_null() {
-            Err("Patch connection failed. Check the URL and network.".into())
+            Err(crate::NO_CONNECTION.into())
         } else {
             Ok(Self(handle))
         }
@@ -252,7 +252,9 @@ pub(super) fn send(url: &Url, offset: u64, body: Option<&[u8]>) -> Result<Respon
         ) == 0
             || WinHttpReceiveResponse(request.0, null_mut()) == 0
         {
-            return Err("Patch transfer failed. Check the network or mirror.".into());
+            // ERROR_WINHTTP_SECURE_CERT_DATE_INVALID and ERROR_WINHTTP_SECURE_FAILURE, which mostly is the clock.
+            let clock = matches!(io::Error::last_os_error().raw_os_error(), Some(12037 | 12175));
+            return Err(if clock { crate::WRONG_CLOCK } else { crate::NO_CONNECTION }.into());
         }
         let status = header(request.0, 19)?
             .ok_or("Missing patch HTTP status.")?

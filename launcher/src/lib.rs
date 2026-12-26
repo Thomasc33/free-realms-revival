@@ -306,6 +306,10 @@ pub fn validate_endpoint(value: &str) -> Result<()> {
 /// (R) The game takes 5 GB, a download needs the largest file once more.
 pub const DISK_FULL: &str = "The disk is full. Free some space on this computer, then try again. Nothing you already have is lost.";
 
+/// The two troubles of a download that a player can do something about.
+pub const NO_CONNECTION: &str = "No internet connection, or the download server does not answer. Try again.";
+pub const WRONG_CLOCK: &str = "Your computer's date and time may be wrong. Check them and try again.";
+
 pub fn disk_full(error: &io::Error) -> bool {
     matches!(error.kind(), io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded)
 }
@@ -337,7 +341,7 @@ fn io_error(error: io::Error) -> String {
     if disk_full(&error) {
         return DISK_FULL.into();
     }
-    "Client file operation failed. Check folder permissions and available disk space.".into()
+    "The launcher could not read or write a file. Check that you may change its folder, and that no other program uses it.".into()
 }
 
 fn no_link(path: &Path) -> Result<fs::Metadata> {

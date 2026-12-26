@@ -155,7 +155,7 @@ fn server_message(
     done: Option<&Result<release::Outcome, String>>,
     pace: &download::Pace,
 ) -> Option<String> {
-    let reason = |error: &str| error.trim_end_matches('.').to_owned();
+    let reason = |error: &str| error.split(" Try again.").next().unwrap_or_default().trim_end_matches('.').to_owned();
     Some(match done {
         Some(Ok(outcome)) if !outcome.installed => return None,
         Some(Ok(outcome)) if had_server => format!(
@@ -1489,12 +1489,22 @@ impl Launcher {
         {
             return;
         }
+        let folder = root.join("client");
+        // (R) The own world comes along, under 1 GB.
+        let world = self.own_world_missing();
+        let free = folder.ancestors().find(|path| path.exists()).and_then(platform::free_space);
+        if let (Some(needs), Some(free)) = (patch::client_needs(&folder, if world { 1_000_000_000 } else { 0 }), free)
+            && free < needs
+        {
+            let who = if world { "The game and your own world need" } else { "The game needs" };
+            self.message = format!("{who} about {:.1} GB free on this disk; you have {:.1} GB.", (needs as f64 / 1e8).ceil() / 10.0, (free as f64 / 1e8).floor() / 10.0);
+            return;
+        }
         // A partial install can contain FreeRealms.exe long before the assets land.
         self.download_pending = true;
         self.patch_attempt = None;
         self.patch_ready = None;
         self.save_prefs();
-        let folder = root.join("client");
         let cancel = Arc::new(AtomicBool::new(false));
         let progress = Arc::new(Mutex::new(Progress::default()));
         let (sender, result) = mpsc::channel();
@@ -1584,6 +1594,9 @@ impl Launcher {
                     }
                 }
                 Ok((_, Ok(_))) => "FreeRealms.exe is missing. Resume to check the download.".into(),
+                Ok((_, Err(error))) | Err(error) if error == osfr_launcher::NO_CONNECTION => {
+                    error.replace("Try again.", "Try again; it continues where it stopped.")
+                }
                 Ok((_, Err(error))) | Err(error) => error,
             }
         };

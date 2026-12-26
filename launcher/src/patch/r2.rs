@@ -80,9 +80,7 @@ pub(super) fn load(cancel: &AtomicBool, empty: bool) -> Result<Option<Index>> {
                 cancelled(cancel)?;
                 // Legacy pack assembly deletes partial packs and assigns different pack numbers.
                 if !empty {
-                    return Err(format!(
-                        "Could not load the client index. Resume to retry. {e}"
-                    ));
+                    return Err(e);
                 }
                 log::warn!("R2 index unavailable, using legacy client mirrors: {e}");
             }

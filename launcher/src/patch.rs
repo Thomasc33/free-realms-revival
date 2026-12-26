@@ -457,7 +457,7 @@ fn read_body(
         if Instant::now() > deadline {
             return Err("Patch manifest timed out.".into());
         }
-        let count = response.read(&mut buffer).map_err(io_error)?;
+        let count = response.read(&mut buffer).map_err(|_| crate::NO_CONNECTION)?;
         if count == 0 {
             break;
         }
@@ -540,7 +540,7 @@ pub(crate) fn download(
             if Instant::now() > deadline {
                 return Err("Patch transfer timed out. Retry to resume.".into());
             }
-            let count = response.read(&mut buffer).map_err(io_error)?;
+            let count = response.read(&mut buffer).map_err(|_| crate::NO_CONNECTION)?;
             if count == 0 {
                 break;
             }
@@ -635,6 +635,21 @@ const CLIENT_LIMITS: Limits = Limits {
     file: 1024 * 1024 * 1024,
     total: 16 * 1024 * 1024 * 1024,
 };
+
+/// The files of the pinned snapshot, together.
+const CLIENT_SIZE: u64 = 4_973_559_819;
+/// (R) For the largest file once more when it is replaced, and what the system wants for itself.
+const CLIENT_SPARE: u64 = 500_000_000;
+
+/// How much room the rest of the game still needs on its disk, with `extra` for what comes along. `None`: it is all here.
+pub fn client_needs(client: &Path, extra: u64) -> Option<u64> {
+    fn size(folder: &Path) -> u64 {
+        let files = fs::read_dir(folder).into_iter().flatten().flatten();
+        files.filter_map(|file| Some((file.metadata().ok()?, file.path()))).map(|(about, path)| if about.is_dir() { size(&path) } else { about.len() }).sum()
+    }
+    let left = CLIENT_SIZE.saturating_sub(size(client));
+    (left > 0).then_some(left + CLIENT_SPARE + extra)
+}
 
 /// Prefer a pinned snapshot with all packs. For an empty folder with the index offline, the first
 /// manifest that answers is used; each file comes from the first host whose copy passes that

@@ -34,6 +34,12 @@ pub(super) struct Response {
     pub location: Option<String>,
 }
 
+/// The words of rustls for a certificate that is too old, or not valid yet, by this computer's clock.
+fn trouble(error: &str) -> &'static str {
+    let dates = ["certificate expired", "certificate not valid yet"];
+    if dates.iter().any(|words| error.contains(words)) { crate::WRONG_CLOCK } else { crate::NO_CONNECTION }
+}
+
 pub(super) fn get(url: &Url, offset: u64) -> Result<Response> {
     send(url, offset, None)
 }
@@ -60,15 +66,13 @@ pub(super) fn send(url: &Url, offset: u64, body: Option<&[u8]>) -> Result<Respon
             None => request.call(),
         };
         let _ = sender.send(match result {
-            Ok(response) | Err(ureq::Error::Status(_, response)) => Some(response),
-            Err(ureq::Error::Transport(_)) => None,
+            Ok(response) | Err(ureq::Error::Status(_, response)) => Ok(response),
+            Err(ureq::Error::Transport(error)) => Err(trouble(&error.to_string())),
         });
     });
     let response = answer
         .recv_timeout(limit)
-        .ok()
-        .flatten()
-        .ok_or("Patch transfer failed. Check the network or mirror.")?;
+        .unwrap_or(Err(crate::NO_CONNECTION))?;
     let header = |name| response.header(name).map(str::to_owned);
     if header("Content-Encoding").is_some_and(|s| !s.eq_ignore_ascii_case("identity")) {
         return Err("Compressed patch responses are not accepted.".into());
@@ -132,5 +136,21 @@ impl Hash {
         }
         digest.copy_from_slice(&bytes);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_wrong_clock_and_no_connection_have_their_own_words() {
+        for words in ["certificate expired: verification time 1 (UNIX)", "certificate not valid yet: verification time 1 (UNIX)"] {
+            let error = format!("https://example.com/: Connection Failed: tls connection init failed: invalid peer certificate: {words}");
+            assert_eq!(trouble(&error), crate::WRONG_CLOCK);
+        }
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+        let url = Url::parse(&format!("http://{closed}/file")).unwrap();
+        assert_eq!(get(&url, 0).err().unwrap(), crate::NO_CONNECTION);
     }
 }

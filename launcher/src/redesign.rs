@@ -1460,9 +1460,30 @@ impl Launcher {
         }
     }
 
+    /// The game was here, and its folder was moved or deleted. The characters are in the own world, not in there.
+    fn missing_game(&self) -> Option<String> {
+        let folder = self.client.trim();
+        if folder.is_empty() || self.download_pending || client_folder_ok(folder) {
+            return None;
+        }
+        let safe = self.launcher_dir.as_ref().is_some_and(|root| osfr_launcher::bring::has_world(root));
+        Some(format!(
+            "The game is missing from its folder: {folder}. {}Move it back, or download the game again.",
+            if safe { "Your characters are safe. " } else { "" }
+        ))
+    }
+
     fn install_controls(&mut self, ui: &mut egui::Ui, width: f32) {
         let paused = self.download_pending;
         ui.add_space(CHIP_H + GAP);
+        if let Some(text) = self.missing_game() {
+            // Right above the button, up into the sky as far as the folder's name needs.
+            let galley = ui.painter().layout(text, egui::FontId::proportional(15.0), Color32::WHITE, width - 32.0);
+            let foot = egui::pos2(ui.max_rect().center().x, ui.cursor().top() - GAP);
+            let card = egui::Rect::from_min_max(foot - Vec2::new(width / 2.0, galley.size().y + 20.0), foot + Vec2::X * (width / 2.0));
+            ui.painter().rect_filled(card, 14, Color32::from_rgb(13, 34, 56));
+            ui.painter().galley(card.min + Vec2::new(16.0, 10.0), galley, Color32::WHITE);
+        }
         let label = if paused {
             "RESUME DOWNLOAD"
         } else {
@@ -2571,10 +2592,27 @@ pub(super) mod update_popup_tests {
         app.apply_prefs(&saved);
         assert_eq!(Path::new(&app.client), external);
         assert!(!app.needs_client());
-        for path in [managed, external.join("..").join("client"), root.join("missing")] {
+        for path in [managed.clone(), external.join("..").join("client"), root.join("missing")] {
             app.client = path.to_string_lossy().into_owned();
             assert!(caption(&frame(&ctx, &mut app, vec![]), "RESUME DOWNLOAD").is_some());
         }
+        // The folder of a whole game is gone: that is said, and nothing about characters that are not here.
+        app.download_pending = false;
+        app.client = external.join("moved").to_string_lossy().into_owned();
+        for safe in [false, true] {
+            if safe {
+                std::fs::create_dir_all(root.join("server/state")).unwrap();
+                std::fs::write(root.join("server/state/a.json"), b"{}").unwrap();
+            }
+            let text = app.missing_game().unwrap();
+            assert!(text.contains(&app.client) && text.contains("Your characters are safe") == safe, "{text}");
+            let small = frame_at(&ctx, &mut app, vec![], Vec2::new(640.0, 480.0));
+            assert!(caption(&small, &text).is_some() && caption(&small, "DOWNLOAD CLIENT").is_some());
+        }
+        // A download counts what is there already.
+        let whole = patch::client_needs(&managed, 0).unwrap();
+        std::fs::write(managed.join("part.osfr-part"), [1; 1000]).unwrap();
+        assert_eq!(patch::client_needs(&managed, 7), Some(whole - 1000 + 7));
         std::fs::remove_dir_all(root).unwrap();
     }
 
