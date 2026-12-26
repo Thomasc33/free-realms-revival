@@ -1,0 +1,65 @@
+# Tests that cannot pass in a plain checkout, because they read files of the analysis lab (../lab), which is never
+# committed. "Server tests" on GitHub is red for every other failure (scripts/server_tests.py).
+# One a line: test file::test name | reason
+bandit_hideout_dungeon::the_marker_is_on_the_ground_and_clear | reads a lab file
+boombox_catalogue::every_boombox_wears_an_alias_its_client_model_defines | reads a lab file
+boombox_catalogue::the_independent_clip_sets_are_rebuilt_from_the_client | reads a lab file
+brawler_mongo_chain::the_battle_and_quest_content_load_with_real_targets | reads a lab file
+bruce_concert::every_id_resolves_in_the_client_tables | reads a lab file
+bundle_client_overlay::bundled_login_resources_turn_on_the_creator_allow_list | reads a lab file
+bundle_client_overlay::python_bundle_overlay_is_pinned_or_not_built | reads a lab file
+client_areas::every_content_area_is_a_client_area_the_client_ships_disabled | reads a lab file
+content_enemies::enemy_definitions_load_and_model_assets_match_client_tables | reads a lab file
+content_npc_placement::regional_npcs_have_unique_sourced_placements_and_captures_match_exactly | compared with lab data; the cause is not proven for this one
+content_npc_spawns::npc_spawn_models_names_positions_and_capture_matches_are_valid | reads a lab file
+content_npcs::regional_npc_batch_and_resolved_job_references_validate | compared with lab data; the cause is not proven for this one
+creator_allow_list::a_client_tree_without_its_pinned_tables_does_not_load | compared with lab data; the cause is not proven for this one
+halloween_dance_off::every_id_resolves_against_the_client | reads a lab file
+login::current_character_save_and_identity_migrate_without_rewriting_sources | compared with lab data; the cause is not proven for this one
+lot_deeds::shipped_deeds_name_their_lot_and_only_sold_lots_are_listed | compared with lab data; the cause is not proven for this one
+movement::real_developer_teleport_ignores_the_15ms_stale_position | reads a lab file
+movement::replay_all_recorded_native_baselines_without_rejecting_legitimate_positions | reads a lab file
+npc_greetings_enabled_quests::an_unbound_row_still_sends_the_existing_empty_body | compared with lab data; the cause is not proven for this one
+npc_greetings_enabled_quests::each_bound_greeting_is_the_npcs_own_first_person_line | reads a lab file
+npc_greetings_enabled_quests::every_enabled_quest_giver_and_talk_target_is_bound_or_explained | compared with lab data; the cause is not proven for this one
+npc_greetings_highroad_farnum::every_edited_row_has_resolved_client_provenance | reads a lab file
+npc_greetings_job_hubs::the_target_rows_are_spawned_and_non_target_rows_are_unchanged | compared with lab data; the cause is not proven for this one
+npc_greetings_lakeshore_wilds::the_target_rows_are_spawned_and_non_target_rows_are_unchanged | compared with lab data; the cause is not proven for this one
+npc_greetings_merry_vale_stillwater::every_edited_row_has_resolved_client_provenance | compared with lab data; the cause is not proven for this one
+npc_greetings_merry_vale_stillwater_remaining::each_new_greeting_is_the_npcs_own_first_person_line | compared with lab data; the cause is not proven for this one
+npc_greetings_merry_vale_stillwater_remaining::every_recovered_blank_row_is_bound_or_recorded | compared with lab data; the cause is not proven for this one
+npc_greetings_sanctuary::a_refused_choice_leaves_the_menu_usable | compared with lab data; the cause is not proven for this one
+npc_greetings_sanctuary::every_edited_row_is_drawable_and_no_other_row_changed | compared with lab data; the cause is not proven for this one
+npc_greetings_sanctuary::the_new_rows_have_nonzero_greetings_and_real_sources | reads a lab file
+npc_greetings_seaside_briarwood::every_edited_row_has_resolved_client_provenance | reads a lab file
+npc_greetings_seaside_briarwood::the_content_stays_within_the_loader_bounds | compared with lab data; the cause is not proven for this one
+npc_greetings_seaside_briarwood::the_existing_greetings_and_other_regions_are_unchanged | compared with lab data; the cause is not proven for this one
+npc_greetings_warpwatchers::the_warpwatcher_greetings_resolve_as_global_text_and_cite_their_speaker | compared with lab data; the cause is not proven for this one
+npc_life::every_drawn_model_is_a_body_or_a_listed_prop_by_its_own_clips | reads a lab file
+npc_life::every_pose_is_a_looping_idle_its_own_model_has | reads a lab file
+npc_placement::guessed_npcs_stand_clear_of_props_and_each_other | compared with lab data; the cause is not proven for this one
+npc_reference_spawn_placements::placed_rows_match_the_cited_spawn_and_the_loader_draws_them | reads a lab file
+party_venues::pb3_every_venue_row_is_a_client_row | reads a lab file
+pets::client_pet_bindings_exist_and_species_ids_are_unique | reads a lab file
+piece_028::duplicate_property_rows_are_refused_without_partial_adoption | compared with lab data; the cause is not proven for this one
+piece_054::production_melee_reach_is_still_the_reviewed_three_units | compared with lab data; the cause is not proven for this one
+piece_079::pinned_survey_matches_the_declared_gap_numbers | reads a lab file
+piece_079::preserved_world_matches_the_recovered_inventory | reads a lab file
+piece_079::variant_survey_recovers_the_documented_share_and_keeps_the_v4_gap_open | reads a lab file
+quest_drops::a_full_bag_loses_the_drop_and_says_so_without_crediting | compared with lab data; the cause is not proven for this one
+quest_prop_spawn_placements::a_click_on_a_placed_prop_reaches_the_npc_router | compared with lab data; the cause is not proven for this one
+quest_prop_spawn_placements::every_placed_prop_is_drawn_at_its_cited_spawn_and_clickable | reads a lab file
+rc0136_combat::every_drawn_spawner_hut_starts_its_battle_or_says_why | reads a lab file
+rc0136_combat::no_creature_is_drawn_as_a_prop_or_spawner_model | reads a lab file
+recipes::client_cooking_and_smelting_rows_match_loaded_recipes | reads a lab file
+ride_sources::osfr_parity_ride_evidence_names_its_real_source | compared with lab data; the cause is not proven for this one
+self_quest_journal::local_quest_journal_keeps_only_1617_with_its_bound_counter | compared with lab data; the cause is not proven for this one
+self_quest_journal::the_capture_is_the_inherited_25_quest_journal | compared with lab data; the cause is not proven for this one
+sheep_watch_dungeon::the_marker_is_drawable_and_the_portal_publishes_sheep_watch | reads a lab file
+station_cash::a_station_cash_only_item_lists_at_a_quarter_and_no_longer_sells_for_coins | compared with lab data; the cause is not proven for this one
+station_cash::a_wiki_priced_clothing_item_lists_at_a_quarter_and_buying_it_grants_it | compared with lab data; the cause is not proven for this one
+station_cash::boombox_rows_match_the_catalogue_and_their_wiki_pages | reads a lab file
+thugamug_battle::the_battle_loads_and_is_published_with_the_expected_values | reads a lab file
+video_placement_index::dungeon_entrances_carry_the_index_position | compared with lab data; the cause is not proven for this one
+video_placement_index::moved_npcs_stay_undrawn_and_unbound | compared with lab data; the cause is not proven for this one
+warrior_entry_chain::the_two_spawns_and_quests_load_with_real_targets | reads a lab file
