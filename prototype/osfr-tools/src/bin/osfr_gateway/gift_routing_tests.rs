@@ -250,6 +250,28 @@ fn gc_gifts_sent_from_the_panel_list_claim_once_and_a_full_bag_refuses() {
     assert!(offers.len() >= 30 && offers.iter().all(|p| p.via == Via::Offer), "{}", offers.len());
     assert!(rig.pending(PIP, "profile-witch-pail").is_none(), "no Halloween row off its event");
     assert!(!said(&rig.step(pip), "waiting"), "told once per login");
+    // A zone change: the client is loading for a while, then in the world again. It keeps its own
+    // list, so nothing is told twice.
+    let gateway = &mut rig.server.sessions.get_mut(&pip).unwrap().gateway;
+    let zone = gateway.state().zone_id;
+    let scene = osfr_tools::encounter::ZoneTransition {
+        zone_id: zone,
+        name: "FabledRealms".into(),
+        sky: String::new(),
+        geometry_id: 0,
+        position: gateway.state().position,
+        rotation: gateway.state().rotation,
+        tutorial: false,
+    };
+    let there = osfr_tools::players::ZoneInstance { zone_id: zone, instance_id: 1 };
+    gateway.stage_instance_transfer(there, scene, 1).unwrap();
+    gateway.take_pending_transfer();
+    rig.step(pip);
+    rig.send(pip, &wrap_application(&[13, 0]));
+    rig.send(pip, &wrap_application(&[10, 0]));
+    assert!(rig.server.sessions[&pip].gateway.is_world_loaded());
+    let back = [rig.step(pip), rig.step(pip)].concat();
+    assert!(!said(&back, "waiting") && !has(&back, &[108, 0, 2, 0]), "once per login, not per zone");
 
     // The panel's send (the facade `POST /admin/api/gifts/send` calls), to an online player.
     let catalog = catalog();

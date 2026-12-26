@@ -32,11 +32,12 @@ pub(super) fn tick(sessions: &mut SessionMap, store: &Path, now_ms: u64) {
     let mut seen = SEEN.lock().unwrap_or_else(PoisonError::into_inner);
     let mut live = BTreeSet::new();
     for session in sessions.values_mut() {
+        let id = (store.to_path_buf(), u64::from(session.id.0));
+        // Remembered while a zone loads: a second 108/2 raises the client's notice count by one.
+        live.insert(id.clone());
         if !session.selected_character || !session.gateway.is_world_loaded() {
             continue;
         }
-        let id = (store.to_path_buf(), u64::from(session.id.0));
-        live.insert(id.clone());
         let Some(game) = session.gateway.gameplay() else {
             continue;
         };
