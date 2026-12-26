@@ -217,7 +217,7 @@ const NEW_GREETINGS: [Greeting; 23] = [
         file: BRIARWOOD,
         greeting: 409245,
         hash: 940256353,
-        dat_line: 24881,
+        dat_line: 24886,
         guide: FISHERMAN_GUIDE,
         guide_line: 112,
         quest: Some(("fisherman.json", 3070028)),

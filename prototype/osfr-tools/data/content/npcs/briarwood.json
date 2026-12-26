@@ -22767,7 +22767,7 @@
         "greeting_string_id": [
           {
             "kind": "client",
-            "evidence": "Global.Text.409245, JenkinsLookup2 hash 940256353, en_us_data.dat line 24881. Speaker proof: first-person Fisherman quest offer; data/content/quests/fisherman.json quest 3070028 binds giver 9000000308 and intro_text_string_id 409245. Guide: notes/Build Guides/Content/Jobs/Fisherman.md line 112."
+            "evidence": "Global.Text.409245, JenkinsLookup2 hash 940256353, en_us_data.dat line 24886. Speaker proof: first-person Fisherman quest offer; data/content/quests/fisherman.json quest 3070028 binds giver 9000000308 and intro_text_string_id 409245. Guide: notes/Build Guides/Content/Jobs/Fisherman.md line 112."
           },
           {
             "kind": "reconstructed",
