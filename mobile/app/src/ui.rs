@@ -227,7 +227,7 @@ impl Memory {
 
     /// The system's keyboard went away without return: what was written stays in the line.
     pub fn leave_line(&mut self, text: &str) {
-        if let Some(field) = self.field.as_mut().filter(|field| !matches!(field.news, Some((_, true)))) {
+        if let Some(field) = self.hearing() {
             (field.news, field.left) = (Some((text.into(), false)), true);
         }
     }
@@ -248,9 +248,16 @@ impl Memory {
 
     /// The system's keyboard says this. `done`: the player pressed return.
     pub fn write(&mut self, text: &str, done: bool) {
-        if let Some(field) = &mut self.field {
+        if let Some(field) = self.hearing() {
             field.news = Some((text.into(), done));
         }
+    }
+
+    /// The line, while what the keyboard says is about it. A letter right after return still comes with the
+    /// line that was finished, and so does everything until the shell has fetched the new text.
+    fn hearing(&mut self) -> Option<&mut Field> {
+        let waits = self.asking;
+        self.field.as_mut().filter(|field| !waits && !matches!(field.news, Some((_, true))))
     }
 }
 
@@ -925,6 +932,16 @@ mod tests {
         memory.write("Fern W", true);
         memory.leave_line("");
         assert_eq!(news(&memory), Some(("Fern W".into(), true)));
+        // A letter right after return does not bring the finished line back, not even into the next one.
+        memory.write("Fern Wx", false);
+        assert_eq!(news(&memory), Some(("Fern W".into(), true)));
+        memory.field = Some(Field { key: "name".into(), text: String::new(), news: None, left: false, fresh: false });
+        memory.asking = true;
+        memory.write("Fern Wx", false);
+        assert_eq!(news(&memory), None);
+        assert!(memory.take_asking());
+        memory.write("B", false);
+        assert_eq!(news(&memory), Some(("B".into(), false)));
         // A touch beside it ends the writing, one on a button does not, and neither does a line that is not
         // drawn any more stay open.
         let down = |x| (false, vec![Touch { id: 1, phase: Phase::Down, at: Vec2::new(x, 5.0) }]);

@@ -55,6 +55,8 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     private EditText line;
     /** What is written in it, see {@link #become}, and the file of its letters. */
     private int entry = -1;
+    /** Return empties the line, and the game is not to take that for writing. */
+    private boolean emptying;
     private String font = "";
     private Focus focus;
     private Fetch fetch;
@@ -511,7 +513,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
 
             @Override
             public void afterTextChanged(Editable text) {
-                if (line.getVisibility() == View.VISIBLE) game.write(text.toString(), false);
+                if (line.getVisibility() == View.VISIBLE && !emptying) game.write(text.toString(), false);
             }
         });
         line.setOnEditorActionListener((v, action, event) -> {
@@ -519,6 +521,10 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             if (event != null && event.getAction() != KeyEvent.ACTION_DOWN) return true;
             // The game goes to the next line or ends the writing.
             game.write(line.getText().toString(), true);
+            // The next letter may come before the game's answer, and must not bring this line back.
+            emptying = true;
+            line.setText("");
+            emptying = false;
             return true;
         });
         return line;

@@ -236,7 +236,11 @@ impl Script {
                 }
                 app.input.touch(&screen, FINGER, Phase::Up, to);
             }
-            "type" => app.say(rest),
+            "type" => {
+                // The shell's part: until it has fetched the line's text, nothing is written there.
+                app.take_typing();
+                app.say(rest);
+            }
             "keyboard" => {
                 app.keyboard(rest.parse().map_err(|_| "needs a number of points")?);
                 app.ui.native = false;
