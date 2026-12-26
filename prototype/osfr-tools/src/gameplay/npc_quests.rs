@@ -718,7 +718,15 @@ impl Gameplay {
             return Ok(());
         };
         let held = engine.login_records(&game.opening_quest_ids());
-        append_quest_records(data, &held, engine.state().selected_quest_id)
+        append_quest_records(data, &held, engine.state().selected_quest_id)?;
+        // The journal's "3/100" (`00a10890`: the first for a non-member, the second for a member).
+        // The client only prints them; the engine is what holds a player to the limit.
+        let own = game.character_eligibility(current_unix_seconds());
+        let limits = [own.nonmember_quest_limit, own.member_quest_limit];
+        for (field, limit) in data.quest_records.first_tail[9..].chunks_exact_mut(4).zip(limits) {
+            field.copy_from_slice(&i32::try_from(limit).unwrap_or(i32::MAX).to_le_bytes());
+        }
+        Ok(())
     }
 }
 

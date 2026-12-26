@@ -151,8 +151,9 @@ fn the_capture_is_the_inherited_25_quest_journal() {
 fn fresh_opening_character_sends_the_empty_journal() {
     let records = journal(&mut load(&opening_content(), None));
     assert_eq!(ids(&records), Vec::<u32>::new(), "no inherited quest");
-    // The client's empty form: count 0, then the tail with nothing completed or selected.
-    assert_eq!(tail(&records), (0, -1, 0, 10, 30));
+    // The client's empty form: count 0, then the tail with nothing completed or selected, and
+    // the limits the server holds a player to, not the capture's 10 and 30.
+    assert_eq!(tail(&records), (0, -1, 0, 100, 100));
 }
 
 #[test]
@@ -170,7 +171,7 @@ fn an_accepted_opening_stage_is_the_only_quest_listed() {
         "the stage's title"
     );
     assert_eq!(records.first[0].objectives.len(), 2);
-    assert_eq!(tail(&records), (0, 910_001, 0, 10, 30));
+    assert_eq!(tail(&records), (0, 910_001, 0, 100, 100));
 }
 
 #[test]
@@ -285,7 +286,7 @@ fn a_held_split_quest_is_in_the_self_data_unmuted_and_in_no_49_3() {
     assert_eq!(ids(&records), [SPLIT_QUEST]);
     assert_eq!(records.first[0].prefix[MUTE], 0);
     // Nothing tracked in the save: the client's own choice, its first quest.
-    assert_eq!(tail(&records), (0, SPLIT_QUEST as i32, 0, 10, 30));
+    assert_eq!(tail(&records), (0, SPLIT_QUEST as i32, 0, 100, 100));
     assert!(of_kind(&packets, 3).is_empty());
     assert_eq!(of_kind(&packets, 8).len(), 1, "its open goal");
     assert!(of_kind(&packets, 9).is_empty() && of_kind(&packets, 10).is_empty());
@@ -295,7 +296,7 @@ fn a_held_split_quest_is_in_the_self_data_unmuted_and_in_no_49_3() {
 fn no_held_quest_leaves_the_journal_empty() {
     let (records, packets) = enter(&[], None);
     assert_eq!(ids(&records), Vec::<u32>::new());
-    assert_eq!(tail(&records), (0, -1, 0, 10, 30));
+    assert_eq!(tail(&records), (0, -1, 0, 100, 100));
     assert!([3, 8, 9, 10].iter().all(|kind| of_kind(&packets, *kind).is_empty()));
 }
 
@@ -327,7 +328,7 @@ fn a_held_split_quest_follows_the_opening_stage() {
         });
         let records = journal(&mut load(&content, Some(state)));
         assert_eq!(ids(&records), [910_001, SPLIT_QUEST]);
-        assert_eq!(tail(&records), (0, selected, 0, 10, 30));
+        assert_eq!(tail(&records), (0, selected, 0, 100, 100));
     }
 }
 
