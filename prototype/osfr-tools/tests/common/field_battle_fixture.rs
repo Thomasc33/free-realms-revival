@@ -840,6 +840,8 @@ pub struct PortalRow {
     pub description: u32,
     pub difficulty: u32,
     pub can_join: bool,
+    /// TutorialActivityId, the row the client offers as this game's lesson.
+    pub tutorial: u32,
 }
 
 pub struct Cursor<'a> {
@@ -888,7 +890,7 @@ pub fn decode_list(packet: &[u8]) -> Vec<PortalRow> {
         let _preferred = cursor.u32();
         let featured = cursor.u32();
         assert_eq!(featured, 0, "no featured windows");
-        let _tutorial = cursor.u32();
+        let tutorial = cursor.u32();
         let _members = cursor.take(1);
         for _ in 0..2 {
             let length = cursor.i32();
@@ -908,6 +910,7 @@ pub fn decode_list(packet: &[u8]) -> Vec<PortalRow> {
             description: words[6],
             difficulty,
             can_join,
+            tutorial,
         });
     }
     assert_eq!(

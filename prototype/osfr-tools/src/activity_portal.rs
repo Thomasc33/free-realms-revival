@@ -695,6 +695,26 @@ impl Catalogue {
         }
     }
 
+    /// A live row no player can ever start: nothing here runs it, or it is Treasure War while that
+    /// is closed. It stays known to Play (a forged request is refused) but is not listed.
+    fn shut_for_everyone(&self, row: &LiveRow, runner: Runner) -> bool {
+        match runner {
+            Runner::Closed => true,
+            Runner::Service(_) => {
+                row.category == card_game::TREASURE_WAR_CATEGORY && !self.treasure_war
+            }
+            Runner::Wheel => false,
+        }
+    }
+
+    /// The tutorial a live row points at, or 0 when that row is not listed: the client must not
+    /// offer a lesson that is missing from its own list.
+    fn listed_tutorial(&self, id: u32) -> u32 {
+        let listed = (self.live.iter())
+            .any(|(row, runner)| row.id == id && !self.shut_for_everyone(row, *runner));
+        if listed { id } else { 0 }
+    }
+
     /// A live row as the client gets it: every value from the row, CanPlayerJoin from its runner.
     fn live_wire<'a>(&'a self, row: &'a LiveRow, runner: Runner, viewer: Viewer) -> Wire<'a> {
         Wire {
@@ -714,7 +734,7 @@ impl Catalogue {
                 Runner::Closed => false,
             },
             recommended_set: row.recommended_set_id,
-            tutorial: row.tutorial_activity_id,
+            tutorial: self.listed_tutorial(row.tutorial_activity_id),
             members_only: row.members_only,
             detail: &row.detail_image,
             thumbnail: &row.thumbnail_image,
@@ -816,7 +836,9 @@ impl Catalogue {
 
     /// One row writer for every row of one entry type; the layout is the client reader `00be63e0`.
     fn entry_list(&self, entry_type: u32, viewer: Viewer) -> Vec<u8> {
-        let live = (self.live.iter()).map(|(row, runner)| self.live_wire(row, *runner, viewer));
+        let live = (self.live.iter())
+            .filter(|(row, runner)| !self.shut_for_everyone(row, *runner))
+            .map(|(row, runner)| self.live_wire(row, *runner, viewer));
         let own = self
             .own_rows()
             .filter_map(|(index, a)| self.own_wire(index, a, viewer));

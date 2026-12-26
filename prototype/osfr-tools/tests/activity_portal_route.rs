@@ -442,12 +442,11 @@ fn a_finished_battle_closes_and_play_works_again() {
 }
 
 /// T504: the card-game rows ride the same 167/1/1 as everything else: the lobby, the 14 decks and
-/// the tutorial under Trading Card Game (category 11, client `ActivityCategories.txt` row 11)
-/// and Treasure War under category 26 (row 26).
+/// the tutorial under Trading Card Game (category 11, client `ActivityCategories.txt` row 11).
+/// Treasure War (row 1078) is not listed while it is closed.
 #[test]
 fn world_entry_lists_the_card_game_rows() {
     const TRADING_CARD: u32 = 11;
-    const TREASURE_WAR: u32 = 26;
     let mut game = game();
     let entry = game.initialize_world(&character(), 500).unwrap();
     let rows = all_rows(&entry);
@@ -455,21 +454,17 @@ fn world_entry_lists_the_card_game_rows() {
     expected.extend([
         490, 491, 492, 494, 495, 496, 497, 498, 499, 500, 502, 503, 504, 505,
     ]);
-    expected.extend([1049, 1078]);
+    expected.push(1049);
+    assert!(rows.iter().all(|row| row.id != 1078), "a closed game is not listed");
     for id in expected {
         let mut listed = rows.iter().filter(|row| row.id == id);
         let row = listed
             .next()
             .unwrap_or_else(|| panic!("card row {id} is listed"));
         assert!(listed.next().is_none(), "card row {id} is listed once");
-        let category = if id == 1078 {
-            TREASURE_WAR
-        } else {
-            TRADING_CARD
-        };
-        assert_eq!(row.category, category, "card row {id} category");
-        // B4: PLAY! is Play's own gate: the duels are open, Treasure War is not.
-        assert_eq!(row.can_join, id != 1078, "card row {id}");
+        assert_eq!(row.category, TRADING_CARD, "card row {id} category");
+        // B4: PLAY! is Play's own gate, and the duels are open.
+        assert!(row.can_join, "card row {id}");
     }
     // The field battle keeps its own (hidden) row beside them.
     assert_eq!(

@@ -2,7 +2,7 @@
 //!
 //! A crafting row is shut only by its player: the job, the recipe and its rank. With all three
 //! every crafting row starts its own recipe, and what stays shut for everyone is a short list
-//! with a reason each. `realm exit` leaves a house lot the way the client's 127/10 does.
+//! with a reason each, and is not listed. `realm exit` leaves a house lot the way the client's 127/10 does.
 use osfr_tools::{
     activity_portal,
     character_store::CharacterState,
@@ -161,19 +161,30 @@ fn each_weapon_runs_the_forging_row_the_client_names_after_it() {
     }
 }
 
-/// Only these two rows are shut for a player who has everything; any other shut row is a game
-/// this server runs but does not list.
+/// Only these two rows are shut for a player who has everything, and neither is listed, nor is
+/// the lesson offered as another race's tutorial; Play still refuses a forged request for them.
 #[test]
-fn a_player_with_every_job_and_recipe_finds_only_two_rows_shut() {
+fn a_player_with_every_job_and_recipe_finds_no_listed_row_shut() {
     let all = recipes().records.iter().filter_map(|recipe| recipe.recipe_id).collect();
     let mut game = veteran(all, &[]);
     let live: BTreeSet<u32> =
         activity_portal::load_live(&shipped()).unwrap().iter().map(|row| row.id).collect();
-    let shut: Vec<u32> = (joinable(&mut game).into_iter())
-        .filter(|(id, open)| !open && live.contains(id))
+    let listed = joinable(&mut game);
+    let shut: Vec<&u32> = (listed.iter())
+        .filter(|(id, open)| !**open && live.contains(id))
         .map(|(id, _)| id)
         .collect();
-    assert_eq!(shut, [RACING_TUTORIAL, TREASURE_WAR]);
+    assert_eq!(shut, Vec::<&u32>::new());
+    let missing: Vec<u32> = live.into_iter().filter(|id| !listed.contains_key(id)).collect();
+    assert_eq!(missing, [RACING_TUTORIAL, TREASURE_WAR]);
+    let out = game.handle_in_world(&REFRESH, &character(), 1_000).unwrap();
+    let rows = out.replies.iter().filter(|reply| reply.starts_with(&[167, 0, 1, 1]));
+    for row in rows.flat_map(|list| field_battle_fixture::decode_list(list)) {
+        assert_ne!(row.tutorial, RACING_TUTORIAL, "row {} offers a missing lesson", row.id);
+    }
+    for row in missing {
+        assert!(!play(&mut game, row).changed, "row {row} starts nothing");
+    }
 }
 
 /// The garage's activity id is also a Wildwood race's MiniGameData id: both games are kept.
