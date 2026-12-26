@@ -757,12 +757,13 @@ mod tests {
     /// An earlier version polled a file for commands; nothing of that is left.
     #[test]
     fn the_added_script_reads_no_files() {
-        // `io` and `os` hold every function for files and programs, the others load more code. A bare
-        // `open` or `remove` says nothing: a local name and `table.remove` look the same.
+        // `io` and `os` hold every function for files and programs; the last four load more code.
         for word in [
             "\u{3}\0\0\0io\0",
             "\u{3}\0\0\0os\0",
             "hub",
+            "open\0",
+            "remove\0",
             "loadfile\0",
             "dofile\0",
             "loadstring\0",
