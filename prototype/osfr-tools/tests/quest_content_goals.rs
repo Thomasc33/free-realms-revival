@@ -679,7 +679,8 @@ fn a_refused_opening_interaction_cannot_advance_a_regional_quest() {
     expected.extend(INTERACT_OBJECTIVE.to_le_bytes());
     expected.extend(1_i32.to_le_bytes());
     expected.extend(1.0_f32.to_le_bytes());
-    expected.push(0);
+    // Silent: a goal of one shows "Goal Complete" alone, not "Goal Update: ... - 1" before it.
+    expected.push(1);
     expected.extend(0_i32.to_le_bytes());
     assert_eq!(update, &expected, "49/9 must match reader 0x00c7af60");
     // 49/10 `QuestObjectiveCompletePacket` reader 0x00c7b070: quest, objective, progress,

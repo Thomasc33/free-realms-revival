@@ -944,6 +944,9 @@ pub enum QuestMessage {
         objective_id: u32,
         current: u32,
         progress: f32,
+        /// No "Goal Update" line. A goal of one is complete in the same moment, and the client
+        /// (`00a8b9a0`) would print its count without a total: "Return to Jones. - 1".
+        silent: bool,
     },
     ObjectiveComplete {
         quest_id: u32,
@@ -1006,6 +1009,7 @@ impl QuestMessage {
                 objective_id,
                 current,
                 progress,
+                silent,
             } => {
                 if !progress.is_finite() || !(0.0..=1.0).contains(progress) {
                     return None;
@@ -1015,7 +1019,7 @@ impl QuestMessage {
                     put_i32(&mut bytes, value.try_into().ok()?);
                 }
                 bytes.extend(progress.to_le_bytes());
-                bytes.push(0); // (R) Show the update notification; bool polarity is guide-derived.
+                bytes.push(u8::from(*silent)); // `00c7d593`: a set byte skips the notice.
                 put_i32(&mut bytes, 0); // (R) unresolved trailing dword.
                 Some(bytes)
             }
@@ -2456,17 +2460,15 @@ impl QuestEngine {
                 continue;
             }
             let percent = overall_progress(definition, &progress.counts);
-            let mut update = QuestMessage::ObjectiveUpdate {
+            let update = QuestMessage::ObjectiveUpdate {
                 quest_id,
                 objective_id,
                 current,
                 progress: percent,
+                silent: true,
             }
             .encode_exact()
             .ok_or_else(|| invalid("quest objective progress cannot be encoded"))?;
-            // The silent byte, ahead of the trailing dword (`00c7d593`).
-            let silent = update.len() - 5;
-            update[silent] = 1;
             packets.push(update);
             if current == required {
                 let mut complete = QuestMessage::ObjectiveComplete {
@@ -2975,6 +2977,7 @@ impl QuestEngine {
                         objective_id,
                         current,
                         progress: percent,
+                        silent: required == 1,
                     }));
                 if current == required {
                     outcome.outbound.push(OutboundMessage::Quest(
@@ -4785,7 +4788,7 @@ impl QuestEngine {
             if current == 0 {
                 out.extend(QuestMessage::ObjectiveActivated { quest_id, objective_id, required: 1 }.encode_exact());
             }
-            out.extend(QuestMessage::ObjectiveUpdate { quest_id, objective_id, current, progress: percent }.encode_exact());
+            out.extend(QuestMessage::ObjectiveUpdate { quest_id, objective_id, current, progress: percent, silent: current == 1 }.encode_exact());
             if current != 0 {
                 out.extend(QuestMessage::ObjectiveComplete { quest_id, objective_id, progress: percent }.encode_exact());
             }
