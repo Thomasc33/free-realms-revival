@@ -567,7 +567,13 @@ impl Shared {
         let here: HashSet<String> = kept.flat_map(|folder| listed(&folder)).collect();
         let missing = |item: &usize| !self.contents(version, *item).iter().all(|line| here.contains(line));
         let missing: Vec<usize> = (0..count).filter(missing).collect();
-        let unlisted = if version.is_none() { plan.release_bytes } else { 0 };
+        // Until the release's list is here, the plan's own copy of it says what an earlier version has of it.
+        let new = |file: &&Listed| !file.sha256.as_ref().is_some_and(|hash| here.contains(&format!("{hash} {}", file.path)));
+        let unlisted = match version {
+            Some(_) => 0,
+            None if plan.server.is_empty() => plan.release_bytes,
+            None => plan.server.iter().filter(new).map(|file| file.size).sum(),
+        };
         let total = missing.iter().map(|&item| self.wire(version, item)).sum::<u64>() + unlisted;
         let disk = if self.sources.clones { disk(&missing) } else { self.takes(version, &self.donors(version)) };
         ([0, total], disk + unlisted)

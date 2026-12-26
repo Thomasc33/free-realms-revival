@@ -256,6 +256,8 @@ fn an_interrupted_download_goes_on_and_an_update_fetches_only_what_changed() {
 
     // The next version cannot be had at first: the old one stays whole and playable.
     let second = game.version("v1.1.0", b"<green/>", "");
+    let ahead = Fetcher::with(&game.root, second.clone()).unwrap().status().total;
+    assert_eq!(ahead, second.plan.chunks[1].wire, "what is offered is what will be fetched");
     game.host.set(Mood::Damages);
     let (fetcher, status) = game.run(&second);
     assert_eq!(status.phase, Phase::Failed);
