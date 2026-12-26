@@ -1284,6 +1284,31 @@ fn a_new_exit_accepts_the_first_crossing_but_not_a_player_already_inside() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+/// Alone, a new player faces three swings at a time; a group faces the whole pack.
+#[test]
+fn only_a_lone_player_is_spared_the_whole_pack() {
+    let mut file = battle();
+    file["waves"] = json!([]);
+    for (i, [x, z]) in [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, -1]].into_iter().enumerate() {
+        file["actors"][format!("g{i}")] = json!({"definition": "grunt", "at": [x, 0, z]});
+    }
+    let (dir, mut engine) = engine_with(&[file]);
+    enter(&mut engine, 500, 1000);
+    let mut pair = engine.clone();
+    let arena = pair.open_arena(77).unwrap();
+    assert!(pair.enter_arena(&arena, 77));
+    let members = [([0.0; 3], 77), ([0.0, 0.0, 90.0], 78)].map(|(at, guid)| pair.arena_participant(guid, at).unwrap());
+    let full = engine.player_health().0;
+    let mut together = 0;
+    for now in (1100..2300).step_by(100) {
+        engine.tick([0.0; 3], BRAWLER, now).unwrap();
+        together += pair.tick_arena_enemies(&members, now, 100).iter().map(|hit| hit.1).sum::<u32>();
+    }
+    let alone = full - engine.player_health().0;
+    assert!(alone > 0 && alone < together, "{alone} alone, {together} together");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 /// A door across the arena took a new player minutes to find: it opens near the winner, says so,
 /// and answers a click from too far.
 #[test]

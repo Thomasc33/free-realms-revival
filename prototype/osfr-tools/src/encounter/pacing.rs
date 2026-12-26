@@ -258,7 +258,7 @@ impl EncounterEngine {
     /// for a player who came alone. The others stand by until a turn is free.
     pub(super) fn max_attackers(&self) -> Option<u32> {
         let paced = self.pacing().map(|p| p.max_attackers).filter(|&k| k > 0);
-        let alone = (self.fight_run().filter(|run| run.group <= 1))
+        let alone = (self.fight_run().filter(|_| self.arena.acting.is_none()))
             .map(|run| by_difficulty(&self.rules.alone_attackers, run.def.difficulty))
             .filter(|&k| k > 0);
         paced.into_iter().chain(alone).min()
