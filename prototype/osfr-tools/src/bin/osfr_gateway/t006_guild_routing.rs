@@ -483,6 +483,7 @@ fn invite_accept_presence_and_guild_chat_reach_the_real_router() {
     }
     let mut rig = rig("flow", true);
     let guild = rig.world.guilds.store().guild_guid_for(GUIDS[0]).unwrap();
+    rig.world.guild_login(&rig.sessions[0]);
 
     // The leader invites by display name (the client sends guid 0 and a name).
     let invited = route(&mut rig, 0, &invite(guild, 0, "G602"));
@@ -581,6 +582,7 @@ fn an_invite_nobody_can_receive_gets_a_line_and_blocks_nothing() {
     }
     let mut rig = rig("invite-nobody", true);
     let guild = rig.world.guilds.store().guild_guid_for(GUIDS[0]).unwrap();
+    rig.world.guild_login(&rig.sessions[0]);
     let refused = |rig: &mut Rig, target, name: &str| {
         for _ in 0..2 {
             let sent = route(rig, 0, &invite(guild, target, name));
