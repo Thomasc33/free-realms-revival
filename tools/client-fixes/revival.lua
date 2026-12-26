@@ -56,7 +56,8 @@ local function tellNext()
   if #messages == 0 then return end
   pause = pause - 1
   if pause > 0 or UtilityWindow.isVisible then return end
-  local message = table.remove(messages, 1)
+  local message = messages[1]
+  for i = 1, #messages do messages[i] = messages[i + 1] end
   pcall(function()
     UtilityWindow:Show()
     UtilityWindow:SetText(message[1], message[2])
@@ -70,13 +71,13 @@ end
 
 -- Every "Membership" and "Upgrade" button of the interface opens the shop on that page.
 for _, name in ipairs({ "Show", "SetMarketplaceState" }) do
-  local open = MarketplaceHandler[name]
+  local show = MarketplaceHandler[name]
   MarketplaceHandler[name] = function(self, page, ...)
     if membership(page) then
       tell("You are a member!", "Everyone is a member here, for free. Every job, quest and game is open to you.")
       return
     end
-    return open(self, page, ...)
+    return show(self, page, ...)
   end
 end
 
