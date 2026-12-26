@@ -1907,6 +1907,38 @@ fn the_offer_menu_does_not_consume_the_quest_or_the_actor() {
 }
 
 #[test]
+fn a_full_quest_log_is_told_by_the_giver() {
+    let shipped = shipped();
+    let fixture = Fixture::new().with_bulk_quests();
+    let (_, quest, actor) = shipped.root_offer(&fixture);
+    let giver = shipped.records[&quest].giver_npc_id;
+    let at = shipped.giver(CHARACTER, giver).unwrap().0;
+    let mut state = fixture.game(None).state();
+    let journal = &mut state.npc_quests.as_mut().unwrap().quests;
+    let others = shipped.records.values().filter(|other| {
+        shipped.engine.is_enabled(other.id) && other.giver_npc_id != giver
+            && other.objectives.iter().all(|goal| goal["npc_id"] != giver)
+    });
+    for other in others.take(150) {
+        let counts = vec![0; other.objectives.len()];
+        journal.insert(other.id, QuestProgress { status: QuestStatus::Active, counts });
+    }
+    let mut client = Client::new(fixture.game(Some(state)), at);
+    let menu = client.send(npc_interact(actor)).unwrap();
+    let talk = client.send(npc_select(actor, menu_option(&menu, TALK_LABEL))).unwrap();
+    let line = b"Your quest log is full";
+    assert!(talk.replies.iter().any(|packet| packet.windows(line.len()).any(|part| part == line)));
+    let journal = client.game.state().npc_quests;
+    let limits = CharacterEligibility::default();
+    let engine = QuestEngine::from_split_content(&content_dir(), CHARACTER, limits, journal).unwrap();
+    assert_eq!(
+        osfr_tools::quest_markers::marker_for(&engine, giver),
+        Some(osfr_tools::quest_markers::QuestMarker::Available),
+        "the mark stays, so that the player asks"
+    );
+}
+
+#[test]
 fn the_gate_uses_no_dev_commands() {
     let shipped = shipped();
     let fixture = Fixture::new().with_bulk_quests();

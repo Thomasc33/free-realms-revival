@@ -2079,6 +2079,15 @@ impl Gameplay {
         let mut event =
             select_event_with_reason(runtime_guid, Some(key), option_id, offer_outcome, reason);
         if reason == Some("no_eligible_quest") {
+            // A giver whose quest only a full log holds back says so, on screen and in chat.
+            let full = |engine: &crate::quest_engine::QuestEngine| {
+                (self.npc_interaction.iter().flat_map(|people| people.quest_candidates(key, engine)))
+                    .any(|quest| engine.only_log_is_full(quest, key))
+            };
+            if self.npc_quests.as_ref().is_some_and(full) {
+                let text = crate::quest_engine::QuestDenial::Limit.message().unwrap_or_default();
+                out.replies.push(crate::chat::broadcast(text));
+            }
             event["quests"] = self.npc_offer_blocks(key);
         }
         npc_event(event);

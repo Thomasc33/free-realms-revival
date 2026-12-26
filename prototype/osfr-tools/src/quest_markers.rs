@@ -160,7 +160,7 @@ pub fn encode_remove_notifications(entries: &[(u64, i32)]) -> Option<Vec<u8>> {
 ///   objectives are all done and whose turn-in NPC this is (before its end screen opens), or
 ///   this NPC opened the pending end screen.
 /// - '!': any quest this NPC gives passes `can_offer` (enabled, prerequisites, level, job,
-///   quest limit, no pending offer elsewhere).
+///   no pending offer elsewhere). A full quest log keeps the mark: the Talk says why.
 pub fn marker_for(engine: &QuestEngine, npc_id: u64) -> Option<QuestMarker> {
     let talks_to_here = |id: u32| {
         let open = engine.current_objectives(id);
@@ -185,7 +185,7 @@ pub fn marker_for(engine: &QuestEngine, npc_id: u64) -> Option<QuestMarker> {
         Some(QuestMarker::TurnIn)
     } else if engine
         .quest_ids_for_giver(npc_id)
-        .any(|id| engine.can_offer(id, npc_id))
+        .any(|id| engine.can_offer(id, npc_id) || engine.only_log_is_full(id, npc_id))
     {
         Some(QuestMarker::Available)
     } else {

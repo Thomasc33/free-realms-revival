@@ -124,6 +124,11 @@ impl QuestEngine {
         (occupied >= limit).then_some(OfferBlock::Limit)
     }
 
+    /// Only the full quest log keeps this giver from offering the quest.
+    pub fn only_log_is_full(&self, quest_id: u32, giver_npc_id: u64) -> bool {
+        self.offer_block(quest_id, giver_npc_id) == Some(OfferBlock::Limit)
+    }
+
     /// The gates `offer_block` and `accept` share, after the quest's own status.
     pub(super) fn requirement_block(&self, definition: &QuestDefinition) -> Option<OfferBlock> {
         let status = |id: &u32| self.state.quests.get(id).map(|progress| &progress.status);

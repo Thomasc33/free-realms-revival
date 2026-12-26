@@ -886,6 +886,7 @@ impl QuestDenial {
     /// they were before T382.
     pub fn message(&self) -> Option<&'static str> {
         match self {
+            Self::Limit => Some("Your quest log is full. Finish or abandon a quest to take a new one."),
             Self::NeedSpace => Some("Your bag is full. Make room and turn the quest in again."),
             Self::RewardData => {
                 Some("This quest's reward cannot be paid. You can abandon it from your journal.")
