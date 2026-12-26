@@ -2176,11 +2176,24 @@ impl PetService {
         Ok(Some(wire))
     }
 
+    /// The newest owned pet that came from this adoption item, one of the asked tint first.
+    fn pet_of_item(&self, definition_id: u32, tint: u32) -> Option<u32> {
+        let item = i32::try_from(definition_id).ok()?;
+        self.roster
+            .pets
+            .iter()
+            .filter(|pet| pet.adoption_item_definition_id == Some(item))
+            .max_by_key(|pet| (i64::from(pet.tint.unwrap_or(0)) == i64::from(tint), pet.id))
+            .map(|pet| pet.id)
+    }
+
     /// Route subtype 32 through the live inventory. The client sends the
     /// definition and tint of the item record it used (client `ItemRecord` +0x04
     /// and +0x08; `00a1ec00` passes them to `00b60110`); the server resolves the
     /// owned instance, adopts one new pet from it and summons that pet. It never
-    /// treats either word as a pet or instance id.
+    /// treats either word as a pet or instance id. A shop buy has already turned its item into a
+    /// pet (`adopt_granted`), so the store's "Use It Now!" names an item that is gone: it then
+    /// summons the pet that came from it (`pet_of_item`).
     fn summon_by_item_owned(
         &mut self,
         definition_id: u32,
@@ -2191,8 +2204,20 @@ impl PetService {
         busy: PetBusy,
         now: u64,
     ) -> io::Result<(PetTransition, Vec<Vec<u8>>)> {
-        let (instance_id, item_definition) =
-            owned_item_for_record(inventory.state(), definition_id, tint)?;
+        let owned = owned_item_for_record(inventory.state(), definition_id, tint);
+        if let (Err(_), Some(pet_id)) = (&owned, self.pet_of_item(definition_id, tint)) {
+            let transition = self.summon(
+                pet_id,
+                Self::pet_guid(owner_guid, pet_id),
+                owner_guid,
+                owner_position,
+                busy,
+                now,
+                self.worn_attachments(pet_id, inventory),
+            )?;
+            return Ok((transition, Vec::new()));
+        }
+        let (instance_id, item_definition) = owned?;
         // Lead (2026-10-18): every owned adoption item adopts a new pet and is consumed.
         // Pets may be owned in duplicate (Pets.md:20); an owned pet is summoned by id
         // (subtype 3). Matching an owned species here stranded later certificates.
@@ -2518,6 +2543,16 @@ impl PetService {
             _ => return self.handle(inner, owner_guid, owner_position, busy, now),
         };
 
+        // The item is spent and its pet is already out (a repeated request): nothing to do.
+        if owned_item_for_record(inventory.state(), definition_id, tint).is_err()
+            && self.active_pet_id().is_some()
+            && self.active_pet_id() == self.pet_of_item(definition_id, tint)
+        {
+            return Ok(Some(PetWire {
+                private: vec![self.list_packet()],
+                ..PetWire::default()
+            }));
+        }
         let mut next = self.clone();
         next.rebase_clock(now);
         let mut next_inventory = inventory.clone();

@@ -16,6 +16,8 @@ mod gateway_vendor;
 #[path = "common/vendor_fixture.rs"]
 #[allow(dead_code)]
 mod vendor_fixture;
+#[path = "support/pet_wire.rs"]
+mod pet_wire;
 
 use gateway_packets::{marketplace_order, order_result, wallet_balance};
 use gateway_vendor::{
@@ -116,6 +118,32 @@ fn a_pet_order_debits_once_and_becomes_a_pet_with_the_ordered_tint() {
     let restored = reload_saved(fixture.reference(), &gateway, fixture.content());
     assert_eq!(roster(&restored), pets, "reconnect keeps the bought pet");
     assert_eq!(balance_of(&restored), 250 - DAKOTA_PRICE);
+}
+
+/// "Use It Now!" after the buy sends 53/32 with the bought item, which is a pet by then.
+#[test]
+fn use_it_now_after_the_order_summons_the_bought_pet() {
+    let (_fixture, mut gateway) = shop("t486-use-it-now", 250);
+    handled(&mut gateway, &order(1, DAKOTA, TINT));
+
+    let use_it_now = pet_wire::summon_by_item(DAKOTA as u32, TINT as u32);
+    let (replies, _) = handled(&mut gateway, &use_it_now);
+    let active = |replies: &[Vec<u8>]| {
+        let packet = replies.iter().find(|packet| packet.starts_with(&[53, 0, 9]));
+        packet.map(|packet| u32::from_le_bytes(packet[3..7].try_into().unwrap()))
+    };
+    let bought = roster(&gateway)[0]["id"].as_u64().unwrap() as u32;
+    assert_eq!(active(&replies), Some(bought), "the bought pet is out");
+    assert!(
+        replies.iter().any(|packet| packet.starts_with(&[35, 0, 2, 0])),
+        "with its actor"
+    );
+
+    // A second click neither adopts, pays nor refuses.
+    let (replies, _) = handled(&mut gateway, &use_it_now);
+    assert!(replies.iter().all(|packet| packet.starts_with(&[53, 0, 5])));
+    assert_eq!(roster(&gateway).len(), 1);
+    assert_eq!(balance_of(&gateway), 250 - DAKOTA_PRICE, "paid once");
 }
 
 #[test]

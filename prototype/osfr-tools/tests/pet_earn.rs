@@ -357,7 +357,8 @@ fn rentals_and_reserved_units_never_turn_into_permanent_pets() {
     assert_eq!(bag.state().items[1].count, 2);
     let before = bag.state().clone();
     assert!(!pets.reconcile_inventory(bag, 2).changed);
-    let refused = pets
+    // The banked and the applied units adopt nothing; the owned pet of that item comes out.
+    let summoned = pets
         .handle_at_seconds(
             &pet_wire::summon_by_item(CHAR as u32, 0),
             care::OWNER,
@@ -368,7 +369,7 @@ fn rentals_and_reserved_units_never_turn_into_permanent_pets() {
         )
         .unwrap()
         .unwrap();
-    assert!(!refused.changed && refused.notice.is_some());
+    assert!(summoned.notice.is_none() && pets.active_pet_id().is_some());
     assert_eq!(bag.state(), &before);
     assert_eq!(pets.pet_count(), 1);
 }

@@ -286,7 +286,7 @@ fn unowned_pet_item_and_malformed_refusals_each_change_nothing() {
 
 /// Lead (2026-10-18): each adoption item is redeemed once into its own pet, even when the
 /// species is already owned; a definition match must not re-summon the old pet and strand
-/// the certificate. With none left, the request is refused and changes nothing.
+/// the certificate. With none left and its newest pet out, the request changes nothing.
 #[test]
 fn each_adoption_item_adopts_a_new_pet_even_when_the_species_is_owned() {
     let mut service = service();
@@ -321,7 +321,7 @@ fn each_adoption_item_adopts_a_new_pet_even_when_the_species_is_owned() {
     assert!(service.pet(1).is_some() && service.pet(2).is_some());
 
     let roster = service.roster_snapshot();
-    let refused = service
+    let repeated = service
         .handle_at_seconds(
             &summon_by_item(70352, 0),
             OWNER,
@@ -332,8 +332,8 @@ fn each_adoption_item_adopts_a_new_pet_even_when_the_species_is_owned() {
         )
         .unwrap()
         .unwrap();
-    assert!(refused.notice.is_some());
-    assert!(!refused.changed);
+    assert!(repeated.notice.is_none(), "the player owns that pet");
+    assert!(!repeated.changed);
     assert_eq!(service.roster_snapshot(), roster);
     assert_eq!(service.active_pet_id(), Some(2));
 }
