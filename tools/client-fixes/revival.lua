@@ -84,7 +84,8 @@ local function bringBack()
     return
   elseif not HUD.inMiniGame then
     if not HUD.mainShown then HUD:showMain() end
-  elseif not ScoreScreen.isActive and not MinigameStartScreen.visible and not VehicleGarage.visible then
+  elseif not ScoreScreen.isActive and not MinigameStartScreen.visible and not VehicleGarage.visible
+    and not MinigameTitleBar.visible then -- a game that is a movie, like the wheel, has only that bar
     HUD:showMinigame() -- also when the town's bars are up: the inventory brings those back in a battle too
     GameDock.disabled = false
     GameDock:Show()
@@ -204,7 +205,7 @@ end
 -- Every way to the web page ends here: help on the screen's corner, in the menus and in minigames, and the old payment pages.
 function WebBrowserHandler.Show(self)
   self.isMarket, self.isAddFundsChina, self.launchExternal, self.isNavigateUri, self.uri = false, false, false, false, nil
-  tell("Ask for Help", 'Press "Get started" in the Free Realms Revival launcher. The guide there helps with playing, hosting and problems.')
+  tell("Ask for Help", 'Press "Get started" in the Free Realms Revival launcher.')
 end
 
 -- The "?" of the top bar put the bars and the map away for the web page.
@@ -226,9 +227,9 @@ end
 local function dailyWheel(window)
   window:Hide()
   QuestHandler:DismissAll()
+  back = 2
   if (tonumber((Ui.GetRepeatingActivityCount("wheel"))) or 0) > 0 then return MiniGameFlashC.StartWheel() end
   tell("Daily Wheel", Ui.GetString("NoSpinMessage"))
-  back = 2
 end
 
 for window, button in pairs({ [WelcomeHandler] = "ShowActivityCalander", [ActivityCalendar] = "OpenMysteryChest" }) do
@@ -239,7 +240,7 @@ for window, button in pairs({ [WelcomeHandler] = "ShowActivityCalander", [Activi
   end
 end
 
-local NOTES, BODY = "Version 0.7.0", "Welcome back! Battles, quests, shops and the card game have been "
+local NOTES, BODY = "Version 0.7.0", "Welcome! Battles, quests, shops and the card game have been "
   .. "repaired in many places. Your pets are in Main Menu > Pets. The full list of changes is on the download page."
 
 local welcome = WelcomeHandler.Show
