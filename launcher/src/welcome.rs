@@ -10,13 +10,20 @@ const FORMER_SIZE: u64 = 128 + 512 * 512 * 4;
 const TITLE: &str = "custom/icon_title_osfr_32.dds";
 const COMMUNITY_TITLE: &str = "15080251f291aa6dce9232ed51610d272f2f4a19a127ac6f769454cba736f4e8";
 
+/// The welcome window's membership button. The packed picture offers a yacht lot for February 2014.
+pub(super) const MEMBER: [&str; 3] = [
+    "custom/monthly_member.dds",
+    "custom/monthly_member_up.dds",
+    "custom/monthly_member_down.dds",
+];
+
 pub(super) fn is_override(path: &str) -> bool {
-    path.eq_ignore_ascii_case(BANNER) || path.eq_ignore_ascii_case(TITLE)
+    [BANNER, TITLE].iter().chain(&MEMBER).any(|own| path.eq_ignore_ascii_case(own))
 }
 
 /// Uncompressed DDS (A8R8G8B8, one surface). Only the original PNG ships in the launcher.
-fn banner() -> Vec<u8> {
-    let mut image = image::load_from_memory(include_bytes!("../assets/ui/welcome.png"))
+fn dds(png: &[u8]) -> Vec<u8> {
+    let mut image = image::load_from_memory(png)
         .expect("bundled Welcome artwork")
         .into_rgba8();
     let (w, h) = image.dimensions();
@@ -52,6 +59,14 @@ pub(super) fn install(root: &Path, backup: &Path) -> Result<()> {
     {
         fs::rename(icon, backup.join("title.previous")).map_err(io_error)?;
     }
+    for (n, file) in MEMBER.into_iter().enumerate() {
+        let path = safe_target(root, file)?;
+        if !path.try_exists().map_err(io_error)? {
+            let staged = backup.join(format!("member{n}.tmp"));
+            write_new(&staged, &dds(include_bytes!("../assets/ui/member.png")))?;
+            fs::rename(staged, path).map_err(io_error)?;
+        }
+    }
     let path = safe_target(root, BANNER)?;
     if path.try_exists().map_err(io_error)? {
         // Already installed, or the player has their own art. Only replace the known
@@ -68,6 +83,6 @@ pub(super) fn install(root: &Path, backup: &Path) -> Result<()> {
         write_new(&backup.join("welcome.previous"), &old)?;
     }
     let staged = backup.join("welcome.tmp");
-    write_new(&staged, &banner())?;
+    write_new(&staged, &dds(include_bytes!("../assets/ui/welcome.png")))?;
     fs::rename(staged, path).map_err(io_error)
 }

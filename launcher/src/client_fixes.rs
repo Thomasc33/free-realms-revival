@@ -1,8 +1,8 @@
 //! Small fixes to the player's own copy of the game, applied before every launch.
 //!
 //! `UI/ScriptsBase.bin` (compiled Lua 5.1): "Add Station Cash" gives free Station Cash instead of
-//! opening the credit card pages, the shop's sort menu gets its options, and early chat messages
-//! keep their text. `locale/en_us_data.dat`: the shop line about credit cards says so.
+//! opening the credit card pages, the shop's sort menu gets its options, the way to the membership
+//! sales page says that everyone is a member, and early chat messages keep their text. `locale/en_us_data.dat`: the shop line about credit cards says so.
 //! `LoadingScreen.xml`: no loading screen sells membership or Station Cash cards.
 //! `custom/marketplace.gfx`: the shop's prices are gold instead of red.
 //!
@@ -23,8 +23,9 @@ use std::{fs, path::Path};
 const SCRIPTS: Fix = Fix {
     path: "UI/ScriptsBase.bin",
     original: "d301f2c4206db9c2a5714d79b703914763383edd5918dd2087fcb6e1c661956d",
-    fixed: "373edb38a274cf4dd73f2d9bf0740a2c50ea3f464858cc01316f142b77552025",
+    fixed: "1dc909743ebb5b90ddc9556696b7ba53859ce1032e4d0703ff68b7c11add93d6",
     previous: &[
+        "373edb38a274cf4dd73f2d9bf0740a2c50ea3f464858cc01316f142b77552025",
         "ee140d24802a1fde96ea0d9604737d988062a532711220ea3b5a531b4d937909",
         "a070a4c837a9fcbbcd2c007694d1b66f29c71826f8fcb0342c012a1c7258df9e",
     ],

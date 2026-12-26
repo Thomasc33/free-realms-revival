@@ -1,7 +1,8 @@
 -- Free Realms Revival additions, run once after the game's own interface scripts have loaded.
 -- 1. "Add Station Cash" gives free Station Cash and returns to the item instead of the card page.
 -- 2. The shop's "Sort By" menu gets the options the client fails to supply.
-local CASH, closing = "realm sc 5000", 0
+-- 3. Every way to the membership sales page, which sells nothing here, says that all are members.
+local CASH, closing, telling = "realm sc 5000", 0, 0
 
 -- "Buy" and "Add Station Cash" enter the same state, so the pointer tells them apart.
 -- The shop window is always 1024 x 800.
@@ -39,9 +40,40 @@ DataSourceMethods.ParseDs = function(self, name, item, prop, keyval)
   return table.concat(rows, item)
 end
 
+local function membership(page)
+  page = tostring(page)
+  return page == MarketplaceEnum.MEMBERSHIP or page == MarketplaceEnum.MEMBERSHIP_SC
+end
+
+-- Every "Membership" and "Upgrade" button of the interface opens the shop on that page. The welcome
+-- window and others close themselves right after, so OnUpdate shows the message a moment later.
+for _, name in ipairs({ "Show", "SetMarketplaceState" }) do
+  local open = MarketplaceHandler[name]
+  MarketplaceHandler[name] = function(self, page, ...)
+    if membership(page) then telling = 3 return end
+    return open(self, page, ...)
+  end
+end
+
+local addButton = NavigationHandler.AddButton
+function NavigationHandler.AddButton(self, icon, label, value, ...)
+  if label == MarketplaceStrings.MEMBERSHIP and membership(value) then return end
+  return addButton(self, icon, label, value, ...)
+end
+
 local update = OnUpdate
 function OnUpdate(...)
   update(...)
+  if telling > 0 then
+    telling = telling - 1
+    if telling == 0 then
+      pcall(function()
+        UtilityWindow:Show()
+        UtilityWindow:SetText("You are a member!",
+          "Everyone is a member here, for free. Every job, quest and game is open to you.")
+      end)
+    end
+  end
   if closing > 0 then
     closing = closing - 1
     if closing == 0 then

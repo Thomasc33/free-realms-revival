@@ -73,6 +73,22 @@ fn welcome_installs_once_and_preserves_unrecognized_art_even_at_the_known_sizes(
 }
 
 #[test]
+fn the_welcome_windows_member_picture_is_ours_unless_the_player_has_one() {
+    let scratch = Scratch::new();
+    let root = scratch.0.canonicalize().unwrap();
+    let [normal, up, down] = welcome::MEMBER.map(|file| root.join(file));
+    fs::create_dir(root.join("custom")).unwrap();
+    fs::write(&up, "the player's").unwrap();
+    welcome::install(&root, &root).unwrap();
+    welcome::install(&root, &root).unwrap();
+    let bytes = fs::read(&normal).unwrap();
+    assert_eq!(&bytes[12..20], &[128, 0, 0, 0, 96, 1, 0, 0]);
+    assert_eq!(bytes.len(), 128 + 352 * 128 * 4);
+    assert_eq!(fs::read(&down).unwrap(), bytes);
+    assert_eq!(fs::read(&up).unwrap(), b"the player's");
+}
+
+#[test]
 #[ignore = "needs an unmodified community client as a read-only fixture"]
 fn upgrade_preserves_the_original_art_and_adds_wheel_text_without_the_overlay() {
     let fixture = PathBuf::from(std::env::var_os("OSFR_UPGRADE_FIXTURE").unwrap());
