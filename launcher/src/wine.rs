@@ -31,6 +31,9 @@ pub const NO_WINE: &str = "Free Realms is a Windows program, and this computer n
 const OLDEST: u32 = 8;
 /// (R) The CrossOver bottle the launcher makes for the game.
 const BOTTLE: &str = "Free Realms Revival";
+/// Without these two Wine skips its offers to fetch .NET and a web engine, which would wait for the player in
+/// the middle of a step. Any program that is the first after a change of Wine makes it update the folder.
+const NO_OFFERS: &str = "mscoree,mshtml=";
 /// The files that those packages kept too; see above.
 const CLOSED: &str = "closed-by-package";
 const MAKER: &str = "made-by-wine";
@@ -555,7 +558,7 @@ impl Wine {
     }
 
     fn echo(&self) -> Ran {
-        let mut command = self.command("");
+        let mut command = self.command(NO_OFFERS);
         command.args([r"C:\windows\syswow64\cmd.exe", "/c", "echo frr-32bit-ok"]);
         run("the 32-bit check", &mut command, self.limit(&self.prefix()))
     }
@@ -639,9 +642,8 @@ impl Wine {
         {
             return Ok(false);
         }
-        // Without mscoree and mshtml Wine skips its offers to fetch .NET and a web engine.
         if !prefix.join("system.reg").is_file() {
-            match run("wineboot -i", self.command("mscoree,mshtml=").args(["wineboot", "-i"]), self.limit(&prefix)) {
+            match run("wineboot -i", self.command(NO_OFFERS).args(["wineboot", "-i"]), self.limit(&prefix)) {
                 Ran::Ended(..) | Ran::NotStarted => self.finish(),
                 stuck => return Err(stuck),
             }
@@ -710,7 +712,7 @@ impl Wine {
              [HKEY_CURRENT_USER\\Control Panel\\Desktop]\r\n\"LogPixels\"={scale}\r\n"
         );
         let file = self.prefix().join("drive_c").join(SHARP);
-        let set = || run("regedit", self.command("").args(["regedit", "/S", &format!(r"C:\{SHARP}")]), Limit::Folder(&self.prefix()));
+        let set = || run("regedit", self.command(NO_OFFERS).args(["regedit", "/S", &format!(r"C:\{SHARP}")]), Limit::Folder(&self.prefix()));
         let done = fs::write(&file, text).is_ok()
             && match set() {
                 Ran::Stuck => {
@@ -1132,7 +1134,7 @@ pub(crate) mod tests {
         fs::create_dir_all(prefix.join("drive_c")).unwrap();
         // As Wine: the values go to user.reg. It also notes each run, and whether the marker was there.
         let script = "#!/bin/sh\ncd \"$WINEPREFIX\"\n[ -e retina.reg ] && echo marked >>runs || echo bare >>runs\n\
-                      [ -e broken ] && exit 1\ngrep -v '=-' drive_c/retina.reg >user.reg\nexit 0\n";
+                      [ -e broken ] && exit 1\ncase \"$WINEDLLOVERRIDES\" in *mscoree,mshtml=*) ;; *) exit 1;; esac\ngrep -v '=-' drive_c/retina.reg >user.reg\nexit 0\n";
         fs::write(&wine.program, script).unwrap();
         let marker = prefix.join(SHARP);
         let state = || {

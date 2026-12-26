@@ -75,6 +75,7 @@ impl Running {
                 }
                 log::warn!("the game waits for a stuck Wine server");
                 wine.unstick();
+                wine.answers(); // an update of the folder happens here, unseen, and not in the next start
                 return watch.store(FREE, SeqCst);
             }
         });
