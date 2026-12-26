@@ -269,6 +269,31 @@ fn is_for(manifest: &Manifest, platform: &str) -> bool {
     manifest.platform.as_deref().unwrap_or(WINDOWS_X64) == platform
 }
 
+/// The server files of another install that also serve here, with the list of its release: all but its programs. The
+/// check before the first start then downloads only what is missing or different, and drops what the new release
+/// dropped. Best effort: without them everything is downloaded.
+pub(crate) fn bring_files(from: &Path, to: &Path) -> Result<usize> {
+    let Some(release) = installed(from).filter(|_| !to.join(MARKER).exists()) else { return Ok(0) };
+    check(&release)?;
+    fs::create_dir_all(to).map_err(io_error)?;
+    let (from, to) = (root(from)?, root(to)?);
+    // The list first: if this is cut off, the check still knows which files are the other release's.
+    let marker = bounded_read(&from.join(MARKER), MANIFEST_LIMIT)?;
+    fs::write(to.join(MARKER), marker).map_err(io_error)?;
+    let mut brought = 0;
+    for entry in &release.files {
+        if under_state(&entry.path) || create_only(&entry.path) || runnable(&entry.path) || entry.path.ends_with(".exe") {
+            continue;
+        }
+        let (Some(source), None) = (existing(&from, &entry.path)?, existing(&to, &entry.path)?) else { continue };
+        let target = target(&to, &entry.path)?;
+        fs::create_dir_all(target.parent().ok_or("Missing parent folder.")?).map_err(io_error)?;
+        fs::copy(source, target).map_err(io_error)?;
+        brought += 1;
+    }
+    Ok(brought)
+}
+
 /// Whether the release in `server` says that its programs are for another kind of computer.
 pub(crate) fn for_another_computer(server: &Path) -> bool {
     installed(server).is_some_and(|manifest| !is_for(&manifest, platform::NAME))

@@ -177,6 +177,10 @@ fn copy_then(found: &Found, root: &Path, config: &Path, still_good: impl Fn() ->
         return Err(error);
     }
     clear();
+    match crate::release::bring_files(&found.local.join("server"), &root.join("server")) {
+        Ok(files) => log::info!("{files} server files came along"),
+        Err(error) => log::warn!("the server is downloaded whole: {error}"),
+    }
     let read = fs::read(found.roaming.join("launcher.json")).ok();
     let mut settings: serde_json::Value = read.and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
     if let Some(settings) = settings.as_object_mut() {
@@ -227,6 +231,11 @@ mod tests {
         };
         write(user.join("Local/FreeRealmsExpanded/server/state/characters/1.json"), "hero");
         write(user.join("Local/FreeRealmsExpanded/client/FreeRealms.exe"), "game");
+        write(user.join("Local/FreeRealmsExpanded/server/content/quests/1.json"), "{}");
+        write(user.join("Local/FreeRealmsExpanded/server/bin/osfr-gateway.exe"), "MZ");
+        let file = |path: &str| serde_json::json!({"path": path, "size": 2, "sha256": "ab".repeat(32), "asset": "a"});
+        let list = serde_json::json!({"version": 1, "tag": "v0.6.0", "files": [file("content/quests/1.json"), file("bin/osfr-gateway.exe"), file("content/gone.json")]});
+        write(user.join("Local/FreeRealmsExpanded/server/.osfr-release.json"), &list.to_string());
         write(user.join("Roaming/FreeRealmsExpanded/profiles/local-realm/key.ed25519"), "key");
         write(user.join("Roaming/FreeRealmsExpanded/launcher.json"), r#"{"client":"C:\\x","realm_name":"Mine"}"#);
         let (root, config) = (top.join("root"), top.join("config"));
@@ -246,6 +255,9 @@ mod tests {
         assert_eq!(fs::read_to_string(root.join("server/state/characters/1.json")).unwrap(), "hero");
         assert_eq!(fs::read_to_string(&key).unwrap(), "key");
         assert!(root.join("client/FreeRealms.exe").is_file() && user.join("Local/FreeRealmsExpanded/client/FreeRealms.exe").is_file());
+        // The server's data came along with its list, so that PLAY need not download it again; its Windows programs did not.
+        assert!(root.join("server/content/quests/1.json").is_file() && root.join("server/.osfr-release.json").is_file());
+        assert!(!root.join("server/bin").exists() && !root.join("server/keys/new.key").exists());
         assert_eq!(fs::read_to_string(config.join("profiles/friend/key.ed25519")).unwrap(), "mine");
         assert_eq!(fs::read_to_string(config.join("profiles/local-realm.before-copy-2/key.ed25519")).unwrap(), "unused");
         assert_eq!(fs::read_to_string(config.join("profiles/local-realm.before-copy/key.ed25519")).unwrap(), "older");
