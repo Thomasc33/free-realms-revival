@@ -105,8 +105,7 @@ fn the_table_lists_every_client_kart_row_and_only_wildwood_runs() {
 }
 
 /// Every speedway's Games window row (62, 63, 64, 228, 231) opens its own track; the Racing
-/// Tutorial (1048) stays closed: the client greys it with its own refusal, and a forged Play is
-/// refused too.
+/// Tutorial (1048) stays closed: it is not listed, and a forged Play is refused.
 #[test]
 fn games_window_rows_open_only_for_tracks_that_run() {
     let live = activity_portal::load_live(&content()).unwrap();

@@ -636,7 +636,7 @@ fn live_row(entry_type: u32, id: u32, category: u32, name_id: u32, content_id: u
 
 /// L095: live rows go out exactly as the live server wrote them, the minigames in their own
 /// entry-type list. A live row starts the service row joined to it (Play names the live id, the
-/// service id starts); every other live row is greyed out and refused; a field battle no live row
+/// service id starts); every other live row is refused and not listed; a field battle no live row
 /// runs is listed hidden; other unjoined service rows are not listed.
 #[test]
 fn live_rows_publish_the_live_values_and_play_their_service_rows() {
@@ -680,7 +680,8 @@ fn live_rows_publish_the_live_values_and_play_their_service_rows() {
         [37, 1, 10, 7_037, 3, name + 1, name + 2, name, name + 3, 1]
     );
     // RecommendedSetId, TutorialActivityId, Difficulty, ContentId, +0x68, MysteryChestIcon.
-    assert_eq!(world.rows[0][10..], [15, 1_048, 2, 37, 0, 0]);
+    // The row names lesson 1048, which is not in this list, so the client must not offer it.
+    assert_eq!(world.rows[0][10..], [15, 0, 2, 37, 0, 0]);
     assert_eq!(world.flags[0], (1, 1), "joinable, members only");
     assert_eq!(
         world.strings[0],
@@ -703,8 +704,8 @@ fn live_rows_publish_the_live_values_and_play_their_service_rows() {
         .collect();
     assert_eq!(
         joinable,
-        [(515, 1), (63, 0), (8, 1), (62, 1), (65, 1), (516, 0)],
-        "chess, a kart row with no race, wheel, race, derby (L097); B4: copper wants Miner + recipe"
+        [(515, 1), (8, 1), (62, 1), (65, 1), (516, 0)],
+        "chess, wheel, race, derby (L097); B4: copper wants Miner + recipe; 63 has no race here"
     );
     let miner = BTreeSet::from([CraftingJob::Miner.profile_id()]);
     let copper = BTreeSet::from([4]);
@@ -761,7 +762,7 @@ fn live_rows_publish_the_live_values_and_play_their_service_rows() {
 
 /// L100: a recipe row is joinable from its recipe's rank in its job, whichever job is active
 /// (the live tin smelting row asked Miner rank 5); a gather row joins the game its engine offers
-/// by MiniGameData row, and a live gather row no engine offers stays closed. B4: like Play, a
+/// by MiniGameData row, and a live gather row no engine offers (412) is not listed. B4: like Play, a
 /// recipe row also wants its job and the recipe learned, and a gather row its job, so the client
 /// greys out what Play would refuse.
 #[test]
@@ -807,16 +808,16 @@ fn recipe_rows_open_at_their_rank_and_gather_rows_join_their_game() {
     };
     // Chef, Blacksmith, Miner.
     let open = |crafts| joins(crafts, &both, &tin_learned);
-    assert_eq!(open([20, 20, 4]), [(569, 0), (410, 1), (412, 0)]);
-    assert_eq!(open([1, 1, 5]), [(569, 1), (410, 1), (412, 0)]);
+    assert_eq!(open([20, 20, 4]), [(569, 0), (410, 1)]);
+    assert_eq!(open([1, 1, 5]), [(569, 1), (410, 1)]);
     assert_eq!(
         joins([1, 1, 5], &both, &BTreeSet::new()),
-        [(569, 0), (410, 1), (412, 0)],
+        [(569, 0), (410, 1)],
         "an unlearned recipe is greyed"
     );
     assert_eq!(
         joins([1, 1, 5], &BTreeSet::new(), &tin_learned),
-        [(569, 0), (410, 0), (412, 0)],
+        [(569, 0), (410, 0)],
         "without the job neither the recipe nor the gather row opens"
     );
 
