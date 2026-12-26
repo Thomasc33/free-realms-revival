@@ -821,8 +821,14 @@ fn bixie_tunnels_survive_the_filmed_opening_hits_before_the_dirt_burst() {
     }
 }
 
+/// A line of the client's own table as a notice (103).
+fn notices(packets: &[Vec<u8>], text_id: i32) -> usize {
+    packets.iter().filter(|p| p.starts_with(&[103, 0]) && p[2..6] == text_id.to_le_bytes()).count()
+}
+
 /// The last goal of 14091 is its chest, which a new player looked for for minutes: one minimap
-/// dot leads there, once the last shaman is down and not before.
+/// dot leads there once shamans and trolls are down, and the claim ends the battle. With the
+/// shamans down first, a line names the trolls and the next ones do not keep the player waiting.
 #[test]
 fn the_chest_that_ends_a_battle_gets_its_dot_when_it_can_be_claimed() {
     let mut engine = EncounterEngine::load(&content(), None).unwrap();
@@ -832,29 +838,32 @@ fn the_chest_that_ends_a_battle_gets_its_dot_when_it_can_be_claimed() {
     let guid = |key: &str| fight.guid(Some(fight.roster.iter().position(|slot| slot.key == key).unwrap()));
     let chest = guid("treasure");
     let chest_spot = fight.roster.iter().find(|slot| slot.key == "treasure").unwrap().spot;
+    let foes = fight.roster.iter().filter(|slot| slot.key != "treasure").count() as u32;
     let shamans = ["shaman_1", "shaman_2", "shaman_3"].map(guid);
     let dots = |packets: &[Vec<u8>]| packets.iter()
         .filter(|p| p.starts_with(&[35, 0, 10, 0, 1, 0, 0, 0]) && p[8..16] == chest.to_le_bytes()).count();
-    let mut now = 2_000;
-    for shaman in shamans {
-        assert_eq!(dots(&packets), 0, "a shaman still guards it");
-        while let Some(at) = engine.standing_enemies().iter().find(|e| e.0 == shaman).map(|e| e.1) {
-            now += 1_000;
-            assert!(now < 300_000, "the shaman never fell");
-            packets.extend(engine.tick(at, BRAWLER, now).unwrap().replies);
-            packets.extend(engine.attack(shaman, at, BRAWLER, 0, now + 100).unwrap().replies);
+    let (mut now, mut at, mut quiet) = (2_000, chest_spot, 0);
+    while dots(&packets) == 0 {
+        now += 500;
+        assert!(now < 900_000, "the last guard never fell");
+        packets.extend(engine.tick(at, BRAWLER, now).unwrap().replies);
+        let standing = engine.standing_enemies();
+        let shaman_left = standing.iter().any(|e| shamans.contains(&e.0));
+        assert_eq!(notices(&packets, 1887), usize::from(!shaman_left), "once, after the last shaman");
+        if let Some(foe) = standing.iter().min_by_key(|e| !shamans.contains(&e.0)) {
+            (at, quiet) = (foe.1, 0);
+            packets.extend(engine.attack(foe.0, at, BRAWLER, 0, now + 100).unwrap().replies);
+        } else {
+            quiet += 500;
+            assert!(quiet <= 4_000, "nobody to fight for {quiet} ms");
         }
     }
-    for _ in 0..3 {
-        now += 1_000;
-        packets.extend(engine.tick([128.0, 0.0, 170.0], BRAWLER, now).unwrap().replies);
-    }
+    assert_eq!(engine.fight_run().unwrap().kills, foes, "a guard is still to come");
+    packets.extend(engine.tick(at, BRAWLER, now + 500).unwrap().replies);
     assert_eq!(dots(&packets), 1);
-    // The chest is the last goal the list shows, so claiming it opens the exit with trolls about.
     assert!(!engine.fight_run().unwrap().exit_is_open());
-    engine.handle(&gateway_packets::interact(chest), 77, chest_spot, BRAWLER, now + 500).unwrap();
-    engine.tick(chest_spot, BRAWLER, now + 1_000).unwrap();
-    assert!(!engine.standing_enemies().is_empty(), "nobody beat the troll waves");
+    engine.handle(&gateway_packets::interact(chest), 77, chest_spot, BRAWLER, now + 1_000).unwrap();
+    engine.tick(chest_spot, BRAWLER, now + 1_500).unwrap();
     assert!(engine.fight_run().unwrap().exit_is_open());
 }
 

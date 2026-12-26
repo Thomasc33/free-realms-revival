@@ -88,7 +88,7 @@
       "tags": [
         "treasure"
       ],
-      "guarded_by": "shamans",
+      "guarded_by": "guards",
       "pose": {
         "animation": 1,
         "effect": 5265,
@@ -103,7 +103,8 @@
         178.2
       ],
       "tags": [
-        "shamans"
+        "shamans",
+        "guards"
       ]
     },
     "shaman_2": {
@@ -114,7 +115,8 @@
         178.2
       ],
       "tags": [
-        "shamans"
+        "shamans",
+        "guards"
       ]
     },
     "shaman_3": {
@@ -125,7 +127,8 @@
         186.2
       ],
       "tags": [
-        "shamans"
+        "shamans",
+        "guards"
       ]
     }
   },
@@ -191,7 +194,10 @@
         {
           "definition": "forest_troll",
           "count": 3,
-          "at": "w1_forest_troll"
+          "at": "w1_forest_troll",
+          "tags": [
+            "guards"
+          ]
         }
       ]
     },
@@ -207,12 +213,18 @@
         {
           "definition": "b5_troll_guard",
           "count": 2,
-          "at": "w2_b5_troll_guard"
+          "at": "w2_b5_troll_guard",
+          "tags": [
+            "guards"
+          ]
         },
         {
           "definition": "forest_troll",
           "count": 1,
-          "at": "w2_forest_troll"
+          "at": "w2_forest_troll",
+          "tags": [
+            "guards"
+          ]
         }
       ]
     },
@@ -228,7 +240,75 @@
         {
           "definition": "forest_troll",
           "count": 2,
-          "at": "w3_forest_troll"
+          "at": "w3_forest_troll",
+          "tags": [
+            "guards"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "w4",
+      "when": {
+        "wave_left": {
+          "wave": "w3",
+          "left": 0
+        }
+      },
+      "spawn": [
+        {
+          "definition": "forest_troll",
+          "count": 3,
+          "at": "w1_forest_troll",
+          "tags": [
+            "guards"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "w5",
+      "when": {
+        "wave_left": {
+          "wave": "w4",
+          "left": 0
+        }
+      },
+      "spawn": [
+        {
+          "definition": "b5_troll_guard",
+          "count": 2,
+          "at": "w2_b5_troll_guard",
+          "tags": [
+            "guards"
+          ]
+        },
+        {
+          "definition": "forest_troll",
+          "count": 1,
+          "at": "w2_forest_troll",
+          "tags": [
+            "guards"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "w6",
+      "when": {
+        "wave_left": {
+          "wave": "w5",
+          "left": 0
+        }
+      },
+      "spawn": [
+        {
+          "definition": "forest_troll",
+          "count": 2,
+          "at": "w3_forest_troll",
+          "tags": [
+            "guards"
+          ]
         }
       ]
     }
@@ -256,10 +336,179 @@
   ],
   "script": [
     {
-      "id": "shield_down",
+      "id": "trolls_beaten",
+      "when": {
+        "wave_left": {
+          "wave": "w6",
+          "left": 0
+        }
+      },
+      "once": true,
+      "do": [
+        {
+          "phase": {
+            "n": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "trolls_left",
       "when": {
         "tag_dead": {
           "tag": "shamans"
+        }
+      },
+      "if": [
+        {
+          "phase": 0
+        }
+      ],
+      "once": true,
+      "do": [
+        {
+          "say": {
+            "text_id": 1887,
+            "how": "notice_yellow"
+          }
+        }
+      ]
+    },
+    {
+      "id": "next_w2",
+      "when": {
+        "wave_left": {
+          "wave": "w1",
+          "left": 0
+        }
+      },
+      "if": [
+        {
+          "tag_alive": {
+            "tag": "shamans",
+            "max": 0
+          }
+        }
+      ],
+      "once": true,
+      "do": [
+        {
+          "spawn_wave": {
+            "id": "w2"
+          },
+          "wait_ms": 3000
+        }
+      ]
+    },
+    {
+      "id": "next_w3",
+      "when": {
+        "wave_left": {
+          "wave": "w2",
+          "left": 0
+        }
+      },
+      "if": [
+        {
+          "tag_alive": {
+            "tag": "shamans",
+            "max": 0
+          }
+        }
+      ],
+      "once": true,
+      "do": [
+        {
+          "spawn_wave": {
+            "id": "w3"
+          },
+          "wait_ms": 3000
+        }
+      ]
+    },
+    {
+      "id": "next_w4",
+      "when": {
+        "wave_left": {
+          "wave": "w3",
+          "left": 0
+        }
+      },
+      "if": [
+        {
+          "tag_alive": {
+            "tag": "shamans",
+            "max": 0
+          }
+        }
+      ],
+      "once": true,
+      "do": [
+        {
+          "spawn_wave": {
+            "id": "w4"
+          },
+          "wait_ms": 3000
+        }
+      ]
+    },
+    {
+      "id": "next_w5",
+      "when": {
+        "wave_left": {
+          "wave": "w4",
+          "left": 0
+        }
+      },
+      "if": [
+        {
+          "tag_alive": {
+            "tag": "shamans",
+            "max": 0
+          }
+        }
+      ],
+      "once": true,
+      "do": [
+        {
+          "spawn_wave": {
+            "id": "w5"
+          },
+          "wait_ms": 3000
+        }
+      ]
+    },
+    {
+      "id": "next_w6",
+      "when": {
+        "wave_left": {
+          "wave": "w5",
+          "left": 0
+        }
+      },
+      "if": [
+        {
+          "tag_alive": {
+            "tag": "shamans",
+            "max": 0
+          }
+        }
+      ],
+      "once": true,
+      "do": [
+        {
+          "spawn_wave": {
+            "id": "w6"
+          },
+          "wait_ms": 3000
+        }
+      ]
+    },
+    {
+      "id": "shield_down",
+      "when": {
+        "tag_dead": {
+          "tag": "guards"
         }
       },
       "once": true,
@@ -481,7 +730,7 @@
     },
     {
       "kind": "reconstructed",
-      "evidence": "(R) A75, 2026-11-30: three Troll Bone Shamans (the fork had one, its boss) stand round a Treasure Chest (sg_treasure_chest_01.adr, model 151, as in fights 13016, 13032, 13050, 13052, 13075, 14003, 14016, 14024, 14027, 14034, 14037, 14047 and 14067; with the ships' chest, model 1786, a player standing 11 m away saw it in one of five pictures on 2026-12-26) at the fork's boss spot, wrapped in a purple dark-energy sphere; the trolls' waves are the fork's. When the last shaman falls the fight says 423069, and a click on the chest claims it (the goal), which lifts its sphere and opens it (com_cast_01, 1111, which those fights play as `open_animation`). That claim ends the battle: it is the wiki's only goal, and the last row the goal list shows. Until 2026-12-26 the fork's troll waves were a third goal without a row, so the exit stayed shut with everything ticked while a wave stood. 'Don't get knocked out 5 times!' (wiki). Not proven in the client: this scene needs one native load, and the starter of `entry` is drawn by the entrances row, not by this file."
+      "evidence": "(R) A75, 2026-11-30: three Troll Bone Shamans (the fork had one, its boss) stand round a Treasure Chest (sg_treasure_chest_01.adr, model 151, as in fights 13016, 13032, 13050, 13052, 13075, 14003, 14016, 14024, 14027, 14034, 14037, 14047 and 14067; with the ships' chest, model 1786, a player standing 11 m away saw it in one of five pictures on 2026-12-26) at the fork's boss spot, wrapped in a purple dark-energy sphere; the trolls' waves are the fork's, twice over. The trolls guard the chest as well as the shamans: when the last of all of them falls the fight says 423069, and a click on the chest claims it (the goal), which lifts its sphere and opens it (com_cast_01, 1111, which those fights play as `open_animation`). That claim ends the battle: it is the wiki's only goal, and the last row the goal list shows. If the shamans fall first the fight says 1887 'Defeat the Trolls', the client's own line, and a wave still to come follows the one before after 3 s instead of the pause of instance_pacing.json. 'Don't get knocked out 5 times!' (wiki). Not proven in the client: this scene needs one native load, and the starter of `entry` is drawn by the entrances row, not by this file."
     }
   ]
 }

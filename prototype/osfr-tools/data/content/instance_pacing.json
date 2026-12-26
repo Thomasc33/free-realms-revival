@@ -477,7 +477,7 @@
         "budget_pct": 400,
         "cooldown_ms": 3000
       },
-      "source": "(R) A72 B5 (2026-11-30) pacing for fight 14091: placed by inference, then tuned so a solo Brawler at its recommended level wins it in 60-150 s in the simulator (tests/instance_pacing.rs); its 3 own waves cycle to 6, 15 s apart, on the natural enemy curve (the owner, 2026-11-13); every value is local balance"
+      "source": "(R) A72 B5 (2026-11-30) pacing for fight 14091: placed by inference, then tuned so a solo Brawler at its recommended level wins it in 60-150 s in the simulator (tests/instance_pacing.rs); its file lists its 6 waves, 15 s apart, on the natural enemy curve (the owner, 2026-11-13); every value is local balance"
     },
     "14092": {
       "waves": 6,

@@ -2105,7 +2105,7 @@ impl Client {
             let mut opened = false;
             let mut qualifying = 0;
             let mut target = None;
-            let mut chest = (battle == 14091).then(|| fight.roster.iter().position(|a| a.key == "treasure").unwrap());
+            let chest = (battle == 14091).then(|| fight.roster.iter().position(|a| a.key == "treasure").unwrap());
             // Pixie Hunters ends by releasing four dancers, not killing Macannis.
             let macannis = (battle == 14085).then(|| {
                 fight.guid(Some(fight.roster.iter().position(|a| a.key == "boss").unwrap()))
@@ -2208,7 +2208,7 @@ impl Client {
                         let click = npc_interact(fight.guid(Some(slot)));
                         shot = Some(send(&mut self.game, &arena, &click, self.now));
                     }
-                } else if let Some(slot) = chest.take() {
+                } else if let Some(slot) = chest { // refused while a wave is still to come
                     arena.position = fight.roster[slot].spot;
                     shot = Some(send(&mut self.game, &arena, &npc_interact(fight.guid(Some(slot))), self.now));
                 } else if let Some((_, pos)) = escort {
