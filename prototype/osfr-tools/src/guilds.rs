@@ -1132,8 +1132,10 @@ pub fn can_create_message(recipient_guid: u64, allowed: bool) -> GuildMessage {
 /// it is written from the store's live online set. The role body is read into role-entry
 /// `+0..+0x10` by `00b19350`; `ResolveGuildRoleName` (`00b1a510`) looks the entry up by the
 /// member's rank key, then reads `+8` as the default role id (1..4) and `+0xc` as the custom
-/// name string id (-1 when unset). The role guid at `+0` and the trailing dword are written
-/// zero (R).
+/// name string id (-1 when unset). `+0x10` is the rank number the member list shows
+/// (`00cb65f0` column Rank -> `0106dda0`): the friends window counts Leader 1 to Recruit 4 for
+/// the title and the leader's buttons, and any other number reads "undefined". The role guid
+/// at `+0` is written zero (R).
 pub fn full_data_message(
     recipient_guid: u64,
     guild: &Guild,
@@ -1172,7 +1174,7 @@ pub fn full_data_message(
         bytes.extend_from_slice(&0u32.to_le_bytes()); // role guid high (R, unused)
         bytes.extend_from_slice(&id.to_le_bytes()); // default role id (`ResolveGuildRoleName`)
         bytes.extend_from_slice(&u32::MAX.to_le_bytes()); // no custom name (+0xc == -1)
-        bytes.extend_from_slice(&0u32.to_le_bytes()); // unresolved trailing dword (R)
+        bytes.extend_from_slice(&id.to_le_bytes()); // rank number of the member list (+0x10)
     }
     GuildMessage {
         recipient_guid,

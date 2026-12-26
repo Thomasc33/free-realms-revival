@@ -231,12 +231,13 @@ fn parse_full(bytes: &[u8]) -> FullData {
         let role_high = r.u32();
         let default_id = r.u32();
         let name_id = r.u32();
-        let trailing = r.u32();
+        let shown_rank = r.u32();
         assert_eq!(
-            (role_low, role_high, name_id, trailing),
-            (0, 0, u32::MAX, 0),
-            "unused role fields are zero and the custom name id is unset (R)"
+            (role_low, role_high, name_id),
+            (0, 0, u32::MAX),
+            "the role guid is zero and the custom name id is unset (R)"
         );
+        assert_eq!(shown_rank, key, "the member list titles Leader 1 to Recruit 4 (`0106dda0`)");
         roles.push((key, default_id));
     }
     assert_eq!(r.at, bytes.len(), "no trailing bytes");
