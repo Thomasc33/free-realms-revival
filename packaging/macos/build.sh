@@ -59,5 +59,14 @@ codesign --verify --strict --verbose=2 "$app"
 
 ln -s /Applications "$work/image/Applications"
 install -m 644 "$here/READ-ME-FIRST.txt" "$work/image/Read me first.txt"
-hdiutil create -volname 'Free Realms Revival' -srcfolder "$work/image" -fs HFS+ -format UDZO -ov "$out/FreeRealmsRevival.dmg"
+# macOS sometimes says "Resource busy" here, most of all on GitHub's machines: four tries in all.
+image="$out/FreeRealmsRevival.dmg"
+for pause in 5 10 20 0; do
+    hdiutil create -volname 'Free Realms Revival' -srcfolder "$work/image" -fs HFS+ -format UDZO -ov "$image" && break
+    status=$?
+    [ "$pause" -gt 0 ] || { echo "hdiutil create failed (code $status) four times" >&2; exit "$status"; }
+    echo "hdiutil create failed (code $status), trying again in $pause seconds" >&2
+    rm -f "$image" # perhaps half made
+    sleep "$pause"
+done
 ls -l "$out"
