@@ -318,7 +318,7 @@ fn a_reward_state_prices_an_activity_from_the_curves_or_falls_back() {
     let release = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/release");
     let curves = osfr_tools::profiles::load_curves(&release).unwrap();
     let rated = plain.with_curves(std::sync::Arc::new(curves));
-    assert_eq!(rated.activity_xp(137, 10), 8, "Fisherman: 8 per catch");
+    assert_eq!(rated.activity_xp(137, 10), 16, "Fisherman: 16 per catch");
     assert_eq!(rated.activity_xp(121, 25), 25, "Pet Trainer has no rate");
     assert_eq!(rated.kill_xp(32, 5), 2, "Warrior: 2 per kill");
     assert_eq!(

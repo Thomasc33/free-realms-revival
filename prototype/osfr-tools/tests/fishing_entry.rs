@@ -999,7 +999,7 @@ fn one_catch_is_paid_once_with_the_item_and_fisherman_xp() {
     assert_eq!(round.fisherman_xp(), 10);
 }
 
-/// L927: the Fisherman's `activity_xp` (8 per catch, `job_xp_curve.json`) replaces the grade row's 10.
+/// L927: the Fisherman's `activity_xp` (16 per catch, `job_xp_curve.json`) replaces the grade row's 10.
 #[test]
 fn a_catch_pays_the_fishermans_activity_xp_when_the_curves_carry_one() {
     let mut round = Round::new(true);
@@ -1007,7 +1007,7 @@ fn a_catch_pays_the_fishermans_activity_xp_when_the_curves_carry_one() {
     round.curves = std::sync::Arc::new(osfr_tools::profiles::load_curves(&release).unwrap());
     round.start();
     assert!(round.catch(T0 + 100).paid);
-    assert_eq!(round.fisherman_xp(), 8);
+    assert_eq!(round.fisherman_xp(), 16);
 }
 
 #[test]
