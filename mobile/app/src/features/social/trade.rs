@@ -9,7 +9,7 @@ use crate::{
     features::bag,
     fonts::Face,
     hud::{GOLD, Rect, WHITE},
-    ui::{FAINT, GAP, ROW, TEXT, Ui},
+    ui::{Entry, FAINT, GAP, ROW, TEXT, Ui},
 };
 use freerealms_net::wire::{
     items::Items,
@@ -308,7 +308,7 @@ impl Trade {
             let item = items.stacks.get(&stack).map_or_else(String::new, |one| items.name(one.item));
             ui.text(body.top(28.0), WHITE, &format!("How many {item}? You have {most}."));
             let mut row = body.top(ROW);
-            let done = ui.field("social.amount", row.left(140.0), text, "Number", 9);
+            let done = ui.entry("social.amount", row.left(140.0), text, "Number", 9, (Entry::Number, TEXT));
             row.left(GAP);
             let count = text.trim().parse().ok().filter(|count| (1..=most).contains(count));
             let put = ui.button_if(count.is_some(), row.left(150.0), "Put on the table") || done;
@@ -372,7 +372,7 @@ impl Trade {
         let mut row = mine.top(ROW);
         let set = row.right(84.0);
         row.right(GAP);
-        let done = ui.field("social.coins", row, &mut self.coins, &format!("Coins (you have {})", items.coins), 10);
+        let done = ui.entry("social.coins", row, &mut self.coins, &format!("Coins (you have {})", items.coins), 10, (Entry::Number, TEXT));
         let coins = if self.coins.trim().is_empty() { Some(0) } else { self.coins.trim().parse().ok() };
         let coins = coins.filter(|coins| *coins <= items.coins.min(COINS) && *coins != deal.mine.coins);
         if let (Some(coins), true) = (coins, ui.button_if(coins.is_some(), set, "Put") || done) {

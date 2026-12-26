@@ -25,6 +25,11 @@ void fr_low_memory(FRClient *client);
 void fr_calm(FRClient *client, bool on);
 void fr_stop(FRClient *client);
 bool fr_typing(FRClient *client);
+/// Where the player writes, in points. `entry`: 0 sentences, 1 a first name, 2 a last name, 3 a word, 4 a number.
+typedef struct { float x, y, width, height, em; uint32_t entry; } FRPlace;
+bool fr_line(const FRClient *client, FRPlace *place);
+void fr_keyboard(FRClient *client, float covered);
+char *fr_letters(const FRClient *client);
 char *fr_text(const FRClient *client);
 void fr_free_text(char *text);
 void fr_write(FRClient *client, const char *line);

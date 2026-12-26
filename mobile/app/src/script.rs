@@ -29,6 +29,7 @@ pub const HELP: &str = "steps of a script (# starts a comment):
   tap <x,y>             tap there, in points
   drag <x,y> <x,y>      drag from here to there
   type <text>           write into the line that has the keyboard, and press return
+  keyboard <points>     as if the system's keyboard covered so much of the screen's lower end
   open <feature.screen> open a screen
   back                  close the newest screen
   away                  the app leaves the screen
@@ -93,10 +94,10 @@ fn has(text: &str, words: &str) -> bool {
 impl Script {
     /// Read a script. Pictures with a relative name go to `folder`.
     pub fn new(text: &str, folder: &Path) -> Result<Self, String> {
-        const WORDS: [&str; 27] = [
+        const WORDS: [&str; 28] = [
             "staff", "goto", "zone", "select", "act", "press", "tap", "drag", "type", "open", "back", "away", "wait", "gone",
             "mode", "walk", "key", "turn", "look", "say", "shot", "within", "print", "unclaimed",
-            "again", "retry", "brake",
+            "again", "retry", "brake", "keyboard",
         ];
         let mut steps = Vec::new();
         for line in text.lines().map(|line| line.split('#').next().unwrap_or_default()).flat_map(|line| line.split(';')) {
@@ -236,6 +237,10 @@ impl Script {
                 app.input.touch(&screen, FINGER, Phase::Up, to);
             }
             "type" => app.say(rest),
+            "keyboard" => {
+                app.keyboard(rest.parse().map_err(|_| "needs a number of points")?);
+                app.ui.native = false;
+            }
             "open" => {
                 let (owner, name) = rest.split_once('.').ok_or("needs feature.screen")?;
                 let known = app.feature(owner).ok_or("there is no such feature")?;

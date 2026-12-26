@@ -4,7 +4,7 @@ use crate::{
     feature::Game,
     fonts::Face,
     hud::{GOLD, WHITE},
-    ui::{FAINT, GAP, ROW, TEXT, Ui},
+    ui::{Entry, FAINT, GAP, ROW, TEXT, Ui},
 };
 use freerealms_net::wire::social::{self, Guild, GuildMember, GuildNews, MemberNews, Name, Rank};
 
@@ -129,7 +129,7 @@ impl Hall {
             // try; it refuses the others in words.
             let create = foot.right(150.0);
             foot.right(GAP);
-            ui.field("social.guild", foot, &mut self.name, "Name of the guild", 32);
+            ui.entry("social.guild", foot, &mut self.name, "Name of the guild", 32, (Entry::Word, TEXT));
             if ui.button_if(self.name.trim().chars().count() >= 3, create, "Start a guild") {
                 game.send(&social::create_guild(self.name.trim()));
             }
@@ -192,7 +192,7 @@ impl Hall {
         let ask = foot.right(110.0);
         foot.right(GAP);
         let hint = if alone { "Invite: first and last name" } else { "First and last name" };
-        let done = ui.field("social.guildname", foot, &mut self.name, hint, 70);
+        let done = ui.entry("social.guildname", foot, &mut self.name, hint, 70, (Entry::Word, TEXT));
         let ready = !self.name.trim().is_empty();
         if ui.button_if(ready, ask, "Invite") || done && ready {
             game.send(&social::invite_to_guild(guild.guid, &Name::split(&std::mem::take(&mut self.name)).whole()));

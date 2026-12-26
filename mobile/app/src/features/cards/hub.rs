@@ -8,7 +8,7 @@ use super::{
 use crate::{
     fonts::Face,
     hud::{GOLD, Rect, WHITE},
-    ui::{FAINT, GAP, ROW, Ui},
+    ui::{Entry, FAINT, GAP, ROW, TEXT, Ui},
 };
 use fr_assets::tcg::Kind;
 use freerealms_net::{
@@ -563,7 +563,7 @@ impl Hub {
         let field = side.top(ROW);
         side.top(6.0);
         let before = editing.name.clone();
-        ui.field("deck name", field, &mut editing.name, "Name of the deck", 24);
+        ui.entry("deck name", field, &mut editing.name, "Name of the deck", 24, (Entry::Word, TEXT));
         editing.changed |= before != editing.name;
         let line = side.top(20.0);
         let color = if count < LEAST_CARDS as i32 { [1.0, 0.6, 0.45, 1.0] } else { WHITE };

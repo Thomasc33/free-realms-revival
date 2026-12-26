@@ -7,7 +7,7 @@ use crate::{
     creator::tidy_name,
     fonts::Face,
     hud::{GOLD, WHITE},
-    ui::{FAINT, GAP, ROW, TEXT, Ui},
+    ui::{Entry, FAINT, GAP, ROW, TEXT, Ui},
     worlds::{self, Book, Details, Known, Trip},
 };
 use freerealms_net::{Character, CharacterRow, Realm, StartingLook, new_character};
@@ -206,7 +206,7 @@ impl Join {
                 ui.line(place.shrink(6.0), Face::Bold, TEXT, WHITE, MONTHS[month], 0.5);
             }
         }
-        ui.field("social.year", body.top(ROW).left(200.0), &mut self.year, "Year", 4);
+        ui.entry("social.year", body.top(ROW).left(200.0), &mut self.year, "Year", 4, (Entry::Number, TEXT));
         body.top(4.0);
         ui.paragraph(body, FAINT, "The month and year are not saved and not sent to anyone.");
         let year = age::birth_year(self.month, &self.year, age::today());
@@ -313,7 +313,7 @@ impl Join {
         let mut buttons = body.bottom(ROW);
         let high = ui.paragraph(body, WHITE, "Paste the join details that the owner of the world sent you: its address and its server identity.");
         body.top(high + GAP);
-        let done = ui.field("social.details", body.top(ROW), &mut self.pasted, "Realm address: ...", PASTED);
+        let done = ui.entry("social.details", body.top(ROW), &mut self.pasted, "Realm address: ...", PASTED, (Entry::Word, TEXT));
         body.top(GAP);
         ui.paragraph(body, GOLD, &self.error);
         if ui.button(buttons.left(140.0), "Go back") {
@@ -388,7 +388,7 @@ impl Join {
         };
         let high = ui.paragraph(body, WHITE, sure);
         body.top(high + GAP);
-        let done = ui.field("social.handle", body.top(ROW), &mut self.handle, "Account name for this world", 32);
+        let done = ui.entry("social.handle", body.top(ROW), &mut self.handle, "Account name for this world", 32, (Entry::Word, TEXT));
         body.top(GAP);
         ui.paragraph(body, FAINT, "3 to 32 letters from a to z, digits, - or _. Do not use your real name. There is no password: this device has a key for this server alone.");
         if ui.button(buttons.left(140.0), "Go back") {
@@ -442,9 +442,12 @@ impl Join {
         body.top(GAP);
         let mut names = body.top(ROW);
         let half = (names.size().x - GAP) * 0.5;
-        ui.field("social.first", names.left(half), &mut self.first, "First name", 32);
+        let go_on = ui.entry("social.first", names.left(half), &mut self.first, "First name", 32, (Entry::Name, TEXT));
         names.left(GAP);
-        ui.field("social.last", names, &mut self.last, "Last name", 32);
+        ui.entry("social.last", names, &mut self.last, "Last name", 32, (Entry::LastName, TEXT));
+        if go_on {
+            ui.ask_with("social.last", &self.last);
+        }
         body.top(GAP);
         let high = ui.paragraph(body, FAINT, "Everybody there sees this name. Do not use your real one.");
         body.top(high);

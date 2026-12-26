@@ -2,7 +2,7 @@
 use super::{Sure, Tell};
 use crate::{
     feature::Game,
-    ui::{FAINT, GAP, ROW, Ui},
+    ui::{Entry, FAINT, GAP, ROW, TEXT, Ui},
 };
 use freerealms_net::wire::{
     server::name_filter::star,
@@ -202,7 +202,7 @@ impl Circle {
         }
         let ask = foot.right(150.0);
         foot.right(GAP);
-        let done = ui.field("social.name", foot, &mut self.name, "First and last name", 70);
+        let done = ui.entry("social.name", foot, &mut self.name, "First and last name", 70, (Entry::Word, TEXT));
         let ready = !self.name.trim().is_empty();
         let label = if self.tab == 1 { "Ask to be friends" } else { "Invite" };
         if ui.button_if(ready, ask, label) || done && ready {

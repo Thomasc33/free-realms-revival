@@ -133,6 +133,8 @@ impl ApplicationHandler for Shell {
                 shown.frame(dt);
                 if shown.app.take_typing() {
                     self.line = Some(shown.app.ui.text().into());
+                } else if shown.app.line().is_none() {
+                    self.line = None;
                 }
             }
             WindowEvent::Occluded(hidden) => app.hide(hidden),

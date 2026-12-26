@@ -306,6 +306,56 @@ pub unsafe extern "C" fn fr_typing(client: *mut Shown) -> bool {
     unsafe { client.as_mut() }.is_some_and(|client| client.app.take_typing())
 }
 
+/// Where the line stands that is being written, in points.
+#[repr(C)]
+pub struct Place {
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    /// The height of its letters.
+    em: f32,
+    /// 0 sentences, 1 a name with another after it, 2 the last name, 3 a word or a code, 4 a number.
+    entry: u32,
+}
+
+/// Whether a line is being written, and where. The shell lays its own over that, or ends its writing.
+///
+/// # Safety
+/// `client` came from [`fr_start`]; `place` can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn fr_line(client: *const Shown, place: *mut Place) -> bool {
+    // SAFETY: the caller's promise.
+    let (client, place) = unsafe { (client.as_ref(), place.as_mut()) };
+    let (Some(line), Some(place)) = (client.and_then(|client| client.app.line()), place) else { return false };
+    let size = line.rect.size();
+    *place = Place { x: line.rect.min.x, y: line.rect.min.y, width: size.x, height: size.y, em: line.em, entry: line.entry as u32 };
+    true
+}
+
+/// The system's keyboard covers so many points at the bottom of the screen.
+///
+/// # Safety
+/// `client` came from [`fr_start`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn fr_keyboard(client: *mut Shown, covered: f32) {
+    // SAFETY: the caller's promise.
+    if let Some(client) = unsafe { client.as_mut() } {
+        client.app.keyboard(covered);
+    }
+}
+
+/// The font file of the letters in that line, to be freed with [`fr_free_text`].
+///
+/// # Safety
+/// `client` came from [`fr_start`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn fr_letters(client: *const Shown) -> *mut c_char {
+    // SAFETY: the caller's promise.
+    let file = unsafe { client.as_ref() }.map(|client| client.app.letters());
+    CString::new(file.map_or(String::new(), |file| file.to_string_lossy().into_owned())).unwrap_or_default().into_raw()
+}
+
 /// The text that the keyboard starts with, to be freed with [`fr_free_text`].
 ///
 /// # Safety

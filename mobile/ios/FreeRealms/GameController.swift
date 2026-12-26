@@ -30,6 +30,10 @@ final class GameController: UIViewController, UIDocumentPickerDelegate, UITextFi
     private let check = UIButton(configuration: .filled())
     private let world = UIButton(configuration: .filled())
     private let line = UITextField()
+    /// What is written in it now, as the game says it: a name, a number, a sentence.
+    private var entry: UInt32?
+    /// The game's own letters, once its files are there.
+    private var letters: CGFont?
 
     override func loadView() { view = GameView() }
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .landscape }
@@ -56,21 +60,21 @@ final class GameController: UIViewController, UIDocumentPickerDelegate, UITextFi
             ways.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -24),
         ])
         line.isHidden = true
-        line.borderStyle = .roundedRect
-        line.placeholder = "Type here"
-        line.returnKeyType = .send
+        // The game draws the box; this is only the text and the caret in it.
+        line.borderStyle = .none
+        line.textColor = .white
+        line.tintColor = UIColor(red: 1, green: 0.85, blue: 0.35, alpha: 1)
+        line.keyboardAppearance = .dark
+        line.adjustsFontSizeToFitWidth = true
+        // No bar with buttons at the bottom when an iPad has a real keyboard.
+        line.inputAssistantItem.leadingBarButtonGroups = []
+        line.inputAssistantItem.trailingBarButtonGroups = []
         // Names take ' and -, not the curly and the long ones.
         line.smartQuotesType = .no
         line.smartDashesType = .no
         line.delegate = self
         line.addTarget(self, action: #selector(edited), for: .editingChanged)
-        line.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(line)
-        NSLayoutConstraint.activate([
-            line.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            line.widthAnchor.constraint(equalTo: view.widthAnchor, multiplier: 0.6),
-            line.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor, constant: -8),
-        ])
         let link = CADisplayLink(target: self, selector: #selector(frame))
         link.isPaused = true
         link.add(to: .main, forMode: .common)
@@ -206,13 +210,7 @@ final class GameController: UIViewController, UIDocumentPickerDelegate, UITextFi
         fr_frame(client, Float(dt))
         showRescue()
         askForWorld()
-        if fr_typing(client) {
-            let text = fr_text(client)
-            line.text = text.map { String(cString: $0) }
-            fr_free_text(text)
-            line.isHidden = false
-            line.becomeFirstResponder()
-        }
+        write(client)
     }
 
     /// Tell the game how the device is held, while it asks for that. This needs no permission.
@@ -252,13 +250,60 @@ final class GameController: UIViewController, UIDocumentPickerDelegate, UITextFi
         if world.isHidden != played { world.isHidden = played }
     }
 
-    // MARK: Chat
+    // MARK: Writing
 
+    /// The game says whether a line is being written and where; the text and the caret lie exactly there.
+    private func write(_ client: OpaquePointer) {
+        let keyboard = view.bounds.maxY - view.keyboardLayoutGuide.layoutFrame.minY
+        fr_keyboard(client, keyboard > view.safeAreaInsets.bottom + 1 ? Float(keyboard) : 0)
+        let asked = fr_typing(client)
+        var place = FRPlace()
+        guard fr_line(client, &place) else {
+            if line.isFirstResponder { line.resignFirstResponder() }
+            return
+        }
+        let frame = CGRect(x: CGFloat(place.x), y: CGFloat(place.y), width: CGFloat(place.width), height: CGFloat(place.height))
+        if line.frame != frame { line.frame = frame }
+        if line.font?.pointSize != CGFloat(place.em) || letters == nil { line.font = font(client, CGFloat(place.em)) }
+        if entry != place.entry { become(place.entry) }
+        guard asked else { return }
+        let text = fr_text(client)
+        let now = text.map { String(cString: $0) } ?? ""
+        fr_free_text(text)
+        // The same text again would only move the caret.
+        if line.text != now { line.text = now }
+        line.isHidden = false
+        line.becomeFirstResponder()
+    }
+
+    private func font(_ client: OpaquePointer, _ size: CGFloat) -> UIFont {
+        if letters == nil, let file = fr_letters(client) {
+            letters = CGDataProvider(url: URL(fileURLWithPath: String(cString: file)) as CFURL).flatMap { CGFont($0) }
+            fr_free_text(file)
+        }
+        return letters.map { CTFontCreateWithGraphicsFont($0, size, nil, nil) as UIFont } ?? .systemFont(ofSize: size)
+    }
+
+    /// The keyboard for sentences (0), a first name (1), a last name (2), a word or a code (3) or a number (4).
+    private func become(_ entry: UInt32) {
+        self.entry = entry
+        let talk = entry == 0
+        line.returnKeyType = talk ? .send : entry == 1 ? .next : .done
+        line.autocapitalizationType = talk ? .sentences : entry < 3 ? .words : .none
+        line.autocorrectionType = talk ? .default : .no
+        line.spellCheckingType = talk ? .default : .no
+        if #available(iOS 17, *) { line.inlinePredictionType = talk ? .default : .no }
+        // Unlike the number pad, this one has a return key.
+        line.keyboardType = entry == 4 ? .numbersAndPunctuation : .default
+        // An empty kind keeps the player's own contacts out of the suggestions.
+        line.textContentType = talk ? nil : UITextContentType(rawValue: "")
+        if line.isFirstResponder { line.reloadInputViews() }
+    }
+
+    /// The game goes to the next line or ends the writing.
     func textFieldShouldReturn(_ field: UITextField) -> Bool {
-        if let client, let text = field.text { fr_say(client, text) }
-        field.text = nil
-        field.resignFirstResponder()
-        return true
+        if let client { fr_say(client, field.text ?? "") }
+        return false
     }
 
     @objc private func edited() { if let client { fr_write(client, line.text ?? "") } }
@@ -279,11 +324,7 @@ final class GameController: UIViewController, UIDocumentPickerDelegate, UITextFi
         }
     }
 
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        // Whoever goes on in the game has done writing; an iPad with a keyboard has no other end to it than return.
-        line.resignFirstResponder()
-        send(touches, 0)
-    }
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { send(touches, 0) }
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) { send(touches, 1) }
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { send(touches, 2) }
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { send(touches, 3) }

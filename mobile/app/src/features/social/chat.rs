@@ -3,7 +3,7 @@ use super::Tell;
 use crate::{
     feature::Game,
     hud::{GOLD, WHITE},
-    ui::{FAINT, GAP, ROW, TEXT, Ui},
+    ui::{Entry, FAINT, GAP, ROW, TEXT, Ui},
 };
 use freerealms_net::wire::{
     server::name_filter::star,
@@ -110,7 +110,7 @@ impl Chat {
             write.left(GAP);
         }
         if channel == Channel::Tell {
-            ui.field("social.to", write.left(190.0), &mut self.to, "To: first and last name", 70);
+            ui.entry("social.to", write.left(190.0), &mut self.to, "To: first and last name", 70, (Entry::Word, TEXT));
             write.left(GAP);
         }
         let done = ui.field("social.line", write, &mut self.text, "Write here", 200);
