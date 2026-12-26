@@ -212,8 +212,9 @@ fn startup_content_has_no_capture_server_text() {
 }
 
 /// The client shows every effect tag it is given, with its clock. The capture's Power Hour promised
-/// double coins that no reward path pays, so the start may only carry the tag that promises nothing.
-/// A live booster sends its own row (`consumable_effects.rs`).
+/// double coins that no reward path pays, and nobody is invulnerable for an hour after entering: the
+/// one row the character data must hold is taken away as soon as the client is ready. A live
+/// booster sends its own row (`consumable_effects.rs`).
 #[test]
 fn the_start_promises_no_bonus_the_server_does_not_pay() {
     let content = content();
@@ -221,13 +222,13 @@ fn the_start_promises_no_bonus_the_server_does_not_pay() {
     let mut gateway = Gateway::load_from_content(&content, state.clone()).unwrap();
     let messages = startup_of(&mut gateway, &state, &content_version(&content));
     let quiet = startup_snapshot::decode_hex(QUIET_TAG).unwrap();
-    let tags: Vec<&[u8]> = messages
-        .iter()
-        .filter(|m| m.get(7..11) == Some(&[38, 0, 16, 0][..]))
-        .map(|m| &m[11..])
-        .collect();
-    assert_eq!(tags, [[&[4, 0, 0, 0, 85, 0, 0, 0][..], quiet.as_slice()].concat()]);
-    // The character data holds the same list.
+    let sent = |sub: u8| -> Vec<&[u8]> {
+        let head = [38, 0, sub, 0];
+        messages.iter().filter_map(|m| m[7..].strip_prefix(&head[..])).collect()
+    };
+    assert!(sent(16).is_empty(), "no effect tag is added");
+    assert_eq!(sent(17), [[4, 0, 0, 0]], "tag 4 is removed");
+    // The client crashes on character data without an effect row, so that one stays.
     let data = startup_selfdata::parse_self(&messages[7]);
     assert_eq!(data.effects.len(), 1);
     assert_eq!(data.effects[0].key, 4);
@@ -408,11 +409,12 @@ fn content_startup_equals_the_captured_startup_except_the_scrub() {
 
     // Unscrubbed messages carry the capture's own digests. Messages 6 and 7 are built
     // differently from the capture on purpose (T437 closeWindow, fresh character), and
-    // 12 and 45 hold the two scrubbed texts. Message 36, the Power Hour tag, is left out.
+    // 12 and 45 hold the two scrubbed texts. Message 36, the Power Hour tag, is left out, and
+    // 37 removes the enter-world tag instead of adding it.
     let manifest = read_json(&reference.join("manifest.json"));
     let templates = manifest["templates"].as_array().unwrap();
     for (index, message) in (0..46).filter(|index| *index != 36).zip(&got) {
-        if ![6, 7, 12, 45].contains(&index) {
+        if ![6, 7, 12, 37, 45].contains(&index) {
             assert_eq!(
                 format!("{:x}", Sha256::digest(message)),
                 templates[index]["sha256"].as_str().unwrap(),

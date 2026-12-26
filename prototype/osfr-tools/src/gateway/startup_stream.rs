@@ -4,8 +4,12 @@ use super::{Gateway, Kind, invalid, wrapped};
 use crate::character_store::CharacterState;
 use crate::gameplay::Gameplay;
 use crate::profiles::ProfileState;
+use crate::restoration::piece_056::encode_remove_effect_tag;
 use crate::startup_selfdata::{self, SelfData};
 use std::io;
+
+/// The captured effect tag "Enter World Invulnerability" (Global.Text 440404), a row of one hour.
+const ENTER_WORLD_TAG: i32 = 4;
 
 impl Gateway {
     /// One phase of the startup stream. Index 41 is the welcome splash (opcode 93): the client
@@ -55,6 +59,9 @@ impl Gateway {
                     }
                     None => snapshot.build_packet(index, state.guid)?,
                 },
+                36 | 37 if self.is_enter_world_tag(index) => {
+                    wrapped(&encode_remove_effect_tag(ENTER_WORLD_TAG))
+                }
                 // A reload can follow a calendar change without rebuilding the gateway.
                 40 => snapshot.build_coin_store(|id| gameplay.is_none_or(|g| g.coin_row_in_season(id))),
                 _ => snapshot.build_packet(index, state.guid)?,
@@ -78,6 +85,15 @@ impl Gateway {
     fn no_such_tag(&self, index: usize) -> bool {
         let tags = &self.startup_snapshot.catalogues.effect_tags;
         matches!(index, 36 | 37) && index - 36 >= tags.len()
+    }
+
+    /// Whether startup message `index` is the enter-world tag. The client crashes on self data without
+    /// an effect row, so message 7 keeps that one, but the server gives no such protection: its place
+    /// in the stream takes the row away again (38/17, `00a15440`) instead of adding it once more
+    /// (38/16), and no leaf with an hour on it stands under the portrait.
+    fn is_enter_world_tag(&self, index: usize) -> bool {
+        let tags = &self.startup_snapshot.catalogues.effect_tags;
+        index.checked_sub(36).and_then(|at| tags.get(at)).is_some_and(|tag| tag.id == ENTER_WORLD_TAG)
     }
 
     pub(super) fn build_self_message(

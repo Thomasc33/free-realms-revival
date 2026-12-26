@@ -42,7 +42,8 @@ fn main() {
     let mut gateway = Gateway::load_from_content(&content, state.clone()).unwrap();
     let mut messages = startup::startup_of(&mut gateway, &state, &version);
     // Message 36 of the capture, an effect tag, is left out of the content (see tests/startup_content.rs), and the reader
-    // wants all 46. It only checks them and uses number 7 alone, so a copy of the other effect tag takes the place.
+    // wants all 46. It only checks them and uses number 7 alone, so a copy of the message about the other effect
+    // tag takes the place.
     let opcodes: Vec<u16> = messages.iter().map(|m| u16::from_le_bytes([m[7], m[8]])).collect();
     assert_eq!(messages.len(), 45, "{opcodes:?}");
     assert_eq!((opcodes[3], opcodes[7]), (43, 12), "the zone and the self data: {opcodes:?}");
