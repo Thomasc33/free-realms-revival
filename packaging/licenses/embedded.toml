@@ -77,6 +77,15 @@ what = "This project's own project files, shaders, lists and game text"
 files = ["mobile/*", "launcher/release-key.pub", "prototype/osfr-tools/data/release/locale-additions.json"]
 
 [[phone]]
+what = "Recorded in the running game: shown during the download"
+no_text = "The game's own art, not under this project's licence: NOTICE says so"
+files = [
+    "site/assets/game/dragon.webp", "site/assets/game/fight.webp", "site/assets/game/friends.webp",
+    "site/assets/game/home.webp", "site/assets/game/pet.webp", "site/assets/game/phoenix.webp",
+    "site/assets/game/race.webp", "site/assets/game/scenery.webp", "site/assets/game/snowhill.webp",
+]
+
+[[phone]]
 what = "This project's own pictures: the leaf of its icon"
 no_text = "Drawn for this project by mobile/ios/icon/make_icon.py and, for Android, packaging/icon/make_icon.py"
 files = [

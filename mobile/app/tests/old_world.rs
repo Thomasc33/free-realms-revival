@@ -120,7 +120,7 @@ fn an_unfinished_world_of_0_6_leaves_its_backup_before_the_update() {
         for _ in 0..2 {
             let said = before_upgrade(&config);
             assert_eq!(said.is_ok(), starts, "{said:?}");
-            assert!(said.err().is_none_or(|why| why.contains("damaged") && why.contains("copy")));
+            assert!(said.err().is_none_or(|why| why.contains("cannot read your world") && why.contains("copy")));
             assert_eq!(fs::read_dir(scratch.join(name).join("backup/aside")).unwrap().count(), 1, "one copy");
         }
         backup::hand_over(&config, &world(&config));

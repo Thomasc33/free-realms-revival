@@ -276,6 +276,9 @@ pub fn offered(config: &SoloConfig, sealed: &Sealed) -> Result<Option<Snapshot>>
     }
 }
 
+/// What the player reads then.
+pub(crate) const UNREAD: &str = "The app cannot read your world, so it was not started, and nothing in it was changed. Look under \"Your world\" and \"Earlier worlds\" for a copy.";
+
 /// The world here cannot be read, whatever the disk does: `savesync` counts the same as unreadable.
 fn damaged(error: &Error) -> bool {
     matches!(error, Error::Unfinished | Error::Damaged(_) | Error::NoLocalPlayer | Error::SaveMissing(_) | Error::UnknownFile(_))
@@ -307,10 +310,10 @@ pub fn before_upgrade(config: &SoloConfig) -> std::result::Result<(), String> {
                 // Nothing whole is there to keep, but what was sealed last is. The server mends some of this, and
                 // the start says the rest. Without a note: what it makes of the world is looked at the next time.
                 Err(error) if damaged(&error) => {
-                    if let Ok(Some(newest)) = sealed.newest()
-                        && !same_minor(newest.header().server)
-                    {
-                        sealed.copy_aside(&newest)?;
+                    match sealed.newest() {
+                        Ok(Some(newest)) if !same_minor(newest.header().server) => sealed.copy_aside(&newest)?,
+                        Ok(_) => {}
+                        Err(unread) => log::warn!("the backup cannot be kept before this release: {unread}"),
                     }
                     return if matches!(error, Error::Unfinished | Error::SaveMissing(_)) { Ok(()) } else { Err(error) };
                 }
@@ -323,8 +326,7 @@ pub fn before_upgrade(config: &SoloConfig) -> std::result::Result<(), String> {
     keep().map_err(|error: Error| {
         log::error!("no copy from before the update: {error}");
         if damaged(&error) {
-            let kept = if sealed.any() { "\"Your world\" leads to the copy that the app has of it." } else { "The app has no copy of it." };
-            return format!("Your world is damaged, so it was not started, and nothing in it was changed. {kept}");
+            return UNREAD.into();
         }
         let why = if is_full(&error.to_string()) { "There is no space left on this device." } else { "A file could not be read or written." };
         format!("Your world was not started, because this version of the app must keep a copy of it first. {why} Your world is as it was.")
