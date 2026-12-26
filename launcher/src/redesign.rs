@@ -161,11 +161,13 @@ impl Launcher {
             // Asked before these windows take their Escape, which must not reach a question that comes after them.
             let free = self.news_open.is_none()
                 && !self.join_open
+                && self.removing.is_none()
                 && !self.welcome_open
                 && self.strangers.caution.is_none()
                 && self.modding.offer.is_none();
             self.notes_window(ctx);
             self.join_window(ctx);
+            self.remove_window(ctx);
             self.welcome_window(ctx);
             self.caution_window(ctx);
             self.offer_window(ctx);
@@ -353,6 +355,7 @@ impl Launcher {
             "realm_name": self.realm_name.trim(),
             "realm_description": self.realm_description.trim(),
             "kept_servers": self.book.saved(),
+            "removed_servers": self.book.removed,
             "chosen_server": self.servers.get(self.selected).map_or("", |server| server.profile_id.trim()),
             "directory_url": self.directory_url.trim(),
             "download_pending": self.download_pending,
@@ -447,6 +450,7 @@ impl Launcher {
         self.realm_description = text_of("realm_description");
         self.directory_url = text_of("directory_url");
         self.book.load(&prefs["kept_servers"], &prefs["favorites"]);
+        self.book.removed = serde_json::from_value(prefs["removed_servers"].clone()).unwrap_or_default();
         self.approved = self
             .launcher_dir
             .as_deref()
@@ -1484,6 +1488,12 @@ impl Launcher {
                 }
             },
         );
+        // In the strip under the dock, where nothing else stands.
+        let version = concat!("Launcher ", env!("CARGO_PKG_VERSION"));
+        let version = ui.painter().layout_no_wrap(version.into(), egui::FontId::proportional(13.0), Color32::WHITE);
+        let pill = egui::Rect::from_min_size(scene.right_bottom() - version.size() - Vec2::new(24.0, 6.0), version.size() + Vec2::new(16.0, 4.0));
+        ui.painter().rect_filled(pill, 8, Color32::from_rgb(13, 34, 56));
+        ui.painter().galley(pill.min + Vec2::new(8.0, 2.0), version, Color32::WHITE);
         self.cheats_button(ui, scene);
         if self.realm_popup && self.client_job.is_none() && !self.needs_client() {
             self.realm_chooser(ui, scene);
@@ -1747,7 +1757,7 @@ impl Launcher {
                             ui,
                             &self.art,
                             "Join a friend's realm",
-                            Vec2::new((ui.available_width() - 100.0).min(280.0), 44.0),
+                            Vec2::new((ui.available_width() - 160.0).min(280.0), 44.0),
                             true,
                             theme::ButtonSkin::Standard,
                         );
@@ -1757,6 +1767,9 @@ impl Launcher {
                         }
                         if ui.button("Done").clicked() {
                             self.realm_popup = false;
+                        }
+                        if self.removable(self.selected) && ui.button("Remove").clicked() {
+                            self.removing = Some(self.servers[self.selected].profile_id.clone());
                         }
                         });
                         if let Some(server) = self.servers.get_mut(self.selected) {
@@ -1785,6 +1798,33 @@ impl Launcher {
                     },
                 );
             });
+    }
+
+    fn remove_window(&mut self, ctx: &egui::Context) {
+        const REMOVE: &str = "Remove";
+        const KEEP: &str = "Keep it";
+        let Some(id) = self.removing.clone() else { return };
+        let Some(index) = self.servers.iter().position(|server| server.profile_id == id) else {
+            self.removing = None;
+            return;
+        };
+        let title = format!("Remove \"{}\"?", self.server_name(index));
+        let buttons = [(KEEP, 150.0, true), (REMOVE, 150.0, true)];
+        let pressed = self.dialog(ctx, "rd-remove", Vec2::new(560.0, 300.0), &title, &buttons, |ui| {
+            for text in [
+                "This only takes it off your list. Your character on that server stays.",
+                "To play there again, press Join a friend's realm and use the host's join details with the same name as before.",
+            ] {
+                ui.label(RichText::new(text).color(Color32::WHITE));
+                ui.add_space(6.0);
+            }
+        });
+        if pressed == Some(REMOVE) {
+            self.remove_server(&id);
+        }
+        if pressed.is_some() || ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+            self.removing = None;
+        }
     }
 
     fn host_screen(&mut self, ui: &mut egui::Ui) {
@@ -3109,6 +3149,22 @@ pub(super) mod update_popup_tests {
         app.save_prefs();
         let mut app = start();
         assert!(app.servers[app.selected].is_local());
+        // Both have the player's name; the one that was played had a name made of its code until 0.7.1.
+        let code = short_fingerprint(&[2; 32]);
+        let saved = std::fs::read_to_string(&path).unwrap();
+        assert!(saved.contains(&format!("\"rowan ({code})\"")), "{saved}");
+        std::fs::write(&path, saved.replace(&format!("rowan ({code})"), &format!("Realm ({code})"))).unwrap();
+        let mut app = start();
+        let names: Vec<_> = (0..3).map(|index| app.server_name(index).to_owned()).collect();
+        assert_eq!(names[..2], ["Your own world", "rowan"]);
+        assert_eq!(names[2], format!("rowan ({})", short_fingerprint(&[1; 32])));
+        // Off the list, also after a restart; the login stays, and the own world cannot go.
+        app.remove_server("realm-1");
+        app.remove_server("");
+        assert!(!app.removable(0) && app.removable(1));
+        app.save_prefs();
+        let mut app = start();
+        assert!(app.servers.len() == 2 && app.servers[0].is_local() && auth::profiles().len() == 2);
         // The answer "solo only" wins over a friend's server that was saved.
         app.pick_server(1);
         app.save_prefs();

@@ -45,6 +45,9 @@ pub(crate) struct Row {
 #[derive(Debug, Default)]
 pub(crate) struct Book {
     kept: Vec<Kept>,
+    /// Logins whose server the player took off the list. They stay on this PC: joining there again, under the
+    /// same name, leads back to the same character.
+    pub removed: std::collections::BTreeSet<String>,
     pub tab: Tab,
 }
 
@@ -143,6 +146,8 @@ impl Book {
 
     /// The player has a login there now. The server is recent once the game starts on it.
     pub fn joined(&mut self, profile: &auth::Profile, address: &str, name: &str) {
+        self.removed.remove(&profile.id);
+        self.rename(profile, name);
         let identity = hex(&profile.server_identity);
         let kept = self.entry(&identity);
         if kept.name.is_empty() {
@@ -161,6 +166,23 @@ impl Book {
         self.tidy();
     }
 
+    /// Launchers up to 0.7.1 made a name of the identity: this one takes its place.
+    pub fn rename(&mut self, profile: &auth::Profile, name: &str) {
+        let old = format!("Realm ({})", short_fingerprint(&profile.server_identity));
+        for kept in self.kept.iter_mut().filter(|kept| kept.profile == profile.id && kept.name == old) {
+            kept.name = name.to_owned();
+        }
+    }
+
+    /// Off the player's list, and off the recently played ones. A favorite stays one.
+    pub fn remove(&mut self, profile: &str) {
+        self.removed.insert(profile.to_owned());
+        for kept in self.kept.iter_mut().filter(|kept| kept.profile == profile) {
+            kept.played = 0;
+        }
+        self.tidy();
+    }
+
     /// Where each login of this PC goes, last played first. Launchers up to 0.4 did not save the
     /// address: it is the broker's, on the usual login port.
     pub fn logins(&self, mut profiles: Vec<auth::Profile>) -> Vec<(auth::Profile, String)> {
@@ -169,7 +191,7 @@ impl Book {
         // Of two logins with one name on one server, the played one works, else the older one.
         profiles.sort_by_key(|p| (std::cmp::Reverse(played(p)), p.id.clone()));
         let mut seen = std::collections::HashSet::new();
-        profiles.retain(|p| p.id != LOCAL_PROFILE && seen.insert((p.server_identity, p.account_handle.to_lowercase())));
+        profiles.retain(|p| p.id != LOCAL_PROFILE && !self.removed.contains(&p.id) && seen.insert((p.server_identity, p.account_handle.to_lowercase())));
         profiles
             .into_iter()
             .filter_map(|profile| {

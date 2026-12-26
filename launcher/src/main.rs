@@ -440,8 +440,13 @@ pub(crate) fn register_joined_profile(
         profiles.push((profile.id.clone(), profile.display_name.clone()));
         profiles.sort_by(|a, b| a.1.cmp(&b.1));
     }
+    // The player's name there. Who uses one name everywhere tells them apart by the code of the server.
+    let mut name = profile.account_handle.clone();
+    if servers.iter().any(|server| server.name == name) {
+        name = format!("{name} ({})", short_fingerprint(&profile.server_identity));
+    }
     servers.push(Server {
-        name: format!("Realm ({})", short_fingerprint(&profile.server_identity)),
+        name,
         address: joined.address.clone(),
         profile_id: profile.id.clone(),
         patch: PatchSource::default(),
@@ -613,6 +618,8 @@ pub(crate) struct Launcher {
     join_handle: String,
     join_public_key: Option<String>,
     join_preview: bool,
+    /// The login whose realm the player is asked about: off the list?
+    removing: Option<String>,
     client: String,
     locale: String,
     settings: LaunchSettings,
@@ -803,6 +810,7 @@ impl Launcher {
             join_handle: String::new(),
             join_public_key: None,
             join_preview: false,
+            removing: None,
             client: String::new(),
             locale: String::new(),
             settings: LaunchSettings::default(),
@@ -1709,8 +1717,25 @@ impl Launcher {
     fn restore_servers(&mut self, logins: Vec<auth::Profile>) {
         for (profile, address) in self.book.logins(logins) {
             let joined = JoinedRealm { profile, address, public_key: String::new() };
-            register_joined_profile(&joined, &mut self.servers, &mut self.profiles);
+            let index = register_joined_profile(&joined, &mut self.servers, &mut self.profiles);
+            self.book.rename(&joined.profile, &self.servers[index].name);
         }
+    }
+
+    /// The realm this row stands for can be taken off the list: never the own world, and only while that is there to
+    /// go back to.
+    fn removable(&self, index: usize) -> bool {
+        self.servers.get(index).is_some_and(|server| !server.is_local() && !server.profile_id.is_empty())
+            && self.servers.iter().any(Server::is_local)
+    }
+
+    fn remove_server(&mut self, profile_id: &str) {
+        let Some(index) = self.servers.iter().position(|s| s.profile_id == profile_id).filter(|i| self.removable(*i)) else {
+            return;
+        };
+        self.servers.remove(index);
+        self.book.remove(profile_id);
+        self.pick_server(self.servers.iter().position(Server::is_local).unwrap_or(0));
     }
 
     /// Put a joined server in this run's list; the oldest one makes room.
