@@ -1498,6 +1498,7 @@ impl EncounterEngine {
             .map(|(_, slot)| slot.spot);
         let loot: Vec<[f32; 3]> = self.pickup_spots().chain(chests).chain(run.bind.fallen_at).collect();
         let free = |at: [f32; 3]| !loot.iter().any(|spot| near(at, *spot, EXIT_REACH + 1.0));
+        let middle = (near_m + far_m) * 0.5;
         if ground.has_floor_data() {
             let walked = |angle: f32, length: f32| {
                 let (sin, cos) = angle.sin_cos();
@@ -1510,20 +1511,34 @@ impl EncounterEngine {
             for turn in 0..=12 {
                 let side = if turn % 2 == 0 { 1.0 } else { -1.0 };
                 let angle = ahead + side * ((turn + 1) / 2) as f32 * std::f32::consts::FRAC_PI_6;
-                for length in [(near_m + far_m) * 0.5, near_m, far_m] {
+                for length in [middle, near_m, far_m] {
                     if let Some(at) = walked(angle, length).filter(|at| free(*at)) {
                         return Some(at);
                     }
                 }
             }
         }
-        let off = |at: [f32; 3]| 1.0 - (bearing(at) - ahead).cos();
-        pace.trail.iter().copied()
+        let known: Vec<[f32; 3]> = pace.trail.iter().copied()
             .chain([run.def.place.arrive])
             .chain(run.def.roster.iter().map(|slot| slot.spot))
-            .filter(|at| (near_m..=far_m).contains(&horizontal_distance(from, *at)))
+            .collect();
+        let off = |at: [f32; 3]| 1.0 - (bearing(at) - ahead).cos();
+        // Without ground data, a step of the straight way to such a spot will do as well: the
+        // enemies of these arenas come along it.
+        let mut on_the_way = Vec::new();
+        for at in known.iter().filter(|_| !ground.has_floor_data()) {
+            let gap = horizontal_distance(from, *at);
+            if gap > far_m {
+                on_the_way.push(std::array::from_fn(|i| from[i] + (at[i] - from[i]) * middle / gap));
+            }
+        }
+        let pick = |spots: Vec<[f32; 3]>| spots.into_iter()
             .filter(|at| (at[1] - from[1]).abs() <= 1.5 && free(*at) && clear_segment(&ground, from, *at))
-            .min_by(|a, b| off(*a).total_cmp(&off(*b)))
+            .min_by(|a, b| off(*a).total_cmp(&off(*b)));
+        let close = known.iter().copied()
+            .filter(|at| (near_m..=far_m).contains(&horizontal_distance(from, *at)))
+            .collect();
+        pick(close).or_else(|| pick(on_the_way))
     }
 
     /// Send the exit door or one ally to this player's client.

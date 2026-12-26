@@ -1321,12 +1321,18 @@ fn the_exit_opens_near_the_player_who_won() {
     let (dir, mut engine) = engine_with(&[file]);
     enter(&mut engine, 500, 1000);
     let boss = engine.standing_enemies()[0].0;
+    // No spot of the way is 6 to 8 m off: the door stands on the straight line to a known one.
+    let me = [0.0, 0.0, 16.0];
+    let mut sprint = engine.clone();
+    sprint.tick(me, BRAWLER, 1100).unwrap();
+    sprint.attack(boss, me, BRAWLER, 0, 2000).unwrap();
+    let door = sprint.open_exit().unwrap();
+    assert!((6.0..=8.0).contains(&(me[2] - door[2])), "{door:?}");
     let mut now = 1000;
     for z in 0..=16 {
         now += 100;
         engine.tick([0.0, 0.0, z as f32], BRAWLER, now).unwrap();
     }
-    let me = [0.0, 0.0, 16.0];
     // Together: one door for both, and the far player still leaves by the place's own way out.
     let mut pair = engine.clone();
     let arena = pair.open_arena(77).unwrap();
