@@ -255,26 +255,26 @@
       "id": "down_1",
       "when": {"objective_done": {"id": "viper_druid"}},
       "once": true,
-      "do": [{"on": "actor:stone_1", "effect": {"id": 16853}}, {"on": "actor:stone_1", "leave": {"ms": 600}}, {"wake": {"tag": "actor:branch_druid"}, "wait_ms": 1200}]
+      "do": [{"on": "actor:stone_1", "effect": {"id": 16865}}, {"on": "actor:stone_1", "leave": {"ms": 600}}, {"wake": {"tag": "actor:branch_druid"}, "wait_ms": 1200}]
     },
     {
       "id": "down_2",
       "when": {"objective_done": {"id": "branch_druid"}},
       "once": true,
-      "do": [{"on": "actor:stone_2", "effect": {"id": 16853}}, {"on": "actor:stone_2", "leave": {"ms": 600}}, {"wake": {"tag": "actor:branchlord"}, "wait_ms": 1200}]
+      "do": [{"on": "actor:stone_2", "effect": {"id": 16865}}, {"on": "actor:stone_2", "leave": {"ms": 600}}, {"wake": {"tag": "actor:branchlord"}, "wait_ms": 1200}]
     },
     {
       "id": "down_3",
       "when": {"objective_done": {"id": "branchlord"}},
       "once": true,
-      "do": [{"on": "actor:stone_3", "effect": {"id": 16853}}, {"on": "actor:stone_3", "leave": {"ms": 600}}, {"wake": {"tag": "actor:venomlord"}, "wait_ms": 1200}]
+      "do": [{"on": "actor:stone_3", "effect": {"id": 16865}}, {"on": "actor:stone_3", "leave": {"ms": 600}}, {"wake": {"tag": "actor:venomlord"}, "wait_ms": 1200}]
     },
     {
       "id": "down_4",
       "when": {"objective_done": {"id": "venomlord"}},
       "once": true,
       "do": [
-        {"on": "actor:stone_4", "effect": {"id": 16853}},
+        {"on": "actor:stone_4", "effect": {"id": 16865}},
         {"on": "actor:stone_4", "leave": {"ms": 600}},
         {"wake": {"tag": "actor:adrian"}},
         {"wake": {"tag": "circle"}},
@@ -286,7 +286,7 @@
       "id": "touch",
       "when": {"talked": {"tag": "actor:obelisk"}},
       "once": true,
-      "do": [{"on": "actor:obelisk", "effect": {"id": 16864}}, {"credit": {"id": "purify", "n": 1}}, {"on": "actor:obelisk", "leave": {"ms": 1500}}]
+      "do": [{"on": "actor:obelisk", "effect": {"id": 16865}}, {"credit": {"id": "purify", "n": 1}}, {"on": "actor:obelisk", "leave": {"ms": 1500}}]
     }
   ],
   "rewards": {"coins": 25, "job_xp": 50, "wheel": [], "drops": []},

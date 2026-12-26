@@ -59,6 +59,7 @@ pub mod dev_teleport;
 pub mod embedded;
 pub mod encounter;
 pub mod encounter_invite;
+mod endless_effects;
 pub mod enemies;
 pub mod event_calendar;
 pub mod fishing;

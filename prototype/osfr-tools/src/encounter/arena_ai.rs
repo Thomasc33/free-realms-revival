@@ -432,9 +432,9 @@ impl ArenaSim {
             // One effect for the room. Use normal hit, guard, mitigation and rider
             // handling for each member still standing in the burst.
             let mut rolling = self.rolling_hits.get_mut(guid);
-            if rolling.is_none() && attack.land_effect != 0 {
-                out.replies.push(composite_effect(*guid, attack.land_effect, *point));
-                attack.land_effect = 0;
+            let shown = if rolling.is_none() { std::mem::take(&mut attack.land_effect) } else { 0 };
+            if shown != 0 {
+                out.replies.push(composite_effect(*guid, shown, *point));
             }
             for (target, at) in players.clone() {
                 if distance(at, *point) <= attack.radius
@@ -445,6 +445,10 @@ impl ArenaSim {
                         attack: attack.clone(), base: *base,
                     });
                 }
+            }
+            // Ground that goes on hurting shows its burst again with the next pulse.
+            if shown != 0 && !crate::endless_effects::is_endless(shown) {
+                attack.land_effect = shown;
             }
             // No catch-up damage for time before the current occupants arrived.
             burst.due = now_ms.saturating_add(1000);

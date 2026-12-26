@@ -209,6 +209,9 @@ pub fn parse_attacks(attacks: &Value) -> Result<BTreeMap<String, Attack>, String
             return Err(format!("attacks: '{}' is built in", Limits::MELEE));
         }
         attack.check(id)?;
+        // With a launch packet the projectile flies and ends there.
+        let loose = if attack.wire.is_none() { attack.projectile_effect } else { 0 };
+        crate::endless_effects::warn_placed(id, [loose, attack.land_effect]);
     }
     Ok(rows)
 }

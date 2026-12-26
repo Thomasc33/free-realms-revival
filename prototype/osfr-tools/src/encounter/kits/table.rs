@@ -658,6 +658,8 @@ impl KitTable {
             {
                 return Err(bad(format!("weapon_kits.json: ability {key} invalid or duplicate id")));
             }
+            let placed = [a.effect, a.caster_effect, a.impact_effect].into_iter().chain(a.tier_effects.into_iter().flatten());
+            crate::endless_effects::warn_placed(&key, placed);
             let mut riders = Vec::new();
             for r in &a.riders {
                 riders.push(Rider {

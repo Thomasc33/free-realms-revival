@@ -562,6 +562,9 @@ impl Effects {
             if !row.valid() || !seen.insert(row.definition) {
                 return Err(invalid("invalid consumable effect row"));
             }
+            if let EffectKind::Transform { poof_effect_id: id, .. } | EffectKind::Restore { cast_effect_id: id, .. } = row.effect {
+                crate::endless_effects::warn_placed(&format!("consumable {}", row.definition), [id]);
+            }
         }
         Ok(Self(rows))
     }

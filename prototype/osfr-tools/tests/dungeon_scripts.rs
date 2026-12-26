@@ -3971,7 +3971,7 @@ fn rumbledome_two_then_three_gladiators_only_gold_opens_the_exit() {
             assert!(!seen.iter().any(|p| dome_effect(p, 16896)));
         }
     }
-    for id in [16893, 16894, 16896, 16981] {
+    for id in [5244, 16894, 16896, 15210] {
         assert!(seen.iter().any(|p| dome_effect(p, id)), "arena effect {id}");
     }
     assert!(said(&seen, speaker, 438824));
@@ -4010,7 +4010,7 @@ fn rumbledome_floor_checks_each_current_occupant_after_one_shared_warning() {
     let hits = engine.tick_arena_enemies(&players, now + 2000, 250);
     let hurt: Vec<_> = hits.iter().filter(|h| h.1 > 0).map(|h| h.0).collect();
     assert_eq!(hurt, [78, 79]);
-    assert_eq!(hits.iter().flat_map(|h| &h.2).filter(|p| dome_effect(p, 16893)).count(), 5);
+    assert_eq!(hits.iter().flat_map(|h| &h.2).filter(|p| dome_effect(p, 5244)).count(), 5);
 }
 
 #[test]
@@ -4032,7 +4032,7 @@ fn rumbledome_loss_and_retry_reset_the_champion_and_trap_clocks() {
     engine.on_zone_ready(BRAWLER, now + 26000).unwrap();
     let reset = engine.tick(fight.place.arrive, BRAWLER, now + 30000).unwrap();
     assert!(said(&reset.replies, actor(&fight, "speaker").0, 438818));
-    assert!(!reset.replies.iter().any(|p| dome_effect(p, 16893)));
+    assert!(!reset.replies.iter().any(|p| dome_effect(p, 5244)));
     assert!(engine.standing_enemies().is_empty());
     engine.tick(fight.place.arrive, BRAWLER, now + 44000).unwrap();
     engine.tick(fight.place.arrive, BRAWLER, now + 46000).unwrap();

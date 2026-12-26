@@ -6,10 +6,9 @@
 use crate::abilities::effect_packets::{encode_brief_composite_effect, encode_play_composite_effect};
 
 /// (R) How long one cast shows a looping effect, in milliseconds.
-const LOOPS: [(i32, u32); 3] = [
+const LOOPS: [(i32, u32); 2] = [
     (16204, 2_500), // arrows_rain_land_loop: Volley, Volcanic Rain, Chugawug Volley
     (16291, 1_000), // lightning_blue_trail_loop: Chain Lightning
-    (5593, 5_000),  // pillar-of-fire-trailing_world_loop: Vale Fire Column burns that long
 ];
 
 pub(super) fn is_endless(effect: i32) -> bool {

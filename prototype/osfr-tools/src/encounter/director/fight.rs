@@ -2275,6 +2275,9 @@ impl Fight {
                     Action::Effect { .. } if step.on.is_none() => {
                         return Err(format!("{at}/on: effect needs an actor tag"));
                     }
+                    Action::Effect { id, attach: false } => {
+                        crate::endless_effects::warn_placed(&format!("{}{at}", self.id), [*id]);
+                    }
                     Action::Brain(Act::Say(line) | Act::Telegraph { say: line, .. })
                         if matches!(line.how, How::Green | How::White) && step.on.is_none() =>
                     {

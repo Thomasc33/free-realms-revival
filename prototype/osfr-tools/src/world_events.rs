@@ -56,6 +56,7 @@ use crate::abilities::effect_packets::{
 };
 use crate::client_areas::ClientAreas;
 use crate::encounter::animation;
+use crate::endless_effects::warn_placed;
 use crate::npc_presentation::{TALK, encode_cursors};
 use crate::players::{PlayerRegistry, SessionId, ZoneInstance};
 use crate::power_ups::Rng;
@@ -758,14 +759,19 @@ impl Builder<'_> {
         let optional = |id: Option<i32>| id.map_or(Ok(0), positive);
         let (actor, op) = match row.op {
             OpRow::Spawn { actor, effect_id } => {
+                warn_placed(&format!("world event actor {actor}"), effect_id);
                 (self.actor(&actor)?, Op::Spawn(optional(effect_id)?))
             }
             OpRow::Remove { actor, effect_id } => {
+                warn_placed(&format!("world event actor {actor}"), effect_id);
                 (self.actor(&actor)?, Op::Remove(optional(effect_id)?))
             }
             OpRow::BaseAnim { actor, id } => (self.actor(&actor)?, Op::BaseAnim(positive(id)?)),
             OpRow::PlayAnim { actor, id } => (self.actor(&actor)?, Op::PlayAnim(positive(id)?)),
-            OpRow::Effect { actor, id } => (self.actor(&actor)?, Op::Effect(positive(id)?)),
+            OpRow::Effect { actor, id } => {
+                warn_placed(&format!("world event actor {actor}"), [id]);
+                (self.actor(&actor)?, Op::Effect(positive(id)?))
+            }
             OpRow::TagOn { actor, effect_id } => {
                 (self.actor(&actor)?, Op::TagOn(positive(effect_id)?))
             }

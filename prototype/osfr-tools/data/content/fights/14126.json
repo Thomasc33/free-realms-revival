@@ -162,25 +162,25 @@
       "id": "purge_1",
       "when": {"talked": {"tag": "actor:spikes_1"}},
       "once": true,
-      "do": [{"on": "actor:spikes_1", "effect": {"id": 16981}}, {"credit": {"id": "purge", "n": 1}}]
+      "do": [{"on": "actor:spikes_1", "effect": {"id": 15210}}, {"credit": {"id": "purge", "n": 1}}]
     },
     {
       "id": "purge_2",
       "when": {"talked": {"tag": "actor:spikes_2"}},
       "once": true,
-      "do": [{"on": "actor:spikes_2", "effect": {"id": 16981}}, {"credit": {"id": "purge", "n": 1}}]
+      "do": [{"on": "actor:spikes_2", "effect": {"id": 15210}}, {"credit": {"id": "purge", "n": 1}}]
     },
     {
       "id": "purge_3",
       "when": {"talked": {"tag": "actor:spikes_3"}},
       "once": true,
-      "do": [{"on": "actor:spikes_3", "effect": {"id": 16981}}, {"credit": {"id": "purge", "n": 1}}]
+      "do": [{"on": "actor:spikes_3", "effect": {"id": 15210}}, {"credit": {"id": "purge", "n": 1}}]
     },
     {
       "id": "purge_4",
       "when": {"talked": {"tag": "actor:spikes_4"}},
       "once": true,
-      "do": [{"on": "actor:spikes_4", "effect": {"id": 16981}}, {"credit": {"id": "purge", "n": 1}}]
+      "do": [{"on": "actor:spikes_4", "effect": {"id": 15210}}, {"credit": {"id": "purge", "n": 1}}]
     }
   ],
   "rewards": {"coins": 25, "job_xp": 50, "wheel": [], "drops": []},

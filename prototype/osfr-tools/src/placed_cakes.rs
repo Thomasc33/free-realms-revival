@@ -267,6 +267,7 @@ impl Catalogue {
             if !row.valid() || file.cakes[..index].iter().any(|r| r.item_id == row.item_id) {
                 return Err(invalid(format!("invalid cake row {}", row.item_id)));
             }
+            crate::endless_effects::warn_placed(&format!("cake {}", row.item_id), row.spawn_effect_ids.iter().copied());
         }
         Ok(Self {
             rows: file.cakes.into_iter().map(Arc::new).collect(),

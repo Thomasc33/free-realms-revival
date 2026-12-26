@@ -219,7 +219,7 @@
      "evidence": "Leg Sweep foot trails for levels 1\u20135 in the client composite table. Captured packets take precedence."
     }
    ],
-   "tier_effects": [15402, 15404, 15405, 15406, 15407]
+   "tier_effects": [5275, 15395, 15397, 15398, 15400]
   },
   "wallop": {
    "name": "Wallop",
@@ -870,7 +870,7 @@
      "evidence": "Leg Sweep foot trails for levels 1\u20135 in the client composite table. Captured packets take precedence."
     }
    ],
-   "tier_effects": [15402, 15404, 15405, 15406, 15407]
+   "tier_effects": [5275, 15395, 15397, 15398, 15400]
   },
   "reckless": {
    "name": "Reckless",
@@ -1629,7 +1629,7 @@
    "legacy_ids": [62019],
    "animation": 1106,
    "description_id": 439536,
-   "effect": 16925
+   "effect": 5415
   },
   "archer_s_shot": {
    "name": "Archer's Shot",
@@ -2082,7 +2082,7 @@
      "who": "self"
     }
    ],
-   "effect": 16184,
+   "effect": 16324,
    "icon_id": 22960,
    "source": [
     {
@@ -2136,7 +2136,7 @@
      "status": "root"
     }
    ],
-   "effect": 16218,
+   "effect": 16219,
    "icon_id": 22945,
    "source": [
     {
@@ -2938,7 +2938,7 @@
      "who": "self"
     }
    ],
-   "effect": 16169,
+   "effect": 5408,
    "icon_id": 22981,
    "source": [
     {
@@ -3275,7 +3275,7 @@
    "range": 15.0,
    "power5": 4732,
    "hits": 3,
-   "effect": 5378,
+   "effect": 4012,
    "icon_id": 23008,
    "legacy_ids": [62005],
    "source": [
@@ -4019,7 +4019,7 @@
    "shape": "single",
    "range": 10.0,
    "power5": 2609,
-   "effect": 5333,
+   "effect": 5408,
    "icon_id": 14434,
    "source": [
     {
@@ -4690,7 +4690,7 @@
     "ms": 6000,
     "status": "burn"
    },
-   "effect": 5479,
+   "effect": 5361,
    "icon_id": 281,
    "source": [
     {
@@ -5525,7 +5525,7 @@
    "class": "super_standard",
    "power5": 8302,
    "shape": "near",
-   "effect": 5378,
+   "effect": 4012,
    "job": 32,
    "kind": "super",
    "ability_id": 62681,
@@ -5580,7 +5580,7 @@
    "power5": 8302,
    "shape": "near",
    "heal_pct": 11,
-   "effect": 5378,
+   "effect": 4012,
    "job": 32,
    "kind": "super",
    "ability_id": 62683,
@@ -5631,7 +5631,7 @@
    "power5": 4732,
    "shape": "near",
    "hits": 3,
-   "effect": 5378,
+   "effect": 4012,
    "job": 32,
    "kind": "super",
    "ability_id": 62685,
@@ -6939,7 +6939,7 @@
    "range": 15.0,
    "power5": 6143,
    "hits": 3,
-   "effect": 5378,
+   "effect": 4012,
    "icon_id": 23008,
    "legacy_ids": [62005],
    "source": [
@@ -6968,7 +6968,7 @@
    "shape": "front",
    "range": 10.0,
    "power5": 3391,
-   "effect": 5333,
+   "effect": 5408,
    "icon_id": 14458,
    "source": [
     {
@@ -7066,7 +7066,7 @@
      "evidence": "Leg Sweep foot trails for levels 1\u20135 in the client composite table. Captured packets take precedence."
     }
    ],
-   "tier_effects": [15402, 15404, 15405, 15406, 15407]
+   "tier_effects": [5275, 15395, 15397, 15398, 15400]
   },
   "old_school_incision": {
    "name": "Incision",

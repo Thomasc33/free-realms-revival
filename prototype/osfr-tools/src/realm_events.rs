@@ -665,6 +665,8 @@ impl Event {
                 return Err("a bell needs every_minutes and a place with a bell spot".into());
             }
         }
+        let shown = self.show.iter().flat_map(|show| show.effects.iter().copied());
+        crate::endless_effects::warn_placed(&format!("realm event {}", self.key), shown);
         if self.show.as_ref().is_some_and(|show| !show.effects.is_empty() && show.every_ms < 250) {
             return Err("a show's effects need every_ms of at least 250".into());
         }
