@@ -7,6 +7,7 @@
 -- 6. Every way to the membership sales page, which sells nothing here, says that all are members.
 -- 7. The welcome window's "Update Notes" are ours instead of the hotfix of February 2014.
 -- 8. The welcome window's "Daily Activity" and the calendar's chest start the Daily Wheel.
+-- 9. The bars come back when the window for picking a pet, house or mount closes.
 local CASH, closing = "realm sc 5000", 0
 
 -- "Buy" and "Add Station Cash" enter the same state, so the pointer tells them apart.
@@ -238,6 +239,21 @@ for window, button in pairs({ [WelcomeHandler] = "ShowActivityCalander", [Activi
     if event == button then return dailyWheel(self) end
     return windowEvent(self, event, ...)
   end
+end
+
+-- The window for picking a pet, house or mount can keep the bars away when it closes, for the shop to open.
+-- The last house tile asks for that after closing, so the next window to close left the bars away for good.
+local openPicker = BrowserV2.ShowWindow
+function BrowserV2.ShowWindow(self, ...)
+  self.SuppressRestore = false
+  return openPicker(self, ...)
+end
+
+-- A picked pet brings its own window with it. When the server refuses the pet, nothing brought the bars back.
+local pick = BrowserV2.OnUserEvent
+function BrowserV2.OnUserEvent(self, event, ...)
+  if event == "SelectPet" then back = 60 end -- about a second (R), so the bars do not flash up before the pet comes
+  return pick(self, event, ...)
 end
 
 local NOTES, BODY = "Version 0.7.0", "Welcome! Battles, quests, shops and the card game have been "

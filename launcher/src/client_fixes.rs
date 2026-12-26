@@ -25,8 +25,9 @@ use std::{fs, path::Path};
 const SCRIPTS: Fix = Fix {
     path: "UI/ScriptsBase.bin",
     original: "d301f2c4206db9c2a5714d79b703914763383edd5918dd2087fcb6e1c661956d",
-    fixed: "e99f07b37989efba0d72a85ae4087dc9e983c2cf790739904396aec0c3712708",
+    fixed: "ed88e89c6c90732503d6f1425566db2b256c1c2e8b5c0a06e7f27ff1922d8c35",
     previous: &[
+        "e99f07b37989efba0d72a85ae4087dc9e983c2cf790739904396aec0c3712708",
         "4413c0b8a6caea97bff9c7bf79d5488ccd01191a9f3b6901cc118fc88798de44",
         "9481c4abc26d3f62f5eb0b9629117d5971c1a23f5c240601a2c30d2ec82bf215",
         "373edb38a274cf4dd73f2d9bf0740a2c50ea3f464858cc01316f142b77552025",
