@@ -933,6 +933,14 @@ impl Launcher {
         self.servers.get(self.selected).is_some_and(Server::is_local) && self.launcher_dir.is_some()
     }
 
+    /// The player picks this server. The own world does not start by itself any more once its download ends.
+    fn pick_server(&mut self, index: usize) {
+        if index != self.selected {
+            self.play_after_server = false;
+        }
+        self.selected = index;
+    }
+
     /// The download of the own world stops, and what is here stays. PLAY goes on with it.
     fn pause_world(&mut self) {
         self.play_after_server = false;
@@ -1667,7 +1675,8 @@ impl Launcher {
         while self.servers.len() >= 16 {
             self.servers.remove(1);
         }
-        self.selected = register_joined_profile(joined, &mut self.servers, &mut self.profiles);
+        let index = register_joined_profile(joined, &mut self.servers, &mut self.profiles);
+        self.pick_server(index);
         let name = self.servers[self.selected].name.clone();
         self.book.joined(&joined.profile, &joined.address, &name);
     }
@@ -3195,6 +3204,14 @@ mod tests {
         app.play();
         app.servers[app.selected].address = own;
         assert!(!app.play_after_server);
+        // The same when another server is only picked.
+        let own = app.selected;
+        app.play_after_server = true;
+        app.pick_server(own);
+        assert!(app.play_after_server, "still the same one");
+        app.pick_server(own + 1);
+        assert!(!app.play_after_server);
+        app.pick_server(own);
         finish(&mut app, Ok(outcome()), true);
         assert_eq!(app.message, "Press DOWNLOAD CLIENT on the Play tab first.");
         assert!(!app.play_after_server && app.server_job.is_none() && app.pending_local.is_none());

@@ -775,7 +775,7 @@ impl Launcher {
                     .is_ok_and(|p| Some(p.server_identity) == identity)
         });
         if let Some(index) = known {
-            self.selected = index;
+            self.pick_server(index);
             // The details may name a new account address. One that was only guessed changes nothing:
             // the saved one may lead through a tunnel.
             let broker = self.join_broker.trim();
@@ -1714,7 +1714,7 @@ impl Launcher {
                             let row = row.on_hover_text(&self.servers[index].address);
                             self.record_focus(FocusTarget::RealmRow(index), &row);
                             if row.clicked() {
-                                self.selected = index;
+                                self.pick_server(index);
                             }
                         }
                         });
