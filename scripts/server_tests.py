@@ -80,7 +80,8 @@ def read_result(code: int | None, said: str) -> dict[str, str]:
     for name in failed:
         text = re.search(rf"^---- {re.escape(name)} stdout ----\n(.*?)(?=^---- .+ stdout ----$|^failures:$)", said,
                          re.MULTILINE | re.DOTALL)
-        texts[name] = text[1].strip()[:1500] if text else ""
+        words = text[1].strip() if text else ""
+        texts[name] = words if len(words) < 6000 else f"{words[:2000]}\n[...]\n{words[-4000:]}"
     return texts
 
 
