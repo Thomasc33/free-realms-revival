@@ -505,6 +505,18 @@ static void __thiscall clear_cookies(void *help) {
 __attribute__((naked)) static void no_browser(void) { __asm__("addl $4, %esp\n xorl %eax, %eax\n ret $12"); }
 __attribute__((naked)) static void no_browser_start(void) { __asm__("addl $4, %esp\n xorl %eax, %eax\n ret $20"); }
 
+/* one thread at a time at the graphics card */
+
+// Update gives the render lock back (0090d3cd) and only then draws the waiting portraits, while the loading screen may be drawing
+// from its own thread: both use one list of settings to send, and one that is lost there is never sent again. So the portraits ask
+// for the same lock, as the world and the loading screen do: whoever does not get it leaves its picture out until the next frame.
+static void __thiscall portraits(char *manager) {            // 0090d442; the manager keeps the client at 4
+    char *client = manager ? *(char **)(manager + 4) : 0, *base = client ? *(char **)(client + 0x20) : 0;
+    if (!base || !((char (__thiscall *)(void *))0x00fc45c0)(base + 0x66f20)) return;       // tries, never waits
+    ((void (__thiscall *)(void *))0x00b50330)(manager);
+    ((void (__thiscall *)(void *))0x00fc4610)(base + 0x66f20);
+}
+
 /* before anything else: real pixels on a large screen, instead of a picture that Windows enlarges */
 
 __attribute__((naked, used)) void start(void) { __asm__("call %P0\n movl $0x00d83687, %%eax\n jmp *%%eax" :: "i"(entry)); }
@@ -570,4 +582,5 @@ __attribute__((used, section(".hooks"))) static const struct { int kind, at, was
     { POINTER, 0, 0x00c277f0, edit_get_info },
     { POINTER, 0, 0x00c27870, edit_set_size },
     { POINTER, 0, 0x00c27e80, edit_set_placement },
+    { CALL, 0x0090d442, 0x00b50330, portraits },
 };

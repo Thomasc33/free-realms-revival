@@ -17,7 +17,7 @@ const PROGRAM: Fix = Fix {
     path: "FreeRealms.exe",
     original: "26cc1c522a45e71fb57882da515f65bac45c8c8b8c7e740c0cea81c52a733351",
     // `tools/client-fixes/interface_scale.py` prints it.
-    fixed: "a8b83c5034b1fdd8ff9027055cf88a1892a7a1f8e015a7dc6c348d358b2c6672",
+    fixed: "a0ab6cb171fb06f9c25da1f054bae48777791a428c2192e1608bc69a84ec839b",
     // Every later patch must list here the `fixed` hash of each one that was released, or players who
     // have that program keep it.
     previous: &[
@@ -29,6 +29,7 @@ const PROGRAM: Fix = Fix {
         "cf82806717260bdb99a99024826f57d9881ac31ea3f2e018455d94b9dd73a260",
         "c8bcf710af5d9282b49de44db2a9000692f6d7170ddcecb790dfe0d069677ae5",
         "c4cc5055877a01f5de3c71bae14b1872c7a5cb793ed31f360bb831cf86dd3e06",
+        "a8b83c5034b1fdd8ff9027055cf88a1892a7a1f8e015a7dc6c348d358b2c6672",
     ],
     make: |program| patched(program, include_bytes!("../../tools/client-fixes/interface_scale.patch")),
 };
@@ -114,6 +115,27 @@ mod tests {
         assert!(patched(b"abcde", &patch[..patch.len() - 1]).is_none());
         assert!(patched(b"abcde", &edit(4, b"past the end")).is_none());
         assert!(patched(b"abcde", &edit(u32::MAX, b"x")).is_none());
+    }
+
+    /// The call at 0090d442 has to reach our code, and that has to try the render lock (00fc45c0), draw the portraits
+    /// (00b50330) and give the lock back (00fc4610), in this order. Without the lock the 3D picture can break for good.
+    #[test]
+    fn the_portraits_are_drawn_under_the_render_lock() {
+        let mut rest: &[u8] = include_bytes!("../../tools/client-fixes/interface_scale.patch");
+        let number = |bytes: &[u8], at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
+        let mut edits = std::collections::HashMap::new();
+        while !rest.is_empty() {
+            let end = 8 + number(rest, 4) as usize;
+            edits.insert(number(rest, 0), &rest[8..end]);
+            rest = &rest[end..];
+        }
+        // The program ends at 25,067,520 bytes in the file and at 01ce6000 in memory; there our code begins.
+        let code = edits[&25_067_520];
+        let target = 0x0090_d447_u32.wrapping_add(number(edits[&0x0050_d443], 0));
+        let hook = &code[(target - 0x01ce_6000) as usize..][..96];
+        let place = |function: u32| hook.windows(4).position(|bytes| bytes == function.to_le_bytes()).unwrap();
+        let (tried, drawn, released) = (place(0x00fc_45c0), place(0x00b5_0330), place(0x00fc_4610));
+        assert!(tried < drawn && drawn < released);
     }
 
     #[test]
