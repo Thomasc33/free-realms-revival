@@ -1249,8 +1249,10 @@ fn the_house_options_toggle_rename_and_survive_a_reload() {
     let mut accepted = name("Seaside Rest");
     *accepted.last_mut().unwrap() = 1;
     assert_eq!((out.changed, out.replies[0].encode_inner().unwrap()), (true, accepted));
-    let out = service.handle(OWNER, &name("Fuck House"), &mut stock).unwrap();
-    assert!(!out.changed && out.replies[0].encode_inner().unwrap().ends_with(&[0]));
+    for refused in ["Fuck House", "<b>Big</b> House"] {
+        let out = service.handle(OWNER, &name(refused), &mut stock).unwrap();
+        assert!(!out.changed && out.replies[0].encode_inner().unwrap().ends_with(&[0]));
+    }
     // Cut, overlong and trailing bodies are refusals.
     for bad in [frame(17, &[]), frame(17, &[5, 0, 0, 0, 65]), name(&"a".repeat(500)), frame(12, &[1])] {
         assert!(service.handle(OWNER, &bad, &mut stock).is_err());

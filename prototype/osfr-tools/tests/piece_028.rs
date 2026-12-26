@@ -202,6 +202,7 @@ fn seed_housing() -> (Housing, [u64; 2]) {
             level: 3,
         }],
         locked: false,
+        options: Default::default(),
     };
     housing
         .replace_saved_fixtures(first, first_snapshot)
@@ -220,6 +221,7 @@ fn seed_housing() -> (Housing, [u64; 2]) {
         surfaces: Default::default(),
         permissions: Vec::new(),
         locked: true,
+        options: Default::default(),
     };
     housing
         .replace_saved_fixtures(second, second_snapshot)

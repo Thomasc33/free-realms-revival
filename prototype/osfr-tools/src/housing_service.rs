@@ -2018,9 +2018,10 @@ impl HousingService {
             Request::DeclineInvite => Ok(ServiceOutcome::default()),
             Request::SetName(name) => {
                 let house_guid = self.house_of(actor_guid)?;
-                // An empty name goes back to the property's own.
-                let accepted =
-                    !name.chars().any(char::is_control) && !crate::name_filter::refuses(&name);
+                // An empty name goes back to the property's own. Visitors' clients would read
+                // `<` and `>` as markup; the public directory refuses them too.
+                let accepted = !name.contains(|c: char| c.is_control() || matches!(c, '<' | '>'))
+                    && !crate::name_filter::refuses(&name);
                 if accepted {
                     (self.housing).set_options(actor_guid, house_guid, |options| {
                         options.name.clone_from(&name);

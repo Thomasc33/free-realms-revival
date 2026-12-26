@@ -270,6 +270,7 @@ pub fn migrate(
                 surfaces: Default::default(),
                 permissions: lot.permissions,
                 locked: lot.locked,
+                options: Default::default(),
             });
         }
         return Ok((canonical_bytes(properties)?, report));
