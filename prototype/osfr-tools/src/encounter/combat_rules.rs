@@ -104,12 +104,17 @@ pub struct ExitDoor {
     /// How long walking into the new door does nothing; a click always works.
     pub walk_in_ms: u64,
     /// A lone player who ran through it in that time leaves when it is over, unless they are this
-    /// many metres back on the side they came from.
+    /// many metres back on the side they came from. An `exit` block without it (0.7.0) takes 4.
+    #[serde(default = "turn_back_m")]
     pub turn_back_m: f32,
     /// On the screen and in chat when it opens.
     pub won_text: String,
     /// The answer to a click from too far away.
     pub far_text: String,
+}
+
+fn turn_back_m() -> f32 {
+    4.0
 }
 
 /// The row of a difficulty; one outside 1..5 reads the nearest.
@@ -309,6 +314,11 @@ mod tests {
         let changed = directory("changed", Some(r#"{"basic_gate_ms": 700}"#));
         let rules = CombatRules::load(&changed).unwrap();
         assert_eq!((rules.basic_gate_ms, rules.energy.max), (700, 100));
+        // A host's 0.7.0 file replaces the whole `exit` block and does not know `turn_back_m`.
+        let mut exit = serde_json::from_str::<serde_json::Value>(SHIPPED).unwrap()["exit"].take();
+        exit.as_object_mut().unwrap().remove("turn_back_m").unwrap();
+        let older = directory("older", Some(&serde_json::json!({ "exit": exit }).to_string()));
+        assert_eq!(CombatRules::load(&older).unwrap().exit, CombatRules::parse(None).unwrap().exit);
         for (name, bad) in [
             ("json", "not json"),
             ("key", r#"{"basic_gate": 650}"#),
@@ -323,7 +333,7 @@ mod tests {
             assert!(CombatRules::load(&dir).is_err(), "{name}");
             let _ = fs::remove_dir_all(dir);
         }
-        for dir in [none, changed] {
+        for dir in [none, changed, older] {
             let _ = fs::remove_dir_all(dir);
         }
     }
