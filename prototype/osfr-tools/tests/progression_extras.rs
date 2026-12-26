@@ -807,7 +807,6 @@ fn shipped_achievement_rules_join_every_title_by_name() {
 const WAITING: &[(&str, &str)] = &[
     ("quest_title", "the wiki questline's last quest has no record in the quest files"),
     ("enemy_missing", "no enemy of that name exists in the enemy or fight files"),
-    ("recipes_unlearnable", "learn_recipe refuses recipes with no pattern item; quests teach 8 of 36"),
     ("questline", "the questline has no quest records yet"),
     ("pvp_duel_won", "there is no player-versus-player duel"),
     ("pvp_duel_won_with_gleam", "no PvP duel and no Gleam Strength buff"),
@@ -1153,6 +1152,32 @@ fn the_150_4_packet_reads_back_the_way_the_client_reads_it() {
         assert_eq!(bar == 1.0, this_done, "the bar is full only when done");
     }
     assert_eq!(reader.at, packet.len(), "the reader consumes exactly the packet");
+}
+
+/// The window lists no row without a trigger, nor a sum that needs such rows.
+#[test]
+fn the_window_promises_no_achievement_that_cannot_be_earned() {
+    let bindings =
+        AchievementBindings::load(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/content"))
+            .unwrap();
+    let sent: BTreeSet<&str> = bindings.client_rows().iter().map(|r| r.key.as_str()).collect();
+    let mut hidden = 0;
+    for rule in bindings.rules() {
+        if rule.counter_key.starts_with("waiting:") {
+            hidden += 1;
+            assert!(!sent.contains(rule.key.as_str()), "{} is listed", rule.key);
+            assert_eq!(rule.client_id, None, "{} would send progress", rule.key);
+        }
+    }
+    assert!(hidden > 0);
+    // Six "Master of ..." sums of card game rows go with their parts; the two whose parts can be
+    // earned stay.
+    let listed = |name: &str| sent.iter().any(|key| key.ends_with(name));
+    for gone in ["spheres", "card-types", "battles", "turns", "destruction", "points"] {
+        assert!(!listed(&format!("master-of-{gone}")), "{gone}");
+    }
+    assert!(listed("master-of-victories") && listed("master-of-minutes"));
+    assert!(listed("sunny-smithy"));
 }
 
 #[test]

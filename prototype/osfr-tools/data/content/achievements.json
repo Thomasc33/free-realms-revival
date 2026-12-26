@@ -869,7 +869,7 @@
       "name": "Sunny Smithy",
       "description": "Collect all of the Sunstone Valley Blacksmithing Recipes.",
       "threshold": 1,
-      "counter_key": "waiting:recipes_unlearnable:blacksmith_ge100",
+      "counter_key": "recipes_all:blacksmith:ge100",
       "client_trophy_id": null,
       "reward": {
         "wiki_text": "Platinum Trophy - 25 Points; Title: Sunny Smithy",
@@ -10858,8 +10858,8 @@
     "provenance": "(R) Mapping of wiki text onto the server events and saved state that already exist. Counter keys are data bindings, not recovered original server bindings.",
     "retired_rows": 5,
     "retired_reason": "Pet Trainer was removed 2009-12-14 (fandom Pet_Trainer; fanbyte Obsolete Jobs); its five rank rows have no trigger on purpose (A-V check).",
-    "live_rows": 275,
-    "waiting_rows": 51,
+    "live_rows": 276,
+    "waiting_rows": 50,
     "counter_classes": {
       "coins_rewarded": 3,
       "completed_of": 11,
@@ -10888,15 +10888,15 @@
       "quest_completed_count": 5,
       "quest_done": 23,
       "quest_repeat_completions": 4,
-      "recipes_all": 1,
+      "recipes_all": 2,
       "retired": 5,
       "rocket_launched": 1,
       "style_card_equipped": 1,
       "tcg_win": 4,
       "tcg_win_under": 4,
-      "waiting": 51
+      "waiting": 50
     },
-    "counter_vocabulary": "job_rank:<job>, quest_completed_count, dungeon_clear:<dungeon> (needs a fight in the dungeon record), kill:<region>:<enemy name part> (region 0 = anywhere; names from enemies.json and the fight files), minigame_win:<id>|<id> (a winning settle: MinigameResult, or the id-only win of a song/cooking run), pet_trick, consumable_use, tcg_win, tcg_win_under:<s>, join_dance_team:<team>, quest_done:<id> (an enabled quest), completed_of:<nnn>|<nnn> (a sum of other rows), job_rank_max, opening_complete, pets_owned, mounts_owned, mounts_owned_of:<mount id>|<mount id>, recipes_all:blacksmith:lt100; group_clear:<dungeon> (the same clear by a full group, counted when the last goal falls), coins_rewarded (coins paid by quests, battles, minigames and prizes; a sale or a staff gift is not a reward, and an old save starts at zero), marketplace_visited (the store screen's own opening request 66/38), costume_shop_visited (standing at the Dress Up! sign while Halloween runs), cow_tipped, rocket_launched, event_repeats_each:<live_event> (1 when every repeatable quest of the event was finished once), waiting:<event> is raised by a game or hook that does not exist yet (reason table in tests/progression_extras.rs); retired:<reason> has no trigger on purpose.",
+    "counter_vocabulary": "job_rank:<job>, quest_completed_count, dungeon_clear:<dungeon> (needs a fight in the dungeon record), kill:<region>:<enemy name part> (region 0 = anywhere; names from enemies.json and the fight files), minigame_win:<id>|<id> (a winning settle: MinigameResult, or the id-only win of a song/cooking run), pet_trick, consumable_use, tcg_win, tcg_win_under:<s>, join_dance_team:<team>, quest_done:<id> (an enabled quest), completed_of:<nnn>|<nnn> (a sum of other rows), job_rank_max, opening_complete, pets_owned, mounts_owned, mounts_owned_of:<mount id>|<mount id>, recipes_all:blacksmith:lt100 or :ge100; group_clear:<dungeon> (the same clear by a full group, counted when the last goal falls), coins_rewarded (coins paid by quests, battles, minigames and prizes; a sale or a staff gift is not a reward, and an old save starts at zero), marketplace_visited (the store screen's own opening request 66/38), costume_shop_visited (standing at the Dress Up! sign while Halloween runs), cow_tipped, rocket_launched, event_repeats_each:<live_event> (1 when every repeatable quest of the event was finished once), waiting:<event> is raised by a game or hook that does not exist yet (reason table in tests/progression_extras.rs); retired:<reason> has no trigger on purpose.",
     "observed_counters": "quest_repeat_completions:<id> and event_repeat_completions:<live_event> count completed repeatable turn-ins, not accepts. style_card_equipped needs a committed look; item_equipped:<item id> needs an owned worn instance (Spectral Spectacles: quest 3957541). house_visited needs foreign lot entry; house_customized a saved wall or floor; house_items_max counts fixtures in one owned lot.",
     "event_notes": "Event counters add amounts. Rows that mean a maximum (tcg_battle_margin, tcg_game_turns, tcg_point_margin) must be raised by a later hook as a value to compare, not as increments. Every group member gets +1 for each battle kill, the same as quest credit (R): in a group of four the 500-kill rows fill four times as fast.",
     "item_rewards": {

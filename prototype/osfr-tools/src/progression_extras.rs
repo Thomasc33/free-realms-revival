@@ -307,6 +307,7 @@ impl AchievementBindings {
         let mut title_bindings = Vec::new();
         let mut claim_bindings = Vec::new();
         let mut client_rows = Vec::new();
+        let waiting_rows = unearnable_rows(&achievements.definitions);
         for definition in achievements.definitions {
             let (Some(client_id), Some(counter_key), Some(threshold)) = (
                 definition.client_id,
@@ -322,7 +323,9 @@ impl AchievementBindings {
             // (R) A row with no name text id is left out of the window (150/4) and never sent a
             // 150/7 or 150/3: the client would show it blank. It is still counted and saved
             // server-side, and appears once a name id exists.
-            let named = definition.name_id.filter(|id| *id != 0);
+            // A `waiting:` row has no trigger in this version, so the window does not promise it.
+            let named = (definition.name_id)
+                .filter(|id| *id != 0 && !waiting_rows.contains(&definition.key));
             if let Some(name_id) = named {
                 client_rows.push(AchievementClientRow {
                 key: definition.key.clone(),
@@ -500,6 +503,29 @@ impl AchievementBindings {
     pub fn job_slug(&self, profile_id: i32) -> Option<&str> {
         self.job_slugs.get(&profile_id).map(String::as_str)
     }
+}
+
+/// Keys of the rows nobody can complete yet: `waiting:<event>`, and a `completed_of` sum that
+/// needs more rows than can be completed.
+fn unearnable_rows(definitions: &[AchievementDefinitionContent]) -> BTreeSet<String> {
+    let number = |key: &str| key.split(':').nth(2).and_then(|n| n.parse::<u32>().ok());
+    let counter = |row: &AchievementDefinitionContent| row.counter_key.clone().unwrap_or_default();
+    let mut rows: BTreeSet<String> = (definitions.iter())
+        .filter(|row| counter(row).starts_with("waiting:"))
+        .map(|row| row.key.clone())
+        .collect();
+    let numbers: BTreeSet<u32> = rows.iter().filter_map(|key| number(key)).collect();
+    for row in definitions {
+        if let Some(parts) = counter(row).strip_prefix("completed_of:") {
+            let open = (parts.split('|').filter_map(|n| n.parse().ok()))
+                .filter(|n| !numbers.contains(n))
+                .count();
+            if row.threshold.is_some_and(|needed| (open as u64) < u64::from(needed)) {
+                rows.insert(row.key.clone());
+            }
+        }
+    }
+    rows
 }
 
 fn collect_fight_ids(value: &serde_json::Value, out: &mut BTreeSet<u32>) {
