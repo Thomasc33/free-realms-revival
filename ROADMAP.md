@@ -17,8 +17,8 @@ Most quests and battles were tested by programs and never played to the end by a
 | Duels between players, outside the card game | not built; four achievements wait for it |
 | Leaderboards | not built |
 | Farming on your own lot | not built; the farm plots out in the world start the Harvesting game |
-| Treasure War, the second card game | closed, the row in the Games window stays grey |
-| Racing Tutorial | its texts and track are not recovered, the row stays grey |
+| Treasure War, the second card game | closed |
+| Racing Tutorial | its texts and track are not recovered |
 | Pet Trainer job | the original removed it in December 2009 |
 | "Tides of Change" (Seaside) and "A Brewing Darkness" (Wugachug) | planned for a later version |
 | Card tournaments, and watching other people's card matches | not built |
@@ -31,13 +31,13 @@ Most quests and battles were tested by programs and never played to the end by a
 
 1,195 of 1,296 quests are switched on, 87 of them only during a season or event. They run from the opening story to the job lines. In our data, no quest that is on waits for one that is off. There are 137 travel points in ten regions, and every person you can click has something to say. Many of those lines are new and ours (R).
 
-**Rough:** the end of the first battle is confusing, because the way out is not in view. "Take Me There" sometimes only turns your character. With 100 open quests you get no new ones, and nothing tells you why.
+**Rough:** "Take Me There" sometimes only turns your character. With 100 open quests you get no new ones until you finish one or give one up.
 
 ### Combat, dungeons and jobs
 
-The six combat jobs work: Brawler, Archer, Medic, Ninja, Warrior and Wizard. There are 131 entrances to battles and dungeons. A scripted player who could not be hurt won all of them. That proves they can be finished, not that they are fair.
+The six combat jobs work: Brawler, Archer, Medic, Ninja, Warrior and Wizard. There are 131 entrances to battles and dungeons. A scripted player who could not be hurt won all of them. That proves they can be finished, not that they are fair. When you win, an exit door opens near you. We have watched that in the first battle, three times out of three.
 
-**Rough:** the balance rests on a simulator. In it, a lone hero lost 29 battles and ran out of time in 10. Levelling a combat job is slow once its quests are done.
+**Rough:** the balance rests on a simulator. In a full count in December 2026, a lone hero lost 29 battles and ran out of time in 10. Some battles have been made easier since. Levelling a combat job is slow once its quests are done.
 
 ### Groups, guilds, friends and trade
 
@@ -55,7 +55,7 @@ Mining, harvesting, cooking, forging, smelting, mail sorting, chess, checkers, s
 
 ### Pets, rides and houses
 
-113 kinds of pets with care and tricks, and 92 rides. Everybody owns a first house, and 24 of 31 lots are open. You can decorate, visit others and use the house directory.
+113 kinds of pets with care and tricks, and 92 rides. Everybody owns a first house, and 24 of 31 lots are open. You can decorate, hang pictures on the walls, name your house, lock it, visit others and use the house directory.
 
 **Rough:** 143 pet items cannot be found anywhere yet. Seven lots stay closed, for example because we could not match them to a place.
 

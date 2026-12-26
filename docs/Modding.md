@@ -137,7 +137,7 @@ changes itself. The Mods page tells you when a file was left out, and why.
 
 ## World changes
 
-These work in **your own world** (Local realm and Host) and on a server you run. They do nothing when you join someone
+These work in **your own world** (**Your own world** on the Play tab, and Host) and on a server you run. They do nothing when you join someone
 else's server: there, the host's rules count.
 
 The world is described in text files called JSON. To change one, make a file with the same name in your mod's `server`

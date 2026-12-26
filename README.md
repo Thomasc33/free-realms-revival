@@ -32,7 +32,7 @@ The original Free Realms service closed in 2014. This project pairs the 2014 Win
 
 1. **Install the launcher.** Choose your platform on the [download page](https://thomasc33.github.io/free-realms-revival/download.html). On 64-bit Windows, use `FreeRealmsRevival-Setup-x64.exe`.
 2. **Get the game.** Open **Play** and select **Download Client**. If you already have a copy, open **Settings** and select the folder containing `FreeRealms.exe`.
-3. **Start playing.** On **Play**, select **Change**, choose **Local realm** and press **PLAY NOW!** The launcher downloads and checks the server on first use. Your first login creates your account.
+3. **Start playing.** On **Play**, the box above the button says **Your own world**. If it does not, select **Change** and choose it. Press **PLAY NOW!** The launcher downloads and checks the server on first use. Your first login creates your account.
 
 You can pause the client download and resume it later. On Windows, the default game folder is `%LOCALAPPDATA%\FreeRealmsExpanded\client`. The older folder name keeps existing installations and settings working.
 
@@ -52,7 +52,7 @@ Before joining an unfamiliar realm or opening yours to the public, read the [pla
 
 ## What's new
 
-The launcher on `main` downloads prebuilt asset packs from Cloudflare R2. The current snapshot transfers about **3.1 GB** and takes about **5 GB** on disk. The server adds about 0.7 GB. Have about 8 GB free. The launcher checks each chunk against a SHA-256 digest and can reuse intact parts of a damaged pack during repair.
+The launcher on `main` downloads prebuilt asset packs from Cloudflare R2. The current snapshot transfers about **3.1 GB** and takes about **5 GB** on disk. The server adds about 0.7 GB. With both, plan for 6.5 GB on your disk, or about 8 GB on a Mac or on Linux, where Wine needs room too. The launcher checks each chunk against a SHA-256 digest and can reuse intact parts of a damaged pack during repair.
 
 See the [release notes](https://github.com/Thomasc33/free-realms-revival/releases) for what ships in each published build. The [snapshot guide](launcher/R2.md) explains how maintainers package and verify the client.
 

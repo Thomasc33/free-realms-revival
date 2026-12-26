@@ -159,8 +159,8 @@ The game's own network traffic is not encrypted (the original client's protocol)
 ### No client yet?
 
 **Play → Download Client** installs the game and its completed asset packs into
-`%LOCALAPPDATA%\FreeRealmsExpanded\client`. Allow about 3.1 GB of downloads and 8 GB on disk,
-the server included.
+`%LOCALAPPDATA%\FreeRealmsExpanded\client`. Allow about 3.1 GB of downloads and 6.5 GB on disk,
+the server included, or about 8 GB on a Mac or on Linux, where Wine needs room too.
 The launcher checks the Cloudflare R2 index against a built-in SHA-256 digest, verifies each
 downloaded chunk and checks every file before replacing it. Resume and repair reuse verified
 chunks from partial and installed packs. If the index is unreachable on an empty install, the
