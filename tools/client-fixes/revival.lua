@@ -69,17 +69,42 @@ local function membership(page)
   return page == MarketplaceEnum.MEMBERSHIP or page == MarketplaceEnum.MEMBERSHIP_SC
 end
 
+local MEMBER = "Everyone is a member here, for free. Every job, quest and game is open to you."
+
+-- Many windows close themselves, bars and map still away, and leave it to the shop to bring those
+-- back. Each window that has the screen is in Context; "ShowMain" and "ShowMinigame" are the client's
+-- own notes there that the bars must return.
+local back = 0
+local function bringBack()
+  local top = Client.ContextDepth > 0 and Context.mList[Client.ContextDepth].Name
+  if top == "ShowMain" or top == "ShowMinigame" then
+    Context:CallQuit(true)
+  elseif not top and not HUD.mainShown and not ActivityPortal.isShown and not WelcomeHandler.isVisible then
+    if not HUD.inMiniGame then
+      HUD:showMain()
+    elseif not ScoreScreen.isActive and not MinigameStartScreen.visible then
+      HUD:showMinigame()
+    end
+  end
+end
+
 -- Every "Membership" and "Upgrade" button of the interface opens the shop on that page.
 for _, name in ipairs({ "Show", "SetMarketplaceState" }) do
   local show = MarketplaceHandler[name]
   MarketplaceHandler[name] = function(self, page, ...)
     if membership(page) then
-      tell("You are a member!", "Everyone is a member here, for free. Every job, quest and game is open to you.")
+      tell("You are a member!", MEMBER)
+      back = 3
       return
     end
     return show(self, page, ...)
   end
 end
+
+-- These two put a minigame's start or score screen away first; now it just stays.
+local function member() tell("You are a member!", MEMBER) end
+MinigameStartScreen.UpgradeButtonRelease, MinigameStartScreen.HideToMembership = member, member
+ScoreScreen.HideToUpgrade = member
 
 local addButton = NavigationHandler.AddButton
 function NavigationHandler.AddButton(self, icon, label, value, ...)
@@ -91,6 +116,10 @@ local update = OnUpdate
 function OnUpdate(...)
   update(...)
   tellNext()
+  if back > 0 then
+    back = back - 1
+    if back == 0 then pcall(bringBack) end
+  end
   if closing > 0 then
     closing = closing - 1
     if closing == 0 then
@@ -169,6 +198,13 @@ end
 function WebBrowserHandler.Show(self)
   self.isMarket, self.isAddFundsChina, self.launchExternal, self.isNavigateUri, self.uri = false, false, false, false, nil
   tell("Ask for Help", 'Press "Get started" in the Free Realms Revival launcher. The guide there helps with playing, hosting and problems.')
+end
+
+-- The "?" of the top bar put the bars and the map away for the web page.
+local utilEvent = FRUtilNavigation.OnUserEvent
+function FRUtilNavigation.OnUserEvent(self, event, ...)
+  if event == "helpButtonClicked" then return WebBrowserHandler:Show() end
+  return utilEvent(self, event, ...)
 end
 
 -- The minigames' "How to Play" page asks for this one, which the client never had.

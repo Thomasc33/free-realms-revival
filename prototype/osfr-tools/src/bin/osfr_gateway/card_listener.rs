@@ -54,6 +54,8 @@ const DECK_LOG_BYTES: usize = 160;
 /// (R) Deck saves and deletes one card window may make: more than a player needs, few enough
 /// that a client looping them cannot keep the realm writing its save.
 const MAX_DECK_COMMANDS: u32 = 128;
+/// (R) Requests for player pictures one card window gets answered: a window asks a few times per table.
+const MAX_AVATAR_REQUESTS: u32 = 200;
 
 /// (R) More than the longest match sends; a peer that leaves more than this unread is closed.
 const MAX_UNSENT: usize = 4 << 20;
@@ -704,6 +706,9 @@ impl Connection {
                         .then(|| osfr_tools::trace::hex_prefix_len(body, false, DECK_LOG_BYTES))
                         .flatten();
                     events.push(json!({"event":"card_avatar_request","character":character,"account":account,"ids":ids,"head":head}));
+                }
+                if self.avatar_requests > MAX_AVATAR_REQUESTS {
+                    return Some(Ok(Vec::new()));
                 }
                 let mut ids = ids.unwrap_or_default();
                 ids.sort_unstable();
