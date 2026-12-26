@@ -4,7 +4,7 @@ A player plays solo on the PC, goes on with the same world on the phone, and com
 ours, and no silent loss: when both devices were played, the player chooses, and the other world is kept.
 
 This crate is the core. It has no user interface. The launcher (`launcher/src/moving.rs`) and the phone app
-(`mobile/app/src/transfer.rs`, not published yet) use it;
+(`mobile/app/src/transfer.rs`) use it. The phone app's source is here; there is no public download of the app.
 [Integration](#integration) says exactly what each must add.
 
 | Part | State |
