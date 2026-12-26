@@ -3467,7 +3467,7 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) intro/description/end-text ids from the client locale block around the title (T-1/T+1/T+2), filled by scripts/quest_text_backfill.py where unambiguous"
+          "evidence": "(R) No closing line in the wiki or the client block: stock client line 416261 'Thanks for helping us!'; the block's 3533 names a track and 3534 is another person's line. The description is the goal line 395246"
         },
         {
           "kind": "reconstructed",
@@ -3478,8 +3478,8 @@
           "evidence": "(R) 49/1 offer line: the client strings hold none for this quest, so the wiki's offer text (lab/references/quest-table-20261102/quests.merged.json wiki:fr_quest_kart_driver_high_speed_chase_899393) is Global.Text 6200008, a row the launcher adds from data/release/locale-additions.json (ShowQuestStartScreen 0x00a94be0 shows it as QuestNpcIntroTextMessage)."
         }
       ],
-      "description_string_id": 3533,
-      "end_text_string_id": 3534,
+      "description_string_id": 395246,
+      "end_text_string_id": 416261,
       "enabled": true,
       "job": 48
     },

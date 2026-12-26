@@ -208,11 +208,11 @@
         },
         {
           "kind": "reconstructed",
-          "evidence": "(R) T300: the client title block has no intro id at 23216, so intro_text_string_id stays absent (wire value 0); description 23218 and end text 23219 are the recovered ids. The record's own 23217/23218/23219 are stronger evidence than the guide's row 1 practice-test wording, which describes the training tools rather than one copper ore."
+          "evidence": "(R) T300: the client title block has no intro id at 23216, so intro_text_string_id stays absent (wire value 0); description 23218 is the recovered id; the closing line is the stock 416261 (R), because 23219 is the goal line. The record's own 23217/23218/23219 are stronger evidence than the guide's row 1 practice-test wording, which describes the training tools rather than one copper ore."
         }
       ],
       "description_string_id": 23218,
-      "end_text_string_id": 23219,
+      "end_text_string_id": 416261,
       "enabled": true
     },
     {

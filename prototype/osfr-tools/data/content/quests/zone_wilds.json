@@ -461,7 +461,7 @@
       "title_string_id": 70201,
       "intro_text_string_id": 70505,
       "description_string_id": 70202,
-      "end_text_string_id": 70202,
+      "end_text_string_id": 70199,
       "giver_npc_id": 9500001007,
       "prerequisite_quest_ids": [
         3000342
@@ -488,7 +488,7 @@
           "kind": "talk_to_npc",
           "id": 2,
           "npc_id": 9500000955,
-          "dialogue_string_id": 70202,
+          "dialogue_string_id": 70199,
           "text_string_id": 70291,
           "source": [
             {
@@ -497,7 +497,7 @@
             },
             {
               "kind": "client",
-              "evidence": "Global.Text.70291 'Deliver the rocks to Vergosh' and 70202 (description and end text) resolve in lab/reports/locale-id-to-text.json."
+              "evidence": "Global.Text.70291 'Deliver the rocks to Vergosh' and 70202 (description), 70199 (R: the unclaimed grumble two ids before the title, as Vergosh's closing line) resolve in lab/reports/locale-id-to-text.json."
             }
           ]
         }
@@ -528,7 +528,7 @@
         },
         {
           "kind": "client",
-          "evidence": "Global.Text 70201 \"Box O' Rocks\" (title), 70202 (description and end text), 70505 (intro), 70289 (collect goal) and 70291 (talk goal) resolve in lab/reports/locale-id-to-text.json."
+          "evidence": "Global.Text 70201 \"Box O' Rocks\" (title), 70202 (description), 70199 (R: the unclaimed grumble two ids before the title, as Vergosh's closing line), 70505 (intro), 70289 (collect goal) and 70291 (talk goal) resolve in lab/reports/locale-id-to-text.json."
         },
         {
           "kind": "reconstructed",

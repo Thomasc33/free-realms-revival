@@ -30071,14 +30071,14 @@
         },
         {
           "kind": "wiki",
-          "evidence": "end_text_string_id 420475: the page's closing line, a client locale id (lab/references/quest-table-20261102/quests.json wiki:fr_quest_guarding_the_gifting_tree_71c43f)."
+          "evidence": "(R) No closing line in the wiki or the client block: stock client line 416261 'Thanks for helping us!'. The page's last line 420475 is a robgoblin's, not Candi Ivy's."
         }
       ],
       "description_string_id": 420281,
       "intro_text_string_id": 420279,
       "enabled": true,
       "live_event": "snow_days",
-      "end_text_string_id": 420475
+      "end_text_string_id": 416261
     },
     {
       "id": 3956060,
