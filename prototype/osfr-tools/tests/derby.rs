@@ -463,10 +463,14 @@ fn contacts_apply_server_damage_knockout_scores_and_four_second_respawn() {
             && matches!(decode_inner(&a.packet).unwrap(), DerbyMessage::VehicleState(state)
                 if state.key == OTHER && state.health == 0)));
     }
-    assert!(
-        sent.iter()
-            .any(|message| matches!(message, DerbyMessage::Announcer { kind: 2, .. }))
-    );
+    let knockouts: Vec<_> = sent
+        .iter()
+        .filter_map(|message| match message {
+            DerbyMessage::Announcer { kind: 2, first, second, .. } => Some((*first, *second)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(knockouts, [(OTHER, OWNER)], "the victim, then who knocked it out (009f39b0)");
     let displayed_damage = |key| {
         sent.iter()
             .find_map(|message| match message {

@@ -1510,7 +1510,7 @@ fn independent_wreck(gateway: &osfr_tools::derby_gateway::DerbyGateway, seed: u6
                     *hits.entry(h.other).or_default() += 1;
                 }
                 DerbyMessage::Announcer { kind: 2, first, second, .. } if first != HUMAN && second != HUMAN => {
-                    assert!(hits[&second] > 1, "a fresh car must not die to its first rival hit");
+                    assert!(hits[&first] > 1, "a fresh car must not die to its first rival hit");
                     assert_eq!(derby.driver(HUMAN).unwrap().damage_dealt, 0);
                     return true;
                 }

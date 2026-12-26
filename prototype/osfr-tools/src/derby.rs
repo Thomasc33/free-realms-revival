@@ -2390,8 +2390,9 @@ impl DerbyService {
                 DerbyMessage::Announcer {
                     kind: 2,
                     sub_kind: 0,
-                    first: keys[1 - i],
-                    second: key,
+                    // `009f39b0` prints "player_1 has knocked out player_2": the second key is player_1.
+                    first: key,
+                    second: keys[1 - i],
                 },
             )?;
         }
