@@ -1,11 +1,14 @@
 ---
 type: design
 updated: 2026-12-24
-status: PLAN, NOTHING BUILT
+status: BUILT ON BRANCH t3/next-stories, NOT IN 0.7.0
 ---
 # "Tides of Change" and "A Brewing Darkness"
 
-Two story lines the client has every text for and our server does not play. Four achievements wait for them (Tidal Power,
+**State on 2026-12-25:** built on the branch `t3/next-stories`, not merged. The text below is the plan from before that; read the branch for
+what was really made.
+
+Two story lines the client has every text for and version 0.7.0 does not play. Four achievements wait for them (Tidal Power,
 Let's Get Kraken, A Brewing Darkness, Bugawug Queen). Text ids are Global.Text; model and zone names are files in the client packs.
 
 ## Tides of Change (Seaside, ten quests)
