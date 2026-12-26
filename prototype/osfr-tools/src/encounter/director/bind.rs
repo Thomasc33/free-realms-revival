@@ -658,7 +658,10 @@ impl EncounterEngine {
                 }, now_ms, &mut out);
                 let spots: Vec<[f32; 3]> = players.iter().map(|p| p.position).collect();
                 self.arena.pace.meet(players);
+                out.replies.append(&mut run.bind.held_lines);
+                run.bind.shared_tick = true;
                 self.drive(&mut run, &spots, now_ms, &mut out);
+                run.bind.shared_tick = false;
             }
             self.run.run = Some(run);
             if self.arena.acting.is_some() {
@@ -1439,6 +1442,13 @@ impl EncounterEngine {
                     for &point in &def.points[&at] {
                         self.drop_power_ups(&table, kill, point, now_ms, 1, true, out);
                     }
+                }
+                // A speaker that is leaving speaks at once, and so does a run that has just ended.
+                DirectorAct::Actor { guid, act: Act::Say(line) }
+                    if self.arena.acting.is_some() && !run.bind.shared_tick && run.outcome().is_none()
+                        && (guid == 0 || run.life(guid) == Some(Life::Alive)) =>
+                {
+                    run.bind.held_lines.push(self.said(guid, &line.pick(guid, now_ms)));
                 }
                 DirectorAct::Actor { guid: 0, act } => match act {
                     Act::Say(line) => out.replies.push(wire::say(0, &line)),

@@ -867,6 +867,43 @@ fn the_chest_that_ends_a_battle_gets_its_dot_when_it_can_be_claimed() {
     assert!(engine.fight_run().unwrap().exit_is_open());
 }
 
+/// Only the tick's packets reach a whole group, so a line one member's hit sets off waits for it.
+/// Alone it comes with the hit.
+#[test]
+fn a_line_set_off_by_one_member_reaches_the_group() {
+    let mut file = battle();
+    file["waves"] = json!([]);
+    file["actors"]["chief"]["at"] = json!([0, 0, 18]);
+    file["actors"]["first"] = json!({"definition": "grunt", "at": [0, 0, 2]});
+    file["kinds"]["grunt"]["max_health"] = json!(1);
+    file["script"] = json!([{"id": "lines", "when": {"died": {"tag": "actor:first"}}, "do": [
+        {"say": {"text_id": 1887, "how": "notice_yellow"}},
+        {"on": "actor:chief", "say": {"text_id": 4321, "how": "red"}}]}]);
+    let (dir, mut alone) = engine_with(&[file]);
+    open_gate(&dir, &mut alone);
+    enter(&mut alone, 500, 1_000);
+    let run = alone.fight_run().unwrap().definition();
+    let first = run.guid(Some(run.roster.iter().position(|slot| slot.key == "first").unwrap()));
+    let lines = |packets: &[Vec<u8>]| {
+        let spoken = packets.iter().filter(|p| p.starts_with(&[15, 0, 4, 0]) && p[12..16] == 4321_i32.to_le_bytes());
+        (notices(packets, 1887), spoken.count())
+    };
+    let me = [0.0; 3];
+    let mut pair = alone.clone();
+    let arena = pair.open_arena(77).unwrap();
+    assert!(pair.enter_arena(&arena, 77));
+    let members = [77, 78].map(|guid| pair.arena_participant(guid, me).unwrap());
+    pair.tick_shared_run(&members, 1_100);
+    let hit = pair.attack(first, me, BRAWLER, 0, 2_000).unwrap().replies;
+    assert_eq!(lines(&hit), (0, 0), "only the one who struck would see them");
+    assert_eq!(lines(&pair.tick_shared_run(&members, 2_100)), (1, 1));
+    assert_eq!(lines(&pair.tick_shared_run(&members, 2_200)), (0, 0));
+
+    alone.tick(me, BRAWLER, 1_100).unwrap();
+    assert_eq!(lines(&alone.attack(first, me, BRAWLER, 0, 2_000).unwrap().replies), (1, 1));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 #[test]
 fn each_bixie_tunnel_bursts_once_on_the_hit_that_destroys_it() {
     check_spawner_bursts(13003, &["tunnel_1", "tunnel_2"], 16302);

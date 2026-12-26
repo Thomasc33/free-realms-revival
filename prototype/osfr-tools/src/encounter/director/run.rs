@@ -189,6 +189,11 @@ pub(in crate::encounter) struct Bind {
     pub(super) exit_marker_due: Option<u64>,
     /// Chests that end the battle and have their minimap dot.
     pub(super) dotted: BTreeSet<usize>,
+    /// Lines a member's own hit or click made a shared run say, kept for its next tick: only the
+    /// tick's packets reach the whole group.
+    pub(super) held_lines: Vec<Vec<u8>>,
+    /// That tick is running, so a line goes out with it.
+    pub(super) shared_tick: bool,
     /// One-shot props whose visible response has finished, not just whose click was accepted.
     pub(super) spent: BTreeSet<usize>,
     pub(super) assist_due: BTreeMap<usize, u64>,

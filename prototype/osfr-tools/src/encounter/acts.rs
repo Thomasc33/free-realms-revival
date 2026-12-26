@@ -147,7 +147,7 @@ impl EncounterEngine {
     }
 
     /// `wire::say`, but a `speak` line is the actor's own chat: only here is its name known.
-    fn said(&self, guid: u64, line: &wire::Line) -> Vec<u8> {
+    pub(super) fn said(&self, guid: u64, line: &wire::Line) -> Vec<u8> {
         (line.text.as_deref())
             .filter(|_| line.how == wire::How::Speak)
             .zip(self.enemy(guid))
