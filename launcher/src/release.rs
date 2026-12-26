@@ -730,13 +730,35 @@ pub fn update_launcher(
     if backup.try_exists().map_err(io_error)? {
         return Err("The launcher update backup is already in use.".into());
     }
-    fs::rename(&exe, backup).map_err(|_| "Could not move the current launcher. Close other copies and check folder permissions.")?;
+    if let Err(error) = set_aside(&exe, &backup) {
+        return Err(if crate::disk_full(&error) { crate::DISK_FULL.into() } else {
+            "Could not move the current launcher. Close other copies and check folder permissions.".into()
+        });
+    }
     let mut update = LauncherUpdate { exe, stage, entry, previous, pending: true };
     if fs::rename(staged, &update.exe).is_err() {
         return Err(update.undo("Could not install the verified launcher."));
     }
+    #[cfg(unix)]
+    if let Some(folder) = update.exe.parent().and_then(|folder| File::open(folder).ok()) {
+        let _ = folder.sync_all();
+    }
     update.stage.downloading = false; // both staged names were moved, not ours to unlink now
     Ok(update)
+}
+
+/// Windows cannot replace a program that runs, only move it away. If the power goes in the moment before the new one
+/// is at its place, the old one is in the update folder beside it.
+#[cfg(windows)]
+fn set_aside(exe: &Path, backup: &Path) -> std::io::Result<()> {
+    fs::rename(exe, backup)
+}
+
+/// Elsewhere the new launcher takes the place in one step, so the old one is only copied.
+#[cfg(unix)]
+fn set_aside(exe: &Path, backup: &Path) -> std::io::Result<()> {
+    let copied = fs::copy(exe, backup).and_then(|_| File::open(backup)?.sync_all());
+    copied.inspect_err(|_| drop(fs::remove_file(backup)))
 }
 
 fn writable_launcher(exe: &Path) -> Result<()> {
@@ -900,6 +922,10 @@ impl LauncherUpdate {
         // If install failed before the second rename there is no destination yet. Otherwise
         // overwrite only our own verified image, not a file/link put there since the swap.
         match fs::symlink_metadata(&self.exe) {
+            // It never left its place.
+            Ok(_) if hash_of(&self.exe).is_some_and(|hash| hash_of(&backup) == Some(hash)) => {
+                return fs::remove_file(backup).map_err(io_error);
+            }
             Ok(_) => {
                 writable_launcher(&self.exe)?;
                 if !matches(&self.exe, &self.entry, &AtomicBool::new(false))? {
@@ -929,8 +955,12 @@ impl Drop for LauncherUpdate {
     }
 }
 
-/// On startup remove only the dedicated backup for the exact installed bytes, never a sibling
-/// `.old` or an unverified link. If the previous process still has its image open, retry briefly;
+fn hash_of(file: &Path) -> Option<String> {
+    hash_reader(File::open(file).ok()?, &AtomicBool::new(false)).ok()
+}
+
+/// On startup remove only the dedicated backup for the exact installed bytes, or one that is this very launcher (an
+/// update that was cut off before the new one took the place), never a sibling `.old` or an unverified link. If the previous process still has its image open, retry briefly;
 /// a persistent sharing violation leaves the backup for a later startup.
 pub fn remove_old_launcher(exe: &Path) {
     if !sibling(exe, ".osfr-update").is_dir() {
@@ -940,9 +970,18 @@ pub fn remove_old_launcher(exe: &Path) {
     if stage.has_backup() != Ok(true) || !no_link(exe).is_ok_and(|m| m.is_file()) {
         return;
     }
-    let Ok(file) = File::open(exe) else { return };
-    let Ok(hash) = hash_reader(file, &AtomicBool::new(false)) else { return };
-    let previous = format!("{PREVIOUS_PREFIX}{hash}.exe");
+    let Some(hash) = hash_of(exe) else { return };
+    let mut previous = format!("{PREVIOUS_PREFIX}{hash}.exe");
+    if !stage.dir.join(&previous).exists() {
+        let Ok(files) = fs::read_dir(&stage.dir) else { return };
+        let same = files.flatten().find(|file| {
+            file.file_name().to_string_lossy().starts_with(PREVIOUS_PREFIX)
+                && no_link(&file.path()).is_ok_and(|found| found.is_file())
+                && hash_of(&file.path()).as_ref() == Some(&hash)
+        });
+        let Some(name) = same.and_then(|file| file.file_name().into_string().ok()) else { return };
+        previous = name;
+    }
     for attempt in 0..10 {
         if root(&stage.dir).is_err() { return }
         let Ok(path) = target(&stage.dir, &previous) else { return };

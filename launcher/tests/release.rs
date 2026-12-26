@@ -811,6 +811,33 @@ fn installed_launcher(folder: &Folder) -> PathBuf {
     exe
 }
 
+/// What a power cut leaves, at each point of an update.
+#[test]
+fn an_update_that_was_cut_off_leaves_a_launcher() {
+    let folder = Folder::new();
+    let exe = installed_launcher(&folder);
+    let old = fs::read(&exe).unwrap();
+    let dir = folder.0.join(format!("{}.osfr-update", exe.file_name().unwrap().to_str().unwrap()));
+    let backup = dir.join(format!("previous-for-{}.exe", "ab".repeat(32)));
+    // Copied, and the new one not in yet: the next start only clears up, so that the next update can go on.
+    fs::create_dir(&dir).unwrap();
+    fs::copy(&exe, &backup).unwrap();
+    release::remove_old_launcher(&exe);
+    assert!(fs::read(&exe).unwrap() == old && !dir.exists());
+    // Another program's bytes stay: that is no copy of this launcher.
+    fs::create_dir(&dir).unwrap();
+    fs::write(&backup, b"another").unwrap();
+    release::remove_old_launcher(&exe);
+    assert!(backup.exists());
+    assert_eq!(fs::read(&exe).unwrap(), old);
+    fs::copy(&exe, &backup).unwrap();
+    fs::remove_file(&exe).unwrap();
+    release::put_back(&backup).unwrap();
+    assert!(fs::read(&exe).unwrap() == old && !backup.exists());
+    assert!(release::put_back(&exe).is_err(), "only one that was set aside");
+    assert!(exe.exists());
+}
+
 #[test]
 fn launcher_offers_only_strictly_newer_stable_versions_and_their_own_notes() {
     let site = Site::new();
