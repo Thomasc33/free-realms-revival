@@ -820,6 +820,36 @@ fn bixie_tunnels_survive_the_filmed_opening_hits_before_the_dirt_burst() {
     }
 }
 
+/// The last goal of 14091 is its chest, which a new player looked for for minutes: one minimap
+/// dot leads there, once the last shaman is down and not before.
+#[test]
+fn the_chest_that_ends_a_battle_gets_its_dot_when_it_can_be_claimed() {
+    let mut engine = EncounterEngine::load(&content(), None).unwrap();
+    let mut packets = enter(&mut engine, 14091, 1_000);
+    engine.toggle_god();
+    let fight = engine.fight_run().unwrap().definition();
+    let guid = |key: &str| fight.guid(Some(fight.roster.iter().position(|slot| slot.key == key).unwrap()));
+    let chest = guid("treasure");
+    let shamans = ["shaman_1", "shaman_2", "shaman_3"].map(guid);
+    let dots = |packets: &[Vec<u8>]| packets.iter()
+        .filter(|p| p.starts_with(&[35, 0, 10, 0, 1, 0, 0, 0]) && p[8..16] == chest.to_le_bytes()).count();
+    let mut now = 2_000;
+    for shaman in shamans {
+        assert_eq!(dots(&packets), 0, "a shaman still guards it");
+        while let Some(at) = engine.standing_enemies().iter().find(|e| e.0 == shaman).map(|e| e.1) {
+            now += 1_000;
+            assert!(now < 300_000, "the shaman never fell");
+            packets.extend(engine.tick(at, BRAWLER, now).unwrap().replies);
+            packets.extend(engine.attack(shaman, at, BRAWLER, 0, now + 100).unwrap().replies);
+        }
+    }
+    for _ in 0..3 {
+        now += 1_000;
+        packets.extend(engine.tick([128.0, 0.0, 170.0], BRAWLER, now).unwrap().replies);
+    }
+    assert_eq!(dots(&packets), 1);
+}
+
 #[test]
 fn each_bixie_tunnel_bursts_once_on_the_hit_that_destroys_it() {
     check_spawner_bursts(13003, &["tunnel_1", "tunnel_2"], 16302);

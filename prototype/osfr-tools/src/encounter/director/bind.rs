@@ -207,16 +207,21 @@ pub(super) fn compile_row(
 const EXIT_MARKER_DELAY_MS: u64 = 1_450;
 
 fn exit_marker(guid: u64) -> Vec<u8> {
+    way_marker(guid, EXIT_NAME_ID, false)
+}
+
+/// The blue minimap dot, with the icon over the actor unless `hide_overhead`.
+fn way_marker(guid: u64, name_id: i32, hide_overhead: bool) -> Vec<u8> {
     let icon = Notification {
         kind: 7,
         state: 102,
         image_id: 186,
-        name_id: EXIT_NAME_ID,
+        name_id,
         subtext_id: -1,
-        hide_overhead: false,
+        hide_overhead,
         enabled: true,
     };
-    crate::npc_notifications::encode_add(&[(guid, icon)]).expect("one Exit notification")
+    crate::npc_notifications::encode_add(&[(guid, icon)]).expect("one way notification")
 }
 
 
@@ -947,6 +952,16 @@ impl EncounterEngine {
         }
         if !players.is_empty() {
             self.places(run, players, now_ms, out);
+            // (R) The exit's dot also leads to a chest that ends the battle, once it can be claimed:
+            // a new player looked for the one of 14091 for minutes. On a tick, never with one
+            // member's hit: only the tick's packets reach the whole group.
+            for i in 0..def.roster.len() {
+                let guid = def.guid(Some(i));
+                if run.is_final_prize(i) && run.bind.shown.contains(&guid) && run.bind.dotted.insert(i) {
+                    let name = def.resolved[&def.roster[i].kind].name_id;
+                    out.replies.push(way_marker(guid, name, true));
+                }
+            }
         }
         let elapsed = now_ms.saturating_sub(*run.bind.clocks.get("drive").unwrap_or(&now_ms));
         run.bind.clocks.insert("drive".into(), now_ms);
@@ -1635,6 +1650,9 @@ impl EncounterEngine {
                 }
                 if animation > 0 {
                     out.replies.push(wire::animation(guid, animation, true));
+                }
+                if run.bind.dotted.contains(&i) && run.lives[i] == Life::Alive {
+                    out.replies.push(way_marker(guid, ally.name_id, true));
                 }
                 if let Some(pose) = pose.filter(|p| p.effect > 0) {
                     let source = if let Some(key) = &pose.effect_from {

@@ -187,6 +187,8 @@ pub(in crate::encounter) struct Bind {
     pub shown: BTreeSet<u64>,
     /// The shared door is visible before its minimap indicator arrives.
     pub(super) exit_marker_due: Option<u64>,
+    /// Chests that end the battle and have their minimap dot.
+    pub(super) dotted: BTreeSet<usize>,
     /// One-shot props whose visible response has finished, not just whose click was accepted.
     pub(super) spent: BTreeSet<usize>,
     pub(super) assist_due: BTreeMap<usize, u64>,
@@ -516,6 +518,17 @@ impl Run {
             .filter(|&i| !(def.roster[i].guarded_by.as_ref()).is_some_and(|tag| self.guarded(tag)))
             .map(|i| (def.guid(Some(i)), def.roster[i].spot))
             .collect()
+    }
+
+    /// A chest or another object that a primary goal waits for, with no guard left before it.
+    pub(super) fn is_final_prize(&self, i: usize) -> bool {
+        let slot = &self.def.roster[i];
+        self.lives[i] == Life::Alive
+            && self.def.resolved[&slot.kind].rank == Rank::Object
+            && !slot.guarded_by.as_ref().is_some_and(|tag| self.guarded(tag))
+            && self.def.objectives.iter().any(|o| {
+                o.primary && o.kind == GoalKind::Free && self.def.targets(&o.target).contains(&i)
+            })
     }
 
     /// A guard with `tag` stands or is still to come (a wave not yet sent): its captive stays.
