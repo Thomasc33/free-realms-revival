@@ -698,6 +698,7 @@ fn a_server_that_cannot_save_says_so_and_a_failed_note_ends_no_login() {
     let login = client.login(&grant);
     allow(0o700);
     assert_eq!(login, accepted(2));
+    assert_eq!(why(&[0; 32]), [1, 0], "there is room again");
 }
 
 /// L042 (third review): osfr-login holds the store writer lock for no request of its own; only

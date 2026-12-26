@@ -467,7 +467,8 @@ impl Broker {
                             // A claim writes the store: one load-modify-save under its lock,
                             // waiting no longer than a staff write (L042).
                             let lock = AccountStoreLock::acquire_within(path, STAFF_LOCK_WAIT);
-                            self.unsaved = lock.as_ref().is_err_and(|error| error.kind() != io::ErrorKind::AlreadyExists);
+                            // Only busy is no trouble with the disk.
+                            self.unsaved = lock.as_ref().is_err_and(|error| !matches!(error.kind(), io::ErrorKind::AlreadyExists | io::ErrorKind::WouldBlock));
                             let _lock = lock.ok()?;
                             let mut store = AccountStore::load(path).ok()?;
                             let result = self.auth.verify_or_enroll(
@@ -535,7 +536,7 @@ impl Broker {
                     if let Some(until) = sanctions.banned_until.filter(|_| sanctions.banned(unix_now())) {
                         reply[1] = 1;
                         reply[2..10].copy_from_slice(&until.to_le_bytes());
-                    } else if account.map_or(self.unsaved, |_| !can_save(path)) {
+                    } else if (account.is_some() || self.unsaved) && !can_save(path) {
                         reply[1] = 2;
                     }
                 }
