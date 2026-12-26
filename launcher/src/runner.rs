@@ -63,7 +63,7 @@ impl Runner {
         self.resume.take().is_some_and(|waiting| waiting == realm)
     }
     fn ask(&mut self, why: String) {
-        self.asking = Some((Ask::Download(wine::kind().unwrap_or(Kind::Mach9)), why));
+        self.asking = Some((Ask::Download(wine::kind().unwrap_or(if wine::mach9_runs_here() { Kind::Mach9 } else { Kind::Normal })), why));
     }
     fn platform(&self) -> &'static str {
         if self.preview { "macos-arm64" } else { osfr_launcher::platform::NAME }
@@ -105,7 +105,7 @@ fn words(ask: Ask, why: &str, platform: &str) -> (&'static str, Vec<String>, [Op
             ("Other ways to run the game", vec![wine::advice(platform).into(), "The launcher then finds it by itself. You can also choose one in Settings.".into()], [None, None])
         }
         Ask::Others => {
-            let now = wine::kind();
+            let (now, mach9) = (wine::kind(), wine::mach9_runs_here());
             let megabytes = |kind| wine::build(platform, kind).map_or(0, |build| build.megabytes);
             let mut text = Vec::new();
             match now {
@@ -113,14 +113,16 @@ fn words(ask: Ask, why: &str, platform: &str) -> (&'static str, Vec<String>, [Op
                 Some(Kind::Normal) => text.push("Your game uses Wine now, and you can keep it.".to_owned()),
                 Some(Kind::Mach9) => text.push("Your game uses Mach9 now, and you can keep it.".to_owned()),
             }
-            text.push(format!(
-                "Mach9 is made for Macs with Apple's own processor. It is young, and we tried the game with it on one Mac. {} MB from github.com/athei/mach9.",
-                megabytes(Kind::Mach9)
-            ));
+            if mach9 {
+                text.push(format!(
+                    "Mach9 is made for Macs with Apple's own processor. It is young, and we tried the game with it on one Mac. {} MB from github.com/athei/mach9.",
+                    megabytes(Kind::Mach9)
+                ));
+            }
             text.push(match wine::present(Kind::Normal) {
-                true => "Wine is on this Mac already. It needs Rosetta 2 from Apple, and we have not tried the game itself with it.".to_owned(),
+                true => "Wine is on this Mac already. On a Mac with Apple's own processor it needs Rosetta 2 from Apple. We have not tried the game itself with it.".to_owned(),
                 false => format!(
-                    "Wine 11.0 is older and better known. It needs Rosetta 2 from Apple, and we have not tried the game itself with it. {} MB from github.com/Gcenx; Apple has not checked it.",
+                    "Wine 11.0 is older and better known. On a Mac with Apple's own processor it needs Rosetta 2 from Apple. We have not tried the game itself with it. {} MB from github.com/Gcenx; Apple has not checked it.",
                     megabytes(Kind::Normal)
                 ),
             });
@@ -132,7 +134,7 @@ fn words(ask: Ask, why: &str, platform: &str) -> (&'static str, Vec<String>, [Op
                 (_, false) => "Download Mach9",
             };
             let second = if now == Some(Kind::Normal) { "Keep Wine" } else if wine::present(Kind::Normal) { "Use my Wine" } else { "Use Wine 11.0" };
-            ("Other ways to run the game", text, [Some(first), Some(second)])
+            ("Other ways to run the game", text, [mach9.then_some(first), Some(second)])
         }
     }
 }
@@ -433,6 +435,9 @@ mod tests {
             assert!(["SHA", "Rosetta", "No usable", "32-bit"].iter().all(|word| !text.contains(word)), "{text}");
             assert_eq!(labels.iter().flatten().count(), 1);
         }
+        let (_, text, labels) = words(Ask::Others, "", "macos-arm64");
+        let offered = [labels[0].is_some(), text.iter().any(|text| text.contains("Mach9 is made"))];
+        assert_eq!(offered, [wine::mach9_runs_here(); 2], "only where it runs");
         let (_, text, labels) = words(Ask::Download(Kind::Normal), NO_WINE, "linux-arm64");
         assert!(text.join(" ").contains("ARM processor") && labels == [None, None], "nothing to download there");
     }
