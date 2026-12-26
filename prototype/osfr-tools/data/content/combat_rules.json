@@ -19,8 +19,14 @@
     "field_xp": [50, 60, 75, 100, 125],
     "field_coins": [5, 10, 15, 20, 25]
   },
+  "alone_attackers": [3, 0, 0, 0, 0],
   "player_hit_wire": false,
   "source": [
+    {
+      "field": "alone_attackers",
+      "kind": "reconstructed",
+      "evidence": "(R) By difficulty 1..5; 0 sets no limit. In the first battle, played in the original client, about 11 enemies struck a lone new player at once, 25 each of 575 health: five knock-outs and one of two tries lost. In level 1 fights at most three swing at a time now; the others stand by until a turn is free. A group has no limit. Local balance: tune here"
+    },
     {
       "field": "pay",
       "kind": "reconstructed",

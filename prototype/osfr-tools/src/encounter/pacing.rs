@@ -19,6 +19,7 @@
 //!   kind comes from the `standard` table's own health pool (small and big hearts).
 //!
 //! Every value is data (Studio, `studio-fields.md`); a fight with no row keeps its own pace.
+use super::combat_rules::by_difficulty;
 use super::*;
 
 pub const FILE: &str = "instance_pacing.json";
@@ -237,9 +238,14 @@ impl EncounterEngine {
             .or_else(|| table.get(self.fight_state.doors.fight(id)))
     }
 
-    /// The paced cap on enemies swinging at one player at once.
+    /// The cap on enemies swinging at one player at once: the paced one, or the one of its difficulty
+    /// for a player who came alone. The others stand by until a turn is free.
     pub(super) fn max_attackers(&self) -> Option<u32> {
-        self.pacing().map(|p| p.max_attackers).filter(|&k| k > 0)
+        let paced = self.pacing().map(|p| p.max_attackers).filter(|&k| k > 0);
+        let alone = (self.fight_run().filter(|run| run.group <= 1))
+            .map(|run| by_difficulty(&self.rules.alone_attackers, run.def.difficulty))
+            .filter(|&k| k > 0);
+        paced.into_iter().chain(alone).min()
     }
 
     /// The paced floor on the time between one enemy's swings (0: none).
