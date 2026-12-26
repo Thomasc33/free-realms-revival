@@ -225,6 +225,34 @@ fn refused_proof_is_generic_and_never_retried() {
     server.join().unwrap();
 }
 
+/// The server's answer to "why was I refused?": of now, and of one that knows the question but not this reason.
+#[test]
+fn a_refused_try_asks_why_with_its_own_nonce() {
+    if !child() {
+        return isolated("a_refused_try_asks_why_with_its_own_nonce");
+    }
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let p = profile(listener.local_addr().unwrap());
+    auth::save_profile(&p).unwrap();
+    for (told, expected) in [([1, 3, 20], AuthError::TooManyNew(20)), ([1, 0, 0], AuthError::Refused)] {
+        let listener = listener.try_clone().unwrap();
+        let server = thread::spawn(move || {
+            let mut why = [0; 69];
+            why[..3].copy_from_slice(&told);
+            for (kind, reply) in [(1, challenge([42; 32])), (2, [0; 69]), (11, why)] {
+                let (mut stream, _) = listener.accept().unwrap();
+                let body = request(&mut stream);
+                assert_eq!(body[5], kind);
+                assert!(kind != 11 || body[6..] == [9; 32], "the nonce of the refused try");
+                stream.write_all(&reply).unwrap();
+            }
+        });
+        assert_eq!(auth::login(&p).err(), Some(expected));
+        server.join().unwrap();
+    }
+    assert!(AuthError::TooManyNew(20).to_string().contains("press PLAY NOW! again in about 20 minutes, or"));
+}
+
 #[test]
 fn slow_reply_hits_total_deadline() {
     if !child() {

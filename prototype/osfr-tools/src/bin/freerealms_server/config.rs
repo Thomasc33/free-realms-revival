@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 
 /// The launcher's fixed ports (`launcher/src/local.rs`). Friends' launchers expect them.
 pub const PORTS: [u16; 3] = [20041, 20042, 20043];
+/// The login server's own number, too (`osfr-login --new-accounts-per-address`).
+pub const NEW_ACCOUNTS: u16 = 3;
 const MAX_CONFIG: u64 = 64 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,6 +43,8 @@ pub struct Config {
     pub invited_only: bool,
     pub max_players: u16,
     pub max_accounts: u16,
+    /// New accounts from one internet address at once; then one more every 20 minutes.
+    pub new_accounts_per_address: u16,
     /// Game (UDP), login (UDP), accounts (TCP).
     pub ports: [u16; 3],
     /// The folder with `osfr-gateway` and `osfr-login`; `None` is beside this program.
@@ -57,6 +61,7 @@ impl Default for Config {
             invited_only: false,
             max_players: 16,
             max_accounts: 64,
+            new_accounts_per_address: NEW_ACCOUNTS,
             ports: PORTS,
             programs: None,
             rules: ServerRules::default(),
@@ -130,6 +135,7 @@ impl Config {
         };
         config.max_players = number("max_players", config.max_players, 1, 1024)?;
         config.max_accounts = number("max_accounts", config.max_accounts, 1, 10_000)?;
+        config.new_accounts_per_address = number("new_accounts_per_address", NEW_ACCOUNTS, 1, 50)?;
         for (port, key) in config.ports.iter_mut().zip(["game_port", "login_port", "account_port"]) {
             *port = number(key, *port, 1024, u16::MAX)?;
         }
@@ -168,6 +174,9 @@ impl Config {
              accounts = {}\n\
              max_players = {}\n\
              max_accounts = {}\n\
+             # With accounts = anyone: new accounts from one internet connection at once, 1 to 50.\n\
+             # Then one more every 20 minutes. Raise it for a large family or a club.\n\
+             new_accounts_per_address = {}\n\
              \n\
              # on: every player may give their own character levels, coins and items, and move around.\n\
              # Once on, this world is marked \"cheats have been used\" for good. off: only admins may.\n\
@@ -192,6 +201,7 @@ impl Config {
             if self.invited_only { "invited" } else { "anyone" },
             self.max_players,
             self.max_accounts,
+            self.new_accounts_per_address,
             self.programs.as_ref().map(|dir| dir.display().to_string()).unwrap_or_default(),
         )
     }
@@ -215,13 +225,14 @@ impl Config {
     }
 }
 
-const KEYS: [&str; 10] = [
+const KEYS: [&str; 11] = [
     "name",
     "access",
     "address",
     "accounts",
     "max_players",
     "max_accounts",
+    "new_accounts_per_address",
     "game_port",
     "login_port",
     "account_port",
@@ -287,6 +298,7 @@ mod tests {
             address: Some("8.8.4.4".parse().unwrap()),
             invited_only: true,
             max_players: 40,
+            new_accounts_per_address: 50,
             ports: [21041, 21042, 21043],
             programs: Some(std::env::temp_dir()),
             rules: ServerRules { cheats: true, starting_coins: Some(0), starting_station_cash: Some(1_000_000), coin_rate: 250, xp_rate: 1000 },
@@ -330,6 +342,8 @@ mod tests {
             "max_players = 0",
             "max_players = 1025",
             "max_players = -1",
+            "new_accounts_per_address = 0",
+            "new_accounts_per_address = 51",
             "game_port = 80",
             "game_port = 99999",
             "game_port = 20042",

@@ -446,6 +446,10 @@ fn login_arguments(world: &World, config: &Config, mods: &[PathBuf], look_packs:
         "0".into(),
         "--stop-with-stdin".into(),
     ];
+    // An older osfr-login, in a folder of the host's own, does not know the option.
+    if config.new_accounts_per_address != super::config::NEW_ACCOUNTS {
+        arguments.extend(["--new-accounts-per-address".into(), config.new_accounts_per_address.to_string()]);
+    }
     for folder in mods {
         arguments.extend(["--mod".into(), path(folder.clone())]);
     }
@@ -487,6 +491,12 @@ fn readable(line: &str, event: &Value) -> Option<String> {
     let reason = event["reason"].as_str().map(|why| format!(" ({})", clean(why))).unwrap_or_default();
     match name {
         "account_enrolled" => Some(format!("a new account was made (number {})", event["account_id"])),
+        "new_account_held" if event["listed"] == true => Some(
+            "a new player has to wait: too many names that are not on your list came from their internet connection".into(),
+        ),
+        "new_account_held" => Some(
+            "a new player has to wait: too many new accounts from their internet connection (new_accounts_per_address in server.conf)".into(),
+        ),
         "admission_refused" => Some(format!("turned away {} connection attempts{reason}", event["count"])),
         "card_unavailable" => Some("the card game is off, because another program uses its port".into()),
         "player_reports_numbers_unchecked" => Some(format!(
@@ -601,6 +611,9 @@ mod tests {
     #[test]
     fn only_changed_rules_reach_the_game_server() {
         let world = World { data: std::env::temp_dir().join("freerealms-rules-none") };
+        let accounts = |text: &str| login_arguments(&world, &Config::parse(text).unwrap(), &[], None).join(" ");
+        assert!(!accounts("").contains("--new-accounts-per-address"));
+        assert!(accounts("new_accounts_per_address = 12").contains("--new-accounts-per-address 12"));
         let usual = gateway_arguments(&world, &Config::default(), &[]);
         assert!(!usual.iter().any(|a| osfr_tools::server_rules::FLAGS.contains(&a.as_str())));
         let config = Config::parse("cheats = on\nstarting_coins = 500\nxp_rate = 200").unwrap();
@@ -617,6 +630,8 @@ mod tests {
         let removed = line(json!({"event": "field_player_removed", "guid": 7, "character": null, "instance": 0, "reason": "internal_error"}));
         assert_eq!(removed.unwrap(), "character 7 was sent out, because something of theirs broke the shared area 0 (internal_error)");
         assert_eq!(line(json!({"event": "account_enrolled", "account_id": 3, "peer": "203.0.113.9"})).unwrap(), "a new account was made (number 3)");
+        let held = line(json!({"event": "new_account_held", "listed": false}));
+        assert_eq!(held.unwrap(), "a new player has to wait: too many new accounts from their internet connection (new_accounts_per_address in server.conf)");
         let hostile = line(json!({"event": "arena_faulted", "reason": "\u{1b}[31mBob\n"})).unwrap();
         assert_eq!(hostile, "arena faulted ([31mBob)");
         assert_eq!(readable("osfr-gateway: \u{7}bad", &Value::Null).unwrap(), "osfr-gateway: bad");

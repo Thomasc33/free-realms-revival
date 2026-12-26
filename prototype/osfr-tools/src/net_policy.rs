@@ -164,6 +164,14 @@ impl<K: Ord> KeyedBuckets<K> {
             .take(1.0, rate, burst, now)
     }
 
+    /// How long until `allow` lets this key through again; `None` when it would now.
+    pub fn wait(&self, key: &K, now: Instant) -> Option<Duration> {
+        let bucket = self.buckets.get(key)?;
+        let elapsed = now.saturating_duration_since(bucket.last).as_secs_f64();
+        let missing = 1.0 - (bucket.tokens + elapsed * self.rate);
+        (missing > 0.0).then(|| Duration::from_secs_f64(missing / self.rate))
+    }
+
     /// Undo one `allow` of this key.
     pub fn give_back(&mut self, key: &K) {
         if let Some(bucket) = self.buckets.get_mut(key) {

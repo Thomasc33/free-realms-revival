@@ -8,7 +8,7 @@ use osfr_tools::{
     identity::Resources,
     linked_identity::{LinkedIdentities, Login, Policy, Recorded, STATEMENT_BYTES},
     login::{self, LoginConfig, LoginService, Rc4},
-    login_auth::{Enrollment, LoginAuth, LoginFailures, failure_key, login_handle_hash},
+    login_auth::{AUTH_LIFETIME, Enrollment, LoginAuth, LoginFailures, failure_key, login_handle_hash},
     mods::{basics, named},
     net_policy::{Admission, Bucket, IpLimiter},
     session::{clock_reflect, decode_controls},
@@ -59,6 +59,8 @@ struct Options {
     open_enrollment: bool,
     enroll_handles: Option<BTreeSet<String>>,
     max_accounts: usize,
+    /// `--new-accounts-per-address`: how many new accounts one address may make at once.
+    new_accounts: u8,
     /// L077: the realm's listing key (a 32-byte Ed25519 seed); the broker then proves the realm to the
     /// server browser directory (AUTH2 type 3). Without it the broker refuses listing checks.
     listing_key_file: Option<PathBuf>,
@@ -105,6 +107,7 @@ impl Options {
         let mut auth_bind: SocketAddr = "127.0.0.1:20043".parse()?;
         let mut server_id_file = None;
         let (mut open_enrollment, mut enroll_handles, mut max_accounts) = (false, None, 64);
+        let mut new_accounts = NEW_ACCOUNTS;
         let mut mods = Vec::new();
         while let Some(flag) = args.next() {
             if flag == "--allow-lan" {
@@ -158,6 +161,10 @@ impl Options {
                 "--trace" => trace_file = Some(PathBuf::from(value)),
                 "--enroll-handles" => enroll_handles = Some(handle_list(&value)?),
                 "--max-accounts" => max_accounts = value.parse()?,
+                "--new-accounts-per-address" => {
+                    new_accounts = value.parse().ok().filter(|n| (1..=50).contains(n))
+                        .ok_or("--new-accounts-per-address takes a number from 1 to 50")?
+                }
                 _ => return Err(format!("unknown login option {flag}").into()),
             }
         }
@@ -256,6 +263,7 @@ impl Options {
             open_enrollment,
             enroll_handles,
             max_accounts,
+            new_accounts,
         })
     }
     fn service(&self) -> io::Result<LoginService> {
@@ -283,6 +291,14 @@ impl Options {
 
 /// Type 2: nonce, public key and signature. Type 5 is type 2 with the issuer's statement behind it.
 const PROOF_BYTES: usize = 134;
+/// (R) New accounts one address may make at once, unless the host says otherwise. Then one more
+/// every `NEW_ACCOUNT_EVERY`.
+const NEW_ACCOUNTS: u8 = 3;
+const NEW_ACCOUNT_EVERY: Duration = Duration::from_secs(20 * 60);
+/// (R) Names that are not on the host's list, tried from one address, before it has to wait.
+const WRONG_NAMES: f64 = 10.0;
+/// Refused tries whose reason is kept, each for as long as a challenge lives.
+const MAX_HELD: usize = 256;
 const MAX_BODY: usize = PROOF_BYTES + STATEMENT_BYTES;
 
 // (R) Launcher-only AUTH2 broker. Fixed 69-byte replies never echo credentials; only the list of
@@ -314,8 +330,19 @@ struct Broker {
     /// L075: a wildcard broker bind (`--allow-public`) admits every peer.
     bind: IpAddr,
     enrollment: Option<Enrollment>,
-    /// (R) Claims per address: 3 an hour, so one peer cannot fill the account cap.
+    /// New accounts per address, so that one peer cannot fill the account cap. Only on a server
+    /// without a list of names: with one, the list keeps the accounts few.
     claims: IpLimiter,
+    /// Names that are not on the list, per address. A name on the list is all it takes to get in,
+    /// so somebody may guess them. An address with too many wrong ones waits with every new name,
+    /// also a right one, and gets the same answer for both: it learns nothing more by trying on.
+    /// Friends can mistype several times, and guessing on is as slow as it was: one in 20 minutes.
+    wrong_names: IpLimiter,
+    /// The tries that had to wait: their nonce, when they came and when the next one may pass. Only who
+    /// made the try knows its nonce, so others at that address are not told.
+    held: Vec<([u8; 32], Instant, Instant)>,
+    /// The host reads of it once per address and `NEW_ACCOUNT_EVERY`.
+    held_told: IpLimiter,
     /// L077: signs listing checks for the server browser directory.
     listing: Option<SigningKey>,
     /// `--mod-list`: the look packs this server uses, as checked JSON (`mods::pack_list`).
@@ -365,7 +392,10 @@ impl Broker {
                     max_characters: options.max_characters,
                 },
             }),
-            claims: IpLimiter::new(3.0 / 3600.0, 3.0, 1024),
+            claims: IpLimiter::new(1.0 / NEW_ACCOUNT_EVERY.as_secs_f64(), options.new_accounts.into(), 1024),
+            wrong_names: IpLimiter::new(1.0 / NEW_ACCOUNT_EVERY.as_secs_f64(), WRONG_NAMES, 1024),
+            held: Vec::new(),
+            held_told: IpLimiter::new(1.0 / NEW_ACCOUNT_EVERY.as_secs_f64(), 1.0, 1024),
             listing: match &options.listing_key_file {
                 Some(path) => Some(SigningKey::from_bytes(
                     &fs::read(path)?
@@ -460,7 +490,30 @@ impl Broker {
                     };
                     let verified = match &self.enrollment {
                         Some(enrollment) if account.is_none() => {
-                            if !self.claims.allow(peer, now) {
+                            let passes = match &enrollment.handles {
+                                None => self.claims.allow(peer, now),
+                                Some(names) => {
+                                    let passes = self.wrong_names.wait(&peer, now).is_none();
+                                    if passes && !names.contains(self.auth.challenge_handle(nonce)?) {
+                                        self.wrong_names.allow(peer, now);
+                                    }
+                                    passes
+                                }
+                            };
+                            if !passes {
+                                // On a full server waiting would not help.
+                                if store.account_ids().count() < enrollment.max_accounts {
+                                    let listed = enrollment.handles.is_some();
+                                    let limit = if listed { &self.wrong_names } else { &self.claims };
+                                    let wait = limit.wait(&peer, now).unwrap_or(NEW_ACCOUNT_EVERY);
+                                    if self.held.len() >= MAX_HELD {
+                                        self.held.remove(0);
+                                    }
+                                    self.held.push((nonce.try_into().ok()?, now, now + wait));
+                                    if self.held_told.allow(peer, now) {
+                                        eprintln!("{}", json!({"event":"new_account_held","listed":listed}));
+                                    }
+                                }
                                 self.auth.discard_challenge(nonce);
                                 return None;
                             }
@@ -527,13 +580,19 @@ impl Broker {
                     let ids = self.packs.iter().filter(|(mark, _)| named.contains(mark)).map(|(_, id)| id.clone());
                     self.auth.name_packs(&body[6..38], ids.collect())?;
                 }
-                // A launcher asks, with the token it got or with zeros after a refusal, why the game would not get in:
-                // 1 banned, then until when (Unix seconds), 2 this server cannot save. A refusal itself gives no
-                // reason, because launchers up to 0.6.1 take one for a damaged reply.
+                // A launcher asks, with the token it got or after a refusal with the nonce of that try, why the game would
+                // not get in: 1 banned, then until when (Unix seconds), 2 this server cannot save, 3 too many new accounts
+                // from this address, then the minutes to wait. A refusal itself gives no reason, because launchers up to
+                // 0.6.1 take one for a damaged reply. Those up to 0.7.1 send zeros after a refusal and never read a 3.
                 11 if body.len() == 38 => {
                     let account = self.auth.account(&body[6..38]);
                     let sanctions = account.map(|id| store.sanctions(id)).unwrap_or_default();
-                    if let Some(until) = sanctions.banned_until.filter(|_| sanctions.banned(unix_now())) {
+                    let held = self.held.iter().find(|(nonce, ..)| nonce == &body[6..38]);
+                    if let Some((_, _, until)) = held {
+                        let minutes = until.saturating_duration_since(now).as_secs().div_ceil(60).max(1);
+                        reply[1] = 3;
+                        reply[2..6].copy_from_slice(&(minutes as u32).to_le_bytes());
+                    } else if let Some(until) = sanctions.banned_until.filter(|_| sanctions.banned(unix_now())) {
                         reply[1] = 1;
                         reply[2..10].copy_from_slice(&until.to_le_bytes());
                     } else if (account.is_some() || self.unsaved) && !can_save(path) {
@@ -573,6 +632,7 @@ impl Broker {
 
     fn poll(&mut self, path: &std::path::Path, now: Instant) {
         self.auth.expire(now);
+        self.held.retain(|(_, came, _)| now.saturating_duration_since(*came) < AUTH_LIFETIME);
         // Bounded accepts, reads and writes keep a trickling TCP peer off SOE's clock.
         for _ in 0..8 {
             match self.listener.accept() {
@@ -1330,6 +1390,35 @@ fn listing_proof(key: &SigningKey, server_id: &[u8; 32], nonce: &[u8]) -> [u8; 6
 mod tests {
     use super::*;
 
+    fn broker(enrollment: Option<Enrollment>) -> Broker {
+        let each = |burst| IpLimiter::new(1.0 / NEW_ACCOUNT_EVERY.as_secs_f64(), burst, 8);
+        Broker {
+            listener: TcpListener::bind("127.0.0.1:0").unwrap(),
+            peers: Vec::new(),
+            auth: LoginAuth::new([1; 32]),
+            server_id: [1; 32],
+            limits: LoginFailures::default(),
+            ips: IpLimiter::new(1.0, 1.0, 1),
+            native_ips: IpLimiter::new(1.0, 1.0, 1),
+            mod_ips: IpLimiter::new(1.0, 1.0, 1),
+            mod_global: Bucket::full(1.0, Instant::now()),
+            global: Bucket::full(1.0, Instant::now()),
+            allow_lan: false,
+            bind: IpAddr::from([127, 0, 0, 1]),
+            enrollment,
+            claims: each(NEW_ACCOUNTS.into()),
+            wrong_names: each(WRONG_NAMES),
+            held: Vec::new(),
+            held_told: each(1.0),
+            listing: None,
+            mods: Vec::new(),
+            things: Vec::new(),
+            packs: Vec::new(),
+            shared_ids: LinkedIdentities::default(),
+            unsaved: false,
+        }
+    }
+
     /// Every parser a stranger reaches before logging in, on seeded noise and on damaged valid
     /// input: an answer or a refusal, never a panic, and never more bytes back than came in.
     #[test]
@@ -1346,28 +1435,7 @@ mod tests {
         let login = handle_login_request("0123456789abcdef0123456789abcdef");
         let framed = login::frame_ciphertext(&login).unwrap();
         let empty = std::env::temp_dir().join("osfr-login-fuzz-no-such-store");
-        let mut broker = Broker {
-            listener: TcpListener::bind("127.0.0.1:0").unwrap(),
-            peers: Vec::new(),
-            auth: LoginAuth::new([1; 32]),
-            server_id: [1; 32],
-            limits: LoginFailures::default(),
-            ips: IpLimiter::new(1.0, 1.0, 1),
-            native_ips: IpLimiter::new(1.0, 1.0, 1),
-            mod_ips: IpLimiter::new(1.0, 1.0, 1),
-            mod_global: Bucket::full(1.0, Instant::now()),
-            global: Bucket::full(1.0, Instant::now()),
-            allow_lan: false,
-            bind: IpAddr::from([127, 0, 0, 1]),
-            enrollment: None,
-            claims: IpLimiter::new(1.0, 1.0, 1),
-            listing: None,
-            mods: Vec::new(),
-            things: Vec::new(),
-            packs: Vec::new(),
-            shared_ids: LinkedIdentities::default(),
-            unsaved: false,
-        };
+        let mut broker = broker(None);
         for round in 0..20_000 {
             let mut bytes = match round % 4 {
                 0 => (0..next() % 300).map(|_| next() as u8).collect(),
@@ -1396,6 +1464,92 @@ mod tests {
                 assert_eq!(broker.answer(&empty, &body, peer, now)[0], 0);
             }
         }
+    }
+
+    /// One household and one server; `now` is given, so nothing here waits.
+    struct Door(Broker, PathBuf, u8);
+    impl Door {
+        fn new(name: &str, names: Option<&[&str]>) -> Self {
+            let path = std::env::temp_dir().join(format!("osfr-door-{name}-{}.json", std::process::id()));
+            AccountStore::new().save(&path).unwrap();
+            let enrollment = Enrollment {
+                handles: names.map(|names| names.iter().map(|name| name.to_string()).collect()),
+                max_accounts: 64,
+                flags: AccountFlags::NEW_ACCOUNT,
+                slots: SlotPolicy { max_characters: 2 },
+                role: AccountRole::Player,
+            };
+            Self(broker(Some(enrollment)), path, 0)
+        }
+        fn ask(&mut self, body: &[u8], peer: u8, now: Instant) -> [u8; 69] {
+            self.0.answer(&self.1, body, IpAddr::from([203, 0, 113, peer]), now)
+        }
+        /// A first login with a key of its own: whether it got in, and the nonce of the try.
+        fn join(&mut self, name: &str, peer: u8, now: Instant) -> (bool, [u8; 32]) {
+            let asked = self.ask(&[&b"AUTH2\x01"[..], &(name.len() as u32).to_le_bytes(), name.as_bytes()].concat(), peer, now);
+            let nonce: [u8; 32] = asked[33..65].try_into().unwrap();
+            self.2 += 1;
+            let key = SigningKey::from_bytes(&[self.2; 32]);
+            let signed = key.sign(&osfr_tools::login_auth::signing_message(&[1; 32], &nonce, name).unwrap());
+            let proof = [&b"AUTH2\x02"[..], &nonce, key.verifying_key().as_bytes(), &signed.to_bytes()].concat();
+            (self.ask(&proof, peer, now)[0] == 1, nonce)
+        }
+        /// Type 11: the reason, and the minutes to wait.
+        fn why(&mut self, login: &[u8; 32], peer: u8, now: Instant) -> (u8, u32) {
+            let reply = self.ask(&[b"AUTH2\x0b", &login[..]].concat(), peer, now);
+            assert_eq!(reply[0], 1);
+            (reply[1], u32::from_le_bytes(reply[2..6].try_into().unwrap()))
+        }
+    }
+    impl Drop for Door {
+        fn drop(&mut self) {
+            let _ = fs::remove_file(&self.1);
+            let _ = fs::remove_file(self.1.with_extension("json.lock"));
+        }
+    }
+
+    #[test]
+    fn the_fourth_new_player_of_a_household_alone_is_told_how_long_to_wait() {
+        let (mut door, start) = (Door::new("open", None), Instant::now());
+        let after = |minutes: u64| start + Duration::from_secs(60 * minutes);
+        for name in ["mum", "dad", "kid"] {
+            assert!(door.join(name, 7, start).0, "{name}");
+        }
+        let (entered, nonce) = door.join("gran", 7, start);
+        assert!(!entered);
+        assert_eq!(door.why(&nonce, 7, start), (3, 20));
+        // A launcher from before asks with zeros, and someone else has another nonce: as always.
+        assert_eq!(door.why(&[0; 32], 7, start), (0, 0));
+        assert_eq!(door.why(&[9; 32], 7, start), (0, 0));
+        assert!(door.join("neighbour", 8, start).0, "another address has its own three");
+        let (entered, nonce) = door.join("gran", 7, after(15));
+        assert!(!entered);
+        assert_eq!(door.why(&nonce, 7, after(15)), (3, 5));
+        assert!(door.join("gran", 7, after(21)).0);
+    }
+
+    #[test]
+    fn a_listed_name_passes_the_limit_but_an_address_that_guesses_learns_nothing_more() {
+        let friends = ["ann", "ben", "cat", "dan", "eve", "fay"];
+        let (mut door, now) = (Door::new("listed", Some(&friends)), Instant::now());
+        for typo in 0..4 {
+            let (entered, nonce) = door.join(&format!("typo{typo}"), 7, now);
+            assert!(!entered);
+            assert_eq!(door.why(&nonce, 7, now).0, 0, "the text about the list is right for these");
+        }
+        for name in &friends[..5] {
+            assert!(door.join(name, 7, now).0, "{name}");
+        }
+        for guess in 4..10 {
+            assert!(!door.join(&format!("typo{guess}"), 7, now).0);
+        }
+        // From here on a right name and a wrong one get the same answer.
+        for name in ["fay", "wrong"] {
+            let (entered, nonce) = door.join(name, 7, now);
+            assert!(!entered);
+            assert_eq!(door.why(&nonce, 7, now), (3, 20), "{name}");
+        }
+        assert!(door.join("fay", 8, now).0, "a friend elsewhere is not held");
     }
 
     #[test]

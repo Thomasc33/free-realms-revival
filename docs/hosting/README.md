@@ -100,7 +100,8 @@ freerealms-server invite pip
 ```
 
 Send each friend what it prints. They paste it in the launcher under **Join**. Do more than three friends share one internet
-connection? Only three new accounts can be made from the same address at once, then one more every 20 minutes.
+connection? If only invited names can join, which is the usual setting here, all of them get in. Ten names that are
+not on your list, such as mistyped ones, make that connection wait: then one more try every 20 minutes.
 
 **No box for cloud-init?** Then install it by hand in the window on your server, in place of the two commands above:
 
@@ -122,6 +123,16 @@ sudo bash install.sh --name "My Realm" --game-files game-files.frgame
 | stop, start | `sudo systemctl stop free-realms-server`, or `start` |
 | see what it says | `journalctl -u free-realms-server -f` |
 | change the name | `sudo free-realms-install --name "New Name"` |
+
+If anyone may join (`accounts = anyone` in `server.conf`), three new accounts can be made from one internet connection at
+once, then one more every 20 minutes. The next player reads how long to wait, and your server window says that somebody
+had to. For a large family or a club, change the number in `server.conf`, 1 to 50, and start the server again:
+
+```
+new_accounts_per_address = 10
+```
+
+A file without this line means three. Players who already have an account never wait.
 
 All other commands are in [Host a server from the command line](../Host-from-the-command-line.md).
 

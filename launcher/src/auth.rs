@@ -38,6 +38,8 @@ pub enum AuthError {
     /// Until when, in Unix seconds.
     Banned(u64),
     CannotSave,
+    /// Too many new accounts from this address: the minutes to wait.
+    TooManyNew(u32),
 }
 
 impl fmt::Display for AuthError {
@@ -45,7 +47,12 @@ impl fmt::Display for AuthError {
         if let Self::Banned(until) = self {
             return write!(f, "This server has banned you {}. Only the person who runs it can change that.", ban_time(*until));
         }
+        if let Self::TooManyNew(minutes) = self {
+            let s = if *minutes == 1 { "" } else { "s" };
+            return write!(f, "This server lets in only a few new players at a time from one internet connection. Keep your name and press PLAY NOW! again in about {minutes} minute{s}, or ask the person who runs the server.");
+        }
         f.write_str(match self {
+            Self::TooManyNew(_) => "This server lets in only a few new players at a time from one internet connection.",
             Self::Banned(_) => "This server has banned you.",
             Self::CannotSave => "This server cannot save anything right now, so the game was not started: nothing you do would be kept. The disk of its computer is probably full. If it is your own world, free some space on this computer, then press PLAY again. Else tell the person who runs the server.",
             Self::ServerUnreachable => "This server does not answer. It may be offline. Try again later, or ask the person who runs it.",
@@ -77,13 +84,14 @@ fn ban_time(until: u64) -> String {
     format!("for another {count} {unit}{}", if count == 1 { "" } else { "s" })
 }
 
-/// Why the game would not get in, although the login itself went well (`token`) or was refused. An older server has
-/// no answer to that.
-fn trouble(address: SocketAddr, token: Option<&[u8]>) -> Option<AuthError> {
-    let reply = exchange(address, &[b"AUTH2\x0b", token.unwrap_or(&[0; 32])].concat()).ok()?;
+/// Why the game would not get in, although the login itself went well (`login` is its token) or was refused (`login` is
+/// the nonce of that try, so that nobody else is told). An older server has no answer to that, or none for the nonce.
+fn trouble(address: SocketAddr, login: &[u8]) -> Option<AuthError> {
+    let reply = exchange(address, &[b"AUTH2\x0b", login].concat()).ok()?;
     match reply[1] {
         1 => Some(AuthError::Banned(u64::from_le_bytes(reply[2..10].try_into().ok()?))),
         2 => Some(AuthError::CannotSave),
+        3 => Some(AuthError::TooManyNew(u32::from_le_bytes(reply[2..6].try_into().ok()?).clamp(1, 1440))),
         _ => None,
     }
 }
@@ -620,7 +628,7 @@ fn login_at(
     proof.extend(statement.iter().flatten());
     let reply = exchange(address, &proof).map_err(|error| match error {
         AuthError::Refused if ended => AuthError::SharedIdEnded,
-        AuthError::Refused => trouble(address, None).unwrap_or(AuthError::Refused),
+        AuthError::Refused => trouble(address, &challenge[33..65]).unwrap_or(AuthError::Refused),
         error => error,
     })?;
     if !reply[1..33]
@@ -631,7 +639,7 @@ fn login_at(
         return Err(AuthError::InvalidReply);
     }
     let token = std::str::from_utf8(&reply[1..33]).map_err(|_| AuthError::InvalidReply)?;
-    if let Some(error) = trouble(address, Some(token.as_bytes())) {
+    if let Some(error) = trouble(address, token.as_bytes()) {
         return Err(error);
     }
     let packs = crate::mods::in_client();
