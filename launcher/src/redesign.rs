@@ -1563,6 +1563,8 @@ impl Launcher {
             "GAME RUNNING"
         } else if cancels {
             "CANCEL"
+        } else if self.start_is_stopping() {
+            "STOPPING..."
         } else if self.pending.is_some() || self.pending_local.is_some() {
             "PREPARING..."
         } else if self.patch_job.is_some() || self.patch_preview {

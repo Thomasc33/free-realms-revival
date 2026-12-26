@@ -1204,7 +1204,7 @@ impl Launcher {
 
     fn cancel_start(&mut self) {
         self.start_watch.cancel.store(true, Ordering::Relaxed);
-        self.message = "Stopping the local realm...".into();
+        self.message = "Stopping your world. It saves first, which takes a few seconds...".into();
     }
 
     /// Stop the local realm away from the window: its servers save first (`LocalRealm`'s `drop`).
