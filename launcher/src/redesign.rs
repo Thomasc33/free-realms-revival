@@ -2443,7 +2443,13 @@ fn split_join_details(address: &mut String, identity: &mut String) -> Pasted {
         None => (rest, None),
     };
     // A mail program or a narrow window breaks the identity's line: it is longer than 80 columns.
+    // A quoted mail puts "> " before it.
+    let key = key.trim_start_matches(|c: char| !c.is_ascii_hexdigit());
     *identity = key.chars().filter(|c| !c.is_whitespace()).take_while(char::is_ascii_hexdigit).take(64).collect();
+    // Never empty after its label: without any identity, Join trusts the one the realm sends.
+    if identity.is_empty() {
+        *identity = "incomplete".into();
+    }
     *address = first_address(realm).to_owned();
     account.map_or(Pasted::Details, |broker| Pasted::Account(broker.to_owned()))
 }
@@ -2493,6 +2499,10 @@ mod join_tests {
             split_join_details(&mut address, &mut identity);
             assert_eq!((address.as_str(), &identity), ("203.0.113.7:30042", &hex));
         }
+        // Quoted in a mail, and wrapped after the label.
+        let (mut address, mut identity) = (whole(&format!("\n{hex}")).replace('\n', "\n> "), String::new());
+        split_join_details(&mut address, &mut identity);
+        assert_eq!((address.as_str(), &identity), ("203.0.113.7:30042", &hex));
         // The same without the account line: the sentence follows the identity directly.
         let (mut address, mut identity) = (format!("paste it:Realm address: [2606:db8::1]:20042Server identity: {hex}The launcher then"), String::new());
         assert_eq!(split_join_details(&mut address, &mut identity), Pasted::Details);
@@ -2506,6 +2516,13 @@ mod join_tests {
         (app.join_address, app.join_broker) = ("203.0.113.7:30042".into(), "203.0.113.7:30043".into());
         app.join_identity = hex[..62].into();
         assert!(!app.join_realm() && app.message == CUT_OFF && app.strangers.caution.is_none());
+        // So does one whose label has nothing usable behind it.
+        for nothing in ["", "\n> "] {
+            app.message.clear();
+            (app.join_address, app.join_identity) = (whole(nothing), String::new());
+            split_join_details(&mut app.join_address, &mut app.join_identity);
+            assert!(!app.join_realm() && app.message == CUT_OFF && app.strangers.caution.is_none(), "{nothing:?}");
+        }
 
         let (mut address, mut identity) = ("198.51.100.2:20042".to_owned(), String::new());
         assert_eq!(split_join_details(&mut address, &mut identity), Pasted::Address);
