@@ -2442,7 +2442,8 @@ fn split_join_details(address: &mut String, identity: &mut String) -> Pasted {
         Some((key, account)) => (key, Some(first_address(account)).filter(|a| !a.is_empty())),
         None => (rest, None),
     };
-    *identity = key.trim_start().chars().take_while(char::is_ascii_hexdigit).take(64).collect();
+    // A mail program or a narrow window breaks the identity's line: it is longer than 80 columns.
+    *identity = key.chars().filter(|c| !c.is_whitespace()).take_while(char::is_ascii_hexdigit).take(64).collect();
     *address = first_address(realm).to_owned();
     account.map_or(Pasted::Details, |broker| Pasted::Account(broker.to_owned()))
 }
@@ -2485,6 +2486,12 @@ mod join_tests {
                 assert_eq!((address.as_str(), identity.as_str()), ("203.0.113.7:30042", key));
                 assert_eq!(cut_off(&identity), key.len() < 64);
             }
+        }
+        // The identity's line was wrapped on its way.
+        for gap in ["\n", " "] {
+            let (mut address, mut identity) = (whole(&format!("{}{gap}{}", &hex[..63], &hex[63..])), String::new());
+            split_join_details(&mut address, &mut identity);
+            assert_eq!((address.as_str(), &identity), ("203.0.113.7:30042", &hex));
         }
         // The same without the account line: the sentence follows the identity directly.
         let (mut address, mut identity) = (format!("paste it:Realm address: [2606:db8::1]:20042Server identity: {hex}The launcher then"), String::new());
