@@ -1,0 +1,21 @@
+[package]
+name = "fr-flash"
+description = "Plays the original client's Scaleform movies inside the native client's own frame"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+async-channel = "2.5"
+fr-assets = { path = "../assets" }
+log = "0.4"
+miniz_oxide = "0.8"
+png = "0.18"
+ruffle_core = { git = "https://github.com/ruffle-rs/ruffle", rev = "a2040c9aea45a91f73cfef708bf5f8a9b74446a4" }
+ruffle_render_wgpu = { path = "render" }
+url = "2.5"
+wgpu = { version = "31.0", default-features = false, features = ["std", "wgsl", "vulkan", "metal", "dx12"] }
+
+[dev-dependencies]
+pollster = "1.0"

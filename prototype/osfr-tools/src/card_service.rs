@@ -840,6 +840,48 @@ pub fn sync_complete() -> Vec<u8> {
     sync_command(SYNC_COMPLETE, 2, [DELIVERY])
 }
 
+/// Four commands of this project's own, only on the line of an app that runs the server itself
+/// (`card_line`): the packs for sale, once after the login, buying one, and what became of a won
+/// duel and of a change to the decks. The PC's card window has no such screens and never sees them.
+pub const PACK_OFFERS: i32 = 900_001;
+pub const BUY_PACK: i32 = 900_002;
+pub const DUEL_SETTLED: i32 = 900_003;
+pub const DECKS_KEPT: i32 = 900_004;
+
+/// Item, name and coins of each pack.
+pub fn pack_offers(sales: &[(i32, u32, u32)]) -> Vec<u8> {
+    let rows = sales.iter().flat_map(|(item, name, coins)| [*item, *name as i32, *coins as i32]);
+    sync_command(PACK_OFFERS, 1, std::iter::once(sales.len() as i32).chain(rows))
+}
+
+/// The app's request: the class headers and the item.
+pub fn buy_pack(item: i32) -> Vec<u8> {
+    sync_command(BUY_PACK, 1, [item])
+}
+
+pub fn buy_pack_request(body: &[u8]) -> io::Result<i32> {
+    let mut reader = Reader::new(body);
+    reader.headers(BUY_PACK)?;
+    let item = reader.int()?;
+    if reader.finished() { Ok(item) } else { Err(invalid("card pack request has trailing bytes")) }
+}
+
+/// Whether the pack was paid; its cards follow as a new collection sync.
+pub fn pack_bought(bought: bool) -> Vec<u8> {
+    sync_command(BUY_PACK, 1, [i32::from(bought)])
+}
+
+/// The duel that started as `started` was won: the coins it paid, or `None` if it did not count.
+pub fn duel_settled(started: i32, coins: Option<u32>) -> Vec<u8> {
+    let paid = coins.map_or(-1, |coins| i32::try_from(coins).unwrap_or(i32::MAX));
+    sync_command(DUEL_SETTLED, 1, [started, paid])
+}
+
+/// Whether a saved or removed deck is so in the save now.
+pub fn decks_kept(kept: bool) -> Vec<u8> {
+    sync_command(DECKS_KEPT, 1, [i32::from(kept)])
+}
+
 /// The refusal of a ticket no live session holds: never minted, already spent, or its session
 /// ended.
 pub const UNKNOWN_TICKET: &str = "unknown_ticket";

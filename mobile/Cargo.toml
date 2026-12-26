@@ -1,0 +1,23 @@
+# The native client: one codebase for iOS, iPadOS, Android, macOS, Windows and Linux.
+[workspace]
+resolver = "3"
+members = ["assets", "app", "driving", "fetch", "flash", "flash/asc", "flash/render", "net", "sound"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+
+# Ruffle compiles a library with Java. This has it ready; see flash/README.md.
+[patch."https://github.com/ruffle-rs/ruffle"]
+asc = { path = "flash/asc" }
+
+# Asset decoding is far too slow unoptimised to load a region in a debug build.
+[profile.dev]
+opt-level = 2
+debug = "line-tables-only"
+
+[profile.release]
+debug = "line-tables-only"
+strip = "none"

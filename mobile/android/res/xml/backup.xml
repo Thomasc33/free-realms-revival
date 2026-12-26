@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and later. What is not included stays on the device. The cloud takes 25 MB for an app and
+     nothing at all beyond that, so the worlds that others replaced or that could not be read only go along
+     directly to a new phone. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="backup/" />
+        <exclude domain="file" path="backup/earlier/" />
+        <exclude domain="file" path="backup/aside/" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="backup/" />
+    </device-transfer>
+</data-extraction-rules>

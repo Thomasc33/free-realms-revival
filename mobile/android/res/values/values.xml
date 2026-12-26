@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Free Realms</string>
+    <string name="cannot_draw">This device cannot draw the game.</string>
+    <string name="check_files">Check the files</string>
+    <string name="your_world">Your world</string>
+    <string name="own_files_fail">The client and server folders that you copied do not open.</string>
+    <string name="own_files_world">Your world does not start with the client and server folders that you copied. The app can use files of its own instead; yours stay as they are.</string>
+    <string name="get_files">Download the files</string>
+    <string name="world_from_backup">Your world came back with the phone\'s backup. Only the game\'s files are missing.</string>
+    <string name="download">Downloading the game\'s files</string>
+    <string name="waiting">Waiting for a connection</string>
+    <style name="Game" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>

@@ -1,0 +1,11 @@
+group	kind	what	why
+packs	file	Assets_\d{3}\.pack	models, textures, animations, effects, movies, music and sounds; features read from all of them
+tables	file	Resources/(?!WebBrowser/).*\.(txt|xml)	the client's own tables, skies, and settings of models and effects
+words	file	locale/en_us_data\.(dat|dir)	every text of the game, in English
+sound settings	file	SoundSettings\.xml	how loud each kind of sound is
+fonts	file	UI/Resource/Fonts/(FreeRealms|Vera|VeraBd)\.ttf	the letters of the whole interface
+sounds nobody plays	not	530 531 554 556 565	chunks of sounds that no table of the game names: the trading card game's narrator and a few unused pieces
+speech bubbles and health bars	file	Resources/[^/]*\.dds	pictures the client keeps loose; they lie in chunks the tables need anyway
+card game	file	tcg/((cards|(core_)?resources)\.rcc|data/archetypes/storage\.dat|data/tutorial/(index|objects))	the cards, their frames and signs, the opponents' faces and decks
+card pictures	only	assets/assetpack000W_000.pack images/card/\d+\.jpg	the pictures of 38 cards; the rest is of the original's card table, which the phone draws itself
+card pictures	only	assets/assetpack000_000.pack images/card/\d+\.jpg	the pictures of all other cards

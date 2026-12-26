@@ -118,6 +118,24 @@ impl Gameplay {
     /// (R) A booster or starter deck bought from an NPC's menu: the coins go and its cards join
     /// the collection, seen at the next card login.
     pub(super) fn buy_card_pack(&mut self, item_id: i32, coins: u32) -> io::Result<Outcome> {
+        let mut out = self.open_card_pack(item_id, coins)?;
+        if out.changed {
+            out.replies.push(chat::system(
+                "Your new cards join your collection the next time you open the card game.",
+            ));
+        }
+        Ok(out)
+    }
+
+    /// The same pack at the same price from inside a phone's card game, which shows its cards at
+    /// once.
+    pub fn buy_listed_card_pack(&mut self, item_id: i32) -> io::Result<Outcome> {
+        let sales = self.activities.cards().map(|cards| cards.pack_sales()).unwrap_or_default();
+        let listed = sales.into_iter().flat_map(|(_, rows)| rows).find(|(item, ..)| *item == item_id);
+        listed.map_or_else(|| Ok(Outcome::default()), |(item, _, coins)| self.open_card_pack(item, coins))
+    }
+
+    fn open_card_pack(&mut self, item_id: i32, coins: u32) -> io::Result<Outcome> {
         let mut out = Outcome::default();
         let clock = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
         let seed = clock.map_or(1, |now| now.as_nanos() as u64) | 1;
@@ -135,9 +153,6 @@ impl Gameplay {
         };
         self.earned_cards.add(&cards);
         out.replies.extend(paid.replies);
-        out.replies.push(chat::system(
-            "Your new cards join your collection the next time you open the card game.",
-        ));
         out.changed = true;
         Ok(out)
     }

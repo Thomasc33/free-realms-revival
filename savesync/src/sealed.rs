@@ -6,7 +6,7 @@ use crate::{
     Error, Result, Snapshot,
     accounts::FILE as ACCOUNTS,
     now,
-    snapshot::MAX_BYTES,
+    snapshot::{Id, MAX_BYTES},
     world::{remove, rename, write_new},
 };
 use serde_json::Value;
@@ -19,14 +19,21 @@ use std::{
 const CURRENT: &str = "world.frworld";
 const BEFORE: &str = "before.frworld";
 const FRESH: &str = "world.new";
-const ASIDE: &str = "aside-";
+/// The revision that a character last really entered. Beside the files, so that it goes with them to a new phone.
+const ENTERED: &str = "entered";
+/// A folder of its own, so that a phone's cloud backup, which has little room, can leave it out.
+const ASIDE: &str = "aside";
+/// How earlier versions named such files, beside the others.
+const ASIDE_BEFORE: &str = "aside-";
 
 /// All that may be in the file. A name or a field that the server gains later has to be looked at
 /// and added here: until then nothing new is sealed, which the
 /// player is told.
-const FILES: [&str; 13] = [
+const FILES: [&str; 15] = [
     "cheats-used.json",
     "character.json",
+    "character.social.json",
+    "character.chat.json",
     "character.housing-directory.json",
     "gifts/offers.json",
     "gifts/stock.json",
@@ -99,7 +106,43 @@ impl Sealed {
         Snapshot::decode(&bytes).map(Some)
     }
 
-    /// Seal `world`. Whatever goes wrong, the file that was there stays.
+    /// The revision that a character last really entered: the newest sealed one that is known to be playable.
+    fn entered_revision(&self) -> Result<Option<Id>> {
+        match fs::read_to_string(self.at(ENTERED)) {
+            Ok(text) => Ok(text.parse().ok()),
+            Err(error) if matches!(error.kind(), io::ErrorKind::NotFound | io::ErrorKind::InvalidData) => Ok(None),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    /// A character entered the world as it was sealed under `revision`. From now on that one stays, as the newest
+    /// file or as the one before it, until a later one is entered. False, and no change, if it is not here any more.
+    pub fn enter(&self, revision: Id) -> Result<bool> {
+        if self.entered_revision()? == Some(revision) {
+            return Ok(true);
+        }
+        let here = [CURRENT, BEFORE].iter().any(|name| self.holds(name, revision));
+        if here {
+            let fresh = self.at("entered.new");
+            remove(&fresh)?;
+            write_new(&fresh, revision.to_string().as_bytes())?;
+            rename(&fresh, &self.at(ENTERED))?;
+        }
+        Ok(here)
+    }
+
+    /// The world that a character last really entered, as it was then.
+    pub fn entered(&self) -> Option<Snapshot> {
+        let revision = self.entered_revision().ok()??;
+        [CURRENT, BEFORE].iter().filter_map(|name| self.read(name).ok()?).find(|world| world.header.revision == revision)
+    }
+
+    fn holds(&self, name: &str, revision: Id) -> bool {
+        matches!(self.read(name), Ok(Some(world)) if world.header.revision == revision)
+    }
+
+    /// Seal `world`. Whatever goes wrong, the file that was there stays. The one before it stays too while it is the
+    /// last that a character entered: then only the newest is replaced.
     pub fn put(&self, world: &Snapshot) -> Result<()> {
         allowed(world)?;
         let present = match self.read(CURRENT) {
@@ -118,9 +161,19 @@ impl Sealed {
         if present.as_ref().is_some_and(same) {
             return Ok(());
         }
+        let entered = self.entered_revision()?;
+        let gives_way = match (&present, entered) {
+            (Some(present), Some(last)) if present.header.revision != last => match self.read(BEFORE) {
+                Ok(before) => before.is_none_or(|before| before.header.revision != last),
+                Err(Error::Damaged(_)) => true,
+                // It may be the last one that was entered.
+                Err(error) => return Err(error),
+            },
+            (present, _) => present.is_some(),
+        };
         remove(&self.at(FRESH))?;
         self.write(world).inspect_err(|_| drop(remove(&self.at(FRESH))))?;
-        if present.is_some() {
+        if gives_way {
             rename(&self.at(CURRENT), &self.at(BEFORE))?;
         }
         Ok(rename(&self.at(FRESH), &self.at(CURRENT))?)
@@ -135,9 +188,13 @@ impl Sealed {
         }
     }
 
-    /// Keep `world`, the newest one here, under another name as well: what is sealed next is no later state
-    /// of it. [`Self::hand_over`] brings it to a screen.
+    /// Keep `world`, one that is sealed here, under another name as well: what is sealed next is no later state
+    /// of it. [`Self::hand_over`] brings it to a screen. One with the same saves that waits there already is enough.
     pub fn copy_aside(&self, world: &Snapshot) -> Result<()> {
+        let same = |old: &Snapshot| old.header.world == world.header.world && old.header.same_saves(&world.header);
+        if self.waiting()?.iter().any(|name| matches!(self.read(name), Ok(Some(old)) if same(&old))) {
+            return Ok(());
+        }
         remove(&self.at(FRESH))?;
         self.write(world).inspect_err(|_| drop(remove(&self.at(FRESH))))?;
         self.move_aside_from(FRESH, CURRENT)
@@ -152,13 +209,11 @@ impl Sealed {
     /// Give each file that was set aside to `keep`, and delete it once that has it. One that cannot be
     /// read waits: a newer app may be able to.
     pub fn hand_over(&self, keep: impl Fn(&Snapshot) -> Result<()>) -> Result<()> {
-        for entry in fs::read_dir(&self.folder)? {
-            let name = entry?.file_name();
-            let Some(name) = name.to_str().filter(|name| name.starts_with(ASIDE)) else { continue };
-            match self.read(name) {
+        for name in self.waiting()? {
+            match self.read(&name) {
                 Ok(Some(world)) => {
                     keep(&world)?;
-                    remove(&self.at(name))?;
+                    remove(&self.at(&name))?;
                 }
                 Ok(None) | Err(Error::Damaged(_) | Error::NewerFormat(_)) => {}
                 Err(error) => return Err(error),
@@ -167,12 +222,31 @@ impl Sealed {
         Ok(())
     }
 
+    /// The files that were set aside.
+    fn waiting(&self) -> Result<Vec<String>> {
+        let mut names = Vec::new();
+        for entry in fs::read_dir(&self.folder)? {
+            names.extend(entry?.file_name().into_string().ok().filter(|name| name.starts_with(ASIDE_BEFORE)));
+        }
+        match fs::read_dir(self.at(ASIDE)) {
+            Ok(files) => {
+                for entry in files {
+                    names.extend(entry?.file_name().to_str().map(|name| format!("{ASIDE}/{name}")));
+                }
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
+        Ok(names)
+    }
+
     fn move_aside(&self, name: &str) -> Result<()> {
         self.move_aside_from(name, name)
     }
 
     fn move_aside_from(&self, file: &str, name: &str) -> Result<()> {
-        let free = (0..).map(|n| self.at(&format!("{ASIDE}{}-{n}-{name}", now()))).find(|path| !path.exists());
+        fs::create_dir_all(self.at(ASIDE))?;
+        let free = (0..).map(|n| self.at(&format!("{ASIDE}/{}-{n}-{name}", now()))).find(|path| !path.exists());
         Ok(free.map_or(Ok(()), |path| rename(&self.at(file), &path))?)
     }
 }

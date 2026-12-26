@@ -1,0 +1,177 @@
+{
+  "schema_version": 3,
+  "store": {
+    "next_account_id": 2,
+    "next_character_guid": 2,
+    "accounts": {
+      "1": {
+        "id": 1,
+        "login_name_hash": [
+          37,
+          191,
+          142,
+          26,
+          35,
+          147,
+          241,
+          16,
+          141,
+          55,
+          2,
+          155,
+          61,
+          245,
+          89,
+          50,
+          54,
+          199,
+          85,
+          116,
+          46,
+          201,
+          52,
+          101,
+          187,
+          175,
+          169,
+          178,
+          144,
+          189,
+          220,
+          246
+        ],
+        "flags": {
+          "membership": true,
+          "underage": false,
+          "open_chat": false
+        },
+        "slots": {
+          "max_characters": 6
+        },
+        "character_guids": [
+          1
+        ]
+      }
+    },
+    "characters": {
+      "1": {
+        "guid": 1,
+        "owner_account_id": 1,
+        "identity": {
+          "guid": 1,
+          "first_name": "Willow",
+          "last_name": "Tester",
+          "model": 60,
+          "head": "<race>_<gender>_head_caucasian.adr",
+          "hair": "<race>_f_hair_pigtails_<hairtype>.adr",
+          "model_customization": "",
+          "face_paint": "pale",
+          "skin_tone": "skintone4",
+          "eye_color": 53,
+          "hair_color": 74,
+          "gender": 2,
+          "creation": {
+            "first_name": "Willow",
+            "last_name": "Tester",
+            "temporary_first_name": "",
+            "temporary_last_name": "",
+            "choices": [
+              60,
+              1,
+              27,
+              0,
+              16,
+              4,
+              0,
+              76502,
+              76501,
+              76500,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              53,
+              74,
+              1
+            ]
+          },
+          "attachments": [
+            {
+              "model_name": "freestyle_<race>_f_feet_heelboots.adr",
+              "texture_alias": "freestyle-longsuede-L1",
+              "tint_alias": "dyetint",
+              "tint_id": 0,
+              "composite_effect_id": 0,
+              "slot": 5,
+              "definition": 76502
+            },
+            {
+              "model_name": "freestyle_<race>_f_legs_skirtwleggies.adr",
+              "texture_alias": "freestyle-layered-L1",
+              "tint_alias": "dyetint",
+              "tint_id": 0,
+              "composite_effect_id": 0,
+              "slot": 4,
+              "definition": 76501
+            },
+            {
+              "model_name": "freestyle_<race>_f_chest_longcardigan.adr",
+              "texture_alias": "freestyle-goldnecklace-L1",
+              "tint_alias": "dyetint",
+              "tint_id": 0,
+              "composite_effect_id": 0,
+              "slot": 3,
+              "definition": 76500
+            }
+          ]
+        },
+        "world_state": null
+      }
+    },
+    "roles": {
+      "1": "player"
+    },
+    "public_keys": {
+      "1": [
+        [
+          242,
+          218,
+          191,
+          13,
+          177,
+          18,
+          243,
+          112,
+          197,
+          39,
+          147,
+          120,
+          126,
+          92,
+          206,
+          11,
+          72,
+          114,
+          60,
+          41,
+          107,
+          43,
+          134,
+          221,
+          226,
+          164,
+          90,
+          161,
+          91,
+          11,
+          1,
+          255
+        ]
+      ]
+    }
+  }
+}

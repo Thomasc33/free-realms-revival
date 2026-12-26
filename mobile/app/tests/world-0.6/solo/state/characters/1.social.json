@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "profile": {
+    "account_id": 1,
+    "character_guid": 1,
+    "name": {
+      "first": "Willow",
+      "last": "Tester"
+    },
+    "friends": {},
+    "ignored": {}
+  }
+}

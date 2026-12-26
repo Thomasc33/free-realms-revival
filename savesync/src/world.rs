@@ -651,9 +651,9 @@ impl World {
         Ok(theirs.accounts()?.access_since(mine.as_ref()))
     }
 
-    /// A newer server may keep things an older one would refuse or drop.
+    /// A newer server may keep things an older one would refuse or drop, see [`Version::plays`].
     pub fn accepts(&self, theirs: &Header) -> Result<()> {
-        if theirs.server > self.device.server {
+        if !self.device.server.plays(theirs.server) {
             return Err(Error::NewerServer { theirs: theirs.server, mine: self.device.server });
         }
         Ok(())

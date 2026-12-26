@@ -73,5 +73,34 @@ what = "Only for the tests, not in the programs"
 files = ["prototype/osfr-tools/tests/*"]
 
 [[phone]]
-what = "This project's own project files, shaders and lists"
-files = ["mobile/*", "launcher/release-key.pub"]
+what = "This project's own project files, shaders, lists and game text"
+files = ["mobile/*", "launcher/release-key.pub", "prototype/osfr-tools/data/release/locale-additions.json"]
+
+[[phone]]
+what = "Recorded in the running game: shown during the download"
+no_text = "The game's own art, not under this project's licence: NOTICE says so"
+files = [
+    "site/assets/game/dragon.webp", "site/assets/game/fight.webp", "site/assets/game/friends.webp",
+    "site/assets/game/home.webp", "site/assets/game/pet.webp", "site/assets/game/phoenix.webp",
+    "site/assets/game/race.webp", "site/assets/game/scenery.webp", "site/assets/game/snowhill.webp",
+]
+
+[[phone]]
+what = "This project's own pictures: the leaf of its icon"
+no_text = "Drawn for this project by mobile/ios/icon/make_icon.py and, for Android, packaging/icon/make_icon.py"
+files = [
+    "mobile/android/res/drawable-xxxhdpi/icon_leaf.png",
+    "mobile/ios/FreeRealms/Assets.xcassets/AppIcon.appiconset/icon-dark.png",
+    "mobile/ios/FreeRealms/Assets.xcassets/AppIcon.appiconset/icon-tinted.png",
+    "mobile/ios/FreeRealms/Assets.xcassets/AppIcon.appiconset/icon.png",
+    "mobile/ios/FreeRealms/Assets.xcassets/LaunchLeaf.imageset/leaf.png",
+]
+
+[[phone]]
+what = "Code that the phone app follows or ports, and the font in its Flash library"
+files = ["mobile/THIRD-PARTY.txt"]
+text = "mobile/THIRD-PARTY.txt"
+
+[[phone]]
+what = "This project's own licence and notices, and this list: the game's Licences screen shows them"
+files = ["LICENSE", "LICENSE-Apache-2.0.txt", "NOTICE", "packaging/licenses/THIRD-PARTY-LICENSES-phone.txt"]

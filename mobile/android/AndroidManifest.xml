@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The build script sets the application id, the version and whether the app can be debugged. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.freerealmsrevival.client">
+
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="36" />
+
+    <!-- The game talks to the solo server inside the app over the loopback network, and Android
+         wants this permission for every socket. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The download stays off networks that may cost money. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- The download goes on while another app is on the screen. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Only for the code that a PC shows, and asked for when the player wants to use it. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- The permission alone would demand the first and the last of these: a store then hides the app. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+
+    <!-- Vulkan 1.1, which every 64-bit device with Android 10 has. -->
+    <uses-feature android:name="android.hardware.vulkan.version" android:version="0x00401000" android:required="true" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="true" />
+
+    <!-- Backups take the folder "backup" and nothing else: the save has this device's keys beside it, and
+         the game files are gigabytes. See README.md. -->
+    <application
+        android:label="@string/app_name"
+        android:icon="@mipmap/icon"
+        android:appCategory="game"
+        android:allowBackup="true"
+        android:fullBackupOnly="true"
+        android:fullBackupContent="@xml/backup_before_12"
+        android:dataExtractionRules="@xml/backup"
+        android:usesCleartextTraffic="false"
+        android:extractNativeLibs="false"
+        android:hasCode="true"
+        android:enableOnBackInvokedCallback="true"
+        android:theme="@style/Game">
+        <activity
+            android:name="org.freerealmsrevival.client.GameActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="sensorLandscape"
+            android:windowSoftInputMode="stateHidden|adjustNothing"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|uiMode|locale|layoutDirection|keyboard|keyboardHidden|navigation|touchscreen|colorMode|fontWeightAdjustment|mcc|mnc|assetsPaths">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- (R) The smallest part of a split screen that still has room for the controls. -->
+            <layout android:minWidth="480dp" android:minHeight="280dp" />
+        </activity>
+        <service
+            android:name="org.freerealmsrevival.client.FetchService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"
+            android:stopWithTask="true" />
+        <service
+            android:name="org.freerealmsrevival.client.SaveService"
+            android:exported="false"
+            android:stopWithTask="false" />
+    </application>
+</manifest>

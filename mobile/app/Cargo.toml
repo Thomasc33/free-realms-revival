@@ -1,0 +1,68 @@
+[package]
+name = "fr-app"
+description = "Native Free Realms client"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "fr_app"
+# iOS links the static library into its Xcode target; Android loads the shared one.
+crate-type = ["lib", "staticlib", "cdylib"]
+
+[[bin]]
+name = "free-realms"
+path = "src/main.rs"
+
+[features]
+# The game plays by itself, with staff commands in a world of its own (`script.rs`). Always there on a
+# computer; on a phone's system only with this, and never in a build for a real iPhone.
+scripts = ["freerealms-net/staff"]
+# Android only: the download may come from a server on the computer. Never in a build for players.
+test-sources = ["fr-fetch/test-sources"]
+
+[dependencies]
+fr-assets = { path = "../assets" }
+fr-driving = { path = "../driving" }
+fr-fetch = { path = "../fetch" }
+fr-flash = { path = "../flash" }
+fr-sound = { path = "../sound" }
+freerealms-net = { path = "../net" }
+osfr-tools = { path = "../../prototype/osfr-tools", features = ["embedded"] }
+ab_glyph = "0.2.33"
+bytemuck = { version = "1.25", features = ["derive"] }
+font8x8 = { version = "0.3", default-features = false }
+glam = { version = "0.34", features = ["bytemuck"] }
+log = "0.4"
+savesync = { path = "../../savesync" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+png = "0.18"
+pollster = "1.0"
+wgpu = { version = "31.0", default-features = false, features = ["std", "wgsl", "vulkan", "metal", "dx12"] }
+# The pictures on the cards.
+zune-jpeg = "0.5"
+
+# The phones have shells of their own. iOS (`ios/`): apps built with the current SDK must use scenes,
+# which this winit does not. Android (`android/`): winit's activity gives its whole window away, so
+# there is no place for the system's text line or a download screen.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+env_logger = { version = "0.11", default-features = false }
+winit = "0.30"
+
+[target.'cfg(target_os = "android")'.dependencies]
+android_logger = { version = "0.15", default-features = false }
+jni = "0.22"
+ndk = { version = "0.9", default-features = false, features = ["nativewindow", "rwh_06"] }
+ndk-context = "0.1"
+# Finds the code that the PC shows in the camera's picture.
+rqrr = { version = "0.11", default-features = false }
+
+# The transfer's test makes a world as savesync's own tests do.
+[dev-dependencies]
+ed25519-dalek = { version = "2.2", default-features = false, features = ["std", "fast"] }
+sha2 = "0.10"

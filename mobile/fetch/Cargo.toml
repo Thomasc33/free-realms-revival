@@ -1,0 +1,40 @@
+[package]
+name = "fr-fetch"
+description = "Downloads the game's files for the phone app, checked and resumable"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "fr-fetch"
+path = "src/main.rs"
+
+[features]
+# An Android build for tests may fetch from a server on the computer, see `Sources::for_folder`.
+test-sources = []
+
+[dependencies]
+ed25519-dalek = { version = "2.2", default-features = false, features = ["std", "fast"] }
+log = "0.4"
+miniz_oxide = { version = "0.8.9", features = ["std"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+
+# The system's own HTTPS is Java's.
+[target.'cfg(target_os = "android")'.dependencies]
+bytemuck = "1.25"
+jni = "0.22"
+
+# The system's own HTTPS: it alone can promise to stay off mobile data. Another system needs its
+# own `net.rs` half.
+[target.'cfg(target_vendor = "apple")'.dependencies]
+block2 = "0.6.2"
+libc = "0.2"
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = [
+    "std", "objc2", "CFData", "CFDate", "CFDictionary", "CFError", "CFNumber", "CFRunLoop", "CFStream", "CFString", "CFURL",
+] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "std", "NSDictionary", "NSError", "NSObject", "NSString", "NSURL", "NSValue",
+] }

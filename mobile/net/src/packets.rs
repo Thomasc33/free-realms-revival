@@ -1,9 +1,10 @@
 //! What the server's messages say, for a client that draws them. Layouts are the server's own
 //! writers and readers in `osfr_tools`, which cite the original client. Nothing here trusts the
 //! bytes: a message that does not parse is handed on raw.
+use crate::wire::effects;
 use osfr_tools::{
     chat,
-    npc_interaction::{decode_dialogue_26_3, decode_quest_offer_49_1},
+    name_filter::star,
     social_chat,
     startup_world::{NpcAttachment, parse_add_npc},
     world_text::locale_text,
@@ -27,22 +28,16 @@ pub enum Event {
     Added(Box<Actor>),
     Moved { guid: u64, position: [f32; 3], heading: f32 },
     Removed { guid: u64 },
-    /// `name` is empty for an actor that speaks by guid only.
+    /// Said aloud near the player. `name` is empty for an actor that speaks by guid only.
     Chat { speaker: u64, name: String, text: String },
     /// A line without a speaker.
     System(String),
-    /// What can be done with a clicked actor (26/9). Send `[26, 0, 10, 0]`, `guid` and a choice's
-    /// `id` to pick one.
-    Menu(Menu),
-    /// An NPC speaks and waits for an answer (26/3): `[26, 0, 6, 0]` and a choice's `id`.
-    Dialogue(Dialogue),
-    /// A quest is offered (49/1) and stays open until answered: `[49, 0, 2, 0, 0, 0]`, `quest` and
-    /// a byte, 1 for yes.
-    QuestOffer(QuestOffer),
     /// Any other message, tunnel removed: a little-endian u16 family, mostly a u16 kind, the body.
+    /// `wire` has the readers of those a feature uses.
     Packet(Vec<u8>),
     /// The server ended the session because it heard nothing from this client for a minute: the app
-    /// was suspended, or the network was away. Nothing follows; a new `Client` enters again.
+    /// was suspended, or the network was away. The solo server also does it when it cannot save, and that
+    /// is noticed at once. Nothing follows; a new `Client` enters again.
     Expired,
     /// The connection is over for any other reason. Nothing follows.
     Disconnected(String),
@@ -55,9 +50,6 @@ impl Event {
             Self::Packet(message) => message.len(),
             Self::Chat { name, text, .. } => name.len() + text.len(),
             Self::System(text) => text.len(),
-            Self::Menu(Menu { choices, .. }) | Self::Dialogue(Dialogue { choices, .. }) => {
-                size_of::<Choice>() * choices.len()
-            }
             Self::Zone(zone) => zone.name.len() + zone.sky.len(),
             Self::Own(actor) | Self::Added(actor) => {
                 let worn = |piece: &NpcAttachment| {
@@ -85,44 +77,35 @@ impl Event {
     }
 }
 
-/// The numbers named `text`, `name` and so on are ids for [`text`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Choice {
-    /// What to answer with.
-    pub id: i32,
-    pub text: i32,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Menu {
-    pub guid: u64,
-    pub choices: Vec<Choice>,
-}
-
-/// `GOODBYE_CHOICE` among the ids ends the talk; `QUEST_CHOICE` leads to a `QuestOffer`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Dialogue {
-    pub text: i32,
-    pub choices: Vec<Choice>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct QuestOffer {
-    pub quest: u32,
-    pub name: i32,
-    pub intro: i32,
-    pub description: i32,
-}
-
-/// The words of a text id in the player's locale, without the markup for the original interface.
+/// The words of a text id in the player's locale, without the markup for the original interface
+/// and the notes on a name's grammar.
 /// `None` when there are none or no locale is loaded (`load_names`).
 pub fn text(id: i32) -> Option<String> {
     locale_text(id).map(|text| plain(&text)).filter(|text| !text.is_empty())
 }
 
-fn plain(text: &str) -> String {
+/// A text without the notes on its grammar that the names of things have:
+/// `{n}Long Suede Boots{pl="Long Suede Boots"}`. Other braces are the text's own.
+fn without_grammar(text: &str) -> String {
     let mut out = String::new();
     let mut rest = text;
+    while let Some(at) = rest.find('{') {
+        out += &rest[..at];
+        rest = &rest[at..];
+        let note = ["{n}", "{n1}", "{pl="].iter().any(|note| rest.starts_with(note));
+        let end = if note { rest.find('}').map_or(rest.len(), |end| end + 1) } else { 1 };
+        if !note {
+            out.push('{');
+        }
+        rest = &rest[end..];
+    }
+    out + rest
+}
+
+fn plain(text: &str) -> String {
+    let mut out = String::new();
+    let text = without_grammar(text);
+    let mut rest = text.as_str();
     while let Some((before, tag)) = rest.split_once('<') {
         out += before;
         let Some((name, after)) = tag.split_once('>') else { break };
@@ -134,7 +117,10 @@ fn plain(text: &str) -> String {
     if !rest.contains('<') {
         out += rest;
     }
-    out.replace("\\n", "\n").trim().into()
+    // "&amp;" last: what it makes is no mark of its own.
+    let marks = [("\\n", "\n"), ("&quot;", "\""), ("&apos;", "'"), ("&lt;", "<"), ("&gt;", ">"), ("&amp;", "&")];
+    let out = marks.iter().fold(out, |text, (mark, sign)| text.replace(mark, sign));
+    out.trim().into()
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -184,8 +170,14 @@ pub struct Actor {
 }
 
 impl Actor {
+    /// The name for the screen. What a player chose goes through the word list: an older server lets
+    /// any name in. The names of the game's own people come as ids and stay as they are.
+    pub fn shown(&self) -> String {
+        if self.kind == ActorKind::Player || self.name_id == 0 { star(&self.name) } else { self.name.clone() }
+    }
+
     /// A player with nothing filled in yet.
-    fn person() -> Self {
+    pub(crate) fn person() -> Self {
         Self {
             guid: 0,
             kind: ActorKind::Player,
@@ -214,8 +206,6 @@ impl Actor {
 
 /// (R) The most attachments of one player that are read or kept.
 const MAX_ATTACHMENTS: u32 = 64;
-/// The most rows the server puts in a menu.
-const MAX_CHOICES: u32 = 128;
 
 /// One message as events; a message that is not understood becomes one `Event::Packet`. `own` is
 /// the player's own body so far: its parts arrive in different messages.
@@ -225,6 +215,8 @@ pub(crate) fn decode(message: Vec<u8>, own: &mut Option<Actor>, out: &mut Vec<Ev
         out.truncate(known);
         dress(&message, own, out);
         out.push(Event::Packet(message));
+    } else {
+        debug_assert!(crate::wire::is_read(&message), "missing in wire::READ: {:?}", message.get(..4));
     }
 }
 
@@ -317,10 +309,20 @@ fn read(message: &[u8], out: &mut Vec<Event>) -> Option<()> {
         }
         35 => match r.u16()? {
             1 => out.push(Event::Added(Box::new(player(&mut r)?))),
-            2 => out.push(Event::Added(Box::new(npc(message)?))),
+            2 => {
+                out.push(Event::Added(Box::new(npc(message)?)));
+                if effects::spawn(message).is_some_and(|(_, effects)| !effects.is_empty()) {
+                    out.push(Event::Packet(message.to_vec()));
+                }
+            }
             3 => {
                 r.skip(2)?;
-                out.push(Event::Removed { guid: r.u64()? });
+                let guid = r.u64()?;
+                // While its place is still known.
+                if effects::gone(message).is_some() {
+                    out.push(Event::Packet(message.to_vec()));
+                }
+                out.push(Event::Removed { guid });
             }
             8 => {
                 let (guid, animation) = (r.u64()?, r.i32()?);
@@ -345,6 +347,10 @@ fn read(message: &[u8], out: &mut Vec<Event>) -> Option<()> {
         15 => match r.u16()? {
             1 => {
                 let line = social_chat::decode_packet_chat(message).ok()?;
+                // The other channels are for `wire::social`.
+                if line.channel != social_chat::ChatChannel::Say {
+                    return None;
+                }
                 let (first, last) = (line.sender_name.first, line.sender_name.last);
                 out.push(Event::Chat {
                     speaker: line.sender_guid,
@@ -352,49 +358,15 @@ fn read(message: &[u8], out: &mut Vec<Event>) -> Option<()> {
                     text: line.message,
                 });
             }
-            3 => out.push(Event::System(chat::system_text(message)?)),
+            3 => out.push(Event::System(without_grammar(&chat::system_text(message)?))),
             4 => {
                 let speaker = r.u64()?;
-                let text = locale_text(r.i32()?)?;
+                let text = text(r.i32()?)?;
                 out.push(Event::Chat { speaker, name: String::new(), text });
             }
             _ => return None,
         },
-        26 => match r.u16()? {
-            3 => {
-                let said = decode_dialogue_26_3(message).ok()?;
-                let choice = |row: &[u32; 5]| Choice { id: row[0] as i32, text: row[2] as i32 };
-                out.push(Event::Dialogue(Dialogue {
-                    text: said.initial_dwords[0] as i32,
-                    choices: said.choices.iter().map(choice).collect(),
-                }));
-            }
-            9 => {
-                let guid = r.u64()?;
-                r.skip(1)?;
-                let count = r.u32().filter(|count| *count <= MAX_CHOICES)?;
-                let choices = (0..count).map(|_| {
-                    let id = r.i32()?;
-                    r.skip(4)?;
-                    let text = r.i32()?;
-                    r.skip(16)?;
-                    Some(Choice { id, text })
-                });
-                let choices = choices.collect::<Option<_>>()?;
-                out.push(Event::Menu(Menu { guid, choices }));
-            }
-            _ => return None,
-        },
-        49 => {
-            let offer = decode_quest_offer_49_1(message).ok()?;
-            out.push(Event::QuestOffer(QuestOffer {
-                quest: offer.quest_id,
-                name: offer.name_string_id as i32,
-                intro: offer.intro_text_string_id as i32,
-                description: offer.description_string_id as i32,
-            }));
-        }
-        77 => out.push(Event::System(chat::broadcast_text(message)?)),
+        77 => out.push(Event::System(without_grammar(&chat::broadcast_text(message)?))),
         _ => return None,
     }
     Some(())
@@ -431,6 +403,18 @@ fn player(r: &mut Reader) -> Option<Actor> {
     })
 }
 
+/// The appearance record of a character list (`login.rs` `appearance_payload`).
+pub(crate) fn listed(look: &[u8]) -> Option<Actor> {
+    let mut r = Reader(look);
+    r.word()?;
+    let mut body = Actor { guid: r.u64()?, name: r.word()?, model: r.i32()?, ..Actor::person() };
+    (body.head, body.hair) = (r.word()?, r.word()?);
+    (body.customization, body.face_paint, body.skin_tone) = (r.word()?, r.word()?, r.word()?);
+    (body.eye_color, body.hair_color) = (r.i32()?, r.i32()?);
+    body.attachments = attachments(&mut r)?;
+    Some(body)
+}
+
 fn attachments(r: &mut Reader) -> Option<Vec<NpcAttachment>> {
     let count = r.u32()?;
     if count > MAX_ATTACHMENTS {
@@ -454,7 +438,7 @@ fn npc(message: &[u8]) -> Option<Actor> {
     let spawn = parse_add_npc(message).ok()?;
     let [x, y, z, _] = spawn.position;
     let [fx, _, fz, _] = spawn.rotation;
-    if [x, y, z, fx, fz, spawn.scale].iter().any(|value| !value.is_finite()) {
+    if ![x, y, z, fx, fz, spawn.scale].into_iter().all(sane) {
         return None;
     }
     Some(Actor {
@@ -462,7 +446,7 @@ fn npc(message: &[u8]) -> Option<Actor> {
         kind: ActorKind::Npc,
         name: match spawn.npc_name {
             name if !name.is_empty() => name,
-            _ => locale_text(spawn.name_string_id).unwrap_or_default(),
+            _ => text(spawn.name_string_id).unwrap_or_default(),
         },
         name_id: spawn.name_string_id,
         model: spawn.model_id,
@@ -485,24 +469,30 @@ fn npc(message: &[u8]) -> Option<Actor> {
     })
 }
 
-pub(crate) struct Reader<'a>(pub &'a [u8]);
+/// (R) Far more than any place, speed or size in the game, and still exact enough to count with.
+pub(crate) fn sane(value: f32) -> bool {
+    value.abs() <= 1e6 // False for NaN.
+}
+
+/// Reads a message field by field, little-endian; `None` past its end.
+pub struct Reader<'a>(pub &'a [u8]);
 
 impl<'a> Reader<'a> {
-    fn take(&mut self, count: usize) -> Option<&'a [u8]> {
+    pub fn take(&mut self, count: usize) -> Option<&'a [u8]> {
         let (head, rest) = self.0.split_at_checked(count)?;
         self.0 = rest;
         Some(head)
     }
 
-    fn skip(&mut self, count: usize) -> Option<()> {
+    pub fn skip(&mut self, count: usize) -> Option<()> {
         self.take(count).map(|_| ())
     }
 
-    fn u16(&mut self) -> Option<u16> {
+    pub fn u16(&mut self) -> Option<u16> {
         Some(u16::from_le_bytes(self.take(2)?.try_into().ok()?))
     }
 
-    fn u32(&mut self) -> Option<u32> {
+    pub fn u32(&mut self) -> Option<u32> {
         Some(u32::from_le_bytes(self.take(4)?.try_into().ok()?))
     }
 
@@ -520,21 +510,22 @@ impl<'a> Reader<'a> {
     }
 
     /// The name of a person or an asset. (R) The packs' longest is far shorter.
-    fn word(&mut self) -> Option<String> {
+    pub fn word(&mut self) -> Option<String> {
         self.text().filter(|text| text.len() <= 256)
     }
 
-    /// Finite numbers only: a renderer must not be handed a NaN.
-    fn floats<const N: usize>(&mut self) -> Option<[f32; N]> {
+    /// Numbers of the game's size only: a renderer must not be handed a NaN, nor a place so far away
+    /// that it has no whole number.
+    pub fn floats<const N: usize>(&mut self) -> Option<[f32; N]> {
         let mut out = [0.0; N];
         for value in &mut out {
             *value = f32::from_bits(self.u32()?);
         }
-        out.iter().all(|value| value.is_finite()).then_some(out)
+        out.into_iter().all(sane).then_some(out)
     }
 
     /// A position and a facing, four numbers each.
-    fn place(&mut self) -> Option<([f32; 3], f32)> {
+    pub fn place(&mut self) -> Option<([f32; 3], f32)> {
         let ([x, y, z, _], [fx, _, fz, _]) = (self.floats::<4>()?, self.floats::<4>()?);
         Some(([x, y, z], fx.atan2(fz)))
     }
@@ -562,8 +553,10 @@ mod tests {
         for end in 0..moved.len() {
             assert_eq!(events(&moved[..end]), [Event::Packet(moved[..end].to_vec())]);
         }
-        moved[10..14].copy_from_slice(&f32::NAN.to_le_bytes());
-        assert!(matches!(events(&moved)[..], [Event::Packet(_)]));
+        for nowhere in [f32::NAN, f32::INFINITY, 5e11, -1e30] {
+            moved[10..14].copy_from_slice(&nowhere.to_le_bytes());
+            assert!(matches!(events(&moved)[..], [Event::Packet(_)]), "{nowhere}");
+        }
         for family in 0..200u8 {
             for kind in 0..20u8 {
                 for fill in [0, 1, 0x7f, 0xff] {
@@ -577,42 +570,12 @@ mod tests {
         }
     }
 
-    /// With the server's own writers where it has public ones; the menu as `interaction_list_packet`.
     #[test]
-    fn a_talk_is_read_whole_or_not_at_all() {
-        use osfr_tools::npc_interaction::*;
-        let words = |words: &[i32]| words.iter().flat_map(|w| w.to_le_bytes()).collect::<Vec<_>>();
-        let rows = words(&[2, 4, 11, 3300, 0, 0, 0, 0, -5, 12, 30139, 0, 0, 0, 0]);
-        let menu = [&[26, 0, 9, 0], &9u64.to_le_bytes()[..], &[0], &rows].concat();
-        let choices = |ids: [(i32, i32); 2]| ids.map(|(id, text)| Choice { id, text }).to_vec();
-        let mut said = decode_dialogue_26_3(&[&[26, 0, 3, 0][..], &[0; 89]].concat()).unwrap();
-        said.initial_dwords[0] = 24940;
-        said.choices = vec![dialogue_choice_row(310, 77), dialogue_choice_row(GOODBYE_CHOICE_RESPONSE, 8075)];
-        let mut offer = [&[49, 0, 1, 0, 0, 0], &words(&[501, 1, 2, 3, 4, 5])[..], &[0; 84]].concat();
-        for (message, event) in [
-            (menu.clone(), Event::Menu(Menu { guid: 9, choices: choices([(4, 3300), (-5, 30139)]) })),
-            (
-                encode_dialogue_26_3(&said).unwrap(),
-                Event::Dialogue(Dialogue { text: 24940, choices: choices([(310, 77), (300, 8075)]) }),
-            ),
-            (
-                offer.clone(),
-                Event::QuestOffer(QuestOffer { quest: 501, name: 3, intro: 1, description: 4 }),
-            ),
-        ] {
-            assert_eq!(events(&message), [event]);
-            for end in 0..message.len() {
-                assert_eq!(events(&message[..end]), [Event::Packet(message[..end].to_vec())]);
-            }
-        }
-        // A count the message does not hold, and another kind of the quest family.
-        for count in [3, 129, -1] {
-            let lie = [&menu[..13], &words(&[count]), &menu[17..]].concat();
-            assert!(matches!(events(&lie)[..], [Event::Packet(_)]));
-        }
-        offer[2] = 3;
-        assert!(matches!(events(&offer)[..], [Event::Packet(_)]));
+    fn text_loses_its_markup() {
         assert_eq!(plain("Hi <font color='#fff'>you</font>!<br/>Bye <broken"), "Hi you!\nBye");
+        assert_eq!(plain("&quot;Iron Foot&quot; Ronnie &amp;lt;"), "\"Iron Foot\" Ronnie &lt;");
+        assert_eq!(plain("{n}Long Boots{pl=\"Long Boots\"}"), "Long Boots");
+        assert_eq!(plain("{n1}Coins{pl=&quot;Coins&quot;} for {you} {pl="), "Coins for {you}");
     }
 
     /// The equipment messages, with the server's own writer of an attachment.

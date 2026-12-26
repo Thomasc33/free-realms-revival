@@ -227,6 +227,23 @@ fn a_player_walks_saves_and_comes_back() {
     drop(client);
     drop(solo);
 
+    // A damaged save: the server starts, does not let the character in, and the player is told so.
+    let characters = config.state.join("characters");
+    for file in fs::read_dir(&characters).unwrap().map(|file| file.unwrap().path()) {
+        if file.extension().is_none_or(|kind| kind != "json") {
+            fs::remove_file(file).unwrap();
+            continue;
+        }
+        let mut save: serde_json::Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+        if let Some(inventory) = save.pointer_mut("/gameplay/inventory") {
+            inventory["next_instance_id"] = 0.into();
+            fs::write(file, save.to_string()).unwrap();
+        }
+    }
+    let solo = Solo::start(&config).unwrap();
+    assert_eq!(Client::connect(solo.realm(), Character::First).err().as_deref(), Some(NOT_LET_IN));
+    drop(solo);
+
     // A save from a PC: another device's key is in it, and its character is still there.
     if fixture.join("state").is_dir() {
         fs::remove_dir_all(&config.state).unwrap();

@@ -238,12 +238,58 @@ fn matches_family(inner: &[u8], family: u16, sub: Option<u16>) -> bool {
             .is_none_or(|sub| s == Some(sub) || inner.get(2).is_some_and(|&b| u16::from(b) == sub))
 }
 
+/// Acknowledgements not sent yet. Datagrams that arrive one by one, as over Wi-Fi, would each get a
+/// packet of their own: 280 a second while a world loads, more than the gateway's `PACKET_BUDGET`.
+#[derive(Default)]
+struct Acks {
+    cumulative: Option<u16>,
+    selective: Vec<u16>,
+    owed: usize,
+    sent: Option<Instant>,
+}
+
+impl Acks {
+    /// (R) Far below the 250 ms after which the gateway sends again.
+    const APART: Duration = Duration::from_millis(10);
+    /// (R) Half the gateway's window of 32, so that it never waits for the time above.
+    const AT_ONCE: usize = 16;
+
+    fn add(&mut self, opcode: u16, sequence: u16) {
+        self.owed += 1;
+        if opcode == CUMULATIVE_ACK {
+            self.cumulative = Some(sequence);
+        } else {
+            self.selective.push(sequence);
+        }
+    }
+
+    /// What to send now: nothing while the last ones are younger than `APART` and few are owed.
+    fn take(&mut self, now: Instant) -> Vec<(u16, u16)> {
+        let young = self
+            .sent
+            .is_some_and(|sent| now.duration_since(sent) < Self::APART);
+        if self.owed == 0 || (young && self.owed < Self::AT_ONCE) {
+            return Vec::new();
+        }
+        (self.owed, self.sent) = (0, Some(now));
+        let cumulative = self.cumulative.take();
+        let mut selective = std::mem::take(&mut self.selective);
+        selective.sort_unstable();
+        selective.dedup();
+        selective.retain(|s| cumulative.is_none_or(|c| (s.wrapping_sub(c) as i16) > 0));
+        let first = cumulative.map(|c| (CUMULATIVE_ACK, c));
+        let beyond = selective.into_iter().map(|s| (SELECTIVE_ACK, s));
+        first.into_iter().chain(beyond).collect()
+    }
+}
+
 pub struct Bot {
     config: BotConfig,
     socket: UdpSocket,
     codec: Codec,
     sender: ReliableSender,
     receiver: ReliableReceiver,
+    acks: Acks,
     started: Instant,
     last_sent: Instant,
     /// Valid datagrams of the gateway, and how many of them answered a KeepAlive. A gateway that ended
@@ -367,6 +413,7 @@ impl Bot {
         let bot = Self {
             receiver: ReliableReceiver::new(0, 1024, max_message, 2 * 1024 * 1024)
                 .map_err(|e| e.to_string())?,
+            acks: Acks::default(),
             config,
             socket,
             codec,
@@ -485,12 +532,11 @@ impl Bot {
     }
 
     /// Drain every waiting datagram, then send one coalesced acknowledgement
-    /// (a cumulative ACK plus selective ACKs beyond it). Acking each packet
+    /// (a cumulative ACK plus selective ACKs beyond it), see [`Acks`]. Acking each packet
     /// separately costs the gateway one event-loop step per ACK.
     fn service(&mut self) -> Result<(), String> {
         self.flush()?;
         let mut buffer = [0u8; 65_535];
-        let (mut cumulative, mut selective) = (None::<u16>, Vec::<u16>::new());
         let mut received_any = false;
         // (R) A flooding login peer must not keep service() past the caller's
         // deadline. Leave ordinary gateway draining unchanged.
@@ -532,15 +578,9 @@ impl Bot {
                             .receiver
                             .receive(&packet)
                             .map_err(|e| format!("reliable receive: {e}"))?;
-                        match outcome.acknowledgement.map(|ack| ack.packet()) {
-                            Some(ack) if ack.opcode == CUMULATIVE_ACK => {
-                                cumulative =
-                                    Some(u16::from_be_bytes([ack.payload[0], ack.payload[1]]));
-                            }
-                            Some(ack) => {
-                                selective.push(u16::from_be_bytes([ack.payload[0], ack.payload[1]]))
-                            }
-                            None => {}
+                        if let Some(ack) = outcome.acknowledgement.map(|ack| ack.packet()) {
+                            let sequence = u16::from_be_bytes([ack.payload[0], ack.payload[1]]);
+                            self.acks.add(ack.opcode, sequence);
                         }
                         let mut messages = Vec::new();
                         for message in outcome.messages {
@@ -587,15 +627,8 @@ impl Bot {
                 }
             }
         }
-        if let Some(sequence) = cumulative {
-            self.send_raw(CUMULATIVE_ACK, &sequence.to_be_bytes())?;
-        }
-        selective.sort_unstable();
-        selective.dedup();
-        for sequence in selective {
-            if cumulative.is_none_or(|c| (sequence.wrapping_sub(c) as i16) > 0) {
-                self.send_raw(SELECTIVE_ACK, &sequence.to_be_bytes())?;
-            }
+        for (opcode, sequence) in self.acks.take(Instant::now()) {
+            self.send_raw(opcode, &sequence.to_be_bytes())?;
         }
         if std::mem::take(&mut self.rezone) {
             // Re-enter the world like the native client after a zone change.
@@ -1429,6 +1462,24 @@ mod handshake_tests {
         }
         assert!(split(&nested).is_err());
         assert_eq!(split(&[0, 25, 9, 1]).unwrap(), Vec::<Vec<u8>>::new(), "cut short");
+    }
+
+    #[test]
+    fn datagrams_that_arrive_one_by_one_share_their_acknowledgements() {
+        let (mut acks, start) = (Acks::default(), Instant::now());
+        let mut sent = Vec::new();
+        for n in 0..1000u16 {
+            acks.add(CUMULATIVE_ACK, n);
+            sent.extend(acks.take(start + Duration::from_millis(n.into())));
+        }
+        assert_eq!((sent.len(), sent[1]), (100, (CUMULATIVE_ACK, 10)));
+        // The rest is still owed, a hole is told with it, and half a window goes at once.
+        acks.add(SELECTIVE_ACK, 1001);
+        let late = start + Duration::from_millis(1005);
+        let owed = [(CUMULATIVE_ACK, 999), (SELECTIVE_ACK, 1001)];
+        assert_eq!(acks.take(late), owed);
+        (0..16).for_each(|n| acks.add(CUMULATIVE_ACK, 1002 + n));
+        assert_eq!(acks.take(late), [(CUMULATIVE_ACK, 1017)]);
     }
 
     #[test]
