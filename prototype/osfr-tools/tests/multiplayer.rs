@@ -304,9 +304,8 @@ struct Client {
 impl Client {
     fn connect(server: &mut Server, connection_id: u32) -> Self {
         let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
-        // The handshake has one answer; a busy computer may take its time over it.
         socket
-            .set_read_timeout(Some(Duration::from_secs(2)))
+            .set_read_timeout(Some(Duration::from_millis(100)))
             .unwrap();
         let mut request = vec![0, 1];
         request.extend_from_slice(&3u32.to_be_bytes());
@@ -316,9 +315,17 @@ impl Client {
         socket
             .send_to(&request, server.local_addr().unwrap())
             .unwrap();
-        server.test_step_after_send().unwrap();
         let mut response = [0; 64];
-        let (length, _) = socket.recv_from(&mut response).unwrap();
+        // The handshake has one answer. On a busy computer the request can reach the server after it gave up
+        // waiting for it, and only another step reads it then.
+        let give_up = Instant::now() + Duration::from_secs(20);
+        let length = loop {
+            server.test_step_after_send().unwrap();
+            match socket.recv_from(&mut response) {
+                Ok((length, _)) => break length,
+                Err(error) => assert!(Instant::now() < give_up, "no answer to the handshake: {error}"),
+            }
+        };
         assert!(length >= 10);
         socket
             .set_read_timeout(Some(Duration::from_millis(20)))
