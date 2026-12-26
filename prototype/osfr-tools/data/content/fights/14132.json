@@ -5,8 +5,8 @@
   "title_id": 437953,
   "description_id": 437144,
   "icon_id": 39979,
-  "difficulty": 4,
-  "entry": {"starter": {"definition": "gus", "at": [40, 38.95, 1006], "roam": 0}, "quest_ids": [3958707], "min_combat_level": 9},
+  "difficulty": 3,
+  "entry": {"starter": {"definition": "gus", "at": [40, 38.95, 1006], "roam": 0}, "quest_ids": [3958707], "min_combat_level": 5},
   "place": {"zone": 1290, "arena": "gl_gloam_invasion", "arrive": [816, 138.95, 466], "heading": [0, 0, -1], "exit_door": [812, 138.35, 469]},
   "rules": {
     "knockouts": 5,
@@ -164,6 +164,6 @@
       "kind": "reconstructed",
       "evidence": "(R) No footage. The crest is the flat ground above the falls at the other end of the scene. The cannon opens the second wave; the obelisk is safe until its guards fall. The avatar's body is a large construct. Numbers, spots, ranks, moves and rewards are chosen."
     },
-    {"kind": "reconstructed", "evidence": "(R) No source gives a level: 9, as the released battles of difficulty 4."}
+    {"kind": "reconstructed", "evidence": "(R) No source gives a level: 5, as the released battles of difficulty 3, so that the story can be played on from the battle before it (14129, level 5) without a long pause to level."}
   ]
 }

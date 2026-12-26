@@ -5,8 +5,8 @@
   "title_id": 437141,
   "description_id": 437143,
   "icon_id": 39979,
-  "difficulty": 4,
-  "entry": {"starter": {"definition": "merk", "at": [-76.7, 12.9, 1137.5], "roam": 0}, "quest_ids": [3958695], "min_combat_level": 9},
+  "difficulty": 3,
+  "entry": {"starter": {"definition": "merk", "at": [-76.7, 12.9, 1137.5], "roam": 0}, "quest_ids": [3958695], "min_combat_level": 5},
   "place": {"zone": 1290, "arena": "gl_gloam_invasion", "arrive": [492, 143.05, 636], "heading": [0.4, 0, 0.9], "exit_door": [488, 143.55, 637]},
   "rules": {
     "knockouts": 5,
@@ -300,6 +300,6 @@
       "kind": "reconstructed",
       "evidence": "(R) No footage. The crest is the flat ground above the eastern falls of the scene. The stones fall with their leaders. Numbers, spots, ranks, moves and rewards are chosen."
     },
-    {"kind": "reconstructed", "evidence": "(R) No source gives a level: 9, as the released battles of difficulty 4."}
+    {"kind": "reconstructed", "evidence": "(R) No source gives a level: 5, as the released battles of difficulty 3, so that the story can be played on from the battle before it (14129, level 5) without a long pause to level."}
   ]
 }
