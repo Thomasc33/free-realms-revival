@@ -49,6 +49,8 @@ pub struct SecurityEvent {
     pub kind: EventKind,
     pub account_id: Option<u64>,
     pub session_id: Option<u64>,
+    /// Family and subtype of the refused request; never its payload.
+    pub request: Option<(u16, u16)>,
 }
 
 #[derive(Default)]
@@ -120,6 +122,9 @@ impl SecurityLog {
             if pending.session_id != event.session_id {
                 pending.session_id = None;
             }
+            if pending.request != event.request {
+                pending.request = None;
+            }
         }
         slot.count = slot.count.saturating_add(1);
         if slot
@@ -157,6 +162,8 @@ impl SecurityLog {
             "timestamp_ms": timestamp_ms(), "kind": event.kind,
             "account_id": event.account_id, "session_id": event.session_id,
             "action": action, "outcome": "refused", "reason": reason, "count": count,
+            "family": event.request.map(|(family, _)| family),
+            "subtype": event.request.map(|(_, subtype)| subtype),
         }))?;
         let slot = &mut self.pending[index];
         slot.count = 0;
@@ -308,6 +315,7 @@ mod tests {
             kind,
             account_id: Some(7),
             session_id: Some(11),
+            request: Some((26, 14)),
         }
     }
 
@@ -335,6 +343,8 @@ mod tests {
         let rows = rows(&scratch.path());
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[0]["count"], 1);
+        assert_eq!(rows[0]["family"], 26);
+        assert_eq!(rows[0]["subtype"], 14);
         assert_eq!(rows[1]["count"], 100);
         assert!(rows[1]["account_id"].is_null());
         assert!(rows[1]["session_id"].is_null());

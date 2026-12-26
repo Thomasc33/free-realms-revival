@@ -617,12 +617,22 @@ impl Security {
 
     /// The log batches and throttles its own I/O; a log error never drops a peer.
     fn record(&mut self, kind: EventKind, account_id: Option<u64>, session_id: Option<u64>) {
+        self.write(SecurityEvent { kind, account_id, session_id, request: None });
+    }
+
+    /// One request over its budget, named by family and subtype.
+    fn refuse_request(&mut self, account: u64, session: u64, inner: &[u8]) {
+        let request = match *inner {
+            [a, b, c, d, ..] => Some((u16::from_le_bytes([a, b]), u16::from_le_bytes([c, d]))),
+            _ => None,
+        };
+        let (account_id, session_id) = (Some(account), Some(session));
+        self.write(SecurityEvent { kind: EventKind::BudgetRefusal, account_id, session_id, request });
+    }
+
+    fn write(&mut self, event: SecurityEvent) {
         let Some(log) = &mut self.log else { return };
-        if let Err(error) = log.record(SecurityEvent {
-            kind,
-            account_id,
-            session_id,
-        }) {
+        if let Err(error) = log.record(event) {
             eprintln!("security log: {error}");
         }
     }
@@ -1704,30 +1714,35 @@ impl Session {
             }
             return Err(error);
         }
-        let children = self.gateway.ordered_messages(message)?;
+        let mut children = self.gateway.ordered_messages(message)?;
+        let regrouped;
+        let mut message = message;
         if !budget_checked {
             // Account-wide action budget runs before the gateway clones gameplay
-            // or stages a bundle. Every application child is charged once; one
-            // refusal drops the whole bundle without mutations or replies (R).
-            let budget_requests = self.gateway.application_requests(message)?;
+            // or stages a bundle. Every application child is charged once; a refused
+            // one is dropped without a reply and its neighbours still run (R).
             let now = Instant::now();
+            let sent = children.len();
             let mut security = world.security.lock().unwrap_or_else(|e| e.into_inner());
-            let mut refused = false;
-            for request in &budget_requests {
-                if !security.budgets.allow(self.account_guid, request, now) {
-                    refused = true;
-                    break;
-                }
-            }
-            if refused {
-                security.record(
-                    EventKind::BudgetRefusal,
-                    Some(self.account_guid),
-                    Some(self.id.0),
-                );
+            children.retain(|child| {
+                (self.gateway.application_requests(child)).is_ok_and(|requests| {
+                    requests.iter().all(|request| {
+                        let allowed = security.budgets.allow(self.account_guid, request, now);
+                        if !allowed {
+                            security.refuse_request(self.account_guid, self.id.0, request);
+                        }
+                        allowed
+                    })
+                })
+            });
+            drop(security);
+            if children.is_empty() {
                 return Ok(());
             }
-            drop(security);
+            if children.len() < sent {
+                regrouped = osfr_tools::soe::group(&children);
+                message = &regrouped;
+            }
         }
         let hours = world.fishing_hours.get(&self.character_guid).cloned();
         self.gateway
@@ -1750,11 +1765,8 @@ impl Session {
         if combat {
             let mut security = world.security.lock().unwrap_or_else(|e| e.into_inner());
             if !security.allow_combat(self.account_guid, Instant::now()) {
-                security.record(
-                    EventKind::BudgetRefusal,
-                    Some(self.account_guid),
-                    Some(self.id.0),
-                );
+                let request = children[0].get(7..).unwrap_or_default();
+                security.refuse_request(self.account_guid, self.id.0, request);
                 return Ok(());
             }
         }

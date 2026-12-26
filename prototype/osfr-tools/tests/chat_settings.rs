@@ -359,7 +359,7 @@ fn a_bad_file_never_blocks_the_join_and_never_applies() {
 }
 
 #[test]
-fn the_action_budget_covers_the_three_requests() {
+fn chat_settings_have_a_bounded_budget_of_their_own() {
     let now = Instant::now();
     for packet in [
         channel_packet(32, "WorldArea"),
@@ -367,8 +367,9 @@ fn the_action_budget_covers_the_three_requests() {
         bubble_packet(1, 2, 1, 0),
     ] {
         let mut budgets = ActionBudgets::default();
-        let allowed = (0..40).filter(|_| budgets.allow(5, &packet, now)).count();
-        assert_eq!(allowed, 10, "burst of 10, then silent drops");
+        let allowed = (0..90).filter(|_| budgets.allow(5, &packet, now)).count();
+        assert_eq!(allowed, 40, "a burst of 40, then silent drops");
+        assert!(budgets.allow(5, &[15, 0, 1, 0], now), "talking is not used up");
         assert!(
             budgets.allow(6, &packet, now),
             "another account is separate"

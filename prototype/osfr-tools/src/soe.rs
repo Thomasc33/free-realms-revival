@@ -314,6 +314,26 @@ pub fn variable_length(bytes: &[u8]) -> Option<(usize, usize)> {
     }
 }
 
+/// The application Group (`0, 25`) of `children`, lengths written as `variable_length` reads them.
+pub fn group(children: &[Vec<u8>]) -> Vec<u8> {
+    let mut out = vec![0, 25];
+    for child in children {
+        match u16::try_from(child.len()) {
+            Ok(size @ 0..=0xfe) => out.push(size as u8),
+            Ok(size) if size != u16::MAX => {
+                out.push(0xff);
+                out.extend(size.to_be_bytes());
+            }
+            _ => {
+                out.extend([0xff; 3]);
+                out.extend((child.len() as u32).to_be_bytes());
+            }
+        }
+        out.extend(child);
+    }
+    out
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Ack {
     /// 17 acknowledges one buffered packet; 21 acknowledges the contiguous run.

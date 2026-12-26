@@ -33,6 +33,10 @@ const MAX_SPAM_ENTRIES: usize = 256;
 const ACTION_RATE: f64 = 5.0;
 const ACTION_BURST: f64 = 10.0;
 const MAX_ACTION_ACCOUNTS: usize = 1024;
+// (R) The client sends its chat switches and bubble together, and again while a player tries the
+// options, so they do not use up the allowance for talking. Each change can write one small file.
+const SETTINGS_RATE: f64 = 5.0;
+const SETTINGS_BURST: f64 = 40.0;
 
 /// One shared budget per authenticated account, never per connection/character.
 /// Keep one instance for the gateway's lifetime, outside staged/cloned gameplay.
@@ -42,12 +46,15 @@ const MAX_ACTION_ACCOUNTS: usize = 1024;
 #[derive(Debug)]
 pub struct ActionBudgets {
     buckets: KeyedBuckets<u64>,
+    /// Chat settings (26/18, 26/32, 26/33) alone.
+    settings: KeyedBuckets<u64>,
 }
 
 impl Default for ActionBudgets {
     fn default() -> Self {
         Self {
             buckets: KeyedBuckets::new(ACTION_RATE, ACTION_BURST, MAX_ACTION_ACCOUNTS),
+            settings: KeyedBuckets::new(SETTINGS_RATE, SETTINGS_BURST, MAX_ACTION_ACCOUNTS),
         }
     }
 }
@@ -57,7 +64,7 @@ impl ActionBudgets {
     /// text, SpamGate, mutation or fanout, including every bundle child.
     /// `account_id` must come from the authenticated server binding, never wire ids.
     /// Typed tells and realm commands use 15/1, so share typed chat's allowance.
-    /// False means silent drop (R): no disconnect and no refusal amplification.
+    /// False means a silent drop of this one request (R): no disconnect and no refusal amplification.
     /// This guard supplements all existing parsers, permissions and SpamGate.
     pub fn allow(&mut self, account_id: u64, inner: &[u8], now: Instant) -> bool {
         let Some(header) = inner.get(..4) else {
@@ -65,12 +72,15 @@ impl ActionBudgets {
         };
         let family = u16::from_le_bytes([header[0], header[1]]);
         let sub = u16::from_le_bytes([header[2], header[3]]);
+        if matches!((family, sub), (26, 18 | 32 | 33)) {
+            return self.settings.allow(account_id, now);
+        }
         if !matches!(
             (family, sub),
             (15, 1)
                 | (68, _)
                 | (67, 2 | 3)
-                | (26, 10 | 14 | 15 | 17 | 18 | 19 | 21 | 30 | 32 | 33)
+                | (26, 10 | 14 | 15 | 17 | 19 | 21 | 30)
                 | (40, 1 | 3 | 4 | 6 | 14 | 16)
                 | (108, 1 | 3 | 5)
                 | (152, 4 | 5)

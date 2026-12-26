@@ -431,11 +431,9 @@ fn combat_bundle_children_are_budgeted_once() {
     );
 }
 
-/// A bundle that mixes a free (non-budgeted) child with a budgeted child is
-/// refused as a whole before staging: the free child must not run when its
-/// sibling has no budget left. The free child is proven effective on its own.
+/// A refused request does not take its neighbours in the same bundle with it.
 #[test]
-fn mixed_bundle_is_dropped_whole_when_its_budgeted_child_is_refused() {
+fn a_refused_request_does_not_take_its_neighbours_with_it() {
     if !super::tests::test_support::bin_test_target("w173") {
         return;
     }
@@ -483,12 +481,12 @@ fn mixed_bundle_is_dropped_whole_when_its_budgeted_child_is_refused() {
     session.recent.clear();
     drain_budget_later(&rig.world, session.account_guid);
 
-    let before = session.gateway.snapshot();
-    let mut bundle = vec![0, 25];
-    for child in [wrap(&[167, 0, 1, 4]), wrap(&ClaimWindow::list_request())] {
-        bundle.push(child.len() as u8);
-        bundle.extend(child);
-    }
+    // The refused claim list stands first; the portal refresh and the chat switch still run.
+    let bundle = osfr_tools::soe::group(&[
+        wrap(&ClaimWindow::list_request()),
+        wrap(&[167, 0, 1, 4]),
+        wrap(&channel_packet(33, "WorldTrade")),
+    ]);
     dispatch(
         session,
         &rig.options,
@@ -498,25 +496,22 @@ fn mixed_bundle_is_dropped_whole_when_its_budgeted_child_is_refused() {
         &mut membership,
         &mut sessions,
     );
-    assert_eq!(
-        session.gateway.snapshot(),
-        before,
-        "a refused budgeted child must not let the free sibling stage"
-    );
-    assert_eq!(out_rows(session), 0, "a refused bundle produces no replies");
+    assert!(out_rows(session) >= 1, "the portal still answers");
+    assert!(muted(&rig.world, 0, ChatChannel::Trade));
 
-    // The same free child still replies after the refusal, so the empty result
-    // above came from the bundle drop, not from a stale portal throttle.
+    // Nothing is left of a bundle whose only request is refused.
+    session.recent.clear();
+    let alone = osfr_tools::soe::group(&[wrap(&ClaimWindow::list_request())]);
     dispatch(
         session,
         &rig.options,
-        &wrap(&[167, 0, 1, 4]),
+        &alone,
         3_000,
         &mut rig.world,
         &mut membership,
         &mut sessions,
     );
-    assert!(out_rows(session) >= 1);
+    assert_eq!(out_rows(session), 0);
 }
 
 /// The action budget is one bucket per authenticated account, never per
