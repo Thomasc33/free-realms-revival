@@ -75,8 +75,14 @@ pub fn take_wanted() -> Option<Option<Trip>> {
 
 pub fn arrived(trip: Option<&Trip>) {
     travel(|travel| travel.at = trip.map(|trip| (trip.realm.login, trip.realm.server_id)));
-    let (Some(trip), Some(config)) = (trip, config()) else { return };
-    let Some(guid) = trip.who else { return };
+    if let Some(trip) = trip {
+        list(trip);
+    }
+}
+
+/// Put the world on the player's list, with their character there. False when it could not be kept.
+fn list(trip: &Trip) -> bool {
+    let (Some(guid), Some(config)) = (trip.who, config()) else { return false };
     let visited = Known {
         login: trip.realm.login,
         broker: trip.realm.broker,
@@ -84,13 +90,21 @@ pub fn arrived(trip: Option<&Trip>) {
         character: guid,
         name: trip.name.clone(),
     };
-    if let Err(error) = Book::open(&config.device).and_then(|mut book| book.visited(visited)) {
-        log::error!("{error}");
-    }
+    let kept = Book::open(&config.device).and_then(|mut book| book.visited(visited));
+    kept.inspect_err(|error| log::error!("{error}")).is_ok()
 }
 
-pub fn failed(error: &str) {
-    travel(|travel| (travel.at, travel.problem) = (None, Some(plain(error))));
+/// The server made this character. The world is on the list from now on, whether the player gets in or not;
+/// what to tell them if not.
+pub fn made(trip: &Trip) -> String {
+    let find = if list(trip) { "Press Play with others to find this world on your list." } else { "Add this world again to play." };
+    format!("{} was made and is saved on that server. {find}", trip.name)
+}
+
+/// The player did not get in, or not to stay. `made`: what to tell them of a new character.
+pub fn failed(error: &str, made: Option<String>) {
+    let why = made.map_or_else(|| plain(error), |made| format!("{made} {}", plain_inside(error)));
+    travel(|travel| (travel.at, travel.problem) = (None, Some(why)));
 }
 
 /// Why the player came back without wanting to, once.

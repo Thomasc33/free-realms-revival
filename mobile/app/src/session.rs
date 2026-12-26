@@ -195,6 +195,8 @@ pub struct Session {
     who: Who,
     /// Whose world this is; `None` for the player's own.
     trip: Option<Trip>,
+    /// What to tell the player of a character that was just made there, if they do not get in.
+    made: Option<String>,
     /// Who is alone plays at once, but not when the player asked for the list.
     at_once: bool,
     answers: VecDeque<Answer>,
@@ -237,6 +239,7 @@ impl Session {
             again: None,
             who,
             trip: None,
+            made: None,
             at_once: !REFUSED.swap(false, Relaxed),
             answers: VecDeque::new(),
             saves,
@@ -257,7 +260,11 @@ impl Session {
     /// Enter the world as this character.
     pub fn enter(&mut self, guid: u64) {
         match &mut self.trip {
-            Some(trip) => trip.who = Some(guid),
+            Some(trip) => {
+                trip.who = Some(guid);
+                // Abroad the lobby only makes characters.
+                self.made = Some(worlds::made(trip));
+            }
             None => self.who = Who::This(guid),
         }
         self.connect(false);
@@ -343,7 +350,7 @@ impl Session {
             // Another world's trouble is not the own world's: back home.
             Ok(News::Entered(Err(error))) if self.trip.take().is_some() => {
                 log::warn!("another world: {error}");
-                worlds::failed(&error);
+                worlds::failed(&error, self.made.take());
                 self.connect(false);
             }
             Ok(News::Entered(Err(error))) => {
@@ -363,7 +370,7 @@ impl Session {
     pub fn give_up(&mut self, why: &str) {
         self.client = None;
         if self.trip.take().is_some() {
-            worlds::failed(why);
+            worlds::failed(why, self.made.take());
             return self.connect(false);
         }
         REFUSED.store(self.who != Who::Anybody, Relaxed);
@@ -372,6 +379,7 @@ impl Session {
 
     /// The server has put the character somewhere.
     pub fn placed(&mut self) {
+        self.made = None;
         if self.trip.is_none() {
             self.ask(Job::Entered);
         }
@@ -836,6 +844,7 @@ mod tests {
             again: None,
             who: Who::Ask,
             trip: None,
+            made: None,
             at_once: true,
             answers: VecDeque::new(),
             saves: Shared::default(),
@@ -862,6 +871,7 @@ mod tests {
             again: None,
             who: Who::Ask,
             trip: None,
+            made: None,
             at_once: false,
             answers: VecDeque::new(),
             saves: Shared::default(),
@@ -883,6 +893,11 @@ mod tests {
         let (jobs, queue) = mpsc::channel();
         let (done, news) = mpsc::channel::<News>();
         let place = "203.0.113.7:20042".parse().unwrap();
+        let folder = std::env::temp_dir().join(format!("fr-app-abroad-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let none = PathBuf::new;
+        let config = SoloConfig { content: none(), terrain: None, client: none(), state: folder.join("state"), device: folder };
+        worlds::begin(&config);
         let realm = Realm { login: place, broker: place, server_id: [1; 32], handle: "somebody".into(), key: [2; 32], login_key: [3; 16] };
         let mut session = Session {
             jobs: Some(jobs),
@@ -893,6 +908,7 @@ mod tests {
             again: None,
             who: Who::This(7),
             trip: Some(Trip { realm, who: None, name: String::new() }),
+            made: None,
             at_once: true,
             answers: VecDeque::new(),
             saves: Shared::default(),
@@ -909,7 +925,14 @@ mod tests {
         session.create(new);
         session.enter(9);
         assert!(!hears(&mut session), "somebody enters already");
-        session.home();
+        done.send(News::Entered(Err("broker refused".into()))).unwrap();
+        session.listen();
+        assert!(!session.abroad(), "back home");
+        let known = worlds::Book::open(&config.device).unwrap().worlds;
+        assert_eq!((known.len(), known[0].login, known[0].character, &*known[0].name), (1, place, 9, "Rowan Fernhill"));
+        let told = worlds::take_problem().unwrap();
+        assert!(told.starts_with("Rowan Fernhill was made") && told.contains("Wait a minute"), "{told}");
+        std::fs::remove_dir_all(config.device).unwrap();
         let mut asked = queue.try_iter();
         assert!(matches!(asked.next(), Some(Job::Connect { trip: Some(Trip { who: None, .. }), .. })));
         assert!(matches!(asked.next(), Some(Job::Create(Some(realm), _)) if realm.login == place));
