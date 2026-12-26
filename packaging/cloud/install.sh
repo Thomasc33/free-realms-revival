@@ -405,8 +405,9 @@ ssh_ports() { # where SSH really listens; sshd's settings can say something else
 port_setting() { # KEY
     local value
     value="$(setting "$1")"
-    [[ "$value" =~ ^[1-9][0-9]{3,4}$ ]] && [ "$value" -ge 1024 ] && [ "$value" -le 65535 ] ||
+    if ! [[ "$value" =~ ^[1-9][0-9]{3,4}$ ]] || [ "$value" -lt 1024 ] || [ "$value" -gt 65535 ]; then
         fail "$1 in $DATA/server.conf must be a whole number from 1024 to 65535. The firewall was not changed. Correct it, then run this again."
+    fi
     printf '%s' "$value"
 }
 CARD_PORT=17782 # the game goes there for the card game, whatever the other ports are: CARD_PORT in launcher/src/lib.rs
