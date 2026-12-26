@@ -1274,7 +1274,7 @@ fn supported_position(ground: &Ground, from: [f32; 3], p: [f32; 3]) -> Option<[f
     }
 }
 
-fn walk_step(ground: &Ground, from: [f32; 3], raw: [f32; 3]) -> Option<[f32; 3]> {
+pub(super) fn walk_step(ground: &Ground, from: [f32; 3], raw: [f32; 3]) -> Option<[f32; 3]> {
     if raw[0] == from[0] && raw[2] == from[2] {
         return None;
     }

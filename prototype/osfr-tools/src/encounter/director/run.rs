@@ -204,6 +204,10 @@ pub(in crate::encounter) struct Bind {
     pub(super) wounded_allies: BTreeMap<usize, u32>,
     /// A player has stood clear of the open exit door (walking back in then leaves).
     pub clear_of_exit: bool,
+    /// Where the door opened, when not at the place's own spot (`nearby_exit`).
+    pub(super) exit_at: Option<[f32; 3]>,
+    /// Where the last enemy fell: the player was looking at it.
+    pub(super) fallen_at: Option<[f32; 3]>,
 }
 
 /// One fight in progress: actors, waves, goal progress, knockouts, script memory.

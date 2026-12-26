@@ -19,6 +19,12 @@
     "field_xp": [50, 60, 75, 100, 125],
     "field_coins": [5, 10, 15, 20, 25]
   },
+  "exit": {
+    "near_m": 6.0,
+    "far_m": 8.0,
+    "won_text": "You won! Go through the Exit door for your prize.",
+    "far_text": "Move closer to the Exit door."
+  },
   "alone_attackers": [3, 0, 0, 0, 0],
   "player_hit_wire": false,
   "source": [
@@ -26,6 +32,11 @@
       "field": "alone_attackers",
       "kind": "reconstructed",
       "evidence": "(R) By difficulty 1..5; 0 sets no limit. In the first battle, played in the original client, about 11 enemies struck a lone new player at once, 25 each of 575 health: five knock-outs and one of two tries lost. In level 1 fights at most three swing at a time now; the others stand by until a turn is free. A group has no limit. Local balance: tune here"
+    },
+    {
+      "field": "exit",
+      "kind": "reconstructed",
+      "evidence": "(R) A new player won the first battle in the original client and needed 5.5 minutes to find the door 44 m behind, with no message and no dot on the map at that distance. The door now opens near_m to far_m metres from the player, on the side where the last enemy fell, on ground that can be walked; where none is found it opens at the fight file's exit_door, which also still works as a way out. far_m 0 always uses the file's place. Local balance: tune here"
     },
     {
       "field": "pay",

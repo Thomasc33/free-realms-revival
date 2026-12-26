@@ -1282,6 +1282,36 @@ fn a_new_exit_accepts_the_first_crossing_but_not_a_player_already_inside() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+/// A door across the arena took a new player minutes to find: it opens near the winner, says so,
+/// and answers a click from too far.
+#[test]
+fn the_exit_opens_near_the_player_who_won() {
+    let mut file = battle();
+    file["waves"] = json!([]);
+    file["place"]["exit_door"] = json!([0, 0, -40]);
+    file["actors"]["chief"]["at"] = json!([0, 0, 18]);
+    file["kinds"]["chief"]["max_health"] = json!(1);
+    let (dir, mut engine) = engine_with(&[file]);
+    enter(&mut engine, 500, 1000);
+    let boss = engine.standing_enemies()[0].0;
+    let mut now = 1000;
+    for z in 0..=16 {
+        now += 100;
+        engine.tick([0.0, 0.0, z as f32], BRAWLER, now).unwrap();
+    }
+    let me = [0.0, 0.0, 16.0];
+    let kill = engine.attack(boss, me, BRAWLER, 0, now + 1000).unwrap();
+    let told = |out: &[Vec<u8>]| out.iter().filter_map(|p| osfr_tools::chat::broadcast_text(p)).count();
+    assert_eq!(told(&kill.replies), 1);
+    let door = engine.open_exit().unwrap();
+    assert!((6.0..=8.0).contains(&(me[2] - door[2]).abs()), "{door:?}");
+    let click = click(engine.fight_run().unwrap().definition().guid(None));
+    let far = engine.handle(&click, 1, [30.0, 0.0, 16.0], BRAWLER, now + 1100).unwrap();
+    assert_eq!((far.win_completed, far.feedback.as_deref()), (None, Some("Move closer to the Exit door.")));
+    assert_eq!(engine.handle(&click, 1, me, BRAWLER, now + 1200).unwrap().win_completed, Some(500));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 /// A fight file plays in the engine: the start actors stand at arrival, the wave comes on its
 /// trigger, and the engine's old single-goal win does not end the run.
 #[test]

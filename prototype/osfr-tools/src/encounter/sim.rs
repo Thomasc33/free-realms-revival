@@ -220,6 +220,6 @@ impl EncounterEngine {
     /// The open exit door of a fight file's run, where a player walks out.
     pub fn open_exit(&self) -> Option<[f32; 3]> {
         let run = (self.run.run.as_ref()).filter(|run| !run.legacy && run.exit_is_open())?;
-        Some(run.def.exit_spot())
+        Some(run.door_spot())
     }
 }

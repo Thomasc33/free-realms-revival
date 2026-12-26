@@ -150,12 +150,26 @@ impl PacingTable {
 pub(super) struct PaceRun {
     /// Last authoritative arena tick, not the entrance or the spot of the last kill.
     pub(super) center: Option<[f32; 3]>,
+    /// Where the player walked, one spot a metre: ground known to be good.
+    pub(super) trail: Vec<[f32; 3]>,
     /// Health the dropped hearts hold, in percent of max health, and when the next may drop.
     heal_given_pct: u32,
     heal_ready_ms: u64,
     /// Rounds a `field_battles.json` row has brought past its first, and the next one's time.
     rounds: u32,
     next_round_ms: Option<u64>,
+}
+
+impl PaceRun {
+    pub(super) fn stand(&mut self, at: [f32; 3]) {
+        self.center = Some(at);
+        if self.trail.last().is_none_or(|last| horizontal_distance(*last, at) >= 1.0) {
+            if self.trail.len() >= 64 {
+                self.trail.remove(0);
+            }
+            self.trail.push(at);
+        }
+    }
 }
 
 /// (R) One approaching pack, not independent bearings all around the player. Keep the

@@ -24,7 +24,7 @@ pub(super) const RETAIL_REVIVE_COST: u32 = 1_000;
 /// positive), not a tuning pin.
 const MAX_REVIVE_COST: u32 = 1_000_000;
 /// How near the exit door its click must come from, as before the win (`actor_talked`).
-const DOOR_CLICK_M: f32 = 12.0;
+pub(super) const DOOR_CLICK_M: f32 = 12.0;
 
 /// `field_enemies.json` `paid_revive`: the "Revive here" price of an overworld
 /// knockout and its provenance. The client greys the paid button while the
@@ -175,9 +175,8 @@ impl EncounterEngine {
         now_ms: u64,
     ) -> Option<io::Result<EncounterOutcome>> {
         let shown = self.fight_state.over_since?;
-        let def = self.fight_run()?.definition();
-        let at_door = guid == def.guid(None)
-            && distance(position, self.ground().snapped(def.exit_spot())) <= DOOR_CLICK_M;
+        let run = self.fight_run()?;
+        let at_door = guid == run.definition().guid(None) && run.at_exit(position, DOOR_CLICK_M);
         if !at_door || now_ms.saturating_sub(shown) < self.rules.revive.won_door_ms {
             return None;
         }

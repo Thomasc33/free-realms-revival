@@ -92,6 +92,19 @@ pub struct Pay {
     pub field_coins: [u32; 5],
 }
 
+/// (R) The exit door of a won battle.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ExitDoor {
+    /// How far from the player who won it opens, in metres; `far_m` 0 keeps the place's own spot.
+    pub near_m: f32,
+    pub far_m: f32,
+    /// On the screen and in chat when it opens.
+    pub won_text: String,
+    /// The answer to a click from too far away.
+    pub far_text: String,
+}
+
 /// The row of a difficulty; one outside 1..5 reads the nearest.
 pub(super) fn by_difficulty(row: &[u32; 5], difficulty: i32) -> u32 {
     row[(difficulty.clamp(1, 5) - 1) as usize]
@@ -116,6 +129,7 @@ pub struct CombatRules {
     pub revive: Revive,
     pub death_delay_ms: DeathDelay,
     pub pay: Pay,
+    pub exit: ExitDoor,
     /// (R) By difficulty 1..5: how many enemies may swing at once at a player who came alone.
     /// 0 sets no limit.
     pub alone_attackers: [u32; 5],
@@ -173,7 +187,11 @@ impl CombatRules {
                 .iter()
                 .flatten()
                 .any(|&n| n > 10_000)
+            || !(0.0..=30.0).contains(&rules.exit.far_m)
+            || !(0.0..=30.0).contains(&rules.exit.near_m)
+            || rules.exit.far_m > 0.0 && !(4.0..=rules.exit.far_m).contains(&rules.exit.near_m)
             || rules.alone_attackers.iter().any(|&n| n > 16)
+            || [&rules.exit.won_text, &rules.exit.far_text].iter().any(|t| t.is_empty() || t.len() > 200)
             || u64::from(rules.death_delay_ms.field.max(rules.death_delay_ms.battle)) > minute
         {
             return Err(refuse(&"value outside its sanity bounds"));

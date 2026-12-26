@@ -7,6 +7,9 @@
 use super::fight::*;
 use super::run::Life;
 use super::*;
+use crate::encounter::arena_ai::{clear_segment, walk_step};
+use crate::encounter::combat_rules::ExitDoor;
+use crate::encounter::revive::DOOR_CLICK_M;
 use serde_json::json;
 
 /// (R) How near the open exit door a player leaves by walking into it.
@@ -56,6 +59,16 @@ fn numbers(fight: &Fight, kind: &KindRow, row: Option<&ActorRow>, group: u8) -> 
 }
 
 impl Run {
+    /// Where the open exit door stands: near the player who won, or at the place's own spot.
+    pub(in crate::encounter) fn door_spot(&self) -> [f32; 3] {
+        self.bind.exit_at.unwrap_or_else(|| self.def.exit_spot())
+    }
+
+    /// The place's own way out still leads home when the door opened somewhere else.
+    pub(in crate::encounter) fn at_exit(&self, at: [f32; 3], reach: f32) -> bool {
+        near(at, self.door_spot(), reach) || near(at, self.def.exit_spot(), reach)
+    }
+
     fn fleeing(&self, i: usize) -> Option<&Flee> {
         let flee = self.def.actors.get(&self.def.roster[i].key)?.flee.as_ref()?;
         let end = self.def.points[&flee.route].len();
@@ -192,14 +205,14 @@ fn exit_marker(guid: u64) -> Vec<u8> {
         image_id: 186,
         name_id: EXIT_NAME_ID,
         subtext_id: -1,
-        hide_overhead: true,
+        hide_overhead: false,
         enabled: true,
     };
     crate::npc_notifications::encode_add(&[(guid, icon)]).expect("one Exit notification")
 }
 
 
-fn exit_door(fight: &Fight) -> Option<Actor> {
+fn exit_door(fight: &Fight, position: [f32; 3]) -> Option<Actor> {
     serde_json::from_value(json!({
         "guid": fight.guid(None),
         "definition_id": 0,
@@ -209,7 +222,7 @@ fn exit_door(fight: &Fight) -> Option<Actor> {
         "scale": 1.2,
         "nameplate": "normal",
         "texture_alias": "",
-        "position": fight.exit_spot(),
+        "position": position,
         "max_health": 1,
         "damage": 0,
         "boss": false,
@@ -881,7 +894,7 @@ impl EncounterEngine {
     ) {
         let def = run.def.clone();
         if let Some(&center) = players.first() {
-            self.arena.pace.center = Some(center);
+            self.arena.pace.stand(center);
         }
         let mut died = Vec::new();
         if let (Some(d), Some(active)) = (self.dungeon(), self.state.active.as_ref()) {
@@ -903,6 +916,7 @@ impl EncounterEngine {
                         // `become` retires the old body without a kill or a death trigger.
                         run.lives[i] = Life::Gone;
                     } else {
+                        run.bind.fallen_at = Some(s.position);
                         died.push(i);
                     }
                 }
@@ -1026,9 +1040,7 @@ impl EncounterEngine {
             }
         }
         if run.exit_is_open() && !def.place.exit_requires_use {
-            let at_door = players
-                .iter()
-                .any(|p| near(*p, def.exit_spot(), EXIT_REACH));
+            let at_door = players.iter().any(|p| run.at_exit(*p, EXIT_REACH));
             if !at_door {
                 run.bind.clear_of_exit = true;
             } else if run.bind.clear_of_exit {
@@ -1453,12 +1465,57 @@ impl EncounterEngine {
         self.show(run, now_ms, out);
     }
 
+    /// (R) A door across the arena was not found by a new player for minutes, so it opens a few
+    /// steps from the player, where the last enemy fell. Baked ground is walked to; elsewhere
+    /// only spots a body is known to stand on count. `None` keeps the place's own spot.
+    fn nearby_exit(&self, run: &Run) -> Option<[f32; 3]> {
+        let ExitDoor { near_m, far_m, .. } = self.rules.exit;
+        let member = self.arena.acting.and_then(|guid| self.arena.seen.get(&guid).copied());
+        let from = member.or(self.arena.pace.center).filter(|_| far_m > 0.0)?;
+        // Close by it stays, unless the player stands in it and would have to step out first.
+        let own = run.def.exit_spot();
+        if near(from, own, far_m) && !near(from, own, EXIT_REACH) {
+            return None;
+        }
+        let ground = self.ground();
+        let toward = run.bind.fallen_at.filter(|at| horizontal_distance(from, *at) > 0.5)
+            .unwrap_or_else(|| run.def.exit_spot());
+        let bearing = |at: [f32; 3]| (at[2] - from[2]).atan2(at[0] - from[0]);
+        let ahead = bearing(toward);
+        if ground.has_floor_data() {
+            let walked = |angle: f32, length: f32| {
+                let (sin, cos) = angle.sin_cos();
+                let steps = length.ceil();
+                (1..=steps as u32).try_fold(from, |at, i| {
+                    let r = length * i as f32 / steps;
+                    walk_step(&ground, at, [from[0] + r * cos, at[1], from[2] + r * sin])
+                })
+            };
+            for turn in 0..=12 {
+                let side = if turn % 2 == 0 { 1.0 } else { -1.0 };
+                let angle = ahead + side * ((turn + 1) / 2) as f32 * std::f32::consts::FRAC_PI_6;
+                for length in [(near_m + far_m) * 0.5, near_m, far_m] {
+                    if let Some(at) = walked(angle, length) {
+                        return Some(at);
+                    }
+                }
+            }
+        }
+        let off = |at: [f32; 3]| 1.0 - (bearing(at) - ahead).cos();
+        self.arena.pace.trail.iter().copied()
+            .chain([run.def.place.arrive])
+            .chain(run.def.roster.iter().map(|slot| slot.spot))
+            .filter(|at| (near_m..=far_m).contains(&horizontal_distance(from, *at)))
+            .filter(|at| (at[1] - from[1]).abs() <= 1.5 && clear_segment(&ground, from, *at))
+            .min_by(|a, b| off(*a).total_cmp(&off(*b)))
+    }
+
     /// Send the exit door or one ally to this player's client.
     pub(super) fn send_extra(&self, run: &Run, guid: u64, out: &mut EncounterOutcome) {
         let def = &run.def;
         let ground = self.ground();
         if guid == def.guid(None) {
-            if let Some(door) = exit_door(def) {
+            if let Some(door) = exit_door(def, run.door_spot()) {
                 // p12 546306.664: hostile without a health bar, +133 = 125, then friendly.
                 out.replies.push(wire::spawn_actor(
                     &self.content.template, &door, ground.snapped(door.position), 0, Some(0.0), 125, wire::STANDING,
@@ -1626,6 +1683,10 @@ impl EncounterEngine {
         if run.exit_is_open() {
             let door = def.guid(None);
             if run.bind.shown.insert(door) {
+                if run.bind.exit_at.is_none() {
+                    run.bind.exit_at = self.nearby_exit(run);
+                    out.replies.push(crate::chat::broadcast(&self.rules.exit.won_text));
+                }
                 run.bind.exit_marker_due = Some(now_ms.saturating_add(EXIT_MARKER_DELAY_MS));
                 self.send_extra(run, door, out);
             } else if run.bind.exit_marker_due.is_some_and(|due| now_ms >= due) {
@@ -1818,11 +1879,12 @@ impl EncounterEngine {
         };
         let def = run.def.clone();
         let at = if guid == def.guid(None) {
-            let exit = self.ground().snapped(def.exit_spot());
-            if def.place.exit_requires_use && distance(position, exit) > DEFAULT_PROMPT_REACH {
+            let reach = if def.place.exit_requires_use { DEFAULT_PROMPT_REACH } else { DOOR_CLICK_M };
+            if run.bind.shown.contains(&guid) && !run.at_exit(position, reach) {
+                out.feedback = Some(self.rules.exit.far_text.clone());
                 return;
             }
-            Some(exit)
+            Some(position)
         } else {
             run.slot_of(guid).map(|i| run.bind.followers.get(&i).map_or(def.roster[i].spot, |f| f.at))
         };
@@ -1933,7 +1995,7 @@ impl EncounterEngine {
         // test the whole party together in places().
         if !was_open && run.exit_is_open() && !run.def.place.exit_requires_use && self.arena.acting.is_none() {
             run.bind.clear_of_exit = self.arena.pace.center
-                .is_some_and(|at| !near(at, run.def.exit_spot(), EXIT_REACH));
+                .is_some_and(|at| !run.at_exit(at, EXIT_REACH));
         }
         let ended = self.tell(&run, out);
         self.save_run(&run, out);
