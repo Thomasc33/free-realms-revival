@@ -1,9 +1,7 @@
 <LoadingScreens>
 	<LoadingScreen Id=1 Filename="loadingscreen.swf" ShowToMembers=1 ShowToNonMembers=1 Weight=15/>
 	<LoadingScreen Id=72 Filename="loadscreen_storage.swf" ShowToMembers=1 ShowToNonMembers=1 Weight=20/>
-	<LoadingScreen Id=75 Filename="loadscreen_vendor.swf" ShowToMembers=1 ShowToNonMembers=1 Weight=20/>
 	<LoadingScreen Id=80 Filename="loadscreen_jobcenter.swf" ShowToMembers=1 ShowToNonMembers=1 Weight=20/>
-	<LoadingScreen Id=82 Filename="loadscreen_tcg5.swf" ShowToMembers=1 ShowToNonMembers=1 Weight=20/>
 	<LoadingScreen Id=86 Filename="loadscreen_wuga.swf" ShowToMembers=1 ShowToNonMembers=1 Weight=20/>
 	<LoadingScreen Id=87 Filename="loadscreen_seaside.swf" ShowToMembers=1 ShowToNonMembers=1 Weight=20/>
 </LoadingScreens>
@@ -32,7 +30,6 @@
 	<Text StringId=409127 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
 	<Text StringId=409130 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
 	<Text StringId=409131 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
-	<Text StringId=409132 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
 	<Text StringId=409133 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
 	<Text StringId=409134 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>
 	<Text StringId=409136 ShowToMembers=1 ShowToNonMembers=1 Weight=1/>

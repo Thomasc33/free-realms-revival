@@ -92,6 +92,10 @@ fn the_xml_lists_the_default_rotation_the_live_events_and_the_tips() {
     assert!(xml.starts_with("<LoadingScreens>\n\t<LoadingScreen Id=1 Filename=\"loadingscreen.swf\" ShowToMembers=1 ShowToNonMembers=1 Weight=15/>\n"));
     assert_eq!(xml.matches("<LoadingScreen Id=").count(), table.default.len());
     assert!(!xml.contains("membershipupsell"), "everything is free: no membership advert");
+    for advert in [75, 82] {
+        let shown = table.default.iter().chain(table.destinations.values().flatten()).any(|row| row.screen == advert);
+        assert!(!shown, "screen {advert} sells something of 2014");
+    }
     assert!(!xml.contains("_bbe"), "a dock movie is not a loading-screen row");
     assert_eq!(xml.matches("<Text StringId=").count(), table.tips.len());
     assert!(xml.ends_with("</LoadingScreenText>\n"));
@@ -117,7 +121,7 @@ fn a_destination_rotates_by_the_tables_rule() {
     let order: Vec<u32> = (0..4).map(|turn| table.pick(&seaside, turn).unwrap().id).collect();
     assert_eq!(order, [87, 1, 87, 1]);
     // The most specific key wins; an unknown one falls back to the default rotation.
-    assert_eq!(table.pick(&["game:1", "category:11"], 0).unwrap().id, 82);
+    assert_eq!(table.pick(&["game:1", "category:20"], 0).unwrap().id, 87);
     assert_eq!(table.pick(&["zone:999"], 0).unwrap().id, 1);
 }
 

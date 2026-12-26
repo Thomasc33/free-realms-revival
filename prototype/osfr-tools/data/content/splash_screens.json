@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
-  "source": "Screens: logical .swf names from Assets_manifest.txt; the community client's packs hold .lst files and their .gfx and DDS dependencies, not the raw loading .swf files. The stock file's live rows on a 2026 clock are only Ids 1, 37 and 75 (4 is US only); 72, 80, 82 and 86 ended in 2013-14. The client draws from LoadingScreen.xml by weight and takes no loading screen from the server (src/splash_screens.rs). The standalone launcher ships a snapshot of 'default' and the tips. The dock rows are Tutorial-state movies for ZoneConfig (switched off, see dock_movies), and every other row is (R): a themed choice per Games window category (ActivityCategories.txt ids) and zone (zones.json ids) for a client that can be told a screen. Weights are (R). Tips: the stock file's StringIds and weights.",
+  "source": "Screens: logical .swf names from Assets_manifest.txt; the community client's packs hold .lst files and their .gfx and DDS dependencies, not the raw loading .swf files. The stock file's live rows on a 2026 clock are only Ids 1, 37 and 75 (4 is US only); 72, 80, 82 and 86 ended in 2013-14. The client draws from LoadingScreen.xml by weight and takes no loading screen from the server (src/splash_screens.rs). The standalone launcher ships a snapshot of 'default' and the tips. The dock rows are Tutorial-state movies for ZoneConfig (switched off, see dock_movies), and every other row is (R): a themed choice per Games window category (ActivityCategories.txt ids) and zone (zones.json ids) for a client that can be told a screen. Weights are (R). Tips: the stock file's StringIds and weights, without 409132, which sends players to a Customer Service that is gone.",
  "rotation": "weighted",
  "dock_movies": false,
  "dock_movies_note": "(R) Whether ship combat's ZoneConfig names each dock's movie (the dock: rows). The client draws that movie only in its Tutorial game state 7 (00a6a4b0, 00a6b0c0), which the server does not hold: off until a native run decides between a held Tutorial state and leaving it out.",
@@ -28,7 +28,7 @@
   {
    "id": 75,
    "file": "loadscreen_vendor.swf",
-   "about": "Stock row Id 75 (vendors), weight 80."
+   "about": "Stock row Id 75 (vendors), weight 80. Not in the rotation: the picture promises 50% to 75% off."
   },
   {
    "id": 80,
@@ -38,7 +38,7 @@
   {
    "id": 82,
    "file": "loadscreen_tcg5.swf",
-   "about": "Stock row Id 82 (card game set 5), ended 2014-12-20."
+   "about": "Stock row Id 82 (card game set 5), ended 2014-12-20. Not in the rotation: the picture sells a booster pack at 249 Station Cash."
   },
   {
    "id": 86,
@@ -151,15 +151,7 @@
    "weight": 20
   },
   {
-   "screen": 75,
-   "weight": 20
-  },
-  {
    "screen": 80,
-   "weight": 20
-  },
-  {
-   "screen": 82,
    "weight": 20
   },
   {
@@ -183,10 +175,6 @@
    }
   ],
   "category:11": [
-   {
-    "screen": 82,
-    "weight": 30
-   },
    {
     "screen": 1,
     "weight": 10
@@ -244,7 +232,7 @@
   ],
   "category:17": [
    {
-    "screen": 75,
+    "screen": 72,
     "weight": 30
    },
    {
@@ -323,10 +311,6 @@
    }
   ],
   "category:26": [
-   {
-    "screen": 82,
-    "weight": 30
-   },
    {
     "screen": 1,
     "weight": 10
@@ -446,10 +430,6 @@
     "weight": 20
    },
    {
-    "screen": 75,
-    "weight": 20
-   },
-   {
     "screen": 72,
     "weight": 10
    }
@@ -566,10 +546,6 @@
   },
   {
    "string_id": 409131,
-   "weight": 1
-  },
-  {
-   "string_id": 409132,
    "weight": 1
   },
   {

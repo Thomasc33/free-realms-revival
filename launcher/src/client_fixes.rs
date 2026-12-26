@@ -36,8 +36,8 @@ const SCRIPTS: Fix = Fix {
 const LOADING_SCREENS: Fix = Fix {
     path: "LoadingScreen.xml",
     original: "2be47b7f10180cb0ed314c7289a2e094324217c40f09cb00ddf7a891fb1f259f",
-    fixed: "70cb19f837bffe30c144558e1d2eabdd5499d775e4d9fd70762c70884f429c35",
-    previous: &[],
+    fixed: "d65cf47b6e5a76d756a137f527110049d3bbace183ae99c3931e667f11281868",
+    previous: &["70cb19f837bffe30c144558e1d2eabdd5499d775e4d9fd70762c70884f429c35"],
     make: |_| Some(include_bytes!("../../tools/client-fixes/LoadingScreen.xml").to_vec()),
 };
 const REVIVAL: &[u8] = include_bytes!("../../tools/client-fixes/revival.luac");
