@@ -272,9 +272,9 @@
     },
     {
       "index": 45,
-      "length": 132,
+      "length": 131,
       "opcode": 87,
-      "sha256": "f21bfc0fb9b1fbd361b63b4750e9bdcbe67227f4b16eab55a716bc6c3e866927"
+      "sha256": "f8f616968cbd27c33fa13dbd9c9b29cd3115c6cdc634482acaae3bdaba6f1dc3"
     }
   ],
   "note": "Digests of the 46 startup messages a gateway built from data/content/startup sends to the initial character. Where the content is unscrubbed they equal the capture's template digests (see the ignored comparison test); refresh with the exporter.",

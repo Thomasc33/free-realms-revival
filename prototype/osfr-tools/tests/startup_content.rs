@@ -92,7 +92,7 @@ fn scrub_self(data: &mut SelfData) {
 /// (R) Our own welcome text replaces the capturing server's; its Halloween greeter loses the
 /// server name. Every other value is the capture's, unchanged.
 fn scrub_snapshot(snapshot: &mut StartupSnapshot) {
-    snapshot.world.motd.first_string = "Welcome to Free Realms Expanded!".into();
+    snapshot.world.motd.first_string = "Welcome to Free Realms Revival!".into();
     snapshot.world.motd.second_string =
         "This is a community-run server. Things may change or break while it is being built."
             .into();
