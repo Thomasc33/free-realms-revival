@@ -379,8 +379,16 @@ pub(super) fn route(
             return Ok(false);
         }
     };
-    let (replies, changed) = handle(&mut directory, Viewer::from_session(me), request,
+    // The client says "published" by itself, whatever the server answers.
+    let locked = matches!(&request, Request::Publish { house, .. } if me.gateway.gameplay()
+        .and_then(|game| game.own_house_lot(*house)).is_some_and(|lot| lot.locked));
+    let (mut replies, changed) = handle(&mut directory, Viewer::from_session(me), request,
         resolve(me, options, world, sessions))?;
+    if locked {
+        replies.push(osfr_tools::chat::system(
+            "Your house is locked, so it was not published. Unlock it in the house options, then publish it again.",
+        ));
+    }
     let replies: Vec<_> = replies.iter().map(|packet| wrap_application(packet)).collect();
     me.bundle_budget.stage(&replies)?;
     if changed && let Err(error) = persist(&options.state, &directory) {

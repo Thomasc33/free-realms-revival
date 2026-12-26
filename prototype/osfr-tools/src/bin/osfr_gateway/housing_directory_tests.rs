@@ -265,6 +265,11 @@ fn housing_directory_gateway_visits_get_the_vote_panel_and_old_links_stop_workin
     publish.extend(text("Tree House"));
     publish.extend(1u64.to_le_bytes());
     publish.extend([0; 12]);
+    table.send(0, &[127, 0, 11, 0], 1150);
+    let locked = table.send(0, &publish, 1160);
+    let told = locked.iter().filter_map(|p| osfr_tools::chat::system_text(p)).any(|t| t.contains("not published"));
+    assert!(told && !locked.iter().any(|p| p.starts_with(&[174, 0, 17])));
+    table.send(0, &[127, 0, 11, 0], 1170);
     let replies = table.send(0, &publish, 1200);
     assert_eq!(candidate(&replies).owner_name, "Alice Tester");
     // The window opens with the popular and the featured list. The client puts both into one bundle
