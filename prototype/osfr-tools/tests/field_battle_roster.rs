@@ -867,7 +867,9 @@ fn assert_payout(before: &Economy, after: &Economy, row: &Value, prize_ids: &BTr
         after.coins,
         before.coins + u64_field(row, "reward_coins") as u32
     );
-    assert_eq!(after.experience, before.experience + 50);
+    // Both battles have difficulty 2: `pay.battle_xp` in combat_rules.json.
+    assert_eq!(u64_field(row, "difficulty"), 2);
+    assert_eq!(after.experience, before.experience + 100);
     let gains: Vec<(i32, u32)> = after
         .prizes
         .iter()
