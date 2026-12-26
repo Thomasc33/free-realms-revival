@@ -2221,6 +2221,19 @@ pub(super) mod tests {
         }
         assert_eq!(count(&card, "card_avatar_upload"), 1);
         assert!(osfr_tools::card_face::uploaded(&[1, 2, 3]).is_err());
+        // Two requests are answered already; the last of these is one too many.
+        let asks = frame(Some(ROUTING), &ask).repeat(MAX_AVATAR_REQUESTS as usize - 1);
+        window.write_all(&asks).unwrap();
+        window.set_read_timeout(Some(Duration::from_millis(10))).unwrap();
+        let (mut got, mut quiet, mut bytes) = (0, 0, vec![0; 1 << 16]);
+        while quiet < 30 {
+            card.poll(4, refuse);
+            match window.read(&mut bytes) {
+                Ok(read) if read > 0 => (got, quiet) = (got + read, 0),
+                _ => quiet += 1,
+            }
+        }
+        assert_eq!(got, (MAX_AVATAR_REQUESTS as usize - 2) * pair(&face).len());
     }
 
     /// L935: the whole path. A player presses Play on a card row and opens the card window; the
