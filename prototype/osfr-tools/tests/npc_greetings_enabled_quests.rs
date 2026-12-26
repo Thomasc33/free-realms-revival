@@ -1478,7 +1478,7 @@ fn an_unbound_row_still_sends_the_existing_empty_body() {
             position,
             None
         ),
-        Err(NpcInteractionError::UnknownNpc)
+        Err(NpcInteractionError::NoInteraction)
     ));
     match interaction.select(
         &select(9500000309, u32::try_from(talk).unwrap()),

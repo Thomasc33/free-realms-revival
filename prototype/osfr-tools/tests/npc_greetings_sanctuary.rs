@@ -232,10 +232,11 @@ const PRE_EXISTING: [(u64, u32); 11] = [
 /// T378 bindings recovered after T280. They are expected in `sanctuary.json`,
 /// not a T280 regression. T546 bound Kellin Warpwatcher's Snowhill Warp Tests
 /// offer line (`tests/npc_greetings_warpwatchers.rs`).
-const LATER_GREETINGS: [(u64, u32); 4] = [
+const LATER_GREETINGS: [(u64, u32); 5] = [
     (9500000435, 5102533), // T894 Abacus Coinmiser
     (9000000330, 90621),
     (9500000488, 415317),
+    (9500000492, 435364), // Gulsh
     (9500000502, 385689),
 ];
 
@@ -477,7 +478,7 @@ fn a_refused_choice_leaves_the_menu_usable() {
     ));
     assert!(matches!(
         service.select(&select(9_999_999_999, talk as u32), zone, position, None),
-        Err(NpcInteractionError::UnknownNpc)
+        Err(NpcInteractionError::NoInteraction)
     ));
     match service.select(&select(npc_id, talk as u32), zone, position, None) {
         Ok(NpcSelection::Talk(context)) => assert_eq!(context.body_string_id, Some(greeting)),
