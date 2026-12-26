@@ -460,6 +460,37 @@ fn a_refused_request_does_not_take_its_neighbours_with_it() {
         "the free portal refresh is effective on its own"
     );
 
+    // An item request with an answer, to stand behind the refused one.
+    let items = session.gateway.gameplay().unwrap().state().inventory.items;
+    let answered = |session: &Session| {
+        (session.recent.iter()).any(|r| r["dir"] == "out" && r["family"] == 35 && r["sub"] == 34)
+    };
+    let item = items.iter().find_map(|item| {
+        let request = [&[35, 0, 34, 0], &item.definition_id.to_le_bytes()[..], &[0; 4]].concat();
+        session.recent.clear();
+        dispatch(
+            session,
+            &rig.options,
+            &wrap(&request),
+            1_500,
+            &mut rig.world,
+            &mut membership,
+            &mut sessions,
+        );
+        answered(session).then_some(request)
+    });
+    let item = item.expect("an item in the bag has a definition");
+    // The portal reply again, counted below.
+    dispatch(
+        session,
+        &rig.options,
+        &wrap(&[167, 0, 1, 4]),
+        1_700,
+        &mut rig.world,
+        &mut membership,
+        &mut sessions,
+    );
+
     // Exhaust the account bucket; the extra requests are silently refused.
     for _ in 0..12 {
         dispatch(
@@ -485,6 +516,7 @@ fn a_refused_request_does_not_take_its_neighbours_with_it() {
     let bundle = osfr_tools::soe::group(&[
         wrap(&ClaimWindow::list_request()),
         wrap(&[167, 0, 1, 4]),
+        wrap(&item),
         wrap(&channel_packet(33, "WorldTrade")),
     ]);
     dispatch(
@@ -496,7 +528,8 @@ fn a_refused_request_does_not_take_its_neighbours_with_it() {
         &mut membership,
         &mut sessions,
     );
-    assert!(out_rows(session) >= 1, "the portal still answers");
+    assert!(out_rows(session) >= 2, "the portal still answers");
+    assert!(answered(session), "the item request still answers");
     assert!(muted(&rig.world, 0, ChatChannel::Trade));
 
     // Nothing is left of a bundle whose only request is refused.

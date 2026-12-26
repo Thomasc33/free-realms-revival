@@ -583,6 +583,8 @@ struct Security {
     combat: KeyedBuckets<u64>,
     // (R) Per-character opcode-164 relay budget on the wall clock; extras drop only the relay.
     jump_relays: KeyedBuckets<u64>,
+    /// (R) One house invitation in 30 s from one owner to the same guest.
+    house_invites: KeyedBuckets<(u64, u64)>,
     log: Option<SecurityLog>,
 }
 
@@ -599,6 +601,7 @@ impl Security {
             // (R) Shared, nonrefundable account budget, 10/s burst 20; bounded keys.
             combat: KeyedBuckets::new(10., 20., max_sessions),
             jump_relays: KeyedBuckets::new(RELAY_RATE_PER_SECOND, RELAY_BURST, max_sessions),
+            house_invites: KeyedBuckets::new(1. / 30., 1., 4096),
             log: None,
         }
     }
@@ -1723,19 +1726,22 @@ impl Session {
             // one is dropped without a reply and its neighbours still run (R).
             let now = Instant::now();
             let sent = children.len();
+            let requests = (children.iter())
+                .map(|child| self.gateway.application_requests(child))
+                .collect::<io::Result<Vec<_>>>()?;
+            let mut requests = requests.iter();
             let mut security = world.security.lock().unwrap_or_else(|e| e.into_inner());
-            children.retain(|child| {
-                (self.gateway.application_requests(child)).is_ok_and(|requests| {
-                    requests.iter().all(|request| {
-                        let allowed = security.budgets.allow(self.account_guid, request, now);
-                        if !allowed {
-                            security.refuse_request(self.account_guid, self.id.0, request);
-                        }
-                        allowed
-                    })
+            children.retain(|_| {
+                requests.next().into_iter().flatten().all(|request| {
+                    let allowed = security.budgets.allow(self.account_guid, request, now);
+                    if !allowed {
+                        security.refuse_request(self.account_guid, self.id.0, request);
+                    }
+                    allowed
                 })
             });
             drop(security);
+            children.retain(|child| !house_visits::invite(self, child, world, sessions));
             if children.is_empty() {
                 return Ok(());
             }
@@ -1783,7 +1789,6 @@ impl Session {
             return Ok(());
         }
         if party_routing::route(self, message, now_ms, world, membership, sessions)
-            || house_visits::invite(self, message, world, sessions)
             || gm_powers_routing::chat(self, message, options, now_ms, world, membership, sessions)?
         {
             return Ok(());

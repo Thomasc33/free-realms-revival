@@ -83,6 +83,8 @@ impl ActionBudgets {
                 | (26, 10 | 14 | 15 | 17 | 19 | 21 | 30)
                 | (40, 1 | 3 | 4 | 6 | 14 | 16)
                 | (108, 1 | 3 | 5)
+                // A house invitation prompts another player; a house name goes through the filter.
+                | (127, 15 | 17)
                 | (152, 4 | 5)
                 // T006: every family-129 guild request shares the account action budget.
                 | (129, _)
@@ -1371,6 +1373,8 @@ mod action_budget_tests {
             // T006: guild requests share the same account action budget.
             [129, 0, 1, 0],
             [129, 0, 0xff, 0xff],
+            [127, 0, 15, 0],
+            [127, 0, 17, 0],
         ] {
             let mut budgets = ActionBudgets::default();
             assert!((0..ACTION_BURST as usize).all(|_| budgets.allow(9, &header, now)));

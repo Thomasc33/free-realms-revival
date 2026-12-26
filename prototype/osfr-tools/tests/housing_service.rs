@@ -1270,6 +1270,27 @@ fn the_house_options_toggle_rename_and_survive_a_reload() {
     assert_eq!((pass.guid, pass.level), (GUEST, PERMISSION_CAN_VISIT));
 }
 
+/// The client has no way to take a visit permission back, so the lock must keep the guest out.
+#[test]
+fn locking_the_house_keeps_out_an_invited_player() {
+    let mut service = service_with_lot();
+    let mut stock = TestStock::new(vec![]);
+    enter(&mut service, &mut stock);
+    let refused = |service: &mut HousingService, stock: &mut TestStock| {
+        match service.handle(GUEST, &enter_frame(HOUSE), stock) {
+            Ok(out) => out.zone_change.is_none(),
+            Err(_) => true,
+        }
+    };
+    assert!(refused(&mut service, &mut stock), "a stranger");
+    let invite = [&[127, 0, 15, 0], &GUEST.to_le_bytes()[..]].concat();
+    service.handle(OWNER, &invite, &mut stock).unwrap();
+    assert!(!refused(&mut service, &mut stock), "invited");
+    service.handle(GUEST, &[127, 0, 10, 0], &mut stock).unwrap();
+    service.handle(OWNER, &[127, 0, 11, 0], &mut stock).unwrap();
+    assert!(refused(&mut service, &mut stock), "invited, but the house is locked");
+}
+
 #[test]
 fn a_picture_dropped_on_a_wall_hangs_upright_and_one_on_a_table_stays_as_it_was() {
     use std::f32::consts::{FRAC_PI_2, PI};

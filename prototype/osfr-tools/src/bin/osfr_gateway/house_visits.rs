@@ -104,17 +104,18 @@ fn stored_owner(
 }
 
 /// 127/15 from the friends window: prompt the guest with the client's own 127/47, whose Accept
-/// enters the house (127/19), and let gameplay save the visit permission. `true`: refused here.
+/// enters the house (127/19), and let gameplay save the visit permission. `child` is one message
+/// of a bundle. `true`: refused here with a line to the owner, so this child must not run.
 pub(super) fn invite(
     me: &mut Session,
-    message: &[u8],
+    child: &[u8],
     world: &SharedWorld,
     sessions: &mut SessionMap,
 ) -> bool {
-    if !message.windows(4).any(|w| w == [127, 0, 15, 0]) {
+    if !child.windows(4).any(|w| w == [127, 0, 15, 0]) {
         return false;
     }
-    let requests = me.gateway.application_requests(message).unwrap_or_default();
+    let requests = me.gateway.application_requests(child).unwrap_or_default();
     let guest = requests.iter().find_map(|inner| match decode_request(inner) {
         Ok(Request::Invite { guest_guid }) => Some(guest_guid),
         _ => None,
@@ -133,11 +134,22 @@ pub(super) fn invite(
             "Your house is locked. Unlock it in the house options, then invite the player."
         }
         (Some(lot), Some(session)) if guest != owner && !blocked => {
+            let mut security = world.security.lock().unwrap_or_else(|e| e.into_inner());
+            let fresh = security.house_invites.allow((owner, guest), Instant::now());
+            drop(security);
+            if !fresh {
+                party_routing::tell(me, &osfr_tools::chat::system("You already invited that player."));
+                return true;
+            }
             let names = [owner, guest].map(|who| party_routing::name_of(world, who));
             let prompt = osfr_tools::party_planner::wire::invite(
                 lot.lot_guid, owner, guest, &names[0], &names[1],
             );
             party_routing::tell(session, &prompt);
+            // The client has no window that takes a visit permission back; the lock does it.
+            let line = "Invitation sent. The player may come back while your house is unlocked. \
+                Lock it in the house options to keep out everyone but your friends.";
+            party_routing::tell(me, &osfr_tools::chat::system(line));
             return false;
         }
         _ => "That player cannot be invited right now.",
