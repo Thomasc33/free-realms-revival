@@ -400,7 +400,7 @@ pub(crate) mod tests {
     /// The world knows another key than this computer has now. Only enrolling says so, at every PLAY.
     #[test]
     fn a_lost_login_is_not_noted_as_enrolled() {
-        let (root, mut own) = played("lost", "Ari");
+        let (root, mut own) = played("lost-login", "Ari");
         own.key = [3; 32];
         fs::write(root.join("server/bin/osfr-account"), "#!/bin/sh\nexit 1\n").unwrap();
         for _ in 0..2 {
