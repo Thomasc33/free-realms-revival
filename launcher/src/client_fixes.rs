@@ -25,7 +25,7 @@ use std::{fs, path::Path};
 const SCRIPTS: Fix = Fix {
     path: "UI/ScriptsBase.bin",
     original: "d301f2c4206db9c2a5714d79b703914763383edd5918dd2087fcb6e1c661956d",
-    fixed: "f9cbc285463167000bb33a2a7fe34738eedf149b7c099dd0f5f11101e5a90976",
+    fixed: "8bf61c8c221716fa03a6c24f6dbae6f9ca686cf5c35316182f2de1ff1dfdba04",
     previous: &[
         "ed88e89c6c90732503d6f1425566db2b256c1c2e8b5c0a06e7f27ff1922d8c35",
         "e99f07b37989efba0d72a85ae4087dc9e983c2cf790739904396aec0c3712708",
@@ -37,6 +37,7 @@ const SCRIPTS: Fix = Fix {
         "7139479377c87d878501002ff126e86ebd721d276bad2676d5104cc73994e8c1",
         "2b8e40b36856f5a5669056f250bf5acb7ae35d79ae297db76d20aca0d5ff0a4b",
         "e502f5f9d98b9a7fbdff48fb36191792225ae48dbab719ed9c1bb7cc01d8772f",
+        "f9cbc285463167000bb33a2a7fe34738eedf149b7c099dd0f5f11101e5a90976",
     ],
     make: fix,
 };
@@ -781,6 +782,26 @@ mod tests {
                 "{word:?}"
             );
         }
+    }
+
+    /// 0.7.1 went out saying "Version 0.7.0": what the welcome window says must fit every version.
+    #[test]
+    fn the_welcome_text_names_no_version() {
+        let script = include_str!("../../tools/client-fixes/revival.lua");
+        let (_, text) = script.split_once("local LINE, NOTES, BODY = ").unwrap();
+        let (text, _) = text.split_once("local welcome").unwrap();
+        let parts: Vec<&str> = text.split('"').skip(1).step_by(2).collect();
+        assert!(parts.len() >= 3);
+        assert!(parts[0].len() <= 13, "the welcome window would shrink it");
+        for part in parts {
+            assert!(!part.contains(|c: char| c.is_ascii_digit()), "{part}");
+            assert!(!part.to_lowercase().contains("version"), "{part}");
+        }
+        // The compiled copy, which is what the game gets, says the same.
+        for text in [&b"Welcome!\0"[..], b"Free Realms Revival\0"] {
+            assert!(REVIVAL.windows(text.len()).any(|w| w == text));
+        }
+        assert!(!REVIVAL.windows(8).any(|w| w == b"Version "));
     }
 
     #[test]

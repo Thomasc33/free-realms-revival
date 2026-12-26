@@ -260,15 +260,17 @@ function BrowserV2.OnUserEvent(self, event, ...)
   return pick(self, event, ...)
 end
 
-local NOTES, BODY = "Version 0.7.0", "Welcome! Battles, quests, shops and the card game have been "
-  .. "repaired in many places. Your pets are in Main Menu > Pets. The full list of changes is on the download page."
+-- No version number and nothing about a single release: this text stays in every later version.
+-- LINE stands small in the welcome window, which shrinks anything longer than about 13 letters.
+local LINE, NOTES, BODY = "Welcome!", "Free Realms Revival", "Welcome! Your pets are in Main Menu > Pets. "
+  .. "What is new is on the download page and in the launcher."
 
 local welcome = WelcomeHandler.Show
 function WelcomeHandler.Show(self, ...)
   welcome(self, ...)
   if self.isVisible then
     pcall(function()
-      self:GetSwf():Invoke("showReleaseNotes", Ui.GetReleaseNotesBeenRead() and 1 or 0, NOTES, BODY,
+      self:GetSwf():Invoke("showReleaseNotes", Ui.GetReleaseNotesBeenRead() and 1 or 0, LINE, BODY,
         (Ui.GetStringById(894)))
     end)
   end
