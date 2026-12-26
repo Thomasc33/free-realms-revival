@@ -739,6 +739,32 @@ impl EncounterEngine {
         Some(wire::terminate(battle, instance))
     }
 
+    /// 41/124, the start screen closed without Go (`00938fe0`): the encounter and instance Go
+    /// would name. The client forgets the game only on the server's 41/121 (`009bd240`); until
+    /// then its menu stays in the battle state. The 26/42 it sends first has usually ended the
+    /// offer here, so one that already ran out is answered too. A running battle and a newer
+    /// offer are left alone, since 41/121 would close those.
+    pub(in crate::encounter) fn close_offer(&mut self, inner: &[u8]) -> io::Result<EncounterOutcome> {
+        let (12, Some(battle), Some(instance)) =
+            (inner.len(), crate::le::u32(inner, 4), crate::le::i32(inner, 8))
+        else {
+            return Err(invalid("malformed encounter offer cancel"));
+        };
+        let ours = match self.pending_battle {
+            _ if self.active() => false,
+            Some(_) => self.pending_battle_matches(inner),
+            None => {
+                (1..self.next_battle_instance()).contains(&instance)
+                    && self.battles.iter().any(|b| b.id == battle)
+            }
+        };
+        if !ours {
+            return Ok(EncounterOutcome::default());
+        }
+        self.cancel_battle_card();
+        Ok(EncounterOutcome { replies: vec![wire::terminate(battle, instance)], ..Default::default() })
+    }
+
     /// Whether `inner` is the client's own pick of the "Fight" entry (26/10) on the entrance
     /// whose menu is open: the straight launch's Go.
     pub fn entrance_picked(&self, inner: &[u8]) -> bool {

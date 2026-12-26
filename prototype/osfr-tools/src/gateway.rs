@@ -580,7 +580,7 @@ fn application_handler(body: &[u8]) -> &'static str {
         // the gateway from logging an understood request as "unknown application message".
         (Some(26), Some(13)) => "class_selection",
         (Some(26), Some(24)) => "recipe_book",
-        (Some(41), Some(109 | 122)) => "encounter",
+        (Some(41), Some(109 | 122 | 124)) => "encounter",
         // T440: the answer to a group encounter invite; the host routes it after the commit.
         (Some(41), Some(103)) => "encounter_invite",
         (Some(42), Some(6 | 9)) => "item_bar",

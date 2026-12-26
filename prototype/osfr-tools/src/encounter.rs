@@ -776,6 +776,7 @@ pub(crate) fn matches_battle_request(inner: &[u8], battle: u32, instance: i32) -
         [41, 0, 108, 0, ..] if matches!(inner.len(), 12 | 20) => {
             crate::le::u32(inner, 4) == Some(battle)
         }
+        [41, 0, 124, 0, ..] if inner.len() == 12 => crate::le::u32(inner, 4) == Some(battle),
         [41, 0, 109, 0, ..] if inner.len() == 12 => {
             crate::le::u32(inner, 4).is_some_and(|id| id == 0 || id == battle)
         }
@@ -1449,6 +1450,7 @@ impl EncounterEngine {
             }
 
             (41, 122) => self.resume(inner, now_ms),
+            (41, 124) => self.close_offer(inner),
             (41, 109) => {
                 if inner.len() != 12 {
                     return Err(invalid("malformed encounter exit"));

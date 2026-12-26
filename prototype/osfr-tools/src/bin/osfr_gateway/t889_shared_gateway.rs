@@ -944,3 +944,55 @@ fn sail_one_pirates_match<const N: usize>(tag: &str) {
         assert!(!game.fleet.sailor(index as u64 + 1).unwrap().settled, "forfeit cannot settle");
     }
 }
+
+/// Escape on a battle's start screen sends 41/124 (`00938fe0`) at once; X sends 26/42 first and
+/// 41/124 when the screen has slid away, each in a bundle with that frame's telemetry. Only 41/121 makes the client forget
+/// the game (`009bd240`); until then its menu offers Equipment and Store alone. The answer goes to
+/// the player who closed the offer; the other player's offer stays open.
+#[test]
+fn closing_a_battle_offer_gives_the_menu_back_and_leaves_the_other_players_offer() {
+    const RING: u64 = 100_000_124_000;
+    let at = [-1908.926, -39.4, 410.698];
+    let Some(mut table) = table("t889-offer-close", at, [BRAWLER, BRAWLER]) else {
+        return;
+    };
+    let open = |table: &mut Table, index: usize, now: u64| {
+        let opened = table.send(index, &npc(8, RING, None), now);
+        let card = opened.iter().find(|p| p.starts_with(&[41, 0, 114, 0])).expect("the offer");
+        <[u8; 8]>::try_from(&card[4..12]).unwrap()
+    };
+    let close = |table: &mut Table, index: usize, offer: [u8; 8], now: u64| {
+        let telemetry = [194, 0, 2, 1, 0, 0, 0, 0x58, 0, 0, 0];
+        let frame = [&telemetry[..], &[&[41, 0, 124, 0], &offer[..]].concat()].map(wrap_application);
+        table.dispatch(index, &osfr_tools::soe::group(&frame), now);
+        let replies = table.collect_replies(index, now, true);
+        replies.into_iter().filter(|p| p.starts_with(&[41, 0, 121, 0])).collect::<Vec<_>>()
+    };
+    let go = |offer: [u8; 8]| [&[41, 0, 108, 0], &offer[..]].concat();
+    let ended = |offer: [u8; 8]| vec![[&[41, 0, 121, 0], &offer[..], &[0]].concat()];
+
+    // Escape.
+    let (first, other) = (open(&mut table, 0, 2_000), open(&mut table, 1, 2_100));
+    assert_eq!(close(&mut table, 0, first, 3_000), ended(first));
+    // The ring offers again, and X: 26/42 has already ended the offer here.
+    let first = open(&mut table, 0, 3_300);
+    table.send(0, &[26, 0, 42, 0], 3_400);
+    assert_eq!(close(&mut table, 0, first, 3_600), ended(first));
+
+    // A late cancel of the old offer must not close the new one.
+    let second = open(&mut table, 0, 4_000);
+    assert_ne!(second, first);
+    assert!(close(&mut table, 0, first, 4_500).is_empty());
+    let zone = |table: &Table, index: usize| {
+        table.server.sessions[&table.keys[index]].gateway.state().zone_id
+    };
+    table.send(0, &go(second), 5_000);
+    let arena = zone(&table, 0);
+    assert_ne!(arena, 0, "the new offer still starts");
+    table.send(1, &go(other), 5_500);
+    assert_eq!(zone(&table, 1), arena, "the other player's offer still starts");
+
+    // A cancel during the battle does not end it.
+    assert!(close(&mut table, 0, second, 6_000).is_empty());
+    assert_eq!(zone(&table, 0), arena);
+}
