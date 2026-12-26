@@ -4645,7 +4645,7 @@ impl Gameplay {
                     return Ok(out);
                 }
                 match command {
-                    "help" => out.replies.push(chat::system("Local play: realm titles / realm quest / realm quests / realm attack / realm respawn / realm race / realm status / realm inventory. Native inventory equip/unequip also works. Combat and checkpoint rules are reconstructed for this local build. Host and testers: realm sc <amount> / realm coins <amount> / realm give <item id> [count] / realm level <1-20> / realm god / realm goto <x> <y> <z>.")),
+                    "help" => out.replies.push(chat::system("Local play: realm titles / realm quest / realm quests / realm attack / realm respawn / realm status / realm inventory. Native inventory equip/unequip also works. Combat and checkpoint rules are reconstructed for this local build. Host and testers: realm sc <amount> / realm coins <amount> / realm give <item id> [count] / realm level <1-20> / realm god / realm goto <x> <y> <z>.")),
                     "attack" => {
                         let combat=self.combat.attack(position,now_ms);
                         self.apply_combat(combat,&mut out)?;
