@@ -500,6 +500,11 @@ static void __thiscall clear_cookies(void *help) {
     if (page) ((void (__thiscall *)(void *))0x008457d0)(page);
 }
 
+// The browser inside the game ends it, on Windows while it is being made. It has no page to show any more, so none is made:
+// the window's own "there is none" (008468a0), and once more where the browser itself would start (008630d0).
+__attribute__((naked)) static void no_browser(void) { __asm__("addl $4, %esp\n xorl %eax, %eax\n ret $12"); }
+__attribute__((naked)) static void no_browser_start(void) { __asm__("addl $4, %esp\n xorl %eax, %eax\n ret $20"); }
+
 /* before anything else: real pixels on a large screen, instead of a picture that Windows enlarges */
 
 __attribute__((naked, used)) void start(void) { __asm__("call %P0\n movl $0x00d83687, %%eax\n jmp *%%eax" :: "i"(entry)); }
@@ -523,6 +528,8 @@ __attribute__((used, section(".hooks"))) static const struct { int kind, at, was
     { CALL, 0x00a6f285, 0x007935a0, wide_view },    // the story's scenes (ControllerCinematic) and rides on rails (ControllerRail)
     { CALL, 0x00aed785, 0x007935a0, wide_view },
     { CALL, 0x00c04baa, 0x009943c0, clear_cookies },
+    { CODE, 0x008468a0, 0x5608ec83, no_browser },
+    { CODE, 0x008630d0, 0x5d68ff6a, no_browser_start },
     { CALL, 0x0082058c, 0x004072e2, set_x },
     { CALL, 0x008205dc, 0x004072e2, set_y },
     { CALL, 0x00a387c9, 0x00976630, popup_place },
