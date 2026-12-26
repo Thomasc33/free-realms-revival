@@ -242,7 +242,7 @@ impl Launcher {
     ) -> Option<&'static str> {
         self.dialog_frame(ctx, id, size, title, |ui| {
             let room = (ui.available_height() - 60.0).max(60.0);
-            egui::ScrollArea::vertical().max_height(room).show(ui, content);
+            redesign::scrolled(ui, "text", egui::ScrollArea::vertical().max_height(room), content);
             self.dialog_buttons(ui, buttons)
         })
     }
@@ -286,7 +286,7 @@ impl Launcher {
         let pressed = if let Some(usual) = usual {
             self.dialog_frame(ctx, "rd-wine", Vec2::new(600.0, 340.0), title, |ui| {
                 let room = (ui.available_height() - 136.0).max(60.0);
-                egui::ScrollArea::vertical().max_height(room).show(ui, |ui| {
+                redesign::scrolled(ui, "text", egui::ScrollArea::vertical().max_height(room), |ui| {
                     for text in &text {
                         ui.label(RichText::new(text).size(17.0).color(Color32::WHITE));
                         ui.add_space(6.0);
@@ -302,7 +302,8 @@ impl Launcher {
             buttons.push((LATER, 150.0));
             self.question(ctx, title, &text, &buttons)
         };
-        let Some(pressed) = pressed else { return };
+        let escape = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+        let Some(pressed) = pressed.or(escape.then_some(LATER)) else { return };
         if pressed == OTHERS {
             self.runner.asking = Some((Ask::Others, why));
             return;

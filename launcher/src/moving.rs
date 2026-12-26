@@ -320,6 +320,8 @@ impl Launcher {
                     buttons.rotate_right(1);
                 }
                 let pressed = self.question_window(ctx, &mut question, &mut buttons);
+                let escape = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+                let pressed = pressed.or(escape.then_some(no.0));
                 if let Some(pressed) = pressed {
                     let said = match pressed {
                         USE_ADMIN => Answer::Admin,
@@ -380,6 +382,9 @@ impl Launcher {
                 (Screen::Earlier(list, said, sure), pressed)
             }
         };
+        // While something is running, only the button stops it.
+        let escape = !matches!(screen, Screen::Wait(_) | Screen::Question(..)) && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+        let pressed = pressed.or(escape.then_some(CLOSE));
         self.moving.screen = Some(screen);
         match pressed {
             Some(NEW_CODE) => next = Some(Task::Phone),
@@ -405,8 +410,8 @@ impl Launcher {
         let (pressed, needed) = self.dialog_frame(ctx, "rd-move-question", size, &question.title, |ui| {
             let start = ui.available_height();
             let part = |ui: &mut egui::Ui, name: &str, height: f32, lines: &[String], color: Color32| {
-                let area = egui::ScrollArea::vertical().id_salt(name).max_height(height.max(44.0));
-                area.show(ui, |ui| lines.iter().for_each(|line| {
+                let area = egui::ScrollArea::vertical().max_height(height.max(44.0));
+                redesign::scrolled(ui, name, area, |ui| lines.iter().for_each(|line| {
                     ui.label(RichText::new(line).color(color));
                     ui.add_space(3.0);
                 }))

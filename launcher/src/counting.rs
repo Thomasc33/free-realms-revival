@@ -170,7 +170,8 @@ impl Launcher {
                 ui.label(RichText::new(text).color(Color32::WHITE));
                 ui.add_space(6.0);
             }
-            ui.hyperlink_to(HOW, GUIDE);
+            let link = ui.hyperlink_to(HOW, GUIDE);
+            theme::focus_outline(ui, &link);
         });
         match pressed {
             Some(answer) => self.choose_count(answer == YES),

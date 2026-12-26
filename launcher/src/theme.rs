@@ -400,11 +400,25 @@ pub fn focus_shapes(rect: egui::Rect) -> [egui::Shape; 2] {
     ]
 }
 
+/// Whether the focus just came to this widget. `Response::gained_focus` misses the arrow keys: egui
+/// moves the focus with them only at the end of a frame.
+fn focus_arrived(ui: &egui::Ui, response: &egui::Response) -> bool {
+    if !response.has_focus() {
+        return false;
+    }
+    let now = (response.id, ui.ctx().cumulative_pass_nr());
+    let last = ui.data_mut(|data| data.get_temp_mut_or_default::<Option<(egui::Id, u64)>>(egui::Id::new("focus-arrived")).replace(now));
+    last.is_none_or(|(id, pass)| id != now.0 || pass + 1 < now.1)
+}
+
 pub fn focus_outline(ui: &egui::Ui, response: &egui::Response) {
     if response.has_focus() {
         for shape in focus_shapes(response.rect) {
             ui.painter().add(shape);
         }
+    }
+    if focus_arrived(ui, response) {
+        response.scroll_to_me(None);
     }
 }
 
@@ -490,6 +504,9 @@ pub fn button(
     }
     if response.has_focus() {
         shapes.extend(focus_shapes(response.rect));
+    }
+    if focus_arrived(ui, &response) {
+        response.scroll_to_me(None);
     }
     let at = response.rect.center();
     // A dark outline keeps the white caption clear on both bright and shaded green pixels.
@@ -621,6 +638,10 @@ fn text_field_impl(
         for shape in shapes {
             painter.add(shape);
         }
+    }
+    if focus_arrived(ui, &response) {
+        // With the label above it.
+        ui.scroll_to_rect(egui::Rect::from_min_max(rect.min - Vec2::Y * 28.0, rect.max + Vec2::Y * 6.0), None);
     }
     response
 }

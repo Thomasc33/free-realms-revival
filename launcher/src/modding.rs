@@ -410,10 +410,8 @@ impl Launcher {
                     let height = (ui.available_height() - 66.0).max(60.0);
                     ui.scope(|ui| {
                         themed_scroll(ui);
-                        egui::ScrollArea::vertical()
-                            .max_height(height)
-                            .auto_shrink([false, false])
-                            .show(ui, |ui| notes_text(ui, &body));
+                        let area = egui::ScrollArea::vertical().max_height(height).auto_shrink([false, false]);
+                        redesign::scrolled(ui, "offer", area, |ui| notes_text(ui, &body));
                     });
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {

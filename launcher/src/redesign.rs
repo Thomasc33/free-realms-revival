@@ -643,7 +643,7 @@ impl Launcher {
                         let style = ui.style().clone();
                         themed_scroll(ui);
                         let room = (ui.available_height() - 66.0 - note_height).max(60.0);
-                        egui::ScrollArea::vertical().id_salt("join").auto_shrink([false, true]).max_height(room).show(ui, |ui| {
+                        scrolled(ui, "join", egui::ScrollArea::vertical().auto_shrink([false, true]).max_height(room), |ui| {
                         ui.set_style(style);
                         ui.spacing_mut().item_spacing.y = 4.0;
                         let title = |ui: &mut egui::Ui, text: &str| {
@@ -1246,6 +1246,9 @@ impl Launcher {
                     });
                 });
             });
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+            answer = Some(false);
+        }
         if let Some(play) = answer {
             self.unprotected = None;
             // Only for the realm the question named.
@@ -1278,17 +1281,16 @@ impl Launcher {
                     let body_h = (ui.available_height() - 66.0).max(30.0);
                     ui.scope(|ui| {
                         themed_scroll(ui);
-                        egui::ScrollArea::vertical()
-                            .id_salt(("launcher-notes", matches!(offer.state, UpdateState::Failed(_))))
-                            .max_height(body_h)
-                            .auto_shrink([false, false])
-                            .show(ui, |ui| {
+                        let salt = if matches!(offer.state, UpdateState::Failed(_)) { "launcher-failed" } else { "launcher-notes" };
+                        let area = egui::ScrollArea::vertical().max_height(body_h).auto_shrink([false, false]);
+                        scrolled(ui, salt, area, |ui| {
                                 if let UpdateState::Failed(error) = &offer.state {
                                     ui.label(RichText::new(format!("Could not update: {error}")).strong().color(Color32::WHITE));
                                     ui.label("Try again, or download the launcher from its official release page into a writable folder.");
-                                    ui.hyperlink_to("Open official release page", format!(
+                                    let link = ui.hyperlink_to("Open official release page", format!(
                                         "https://github.com/{}/releases/tag/{}", release::LAUNCHER_REPO, offer.tag
                                     ));
+                                    theme::focus_outline(ui, &link);
                                 }
                                 ui.label(RichText::new("Release notes").strong().color(Color32::WHITE));
                                 if offer.notes.trim().is_empty() {
@@ -1329,12 +1331,14 @@ impl Launcher {
             return;
         }
         let screen = ctx.content_rect();
-        let mut close = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+        let mut close = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
         egui::Area::new(egui::Id::new("rd-welcome"))
             .order(egui::Order::Foreground)
+            .sense(egui::Sense::CLICK)
             .fixed_pos(screen.min)
             .show(ctx, |ui| {
-                ui.allocate_rect(screen, egui::Sense::click());
+                ui.memory_mut(|memory| memory.set_modal_layer(ui.layer_id())); // as in Join
+                ui.allocate_rect(screen, egui::Sense::CLICK);
                 ui.painter()
                     .rect_filled(screen, 0.0, Color32::from_black_alpha(170));
                 let panel = egui::Rect::from_center_size(
@@ -1344,7 +1348,7 @@ impl Launcher {
                         (screen.height() - 80.0).min(440.0),
                     ),
                 );
-                ui.allocate_rect(panel, egui::Sense::click());
+                ui.allocate_rect(panel, egui::Sense::CLICK);
                 ui.painter().add(theme::panel_shape(&self.art, panel));
                 ui.scope_builder(
                     egui::UiBuilder::new().max_rect(panel.shrink(PANEL_PAD)),
@@ -1354,10 +1358,8 @@ impl Launcher {
                         let body_h = ui.available_height() - 68.0;
                         ui.scope(|ui| {
                             themed_scroll(ui);
-                            egui::ScrollArea::vertical()
-                                .max_height(body_h)
-                                .auto_shrink([false, false])
-                                .show(ui, |ui| notes_text(ui, WELCOME));
+                            let area = egui::ScrollArea::vertical().max_height(body_h).auto_shrink([false, false]);
+                            scrolled(ui, "welcome", area, |ui| notes_text(ui, WELCOME));
                         });
                         ui.add_space(8.0);
                         ui.horizontal(|ui| {
@@ -1402,12 +1404,14 @@ impl Launcher {
             return;
         };
         let screen = ctx.content_rect();
-        let mut close = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+        let mut close = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
         egui::Area::new(egui::Id::new("rd-notes"))
             .order(egui::Order::Foreground)
+            .sense(egui::Sense::CLICK)
             .fixed_pos(screen.min)
             .show(ctx, |ui| {
-                let scrim = ui.allocate_rect(screen, egui::Sense::click());
+                ui.memory_mut(|memory| memory.set_modal_layer(ui.layer_id())); // as in Join
+                let scrim = ui.allocate_rect(screen, egui::Sense::CLICK);
                 ui.painter()
                     .rect_filled(screen, 0.0, Color32::from_black_alpha(170));
                 close |= scrim.clicked();
@@ -1419,7 +1423,7 @@ impl Launcher {
                     ),
                 );
                 // The panel takes its own clicks so only the scrim closes the window.
-                ui.allocate_rect(panel, egui::Sense::click());
+                ui.allocate_rect(panel, egui::Sense::CLICK);
                 ui.painter().add(theme::panel_shape(&self.art, panel));
                 ui.scope_builder(
                     egui::UiBuilder::new().max_rect(panel.shrink(PANEL_PAD)),
@@ -1437,10 +1441,8 @@ impl Launcher {
                         let body_h = ui.available_height() - 52.0 - 12.0;
                         ui.scope(|ui| {
                             themed_scroll(ui);
-                            egui::ScrollArea::vertical()
-                                .max_height(body_h)
-                                .auto_shrink([false, false])
-                                .show(ui, |ui| notes_text(ui, &item.body));
+                            let area = egui::ScrollArea::vertical().max_height(body_h).auto_shrink([false, false]);
+                            scrolled(ui, "notes", area, |ui| notes_text(ui, &item.body));
                         });
                         ui.add_space(12.0);
                         ui.horizontal(|ui| {
@@ -1811,6 +1813,11 @@ impl Launcher {
         let pass = ui.ctx().cumulative_pass_nr();
         let last = ui.ctx().data_mut(|d| d.get_temp_mut_or_default::<Option<u64>>(egui::Id::new("rd-realms-pass")).replace(pass));
         let opened = last.is_none_or(|last| last + 1 < pass);
+        // Escape belongs to a window or a menu above the list first.
+        let below = ui.memory(|memory| memory.top_modal_layer().is_some()) || egui::Popup::is_any_open(ui.ctx());
+        if !below && ui.ctx().input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+            self.realm_popup = false;
+        }
         egui::Area::new(egui::Id::new("rd-realms"))
             .fixed_pos(rect.min)
             .show(ui.ctx(), |ui| {
@@ -2447,6 +2454,37 @@ fn short_title(title: &str) -> String {
 }
 
 /// The purple panels' scroll bar: always-solid, a dark purple track and a lavender handle.
+/// Scrolled content of a window. egui makes its background and its bar stops for Tab with nothing to
+/// see; here Tab and Shift+Tab pass over them. `salt` must be its only one in this `ui`.
+pub(super) fn scrolled<R>(ui: &mut egui::Ui, salt: &str, area: egui::ScrollArea, content: impl FnOnce(&mut egui::Ui) -> R) -> egui::scroll_area::ScrollAreaOutput<R> {
+    let id = ui.make_persistent_id(egui::Id::new(salt));
+    let (background, bar) = (id.with("area"), id.with(1_usize));
+    let direction = |ui: &egui::Ui, to| ui.memory_mut(|memory| memory.move_focus(to));
+    // Focus that is there before egui adds the stop came with Shift+Tab, and goes on backwards.
+    let back = |ui: &egui::Ui, stop| {
+        if ui.memory(|memory| memory.has_focus(stop)) {
+            direction(ui, egui::FocusDirection::Previous);
+        }
+    };
+    // Focus that is there right after came with Tab, and the next one that asks gets it.
+    let on = |ui: &egui::Ui, stop| {
+        if ui.memory(|memory| memory.has_focus(stop)) {
+            ui.memory_mut(|memory| memory.surrender_focus(stop));
+            direction(ui, egui::FocusDirection::Next);
+        }
+    };
+    back(ui, background);
+    let shown = area.id_salt(salt).show(ui, |ui| {
+        on(ui, background);
+        let result = content(ui);
+        back(ui, bar);
+        result
+    });
+    on(ui, bar);
+    debug_assert_eq!(shown.id, id);
+    shown
+}
+
 pub(super) fn themed_scroll(ui: &mut egui::Ui) {
     let style = ui.style_mut();
     style.spacing.scroll = egui::style::ScrollStyle::solid();
@@ -3485,6 +3523,84 @@ pub(super) mod update_popup_tests {
         app.join_note = BAD_ADDRESS.into();
         (app.join_address, app.join_broker) = ("203.0.113.7:20042".into(), "203.0.113.7:20043".into());
         assert!(!app.join_realm() && app.strangers.caution.is_some() && app.join_note.is_empty(), "a question is no reason");
+    }
+
+    /// Presses Tab, or Shift+Tab, `stops` times and waits each time until nothing scrolls any more. Returns
+    /// where the focus was, after checking that it was in the window `layer` and in sight.
+    fn tab_round(ctx: &egui::Context, app: &mut Launcher, layer: &str, shift: bool, stops: usize) -> Vec<egui::Id> {
+        let modifiers = if shift { egui::Modifiers::SHIFT } else { egui::Modifiers::NONE };
+        let tab = egui::Event::Key { key: egui::Key::Tab, physical_key: None, pressed: true, repeat: false, modifiers };
+        (0..stops).map(|stop| {
+            frame(ctx, app, vec![tab.clone()]);
+            (0..40).for_each(|_| drop(frame(ctx, app, vec![])));
+            let focus = ctx.memory(|memory| memory.focused()).and_then(|id| ctx.read_response(id));
+            let at = focus.unwrap_or_else(|| panic!("{layer}: stop {stop}, back: {shift}: no focus"));
+            assert_eq!(at.layer_id.id, egui::Id::new(layer), "stop {stop}, back: {shift}");
+            assert!(at.interact_rect.height() > at.rect.height() - 1.0 && at.rect.width() > 40.0, "{layer}: stop {stop}, back: {shift}: {:?} of {:?}", at.interact_rect, at.rect);
+            at.id
+        }).collect()
+    }
+
+    #[test]
+    fn tab_shows_every_field_of_a_scrolled_join_and_skips_the_scroll_bar() {
+        let ctx = egui::Context::default();
+        let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+        let mut app = Launcher::new(&cc, Some("preview.png".into()), false, Rc::new(Cell::new(false)), false, Some(1.0)).unwrap();
+        app.launcher_update = None;
+        app.screenshot = None; // Join is off in a picture
+        (app.join_open, app.join_handle) = (true, "mina".into());
+        (app.join_address, app.join_broker) = ("127.0.0.1:31999".into(), "127.0.0.1:32000".into());
+        app.join_note = auth_error_message(auth::AuthError::WrongServerIdentity);
+        (0..4).for_each(|_| drop(frame(&ctx, &mut app, vec![])));
+        // Five fields, Join and Cancel, and round again.
+        let there = tab_round(&ctx, &mut app, "rd-join", false, 14);
+        assert_eq!(there[..7], there[7..]);
+        assert_eq!(there[..7].iter().collect::<std::collections::HashSet<_>>().len(), 7);
+        let mut back = tab_round(&ctx, &mut app, "rd-join", true, 13);
+        back.reverse();
+        assert_eq!(back, there[..13]);
+        // The arrow keys, too, show the field they go to: from Join up to the last one.
+        tab_round(&ctx, &mut app, "rd-join", false, 5);
+        let up = egui::Event::Key { key: egui::Key::ArrowUp, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+        let wheel = egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: Vec2::new(0.0, 500.0), modifiers: egui::Modifiers::NONE };
+        frame(&ctx, &mut app, vec![egui::Event::PointerMoved(egui::pos2(400.0, 300.0)), wheel]);
+        (0..40).for_each(|_| drop(frame(&ctx, &mut app, vec![])));
+        let hidden = ctx.read_response(there[4]).unwrap();
+        assert!(hidden.interact_rect.height() < hidden.rect.height() - 1.0, "scrolled up again");
+        let button = ctx.memory(|memory| memory.focused()).unwrap();
+        frame(&ctx, &mut app, vec![up]);
+        (0..40).for_each(|_| drop(frame(&ctx, &mut app, vec![])));
+        let field = ctx.memory(|memory| memory.focused()).and_then(|id| ctx.read_response(id)).unwrap();
+        assert!(field.id != button && field.interact_rect.height() > field.rect.height() - 1.0, "{:?} of {:?}", field.interact_rect, field.rect);
+    }
+
+    #[test]
+    fn tab_stays_in_every_window_and_escape_is_its_harmless_answer() {
+        for layer in ["rd-unprotected", "rd-caution", "rd-welcome", "rd-notes", "rd-server-mods", "rd-wine"] {
+            let ctx = egui::Context::default();
+            let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+            let mut app = Launcher::new(&cc, Some("preview.png".into()), false, Rc::new(Cell::new(false)), false, Some(1.0)).unwrap();
+            app.launcher_update = None;
+            app.welcome_open = false;
+            let realm = app.servers[app.selected].address.clone();
+            match layer {
+                "rd-unprotected" => app.unprotected = Some((realm, UNPROTECTED.into())),
+                "rd-caution" => app.strangers.ask(strangers::Caution::Stranger { broker: "203.0.113.7:20043".into(), next: strangers::Next::Join }),
+                "rd-welcome" => app.welcome_open = true,
+                "rd-notes" => app.news_open = Some(osfr_launcher::release::NewsItem { body: "- A long line of news.\n".repeat(80), url: String::new(), ..guide_item() }),
+                "rd-server-mods" => app.preview_mods(true),
+                _ => app.runner = runner::Runner::preview(),
+            }
+            (0..4).for_each(|_| drop(frame(&ctx, &mut app, vec![])));
+            let there = tab_round(&ctx, &mut app, layer, false, 6);
+            assert!(there[1..].contains(&there[0]), "{layer}: round again");
+            tab_round(&ctx, &mut app, layer, true, 6);
+            let escape = egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+            frame(&ctx, &mut app, vec![escape]);
+            let closed = app.unprotected.is_none() && app.strangers.caution.is_none() && !app.welcome_open
+                && app.news_open.is_none() && app.modding.offer.is_none() && !app.runner.asking();
+            assert!(closed && app.pending.is_none() && app.pending_local.is_none(), "{layer}");
+        }
     }
 
     #[test]

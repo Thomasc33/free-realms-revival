@@ -249,17 +249,17 @@ impl Launcher {
                     let height = (ui.available_height() - if caution == Caution::ListRealm { 120.0 } else { 96.0 }).max(60.0);
                     ui.scope(|ui| {
                         themed_scroll(ui);
-                        egui::ScrollArea::vertical()
-                            .max_height(height)
-                            .auto_shrink([false, false])
-                            .show(ui, |ui| notes_text(ui, &body));
+                        let area = egui::ScrollArea::vertical().max_height(height).auto_shrink([false, false]);
+                        redesign::scrolled(ui, "caution", area, |ui| notes_text(ui, &body));
                     });
                     ui.add_space(6.0);
                     if caution == Caution::ListRealm {
-                        ui.hyperlink_to("Server operator terms", osfr_launcher::directory::TERMS_URL);
+                        let link = ui.hyperlink_to("Server operator terms", osfr_launcher::directory::TERMS_URL);
+                        theme::focus_outline(ui, &link);
                     }
                     let tick = RichText::new(tick).strong().color(Color32::WHITE);
-                    ui.checkbox(&mut self.strangers.read, tick);
+                    let tick = ui.checkbox(&mut self.strangers.read, tick);
+                    theme::focus_outline(ui, &tick);
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
                         ui.add_space(((ui.available_width() - 402.0) / 2.0).max(0.0));
