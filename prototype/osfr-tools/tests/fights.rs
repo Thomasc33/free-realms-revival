@@ -487,11 +487,8 @@ fn healing_tether_attaches_to_the_patient_without_making_it_immune() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
-#[test]
-fn guardian_beams_and_immunity_follow_zone_reload_and_group_join() {
-    let mut file = guardian_fight(0);
-    file["actors"]["chief"]["protection"]["effect"] = json!(5574);
-    let (dir, mut host) = engine_with(&[file]);
+/// Battle 500 gets a door in the world: only a battle with an entrance can be shared.
+fn open_gate(dir: &std::path::Path, engine: &mut EncounterEngine) {
     let battles = dir.join("field_battles.json");
     std::fs::write(&battles, r#"{"schema_version":1,"battles":[]}"#).unwrap();
     std::fs::write(dir.join("entrances.json"), json!({
@@ -501,7 +498,15 @@ fn guardian_beams_and_immunity_follow_zone_reload_and_group_join() {
             "encounter_id":500,"fight":500,"name":"Gate","name_id":1,"model_id":3,
             "scale":1,"at":[0,0,0],"heading":0,"roam":0}]
     }).to_string()).unwrap();
-    host.load_field_battles(&battles).unwrap();
+    engine.load_field_battles(&battles).unwrap();
+}
+
+#[test]
+fn guardian_beams_and_immunity_follow_zone_reload_and_group_join() {
+    let mut file = guardian_fight(0);
+    file["actors"]["chief"]["protection"]["effect"] = json!(5574);
+    let (dir, mut host) = engine_with(&[file]);
+    open_gate(&dir, &mut host);
     let mut guest = host.clone();
     let arrival = enter(&mut host, 500, 1_000);
     let def = host.fight_run().unwrap().definition();
@@ -1328,6 +1333,7 @@ fn only_a_lone_player_is_spared_the_whole_pack() {
         file["actors"][format!("g{i}")] = json!({"definition": "grunt", "at": [x, 0, z]});
     }
     let (dir, mut engine) = engine_with(&[file]);
+    open_gate(&dir, &mut engine);
     enter(&mut engine, 500, 1000);
     let mut pair = engine.clone();
     let arena = pair.open_arena(77).unwrap();
@@ -1354,6 +1360,7 @@ fn the_exit_opens_near_the_player_who_won() {
     file["actors"]["chief"]["at"] = json!([0, 0, 18]);
     file["kinds"]["chief"]["max_health"] = json!(1);
     let (dir, mut engine) = engine_with(&[file]);
+    open_gate(&dir, &mut engine);
     enter(&mut engine, 500, 1000);
     let boss = engine.standing_enemies()[0].0;
     // No spot of the way is 6 to 8 m off: the door stands on the straight line to a known one.
