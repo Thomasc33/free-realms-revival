@@ -1,65 +1,147 @@
 # Tests that cannot pass in a plain checkout, because they read files of the analysis lab (../lab), which is never
 # committed. "Server tests" on GitHub is red for every other failure (scripts/server_tests.py).
 # One a line: test file::test name | reason
-bandit_hideout_dungeon::the_marker_is_on_the_ground_and_clear | reads a lab file
-boombox_catalogue::every_boombox_wears_an_alias_its_client_model_defines | reads a lab file
-boombox_catalogue::the_independent_clip_sets_are_rebuilt_from_the_client | reads a lab file
-brawler_mongo_chain::the_battle_and_quest_content_load_with_real_targets | reads a lab file
-bruce_concert::every_id_resolves_in_the_client_tables | reads a lab file
-bundle_client_overlay::bundled_login_resources_turn_on_the_creator_allow_list | reads a lab file
-bundle_client_overlay::python_bundle_overlay_is_pinned_or_not_built | reads a lab file
-client_areas::every_content_area_is_a_client_area_the_client_ships_disabled | reads a lab file
-content_enemies::enemy_definitions_load_and_model_assets_match_client_tables | reads a lab file
-content_npc_placement::regional_npcs_have_unique_sourced_placements_and_captures_match_exactly | compared with lab data; the cause is not proven for this one
-content_npc_spawns::npc_spawn_models_names_positions_and_capture_matches_are_valid | reads a lab file
-content_npcs::regional_npc_batch_and_resolved_job_references_validate | compared with lab data; the cause is not proven for this one
-creator_allow_list::a_client_tree_without_its_pinned_tables_does_not_load | compared with lab data; the cause is not proven for this one
-halloween_dance_off::every_id_resolves_against_the_client | reads a lab file
-login::current_character_save_and_identity_migrate_without_rewriting_sources | compared with lab data; the cause is not proven for this one
-lot_deeds::shipped_deeds_name_their_lot_and_only_sold_lots_are_listed | compared with lab data; the cause is not proven for this one
-movement::real_developer_teleport_ignores_the_15ms_stale_position | reads a lab file
-movement::replay_all_recorded_native_baselines_without_rejecting_legitimate_positions | reads a lab file
-npc_greetings_enabled_quests::an_unbound_row_still_sends_the_existing_empty_body | compared with lab data; the cause is not proven for this one
-npc_greetings_enabled_quests::each_bound_greeting_is_the_npcs_own_first_person_line | reads a lab file
-npc_greetings_enabled_quests::every_enabled_quest_giver_and_talk_target_is_bound_or_explained | compared with lab data; the cause is not proven for this one
-npc_greetings_highroad_farnum::every_edited_row_has_resolved_client_provenance | reads a lab file
-npc_greetings_job_hubs::the_target_rows_are_spawned_and_non_target_rows_are_unchanged | compared with lab data; the cause is not proven for this one
-npc_greetings_lakeshore_wilds::the_target_rows_are_spawned_and_non_target_rows_are_unchanged | compared with lab data; the cause is not proven for this one
-npc_greetings_merry_vale_stillwater::every_edited_row_has_resolved_client_provenance | compared with lab data; the cause is not proven for this one
-npc_greetings_merry_vale_stillwater_remaining::each_new_greeting_is_the_npcs_own_first_person_line | compared with lab data; the cause is not proven for this one
-npc_greetings_merry_vale_stillwater_remaining::every_recovered_blank_row_is_bound_or_recorded | compared with lab data; the cause is not proven for this one
-npc_greetings_sanctuary::a_refused_choice_leaves_the_menu_usable | compared with lab data; the cause is not proven for this one
-npc_greetings_sanctuary::every_edited_row_is_drawable_and_no_other_row_changed | compared with lab data; the cause is not proven for this one
-npc_greetings_sanctuary::the_new_rows_have_nonzero_greetings_and_real_sources | reads a lab file
-npc_greetings_seaside_briarwood::every_edited_row_has_resolved_client_provenance | reads a lab file
-npc_greetings_seaside_briarwood::the_content_stays_within_the_loader_bounds | compared with lab data; the cause is not proven for this one
-npc_greetings_seaside_briarwood::the_existing_greetings_and_other_regions_are_unchanged | compared with lab data; the cause is not proven for this one
-npc_greetings_warpwatchers::the_warpwatcher_greetings_resolve_as_global_text_and_cite_their_speaker | compared with lab data; the cause is not proven for this one
-npc_life::every_drawn_model_is_a_body_or_a_listed_prop_by_its_own_clips | reads a lab file
-npc_life::every_pose_is_a_looping_idle_its_own_model_has | reads a lab file
-npc_placement::guessed_npcs_stand_clear_of_props_and_each_other | compared with lab data; the cause is not proven for this one
-npc_reference_spawn_placements::placed_rows_match_the_cited_spawn_and_the_loader_draws_them | reads a lab file
-party_venues::pb3_every_venue_row_is_a_client_row | reads a lab file
-pets::client_pet_bindings_exist_and_species_ids_are_unique | reads a lab file
-piece_028::duplicate_property_rows_are_refused_without_partial_adoption | compared with lab data; the cause is not proven for this one
-piece_054::production_melee_reach_is_still_the_reviewed_three_units | compared with lab data; the cause is not proven for this one
-piece_079::pinned_survey_matches_the_declared_gap_numbers | reads a lab file
-piece_079::preserved_world_matches_the_recovered_inventory | reads a lab file
-piece_079::variant_survey_recovers_the_documented_share_and_keeps_the_v4_gap_open | reads a lab file
-quest_drops::a_full_bag_loses_the_drop_and_says_so_without_crediting | compared with lab data; the cause is not proven for this one
-quest_prop_spawn_placements::a_click_on_a_placed_prop_reaches_the_npc_router | compared with lab data; the cause is not proven for this one
-quest_prop_spawn_placements::every_placed_prop_is_drawn_at_its_cited_spawn_and_clickable | reads a lab file
-rc0136_combat::every_drawn_spawner_hut_starts_its_battle_or_says_why | reads a lab file
-rc0136_combat::no_creature_is_drawn_as_a_prop_or_spawner_model | reads a lab file
-recipes::client_cooking_and_smelting_rows_match_loaded_recipes | reads a lab file
-ride_sources::osfr_parity_ride_evidence_names_its_real_source | compared with lab data; the cause is not proven for this one
-self_quest_journal::local_quest_journal_keeps_only_1617_with_its_bound_counter | compared with lab data; the cause is not proven for this one
-self_quest_journal::the_capture_is_the_inherited_25_quest_journal | compared with lab data; the cause is not proven for this one
-sheep_watch_dungeon::the_marker_is_drawable_and_the_portal_publishes_sheep_watch | reads a lab file
-station_cash::a_station_cash_only_item_lists_at_a_quarter_and_no_longer_sells_for_coins | compared with lab data; the cause is not proven for this one
-station_cash::a_wiki_priced_clothing_item_lists_at_a_quarter_and_buying_it_grants_it | compared with lab data; the cause is not proven for this one
-station_cash::boombox_rows_match_the_catalogue_and_their_wiki_pages | reads a lab file
-thugamug_battle::the_battle_loads_and_is_published_with_the_expected_values | reads a lab file
-video_placement_index::dungeon_entrances_carry_the_index_position | compared with lab data; the cause is not proven for this one
-video_placement_index::moved_npcs_stay_undrawn_and_unbound | compared with lab data; the cause is not proven for this one
-warrior_entry_chain::the_two_spawns_and_quests_load_with_real_targets | reads a lab file
+bandit_hideout_dungeon::the_marker_is_on_the_ground_and_clear | the shipped zone-0/9600 terrain grids load: lab/terrain: No such file or directory (tests/support/terrain.rs:17)
+battle_catalogue_audit::a_malformed_battle_row_is_refused_atomically | No such file or directory (tests/common/field_battle_fixture.rs:208)
+battle_catalogue_audit::every_battle_has_a_valid_non_empty_roster | No such file or directory (tests/common/field_battle_fixture.rs:208)
+battle_catalogue_audit::every_shipped_field_battle_loads_with_a_unique_drawable_marker | No such file or directory (tests/common/field_battle_fixture.rs:208)
+bin:osfr-gateway::tests::style_card_use::a_preview_reaches_only_the_player_and_saves_nothing | lab/working/OSFR.Client/OSFR Client/Resources loads: No such file or directory (tests/common/style_card_fixture.rs:34)
+bin:osfr-gateway::tests::style_card_use::a_relogged_player_shows_the_saved_look_to_viewers | lab/working/OSFR.Client/OSFR Client/Resources loads: No such file or directory (tests/common/style_card_fixture.rs:34)
+bin:osfr-gateway::tests::style_card_use::a_viewer_in_another_instance_hears_nothing | lab/working/OSFR.Client/OSFR Client/Resources loads: No such file or directory (tests/common/style_card_fixture.rs:34)
+bin:osfr-gateway::tests::style_card_use::nearby_player_sees_style_card_change | lab/working/OSFR.Client/OSFR Client/Resources loads: No such file or directory (tests/common/style_card_fixture.rs:34)
+bin:osfr-gateway::tests::style_card_use::style_card_save_failure_changes_nothing | lab/working/OSFR.Client/OSFR Client/Resources loads: No such file or directory (tests/common/style_card_fixture.rs:34)
+bixie_hive_dungeon::the_marker_is_terrain_safe_and_clear_of_the_bixie_camp | the shipped zone-0/9600 terrain grids load: lab/terrain: No such file or directory (tests/support/terrain.rs:17)
+boombox_catalogue::every_boombox_wears_an_alias_its_client_model_defines | lab/working/OSFR.Client/OSFR Client/Resources/Models.txt: No such file or directory (tests/support/models.rs:19)
+boombox_catalogue::every_dance_is_a_client_animation_slot_or_group | lab/working/OSFR.Client/OSFR Client/Resources/AnimationTypes.xml: No such file or directory (tests/support/xml.rs:16)
+boombox_catalogue::every_model_is_a_client_model | lab/working/OSFR.Client/OSFR Client/Resources/Models.txt: No such file or directory (tests/support/models.rs:19)
+boombox_catalogue::every_song_is_a_client_effect_definition_named_for_its_colour | lab/working/OSFR.Client/OSFR Client/Resources/ActorCompositeEffectDefinitions.xml: No such file or directory (tests/support/xml.rs:16)
+boombox_catalogue::the_catalogue_is_exactly_the_client_boombox_items_with_their_model_and_item_provenance | lab/references/FreeRealms-Legacy/src/Resources/ClientItemDefinitions.json: No such file or directory (tests/boombox_catalogue.rs:68)
+boombox_catalogue::the_independent_clip_sets_are_rebuilt_from_the_client | lab/working/OSFR.Client/OSFR Client/Resources/AnimationTypes.xml: No such file or directory (tests/boombox_catalogue.rs:68)
+boombox_catalogue::the_pets_block_is_the_client_dance_and_absent_means_off | lab/working/OSFR.Client/OSFR Client/Resources/AnimationTypes.xml: No such file or directory (tests/boombox_catalogue.rs:68)
+brawler_job_chain::the_spawn_and_content_are_reachable | the shipped zone-0/9600 terrain grids load: lab/terrain: No such file or directory (tests/support/terrain.rs:17)
+brawler_mongo_chain::the_battle_and_quest_content_load_with_real_targets | No such file or directory (tests/brawler_mongo_chain.rs:1104)
+bruce_concert::every_id_resolves_in_the_client_tables | lab/working/OSFR.Client/OSFR Client/Resources/Models.txt: No such file or directory (tests/support/models.rs:19)
+card_game_content::every_image_is_in_the_client_asset_manifest | lab/working/OSFR.Client/OSFR Client/Assets_manifest.txt: No such file or directory (tests/card_game_content.rs:26)
+card_game_content::every_row_equals_its_client_minigame_row | lab/working/OSFR.Client/OSFR Client/Resources/MiniGameData.txt: No such file or directory (tests/card_game_content.rs:26)
+card_game_content::the_type16_list_is_the_client_type16_rows | lab/working/OSFR.Client/OSFR Client/Resources/MiniGameData.txt: No such file or directory (tests/card_game_content.rs:26)
+client_areas::every_content_area_is_a_client_area_the_client_ships_disabled | lab/extracted/named/Assets_000/Assets_000/FabledRealmsAreas.xml: No such file or directory (tests/client_areas.rs:501)
+client_overlay::python_client_overlay_is_pinned_and_byte_identical | lab/references/asset-cache: CharacterCreateItemStartingSets.txt is missing
+content_enemies::enemy_definitions_load_and_model_assets_match_client_tables | No such file or directory (tests/content_enemies.rs:13)
+content_npc_ambient::ambient_rows_name_client_slots_and_models | lab/working/OSFR.Client/OSFR Client/Resources/AnimationTypes.xml: No such file or directory (tests/support/xml.rs:16)
+content_npc_spawns::npc_spawn_models_names_positions_and_capture_matches_are_valid | lab/reports/locale-id-to-text.json: No such file or directory (tests/content_npc_spawns.rs:18)
+cooking_supplies_vendor::bordon_sells_the_filmed_recipe_cards_and_ingredients | lab/reports/locale-id-to-text.json reads: No such file or directory (tests/cooking_supplies_vendor.rs:119)
+creator_allow_list::a_client_tree_without_its_pinned_tables_does_not_load | No such file or directory (tests/creator_allow_list.rs:61)
+creator_allow_list::a_name_the_host_refuses_is_neither_free_nor_made_but_an_old_one_stays | No such file or directory (tests/creator_allow_list.rs:61)
+creator_allow_list::hidden_skin_or_face_is_refused_and_writes_nothing | No such file or directory (tests/creator_allow_list.rs:61)
+creator_allow_list::only_the_looks_the_pinned_tables_offer_resolve | No such file or directory (tests/creator_allow_list.rs:61)
+enemy_rows_for_quest_targets::every_new_field_spawn_is_present_only_with_its_quest_and_live_in_the_field | lab/reports/locale-id-to-text.json: No such file or directory (tests/support/world_event_content.rs:38)
+enemy_rows_for_quest_targets::the_new_rows_load_with_unique_actor_kinds_and_client_names_and_models | lab/reports/locale-id-to-text.json: No such file or directory (tests/support/world_event_content.rs:38)
+farm_plots::the_client_names_the_plot_model_and_the_plots_stand_on_the_terrain | lab/working/OSFR.Client/OSFR Client/Resources/Models.txt: No such file or directory (tests/support/models.rs:19)
+field_battle_roster::every_prize_resolves_and_every_enemy_batch_is_available | No such file or directory (tests/field_battle_roster.rs:242)
+fishing_guide_drawable::all_six_fishing_spots_have_a_drawable_guide | lab/working/OSFR.Client/OSFR Client/Resources/Models.txt: No such file or directory (tests/support/models.rs:19)
+fishing_guide_drawable::the_four_new_spawns_use_recovered_or_documented_models | lab/working/OSFR.Client/OSFR Client/Resources/Models.txt: No such file or directory (tests/support/models.rs:19)
+halloween_dance_off::every_id_resolves_against_the_client | lab/reports/locale-id-to-text.json: No such file or directory (tests/support/world_event_content.rs:38)
+harvest_nodes::loaded_harvest_nodes_have_valid_references_and_finite_spawns | No such file or directory (tests/harvest_nodes.rs:30)
+investigate_the_wolves::the_quest_record_text_giver_and_battle_resolve | lab/reports/locale-id-to-text.json: No such file or directory (tests/support/npc_quest_chain.rs:155)
+job_browser::shipped_rows_resolve | No such file or directory (tests/job_browser.rs:112)
+lib:osfr_tools::gameplay::style_card_use_tests::a_busy_player_is_refused_without_spending_the_card | lab/working/OSFR.Client/OSFR Client/Resources loads: No such file or directory (tests/common/style_card_fixture.rs:34)
+lib:osfr_tools::gameplay::style_card_use_tests::a_card_works_inside_the_own_housing_lot | lab/working/OSFR.Client/OSFR Client/Resources loads: No such file or directory (tests/common/style_card_fixture.rs:34)
+lib:osfr_tools::gameplay::style_card_use_tests::a_mining_run_keeps_the_card | lab/working/OSFR.Client/OSFR Client/Resources loads: No such file or directory (tests/common/style_card_fixture.rs:34)
+lib:osfr_tools::gameplay::style_card_use_tests::a_player_with_no_look_gets_its_own_refusal | lab/working/OSFR.Client/OSFR Client/Resources loads: No such file or directory (tests/common/style_card_fixture.rs:34)
+lib:osfr_tools::gameplay::style_card_use_tests::a_save_without_a_style_card_look_is_unchanged | lab/working/OSFR.Client/OSFR Client/Resources loads: No such file or directory (tests/common/style_card_fixture.rs:34)
+lib:osfr_tools::gameplay::style_card_use_tests::clean_shaven_removes_the_beard | lab/working/OSFR.Client/OSFR Client/Resources loads: No such file or directory (tests/common/style_card_fixture.rs:34)
+lib:osfr_tools::gameplay::style_card_use_tests::last_card_is_deleted_larger_stack_counts_down | lab/working/OSFR.Client/OSFR Client/Resources loads: No such file or directory (tests/common/style_card_fixture.rs:34)
+lib:osfr_tools::gameplay::style_card_use_tests::look_survives_job_switch_and_relog | lab/working/OSFR.Client/OSFR Client/Resources loads: No such file or directory (tests/common/style_card_fixture.rs:34)
+lib:osfr_tools::gameplay::style_card_use_tests::refused_style_card_changes_nothing | lab/working/OSFR.Client/OSFR Client/Resources loads: No such file or directory (tests/common/style_card_fixture.rs:34)
+lib:osfr_tools::gameplay::style_card_use_tests::use_by_definition_takes_the_lowest_stack | lab/working/OSFR.Client/OSFR Client/Resources loads: No such file or directory (tests/common/style_card_fixture.rs:34)
+lib:osfr_tools::gameplay::w64_regional_quest_tests::a_battle_only_kill_objective_pins_its_battle_marker | native test save exists: No such file or directory (src/gameplay/w64_regional_quest_tests.rs:417)
+lib:osfr_tools::gameplay::w64_regional_quest_tests::a_goal_that_opens_again_is_rearmed_not_registered_twice | native test save exists: No such file or directory (src/gameplay/w64_regional_quest_tests.rs:417)
+lib:osfr_tools::gameplay::w64_regional_quest_tests::a_look_goal_claim_advances_only_an_open_goal_of_an_active_quest | native test save exists: No such file or directory (src/gameplay/w64_regional_quest_tests.rs:417)
+lib:osfr_tools::gameplay::w64_regional_quest_tests::a_talk_step_without_its_own_line_never_says_another_quests_offer | native test save exists: No such file or directory (src/gameplay/w64_regional_quest_tests.rs:417)
+lib:osfr_tools::gameplay::w64_regional_quest_tests::an_objective_without_a_known_place_sends_no_pin | native test save exists: No such file or directory (src/gameplay/w64_regional_quest_tests.rs:417)
+lib:osfr_tools::gameplay::w64_regional_quest_tests::binding_the_catalogue_loads_the_shipped_crosswalk | native test save exists: No such file or directory (src/gameplay/w64_regional_quest_tests.rs:417)
+lib:osfr_tools::gameplay::w64_regional_quest_tests::breadcrumb_start_goes_through_the_original_id_crosswalk | native test save exists: No such file or directory (src/gameplay/w64_regional_quest_tests.rs:417)
+lib:osfr_tools::gameplay::w64_regional_quest_tests::client_goal_claims_move_only_an_open_goal_of_an_active_quest | native test save exists: No such file or directory (src/gameplay/w64_regional_quest_tests.rs:417)
+lib:osfr_tools::gameplay::w64_regional_quest_tests::cobblestone_starter_chain_runs_in_order | native test save exists: No such file or directory (src/gameplay/w64_regional_quest_tests.rs:417)
+lib:osfr_tools::gameplay::w64_regional_quest_tests::denied_accept_after_a_request_handler_job_switch_changes_nothing_and_requests_no_save | native test save exists: No such file or directory (src/gameplay/w64_regional_quest_tests.rs:417)
+lib:osfr_tools::gameplay::w64_regional_quest_tests::developer_here_reports_position_and_neighbours | native test save exists: No such file or directory (src/gameplay/w64_regional_quest_tests.rs:417)
+lib:osfr_tools::gameplay::w64_regional_quest_tests::developer_quest_offer_command_requires_dev_tools | native test save exists: No such file or directory (src/gameplay/w64_regional_quest_tests.rs:417)
+lib:osfr_tools::gameplay::w64_regional_quest_tests::developer_quest_offer_variants_match_exact_diagnostic_bytes | native test save exists: No such file or directory (src/gameplay/w64_regional_quest_tests.rs:417)
+lib:osfr_tools::gameplay::w64_regional_quest_tests::journal_requests_route_through_the_npc_quest_engine | native test save exists: No such file or directory (src/gameplay/w64_regional_quest_tests.rs:417)
+lib:osfr_tools::gameplay::w64_regional_quest_tests::kill_objective_pins_its_field_enemy | native test save exists: No such file or directory (src/gameplay/w64_regional_quest_tests.rs:417)
+lib:osfr_tools::gameplay::w64_regional_quest_tests::live_quest_offers_require_real_level_and_the_active_job | native test save exists: No such file or directory (src/gameplay/w64_regional_quest_tests.rs:417)
+lib:osfr_tools::gameplay::w64_regional_quest_tests::movement_registers_the_ordered_goal_it_opens | native test save exists: No such file or directory (src/gameplay/w64_regional_quest_tests.rs:417)
+lib:osfr_tools::gameplay::w64_regional_quest_tests::native_save_samantha_uses_localized_quest_offer_and_reply_state | native test save exists: No such file or directory (src/gameplay/w64_regional_quest_tests.rs:417)
+lib:osfr_tools::gameplay::w64_regional_quest_tests::npc_request_path_refreshes_eligibility_after_a_request_handler_job_switch | native test save exists: No such file or directory (src/gameplay/w64_regional_quest_tests.rs:417)
+lib:osfr_tools::gameplay::w64_regional_quest_tests::take_me_there_pin_follows_the_selected_quest | native test save exists: No such file or directory (src/gameplay/w64_regional_quest_tests.rs:417)
+lib:osfr_tools::gameplay::w64_regional_quest_tests::the_save_and_a_live_rebind_read_the_same_bound_quest_state | native test save exists: No such file or directory (src/gameplay/w64_regional_quest_tests.rs:417)
+missing_sisters_quest::geoffrey_is_drawable_and_offers_the_missing_sisters | lab/reports/locale-id-to-text.json: No such file or directory (tests/support/npc_quest_chain.rs:155)
+movement::real_developer_teleport_ignores_the_15ms_stale_position | read developer-teleport trace: No such file or directory (tests/movement.rs:534)
+movement::replay_all_recorded_native_baselines_without_rejecting_legitimate_positions | No such file or directory (tests/movement.rs:391)
+npc_greetings_enabled_quests::each_bound_greeting_is_the_npcs_own_first_person_line | lab/reports/locale-id-to-text.json: No such file or directory (tests/common/npc_greetings.rs:77)
+npc_greetings_enabled_quests::every_enabled_quest_giver_and_talk_target_is_bound_or_explained | lab/reports/locale-id-to-text.json: No such file or directory (tests/common/npc_greetings.rs:77)
+npc_greetings_highroad_farnum::every_edited_row_has_resolved_client_provenance | lab/working/OSFR.Client/OSFR Client/locale/en_us_data.dat: No such file or directory (tests/common/npc_greetings.rs:230)
+npc_greetings_job_hubs::the_target_rows_are_spawned_and_non_target_rows_are_unchanged | lab/working/OSFR.Client/OSFR Client/locale/en_us_data.dat: No such file or directory (tests/npc_greetings_job_hubs.rs:289)
+npc_greetings_merry_vale_stillwater::every_edited_row_has_resolved_client_provenance | lab/working/OSFR.Client/OSFR Client/locale/en_us_data.dat: No such file or directory (tests/common/npc_greetings.rs:230)
+npc_greetings_merry_vale_stillwater_remaining::each_new_greeting_is_the_npcs_own_first_person_line | lab/working/OSFR.Client/OSFR Client/locale/en_us_data.dat: No such file or directory (tests/common/npc_greetings.rs:230)
+npc_greetings_sanctuary::the_new_rows_have_nonzero_greetings_and_real_sources | lab/working/OSFR.Client/OSFR Client/locale/en_us_data.dat: No such file or directory (tests/common/npc_greetings.rs:230)
+npc_greetings_seaside_briarwood::another_npcs_valid_locale_line_is_rejected | lab/working/OSFR.Client/OSFR Client/locale/en_us_data.dat: No such file or directory (tests/common/npc_greetings.rs:230)
+npc_greetings_seaside_briarwood::every_edited_row_has_resolved_client_provenance | lab/reports/locale-id-map.json: No such file or directory (tests/common/npc_greetings.rs:77)
+npc_greetings_talk_rows::bound_ids_are_real_client_lines_with_sources_and_stay_unique | lab/reports/locale-id-to-text.json: No such file or directory (tests/common/npc_greetings.rs:77)
+npc_greetings_warpwatchers::the_warpwatcher_greetings_resolve_as_global_text_and_cite_their_speaker | lab/working/OSFR.Client/OSFR Client/locale/en_us_data.dat: No such file or directory (tests/common/npc_greetings.rs:230)
+npc_life::every_drawn_model_is_a_body_or_a_listed_prop_by_its_own_clips | the extracted client assets (lab/extracted/client-assets) are missing
+npc_life::every_pose_is_a_looping_idle_its_own_model_has | the extracted client assets are missing (lab/extracted/client-assets) (tests/npc_life.rs:520)
+npc_no_offer_lines::every_quest_npc_says_a_stock_line_when_it_offers_nothing | lab/working/OSFR.Client/OSFR Client/locale/en_us_data.dat: No such file or directory (tests/common/npc_greetings.rs:230)
+npc_reference_spawn_placements::placed_rows_match_the_cited_spawn_and_the_loader_draws_them | lab/reports/locale-id-to-text.json: No such file or directory (tests/common/npc_greetings.rs:77)
+party_venues::pb3_every_venue_row_is_a_client_row | lab/working/OSFR.Client/OSFR Client/Resources/Models.txt: No such file or directory (tests/support/models.rs:19)
+party_venues::pb3_spots_stand_on_their_venue_floor | the shipped zone-0/9600 terrain grids load: lab/terrain: No such file or directory (tests/support/terrain.rs:17)
+pet_catalogue::every_client_type_2_item_is_a_pet_adoption_item | lab/references/FreeRealms-Legacy/src/Resources/ClientItemDefinitions.json: No such file or directory (tests/support/json.rs:15)
+pet_catalogue::every_model_and_item_resolves_through_client_models_txt | lab/working/OSFR.Client/OSFR Client/Resources/Models.txt: No such file or directory (tests/support/models.rs:19)
+pet_catalogue::every_trick_and_item_name_id_is_client_text | lab/reports/locale-id-to-text.json: No such file or directory (tests/support/json.rs:15)
+pet_list_record::a_dog_lists_tricks_11_to_17_with_names_and_its_item_classes | lab/reports/locale-id-to-text.json: No such file or directory (tests/support/json.rs:15)
+pet_list_record::a_tinted_char_lists_its_icon_image_name_tint_and_named_tricks | lab/reports/locale-id-to-text.json: No such file or directory (tests/support/json.rs:15)
+pets::client_pet_bindings_exist_and_species_ids_are_unique | lab/extracted/client-assets/catalog.tsv: No such file or directory (tests/pets.rs:327)
+piece_079::pinned_survey_matches_the_declared_gap_numbers | read recorded survey: No such file or directory (tests/piece_079.rs:49)
+piece_079::preserved_world_matches_the_recovered_inventory | assertion `left == right` failed: preserved GCNK count under lab/extracted/client-assets left: 0 right: 2344 (tests/piece_079.rs:155)
+piece_079::variant_survey_recovers_the_documented_share_and_keeps_the_v4_gap_open | read recorded survey: No such file or directory (tests/piece_079.rs:49)
+priced_vendors_drawable::every_priced_vendor_is_drawable | lab/reports/locale-id-to-text.json: No such file or directory (tests/priced_vendors_drawable.rs:158)
+progression_extras::source_content_ids_are_unique_and_locale_backed | No such file or directory (tests/progression_extras.rs:688)
+progression_extras_content::every_achievement_sent_to_the_client_has_a_client_icon_and_category | No such file or directory (tests/progression_extras_content.rs:183)
+progression_extras_content::every_achievement_sent_to_the_client_names_a_client_trophy | No such file or directory (tests/progression_extras_content.rs:160)
+progression_extras_content::title_and_collection_ids_resolve_to_client_data | No such file or directory (tests/progression_extras_content.rs:30)
+quest_engine::enabled_split_quests_send_their_goal_text_and_live_keys | No such file or directory (tests/quest_engine.rs:978)
+quest_engine::split_quest_locale_ids_resolve_to_exported_rows | No such file or directory (tests/quest_engine.rs:978)
+quest_prop_spawn_placements::every_placed_prop_is_drawn_at_its_cited_spawn_and_clickable | lab/reports/locale-id-to-text.json: No such file or directory (tests/common/npc_greetings.rs:77)
+rc0136_combat::every_drawn_spawner_hut_starts_its_battle_or_says_why | lab/working/OSFR.Client/OSFR Client/Resources/Models.txt: No such file or directory (tests/support/models.rs:19)
+rc0136_combat::goto_entrances_and_battles_arrives_on_the_ground | the lab terrain bake: lab/terrain: No such file or directory (tests/rc0136_combat.rs:81)
+rc0136_combat::no_creature_is_drawn_as_a_prop_or_spawner_model | lab/working/OSFR.Client/OSFR Client/Resources/Models.txt: No such file or directory (tests/support/models.rs:19)
+rc0136_combat::the_ground_rule_moves_no_shipped_enemy_home | the lab terrain bake: lab/terrain: No such file or directory (tests/rc0136_combat.rs:81)
+recipes::client_cooking_and_smelting_rows_match_loaded_recipes | preserved client self packet: No such file or directory (tests/recipes.rs:207)
+recipes::current_module_recipe_samples_match_shipped_rows | pinned item definitions should be available in lab: No such file or directory (tests/recipes.rs:14)
+recipes::every_recipe_minigame_type_exists_in_client_data | preserved client MiniGameData.txt: No such file or directory (tests/recipes.rs:367)
+recipes::lookups_cover_job_rank_and_output | pinned item definitions should be available in lab: No such file or directory (tests/recipes.rs:14)
+recipes::recipe_schema_rejects_unknown_fields_and_dangling_items | pinned item definitions should be available in lab: No such file or directory (tests/recipes.rs:14)
+recipes::shipped_recipes_load_and_all_item_references_exist | pinned item definitions should be available in lab: No such file or directory (tests/recipes.rs:14)
+recipes::unresolved_candidate_ids_do_not_silently_shadow_loaded_rows | pinned item definitions should be available in lab: No such file or directory (tests/recipes.rs:14)
+sanctuary_named_npcs::gulsh_is_the_cave_seller | the shipped zone-0/9600 terrain grids load: lab/terrain: No such file or directory (tests/support/terrain.rs:17)
+sanctuary_talk_spawn_placements::every_placed_row_is_drawn_at_its_position | lab/working/OSFR.Client/OSFR Client/Resources/Models.txt: No such file or directory (tests/support/models.rs:19)
+sheep_watch_dungeon::the_marker_is_drawable_and_the_portal_publishes_sheep_watch | the shipped zone-0/9600 terrain grids load: lab/terrain: No such file or directory (tests/support/terrain.rs:17)
+snowhill_copper_veins::every_recovered_vein_stands_on_the_client_terrain | the shipped zone-0/9600 terrain grids load: lab/terrain: No such file or directory (tests/support/terrain.rs:17)
+snowhill_copper_veins::the_client_names_the_model_the_import_uses | lab/working/OSFR.Client/OSFR Client/Resources/Models.txt: No such file or directory (tests/support/models.rs:19)
+station_cash::boombox_rows_match_the_catalogue_and_their_wiki_pages | wiki wikitext: No such file or directory (tests/station_cash.rs:2575)
+style_card_preview::customization_data_after_relog_has_the_new_look | lab/working/OSFR.Client/OSFR Client/Resources loads: No such file or directory (tests/common/style_card_fixture.rs:34)
+style_card_preview::customization_data_at_world_entry | lab/working/OSFR.Client/OSFR Client/Resources loads: No such file or directory (tests/common/style_card_fixture.rs:34)
+style_card_preview::preview_reaches_self_only_and_saves_nothing | lab/working/OSFR.Client/OSFR Client/Resources loads: No such file or directory (tests/common/style_card_fixture.rs:34)
+style_card_preview::refused_previews_send_nothing_and_change_nothing | lab/working/OSFR.Client/OSFR Client/Resources loads: No such file or directory (tests/common/style_card_fixture.rs:34)
+style_card_use::a_gateway_without_the_tables_refuses_and_keeps_the_card | lab/working/OSFR.Client/OSFR Client/Resources loads: No such file or directory (tests/common/style_card_fixture.rs:34)
+style_card_use::clean_shaven_changes_self_data_and_add_pc_and_survives_relog | lab/working/OSFR.Client/OSFR Client/Resources loads: No such file or directory (tests/common/style_card_fixture.rs:34)
+tcg_and_brawler_npc_placements::the_six_name_ids_resolve | lab/reports/locale-id-to-text.json: No such file or directory (tests/common/npc_greetings.rs:77)
+thugamug_battle::the_battle_loads_and_is_published_with_the_expected_values | No such file or directory (tests/common/field_battle_fixture.rs:208)
+thugamug_battle::the_marker_is_on_the_ground_and_clear | the shipped zone-0/9600 terrain grids load: lab/terrain: No such file or directory (tests/support/terrain.rs:17)
+town_greeter_explainers::each_explainer_id_resolves_to_a_stock_client_line | lab/working/OSFR.Client/OSFR Client/locale/en_us_data.dat: No such file or directory (tests/common/npc_greetings.rs:230)
+travel::every_point_is_a_teleport_that_lands_on_walkable_ground | the shipped zone-0/9600 terrain grids load: lab/terrain: No such file or directory (tests/support/terrain.rs:17)
+video_placement_index::t896_a_video_row_with_a_body_spawns_at_the_video_position | lab/reports/locale-id-to-text.json: No such file or directory (tests/support/json.rs:15)
+warpstone_actors::the_three_zone_warpstones_are_drawn_at_their_curated_hubs | lab/working/OSFR.Client/OSFR Client/locale/en_us_data.dat: No such file or directory (tests/common/npc_greetings.rs:230)
+warrior_entry_chain::the_two_spawns_and_quests_load_with_real_targets | lab/reports/locale-id-to-text.json: No such file or directory (tests/support/npc_quest_chain.rs:155)
+world_population::t549_names_are_client_locale_text | lab/reports/locale-id-to-text.json: No such file or directory (tests/support/json.rs:15)
+world_population::t550_house_mailboxes_keep_their_locale_address_names | lab/reports/locale-id-to-text.json: No such file or directory (tests/support/json.rs:15)
