@@ -1026,6 +1026,18 @@ pub fn finish_quest(
     completed
 }
 
+/// The first goal line of a shipped quest record.
+fn first_goal_text(id: u32) -> u32 {
+    let files = std::fs::read_dir(content_dir().join("quests")).unwrap();
+    files
+        .map(|file| read_json(&file.unwrap().path()))
+        .find_map(|doc| {
+            let quest = doc["records"].as_array()?.iter().find(|quest| quest["id"] == id)?;
+            quest["objectives"][0]["text_string_id"].as_u64()
+        })
+        .unwrap_or_else(|| panic!("quest {id}: no first goal line")) as u32
+}
+
 /// One imported community zone quest: giver, the ordered Talk steps before the
 /// turn-in (each with the 26/3 body its NPC speaks when the step completes), and
 /// the final Talk at `turnin`.
@@ -1096,6 +1108,11 @@ impl ZoneQuests {
         let mut expected = quest.card;
         if expected[1] == 0 {
             expected[1] = expected[2];
+        }
+        // Show Details prints markup as text: without a description of its own the card shows the
+        // first goal line there instead of nothing (`QuestEngine::details_string_id`, R).
+        if expected[2] == 0 {
+            expected[2] = first_goal_text(quest.id);
         }
         assert_eq!(
             [

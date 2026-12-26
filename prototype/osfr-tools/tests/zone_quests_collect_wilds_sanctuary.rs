@@ -76,7 +76,7 @@ const BOX_QUEST: ZoneQuest = ZoneQuest {
     card: [70_201, 70_505, 70_202],
     steps: &[],
     turnin: VERGOSH,
-    end_text: 70_202,
+    end_text: 70_199, // (R) Vergosh's own grumble; 70202 is the card's description
     coins: 30,
     xp: 30,
     profile_xp: 30,

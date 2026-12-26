@@ -90,7 +90,8 @@ const RUSH_ORE: u32 = 6;
 const DRAINED_RECORDS: [u32; 2] = [3_100_001, 3_100_005];
 const TITLE: u32 = 23_217;
 const DESCRIPTION: u32 = 23_218;
-const END_TEXT: u32 = 23_219;
+/// The stock turn-in line (R): 23219 is the goal line "Mine one copper ore.", not a farewell.
+const END_TEXT: u32 = 416_261;
 const ALL_I_GOT_INTRO: u32 = 76_086;
 const ALL_I_GOT_TITLE: u32 = 76_087;
 const ALL_I_GOT_DESCRIPTION: u32 = 76_088;
