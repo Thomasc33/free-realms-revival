@@ -274,7 +274,12 @@ struct Blank {
 
 /// Every drawable row left blank. A new blank row fails
 /// `every_recovered_blank_row_is_bound_or_recorded` until it is recorded here.
-const BLANK_WITH_REASON: [Blank; 20] = [
+const BLANK_WITH_REASON: [Blank; 21] = [
+    Blank {
+        npc_id: 9000000029,
+        file: "stillwater_crossing.json",
+        reason: "Bowman Bilter's lines each belong to one Archer quest (his row's greeting_reason, c9ce06111); no greeting of his own is recovered.",
+    },
     Blank {
         npc_id: 9500000370,
         file: "merry_vale.json",

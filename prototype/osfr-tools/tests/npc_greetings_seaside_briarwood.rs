@@ -331,8 +331,14 @@ const NEW_GREETINGS: [Greeting; 23] = [
 /// bound line itself self-identifies (Reginald: "my name is Reginald").
 const SELF_IDENTIFYING: [u64; 1] = [9500000206];
 
-/// The bindings already in the two files before T317 (W126): Burglz and Troy Ridewrangler.
-const PRE_EXISTING: [(u64, u32); 2] = [(9500000563, 441432), (9500000639, 441037)];
+/// The bindings already in the two files before T317 (W126): Burglz and Troy Ridewrangler;
+/// and the two c9ce06111 added: Oakheart's "Hello, young one" and Mary asking for her son Joey.
+const PRE_EXISTING: [(&str, u64, u32); 4] = [
+    (SEASIDE, 9500000563, 441432),
+    (SEASIDE, 9500000639, 441037),
+    (BRIARWOOD, 9500000188, 16581),
+    (BRIARWOOD, 9600000050, 17292),
+];
 
 /// T379 (another slice) appended one binding-only repair-guy row to seaside.json;
 /// its own suite pins that row's greeting and transform.
@@ -341,7 +347,9 @@ const APPENDED_BY_OTHER_SLICES: [u64; 1] = [9000001989];
 /// Row counts: this slice edits rows, it never adds or removes one. T379
 /// appended one binding-only row to seaside.json.
 // L925: twelve wiki quest givers appended (Emily Mistmire stands in briarwood.json: 181 -> 182)
-const ROW_COUNTS: [(&str, usize); 2] = [(SEASIDE, 109), (BRIARWOOD, 183)];
+// L1344 added Tuck and c9ce06111 Tiger the Party Animal to seaside.json (109 -> 111), neither
+// with a greeting. c9ce06111 added Mary and Vicki's Accomplice to briarwood.json (183 -> 185).
+const ROW_COUNTS: [(&str, usize); 2] = [(SEASIDE, 111), (BRIARWOOD, 185)];
 
 /// Alonzo: a drawable Seaside quest giver left blank because the guide only carries
 /// third-person narration about him. A blank row must not inherit another row's body.
@@ -811,11 +819,11 @@ fn a_missing_greeting_falls_back_to_no_body() {
 
 #[test]
 fn the_existing_greetings_and_other_regions_are_unchanged() {
-    for (npc_id, greeting) in PRE_EXISTING {
+    for (file, npc_id, greeting) in PRE_EXISTING {
         assert_eq!(
-            npc_record(SEASIDE, npc_id)["greeting_string_id"].as_u64(),
+            npc_record(file, npc_id)["greeting_string_id"].as_u64(),
             Some(u64::from(greeting)),
-            "existing W126 binding {npc_id} changed"
+            "existing binding {npc_id} changed"
         );
     }
 
@@ -828,8 +836,8 @@ fn the_existing_greetings_and_other_regions_are_unchanged() {
             if edited.contains(&npc_id) || APPENDED_BY_OTHER_SLICES.contains(&npc_id) {
                 continue;
             }
-            match PRE_EXISTING.iter().find(|(id, _)| *id == npc_id) {
-                Some((_, greeting)) => assert_eq!(
+            match PRE_EXISTING.iter().find(|(_, id, _)| *id == npc_id) {
+                Some((_, _, greeting)) => assert_eq!(
                     record["greeting_string_id"].as_u64(),
                     Some(u64::from(*greeting)),
                     "NPC {npc_id}: pre-existing binding changed"

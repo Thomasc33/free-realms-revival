@@ -262,12 +262,14 @@ const LATER_GREETINGS: [(&str, u64, u32); 5] = [
 /// He stays blank, and a blank row must not inherit another row's body.
 const BLANK: u64 = 9500000364;
 
-// L925: twelve wiki quest givers appended (Ginger stands in lakeshore.json: 39 -> 40)
-const LAKESHORE_RECORDS: usize = 40;
+// L925: twelve wiki quest givers appended (Ginger stands in lakeshore.json: 39 -> 40);
+// c9ce06111 added Akari the Ghost, who has no greeting of her own (40 -> 41).
+const LAKESHORE_RECORDS: usize = 41;
 /// T498 appended the Burglz row (a quest hand-in with no greeting), so 119; L096 the two Wildwood
 /// turnstile actors (no greeting), so 121; P-housing Farmer Chug on the Wilds Farm lot, so 122;
-/// QF folded the listed-only Burgl row into the Burglz row (one quarry troll), so 121.
-const WILDS_RECORDS: usize = 121;
+/// QF folded the listed-only Burgl row into the Burglz row (one quarry troll), so 121;
+/// c9ce06111 added Troy Thistlewing (no greeting), so 122.
+const WILDS_RECORDS: usize = 122;
 
 fn assert_drawable(record: &Value, npc_id: u64) {
     assert!(

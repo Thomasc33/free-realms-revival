@@ -120,10 +120,11 @@ fn tiger_appears_once_at_each_filmed_stop_in_the_right_outfit() {
     assert!(!old.iter().any(|npc| npc.name_string_id == 420_171));
 }
 
-/// P-vendor-stock (R): the four of the twelve that sell reconstructed stock. A priced vendor must
+/// P-vendor-stock (R): the five of the twelve that sell reconstructed stock. A priced vendor must
 /// be clickable (`tests/priced_vendors_drawable.rs`), so each has one extras body under its own
-/// content key, at the row's index position. The other eight stay undrawn and unbound.
-const STOCKED_VENDORS: [u64; 4] = [
+/// content key, at the row's index position. The other seven stay undrawn and unbound.
+const STOCKED_VENDORS: [u64; 5] = [
+    9_500_000_425, // Sous-Chef Elden, Jarvie's ingredient counter (c9ce06111)
     9_500_000_380, // Duana
     9_500_000_609, // Munchi Elwood
     9_500_000_728, // Boomi McBam
@@ -163,8 +164,18 @@ fn dungeon_entrances_carry_the_index_position() {
     for (id, x, z, sightings, videos, medium) in DUNGEONS {
         let file = json::read(&dir.join(format!("{id}.json")));
         let position = &file["records"][0]["dungeon_data"]["entrance"]["position"];
-        assert_at(xyz(&position["value"]), x, z, 1.0, id);
         assert!(position["reason"].is_null(), "{id}");
+        if id == "misty_mountain" {
+            // c9ce06111: the gate the player clicks (`entrances.json`), 3.2 m from the index
+            // point and inside that solve's 3.8 m error.
+            let doors = json::read(&npc_visibility::content_dir().join("entrances.json"));
+            let mut doors = doors["entrances"].as_array().unwrap().iter();
+            let door = doors.find(|door| door["id"] == id).unwrap();
+            assert_eq!(position["value"], door["at"], "{id}: the gate's own spot");
+            assert_at(xyz(&position["value"]), x, z, 3.8, id);
+            continue;
+        }
+        assert_at(xyz(&position["value"]), x, z, 1.0, id);
         let tags = position["source"].as_array().unwrap();
         assert!(
             tags[0]["kind"] == "video"
