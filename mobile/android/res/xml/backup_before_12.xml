@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same for Android 10 and 11, which do not tell the two ways apart. -->
+<full-backup-content>
+    <include domain="file" path="backup/" />
+    <exclude domain="file" path="backup/earlier/" />
+    <exclude domain="file" path="backup/aside/" />
+</full-backup-content>
