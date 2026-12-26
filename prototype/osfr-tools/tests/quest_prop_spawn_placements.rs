@@ -218,6 +218,15 @@ fn a_click_on_a_placed_prop_reaches_the_npc_router() {
         let talk = game
             .handle_in_world(&select(id, 1), &character_at(position), 1_200)
             .unwrap_or_else(|error| panic!("{owner}: Talk was refused: {error}"));
+        // A challenge prop is a thing, not a person: its menu has no Talk row
+        // (`NpcInteraction::options`), and the old Talk choice does nothing.
+        if row["challenge_prop"] == true {
+            assert!(
+                talk.replies.is_empty() && !talk.changed,
+                "{owner}: a challenge prop talks"
+            );
+            continue;
+        }
         assert!(
             talk.replies
                 .iter()
