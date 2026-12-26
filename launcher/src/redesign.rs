@@ -605,10 +605,10 @@ impl Launcher {
         let screen = ctx.content_rect();
         // Only a server on ports of its own needs the account address.
         let own_ports = own_ports(&self.join_address, &self.join_broker);
-        let height = if own_ports { 532.0 } else { 478.0 };
+        let height = if own_ports { 560.0 } else { 496.0 };
         // Escape on the warning above this window closes only the warning.
         let mut close = self.strangers.caution.is_none()
-            && ctx.input(|i| i.key_pressed(egui::Key::Escape));
+            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
         egui::Area::new(egui::Id::new("rd-join"))
             .order(egui::Order::Foreground)
             .fixed_pos(screen.min)
@@ -636,22 +636,27 @@ impl Launcher {
                         let room = (ui.available_height() - 66.0).max(60.0);
                         egui::ScrollArea::vertical().id_salt("join").auto_shrink([false, true]).max_height(room).show(ui, |ui| {
                         ui.set_style(style);
+                        ui.spacing_mut().item_spacing.y = 4.0;
+                        let title = |ui: &mut egui::Ui, text: &str| {
+                            ui.add_space(3.0);
+                            ui.label(RichText::new(text).size(14.0).color(Color32::from_rgb(255, 236, 160))).id
+                        };
                         ui.label(
                             RichText::new(
                                 "Paste the join details your host copied, then pick your name there.",
                             )
                             .color(Color32::WHITE),
                         );
-                        ui.add_space(8.0);
-                        let width = ui.available_width();
+                        let size = Vec2::new(ui.available_width(), 34.0);
+                        let name = title(ui, "Join details or realm address");
                         let address = theme::text_field(
                             ui,
                             &self.art,
                             &mut self.join_address,
-                            "Join details or realm address, e.g. 203.0.113.7:20042",
-                            Vec2::new(width, 42.0),
+                            "For example 203.0.113.7:20042",
+                            size,
                             4096, // everything `freerealms-server invite` prints
-                        );
+                        ).labelled_by(name);
                         self.record_focus(FocusTarget::AddAddress, &address);
                         if address.changed() {
                             match split_join_details(&mut self.join_address, &mut self.join_identity) {
@@ -673,15 +678,15 @@ impl Launcher {
                             }
                             self.join_public_key = None;
                         }
-                        ui.add_space(6.0);
+                        let name = title(ui, "Server identity");
                         theme::text_field(
                             ui,
                             &self.art,
                             &mut self.join_identity,
-                            "Server identity (from the join details, or Join asks the realm)",
-                            Vec2::new(width, 42.0),
+                            "Comes with the join details, or Join asks the realm",
+                            size,
                             64,
-                        );
+                        ).labelled_by(name);
                         let refused = self.message == BAD_ADDRESS && realm_address(&self.join_address).is_none();
                         let note = match parse_server_identity(&self.join_identity) {
                             // In a small window this one covers the line with the messages.
@@ -694,34 +699,34 @@ impl Launcher {
                             None => "No identity yet: Join asks the realm for it.".into(),
                         };
                         ui.label(RichText::new(note).color(Color32::from_rgb(222, 222, 250)));
-                        ui.add_space(6.0);
+                        let name = title(ui, "Your name on that realm");
                         theme::text_field(
                             ui,
                             &self.art,
                             &mut self.join_handle,
-                            "Your name on that realm (3-32 letters, digits, _ or -)",
-                            Vec2::new(width, 42.0),
+                            "3-32 letters, digits, _ or -",
+                            size,
                             32,
-                        );
-                        ui.add_space(6.0);
+                        ).labelled_by(name);
+                        let name = title(ui, "Name for this realm, if you like (only you see it)");
                         theme::text_field(
                             ui,
                             &self.art,
                             &mut self.join_own_name,
-                            "Name for this realm (only you see it), e.g. Sam's realm",
-                            Vec2::new(width, 42.0),
+                            "For example Sam's realm",
+                            size,
                             book::OWN_NAME,
-                        );
+                        ).labelled_by(name);
                         if own_ports {
-                            ui.add_space(6.0);
+                            let name = title(ui, "Account address");
                             let broker = theme::text_field(
                                 ui,
                                 &self.art,
                                 &mut self.join_broker,
-                                "Account address (your host sees it with the join details)",
-                                Vec2::new(width, 42.0),
+                                "Your host sees it with the join details",
+                                size,
                                 261,
-                            );
+                            ).labelled_by(name);
                             if broker.changed() {
                                 self.join_broker_edited = !self.join_broker.trim().is_empty();
                             }
@@ -843,10 +848,17 @@ impl Launcher {
         }
         if let Some(identity) = identity {
             let own_name = std::mem::take(&mut self.join_own_name);
-            let others = (0..self.servers.len()).filter(|index| *index != self.selected);
+            let home = |index: usize| self.book.home(&self.servers[index].profile_id);
+            let others = (0..self.servers.len()).filter(|index| home(*index) != home(self.selected));
             let taken: Vec<_> = others.map(|index| self.server_name(index).to_owned()).collect();
             self.book.call(&identity, &self.servers[self.selected].profile_id, &own_name, &taken);
         }
+        // The next Join starts empty.
+        for field in [&mut self.join_address, &mut self.join_identity, &mut self.join_broker, &mut self.join_handle] {
+            field.clear();
+        }
+        self.join_broker_edited = false;
+        self.realm_popup = false;
         // v0.3.4: Join goes straight in; the first login makes the account there.
         self.play();
         true
@@ -862,6 +874,12 @@ impl Launcher {
     fn login_name(&self, profile_id: &str) -> Option<&str> {
         let (_, label) = self.profiles.iter().find(|(id, _)| id == profile_id && id != LOCAL_PROFILE)?;
         label.split(" (").next()
+    }
+
+    /// The code of the server a login is for, from the same label.
+    fn login_code(&self, profile_id: &str) -> &str {
+        let label = self.login_name(profile_id).map_or("", |handle| &profile_label(profile_id, &self.profiles)[handle.len()..]);
+        label.strip_prefix(" (").and_then(|code| code.strip_suffix(')')).unwrap_or_default()
     }
 
     fn directory(&self) -> String {
@@ -1773,19 +1791,23 @@ impl Launcher {
                         egui::ScrollArea::vertical().id_salt("realms").auto_shrink([false, false]).max_height(rect.height() - 200.0).show(ui, |ui| {
                         ui.set_style(style);
                         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
+                        let codes: Vec<&str> = self.servers.iter().map(|server| self.login_code(&server.profile_id)).collect();
+                        let (mut picked, mut rows) = (None, Vec::new());
                         for index in 0..self.servers.len() {
                             let mut text = egui::text::LayoutJob::default();
                             let font = egui::TextStyle::Button.resolve(ui.style());
                             let small = egui::FontId::proportional(12.0);
-                            let (name, id) = (self.server_name(index), &self.servers[index].profile_id);
-                            // Only the name gets shorter, never the code that tells two apart or the player's name.
-                            let login = self.login_name(id).map(|handle| (format!("as {handle}"), &profile_label(id, &self.profiles)[handle.len()..]));
-                            let (name, code) = login.as_ref().and_then(|(_, code)| Some((name.strip_suffix(code)?, *code))).unwrap_or((name, ""));
-                            let handle = login.as_ref().map_or("", |(handle, _)| handle);
+                            let (whole, server) = (self.server_name(index), &self.servers[index]);
+                            let handle = &self.login_name(&server.profile_id).map(|handle| format!("as {handle}")).unwrap_or_default();
+                            // As much of the code as tells the servers apart. All of it is in the box below.
+                            let bare = whole.strip_suffix(&format!(" ({})", codes[index])).filter(|_| !codes[index].is_empty());
+                            let code = &bare.map(|_| format!(" ({})", short_code(codes[index], &codes))).unwrap_or_default();
+                            let name = bare.unwrap_or(whole);
+                            // The name gets shorter first, before the code and the player's name.
                             let room = ui.available_width() - 2.0 * ui.spacing().button_padding.x - 10.0;
                             let name = ui.fonts_mut(|fonts| {
                                 let room = room - text_width(fonts, code, &font) - text_width(fonts, handle, &small);
-                                shortened(fonts, name, &font, room.max(60.0))
+                                shortened(fonts, name, &font, room.max(24.0))
                             });
                             text.append(&(name + code), 0.0, egui::TextFormat::simple(font, Color32::WHITE));
                             if !handle.is_empty() {
@@ -1795,11 +1817,17 @@ impl Launcher {
                             if opened && index == self.selected {
                                 row.scroll_to_me(None);
                             }
-                            let row = row.on_hover_text(&self.servers[index].address);
-                            self.record_focus(FocusTarget::RealmRow(index), &row);
+                            let row = row.on_hover_text(format!("{}\n{}", format!("{whole} {handle}").trim_end(), server.address));
                             if row.clicked() {
-                                self.pick_server(index);
+                                picked = Some(index);
                             }
+                            rows.push(row);
+                        }
+                        for (index, row) in rows.iter().enumerate() {
+                            self.record_focus(FocusTarget::RealmRow(index), row);
+                        }
+                        if let Some(index) = picked {
+                            self.pick_server(index);
                         }
                         });
                         ui.horizontal(|ui| {
@@ -1864,7 +1892,7 @@ impl Launcher {
         let again = format!("To play there again, press Join a friend's realm and use the host's join details with the same name: {login}");
         let name = self.server_name(index);
         let buttons = [(KEEP, 150.0, true), (REMOVE, 150.0, true)];
-        let pressed = self.dialog(ctx, "rd-remove", Vec2::new(560.0, 300.0), "Remove this realm?", &buttons, |ui| {
+        let pressed = self.dialog(ctx, "rd-remove", Vec2::new(560.0, 340.0), "Remove this realm?", &buttons, |ui| {
             ui.label(RichText::new(name).size(18.0).strong().color(Color32::WHITE));
             ui.add_space(6.0);
             for text in [
@@ -2340,6 +2368,12 @@ impl Launcher {
 
 /// Under the empty list of names. Fixed breaks, as the texts around it.
 const NOBODY_NEW: &str = "Nobody new can join until you add names here. People who\nalready joined still can.";
+
+/// The first group of a server's code, or more of them while another server's starts alike.
+fn short_code<'a>(code: &'a str, all: &[&str]) -> &'a str {
+    let alone = |part: &&str| !all.iter().any(|other| *other != code && other.starts_with(part));
+    [4, 9, 14].into_iter().filter_map(|end| code.get(..end)).find(alone).unwrap_or(code)
+}
 
 fn text_width(fonts: &mut egui::epaint::text::FontsView<'_>, text: &str, font: &egui::FontId) -> f32 {
     text.chars().map(|c| fonts.glyph_width(font, c)).sum()
@@ -3157,10 +3191,9 @@ pub(super) mod update_popup_tests {
         let key = auth::print_public_key("realm-9").unwrap();
         let address = "203.0.113.7:30042".to_owned();
         app.servers.push(Server { name: "Test".into(), address: address.clone(), profile_id: "realm-9".into(), patch: PatchSource::default() });
-        (app.join_address, app.join_identity) = (address, "07".repeat(32));
-        app.join_handle = "acct_001".into();
         let broker = || auth::load_profile("realm-9").unwrap().broker_endpoint;
         let mut join = |account: &str, edited: bool| {
+            (app.join_address, app.join_identity, app.join_handle) = (address.clone(), "07".repeat(32), "acct_001".into());
             (app.join_broker, app.join_broker_edited) = (account.into(), edited);
             app.strangers.known.insert(account.into(), "07".repeat(32));
             let went = app.join_realm();
@@ -3263,8 +3296,24 @@ pub(super) mod update_popup_tests {
             assert!(app.join_realm(), "{}", app.message);
             assert_eq!(chosen(&app), login, "{typed}");
         }
-        assert_eq!(app.servers.len(), 3, "each of them has one row");
+        // One server, one name: for both characters, after a restart, and for the one that is left.
+        let names = |app: &Launcher| (1..app.servers.len()).map(|index| app.server_name(index).to_owned()).collect::<Vec<_>>();
+        assert_eq!(names(&app), ["Sam's realm"; 2], "each of them has one row");
+        for own_name in ["Kart night", "Kart night", ""] {
+            (app.join_address, app.join_identity) = ("203.0.113.2:20042".into(), "02".repeat(32));
+            (app.join_broker, app.join_handle, app.join_own_name) = ("203.0.113.2:20043".into(), "pip".into(), own_name.into());
+            assert!(app.join_realm(), "{}", app.message);
+            assert_eq!(names(&app), ["Kart night"; 2]);
+            assert!(app.join_address.is_empty() && app.join_identity.is_empty() && app.join_handle.is_empty() && app.join_own_name.is_empty());
+        }
+        app.save_prefs();
+        let mut app = start();
+        assert_eq!(names(&app), ["Kart night"; 2]);
         app.remove_server(app.servers.iter().position(|s| s.profile_id == "realm-2p").unwrap(), "realm-2p");
+        assert_eq!(names(&app), ["Kart night"]);
+        app.save_prefs();
+        let mut app = start();
+        assert_eq!(names(&app), ["Kart night"]);
         // The answer "solo only" wins over a friend's server that was saved.
         app.pick_server(1);
         app.save_prefs();
@@ -3274,6 +3323,61 @@ pub(super) mod update_popup_tests {
         std::fs::write(&path, saved.to_string()).unwrap();
         let app = start();
         assert!(app.servers[app.selected].is_local());
+    }
+
+    #[test]
+    fn a_code_is_as_long_as_it_takes_to_tell_two_servers_apart() {
+        let all = ["0AD5-1111-2222-3333", "0AD5-1199-2222-3333", "77AA-1111-2222-3333", "77AA-1111-2222-3333", ""];
+        assert_eq!(all.map(|code| short_code(code, &all)), ["0AD5-1111", "0AD5-1199", "77AA", "77AA", ""]);
+    }
+
+    #[test]
+    fn escape_in_join_keeps_the_list_and_tab_goes_through_the_remove_question() {
+        let ctx = egui::Context::default();
+        let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+        let mut app = Launcher::new(&cc, Some("preview.png".into()), false, Rc::new(Cell::new(false)), false, Some(1.0)).unwrap();
+        app.launcher_update = None;
+        app.age.answer = Some(osfr_launcher::age::Answer { allowed: true, day: (2026, 12, 23) });
+        let folder = std::env::temp_dir().join(format!("osfr-chooser-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("FreeRealms.exe"), "").unwrap();
+        app.client = folder.display().to_string();
+        let long = "a_name_of_thirty_two_characters_";
+        for (n, handle) in [(1, "pip"), (2, long)] {
+            let label = format!("{handle} ({})", short_fingerprint(&[n; 32]));
+            let profile = auth::Profile::new(&format!("realm-{n}"), &label, &format!("203.0.113.{n}:20043"), [n; 32], handle).unwrap();
+            app.add_server(&JoinedRealm { profile, address: format!("203.0.113.{n}:20042"), public_key: String::new() });
+        }
+        // The longest question there is: if it scrolled, Tab would stop at the scroll bar first.
+        app.book.call(&[2; 32], "realm-2", &"W".repeat(32), &[]);
+        app.pick_server(2);
+        app.realm_popup = true;
+        let look = |app: &mut Launcher| {
+            (0..3).for_each(|_| drop(frame(&ctx, app, vec![])));
+            frame(&ctx, app, vec![])
+        };
+        let key = |key| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+        let view = look(&mut app);
+        assert!(caption(&view, "Realm (0101)as pip").is_some());
+        click(&ctx, &mut app, caption(&view, "Join a friend's realm").unwrap().center());
+        assert!(app.join_open && app.realm_popup);
+        for label in ["Join details or realm address", "Server identity", "Your name on that realm"] {
+            assert!(caption(&look(&mut app), label).is_some(), "{label}");
+        }
+        frame(&ctx, &mut app, vec![key(egui::Key::Escape)]);
+        assert!(!app.join_open && app.realm_popup);
+        let view = look(&mut app);
+        click(&ctx, &mut app, caption(&view, "Remove").unwrap().center());
+        for label in ["Keep it", "Remove"] {
+            let mut view = look(&mut app);
+            view.shapes.reverse(); // the question is above the list, which has a Remove, too
+            let at = caption(&view, label).unwrap();
+            frame(&ctx, &mut app, vec![key(egui::Key::Tab)]);
+            look(&mut app);
+            let focus = ctx.memory(|memory| memory.focused()).and_then(|id| ctx.read_response(id)).map(|response| response.rect);
+            assert!(focus.is_some_and(|rect| rect.contains_rect(at)), "{label}: {focus:?}");
+        }
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]

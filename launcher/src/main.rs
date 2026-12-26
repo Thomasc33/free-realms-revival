@@ -1714,6 +1714,7 @@ impl Launcher {
     /// logins are on this PC.
     fn restore_servers(&mut self, logins: Vec<auth::Profile>) {
         for (profile, address) in self.book.logins(logins) {
+            self.book.know(&profile);
             let joined = JoinedRealm { profile, address, public_key: String::new() };
             register_joined_profile(&joined, &mut self.servers, &mut self.profiles);
         }

@@ -54,6 +54,8 @@ pub(crate) struct Row {
 #[derive(Debug, Default)]
 pub(crate) struct Book {
     kept: Vec<Kept>,
+    /// The server (its identity) behind each login on the list. Two logins on one server share its name.
+    homes: std::collections::HashMap<String, String>,
     /// Logins whose server the player took off the list. They stay on this PC: joining there again, under the
     /// same name, leads back to the same character.
     pub removed: std::collections::BTreeSet<String>,
@@ -160,6 +162,7 @@ impl Book {
     /// The player has a login there now. The server is recent once the game starts on it.
     pub fn joined(&mut self, profile: &auth::Profile, address: &str, name: &str) {
         self.removed.remove(&profile.id);
+        self.know(profile);
         let identity = hex(&profile.server_identity);
         let kept = self.entry(&identity);
         if kept.name.is_empty() {
@@ -170,6 +173,15 @@ impl Book {
         kept.profile.clone_from(&profile.id);
     }
 
+    pub fn know(&mut self, profile: &auth::Profile) {
+        self.homes.insert(profile.id.clone(), hex(&profile.server_identity));
+    }
+
+    /// The server a login is for.
+    pub fn home(&self, profile: &str) -> Option<&str> {
+        self.homes.get(profile).map(String::as_str)
+    }
+
     /// The game started on this server.
     pub fn played(&mut self, profile: &auth::Profile, address: &str, name: &str, at: u64) {
         self.joined(profile, address, name);
@@ -178,7 +190,8 @@ impl Book {
         self.tidy();
     }
 
-    /// The player's own name for a server. If it is `taken` on the list, the code of this one follows.
+    /// The player's own name for a server, whichever login they use there. If another server on the list has it
+    /// (`taken`), the code of this one follows.
     pub fn call(&mut self, identity: &[u8; 32], profile: &str, own_name: &str, taken: &[String]) {
         let seen = |c: &char| !c.is_control() && !UNSEEN.iter().any(|range| range.contains(c));
         let plain: String = own_name.chars().filter(seen).skip_while(|c| c.is_whitespace()).take(OWN_NAME).collect();
@@ -249,7 +262,8 @@ impl Book {
     }
 
     pub fn name(&self, profile: &str) -> Option<&str> {
-        let kept = self.kept.iter().find(|k| !profile.is_empty() && k.profile == profile)?;
+        let home = self.home(profile);
+        let kept = self.kept.iter().find(|k| home.map_or(!profile.is_empty() && k.profile == profile, |home| k.identity == home))?;
         Some(kept.shown()).filter(|name| !name.is_empty())
     }
 

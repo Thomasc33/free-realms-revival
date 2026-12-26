@@ -79,7 +79,6 @@ impl Launcher {
     pub(crate) fn open_join(&mut self) {
         if self.age.allows(Next::OpenJoin) {
             self.join_open = true;
-            self.realm_popup = false;
         }
     }
 

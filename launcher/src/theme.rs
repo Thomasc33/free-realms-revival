@@ -3,6 +3,7 @@ use eframe::egui::{self, Color32, FontId, RichText, Stroke, Vec2};
 
 pub const INK: Color32 = Color32::from_rgb(243, 249, 255);
 pub const DARK_INK: Color32 = Color32::from_rgb(38, 50, 66);
+const HINT_INK: Color32 = Color32::from_rgb(140, 126, 104);
 pub const BLUE: Color32 = Color32::from_rgb(7, 42, 91);
 pub const FOCUS_GLOW: Color32 = Color32::from_rgb(113, 237, 255);
 
@@ -570,7 +571,8 @@ fn text_field_impl(
             ui.add_space(18.0);
             ui.visuals_mut().override_text_color = Some(DARK_INK);
             let mut editor = egui::TextEdit::singleline(value)
-                .hint_text(hint)
+                // Paler than typed text, so that an empty field does not look filled in.
+                .hint_text(RichText::new(hint).color(HINT_INK))
                 .vertical_align(egui::Align::Center)
                 .char_limit(max_chars)
                 .frame(false)
