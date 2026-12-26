@@ -365,6 +365,45 @@ fn seaside_survives_farm_backfill_without_a_new_kit_or_a_second_charge() {
     );
 }
 
+/// A player who decorates buys without leaving: the order works inside another own house, once,
+/// and moves nobody.
+#[test]
+fn a_deed_bought_at_home_grants_its_lot_once_and_leaves_the_player_there() {
+    let content = Content::new();
+    let mut game = content.game_with_balance(1_000);
+    game.handle_in_world(&order(1, SEASIDE_DEED), &character(), 1_000)
+        .unwrap();
+    let home = game.state().housing.unwrap().lots[0].lot_guid;
+    let entered = game
+        .handle_in_world(&enter(home), &character(), 2_000)
+        .unwrap();
+    let scene = entered.scene_zoning.expect("the player goes home");
+    let mut at_home = character();
+    at_home.zone_id = u32::try_from(scene.id).unwrap();
+    at_home.position = [scene.position[0], scene.position[1], scene.position[2]];
+    assert_eq!(game.visiting_house(), Some(home));
+
+    let paid = game
+        .handle_in_world(&order(2, BOG_SHORE_DEED), &at_home, 3_000)
+        .unwrap();
+    assert_eq!(
+        order_result(&paid.replies),
+        (station_cash::ORDER_SUCCESS, BOG_SHORE_PRICE)
+    );
+    assert!(paid.scene_zoning.is_none(), "nobody is moved");
+    assert_eq!(game.visiting_house(), Some(home), "still in the same house");
+    let replay = game
+        .handle_in_world(&order(2, BOG_SHORE_DEED), &at_home, 4_000)
+        .unwrap();
+    assert_eq!(order_result(&replay.replies), (station_cash::ORDER_FAILURE, 0));
+
+    let again = content.game(Some(game.state())).state();
+    let mut lots = owned_properties(&again);
+    lots.sort_unstable();
+    assert_eq!(lots, [BOG_SHORE_LOT, 14]);
+    assert_eq!(balance(&again), 1_000 - 75 - BOG_SHORE_PRICE);
+}
+
 #[test]
 fn a_short_wallet_buys_no_lot() {
     let content = Content::new();

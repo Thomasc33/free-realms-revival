@@ -313,6 +313,24 @@ fn hooligan_card_lists_both_scrolls_and_the_real_order_applies_once_before_go() 
     assert!(find(&started.replies, &[39, 0, 44]).is_none());
 }
 
+/// The shop is open at home (`lot_deeds`), but a running fight still refuses every order.
+#[test]
+fn a_running_battle_refuses_every_marketplace_order() {
+    let (mut game, player, click) = hooligan_game("battle-order");
+    let mut card = game.handle_in_world(&click, &player, 700).unwrap();
+    dress(&mut game, &mut card);
+    let packet = find(&card.replies, &[41, 0, 114, 0]).unwrap();
+    let go = [&[41, 0, 108, 0][..], &packet[4..12], &[1, 0, 0, 0, 0, 0, 0, 0]].concat();
+    let mut started = game.handle_in_world(&go, &player, 800).unwrap();
+    dress(&mut game, &mut started);
+    assert!(game.in_encounter());
+    let before = game.state().sc_wallet;
+    let refused = game.handle_in_world(&buy(1, SUPER_STAR), &player, 900).unwrap();
+    assert_ne!(order_result(&refused), 1);
+    assert!(!refused.changed);
+    assert_eq!(game.state().sc_wallet, before);
+}
+
 #[test]
 fn both_boosts_expire_at_their_own_deadlines() {
     let mut game = game(2 * PRICE);

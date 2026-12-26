@@ -31,8 +31,9 @@ impl Gameplay {
     }
 
     /// In an activity (a minigame, a fight, a ride's game): no claim and no dialog then.
+    /// Being at home is none of these.
     pub(crate) fn mail_busy(&self) -> bool {
-        self.activity_busy()
+        self.busy_outside_housing()
     }
 
     /// (R) Postman.md:24: a mailbox can point a new player to Felipe.

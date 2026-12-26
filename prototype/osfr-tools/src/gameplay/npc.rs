@@ -1555,9 +1555,10 @@ impl Gameplay {
             ]
         ) {
             // T230: the shared busy table gates a Station Cash order exactly like an activity.
+            // A player at home is decorating, not busy: the shop sells there too.
             // P-games-window: an open offer's own advertised bundles may be bought before Go.
             let at_offer = self.buys_at_offer(inner);
-            let busy = self.activity_busy() && !at_offer;
+            let busy = self.busy_outside_housing() && !at_offer;
             let Some(shop) = &mut self.npc_coin_shop else {
                 return Ok(None);
             };
