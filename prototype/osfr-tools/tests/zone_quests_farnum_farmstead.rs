@@ -27,7 +27,7 @@ mod quest_records;
 
 use npc_quest_chain::{
     ADVENTURER, CHARACTER, Fixture, ZoneQuest, ZoneQuests, assert_no_offer,
-    assert_packet_changes_nothing, character_at_for, coins, counts, has_family, npc_interact,
+    assert_packet_changes_nothing, character_at_for, coins, content_dir, counts, has_family, npc_interact,
     objective_complete, pending_turnin, quest_end_reply, quest_reply, quest_status,
     saved, send, zone_player_with_quests,
 };
@@ -114,6 +114,14 @@ fn tick_at_creature(game: &mut Gameplay, now: u64) {
     game.tick(&creature().1, now).expect("the world ticks");
 }
 
+/// The coins a won fight with an open-world enemy pays, whatever the quest pays (`combat_rules.json`).
+fn assert_battle_pay(paid: u32) {
+    let rules: Value =
+        serde_json::from_slice(&std::fs::read(content_dir().join("combat_rules.json")).unwrap()).unwrap();
+    let rows = rules["pay"]["field_coins"].as_array().unwrap();
+    assert!(rows.contains(&paid.into()), "the kill pays its battle's coins alone: {paid}");
+}
+
 fn kill_creature(game: &mut Gameplay, now: &mut u64) -> Outcome {
     let (guid, at) = creature();
     *now += 100;
@@ -149,12 +157,13 @@ fn pappy_offers_one_more_gloam_and_the_kill_is_paid_once() {
         "the defeat sends the existing 49/10"
     );
     assert_eq!(counts(&game, ONE_MORE_GLOAM), [1]);
-    assert_eq!(coins(&game), 0, "the kill itself pays nothing");
+    let battle = coins(&game);
+    assert_battle_pay(battle);
 
     // The Talk at Pappy holds the 49/13; the 49/14 pays the record's coins once.
     now += 100;
     MAP.turn_in(&mut game, CHARACTER, &gloam, BRAWLER, &mut now);
-    assert_eq!(coins(&game), gloam.coins);
+    assert_eq!(coins(&game), battle + gloam.coins);
 
     // Done: a replayed 49/14 pays nothing, Pappy now offers the next quest, and the
     // creature leaves the field with its quest.
@@ -274,6 +283,8 @@ fn a_mid_quest_reconnect_keeps_the_kill() {
     MAP.accept(&mut game, CHARACTER, &gloam, &mut now);
     now += 100;
     kill_creature(&mut game, &mut now);
+    let battle = coins(&game);
+    assert_battle_pay(battle);
 
     let mut again = fixture.reload_serialized(&game);
     assert_eq!(counts(&again, ONE_MORE_GLOAM), [1]);
@@ -283,7 +294,7 @@ fn a_mid_quest_reconnect_keeps_the_kill() {
     MAP.pay_held_turnin(&mut again, CHARACTER, &gloam, BRAWLER, &mut now);
     assert_eq!(
         coins(&again),
-        gloam.coins,
+        battle + gloam.coins,
         "one payout across the reconnect"
     );
 }
