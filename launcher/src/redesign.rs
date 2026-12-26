@@ -605,35 +605,44 @@ impl Launcher {
         let screen = ctx.content_rect();
         // Only a server on ports of its own needs the account address.
         let own_ports = own_ports(&self.join_address, &self.join_broker);
-        let height = if own_ports { 560.0 } else { 496.0 };
+        let width = (screen.width() - 80.0).min(640.0);
+        // Why the last try did not work, right above the buttons. The window grows by it.
+        let note = (!self.join_note.is_empty()).then(|| {
+            let ink = Color32::from_rgb(255, 214, 120);
+            let font = egui::FontId::proportional(15.0);
+            ctx.fonts_mut(|f| f.layout(self.join_note.clone(), font, ink, width - 2.0 * PANEL_PAD))
+        });
+        let note_height = note.as_ref().map_or(0.0, |note| note.size().y + 10.0);
+        let height = if own_ports { 560.0 } else { 496.0 } + note_height;
         // Escape on the warning above this window closes only the warning.
         let mut close = self.strangers.caution.is_none()
             && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
         egui::Area::new(egui::Id::new("rd-join"))
             .order(egui::Order::Foreground)
+            .sense(egui::Sense::CLICK)
             .fixed_pos(screen.min)
             .show(ctx, |ui| {
-                let scrim = ui.allocate_rect(screen, egui::Sense::click());
+                // Tab stays in this window, and neither the shade nor the panel is a stop.
+                ui.memory_mut(|memory| memory.set_modal_layer(ui.layer_id()));
+                let scrim = ui.allocate_rect(screen, egui::Sense::CLICK);
                 ui.painter()
                     .rect_filled(screen, 0.0, Color32::from_black_alpha(170));
                 close |= scrim.clicked();
                 let panel = egui::Rect::from_center_size(
                     screen.center(),
-                    Vec2::new(
-                        (screen.width() - 80.0).min(640.0),
-                        (screen.height() - 60.0).min(height),
-                    ),
+                    Vec2::new(width, (screen.height() - 60.0).min(height)),
                 );
-                ui.allocate_rect(panel, egui::Sense::click());
+                ui.allocate_rect(panel, egui::Sense::CLICK);
                 ui.painter().add(theme::panel_shape(&self.art, panel));
                 ui.scope_builder(
                     egui::UiBuilder::new().max_rect(panel.shrink(PANEL_PAD)),
                     |ui| {
                         panel_title(ui, "Join a friend's realm");
+                        let typed = self.join_fields();
                         // A small window scrolls the fields; the buttons below them stay in sight.
                         let style = ui.style().clone();
                         themed_scroll(ui);
-                        let room = (ui.available_height() - 66.0).max(60.0);
+                        let room = (ui.available_height() - 66.0 - note_height).max(60.0);
                         egui::ScrollArea::vertical().id_salt("join").auto_shrink([false, true]).max_height(room).show(ui, |ui| {
                         ui.set_style(style);
                         ui.spacing_mut().item_spacing.y = 4.0;
@@ -687,10 +696,7 @@ impl Launcher {
                             size,
                             64,
                         ).labelled_by(name);
-                        let refused = self.message == BAD_ADDRESS && realm_address(&self.join_address).is_none();
                         let note = match parse_server_identity(&self.join_identity) {
-                            // In a small window this one covers the line with the messages.
-                            _ if refused => BAD_ADDRESS.into(),
                             Some(identity) => format!(
                                 "Fingerprint {}: check it matches the one your host sees.",
                                 short_fingerprint(&identity)
@@ -732,6 +738,14 @@ impl Launcher {
                             }
                         }
                         });
+                        if let Some(note) = note {
+                            ui.add_space(10.0);
+                            let (rect, _) = ui.allocate_exact_size(note.size(), egui::Sense::hover());
+                            ui.painter().galley(rect.min, note, Color32::WHITE);
+                        }
+                        if self.join_fields() != typed {
+                            self.join_note.clear();
+                        }
                         ui.add_space(12.0);
                         ui.horizontal(|ui| {
                             ui.add_space(((ui.available_width() - 160.0 - 12.0 - 130.0) / 2.0).max(0.0));
@@ -767,13 +781,32 @@ impl Launcher {
         if close {
             self.join_open = false;
             self.join_own_name.clear();
+            self.join_note.clear();
         }
+    }
+
+    fn join_fields(&self) -> [String; 5] {
+        [&self.join_address, &self.join_identity, &self.join_broker, &self.join_handle, &self.join_own_name].map(String::clone)
+    }
+
+    /// Join, and keep the reason for the Join window when it did not work. A question that opened
+    /// instead (the age, a stranger's server) leaves no reason.
+    pub(super) fn join_realm(&mut self) -> bool {
+        self.join_note.clear();
+        let before = std::mem::take(&mut self.message);
+        let joined = self.try_join();
+        if !joined && self.message.is_empty() {
+            self.message = before;
+        } else if !joined {
+            self.join_note.clone_from(&self.message);
+        }
+        joined
     }
 
     /// Ask the realm for its identity when none was pasted, then make this PC's key for it. A bare
     /// address entry for the same realm (from older launchers) is replaced by the joined one.
     /// Nothing is sent to a stranger's server before the player has read the warning.
-    pub(super) fn join_realm(&mut self) -> bool {
+    fn try_join(&mut self) -> bool {
         if !self.age.allows(age_gate::Next::Join) {
             return false;
         }
@@ -3378,6 +3411,80 @@ pub(super) mod update_popup_tests {
             assert!(focus.is_some_and(|rect| rect.contains_rect(at)), "{label}: {focus:?}");
         }
         std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_failed_join_says_why_above_its_buttons_and_tab_stays_in_the_window() {
+        let ctx = egui::Context::default();
+        let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+        let mut app = Launcher::new(&cc, Some("preview.png".into()), false, Rc::new(Cell::new(false)), false, Some(1.0)).unwrap();
+        app.screenshot = None; // Join is off in a picture
+        app.launcher_update = None;
+        app.age.answer = Some(osfr_launcher::age::Answer { allowed: true, day: (2026, 12, 26) });
+        let key = |key| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+        let look = |app: &mut Launcher| {
+            (0..3).for_each(|_| drop(frame(&ctx, app, vec![])));
+            frame(&ctx, app, vec![])
+        };
+        // Nobody listens on a port that was just given back. The account address shows for these ports.
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let fill = |app: &mut Launcher| {
+            (app.join_open, app.join_handle) = (true, "mina".into());
+            (app.join_address, app.join_broker) = (format!("127.0.0.1:{port}"), format!("127.0.0.1:{port}"));
+        };
+        fill(&mut app);
+        let view = look(&mut app);
+        assert!(caption(&view, "Account address").is_some());
+        click(&ctx, &mut app, caption(&view, "Join").unwrap().center());
+        assert!(app.join_open && !app.join_note.is_empty() && app.join_note == app.message);
+        // Every reason fits between the fields and the buttons, with and without the account address.
+        let long = [app.join_note.clone(), BAD_ADDRESS.into(), CUT_OFF.into(), auth_error_message(auth::AuthError::Refused),
+            auth_error_message(auth::AuthError::WrongServerIdentity), auth_error_message(auth::AuthError::TooManyNew(19))];
+        for reason in long {
+            for own_ports in [true, false] {
+                if !own_ports {
+                    (app.join_address, app.join_broker) = ("127.0.0.1:20042".into(), "127.0.0.1:20043".into());
+                }
+                app.join_note.clone_from(&reason);
+                let mut view = look(&mut app);
+                view.shapes.reverse(); // the window is above the line with the messages
+                let (note, join) = (caption(&view, &reason).expect(&reason), caption(&view, "Join").expect(&reason));
+                assert!(note.bottom() < join.top() && join.top() - note.bottom() < 60.0, "{reason}: {note:?} {join:?}");
+                assert!(join.bottom() < 570.0 && app.join_note == reason);
+                fill(&mut app);
+            }
+        }
+        // Tab goes round in the window, from its first field, also after Enter in a field.
+        app.join_note.clear();
+        let focus = || ctx.memory(|memory| memory.focused()).and_then(|id| ctx.read_response(id));
+        let first = |view: &egui::FullOutput| caption(view, "Join details or realm address").unwrap().bottom();
+        for round in 0..2 {
+            for stop in 0..12 {
+                frame(&ctx, &mut app, vec![key(egui::Key::Tab)]);
+                let view = look(&mut app);
+                let at = focus().unwrap_or_else(|| panic!("{round} {stop}: no focus"));
+                assert_eq!(at.layer_id.id, egui::Id::new("rd-join"), "{round} {stop}");
+                assert!(at.rect.height() < 100.0, "{round} {stop}: the shade or the panel");
+                assert!(stop > 0 || (0.0..20.0).contains(&(at.rect.top() - first(&view))), "{round}: {:?}", at.rect);
+            }
+            // Into the first field and out of it with Enter.
+            let view = look(&mut app);
+            click(&ctx, &mut app, egui::pos2(400.0, first(&view) + 20.0));
+            assert!(focus().is_some());
+            frame(&ctx, &mut app, vec![key(egui::Key::Enter)]);
+            assert!(app.join_open && focus().is_none());
+        }
+        // A changed field takes the reason away, and so does the next try.
+        let view = look(&mut app);
+        click(&ctx, &mut app, egui::pos2(400.0, first(&view) + 20.0));
+        app.join_note = BAD_ADDRESS.into();
+        look(&mut app);
+        assert_eq!(app.join_note, BAD_ADDRESS);
+        frame(&ctx, &mut app, vec![egui::Event::Text("1".into())]);
+        assert!(app.join_note.is_empty() && app.join_open);
+        app.join_note = BAD_ADDRESS.into();
+        (app.join_address, app.join_broker) = ("203.0.113.7:20042".into(), "203.0.113.7:20043".into());
+        assert!(!app.join_realm() && app.strangers.caution.is_some() && app.join_note.is_empty(), "a question is no reason");
     }
 
     #[test]

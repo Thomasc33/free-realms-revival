@@ -613,6 +613,8 @@ pub(crate) struct Launcher {
     join_handle: String,
     /// The player's own name for the realm to join; may be empty.
     join_own_name: String,
+    /// Why the last Join did not work, for the Join window: it covers the line with the messages.
+    join_note: String,
     join_public_key: Option<String>,
     join_preview: bool,
     /// The row the player is asked about, off the list or not, and its login: two rows can have the same one.
@@ -806,6 +808,7 @@ impl Launcher {
             join_identity: String::new(),
             join_handle: String::new(),
             join_own_name: String::new(),
+            join_note: String::new(),
             join_public_key: None,
             join_preview: false,
             removing: None,
@@ -1074,6 +1077,7 @@ impl Launcher {
             self.message =
                 "Finish joining this realm: paste your host's join details and pick your name."
                     .into();
+            self.join_note.clone_from(&self.message);
             return;
         }
         let mut offer = osfr_launcher::mods::Offer::default();

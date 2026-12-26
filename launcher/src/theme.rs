@@ -616,7 +616,8 @@ fn text_field_impl(
     )];
     painter.set(slot, egui::Shape::Vec(shapes));
     if response.has_focus() {
-        shapes = focus_shapes(rect).into();
+        // Closer than around a button: the label stands right above the field.
+        shapes = focus_shapes(rect.shrink(6.0)).into();
         for shape in shapes {
             painter.add(shape);
         }
