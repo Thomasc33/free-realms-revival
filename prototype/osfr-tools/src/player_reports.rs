@@ -21,6 +21,9 @@ pub use kept::*;
 
 const FAMILY: u16 = 68;
 const FROM_CLIENT: u16 = 1;
+/// The original client's report of the house the player stands in (sender `00ac71a0`): two ids and two
+/// names. The server knows the house and its owner better, so nothing of it is read.
+const HOUSE: u16 = 3;
 /// Does this server take reports? Nothing follows; a server that does not stays silent.
 const ASK: u16 = 100;
 /// It does. A u8: the version of these packets.
@@ -66,6 +69,8 @@ pub enum Request {
     Ask,
     /// From the original client: only a name.
     Named(String),
+    /// From the original client: the house it is visiting.
+    House,
     About { number: u32, guid: u64, kind: Kind, words: String },
     /// One of ours that does not hold together: its number, and whom it was about.
     Bad(u32, u64),
@@ -89,6 +94,7 @@ pub fn parse(inner: &[u8]) -> Option<Request> {
             }
             (at == inner.len()).then(|| Request::Named(clean(&name)))
         }
+        HOUSE => Some(Request::House),
         ASK => (at == inner.len()).then_some(Request::Ask),
         REPORT => {
             let (number, guid) = (le::u32(inner, at)?, le::u64(inner, at + 4)?);
@@ -617,6 +623,7 @@ mod tests {
             bytes
         };
         assert_eq!(parse(&whole), Some(Request::Named("Bob".into())));
+        assert_eq!(parse(&[68, 0, 3, 0, 1]), Some(Request::House));
         let ours = |kind: u8, words: &str| {
             let mut bytes = vec![68, 0, 102, 0, 9, 0, 0, 0];
             bytes.extend(5u64.to_le_bytes());

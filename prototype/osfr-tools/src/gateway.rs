@@ -528,7 +528,7 @@ fn application_handler(body: &[u8]) -> &'static str {
         (Some(101), _) if matches!(body.get(2), Some(1 | 2 | 3 | 5)) => "game_room",
         (Some(141), Some(1 | 3 | 6 | 13)) | (Some(41), Some(129)) => "matchmaking",
         (Some(15), Some(1)) => "social_chat",
-        (Some(68), Some(1 | 100 | 102)) => "player_reports",
+        (Some(68), Some(1 | 3 | 100 | 102)) => "player_reports",
         (Some(67), Some(2 | 3)) => "quick_chat",
         (Some(26), Some(4 | 6 | 8 | 10 | 23)) => "npc_interaction",
         (Some(26), Some(19)) => "player_radial",

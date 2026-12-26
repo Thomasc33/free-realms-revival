@@ -62,6 +62,16 @@ pub(super) fn route(session: &Session, inner: &[u8], world: &SharedWorld) -> Opt
         Request::About { number, guid, kind, words } => {
             reports::answer(number, guid, book.take(from, guid, here(guid), kind, words, now))
         }
+        Request::House => {
+            let visited = session.gateway.gameplay().and_then(|gameplay| {
+                gameplay.visit_catalog()?.lot(gameplay.visiting_house()?).ok()
+            });
+            let owner = visited.map_or(0, |lot| lot.owner_guid);
+            let name = here(owner).map_or("the owner".into(), |owner| owner.person.name);
+            let words = "About the house they decorated.".into();
+            let outcome = book.take(from, owner, here(owner), Kind::NotSaid, words, now);
+            osfr_tools::chat::system(&outcome.line(&name))
+        }
         Request::Named(name) => {
             let online = || world.active_sessions.keys().copied().find(|guid| here(*guid).is_some_and(|here| here.person.name.eq_ignore_ascii_case(&name)));
             let guid = book.speaker(from.person.character, &name, now).or_else(online);
