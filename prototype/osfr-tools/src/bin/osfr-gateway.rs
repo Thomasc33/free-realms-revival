@@ -1796,11 +1796,13 @@ impl Session {
         children.retain(|child| {
             !party_routing::route(self, child, now_ms, world, membership, sessions)
         });
-        // The staff words see the whole message: one that came with others stays gameplay's.
-        if children.is_empty()
-            || self.fault.is_some()
-            || gm_powers_routing::chat(self, message, options, now_ms, world, membership, sessions)?
-        {
+        if children.is_empty() || self.fault.is_some() {
+            return Ok(());
+        }
+        gm_powers_routing::chat(
+            self, message, &mut children, options, now_ms, world, membership, sessions,
+        )?;
+        if children.is_empty() || self.fault.is_some() {
             return Ok(());
         }
         let rest;

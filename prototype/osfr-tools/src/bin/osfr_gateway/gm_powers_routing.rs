@@ -51,18 +51,23 @@ impl Actor {
 }
 
 /// The `realm` pre-route, before gameplay stages the message: count and log the developer
-/// commands this role may not run (moved here from `dispatch_message_inner`), then run a GM
-/// power typed on its own. `true`: handled, nothing else runs. `false`: gameplay takes the
-/// message, a refused word included, so its refusal line stays the existing one.
+/// commands this role may not run (moved here from `dispatch_message_inner`), once for the whole
+/// message. Then run the GM powers among its `children` and take them out: the client bundles a
+/// typed line with the telemetry of the same frame. What is left is gameplay's, a refused word
+/// included, so its refusal line stays the existing one. A fault stops the rest. When a power
+/// moved this character, the position reports of the same bundle go too: the client wrote them
+/// before it knew, and one near the new place would count as the arrival and put it back.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn chat(
     session: &mut Session,
     message: &[u8],
+    children: &mut Vec<Vec<u8>>,
     options: &Options,
     now_ms: u64,
     world: &mut SharedWorld,
     membership: &mut World,
     sessions: &mut SessionMap,
-) -> Result<bool, Box<dyn std::error::Error>> {
+) -> Result<(), Box<dyn std::error::Error>> {
     for _ in 0..session.gateway.denied_dev_commands(message)? {
         world
             .security
@@ -77,7 +82,39 @@ pub(super) fn chat(
                 Some(session.id.0),
             );
     }
-    let requests = session.gateway.application_requests(message)?;
+    let place = |session: &Session| {
+        let state = session.gateway.state();
+        (state.zone_id, state.position)
+    };
+    let before = place(session);
+    let mut rest = Vec::with_capacity(children.len());
+    for child in std::mem::take(children) {
+        if session.fault.is_some() {
+            break;
+        }
+        if !word(session, &child, options, now_ms, world, membership, sessions)? {
+            rest.push(child);
+        }
+    }
+    if place(session) != before {
+        // A position report (125) or a jump (164), behind the wrapper's seven bytes.
+        rest.retain(|child| !matches!(child.get(7..9), Some([125 | 164, 0])));
+    }
+    *children = rest;
+    Ok(())
+}
+
+/// One child of a client message. `true`: it was a power this role may use, and is answered.
+fn word(
+    session: &mut Session,
+    child: &[u8],
+    options: &Options,
+    now_ms: u64,
+    world: &mut SharedWorld,
+    membership: &mut World,
+    sessions: &mut SessionMap,
+) -> Result<bool, Box<dyn std::error::Error>> {
+    let requests = session.gateway.application_requests(child)?;
     let [inner] = requests.as_slice() else {
         return Ok(false);
     };
@@ -91,9 +128,7 @@ pub(super) fn chat(
         .gateway
         .gameplay()
         .is_some_and(|game| game.may_run(key));
-    // A word bundled with other messages goes on to gameplay with them.
-    let alone = session.gateway.ordered_messages(message)?.len() == 1;
-    if !allowed || !alone || !session.gateway.is_world_loaded() {
+    if !allowed || !session.gateway.is_world_loaded() {
         return Ok(false);
     }
     let power = match parsed {

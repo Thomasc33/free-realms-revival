@@ -544,3 +544,71 @@ fn g5_following_or_flying_gm_is_never_flagged() {
         "the checks are back after fly off"
     );
 }
+
+/// The client puts a typed line into one bundle with the telemetry (family 194) and the poses of
+/// its frame. The power runs once and the others go on to gameplay; an ordinary player's word is
+/// refused and logged once.
+#[test]
+fn g5_a_staff_word_inside_a_bundle_runs_once_and_a_players_is_refused_once() {
+    if !test_support::bin_test_target("g5") {
+        return;
+    }
+    use AccountRole::{Admin, Player};
+    let mut rig = three("g5-bundle", [Admin, Player, Player]);
+    let telemetry = vec![194, 0, 2, 1, 0, 0, 0, 0x58, 0, 0, 0];
+    let word = |text: &str| osfr_tools::chat::local_request(&format!("realm {text}"));
+    let bundled = |rig: &mut Rig, first: &str, inner: &[Vec<u8>], now: u64| {
+        let guid = rig.guid(first);
+        let children: Vec<_> = inner.iter().map(|inner| wrap_application(inner)).collect();
+        rig.dispatch(guid, &osfr_tools::soe::group(&children), now).unwrap();
+        rig.drain(guid)
+    };
+    let count = |lines: &[String], start: &str| lines.iter().filter(|l| l.contains(start)).count();
+    let used = |rig: &Rig| {
+        let rows = rig.audit_rows("gm_power");
+        rows.iter().map(|row| row["action"].as_str().unwrap().to_owned()).collect::<Vec<_>>()
+    };
+    // Refusals are written in batches, each row with its count.
+    let refused = |rig: &mut Rig| {
+        rig.server.flush_security();
+        let rows = rig.audit_rows("dev_command_denial");
+        rows.iter().map(|row| row["count"].as_u64().unwrap()).sum::<u64>()
+    };
+
+    // An ordinary player: one refusal, one row, nothing done. The next line is still answered.
+    let before = pose(&rig, "Bravo");
+    let frame = [telemetry.clone(), word("goto Alpha Test"), telemetry.clone()];
+    let lines = system_lines(&bundled(&mut rig, "Bravo", &frame, 1_100));
+    assert_eq!(count(&lines, "does not allow"), 1, "{lines:?}");
+    assert_eq!(refused(&mut rig), 1);
+    assert_eq!(pose(&rig, "Bravo"), before);
+    assert!(used(&rig).is_empty());
+
+    // An admin: the power once. The pose the client took before the move changes nothing.
+    let away = [before.position[0] + 6.0, before.position[1], before.position[2] + 3.0];
+    walk(&mut rig, "Bravo", away, 2_000);
+    let old = pose(&rig, "Alpha");
+    assert_ne!(old.position, away, "fixture");
+    let mut report = vec![125, 0];
+    report.extend(old.guid.to_le_bytes());
+    for value in old.position.into_iter().chain(old.rotation) {
+        report.extend(value.to_le_bytes());
+    }
+    report.extend([0, 0]);
+    let frame = [telemetry.clone(), report.clone(), word("goto Bravo Test"), report];
+    let replies = bundled(&mut rig, "Alpha", &frame, 2_100);
+    assert_eq!(count(&system_lines(&replies), "Moved you to"), 1);
+    assert_eq!(location(&replies), [away], "one move, and no snap back");
+    assert_eq!(pose(&rig, "Alpha").position, away);
+    assert_eq!(used(&rig), ["goto"]);
+
+    // Two powers and a name nobody online has: each power once, and gameplay answers the name.
+    let alone = rig.realm("Alpha", "goto Nobody Here");
+    assert!(!alone.is_empty(), "gameplay answers it");
+    let frame =
+        [word("freeze Bravo Test"), word("goto Nobody Here"), telemetry, word("unfreeze Bravo Test")];
+    let lines = system_lines(&bundled(&mut rig, "Alpha", &frame, 2_200));
+    assert!(alone.iter().all(|line| count(&lines, line) == 1), "{lines:?}");
+    assert_eq!(used(&rig), ["goto", "freeze", "unfreeze"]);
+    assert_eq!(refused(&mut rig), 1, "an admin's words are not refused");
+}
