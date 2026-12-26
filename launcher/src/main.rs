@@ -140,6 +140,13 @@ struct ServerJob {
     pace: download::Pace,
 }
 
+impl ServerJob {
+    /// Files come in, which can be paused. What is here stays for the next time.
+    fn downloads(&self) -> bool {
+        self.progress.lock().is_ok_and(|progress| progress.phase == "Downloading")
+    }
+}
+
 /// The message line for a server job: `done` is its result once it has finished. `None` means
 /// nothing worth saying (the installed server is already the latest release).
 fn server_message(
@@ -919,9 +926,21 @@ impl Launcher {
         }
     }
 
+    fn own_selected(&self) -> bool {
+        self.servers.get(self.selected).is_some_and(Server::is_local) && self.launcher_dir.is_some()
+    }
+
+    /// The download of the own world stops, and what is here stays. PLAY goes on with it.
+    fn pause_world(&mut self) {
+        self.play_after_server = false;
+        if let Some(job) = &self.server_job {
+            job.cancel.store(true, Ordering::Relaxed);
+        }
+    }
+
     /// The PLAY button: the realm of this PC runs the bundled server, any other one only the client.
     fn play_selected(&mut self) {
-        if self.servers.get(self.selected).is_some_and(Server::is_local) && self.launcher_dir.is_some() {
+        if self.own_selected() {
             self.play_locally();
         } else {
             self.play();
@@ -1417,6 +1436,13 @@ impl Launcher {
             Some(text) if done.is_some() || (ours && text != self.message) => {
                 job.shown = text.clone();
                 self.message = text;
+            }
+            None if paused && self.client_job.is_none() => {
+                self.message = match job.had_server {
+                    true => "The update is paused. PLAY NOW! starts your world as it is.",
+                    false => "Download paused, and what is here stays. PLAY NOW! goes on with it.",
+                }
+                .into();
             }
             None if ours && !paused => self.message = job.before.clone(),
             _ => (),

@@ -1559,6 +1559,11 @@ impl Launcher {
         }
         ui.add_space(GAP);
         let cancels = self.start_is_slow();
+        // Only the player's own world waits for its files.
+        let own = self.own_selected();
+        let world = self.server_job.as_ref().filter(|_| own);
+        let pausing = world.is_some_and(|job| job.cancel.load(Ordering::Relaxed));
+        let pauses = !pausing && world.is_some_and(ServerJob::downloads);
         let label = if self.child.is_some() {
             "GAME RUNNING"
         } else if cancels {
@@ -1569,7 +1574,11 @@ impl Launcher {
             "PREPARING..."
         } else if self.patch_job.is_some() || self.patch_preview {
             "PATCHING..."
-        } else if let Some(job) = &self.server_job {
+        } else if pausing {
+            "PAUSING..."
+        } else if pauses {
+            "PAUSE DOWNLOAD"
+        } else if let Some(job) = world {
             // A79: PLAY waits for the server job; say so on the button, not only in the status line.
             if job.had_server {
                 "CHECKING..."
@@ -1582,7 +1591,7 @@ impl Launcher {
         let ready = self.pending.is_none()
             && self.pending_local.is_none()
             && self.child.is_none()
-            && self.server_job.is_none()
+            && world.is_none()
             && !self.moving.busy()
             && self.patch_allows_play()
             && (self.screenshot.is_none() || self.focus_play_on_start);
@@ -1591,7 +1600,7 @@ impl Launcher {
             &self.art,
             label,
             Vec2::new(width, PLAY_H),
-            ready || cancels,
+            ready || cancels || pauses,
             theme::ButtonSkin::Play,
         );
         self.record_focus(FocusTarget::Play, &play);
@@ -1600,9 +1609,12 @@ impl Launcher {
             self.focus_play_requested = true;
         }
         if play.clicked() {
-            match cancels {
-                true => self.cancel_start(),
-                false => self.play_selected(),
+            if cancels {
+                self.cancel_start();
+            } else if pauses {
+                self.pause_world();
+            } else {
+                self.play_selected();
             }
         }
         ui.add_space(GAP);
@@ -2503,6 +2515,20 @@ pub(super) mod update_popup_tests {
         app.poll_client();
         assert!(caption(&frame(&ctx, &mut app, vec![]), "PLAY NOW!").is_some());
         assert_eq!(Path::new(&app.client), folder);
+        assert!(app.message.contains("Your own world is not yet"), "{}", app.message);
+        // The own world still comes in: it can be paused, and nobody else's server waits for it.
+        let (tx, result) = mpsc::channel();
+        let progress = Arc::new(Mutex::new(Progress { phase: "Downloading", ..Default::default() }));
+        app.server_job = Some(ServerJob { cancel: Arc::default(), result, progress, had_server: false, shown: String::new(), before: String::new(), pace: Default::default() });
+        let own = std::mem::replace(&mut app.servers[app.selected].address, "203.0.113.7:20042".into());
+        assert!(caption(&frame(&ctx, &mut app, vec![]), "PLAY NOW!").is_some());
+        app.servers[app.selected].address = own;
+        let pause = caption(&frame(&ctx, &mut app, vec![]), "PAUSE DOWNLOAD").unwrap().center();
+        click(&ctx, &mut app, pause);
+        assert!(app.server_job.as_ref().unwrap().cancel.load(Ordering::Relaxed));
+        tx.send(Err("cancelled".into())).unwrap();
+        app.poll_server();
+        assert!(app.server_job.is_none() && app.message.starts_with("Download paused"), "{}", app.message);
         std::fs::remove_dir_all(folder).unwrap();
     }
 
