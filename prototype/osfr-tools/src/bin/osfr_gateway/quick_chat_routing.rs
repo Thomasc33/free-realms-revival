@@ -5,7 +5,7 @@ use osfr_tools::chat;
 
 /// (R) The original's wording is unknown.
 pub(super) const REPEAT_NOTICE: &str =
-    "You just said that! Repeated lines are held back for a moment.";
+    "That is too much like what you just said, so it was not sent. Wait a moment and try again.";
 
 impl Session {
     pub(super) fn route_quick_chat(

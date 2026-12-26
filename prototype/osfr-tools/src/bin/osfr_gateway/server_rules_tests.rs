@@ -312,17 +312,22 @@ fn server_rules_a_held_repeat_is_told_to_its_sender_alone() {
     let line = wrap_application(&bytes.unwrap());
     let notice = wrap_application(&osfr_tools::chat::system(quick_chat_routing::REPEAT_NOTICE));
     let (from, to) = (rig.guid("Bravo"), rig.guid("Charlie"));
+    // Said four times by the tenth second of a session that began 10 s ago: the next ones are held
+    // back for 30 s, however slow this computer is.
+    let session = rig.server.sessions.values_mut().find(|session| session.character_guid == from).unwrap();
+    session.session_start = Instant::now() - Duration::from_secs(10);
+    for at in [0, 1_000, 2_000, 4_000] {
+        assert!(session.spam_gate.allow(at, "Who wants to dance?"));
+    }
     let mut told = Vec::new();
-    for at in [1_000, 2_000, 3_000] {
+    for at in [1_000, 2_000] {
         rig.drain(from);
         rig.drain(to);
         rig.dispatch(from, &line, at).unwrap();
         let count = |rig: &mut Rig, guid| rig.drain(guid).iter().filter(|message| **message == notice).count();
         told.push((count(&mut rig, from), count(&mut rig, to)));
-        // The spam gate reads the real clock: a repeat within a second is held back.
-        std::thread::sleep(std::time::Duration::from_millis(social_chat::CHAT_SPEED_ANY_MS + 20));
     }
-    assert_eq!(told, [(0, 0), (1, 0), (0, 0)]);
+    assert_eq!(told, [(1, 0), (0, 0)]);
 }
 
 #[test]
