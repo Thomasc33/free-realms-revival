@@ -26,13 +26,27 @@ pub(crate) fn start(root: &Path, new: bool) -> Result<(), String> {
 /// (`save_moves::drop_left_locks`). A server that starts before would load for that minute and then refuse, so
 /// the start waits here and goes on by itself. `shown`: the seconds that are left, for the window.
 pub(crate) fn wait_for_left_locks(root: &Path, watch: &local::StartWatch, shown: &AtomicU64) -> Result<(), String> {
+    // (R) Every lock that is there now is old enough by then, but for one from the future.
+    wait_at_most(root, watch, shown, Duration::from_secs(62))
+}
+
+fn wait_at_most(root: &Path, watch: &local::StartWatch, shown: &AtomicU64, limit: Duration) -> Result<(), String> {
     let state = root.join("server").join("state");
+    let since = std::time::Instant::now();
     // A running server has such a lock for milliseconds only: look twice.
     let mut seen = false;
     while let Some(rest) = savesync::left_locks_go(&state) {
         watch.cancelled().map_err(|error| error.to_string())?;
+        let left = limit.saturating_sub(since.elapsed());
+        if left.is_zero() {
+            shown.store(0, Ordering::Relaxed);
+            // Any other is a new one: somebody uses this world, and the start says so.
+            return savesync::lock_from_the_future(&state).map_or(Ok(()), |lock| {
+                Err(format!("A file that the last game left has a date in the future, so your world cannot start. Check the clock of this computer. If it is right, delete this file, then press PLAY again: {}", lock.display()))
+            });
+        }
         if seen {
-            shown.store(rest.as_secs() + 1, Ordering::Relaxed);
+            shown.store(rest.min(left).as_secs() + 1, Ordering::Relaxed);
         }
         seen = true;
         std::thread::sleep(rest.min(Duration::from_millis(200)));
@@ -341,7 +355,8 @@ pub(crate) mod tests {
         let lock = own.server.join("state/identity.accounts.json.lock");
         fs::write(&lock, b"").unwrap();
         let made = |seconds: f32| {
-            let at = std::time::SystemTime::now() - Duration::from_secs_f32(seconds);
+            let (now, far) = (std::time::SystemTime::now(), Duration::from_secs_f32(seconds.abs()));
+            let at = if seconds < 0.0 { now + far } else { now - far };
             fs::File::options().write(true).open(&lock).unwrap().set_modified(at).unwrap();
         };
         let (watch, shown) = (local::StartWatch::default(), AtomicU64::new(0));
@@ -352,8 +367,13 @@ pub(crate) mod tests {
         assert_eq!(shown.load(Ordering::Relaxed), 0);
         own.prepare().unwrap();
         assert!(!lock.exists(), "the start took it away");
-        // CANCEL ends the wait, and the window heard how long it takes.
+        // One from the future counts as new, and is named when it stays.
         fs::write(&lock, b"").unwrap();
+        made(-3600.0);
+        let error = wait_at_most(&root, &watch, &shown, Duration::from_millis(500)).unwrap_err();
+        assert!(error.contains("clock") && error.contains("identity.accounts.json.lock"), "{error}");
+        // CANCEL ends the wait, and the window heard how long it takes.
+        made(0.0);
         std::thread::scope(|scope| {
             let waits = scope.spawn(|| wait_for_left_locks(&root, &watch, &shown));
             std::thread::sleep(Duration::from_millis(600));

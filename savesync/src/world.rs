@@ -22,7 +22,7 @@ use crate::{
     snapshot::{Entry, FORMAT, Kind, LINEAGE, MAX_BYTES, MAX_HEADER, is_json, kind},
     stats::{self, Curves},
 };
-pub use save_moves::left_locks_go;
+pub use save_moves::{left_locks_go, lock_from_the_future};
 use save_moves::{ACCOUNTS_LOCK, ACCOUNTS_WAIT, LOCK, PREVIOUS, READY, REPLACED, beside, drop_left_locks, open_lock};
 use serde::{Deserialize, Serialize};
 use std::{

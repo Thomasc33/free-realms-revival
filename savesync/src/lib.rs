@@ -23,7 +23,7 @@ pub use sealed::Sealed;
 pub use snapshot::{Character, Header, Id, Snapshot, Version};
 pub use stats::Sheet;
 pub use sync::{Choice, Done, Plan, Transport, carry_out, plan};
-pub use world::{left_locks_go, Backup, Check, Device, Imported, Replace, Times, World};
+pub use world::{left_locks_go, lock_from_the_future, Backup, Check, Device, Imported, Replace, Times, World};
 
 use sha2::{Digest, Sha256};
 

@@ -43,10 +43,19 @@ pub fn drop_left_locks(state: &Path) {
     }
 }
 
+/// One that never gets old enough, because its time is in the future.
+pub fn lock_from_the_future(state: &Path) -> Option<PathBuf> {
+    let ahead = |lock: &PathBuf| {
+        std::fs::metadata(lock).and_then(|found| found.modified()).is_ok_and(|made| made.elapsed().is_err())
+    };
+    change_locks(state).into_iter().find(ahead)
+}
+
 /// How long until [`drop_left_locks`] takes the last of them away; `None` when nothing is left to wait for.
 pub fn left_locks_go(state: &Path) -> Option<std::time::Duration> {
+    // One from the future is as good as new: the clock was changed, and nothing says how old it is.
     let ages = change_locks(state).into_iter().filter_map(|lock| {
-        std::fs::metadata(lock).and_then(|found| found.modified()).ok()?.elapsed().ok()
+        Some(std::fs::metadata(lock).and_then(|found| found.modified()).ok()?.elapsed().unwrap_or_default())
     });
     let rest = ages.filter(|age| *age <= LEFT_LOCK).map(|age| LEFT_LOCK - age).max()?;
     Some(rest + std::time::Duration::from_millis(1))
