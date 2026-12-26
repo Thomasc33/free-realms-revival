@@ -74,6 +74,14 @@ const CODE: &[(&[u8], &[u8])] = &[
         b"\xff\x15\x1c\xbe\x63\x10\x31\xc9\xe8\x57\xfd\xff\xff\x51\x8d\x8c\x24\x8c\x00\x00\
           \x00\x89\x07\xff\x15\x10\xbe\x63\x10",
     ),
+    // The Set Phase line (`104f8cd0`; question, button, what the opponent reads). A card you cannot
+    // pay for went back to the hand without a word.
+    (
+        b"Will you spend your coins, or end your Set Phase?|END|\
+          I'm deciding how to spend my coins in my Set Phase.",
+        b"Spend your coins, or end your Set Phase. Cards you can\
+          't pay for go back to your hand.|END|My Set Phase.\0",
+    ),
 ];
 /// More rows than the 9,756 of the art manifest; a pack past this is damaged.
 const MAX_ROWS: u32 = 1 << 20;
