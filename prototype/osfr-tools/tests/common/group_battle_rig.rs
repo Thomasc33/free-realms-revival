@@ -563,8 +563,7 @@ impl Rig {
     /// `who` sends the family-40 leave request and the server drops the party.
     pub fn leave_party(&mut self, who: u64) {
         let mut out = vec![40, 0, 3, 0];
-        out.extend(who.to_le_bytes());
-        name_record(&mut out, who);
+        out.extend([0; 8 + 5 * 4]); // as `00a7e110` sends it: no guid and an empty name
         self.bot(who)
             .send_message(&bot::wrap(&out), "40/3")
             .unwrap();

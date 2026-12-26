@@ -2398,8 +2398,8 @@ impl Session {
             SocialRequest::GroupResponse { token_id, accepted } => world
                 .social
                 .respond_group_invite(self.character_guid, token_id, accepted, now_ms),
-            SocialRequest::GroupKick(guid) => {
-                world.social.kick_from_group(self.character_guid, guid)
+            SocialRequest::GroupKick(name) => {
+                world.social.kick_named(self.character_guid, &name)
             }
         };
         messages
@@ -2807,11 +2807,16 @@ impl<'a> WireReader<'a> {
         }
         String::from_utf8(self.take(size)?.to_vec()).map_err(invalid_io)
     }
-    fn social_name(&mut self) -> io::Result<SocialName> {
+    /// NameData as the client writes it (`00a0e8f0`): three `i32` and two strings, either empty.
+    fn name_data(&mut self) -> io::Result<(String, String)> {
         for _ in 0..3 {
             self.i32()?;
         }
-        SocialName::new(self.string(128)?, self.string(128)?).map_err(invalid_io)
+        Ok((self.string(128)?, self.string(128)?))
+    }
+    fn social_name(&mut self) -> io::Result<SocialName> {
+        let (first, last) = self.name_data()?;
+        SocialName::new(first, last).map_err(invalid_io)
     }
     fn end(&self) -> io::Result<()> {
         if self.at == self.bytes.len() {
@@ -2834,7 +2839,7 @@ enum SocialRequest {
         token_id: u32,
         accepted: bool,
     },
-    GroupKick(u64),
+    GroupKick(SocialName),
 }
 
 fn parse_social_request(bytes: &[u8]) -> io::Result<Option<SocialRequest>> {
@@ -2859,9 +2864,11 @@ fn parse_social_request(bytes: &[u8]) -> io::Result<Option<SocialRequest>> {
             }
             SocialRequest::GroupInvite(target)
         }
+        // 40/3 writer `00a7dea0`: guid and NameData. The sender `00a7e110` fills neither, so the
+        // name is empty and the guid is no one's; who leaves is the session's own character.
         (40, 3) => {
             r.u64()?;
-            r.social_name()?;
+            r.name_data()?;
             SocialRequest::GroupLeave
         }
         // 40/4 client reader `009121e0`: the header, then `008fca60`, one byte and five dwords.
@@ -2877,10 +2884,16 @@ fn parse_social_request(bytes: &[u8]) -> io::Result<Option<SocialRequest>> {
             }
             SocialRequest::GroupResponse { token_id, accepted }
         }
+        // 40/6 writer `00a7dd50`: two guid/NameData pairs, a dword and a byte. The senders
+        // `00a7e1c0` and `00a7e2e0` fill only the second name and the dword.
         (40, 6) => {
-            let guid = r.u64()?;
-            r.social_name()?;
-            SocialRequest::GroupKick(guid)
+            r.u64()?;
+            r.name_data()?;
+            r.u64()?;
+            let target = r.social_name()?;
+            r.u32()?;
+            r.u8()?;
+            SocialRequest::GroupKick(target)
         }
         _ => return Ok(None),
     };

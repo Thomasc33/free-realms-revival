@@ -956,7 +956,25 @@ impl SocialService {
 
     /// Leave, kick and disconnect update state before emitting family-40 member-list messages.
     pub fn leave_group(&mut self, member_guid: u64) -> Result<Vec<SocialMessage>, SocialError> {
-        self.remove_group_member(member_guid, false)
+        self.remove_group_member(member_guid, None)
+    }
+
+    /// The client names the member to kick and sends no guid (`00a7e2e0`). A name that two
+    /// members share kicks nobody (R): the packet cannot say which of them was meant.
+    pub fn kick_named(
+        &mut self,
+        actor_guid: u64,
+        name: &SocialName,
+    ) -> Result<Vec<SocialMessage>, SocialError> {
+        let members = self.group_of(actor_guid).and_then(|group| self.group_members(group));
+        let mut named = members.unwrap_or_default().iter().copied().filter(|guid| {
+            self.profiles.get(guid).is_some_and(|profile| profile.name == *name)
+        });
+        let target = match (named.next(), named.next()) {
+            (Some(guid), None) => guid,
+            _ => 0, // never a member: refused with 40/7 as any other stranger
+        };
+        self.kick_from_group(actor_guid, target)
     }
 
     pub fn kick_from_group(
@@ -974,7 +992,7 @@ impl SocialService {
         if !group.members.contains(&target_guid) || actor_guid == target_guid {
             return Ok(vec![message(actor_guid, encode_group_result(7, 3))]);
         }
-        self.remove_group_member(target_guid, true)
+        self.remove_group_member(target_guid, Some(actor_guid))
     }
 
     pub fn disconnect(&mut self, guid: u64) -> Result<Vec<SocialMessage>, SocialError> {
@@ -983,7 +1001,7 @@ impl SocialService {
         self.group_invites
             .retain(|target, invite| *target != guid && invite.inviter_guid != guid);
         if self.member_group.contains_key(&guid) {
-            out.extend(self.remove_group_member(guid, false)?);
+            out.extend(self.remove_group_member(guid, None)?);
         }
         self.changing_job.remove(&guid);
         self.member_jobs.remove(&guid);
@@ -1235,7 +1253,7 @@ impl SocialService {
     fn remove_group_member(
         &mut self,
         member_guid: u64,
-        kicked: bool,
+        kicker: Option<u64>,
     ) -> Result<Vec<SocialMessage>, SocialError> {
         let group_id = self
             .member_group
@@ -1253,8 +1271,8 @@ impl SocialService {
                 && invite.inviter_guid != member_guid
                 && invite.group_id != group_id
         });
-        let event_packet = if kicked {
-            encode_group_kick(member_guid, &self.profiles[&member_guid].name)?
+        let event_packet = if let Some(kicker) = kicker {
+            encode_group_kick(&self.profiles[&kicker], &self.profiles[&member_guid])?
         } else {
             encode_group_leave(member_guid, &self.profiles[&member_guid].name)?
         };
@@ -1737,11 +1755,15 @@ fn encode_group_leave(guid: u64, name: &SocialName) -> Result<Vec<u8>, SocialErr
     Ok(out)
 }
 
-/// 40/6 reader `0093daf0` case 6: target guid pair and member NameData.
-fn encode_group_kick(guid: u64, name: &SocialName) -> Result<Vec<u8>, SocialError> {
+/// 40/6 reader `008fb4d0`: kicker, kicked (each guid and NameData), a dword and a byte. Handler
+/// `0093daf0` case 6 removes the SECOND guid and shows the first name as who did it.
+fn encode_group_kick(kicker: &SocialLists, kicked: &SocialLists) -> Result<Vec<u8>, SocialError> {
     let mut out = group_header(6);
-    out.extend_from_slice(&guid.to_le_bytes());
-    write_social_name(&mut out, name)?;
+    for person in [kicker, kicked] {
+        out.extend_from_slice(&person.character_guid.to_le_bytes());
+        write_social_name(&mut out, &person.name)?;
+    }
+    out.extend_from_slice(&[0; 5]); // (R) the handler does not use the dword; the byte is a flag
     Ok(out)
 }
 

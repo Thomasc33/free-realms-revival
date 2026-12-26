@@ -275,18 +275,124 @@ pub(super) fn response(from: usize, to: usize, invite_id: u32, accepted: bool) -
     out
 }
 
-fn leave(index: usize) -> Vec<u8> {
+/// The client's own leave (`00a7e110`): the constructor leaves the guid unset and the name empty.
+fn leave() -> Vec<u8> {
     let mut out = group_header(3);
-    out.extend_from_slice(&GUIDS[index].to_le_bytes());
-    put_name(&mut out, index);
+    out.extend_from_slice(&0xDEAD_BEEF_0BAD_F00D_u64.to_le_bytes());
+    out.extend_from_slice(&[0; 5 * 4]);
     out
 }
 
+/// The client's own kick (`00a7e2e0`): only the second name and the dword are filled.
 fn kick(index: usize) -> Vec<u8> {
     let mut out = group_header(6);
-    out.extend_from_slice(&GUIDS[index].to_le_bytes());
+    out.extend_from_slice(&[0; 8 + 5 * 4 + 8]);
     put_name(&mut out, index);
+    out.extend_from_slice(&7u32.to_le_bytes());
+    out.push(0);
     out
+}
+
+/// A, B and C in one party that A leads.
+fn party_of_three(rig: &mut Rig) -> u32 {
+    for member in [1, 2] {
+        let sent = send(rig, 0, &invite(0, member, 0));
+        let id = invited_id(&sent, member);
+        send(rig, member, &response(0, member, id, true));
+    }
+    rig.world.social.group_of(GUIDS[0]).unwrap()
+}
+
+/// The last 40/8 roster `index` got, as the guids in their order: the client's leader is the first.
+fn roster(sent: &[Delivery], index: usize) -> Vec<u64> {
+    let delivery = sent.iter().rfind(|delivery| {
+        delivery.recipient == SessionId(17 + index as u64) && family_sub(delivery) == (40, 8)
+    });
+    let bytes = inner(delivery.expect("a 40/8 roster"));
+    // One row: guid, three i32, "P30n", "", seven dwords, two flags, one dword.
+    let row = 8 + 12 + (4 + 4) + 4 + 28 + 2 + 4;
+    assert_eq!(bytes.len(), 8 + row * bytes[4] as usize);
+    (bytes[8..].chunks(row)).map(|row| u64::from_le_bytes(row[..8].try_into().unwrap())).collect()
+}
+
+#[test]
+fn the_clients_own_leave_removes_the_sender_and_the_others_see_it() {
+    if !super::tests::test_support::bin_test_target("t020") {
+        return;
+    }
+    let mut rig = rig("client-leave");
+    let group = party_of_three(&mut rig);
+    assert!(send(&mut rig, 1, &leave()[..31]).is_empty(), "a short packet changes nothing");
+    assert_eq!(rig.world.social.group_members(group), Some(GUIDS.as_slice()));
+
+    // The leader leaves: everyone gets 40/3 with the leaver, and the next in line leads.
+    let left = send(&mut rig, 0, &leave());
+    for index in 0..3 {
+        let notice = left.iter().find(|delivery| {
+            delivery.recipient == SessionId(17 + index) && family_sub(delivery) == (40, 3)
+        });
+        assert_eq!(&inner(notice.unwrap())[4..12], &GUIDS[0].to_le_bytes());
+    }
+    assert!(!has(&left, 0, 40, 8), "the leaver gets no roster of a party it is not in");
+    assert_eq!(roster(&left, 1), [GUIDS[1], GUIDS[2]]);
+    assert_eq!(roster(&left, 2), [GUIDS[1], GUIDS[2]]);
+    assert_eq!(rig.world.social.group_leader(group), Some(GUIDS[1]));
+    assert_eq!(rig.world.social.group_of(GUIDS[0]), None);
+
+    // One member remains: the party ends for both, and a second leave does nothing.
+    let left = send(&mut rig, 2, &leave());
+    assert!(has(&left, 1, 40, 3) && has(&left, 2, 40, 3));
+    assert!(!has(&left, 1, 40, 8));
+    assert_eq!(GUIDS.map(|guid| rig.world.social.group_of(guid)), [None; 3]);
+    assert!(send(&mut rig, 2, &leave()).is_empty());
+}
+
+#[test]
+fn the_clients_own_kick_finds_the_member_by_name() {
+    if !super::tests::test_support::bin_test_target("t020") {
+        return;
+    }
+    let mut rig = rig("client-kick");
+    assert_eq!(result_for(&send(&mut rig, 0, &kick(1)), 0, 7), Some(1), "no party");
+    let group = party_of_three(&mut rig);
+    let request = kick(2);
+    for end in 0..request.len() {
+        assert!(send(&mut rig, 0, &request[..end]).is_empty(), "cut at {end}");
+    }
+    assert!(send(&mut rig, 0, &[&request[..], &[0]].concat()).is_empty());
+    let mut long = request.clone();
+    long[52..56].copy_from_slice(&i32::MAX.to_le_bytes());
+    assert!(send(&mut rig, 0, &long).is_empty(), "a name length beyond the packet");
+    assert_eq!(result_for(&send(&mut rig, 1, &request), 1, 7), Some(2), "not the leader");
+    assert_eq!(result_for(&send(&mut rig, 0, &kick(0)), 0, 7), Some(3), "not oneself");
+    assert_eq!(rig.world.social.group_members(group), Some(GUIDS.as_slice()));
+
+    // Two members with one name: nobody is kicked, neither the right one nor the wrong one.
+    let name = |rig: &mut Rig, index: usize, first: &str| {
+        let profile = rig.world.social.profile_mut(GUIDS[index]).unwrap();
+        profile.name = SocialName::new(first, "").unwrap();
+    };
+    name(&mut rig, 1, NAMES[2]);
+    assert_eq!(result_for(&send(&mut rig, 0, &request), 0, 7), Some(3));
+    assert_eq!(rig.world.social.group_members(group), Some(GUIDS.as_slice()));
+    name(&mut rig, 1, NAMES[1]);
+
+    let sent = send(&mut rig, 0, &request);
+    // Reader `008fb4d0`: kicker, kicked, a dword and a byte, and nothing after them.
+    let mut want = group_header(6);
+    for index in [0, 2] {
+        want.extend_from_slice(&GUIDS[index].to_le_bytes());
+        put_name(&mut want, index);
+    }
+    want.extend_from_slice(&[0; 5]);
+    for index in 0..3 {
+        let notice = sent.iter().find(|delivery| {
+            delivery.recipient == SessionId(17 + index) && family_sub(delivery) == (40, 6)
+        });
+        assert_eq!(inner(notice.unwrap()), want);
+    }
+    assert_eq!(roster(&sent, 0), [GUIDS[0], GUIDS[1]]);
+    assert_eq!(rig.world.social.group_of(GUIDS[2]), None);
 }
 
 fn chat(channel: ChatChannel) -> Vec<u8> {
@@ -466,7 +572,7 @@ fn two_sessions_form_chat_and_leave_a_party_and_refusals_change_nothing() {
     assert!(send(&mut rig, c, &chat(ChatChannel::Group)).is_empty());
 
     // 40/3 leaves; with one member left the volatile party dissolves for both players.
-    let left = send(&mut rig, b, &leave(b));
+    let left = send(&mut rig, b, &leave());
     assert!(has(&left, a, 40, 3));
     assert!(has(&left, b, 40, 3));
     assert_eq!(rig.world.social.group_of(GUIDS[a]), None);
@@ -521,7 +627,7 @@ fn interleaved_invites_cannot_overlap_membership_or_group_chat() {
     assert_eq!(recipients(&a_chat), vec![rig.sessions[a].id.0]);
 
     // C leaving dissolves B's two-member party, not A's unrelated party.
-    send(&mut rig, c, &leave(c));
+    send(&mut rig, c, &leave());
     assert_eq!(rig.world.social.group_of(GUIDS[a]), Some(a_group));
     assert_eq!(rig.world.social.group_of(GUIDS[b]), None);
     assert_eq!(rig.world.social.group_of(GUIDS[c]), None);
