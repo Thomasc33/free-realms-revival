@@ -84,9 +84,16 @@ impl Chat {
 
     pub fn screen(&mut self, game: &mut Game, ui: &mut Ui, guild: u64, grouped: bool, tell: &mut Tell) {
         self.unread = 0;
-        let mut body = ui.window("Chat", super::GRID);
-        ui.tabs(body.top(ROW), &TABS.map(|tab| tab.1), &mut self.tab);
-        body.top(GAP);
+        // Beside the keyboard there is room for the line and for what was said, but not for the tabs.
+        let writing = ui.covered() > 0.0;
+        let named = TABS[self.tab.min(TABS.len() - 1)].1;
+        let mut body = ui.window(&if writing { format!("Chat: {named}") } else { "Chat".into() }, super::GRID);
+        if writing {
+            body.max.y = body.max.y.min(ui.open_room().max.y);
+        } else {
+            ui.tabs(body.top(ROW), &TABS.map(|tab| tab.1), &mut self.tab);
+            body.top(GAP);
+        }
         let channel = TABS[self.tab.min(TABS.len() - 1)].0;
         let mut write = body.bottom(ROW);
         body.bottom(GAP);
@@ -97,7 +104,7 @@ impl Chat {
         };
         let send = write.right(90.0);
         write.right(GAP);
-        if matches!(channel, Channel::Trade | Channel::LookingForGroup) {
+        if !writing && matches!(channel, Channel::Trade | Channel::LookingForGroup) {
             let hears = !self.off.contains(&channel);
             if ui.button(write.left(110.0), if hears { "Switch off" } else { "Switch on" }) {
                 if hears {
@@ -117,7 +124,13 @@ impl Chat {
         let ready = missing.is_none()
             && !self.text.trim().is_empty()
             && (channel != Channel::Tell || !self.to.trim().is_empty());
-        if ui.button_if(ready, send, "Send") || done && ready {
+        if writing && ui.button(send, "Done") {
+            ui.stop_writing();
+        } else if done && ready {
+            self.send(game, channel, guild);
+            // The next line follows at once. Return on an empty one ends it, as "Done" does.
+            ui.ask_with("social.line", &self.text);
+        } else if !writing && ui.button_if(ready, send, "Send") {
             self.send(game, channel, guild);
         }
         if let Some(missing) = missing {

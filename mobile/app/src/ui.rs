@@ -803,6 +803,11 @@ impl<'a> Ui<'a> {
         self.memory.asking = true;
     }
 
+    /// The keyboard may go. What was written stays in its line.
+    pub fn stop_writing(&mut self) {
+        self.memory.field = None;
+    }
+
     /// The line the player finished for [`Ui::ask`].
     pub fn written(&mut self, key: &str) -> Option<String> {
         self.news(key).filter(|(_, done)| *done).map(|(text, _)| text)
