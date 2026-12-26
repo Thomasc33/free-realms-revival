@@ -560,6 +560,31 @@
       ]
     },
     {
+      "id": "young_left",
+      "when": {
+        "objective_done": {
+          "id": "pests"
+        }
+      },
+      "if": [
+        {
+          "tag_alive": {
+            "tag": "spawn",
+            "min": 1
+          }
+        }
+      ],
+      "once": true,
+      "do": [
+        {
+          "say": {
+            "text_id": 416422,
+            "how": "notice_red"
+          }
+        }
+      ]
+    },
+    {
       "id": "clear_few",
       "when": {
         "every": {
@@ -871,6 +896,10 @@
     {
       "kind": "reconstructed",
       "evidence": "(R) Icon 898 is icon_ui_combatstart_panelgraphic_mushroommayhem.dds, the client's only card picture of a mushroom battle; The Mushroom Gigas shows it too."
+    },
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) The goal is ticked when the last pest falls, but the young of a split pest must fall too, a required goal without a row. If any still stand then, the fight says Global.Text 416422 'This fight isn't over yet! Use your attack and special ability to knock out the rest of the opponents!', the client's own line; that it belongs to this battle is a guess."
     }
   ]
 }

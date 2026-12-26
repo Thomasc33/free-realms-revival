@@ -3,7 +3,8 @@
 //! `field_battles.json` that have no fight file still playing as before.
 use osfr_tools::encounter::{
     EncounterEngine, EncounterPhase, FightFact,
-    director::{self, DirectorAct, fight::Kind},
+    brain::Act,
+    director::{self, DirectorAct, fight::{Action, GoalState, Kind, Trigger}},
 };
 use serde_json::{Value, json};
 
@@ -1143,16 +1144,23 @@ fn the_shipped_fights_load() {
     assert!(ids[1..ids.len() - 1].iter().all(|(_, enabled)| *enabled));
     for fight in &fights {
         assert!(fight.roster.len() <= director::fight::MAX_ACTORS);
-        // A goal without a text shows no row: the row above it would be ticked with the boss still
-        // up. The original texts of 14100 and 14104 name one side only, so theirs stay as they are.
-        let hidden = (fight.objectives.iter())
-            .find(|o| o.primary && o.text_id == 0 && o.target.actor.is_some());
-        assert!(
-            hidden.is_none() || [14100, 14104].contains(&fight.id),
-            "fight {}: no row shows the goal {:?}",
-            fight.id,
-            hidden.map(|o| &o.id)
-        );
+        // A required goal without a text shows no row: every row can be ticked with the fight still
+        // on. So the fight says a line then, on the goal before it or with what opens the goal.
+        for (i, goal) in fight.objectives.iter().enumerate().filter(|(_, o)| !o.bonus && o.text_id == 0) {
+            let before = fight.objectives[..i].iter().rfind(|o| !o.bonus).map(|o| &o.id);
+            let actor = goal.target.actor.as_ref().map(|key| format!("actor:{key}"));
+            let announced = fight.script.iter().any(|rule| {
+                let does = |wanted: &dyn Fn(&Action) -> bool| rule.steps.iter().any(|step| wanted(&step.action));
+                does(&|a| matches!(a, Action::Brain(Act::Say(_))))
+                    && (matches!(&rule.when, Trigger::ObjectiveDone { id } if Some(id) == before)
+                        || does(&|a| match a {
+                            Action::Brain(Act::Wake(tag)) => Some(tag) == actor.as_ref(),
+                            Action::SetObjective { id, state } => *id == goal.id && *state == GoalState::Active,
+                            _ => false,
+                        }))
+            });
+            assert!(announced, "fight {}: nothing tells of the goal {:?}, which has no row", fight.id, goal.id);
+        }
         // Texts that say all: opponents, robgoblins, hooligans, Thugawug Bandits. Their bosses are
         // of the same side, so the row may not be ticked while one stands.
         for goal in fight.objectives.iter().filter(|o| [76355, 42068, 75441, 101373].contains(&o.text_id)) {

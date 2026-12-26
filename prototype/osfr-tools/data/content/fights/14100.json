@@ -273,6 +273,12 @@
           "wake": {
             "tag": "actor:boss"
           }
+        },
+        {
+          "say": {
+            "text_id": 139350,
+            "how": "notice_red"
+          }
         }
       ],
       "once": true
@@ -442,6 +448,10 @@
     {
       "kind": "wiki",
       "evidence": "L1194 rule (owner 2026-11-12: the end-of-battle prize wheel depends on the player's class): the wheel is this battle's own fanbyte page 'When Plants Attack (FR Battle)' (Prize Wheel Rewards, one list per class plus its General Purpose part; cached lab/references/fanbyte-battles-20261112/When_Plants_Attack_FR_Battle.html). Each class's wheel holds its own items and the shared items; the coins are the page's."
+    },
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) The goal text names one side only and is ticked when the last wave falls, so the Hedge Knight is a required goal without a row. As it wakes the fight says Global.Text 139350 'Here comes a big one!', the client's own line; that it belongs to this battle is a guess."
     }
   ]
 }

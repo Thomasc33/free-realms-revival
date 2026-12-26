@@ -283,6 +283,12 @@
           "wake": {
             "tag": "actor:boss"
           }
+        },
+        {
+          "say": {
+            "text_id": 139350,
+            "how": "notice_red"
+          }
         }
       ],
       "once": true
@@ -318,6 +324,10 @@
     {
       "kind": "reconstructed",
       "evidence": "(R) No source gives this battle's prize wheel (no cached fanbyte page has one, and its guide record lists none), so the wheel is empty and the card shows none."
+    },
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) The goal text names one side only and is ticked when the last wave falls, so the Black Widow is a required goal without a row. As it wakes the fight says Global.Text 139350 'Here comes a big one!', the client's own line; that it belongs to this battle is a guess."
     }
   ]
 }
