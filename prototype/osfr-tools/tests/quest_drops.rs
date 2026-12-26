@@ -260,6 +260,8 @@ fn a_full_bag_loses_the_drop_and_says_so_without_crediting() {
                 .collect();
             digits.parse::<i32>().ok()
         })
+        // The fixture's own item table always has this quest crystal, whatever the start folder.
+        .chain([45_090])
         .find(|id| *id != FANG && owned.items.iter().all(|row| row.definition_id != *id))
         .expect("the fixture catalogue has an item the character does not hold");
 
