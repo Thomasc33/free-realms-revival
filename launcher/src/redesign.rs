@@ -2341,7 +2341,6 @@ impl Launcher {
 /// Under the empty list of names. Fixed breaks, as the texts around it.
 const NOBODY_NEW: &str = "Nobody new can join until you add names here. People who\nalready joined still can.";
 
-/// A purple panel's title, centred below its corner ornaments.
 fn text_width(fonts: &mut egui::epaint::text::FontsView<'_>, text: &str, font: &egui::FontId) -> f32 {
     text.chars().map(|c| fonts.glyph_width(font, c)).sum()
 }
@@ -2360,6 +2359,7 @@ fn shortened(fonts: &mut egui::epaint::text::FontsView<'_>, text: &str, font: &e
     format!("{}…", start.trim_end())
 }
 
+/// A purple panel's title, centred below its corner ornaments.
 pub(super) fn panel_title(ui: &mut egui::Ui, text: &str) {
     ui.vertical_centered(|ui| {
         ui.label(
