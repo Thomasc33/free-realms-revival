@@ -970,8 +970,8 @@ fn gateway_native_sell_pays_once_saves_and_survives_a_reconnect() {
     let saved = gateway.snapshot().gameplay.unwrap();
     let mut again = fixture.connect(saved);
     assert_eq!(inventory_of(&again), after);
-    // A reconnected player has no open shop, so the same sell is refused and pays nothing.
-    let replies = send(&mut again, &sell_packet(0, STACK_MANY, 1));
+    // A reconnected player has no open shop, so a sale to that vendor is refused and pays nothing.
+    let replies = send(&mut again, &sell_packet(NPC, STACK_MANY, 1));
     let done = completions(&replies);
     assert_eq!(done.len(), 1);
     assert_ne!(done[0].result, RESULT_OK);

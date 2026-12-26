@@ -1184,7 +1184,7 @@ impl NpcInteraction {
     }
 
     /// Session, range, length and merchant checks shared by Coin Store buys, sells and buy-backs.
-    fn check_coin_store(
+    pub(crate) fn check_coin_store(
         &self,
         packet: &[u8],
         zone_id: u32,

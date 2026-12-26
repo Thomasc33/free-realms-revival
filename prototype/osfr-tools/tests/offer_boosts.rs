@@ -53,6 +53,7 @@ fn game(balance: u32) -> Gameplay {
 fn game_at(root: &std::path::Path, balance: u32, player: &CharacterState) -> Gameplay {
     let mut state = Gameplay::load(root, None).unwrap().state();
     state.sc_wallet = Some(Wallet { balance, ..Wallet::default() });
+    state.inventory.coins += 1_000;
     let mut game = Gameplay::load(root, Some(state)).unwrap();
     game.initialize_world(player, 500).unwrap();
     game
@@ -204,6 +205,13 @@ fn captured_vehicle_offer_replaces_unlisted_ads_and_leaves_update_alone() {
 }
 
 fn hooligan_game(name: &str) -> (Gameplay, CharacterState, Vec<u8>) {
+    let (game, player, click, root) = hooligan_game_at(name);
+    std::fs::remove_dir_all(root).unwrap();
+    (game, player, click)
+}
+
+/// The same with its content folder left in place: a coin purchase reads it.
+fn hooligan_game_at(name: &str) -> (Gameplay, CharacterState, Vec<u8>, PathBuf) {
     let entrances = json("entrances.json");
     let door = entrances["entrances"].as_array().unwrap().iter()
         .find(|r| r["id"] == "hooligan_brawling_club").unwrap();
@@ -217,8 +225,7 @@ fn hooligan_game(name: &str) -> (Gameplay, CharacterState, Vec<u8>) {
         .join(format!("offer-{name}-{}", std::process::id()));
     content_copy::copy_release(&root);
     let game = game_at(&root, 3 * PRICE, &player);
-    std::fs::remove_dir_all(root).unwrap();
-    (game, player, click)
+    (game, player, click, root)
 }
 
 #[test]
@@ -329,6 +336,66 @@ fn a_running_battle_refuses_every_marketplace_order() {
     assert_ne!(order_result(&refused), 1);
     assert!(!refused.changed);
     assert_eq!(game.state().sc_wallet, before);
+}
+
+/// The Coin Shop window (merchant 0) buys and sells at home, and does neither in a fight.
+#[test]
+fn the_coin_shop_window_trades_at_home_but_not_in_a_battle() {
+    /// A row the shipped `stores.json` marks for this window: 270 coins, sells for 27.
+    const LISTED: i32 = 79_493;
+    const SEASIDE_DEED: u32 = 10_384;
+    let buy_listed = [
+        &[165, 0, 4, 0][..], &[0; 8], &u32::MAX.to_le_bytes(), &LISTED.to_le_bytes(), &[0; 4],
+        &1u32.to_le_bytes(),
+    ]
+    .concat();
+    let sell = |instance: i32| {
+        [&[165, 0, 5, 0][..], &[0; 8], &instance.to_le_bytes(), &1u32.to_le_bytes()].concat()
+    };
+    let result = |out: &Outcome| word(find(&out.replies, &[165, 0, 6, 0]).expect("a 165/6 answer"), 4);
+    let held = |game: &Gameplay| {
+        let bag = game.inventory_state();
+        bag.items.iter().find(|item| item.definition_id == LISTED).map(|item| item.id)
+    };
+
+    // At home both work.
+    let (mut game, player, _, root) = hooligan_game_at("coin-window-home");
+    let deed = game.handle_in_world(&buy(1, SEASIDE_DEED), &player, 510).unwrap();
+    assert_eq!(order_result(&deed), 1);
+    let lot = game.state().housing.unwrap().lots[0].lot_guid;
+    let enter = [&[127, 0, 19, 0][..], &lot.to_le_bytes(), &[0; 5]].concat();
+    let scene = game.handle_in_world(&enter, &player, 520).unwrap().scene_zoning.unwrap();
+    let home = CharacterState {
+        zone_id: u32::try_from(scene.id).unwrap(),
+        position: [scene.position[0], scene.position[1], scene.position[2]],
+        ..player
+    };
+    assert_eq!(game.visiting_house(), Some(lot));
+    assert_eq!(result(&game.handle_in_world(&buy_listed, &home, 530).unwrap()), 1);
+    let bought = held(&game).expect("the item is in the bag");
+    assert_eq!(result(&game.handle_in_world(&sell(bought), &home, 540).unwrap()), 1);
+    assert_eq!(held(&game), None);
+
+    // In a running fight neither does, and nothing changes hands.
+    std::fs::remove_dir_all(root).unwrap();
+    let (mut game, player, click, root) = hooligan_game_at("coin-window-fight");
+    assert_eq!(result(&game.handle_in_world(&buy_listed, &player, 600).unwrap()), 1);
+    let owned = held(&game).unwrap();
+    let mut card = game.handle_in_world(&click, &player, 700).unwrap();
+    dress(&mut game, &mut card);
+    let packet = find(&card.replies, &[41, 0, 114, 0]).unwrap();
+    let go = [&[41, 0, 108, 0][..], &packet[4..12], &[1, 0, 0, 0, 0, 0, 0, 0]].concat();
+    game.handle_in_world(&go, &player, 800).unwrap();
+    assert!(game.in_encounter());
+    let before = game.inventory_state().clone();
+    for request in [&buy_listed, &sell(owned)] {
+        let refused = game.handle_in_world(request, &player, 900).unwrap();
+        assert_ne!(result(&refused), 1);
+        assert!(!refused.changed);
+        assert!(find(&refused.replies, &[15, 0, 3, 0]).is_some(), "the player is told why");
+        assert_eq!(*game.inventory_state(), before);
+    }
+    std::fs::remove_dir_all(root).unwrap();
 }
 
 #[test]

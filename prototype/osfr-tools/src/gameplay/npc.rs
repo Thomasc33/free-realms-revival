@@ -1464,6 +1464,11 @@ impl Gameplay {
                 }
                 self.vehicle_buy_refusal(item, crate::le::u32(inner, 24)?)
             });
+            // The Coin Shop window names no merchant and opens anywhere, at home too, but a fight,
+            // a race or a minigame closes it. A vendor the player has open keeps its own checks.
+            let window_busy = matches!((subtype, inner.len()), (4, 28) | (5, 20))
+                && crate::le::u64(inner, 4) == Some(0)
+                && self.busy_outside_housing();
             if let Some(shop) = &mut self.npc_coin_shop {
                 let Some(interaction) = &mut self.npc_interaction else {
                     return Ok(None);
@@ -1486,7 +1491,15 @@ impl Gameplay {
                 // a purchase overwrote everything earned since (10-15 audit).
                 shop.sync_inventory(self.inventory.clone());
                 shop.sync_pet_room(self.pets.room());
-                let outcome = if let Some(code) = refusal {
+                let window_busy = window_busy
+                    && interaction
+                        .check_coin_store(inner, character.zone_id, character.position)
+                        .is_err();
+                let outcome = if window_busy && subtype == 5 {
+                    Ok(shop.refuse_sell(&request, crate::coin_shop::RESULT_FAILURE))
+                } else if window_busy {
+                    Ok(shop.refuse_coin_buy(&request, crate::coin_shop::RESULT_FAILURE)?)
+                } else if let Some(code) = refusal {
                     Ok(shop.refuse_coin_buy(&request, code)?)
                 } else {
                     interaction.handle_coin_store(shop, &request, character.zone_id, character.position)
@@ -1513,7 +1526,11 @@ impl Gameplay {
                             ..Outcome::default()
                         };
                         // The client's Sell page shows nothing for a refused sale.
-                        if subtype == 5
+                        if window_busy {
+                            out.replies.push(chat::system(
+                                "Finish what you are doing before you use the Coin Shop.",
+                            ));
+                        } else if subtype == 5
                             && outcome.result_code != crate::coin_shop::RESULT_SUCCESS
                         {
                             out.replies.push(chat::system(
