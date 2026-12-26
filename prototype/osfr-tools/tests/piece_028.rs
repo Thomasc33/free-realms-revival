@@ -604,7 +604,9 @@ fn duplicate_property_rows_are_refused_without_partial_adoption() {
     let current_path = fixture.path("current.snapshot.json");
     save_current(&source, &current_path);
     let mut legacy = legacy_form(&read_json(&current_path));
-    // Both rows claim property 1: one property id may be owned by one lot only.
+    // Both rows claim property 1 for one owner: a player owns a property once. (Two players may
+    // each own their copy of the same property.)
+    legacy["properties"][1]["owner_guid"] = json!(OWNER);
     legacy["properties"][1]["property_id"] = json!(1);
     legacy["properties"][1]["zone_id"] = json!(1);
     legacy["properties"][1]["name_id"] = json!(6514);
