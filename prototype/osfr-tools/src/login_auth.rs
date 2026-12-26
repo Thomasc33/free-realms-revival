@@ -141,12 +141,6 @@ impl LoginAuth {
         login_handle_hash(&self.challenges.get(nonce)?.handle).ok()
     }
 
-    /// The name this challenge was asked for.
-    pub fn challenge_handle(&self, nonce: &[u8]) -> Option<&str> {
-        let nonce: &[u8; 32] = nonce.try_into().ok()?;
-        Some(&self.challenges.get(nonce)?.handle)
-    }
-
     pub fn discard_challenge(&mut self, nonce: &[u8]) {
         if let Ok(nonce) = <&[u8; 32]>::try_from(nonce) {
             self.challenges.remove(nonce);

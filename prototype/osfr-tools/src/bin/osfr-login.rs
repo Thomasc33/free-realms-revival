@@ -333,9 +333,11 @@ struct Broker {
     /// New accounts per address, so that one peer cannot fill the account cap. Only on a server
     /// without a list of names: with one, the list keeps the accounts few.
     claims: IpLimiter,
-    /// Names that are not on the list, per address. A name on the list is all it takes to get in,
-    /// so somebody may guess them. An address with too many wrong ones waits with every new name,
-    /// also a right one, and gets the same answer for both: it learns nothing more by trying on.
+    /// Tries with a new name that did not get in, per address, on a server with a list. A name on the
+    /// list is all it takes to get in, so somebody may guess them. Every try is charged before the name
+    /// or the signature is looked at, and given back only when it got in: so the count does not tell
+    /// which names are listed. Over the limit every new name waits, a right one too, with the same
+    /// answer; a name that has an account already still answers differently.
     /// Friends can mistype several times, and guessing on is as slow as it was: one in 20 minutes.
     wrong_names: IpLimiter,
     /// The tries that had to wait: their nonce, when they came and when the next one may pass. Only who
@@ -492,13 +494,7 @@ impl Broker {
                         Some(enrollment) if account.is_none() => {
                             let passes = match &enrollment.handles {
                                 None => self.claims.allow(peer, now),
-                                Some(names) => {
-                                    let passes = self.wrong_names.wait(&peer, now).is_none();
-                                    if passes && !names.contains(self.auth.challenge_handle(nonce)?) {
-                                        self.wrong_names.allow(peer, now);
-                                    }
-                                    passes
-                                }
+                                Some(_) => self.wrong_names.allow(peer, now),
                             };
                             if !passes {
                                 // On a full server waiting would not help.
@@ -535,6 +531,9 @@ impl Broker {
                                     "{}",
                                     json!({"event":"account_enrolled","account_id":id,"peer":peer.to_string()})
                                 );
+                            }
+                            if result.is_ok() && enrollment.handles.is_some() {
+                                self.wrong_names.give_back(&peer);
                             }
                             result.map(|(token, claimed)| (token, claimed.or(account)))
                         }
@@ -1486,11 +1485,15 @@ mod tests {
         }
         /// A first login with a key of its own: whether it got in, and the nonce of the try.
         fn join(&mut self, name: &str, peer: u8, now: Instant) -> (bool, [u8; 32]) {
+            self.join_signing(name, name, peer, now)
+        }
+        /// Signed for another name than the asked one, the signature is wrong.
+        fn join_signing(&mut self, name: &str, signed: &str, peer: u8, now: Instant) -> (bool, [u8; 32]) {
             let asked = self.ask(&[&b"AUTH2\x01"[..], &(name.len() as u32).to_le_bytes(), name.as_bytes()].concat(), peer, now);
             let nonce: [u8; 32] = asked[33..65].try_into().unwrap();
             self.2 += 1;
             let key = SigningKey::from_bytes(&[self.2; 32]);
-            let signed = key.sign(&osfr_tools::login_auth::signing_message(&[1; 32], &nonce, name).unwrap());
+            let signed = key.sign(&osfr_tools::login_auth::signing_message(&[1; 32], &nonce, signed).unwrap());
             let proof = [&b"AUTH2\x02"[..], &nonce, key.verifying_key().as_bytes(), &signed.to_bytes()].concat();
             (self.ask(&proof, peer, now)[0] == 1, nonce)
         }
@@ -1529,7 +1532,7 @@ mod tests {
     }
 
     #[test]
-    fn a_listed_name_passes_the_limit_but_an_address_that_guesses_learns_nothing_more() {
+    fn a_listed_name_passes_the_limit_but_an_address_that_guesses_waits_with_every_new_name() {
         let friends = ["ann", "ben", "cat", "dan", "eve", "fay"];
         let (mut door, now) = (Door::new("listed", Some(&friends)), Instant::now());
         for typo in 0..4 {
@@ -1550,6 +1553,27 @@ mod tests {
             assert_eq!(door.why(&nonce, 7, now), (3, 20), "{name}");
         }
         assert!(door.join("fay", 8, now).0, "a friend elsewhere is not held");
+    }
+
+    #[test]
+    fn a_bad_signature_counts_alike_for_any_new_name_and_a_full_table_holds_strangers() {
+        let now = Instant::now();
+        // Two tries for each name: more would lock the name itself.
+        for names in [["ann", "ben", "cat", "dan", "eve"], ["one", "two", "three", "four", "five"]] {
+            let mut door = Door::new(names[0], Some(&["ann", "ben", "cat", "dan", "eve", "fay"]));
+            for name in names.iter().chain(&names) {
+                let (entered, nonce) = door.join_signing(name, "other", 7, now);
+                assert!(!entered && door.why(&nonce, 7, now).0 == 0, "{name}");
+            }
+            let (entered, nonce) = door.join("fay", 7, now);
+            assert!(!entered && door.why(&nonce, 7, now).0 == 3, "held after ten, listed or not");
+        }
+        let mut door = Door::new("full", Some(&["fay"]));
+        for peer in 1..=8 {
+            assert!(!door.join("wrong", peer, now).0);
+        }
+        assert!(!door.join("fay", 9, now).0, "no room to count this address");
+        assert!(door.join("fay", 1, now).0, "a known address goes on");
     }
 
     #[test]
