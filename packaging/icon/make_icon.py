@@ -5,7 +5,7 @@
 """Draw the Free Realms Revival icon: one leaf on a night-blue tile, in the launcher's woodland colours.
 
 Original artwork drawn from the numbers below; no game art is read. Writes icon.svg, icon.ico,
-icon-256.png and icon-512.png here, the installer pictures in ../windows/art, and the phone apps' icons.
+icon-256.png and icon-512.png here, the installer pictures in ../windows/art, and Android's leaf.
 Run: uv run packaging/icon/make_icon.py
 """
 from math import hypot
@@ -142,11 +142,8 @@ def main():
     images = [draw(s) for s in sizes]
     images[-1].save(HERE / "icon.ico", sizes=[(s, s) for s in sizes], append_images=images[:-1], bitmap_format="bmp")
 
-    # iOS wants one picture without transparency; Android moves a leaf before a tile of its own (res/drawable).
-    whole = gradient((1024, 1024), TILE)
-    leaf = phone(1024, 0.68)
-    whole.paste(leaf, (0, 0), leaf)
-    whole.save(MOBILE / "ios/FreeRealms/Assets.xcassets/AppIcon.appiconset/icon.png", optimize=True)
+    # Android moves a leaf before a tile of its own (res/drawable). The iPhone's icon has a script of its own:
+    # mobile/ios/icon/make_icon.py.
     phone(432, 0.46).save(MOBILE / "android/res/drawable-xxxhdpi/icon_leaf.png", optimize=True)
 
     # MSI pictures (Windows Installer draws its text over the white parts).
