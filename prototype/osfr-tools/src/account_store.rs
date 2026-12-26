@@ -188,9 +188,11 @@ pub struct AccountStore {
 
 /// (R) Cooperative single-writer lock for login, the gateway's staff writes and the offline CLI.
 /// Every writer acquires it before loading the store and holds it across one load-modify-save
-/// only (L042: login per request, not for its life). A stale lock is an operator recovery
-/// decision, never removed on age/PID alone. The second part keeps the whole folder in its place
-/// meanwhile (`save_lease::accounts`): without it the change could go into a new, empty `state/`.
+/// only (L042: login per request, not for its life). A stale lock is never removed on age or PID
+/// alone, but only by a program that also keeps the others out: `savesync::World::open`, which the
+/// launcher calls before it starts a server, and `freerealms-server` for the accounts. The second
+/// part keeps the whole folder in its place meanwhile (`save_lease::accounts`): without it the
+/// change could go into a new, empty `state/`.
 pub struct AccountStoreLock(PathBuf, #[expect(dead_code, reason = "held until the drop")] Option<std::fs::File>);
 
 /// (R) How long a writer waits out another writer's load-modify-save before reporting busy.

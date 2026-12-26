@@ -144,7 +144,7 @@ The order of the locks is the same on both sides:
 | 2 | `state.accounts.lock` | held for the whole operation. Every change of the accounts takes it for a moment, shared |
 | 3 | `state/characters/.osfr-gateway.lock` | held for the whole operation, in the new world too; on Windows looked at and let go |
 | 4 | `state/character.json.gateway.lock` | the same |
-| 5 | `state/identity.accounts.json.lock` | **never taken**, and it does not travel. It is a file whose existence is the lock, and one left by a crash would refuse every login |
+| 5 | `state/identity.accounts.json.lock`, and the same beside `shop-stock.json`, `marketplace-sales.json` and `redeem-codes.json` | never taken, and it does not travel. It is a file whose existence is the lock, and one left by a crash would refuse every login, or every limited shop item or code. **`World::open` removes one that is more than a minute old**, while it holds 1 to 4: whoever has such a lock holds 2 as well |
 
 Windows moves no folder in which a file is open, so 3 and 4 alone could not protect a move there. Elsewhere they keep out a
 server that does not know `state.lock`, but for one moment: between the two moves there is no `state/`. If such a server

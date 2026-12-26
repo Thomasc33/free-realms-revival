@@ -153,33 +153,35 @@ fn a_running_an_unfinished_and_a_hosted_world_are_left_alone() {
 }
 
 #[test]
-fn an_account_lock_goes_only_when_its_writer_is_certainly_gone() {
+fn a_lock_of_the_server_goes_only_when_its_writer_is_certainly_gone() {
     let scratch = Scratch::new();
     drop(pc_and_phone(&scratch));
     let root = scratch.join("pc");
-    let store = root.join("state/identity.accounts.json");
-    let lock = root.join("state/identity.accounts.json.lock");
     let open = || World::open(&root, device("PC", 1), None).map(drop);
-    let minutes_old = || {
-        let file = fs::File::options().write(true).open(&lock).unwrap();
-        file.set_modified(std::time::SystemTime::now() - Duration::from_secs(120)).unwrap();
-    };
+    for name in ["identity.accounts.json", "shop-stock.json", "marketplace-sales.json", "redeem-codes.json"] {
+        let store = root.join("state").join(name);
+        let lock = root.join(format!("state/{name}.lock"));
+        let minutes_old = || {
+            let file = fs::File::options().write(true).open(&lock).unwrap();
+            file.set_modified(std::time::SystemTime::now() - Duration::from_secs(120)).unwrap();
+        };
 
-    // In use by a program of this release, however long it takes.
-    let writer = AccountStoreLock::acquire(&store).unwrap();
-    minutes_old();
-    assert!(matches!(open(), Err(Error::Running)) && lock.exists());
-    drop(writer);
+        // In use by a program of this release, however long it takes.
+        let writer = AccountStoreLock::acquire(&store).unwrap();
+        minutes_old();
+        assert!(matches!(open(), Err(Error::Running)) && lock.exists(), "{name}");
+        drop(writer);
 
-    // By one from before 0.6.0, which holds nothing else.
-    fs::write(&lock, "pid=1\n").unwrap();
-    open().unwrap();
-    assert!(lock.exists() && AccountStoreLock::acquire(&store).is_err());
+        // By one from before 0.6.0, which holds nothing else.
+        fs::write(&lock, "pid=1\n").unwrap();
+        open().unwrap();
+        assert!(lock.exists() && AccountStoreLock::acquire(&store).is_err(), "{name}");
 
-    // Left by one that was killed.
-    minutes_old();
-    open().unwrap();
-    drop(AccountStoreLock::acquire(&store).unwrap());
+        // Left by one that was killed.
+        minutes_old();
+        open().unwrap();
+        drop(AccountStoreLock::acquire(&store).unwrap());
+    }
 }
 
 #[test]

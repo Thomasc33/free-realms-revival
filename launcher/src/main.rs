@@ -33,7 +33,7 @@ use osfr_launcher::{
     client_fixes::Choice,
     full_assets,
     interface_size::InterfaceSize,
-    local::{LocalRealm, LocalSettings, StartWatch},
+    local::{LocalRealm, LocalSettings, Servers, StartWatch},
     patch::{self, PatchReport, PatchSource, Progress},
     platform,
     release::{self, ReleaseSource},
@@ -331,7 +331,7 @@ fn client_text(client: &Path, content: &Path) {
 }
 
 /// T771: start the local servers, then prepare and launch the client against the local login port.
-/// The returned realm must live as long as the client.
+/// The returned realm must live as long as the client. `servers` is set before the first server starts.
 fn start_local(
     local: &LocalSettings,
     client: &Path,
@@ -340,7 +340,8 @@ fn start_local(
     fixes: Choice,
     protection: Protection,
     mut looks: modding::Start,
-    watch: &StartWatch,
+    watch: &Arc<StartWatch>,
+    servers: &mut Option<Servers>,
 ) -> Result<(Game, Option<Responder>, LocalRealm), String> {
     let realm_dir = auth::ensure_profile_directory(LOCAL_PROFILE)
         .map_err(auth_error_message)?
@@ -348,6 +349,7 @@ fn start_local(
     // The stock creator tables fail osfr-login's pin; the overlay goes into the client copy first.
     osfr_launcher::local::ensure_creator_overlay(client).map_err(|e| e.to_string())?;
     prepare_client(client, Some(&local.content), fixes, &looks)?;
+    *servers = Some(watch.servers());
     let (realm, faulty) = LocalRealm::start_with_mods(local, client, &realm_dir, watch)
         .map_err(|error| osfr_launcher::local::start_trouble(&error, !local.mods.is_empty()))?;
     if !faulty.is_empty() {
@@ -367,7 +369,7 @@ fn start_local(
     .with_portrait_upload(realm.gateway)?
     .with_full_screen(platform::main_screen());
     plan.apply()?;
-    watch.cancelled().map_err(|error| error.to_string())?;
+    watch.launching().map_err(|error| error.to_string())?;
     let (child, responder) = plan.launch(protection, login)?;
     Ok((child, responder, realm))
 }
@@ -1153,9 +1155,12 @@ impl Launcher {
         let watch = self.start_watch.clone();
         self.starting = self.servers.iter().find(|s| s.is_local()).map(|s| s.address.clone()).unwrap_or_default();
         self.message = starting("Starting the local realm...");
+        // Before the thread runs: a launcher that closes at once must wait for the last servers too.
+        let last = watch.servers();
         std::thread::spawn(move || {
             // The last servers still hold the ports and the characters.
-            watch.with_servers(|| stopping.map(std::thread::JoinHandle::join));
+            drop(stopping.map(std::thread::JoinHandle::join));
+            drop(last);
             let cancelled = || watch.cancelled().map_err(|error| error.to_string());
             let ready = cancelled().and_then(|()| ready_to_run()).and_then(|()| cancelled()).and_then(|()| {
                 watch.loading();
@@ -1165,13 +1170,12 @@ impl Launcher {
                 }
                 made
             });
-            // Until the result is sent: a realm in it that nobody takes stops there.
-            watch.with_servers(|| {
-                let done = ready.and_then(|()| cancelled()).and_then(|()| {
-                    start_local(&local, &client, locale.as_deref(), settings, fixes, protection, looks, &watch)
-                });
-                drop(sender.send(done));
+            let mut servers = None;
+            let done = ready.and_then(|()| cancelled()).and_then(|()| {
+                start_local(&local, &client, locale.as_deref(), settings, fixes, protection, looks, &watch, &mut servers)
             });
+            drop(sender.send(done)); // a realm in it that nobody takes stops here
+            drop(servers);
         });
     }
 
