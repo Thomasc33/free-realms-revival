@@ -141,7 +141,7 @@ fn a_job_switch_refreshes_what_the_games_window_may_join() {
     let profiles = state.profiles.as_mut().unwrap();
     profiles.unlocked.extend([MINER, COMBAT_JOB, WARRIOR]);
     profiles.active = MINER;
-    let curves = osfr_tools::profiles::load_curves(&field_battle_fixture::content_dir()).unwrap();
+    let curves = osfr_tools::profiles::load_curves(&field_battle_fixture::manifest_dir().join("data/release")).unwrap();
     profiles.experience.insert(COMBAT_JOB, curves[&COMBAT_JOB].xp_for(5));
     let mut game = preview_game_with(Some(state));
     let entry = game.initialize_world(&character(), 500).unwrap();
