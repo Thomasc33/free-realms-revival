@@ -62,7 +62,8 @@ impl Running {
                 if worked.elapsed() < QUIET {
                     continue;
                 }
-                // Quiet, but Wine answers: a message of its own, perhaps. That is the player's to read.
+                // Quiet, but Wine answers: a message of its own, perhaps. That is the player's to read. Or
+                // something else in the folder works, such as another game.
                 if wine.answers() {
                     return;
                 }
@@ -73,8 +74,8 @@ impl Running {
                     return; // it ended by itself
                 }
                 log::warn!("the game waits for a stuck Wine server");
-                let free = wine.unstick_game(process);
-                return watch.store(if free { FREE } else { PLAYS }, SeqCst);
+                wine.unstick();
+                return watch.store(FREE, SeqCst);
             }
         });
         Ok(Self { child, state })
