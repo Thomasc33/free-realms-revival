@@ -6,12 +6,12 @@
 //! `OSFR_RELEASE_VERSION` (the release tag without its "v") overrides the package version.
 use std::{env, fs, path::PathBuf, process::Command};
 
-const PRODUCT: &str = "Free Realms Expanded";
+const PRODUCT: &str = "Free Realms Revival";
 const SHIPPED: [(&str, &str); 4] = [
-    ("osfr-gateway", "Free Realms Expanded realm gateway"),
-    ("osfr-login", "Free Realms Expanded realm login"),
-    ("osfr-account", "Free Realms Expanded account tool"),
-    ("freerealms-server", "Free Realms Expanded server host tool"),
+    ("osfr-gateway", "Free Realms Revival realm gateway"),
+    ("osfr-login", "Free Realms Revival realm login"),
+    ("osfr-account", "Free Realms Revival account tool"),
+    ("freerealms-server", "Free Realms Revival server host tool"),
 ];
 
 fn main() {
