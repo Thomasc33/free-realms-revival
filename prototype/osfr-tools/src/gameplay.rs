@@ -2624,10 +2624,7 @@ impl Gameplay {
         // (`portal_games`). The rich veins (92-100) start only from their nodes, so this is their
         // one rank gate; the file's own game (no row named) asks none.
         if game.is_some_and(|game| self.job_level(gather.job()) < gather.rank_floor(game)) {
-            out.replies.push(chat::system(&format!(
-                "Your {} rank is too low for that game.",
-                gather.word()
-            )));
+            out.replies.push(chat::system(&gather.rank_refusal(game.unwrap_or(0))));
             return Ok(Some(out));
         }
         let Some(spec) = self.type8(gather).and_then(|e| e.spec_for(game)) else {

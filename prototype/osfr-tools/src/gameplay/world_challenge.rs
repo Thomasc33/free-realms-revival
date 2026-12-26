@@ -19,7 +19,6 @@ use crate::{
 
 const UNAVAILABLE: &str = "That challenge is not available right now.";
 const BUSY: &str = "Finish what you are doing before you start a challenge.";
-const JOB: &str = "You can't play this minigame because you don't have the required job.";
 const FAR: &str = "Move closer to the challenge giver, then try again.";
 const NO_ROOM: &str = "Not enough open ground. Try starting this challenge again.";
 const UNPAID: &str = "Your reward could not be paid.";
@@ -214,7 +213,8 @@ impl Gameplay {
                 .as_ref()
                 .is_some_and(|profiles| !profiles.state().unlocked.contains(&row.profile));
         if locked {
-            return Ok(refuse(JOB));
+            let job = crate::profiles::job_name(row.profile).unwrap_or("required");
+            return Ok(refuse(&format!("You need the {job} job to play this.")));
         }
         self.world_challenge.close_finished();
         let offer = self

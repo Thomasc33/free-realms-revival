@@ -215,10 +215,7 @@ impl Gameplay {
                     Ok(()) => {}
                 }
                 if self.job_level(gather.job()) < gather.rank_floor(game) {
-                    return Ok(refused(&format!(
-                        "Your {} rank is too low for that game.",
-                        gather.word()
-                    )));
+                    return Ok(refused(&gather.rank_refusal(game)));
                 }
                 let Some(spec) = self.type8(gather).and_then(|e| e.spec_for(Some(game))) else {
                     return Ok(refused("Gathering is not available in this campaign."));

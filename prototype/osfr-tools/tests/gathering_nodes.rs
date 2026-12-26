@@ -840,7 +840,10 @@ fn a_low_rank_miner_is_refused_at_the_rich_tin_and_gold_veins() {
         let refused = click(&mut gateway, fixture.node.guid, 2_000);
         assert_eq!(
             chat_text(&refused).trim_end(),
-            "Your Miner rank is too low for that game.",
+            format!(
+                "Your Miner rank is too low for that game. You need Miner level {}.",
+                mining::rank_floor(game.region.unwrap())
+            ),
             "{} refusal",
             game.node
         );

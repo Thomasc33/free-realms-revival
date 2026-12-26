@@ -340,6 +340,12 @@ impl Gather {
         }
     }
 
+    /// The refusal for a game above the player's rank: which job, and at which level.
+    pub fn rank_refusal(self, game: i32) -> String {
+        let (job, floor) = (self.word(), self.rank_floor(game));
+        format!("Your {job} rank is too low for that game. You need {job} level {floor}.")
+    }
+
     /// Capitalised job word used by the NPC refusal messages.
     pub(crate) fn word(self) -> &'static str {
         match self {

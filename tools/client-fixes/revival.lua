@@ -1,8 +1,12 @@
 -- Free Realms Revival additions, run once after the game's own interface scripts have loaded.
 -- 1. "Add Station Cash" gives free Station Cash and returns to the item instead of the card page.
 -- 2. The shop's "Sort By" menu gets the options the client fails to supply.
--- 3. Every way to the membership sales page, which sells nothing here, says that all are members.
-local CASH, closing, telling = "realm sc 5000", 0, 0
+-- 3. A game the player cannot start yet says which job and level it needs.
+-- 4. The "Press X" prompt follows a change of the window's size.
+-- 5. The help and video buttons, whose web pages are gone, say so in a message window.
+-- 6. Every way to the membership sales page, which sells nothing here, says that all are members.
+-- 7. The welcome window's "Update Notes" are ours instead of the hotfix of February 2014.
+local CASH, closing = "realm sc 5000", 0
 
 -- "Buy" and "Add Station Cash" enter the same state, so the pointer tells them apart.
 -- The shop window is always 1024 x 800.
@@ -40,17 +44,38 @@ DataSourceMethods.ParseDs = function(self, name, item, prop, keyval)
   return table.concat(rows, item)
 end
 
+-- Messages wait their turn: one at a time, and a few pictures late, because the welcome window and
+-- others close themselves right after their button was pressed.
+local messages, pause = {}, 0
+local function tell(title, text)
+  for _, waiting in ipairs(messages) do if waiting[1] == title then return end end
+  messages[#messages + 1], pause = { title, text }, 3
+end
+
+local function tellNext()
+  if #messages == 0 then return end
+  pause = pause - 1
+  if pause > 0 or UtilityWindow.isVisible then return end
+  local message = table.remove(messages, 1)
+  pcall(function()
+    UtilityWindow:Show()
+    UtilityWindow:SetText(message[1], message[2])
+  end)
+end
+
 local function membership(page)
   page = tostring(page)
   return page == MarketplaceEnum.MEMBERSHIP or page == MarketplaceEnum.MEMBERSHIP_SC
 end
 
--- Every "Membership" and "Upgrade" button of the interface opens the shop on that page. The welcome
--- window and others close themselves right after, so OnUpdate shows the message a moment later.
+-- Every "Membership" and "Upgrade" button of the interface opens the shop on that page.
 for _, name in ipairs({ "Show", "SetMarketplaceState" }) do
   local open = MarketplaceHandler[name]
   MarketplaceHandler[name] = function(self, page, ...)
-    if membership(page) then telling = 3 return end
+    if membership(page) then
+      tell("You are a member!", "Everyone is a member here, for free. Every job, quest and game is open to you.")
+      return
+    end
     return open(self, page, ...)
   end
 end
@@ -64,16 +89,7 @@ end
 local update = OnUpdate
 function OnUpdate(...)
   update(...)
-  if telling > 0 then
-    telling = telling - 1
-    if telling == 0 then
-      pcall(function()
-        UtilityWindow:Show()
-        UtilityWindow:SetText("You are a member!",
-          "Everyone is a member here, for free. Every job, quest and game is open to you.")
-      end)
-    end
-  end
+  tellNext()
   if closing > 0 then
     closing = closing - 1
     if closing == 0 then
@@ -81,4 +97,100 @@ function OnUpdate(...)
       if movie then pcall(movie.Invoke, movie, "hideItemPreview") end
     end
   end
+end
+
+-- The server only says yes or no for each game (CanPlayerJoin). The jobs follow the Games window's
+-- categories. The levels are the server's own, by activity id: `required_job_rank` in recipes.json and
+-- the rank floors in mining.rs and mail_sorting.rs.
+local JOBS = { [12] = "Chef", [14] = "Blacksmith", [15] = "Chef", [19] = "Miner", [21] = "Miner" }
+local RECIPES = { [12] = true, [14] = true, [21] = true }
+local MAIL = { [414] = true, [415] = true, [416] = true, [567] = true, [1037] = true, [1038] = true }
+local LEVELS = { [401] = 5, [402] = 9, [415] = 5, [416] = 9, [425] = 4, [427] = 4, [429] = 5, [434] = 15,
+  [438] = 16, [440] = 20, [443] = 4, [444] = 8, [445] = 10, [456] = 5, [458] = 5, [459] = 15, [462] = 10,
+  [465] = 10, [467] = 15, [471] = 15, [473] = 20, [475] = 20, [567] = 13, [573] = 15, [574] = 12,
+  [575] = 20, [576] = 16, [577] = 13, [578] = 17, [1037] = 13, [1038] = 5 }
+local BATTLES, GARAGE = 10, 1079
+
+local function anyOpen(category)
+  local rows = DsTable.Find("Activities.Category" .. category)
+  for row = 0, (rows and rows:GetRowCount() or 0) - 1 do
+    if tonumber(rows:GetData(row, Activities_col.CanPlayerJoin)) == 1 then return true end
+  end
+end
+
+local function needs(category, id)
+  local job = MAIL[id] and "Postman" or JOBS[category]
+  if job then
+    local text = "You need the " .. job .. " job"
+    if LEVELS[id] then text = text .. " at level " .. LEVELS[id] end
+    if RECIPES[category] then text = text .. " and the recipe" end
+    return text .. " to play this."
+  end
+  if id == GARAGE then return "You need the Kart Driver or Demo Derby Driver job to play this." end
+  if category == BATTLES and not anyOpen(category) then
+    return "You need a combat job to play this, for example Brawler."
+  end
+  return "This game is not open yet."
+end
+
+local populate = MinigameDetail.Populate
+function MinigameDetail.Populate(self, category, ...)
+  local find = self.GetSwf
+  local movie = find()
+  if not movie then return populate(self, category, ...) end
+  local reader = {}
+  function reader.Invoke(_, name, ...)
+    local values, count = { ... }, select("#", ...)
+    -- index, count, id, picture, name, description, 1, members, 0, two art files, CanPlayerJoin, ...
+    if name == "addHorzItem_lua" and values[12] == 0 then
+      local ok, text = pcall(needs, tonumber(category), tonumber(values[3]))
+      if ok then values[6] = text .. "\n\n" .. tostring(values[6] or "") end
+    elseif name == "setDisableText_lua" and values[1] == Ui.GetString("NoPlayMessage") then
+      values[1] = "You can't play this yet. The text above says what you need."
+    end
+    return movie:Invoke(name, unpack(values, 1, count))
+  end
+  self.GetSwf = function() return reader end
+  local ok, problem = pcall(populate, self, category, ...)
+  self.GetSwf = find
+  if not ok then error(problem, 0) end
+end
+
+-- The client places the prompt only when it comes up, so an open one stayed where the old size had it.
+local promptResize = InteractionPrompt.OnResize
+function InteractionPrompt.OnResize(self, ...)
+  promptResize(self, ...)
+  if self.isUp then self:Display() end
+end
+
+-- "Ask for Help" and the videos opened a web page inside the game. Those pages are gone, and the client crashed.
+-- Every way to the web page ends here: help on the screen's corner, in the menus and in minigames, and the old payment pages.
+function WebBrowserHandler.Show(self)
+  self.isMarket, self.isAddFundsChina, self.launchExternal, self.isNavigateUri, self.uri = false, false, false, false, nil
+  tell("Ask for Help", 'Press "Get started" in the Free Realms Revival launcher. The guide there helps with playing, hosting and problems.')
+end
+
+-- The minigames' "How to Play" page asks for this one, which the client never had.
+function Options.askForHelp() WebBrowserHandler:Show() end
+
+function VideoWindow.Show()
+  tell("Video", "This video is no longer online.")
+end
+
+local NOTES, BODY = "Version 0.7", "Welcome to Free Realms Revival 0.7. Every job, quest and game is free. "
+  .. "Found a bug? Tell us on the project page."
+
+local welcome = WelcomeHandler.Show
+function WelcomeHandler.Show(self, ...)
+  welcome(self, ...)
+  if self.isVisible then
+    pcall(function()
+      self:GetSwf():Invoke("showReleaseNotes", Ui.GetReleaseNotesBeenRead() and 1 or 0, NOTES, BODY,
+        (Ui.GetStringById(894)))
+    end)
+  end
+end
+
+function UpdateNotes.ShowReleaseNotes(self)
+  self:GetSwf():Invoke("setUpdateNotes", NOTES, BODY, (Ui.GetStringById(894)))
 end
