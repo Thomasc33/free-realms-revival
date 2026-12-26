@@ -745,12 +745,14 @@ fn the_straight_line_goes_around_a_wall() {
         let up = |p: [f32; 3]| [p[0], 7.0, p[2]];
         [[a, b, up(b)], [a, up(b), up(a)]]
     };
+    // A fence as low as the one beside Jones: a player does not get over it.
+    let fence = wall(-10.0, -6.0, 6.0).map(|face| face.map(|p| [p[0], p[1].min(3.45), p[2]]));
     let dir = temp_dir("wall");
     fs::create_dir_all(&dir).unwrap();
     let grid = terrain_support::surface([-50.0, -50.0], [150.0, 50.0], 20.0, |_, _| 3.0);
     fs::write(dir.join(format!("zone_{ZONE}.hgt")), grid.to_bytes()).unwrap();
     let mesh = osfr_tools::obstacles::ZoneObstacles::from_world_triangles(
-        [wall(40.0, -15.0, 12.0), wall(140.0, -90.0, 90.0), wall(25.0, -0.15, 0.15)].concat(), osfr_tools::obstacles::CELL_M).unwrap();
+        [wall(40.0, -15.0, 12.0), wall(140.0, -90.0, 90.0), wall(25.0, -0.15, 0.15), fence].concat(), osfr_tools::obstacles::CELL_M).unwrap();
     fs::write(dir.join(format!("zone_{ZONE}.obs")), mesh.to_bytes()).unwrap();
     let terrain = Terrain::load(&dir).unwrap();
     fs::remove_dir_all(&dir).unwrap();
@@ -770,6 +772,12 @@ fn the_straight_line_goes_around_a_wall() {
     // A post narrower than the walker, in the middle of the line.
     let points = ask([35.0, 3.0, 0.0, 1.0]);
     assert!(!blocked(&points), "{points:?}");
+    let points = ask([-30.0, 3.0, 0.0, 1.0]);
+    let over = |pair: &[[f32; 4]]| {
+        let at = |p: [f32; 4]| [p[0], p[1], p[2]];
+        terrain.obstacles().segment_blocked(ZONE, at(pair[0]), at(pair[1]), 0.0, 1.8)
+    };
+    assert!(!points.windows(2).any(over), "{points:?}");
     // A player who stood still for a while is led around it too, however often they ask.
     let mut path = Pathing::default();
     for round in 0..4 {

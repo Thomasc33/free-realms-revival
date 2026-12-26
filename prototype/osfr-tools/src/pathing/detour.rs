@@ -17,8 +17,10 @@ const CELL: f32 = 2.0;
 const NEAR_M: f32 = 3.5;
 /// Half a walker's width; the middle and both sides of a step must be free.
 const HALF_WIDTH_M: f32 = 0.5;
-/// What a walker steps over, and how tall it is: the values the enemies' chase uses.
-const STEP_UP_M: f32 = 0.5;
+/// (R) What a player steps over. The client's own height (`00b006d0`) comes from the actor's data
+/// and is not known. The fence beside Jones stops a player, and its low end is 0.45 m high.
+const STEP_UP_M: f32 = 0.3;
+/// How tall a walker is: the value the enemies' chase uses.
 const BODY_M: f32 = 1.8;
 /// The steepest climb, height per metre of ground.
 const MAX_CLIMB: f32 = 1.2;
