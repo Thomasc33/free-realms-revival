@@ -701,7 +701,7 @@ impl Catalogue {
     }
 
     /// A live row no player can ever start: nothing here runs it, or it is Treasure War while that
-    /// is closed. It stays known to Play (a forged request is refused) but is not listed.
+    /// is closed. It stays known to Play (a request is refused) but is not listed; see `listed`.
     fn shut_for_everyone(&self, row: &LiveRow, runner: Runner) -> bool {
         match runner {
             Runner::Closed => true,
@@ -712,11 +712,20 @@ impl Catalogue {
         }
     }
 
+    /// Whether a live row is sent. A shut one is, greyed, when its tile would have no row at all:
+    /// the client draws every tile of its own `ActivityCategories.txt`, and on a page without a row
+    /// PLAY! stays lit, hides the HUD and sends nothing (`00be7d80`), so no answer can undo it.
+    fn listed(&self, row: &LiveRow, runner: Runner) -> bool {
+        !self.shut_for_everyone(row, runner)
+            || !(self.live.iter())
+                .any(|(r, runs)| r.category == row.category && !self.shut_for_everyone(r, *runs))
+    }
+
     /// The tutorial a live row points at, or 0 when that row is not listed: the client must not
     /// offer a lesson that is missing from its own list.
     fn listed_tutorial(&self, id: u32) -> u32 {
         let listed = (self.live.iter())
-            .any(|(row, runner)| row.id == id && !self.shut_for_everyone(row, *runner));
+            .any(|(row, runner)| row.id == id && self.listed(row, *runner));
         if listed { id } else { 0 }
     }
 
@@ -842,7 +851,7 @@ impl Catalogue {
     /// One row writer for every row of one entry type; the layout is the client reader `00be63e0`.
     fn entry_list(&self, entry_type: u32, viewer: Viewer) -> Vec<u8> {
         let live = (self.live.iter())
-            .filter(|(row, runner)| !self.shut_for_everyone(row, *runner))
+            .filter(|(row, runner)| self.listed(row, *runner))
             .map(|(row, runner)| self.live_wire(row, *runner, viewer));
         let own = self
             .own_rows()

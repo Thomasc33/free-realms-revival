@@ -486,7 +486,7 @@ fn a_finished_battle_closes_and_play_works_again() {
 
 /// T504: the card-game rows ride the same 167/1/1 as everything else: the lobby, the 14 decks and
 /// the tutorial under Trading Card Game (category 11, client `ActivityCategories.txt` row 11).
-/// Treasure War (row 1078) is not listed while it is closed.
+/// Treasure War (row 1078), alone on its tile (category 26), is listed greyed while it is closed.
 #[test]
 fn world_entry_lists_the_card_game_rows() {
     const TRADING_CARD: u32 = 11;
@@ -498,7 +498,8 @@ fn world_entry_lists_the_card_game_rows() {
         490, 491, 492, 494, 495, 496, 497, 498, 499, 500, 502, 503, 504, 505,
     ]);
     expected.push(1049);
-    assert!(rows.iter().all(|row| row.id != 1078), "a closed game is not listed");
+    let war: Vec<_> = rows.iter().filter(|row| row.id == 1078).collect();
+    assert!(matches!(war[..], [row] if row.category == 26 && !row.can_join), "listed once, closed");
     for id in expected {
         let mut listed = rows.iter().filter(|row| row.id == id);
         let row = listed
@@ -638,14 +639,15 @@ fn reload_battles_keeps_chess_soccer_and_card_rows() {
             .collect();
         assert_eq!(packets.len(), 2);
         (packets.into_iter().flat_map(decode_list))
-            .map(|row| (row.id, row.category))
+            .map(|row| (row.id, row.category, row.can_join))
             .collect::<Vec<_>>()
     };
     let at_startup = listed(&loaded);
-    // Treasure War (1078) is closed, so it is not listed.
+    // Treasure War (1078) is closed: listed greyed, as the only row of its tile.
     for id in card_ids().into_iter().chain([515, 72, 73, 18, 511, 195]) {
-        let listed = at_startup.iter().any(|row| row.0 == id);
-        assert_eq!(listed, id != 1078, "{id} at startup");
+        let row = at_startup.iter().find(|row| row.0 == id);
+        let row = row.unwrap_or_else(|| panic!("{id} at startup"));
+        assert!(id != 1078 || !row.2, "Treasure War is closed");
     }
     let reloaded = send(
         &mut gateway,

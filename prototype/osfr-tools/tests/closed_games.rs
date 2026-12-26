@@ -2,7 +2,8 @@
 //!
 //! A crafting row is shut only by its player: the job, the recipe and its rank. With all three
 //! every crafting row starts its own recipe, and what stays shut for everyone is a short list
-//! with a reason each, and is not listed. `realm exit` leaves a house lot the way the client's 127/10 does.
+//! with a reason each, and is not listed unless its tile would be empty. `realm exit` leaves a house
+//! lot the way the client's 127/10 does.
 use osfr_tools::{
     activity_portal,
     character_store::CharacterState,
@@ -161,29 +162,63 @@ fn each_weapon_runs_the_forging_row_the_client_names_after_it() {
     }
 }
 
-/// Only these two rows are shut for a player who has everything, and neither is listed, nor is
-/// the lesson offered as another race's tutorial; Play still refuses a forged request for them.
+/// Only these two rows are shut for a player who has everything. The lesson is not listed, nor
+/// offered as another race's tutorial. Treasure War is the only row of its tile, so it is listed
+/// greyed. Play refuses both.
 #[test]
-fn a_player_with_every_job_and_recipe_finds_no_listed_row_shut() {
+fn a_player_with_every_job_and_recipe_finds_only_treasure_war_shut() {
     let all = recipes().records.iter().filter_map(|recipe| recipe.recipe_id).collect();
     let mut game = veteran(all, &[]);
     let live: BTreeSet<u32> =
         activity_portal::load_live(&shipped()).unwrap().iter().map(|row| row.id).collect();
     let listed = joinable(&mut game);
-    let shut: Vec<&u32> = (listed.iter())
+    let shut: Vec<u32> = (listed.iter())
         .filter(|(id, open)| !**open && live.contains(id))
-        .map(|(id, _)| id)
+        .map(|(id, _)| *id)
         .collect();
-    assert_eq!(shut, Vec::<&u32>::new());
+    assert_eq!(shut, [TREASURE_WAR]);
     let missing: Vec<u32> = live.into_iter().filter(|id| !listed.contains_key(id)).collect();
-    assert_eq!(missing, [RACING_TUTORIAL, TREASURE_WAR]);
+    assert_eq!(missing, [RACING_TUTORIAL]);
     let out = game.handle_in_world(&REFRESH, &character(), 1_000).unwrap();
     let rows = out.replies.iter().filter(|reply| reply.starts_with(&[167, 0, 1, 1]));
     for row in rows.flat_map(|list| field_battle_fixture::decode_list(list)) {
         assert_ne!(row.tutorial, RACING_TUTORIAL, "row {} offers a missing lesson", row.id);
     }
-    for row in missing {
+    for row in [RACING_TUTORIAL, TREASURE_WAR] {
         assert!(!play(&mut game, row).changed, "row {row} starts nothing");
+    }
+}
+
+/// The client draws every tile of its `ActivityCategories.txt`. On a page without a row, PLAY! is
+/// lit, hides the HUD and sends nothing, so no tile may be empty, whatever this world runs.
+#[test]
+fn every_tile_of_the_games_window_has_a_row_whatever_the_world_runs() {
+    let tiles: BTreeSet<u32> = (10..=24).chain([26]).collect();
+    let mut game = veteran(BTreeSet::new(), &[]);
+    let out = game.handle_in_world(&REFRESH, &character(), 1_000).unwrap();
+    let lists = out.replies.iter().filter(|reply| reply.starts_with(&[167, 0, 1, 1]));
+    let shown: BTreeSet<u32> =
+        lists.flat_map(|list| field_battle_fixture::decode_list(list)).map(|row| row.category).collect();
+    assert!(shown.is_superset(&tiles), "the shipped world shows {shown:?}");
+
+    // Nothing runs: no battles, no card files, the wheel switched off. Then only the wheel.
+    let viewer = activity_portal::Viewer {
+        combat_job: true,
+        level: 20,
+        crafts: [20; 3],
+        postman: 20,
+        jobs: &BTreeSet::new(),
+        learned: &BTreeSet::new(),
+    };
+    let live = activity_portal::load_live(&shipped()).unwrap();
+    let wheel = live.iter().find(|row| row.category == 17).unwrap().id;
+    for (on, open) in [(None, vec![]), (Some(wheel), vec![wheel])] {
+        let world = activity_portal::Catalogue::default().with_live(live.clone(), on, vec![]).unwrap();
+        let lists = [world.list_packet(viewer), world.minigame_list_packet(viewer).unwrap()];
+        let rows: Vec<_> = lists.iter().flat_map(|list| field_battle_fixture::decode_list(list)).collect();
+        assert_eq!(rows.iter().map(|row| row.category).collect::<BTreeSet<_>>(), tiles);
+        let joinable: Vec<u32> = rows.iter().filter(|row| row.can_join).map(|row| row.id).collect();
+        assert_eq!(joinable, open);
     }
 }
 
@@ -391,6 +426,7 @@ fn a_play_that_starts_nothing_gives_the_hud_back() {
             }
         }
     }
-    let never: Vec<&u32> = listed.difference(&started).collect();
-    assert!(never.is_empty(), "no row of these categories started: {never:?}");
+    // Only the tile of the closed Treasure War (26) has no row that starts.
+    let never: Vec<u32> = listed.difference(&started).copied().collect();
+    assert_eq!(never, [26], "categories without a row that starts");
 }
