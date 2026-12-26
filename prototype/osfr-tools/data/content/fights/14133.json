@@ -5,8 +5,8 @@
   "title_id": 438259,
   "description_id": 438260,
   "icon_id": 39979,
-  "difficulty": 4,
-  "entry": {"starter": {"definition": "sunspark", "at": [3.8, 41.3, 1114.7], "roam": 0}, "quest_ids": [3958709], "min_combat_level": 9},
+  "difficulty": 3,
+  "entry": {"starter": {"definition": "sunspark", "at": [3.8, 41.3, 1114.7], "roam": 0}, "quest_ids": [3958709], "min_combat_level": 5},
   "place": {"zone": 1290, "arena": "gl_gloam_invasion", "arrive": [641, 61.05, 546], "heading": [-0.35, 0, -0.9], "exit_door": [646, 61.05, 550]},
   "rules": {
     "knockouts": 10,
@@ -229,6 +229,6 @@
       "kind": "reconstructed",
       "evidence": "(R) The original was one battle for everyone in the zone at a set time, with captains spread over it; here one group plays it on the academy height. Bodies of the captains and the way Gus falls are chosen; the client only says that he gave himself up. Numbers, spots, ranks, moves and rewards are chosen."
     },
-    {"kind": "reconstructed", "evidence": "(R) No source gives a level: 9, as the released battles of difficulty 4, so that the story can be played on from the battle before it (14129, level 5) without a long pause to level."}
+    {"kind": "reconstructed", "evidence": "(R) No source gives a level: 5, as the released battles of difficulty 3, so that the story can be played on from the battles before it (14130 and 14132) without a long pause to level."}
   ]
 }
