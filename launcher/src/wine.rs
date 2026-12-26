@@ -692,6 +692,17 @@ pub fn present(kind: Kind) -> bool {
     base().is_ok_and(|base| candidates(&choice(), &data(&base, kind), kind).iter().any(|program| program.is_file()))
 }
 
+/// (R) What Wine and its Windows folder still take on the disk, about 1 GB each. A Wine of the player's is there.
+pub fn room_to_come() -> u64 {
+    const EACH: u64 = 1_000_000_000;
+    if !platform::USES_WINE || prepared() {
+        return 0;
+    }
+    let kind = kind().unwrap_or(if mach9_runs_here() { Kind::Mach9 } else { Kind::Normal });
+    let folder = base().map_or(0, |base| patch::size_of(&data(&base, kind).join("prefix")));
+    EACH.saturating_sub(folder) + if present(kind) { 0 } else { EACH }
+}
+
 /// Download the pinned Wine into our own folder. It is unpacked only if its SHA-256 is right.
 pub fn download(kind: Kind, cancel: &AtomicBool) -> Result<()> {
     let build = build(platform::NAME, kind).ok_or("There is no Wine download for this computer.")?;

@@ -1481,11 +1481,12 @@ impl Launcher {
         // (R) The own world comes along, under 1 GB, less what an earlier try left.
         let world = self.own_world_missing();
         let extra = if world { 1_000_000_000_u64.saturating_sub(patch::size_of(&root.join("server").join(release::STAGE))) } else { 0 };
+        let extra = extra + osfr_launcher::wine::room_to_come();
         let needs = patch::client_needs(&root.join("client"), extra).unwrap_or(0);
         let short = free.filter(|free| *free < needs);
         self.room_told = short.is_some() && !self.room_told;
         if let Some(free) = short.filter(|_| self.room_told) {
-            let who = if world { "The game and your own world need" } else { "The game needs" };
+            let who = if extra > 0 { "The game and what comes with it need" } else { "The game needs" };
             self.message = format!("{who} about {:.1} GB free on this disk; you have {:.1} GB. Press again to download anyway.", (needs as f64 / 1e8).ceil() / 10.0, (free as f64 / 1e8).floor() / 10.0);
         }
         self.room_told

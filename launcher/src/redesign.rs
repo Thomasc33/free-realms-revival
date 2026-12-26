@@ -11,8 +11,12 @@ const CHIP_H: f32 = 40.0;
 const PLAY_H: f32 = 78.0;
 const NEWS_H: f32 = 32.0;
 const GAP: f32 = 10.0;
-/// (R) On the disk: the game, the own world, and room to work in.
-const DOWNLOAD_SIZE: &str = "About 3 GB to download, 6.5 GB on your disk";
+/// (R) On the disk: the game, the own world, and room to work in; elsewhere than on Windows Wine and its folder too.
+#[cfg(windows)]
+macro_rules! on_disk { () => { "6.5 GB" } }
+#[cfg(not(windows))]
+macro_rules! on_disk { () => { "8 GB" } }
+const DOWNLOAD_SIZE: &str = concat!("About 3 GB to download, ", on_disk!(), " on your disk");
 /// Keep the original content inset inside the brass corner caps.
 pub(super) const PANEL_PAD: f32 = 36.0;
 /// The play dock: realm chip, PLAY and the latest-news pill.
@@ -2329,14 +2333,14 @@ pub(super) fn guide_item() -> osfr_launcher::release::NewsItem {
 }
 
 /// v0.3.12: the welcome popup's text (`welcome_window`); the full guide is [`GUIDE`].
-const WELCOME: &str = "\
+const WELCOME: &str = concat!("\
 Welcome back to the Realms! Free Realms Revival brings the game back on your own computer, and your friends can join you.
 
 ### Here's where we're at
 It's an early preview. Hundreds of quests, the combat jobs, battles, dungeons and minigames are in, and every update brings more. Some things are still rough, so you will find bugs.
 
 ### Get playing in three steps
-**1.** Press **Download Client** on the Play tab (about 3 GB to download, 6.5 GB on your disk). Already have the Free Realms client? Choose the folder with FreeRealms.exe instead.
+**1.** Press **Download Client** on the Play tab (about 3 GB to download, ", on_disk!(), " on your disk). Already have the Free Realms client? Choose the folder with FreeRealms.exe instead.
 
 **2.** Come back to **Play** and press **PLAY NOW!** If your own world is not here yet, the launcher downloads it first (under 1 GB). The first start can take a minute, and it makes your account.
 
@@ -2346,7 +2350,7 @@ It's an early preview. Hundreds of quests, the combat jobs, battles, dungeons an
 Tell us what breaks! Press **Report a problem** at the bottom of the launcher and write what you did and what happened. Old screenshots, videos and memories of where things stood help us put the world back together too.
 
 The **Get started** button at the bottom of the launcher has the full guide any time. Have fun!
-";
+");
 
 const GUIDE: &str = "\
 ## 1. Your game client
@@ -2616,7 +2620,9 @@ pub(super) mod update_popup_tests {
         let stage = root.join("server").join(osfr_launcher::release::STAGE);
         std::fs::create_dir_all(&stage).unwrap();
         std::fs::write(stage.join("a"), [1; 1000]).unwrap();
-        let needs = whole - 1000 + 1_000_000_000 - 1000;
+        let wine = osfr_launcher::wine::room_to_come();
+        assert!(if platform::USES_WINE { wine <= 2_000_000_000 } else { wine == 0 });
+        let needs = whole - 1000 + 1_000_000_000 - 1000 + wine;
         assert!(!app.warns_of_room(&root, None) && !app.warns_of_room(&root, Some(needs)));
         assert!(app.warns_of_room(&root, Some(needs - 1)) && app.message.ends_with("Press again to download anyway."), "{}", app.message);
         assert!(!app.warns_of_room(&root, Some(needs - 1)), "the second press");
