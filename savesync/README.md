@@ -4,7 +4,7 @@ A player plays solo on the PC, goes on with the same world on the phone, and com
 ours, and no silent loss: when both devices were played, the player chooses, and the other world is kept.
 
 This crate is the core. It has no user interface. The launcher (`launcher/src/moving.rs`) and the phone app
-(not published yet) use it;
+(`mobile/app/src/transfer.rs`, not published yet) use it;
 [Integration](#integration) says exactly what each must add.
 
 | Part | State |
@@ -159,8 +159,10 @@ they refuse. If a `state/` without any saves is there beside a waiting world all
 the backups and brings the waiting world in.
 If a trade or gift claim was cut off, the crate asks for one start of the game, which repairs it.
 
-**Different server versions.** A snapshot carries the server release that last wrote it. An older device refuses it and
-says "Update this device first", because the save loaders reject fields they do not know. A newer device accepts it. Once
+**Different server versions.** A snapshot carries the server release that last wrote it. A device whose
+release has a lower major or minor number refuses it and says "Update this device first", because the save loaders reject
+fields they do not know. The patch number does not count (`Version::plays`): 0.6.0 plays a world of 0.6.1, because a patch
+release never changes the save format, see `packaging/RELEASE.md`. A newer device accepts it. Once
 it has been played there, the older one must update too: say so before the first such import. One existing limit is
 the server's own: it refuses a save made with other game content, see
 [When the game content changes](#when-the-game-content-changes). A `Check` that loads the characters finds this before
@@ -425,7 +427,7 @@ world, for the device that decides; the PC gets the same in `Incoming`. Ask the 
    time, because the crate version of `osfr-tools` is always 0.1.0. `check` can call the loaders directly.
 2. Keep the phone's private login key and the sync code in Keychain or Keystore. Exclude the world folder from system
    backups, which copy it file by file, and give them the one file of `Sealed` instead. A phone that comes from a backup
-   needs a new login key and `World::forget_history` for a live world that came along.
+   needs a new login key and `World::forget_history` for a live world that came along (`mobile/app/src/backup.rs`).
 3. iOS: camera text (`NSCameraUsageDescription`) and local network text (`NSLocalNetworkUsageDescription`). Hold the screen
    awake during a transfer. For the folder: the system folder picker with a saved bookmark, and `NSFileCoordinator` inside an
    implementation of `folder::Files`.

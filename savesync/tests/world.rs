@@ -2,7 +2,7 @@
 mod common;
 use common::*;
 use osfr_tools::{account_store::AccountStoreLock, game_store, profiles};
-use savesync::{Error, Replace, Snapshot, Version, World};
+use savesync::{Device, Error, Replace, Snapshot, Version, World};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -105,18 +105,24 @@ fn an_older_copy_or_a_fork_never_replaces_a_world_by_itself() {
 }
 
 #[test]
-fn a_newer_server_is_refused_and_an_older_one_welcome() {
+fn a_newer_minor_release_is_refused_and_a_patch_or_an_older_one_welcome() {
     let scratch = Scratch::new();
     let (pc, _) = pc_and_phone(&scratch);
     let mut old = device("Phone", 2);
-    old.server = Version(0, 5, 0);
+    old.server = Version(0, 4, 9);
     let phone = World::open(&scratch.join("old"), old, None).unwrap();
     let error = phone.import(&snapshot(&pc), Replace::Chosen).unwrap_err();
     assert!(matches!(error, Error::NewerServer { .. }) && error.to_string().contains("Update this device first"));
     assert!(phone.snapshot().unwrap().is_none());
-    let mut new = device("Phone", 2);
-    new.server = Version(0, 6, 0);
-    World::open(&scratch.join("new"), new, None).unwrap().import(&snapshot(&pc), Replace::IfNewer).unwrap();
+    // The PC has 0.5.1.
+    for (name, server) in [("patch before", Version(0, 5, 0)), ("patch after", Version(0, 5, 2)), ("new", Version(0, 6, 0))] {
+        let phone = World::open(&scratch.join(name), Device { server, ..device("Phone", 2) }, None).unwrap();
+        phone.import(&snapshot(&pc), Replace::IfNewer).unwrap();
+        // What it plays carries its own release, and the PC takes it back unless that is a newer minor one.
+        play(&scratch.join(name), 3);
+        let back = snapshot(&phone);
+        assert_eq!((back.header().server, pc.accepts(back.header()).is_ok()), (server, server.1 == 5), "{name}");
+    }
 }
 
 #[test]

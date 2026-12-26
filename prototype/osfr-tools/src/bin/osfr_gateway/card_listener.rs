@@ -23,12 +23,13 @@
 //! `card_duel_settled` (L935: a win paid, with the row and the server-measured seconds),
 //! `card_command_unhandled` and `card_closed` with its reason. A ticket or session id is never in
 //! an event.
+use super::card_line::{CardLine, Stream};
 use super::*;
 use osfr_tools::card_service::{self, CardWindow};
 use serde_json::Value;
 use std::collections::VecDeque;
 use std::io::{ErrorKind, Read, Write};
-use std::net::{IpAddr, SocketAddr, TcpStream};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
 /// What a card login's ticket names: its character, that row's client scenario, the cards the
 /// character has earned, the decks it has built and its photo booth headshot (empty for none);
@@ -44,10 +45,12 @@ type Redeemed<Window = CardWindow> = Result<
     &'static str,
 >;
 
-/// What a connection hands back to `Server::poll_card`: single-player records and deck changes.
+/// What a connection hands back to `Server::poll_card`: single-player records, deck changes, and
+/// the packs an app's player buys.
 type Outbox<'a> = (
     &'a mut Vec<(CardWindow, card_service::SinglePlayerRecord)>,
     &'a mut Vec<(CardWindow, osfr_tools::card_game::DeckChange)>,
+    &'a mut Vec<(CardWindow, i32)>,
 );
 /// How much of a deck save that could not be read is logged.
 const DECK_LOG_BYTES: usize = 160;
@@ -66,7 +69,8 @@ const PER_PLAYER: usize = 2;
 /// (R) A connection that has not logged in this long after opening is closed.
 const LOGIN_DEADLINE_MS: u64 = 30_000;
 /// (R) A logged-in window pings every 10 s: this long silent, its PC is gone. Without it a dead
-/// connection holds one of the slots above until the realm restarts.
+/// connection holds one of the slots above until the realm restarts. An app's own line has no such
+/// limit: it ends with the app, which may sleep in a duel for as long as its world session lasts.
 const IDLE_DEADLINE_MS: u64 = 120_000;
 /// (R) A game sends two records, and each costs a staged session, so one poll takes this many.
 const MAX_RECORDS_PER_POLL: usize = 8;
@@ -82,7 +86,8 @@ const INBOX: usize = card_service::MAX_FRAME + 4;
 const LOGGED_PER_KIND: u32 = 16;
 
 pub(super) struct CardListener {
-    listener: TcpListener,
+    /// None in a phone's app, whose own lines are the only way in ([`CardListener::join`]).
+    listener: Option<TcpListener>,
     host: String,
     port: u16,
     connections: Vec<Connection>,
@@ -97,6 +102,10 @@ pub(super) struct CardListener {
     records: Vec<(CardWindow, card_service::SinglePlayerRecord)>,
     /// The decks logged-in connections saved or removed since the last drain.
     decks: Vec<(CardWindow, osfr_tools::card_game::DeckChange)>,
+    /// The packs an app's player asked for since the last drain, by item.
+    purchases: Vec<(CardWindow, i32)>,
+    /// Item, name and price of the packs an app offers: those the NPCs sell.
+    sales: Vec<(i32, u32, u32)>,
     /// T813: the lobby a login enters, from the launch block (none: the login stops there).
     lobby: Option<osfr_tools::card_game::Lobby>,
     /// The matches between two players (`Server::poll_card_matches`).
@@ -116,7 +125,7 @@ enum SyncStep {
 /// A nonblocking line that keeps what the peer cannot take yet: a match taken up again is sent in
 /// one go.
 struct Line {
-    stream: TcpStream,
+    stream: Stream,
     unsent: Vec<u8>,
 }
 
@@ -156,6 +165,8 @@ struct Connection {
     sync: SyncStep,
     /// The collection this login synced: the starter set plus what the character has earned.
     cards: Vec<osfr_tools::card_game::StarterCard>,
+    /// Only for an app.
+    sales: Vec<(i32, u32, u32)>,
     headshot: Vec<u8>,
     deck_commands: u32,
     avatar_requests: u32,
@@ -201,13 +212,13 @@ enum AnsweredKind {
     SinglePlayer,
 }
 
+type Settings = (u16, Option<osfr_tools::card_game::Lobby>, Vec<(i32, u32, u32)>);
+
 /// The card service settings the content asks for: the launch block's port and lobby, read from
 /// the same content directory the game server binds (`npc_content`). `None` when no content
 /// directory is named, the file has no launch block, or its port is 0 (the off switch). A launch
 /// block without a lobby still opens the service, with no lobby push after login.
-fn launch_settings(
-    options: &Options,
-) -> io::Result<Option<(u16, Option<osfr_tools::card_game::Lobby>)>> {
+fn launch_settings(options: &Options) -> io::Result<Option<Settings>> {
     let Some(dir) = options.content.as_deref() else {
         return Ok(None);
     };
@@ -215,18 +226,25 @@ fn launch_settings(
     let launch = osfr_tools::card_game::Content::load_optional(&dir)?.and_then(|cards| {
         cards
             .launch()
-            .map(|launch| (launch.port, launch.lobby.clone()))
+            .map(|launch| {
+                let sales = cards.pack_sales().into_iter().flat_map(|(_, rows)| rows).collect();
+                (launch.port, launch.lobby.clone(), sales)
+            })
     });
-    Ok(launch.filter(|(port, _)| *port != 0))
+    Ok(launch.filter(|(port, ..)| *port != 0))
 }
 
 /// The listener the card content asks for, on the gateway's own address (loopback, or the
 /// private address `--allow-lan` admits), with room for `players`. A port that cannot be bound is
-/// logged, not fatal.
-pub(super) fn open(options: &Options, players: usize) -> io::Result<Option<CardListener>> {
-    let Some((port, lobby)) = launch_settings(options)? else {
+/// logged, not fatal. Without `with_port` an app runs this server on a thread and brings its own
+/// lines.
+pub(super) fn open(options: &Options, players: usize, with_port: bool) -> io::Result<Option<CardListener>> {
+    let Some((port, lobby, sales)) = launch_settings(options)? else {
         return Ok(None);
     };
+    if !with_port {
+        return Ok(Some(CardListener { lobby, sales, ..CardListener::new(None, String::new(), 0) }));
+    }
     Ok(match CardListener::bind(options.bind.ip(), port) {
         Ok(mut card) => {
             println!("{}", json!({"event":"card_listening","port":card.port}));
@@ -252,19 +270,94 @@ impl CardListener {
         let listener = TcpListener::bind((ip, port))?;
         listener.set_nonblocking(true)?;
         let local = listener.local_addr()?;
-        Ok(Self {
+        Ok(Self::new(Some(listener), local.ip().to_string(), local.port()))
+    }
+
+    fn new(listener: Option<TcpListener>, host: String, port: u16) -> Self {
+        Self {
             listener,
-            host: local.ip().to_string(),
-            port: local.port(),
+            host,
+            port,
             connections: Vec::new(),
             room: MAX_SESSIONS * PER_PLAYER,
             turn: 0,
             events: Vec::new(),
             records: Vec::new(),
             decks: Vec::new(),
+            purchases: Vec::new(),
+            sales: Vec::new(),
             lobby: None,
             matches: Default::default(),
-        })
+        }
+    }
+
+    /// Take a line of the app that runs this server.
+    pub(super) fn join(&mut self, line: CardLine, now_ms: u64) {
+        self.admit(Stream::App(line), (Ipv4Addr::LOCALHOST, 0).into(), now_ms);
+    }
+
+    /// Dropping a refused stream closes it.
+    fn admit(&mut self, stream: Stream, peer: SocketAddr, now_ms: u64) {
+        if !self.has_room(peer.ip()) {
+            return;
+        }
+        let sales = if matches!(stream, Stream::App(_)) { self.sales.clone() } else { Vec::new() };
+        self.connections.push(Connection {
+            stream: Line { stream, unsent: Vec::new() },
+            sales,
+            peer,
+            inbox: Vec::new(),
+            opened_ms: now_ms,
+            window: None,
+            heard_ms: 0,
+            name: String::new(),
+            sync: SyncStep::Off,
+            cards: Vec::new(),
+            headshot: Vec::new(),
+            deck_commands: 0,
+            avatar_requests: 0,
+            avatar_uploaded: false,
+            unhandled: 0,
+            answered: Answered::default(),
+            match_commands: VecDeque::new(),
+            away: false,
+        });
+        self.events.push(json!({"event":"card_connected","peer":peer.to_string()}));
+    }
+
+    /// Tell an app at once what its player owns after a win or a purchase (`bought`: whether that
+    /// worked). A PC's card window learns it at its next login, as it always did.
+    fn renew(&mut self, window: CardWindow, earned: &[osfr_tools::card_game::StarterCard], bought: Option<bool>) {
+        let Some(lobby) = &self.lobby else { return };
+        let Some(c) = self.connections.iter_mut().find(|c| c.window == Some(window) && c.is_app()) else {
+            return;
+        };
+        let cards = osfr_tools::card_game::collection_with(&lobby.collection, earned);
+        let mut bodies: Vec<_> = bought.map(card_service::pack_bought).into_iter().collect();
+        if cards != c.cards {
+            c.cards = cards;
+            c.sync = SyncStep::Started;
+            bodies.push(card_service::sync_start(card_service::account_id(window.character), &c.cards));
+        }
+        c.tell(&bodies);
+    }
+
+    /// Tell an app what became of its change: the decks as they are saved now, if its session is still
+    /// there, and whether that is what it asked for.
+    fn decks_are(&mut self, window: CardWindow, decks: Option<&[osfr_tools::card_game::BuiltDeck]>, kept: bool) {
+        if let Some(c) = self.connections.iter_mut().find(|c| c.window == Some(window) && c.is_app()) {
+            // The starter deck is made of the first cards alone, as at the login.
+            let decks = decks.zip(self.lobby.as_ref());
+            let decks = decks.map(|(decks, lobby)| card_service::online_decks(&lobby.collection, decks));
+            c.tell(&decks.into_iter().chain([card_service::decks_kept(kept)]).collect::<Vec<_>>());
+        }
+    }
+
+    /// Tell an app what a won duel paid, if it counted.
+    fn duel_is(&mut self, window: CardWindow, started: i32, coins: Option<u32>) {
+        if let Some(c) = self.connections.iter_mut().find(|c| c.window == Some(window) && c.is_app()) {
+            c.tell(&[card_service::duel_settled(started, coins)]);
+        }
     }
 
     /// Accept and answer what has arrived. `redeem(ticket, character_id)` names the character a
@@ -275,40 +368,20 @@ impl CardListener {
         mut redeem: impl FnMut(&str, &str) -> Redeemed,
     ) {
         for _ in 0..4 {
-            let Ok((stream, peer)) = self.listener.accept() else {
+            let Some(Ok((stream, peer))) = self.listener.as_ref().map(TcpListener::accept) else {
                 break;
             };
-            // Dropping a refused stream closes it.
-            if self.has_room(peer.ip()) && stream.set_nonblocking(true).is_ok() {
-                self.connections.push(Connection {
-                    stream: Line { stream, unsent: Vec::new() },
-                    peer,
-                    inbox: Vec::new(),
-                    opened_ms: now_ms,
-                    window: None,
-                    heard_ms: 0,
-                    name: String::new(),
-                    sync: SyncStep::Off,
-                    cards: Vec::new(),
-                    headshot: Vec::new(),
-                    deck_commands: 0,
-                    avatar_requests: 0,
-                    avatar_uploaded: false,
-                    unhandled: 0,
-                    answered: Answered::default(),
-                    match_commands: VecDeque::new(),
-                    away: false,
-                });
-                self.events
-                    .push(json!({"event":"card_connected","peer":peer.to_string()}));
+            if stream.set_nonblocking(true).is_ok() {
+                self.admit(Stream::Port(stream), peer, now_ms);
             }
         }
         self.close_the_fullest();
         let (host, port) = (self.host.clone(), self.port);
-        let (events, records, decks) = (&mut self.events, &mut self.records, &mut self.decks);
+        let (events, records, decks, packs) =
+            (&mut self.events, &mut self.records, &mut self.decks, &mut self.purchases);
         let lobby = self.lobby.as_ref();
         self.connections.retain_mut(|c| {
-            let outbox = (&mut *records, &mut *decks);
+            let outbox = (&mut *records, &mut *decks, &mut *packs);
             let Some(reason) = c.serve(&host, port, now_ms, lobby, &mut redeem, events, outbox)
             else {
                 return true;
@@ -391,6 +464,22 @@ impl CardListener {
 }
 
 impl Connection {
+    fn is_app(&self) -> bool {
+        matches!(self.stream.stream, Stream::App(_))
+    }
+
+    /// A line that is gone is closed at the next poll.
+    fn tell(&mut self, bodies: &[Vec<u8>]) {
+        for body in bodies {
+            let _ = self.stream.write_all(&card_service::server_frame(body));
+        }
+    }
+
+    /// The answer to a deck command that goes no further: an app shows it, a PC's window has none.
+    fn deck_refused(&self) -> Vec<u8> {
+        if self.is_app() { card_service::decks_kept(false) } else { Vec::new() }
+    }
+
     fn character(&self) -> Option<u64> {
         self.window.map(|window| window.character)
     }
@@ -415,12 +504,12 @@ impl Connection {
         lobby: Option<&osfr_tools::card_game::Lobby>,
         redeem: &mut impl FnMut(&str, &str) -> Redeemed,
         events: &mut Vec<Value>,
-        (records, decks): Outbox<'_>,
+        (records, decks, packs): Outbox<'_>,
     ) -> Option<&'static str> {
         if self.window.is_none() && now_ms.saturating_sub(self.opened_ms) > LOGIN_DEADLINE_MS {
             return Some("deadline");
         }
-        if now_ms.saturating_sub(self.heard_ms.max(self.opened_ms)) > IDLE_DEADLINE_MS {
+        if !self.is_app() && now_ms.saturating_sub(self.heard_ms.max(self.opened_ms)) > IDLE_DEADLINE_MS {
             return Some("idle");
         }
         if self.stream.flush().is_err() {
@@ -466,7 +555,8 @@ impl Connection {
                 self.match_commands.push_back(body);
                 continue;
             }
-            match self.lobby_command(&body, lobby, events, (&mut *records, &mut *decks)) {
+            let outbox = (&mut *records, &mut *decks, &mut *packs);
+            match self.lobby_command(&body, lobby, events, outbox) {
                 Some(Ok(reply)) if reply.is_empty() || self.stream.write_all(&reply).is_ok() => {
                     continue;
                 }
@@ -576,6 +666,9 @@ impl Connection {
             bodies.push(card_service::sync_start(account, &self.cards));
             self.sync = SyncStep::Started;
         }
+        if !self.sales.is_empty() {
+            bodies.push(card_service::pack_offers(&self.sales));
+        }
         for body in bodies {
             if self
                 .stream
@@ -616,7 +709,7 @@ impl Connection {
         body: &[u8],
         lobby: Option<&osfr_tools::card_game::Lobby>,
         events: &mut Vec<Value>,
-        (records, decks): Outbox<'_>,
+        (records, decks, packs): Outbox<'_>,
     ) -> Option<io::Result<Vec<u8>>> {
         let window = self.window?;
         let character = window.character;
@@ -683,7 +776,7 @@ impl Connection {
                         let head = osfr_tools::trace::hex_prefix_len(body, false, DECK_LOG_BYTES);
                         events.push(json!({"event":"card_deck_unread","character":character,"head":head}));
                     }
-                    return Some(Ok(Vec::new()));
+                    return Some(Ok(framed(&self.deck_refused())));
                 };
                 let kept = deck.storable(&self.cards);
                 if log {
@@ -694,8 +787,10 @@ impl Connection {
                 }
                 if kept && allowed && decks.len() < MAX_RECORDS_PER_POLL {
                     decks.push((window, osfr_tools::card_game::DeckChange::Save(deck)));
+                    Ok(Vec::new())
+                } else {
+                    Ok(self.deck_refused())
                 }
-                Ok(Vec::new())
             }
             card_service::REQUEST_AVATAR_IMAGES => {
                 let ids = card_service::avatar_request(body).ok();
@@ -750,20 +845,24 @@ impl Connection {
                     && decks.len() < MAX_RECORDS_PER_POLL
                 {
                     decks.push((window, osfr_tools::card_game::DeckChange::Delete(id)));
+                    Ok(Vec::new())
+                } else {
+                    Ok(self.deck_refused())
                 }
-                Ok(Vec::new())
+            }
+            card_service::BUY_PACK if !self.sales.is_empty() => {
+                card_service::buy_pack_request(body).map(|item| {
+                    if packs.len() < MAX_RECORDS_PER_POLL {
+                        packs.push((window, item));
+                    }
+                    Vec::new()
+                })
             }
             // The client's own Complete after the sync: no reply.
             card_service::SYNC_COMPLETE => Ok(Vec::new()),
             _ => return None,
         };
-        Some(reply.map(|body| {
-            if body.is_empty() {
-                Vec::new()
-            } else {
-                card_service::server_frame(&body)
-            }
-        }))
+        Some(reply.map(|body| framed(&body)))
     }
 
     /// One `card_sync` event per connection: the collection sent, or already cached.
@@ -842,7 +941,20 @@ impl Connection {
     }
 }
 
+/// No body is no frame.
+fn framed(body: &[u8]) -> Vec<u8> {
+    if body.is_empty() { Vec::new() } else { card_service::server_frame(body) }
+}
+
 impl Server {
+    /// A line of the app that runs this server; without a card service it is dropped, which ends it.
+    pub(super) fn join_card(&mut self, line: CardLine) {
+        let now_ms = self.start.elapsed().as_millis() as u64;
+        if let Some(card) = &mut self.card {
+            card.join(line, now_ms);
+        }
+    }
+
     /// T770: serve the card service once per step.
     pub(super) fn poll_card(&mut self, now_ms: u64) {
         let Some(mut card) = self.card.take() else {
@@ -868,11 +980,29 @@ impl Server {
         }
         // Check at dispatch: a replacement login can arrive in the same poll as an
         // old socket's final commands. Neither its result nor its edits may carry over.
-        for (window, record) in card.records.drain(..) {
-            self.settle_card_record(window, &record, now_ms);
+        let mut settled = Vec::new();
+        for (window, record) in std::mem::take(&mut card.records) {
+            let coins = self.settle_card_record(window, &record, now_ms);
+            use card_service::SinglePlayerRecord as Record;
+            if (record.phase, record.result) == (Record::ENDED, Record::WON) {
+                card.duel_is(window, record.started, coins);
+            }
+            settled.push((window, None));
         }
-        for (window, change) in card.decks.drain(..) {
-            self.change_card_deck(window, change);
+        for (window, change) in std::mem::take(&mut card.decks) {
+            let kept = self.change_card_deck(window, change);
+            let game = self.card_session(window).and_then(|session| session.gateway.gameplay());
+            let decks = game.map(|game| game.built_decks());
+            card.decks_are(window, decks.as_deref(), kept);
+        }
+        for (window, item) in card.purchases.drain(..) {
+            settled.push((window, Some(self.buy_card_pack(window, item))));
+        }
+        for (window, bought) in settled {
+            let game = self.card_session(window).and_then(|session| session.gateway.gameplay());
+            if let Some(earned) = game.map(|game| game.earned_cards()) {
+                card.renew(window, &earned, bought);
+            }
         }
         self.poll_card_matches(card, now_ms);
     }
@@ -886,16 +1016,47 @@ impl Server {
         })
     }
 
-    /// Saves a deck the card window built or removed, staged like a single-player record.
-    fn change_card_deck(&mut self, window: CardWindow, change: osfr_tools::card_game::DeckChange) {
+    /// A pack bought inside an app's card game, with the player's coins, staged like a deck.
+    fn buy_card_pack(&mut self, window: CardWindow, item: i32) -> bool {
+        let Some(session) = self.card_session(window) else {
+            return false;
+        };
+        let mut staged = session.gateway.clone();
+        let Some(Ok(out)) = staged.gameplay_mut().map(|game| game.buy_listed_card_pack(item)) else {
+            return false;
+        };
+        if out.changed {
+            if save(&session.state_path, &staged.snapshot()).is_err() {
+                println!("{}", json!({"event":"card_pack_save_failed","character":window.character}));
+                return false;
+            }
+            session.gateway = staged;
+        }
+        for reply in out.replies {
+            if session.queue_shared_message(&wrap_application(&reply)).is_err() {
+                break;
+            }
+        }
+        out.changed
+    }
+
+    /// Saves a deck the card window built or removed, staged like a single-player record. False when
+    /// the save is not as the change asked.
+    fn change_card_deck(&mut self, window: CardWindow, change: osfr_tools::card_game::DeckChange) -> bool {
         let character = window.character;
         let Some(session) = self.card_session(window) else {
-            return;
+            return false;
         };
         use osfr_tools::card_game::{DeckChange, MAX_BUILT_DECKS, MIN_DECK_CARDS};
         let mut staged = session.gateway.clone();
         let Some(game) = staged.gameplay_mut() else {
-            return;
+            return false;
+        };
+        // Saving a deck as it is, or removing one that is not there, changes nothing and is well.
+        let named = |key: &String| game.built_decks().iter().filter(|deck| deck.id == *key || deck.name == *key).count();
+        let kept = match &change {
+            DeckChange::Save(deck) => game.can_keep_deck(deck),
+            DeckChange::Delete(key) => named(key) < 2,
         };
         // The client saves any deck without comment, so the player hears it here.
         let notice = match &change {
@@ -911,7 +1072,7 @@ impl Server {
         if game.change_built_deck(change) {
             if save(&session.state_path, &staged.snapshot()).is_err() {
                 println!("{}", json!({"event":"card_deck_save_failed","character":character}));
-                return;
+                return false;
             }
             session.gateway = staged;
         }
@@ -919,22 +1080,24 @@ impl Server {
             // A full queue only loses the notice.
             let _ = session.queue_shared_message(&wrap_application(&osfr_tools::chat::system(&line)));
         }
+        kept
     }
 
     /// L935: settle one single-player record in the character's session, in the order of every
     /// other server-initiated payout: stage the change on a copy, save it, adopt it, then queue
     /// the replies. The copy is adopted whenever the save is not needed, because a start record
     /// only moves the session's tracker. A record for a character with no session is dropped.
+    /// The coins that a win which counts has paid, once it is saved.
     fn settle_card_record(
         &mut self,
         window: CardWindow,
         record: &card_service::SinglePlayerRecord,
         now_ms: u64,
-    ) {
+    ) -> Option<u32> {
         let character = window.character;
-        let Some(session) = self.card_session(window) else {
-            return;
-        };
+        let session = self.card_session(window)?;
+        let purse = |gateway: &Gateway| gateway.gameplay().map_or(0, |game| game.inventory_state().coins);
+        let before = purse(&session.gateway);
         let mut staged = session.gateway.clone();
         let settled = match staged
             .gameplay_mut()
@@ -946,9 +1109,9 @@ impl Server {
                     "{}",
                     json!({"event":"card_duel_refused","character":character,"reason":error.to_string()})
                 );
-                return;
+                return None;
             }
-            None => return,
+            None => return None,
         };
         if settled.as_ref().is_some_and(|(_, out)| out.changed)
             && save(&session.state_path, &staged.snapshot()).is_err()
@@ -957,12 +1120,11 @@ impl Server {
                 "{}",
                 json!({"event":"card_duel_save_failed","character":character})
             );
-            return;
+            return None;
         }
         session.gateway = staged;
-        let Some((win, out)) = settled else {
-            return;
-        };
+        let coins = purse(&session.gateway).saturating_sub(before);
+        let (win, out) = settled?;
         for reply in out.replies {
             if session
                 .queue_shared_message(&wrap_application(&reply))
@@ -978,6 +1140,7 @@ impl Server {
                 "seconds":win.elapsed_seconds,"coins":win.coins
             })
         );
+        Some(coins)
     }
 
     /// The live session that minted a card login's launch ticket redeems it. T805: the retail
@@ -1024,7 +1187,94 @@ pub(super) mod tests {
         single_player_record, text, ticket_in,
     };
     use super::*;
+    use std::net::TcpStream;
     use std::time::Duration;
+
+    /// A phone's app plays over a line of its own: no port is open, and either end sees the other
+    /// one leave.
+    #[test]
+    fn an_app_has_the_card_service_without_a_port() {
+        let mut card = CardListener::new(None, String::new(), 0);
+        let (mut app, server) = card_line::line();
+        card.join(server, 1);
+        app.write_all(&frame(Some(ROUTING), &session_login("", "77"))).unwrap();
+        card.poll(2, refuse);
+        let mut length = [0; 4];
+        app.read_exact(&mut length).unwrap();
+        let mut body = vec![0; u32::from_be_bytes(length) as usize];
+        app.read_exact(&mut body).unwrap();
+        assert!(!read_results(&body).0, "the ticket is checked here too");
+        assert_eq!(app.read(&mut length).unwrap(), 0, "a refused login is closed");
+        assert_eq!(closed(&card), ["login_refused"]);
+        let (app, server) = card_line::line();
+        card.join(server, 3);
+        drop(app);
+        card.poll(4, refuse);
+        assert_eq!(closed(&card), ["login_refused", "eof"]);
+        assert!(card.connections.is_empty());
+        // An app that slept through a duel still has its line, and hears of a deck that is not kept.
+        let (mut app, server) = card_line::line();
+        card.join(server, 5);
+        let mut tickets = card_service::LaunchTickets::new(60_000);
+        let ticket = tickets.mint(7, 0).unwrap();
+        tickets.redeem(&ticket.to_string(), "", 1).unwrap().unwrap();
+        card.connections[0].window = tickets.window();
+        let mut unread = Vec::new();
+        card_service::put_headers(&mut unread, card_service::ADD_ONLINE_DECK, 1);
+        app.write_all(&frame(Some(ROUTING), &unread)).unwrap();
+        card.poll(5 + 10 * IDLE_DEADLINE_MS, refuse);
+        assert_eq!(card.connections.len(), 1);
+        let mut told = [0; 64];
+        let length = app.read(&mut told).unwrap();
+        assert_eq!(told[..length], card_service::server_frame(&card_service::decks_kept(false)));
+    }
+
+    /// The starter deck stays what it was at the login, however many cards were earned since.
+    #[test]
+    fn a_kept_deck_leaves_the_starter_deck_alone() {
+        if !test_support::bin_test_target("card") {
+            return;
+        }
+        use osfr_tools::card_game::{BuiltDeck, StarterCard};
+        let cards = |ids: std::ops::Range<i32>, copies| -> Vec<_> {
+            ids.map(|archetype_id| StarterCard { archetype_id, copies }).collect()
+        };
+        let mut card = open_with_launch(json!({
+            "port": 1, "ticket_ttl_ms": 60_000,
+            "lobby": {"group_id": 1, "lobby_type": 5, "role": 2,
+                "collection": [{"archetype_id": 100_009_946, "copies": 3}]},
+            "source": [{"kind":"reconstructed","evidence":"kept deck test"}]
+        }));
+        card.lobby.as_mut().unwrap().collection = cards(1..16, 3);
+        let built = BuiltDeck { id: "d".into(), name: "Mine".into(), cards: (1..16).flat_map(|id| [id; 3]).collect() };
+        let mut tickets = card_service::LaunchTickets::new(60_000);
+        let ticket = tickets.mint(7, 0).unwrap();
+        tickets.redeem(&ticket.to_string(), "", 1).unwrap().unwrap();
+        let window = tickets.window().unwrap();
+        let (mut app, server) = card_line::line();
+        card.join(server, 1);
+        app.write_all(&frame(Some(ROUTING), &session_login("", "77"))).unwrap();
+        // 45 of the starter and 160 earned are more than an app takes for one deck.
+        let earned = cards(100..260, 1);
+        card.poll(2, |_, _| Ok((window, None, earned.clone(), vec![built.clone()], Vec::new())));
+        let mut told = |card: &mut CardListener| {
+            card.poll(3, refuse);
+            let mut decks = Vec::new();
+            let mut length = [0; 4];
+            while app.read_exact(&mut length).is_ok() {
+                let mut body = vec![0; u32::from_be_bytes(length) as usize];
+                app.read_exact(&mut body).unwrap();
+                if card_service::class_id(&body).unwrap() == card_service::POPULATE_ONLINE_DECKS {
+                    decks.push(body);
+                }
+            }
+            decks
+        };
+        let at_login = told(&mut card);
+        card.decks_are(window, Some(std::slice::from_ref(&built)), true);
+        assert_eq!(told(&mut card), at_login);
+        assert_eq!(at_login, [card_service::online_decks(&cards(1..16, 3), &[built])]);
+    }
 
     fn listener() -> CardListener {
         CardListener::bind("127.0.0.1".parse().unwrap(), 0).unwrap()
@@ -1275,7 +1525,7 @@ pub(super) mod tests {
                 serde_json::to_vec(&cards).unwrap(),
             )
             .unwrap();
-            if let Some(card) = open(&options, MAX_SESSIONS).unwrap() {
+            if let Some(card) = open(&options, MAX_SESSIONS, true).unwrap() {
                 return card;
             }
         }
@@ -1787,7 +2037,7 @@ pub(super) mod tests {
         write(&cards);
         let mut options = test_support::options(scratch.state());
         options.content = Some(content.clone());
-        let (port, lobby) = launch_settings(&options)
+        let (port, lobby, _) = launch_settings(&options)
             .unwrap()
             .expect("a launch block asks for the card service");
         assert_eq!(port, 17_782);
@@ -1816,13 +2066,13 @@ pub(super) mod tests {
         });
         write(&cards);
         assert_eq!(
-            launch_settings(&options).unwrap().map(|(port, _)| port),
+            launch_settings(&options).unwrap().map(|(port, ..)| port),
             Some(17_783)
         );
         assert_eq!(
             launch_settings(&options)
                 .unwrap()
-                .and_then(|(_, lobby)| lobby),
+                .and_then(|(_, lobby, _)| lobby),
             None
         );
     }
@@ -2322,7 +2572,8 @@ pub(super) mod tests {
             name: "Old".into(),
             cards: vec![cards["launch"]["lobby"]["collection"][0]["archetype_id"].as_i64().unwrap() as i32],
         };
-        server.change_card_deck(stale, osfr_tools::card_game::DeckChange::Save(draft));
+        use osfr_tools::card_game::DeckChange;
+        assert!(!server.change_card_deck(stale, DeckChange::Save(draft.clone())));
         assert!(server.sessions[&key].gateway.gameplay().unwrap().built_decks().is_empty());
         let mut report = |server: &mut Server, record: Vec<u8>, now: u64| {
             window.write_all(&frame(Some(ROUTING), &record)).unwrap();
@@ -2337,6 +2588,16 @@ pub(super) mod tests {
             10_000,
         );
         assert_eq!(coins(&server), before, "a start record pays nothing");
+        // A save that fails pays nothing and keeps no deck, and the app hears both.
+        let state = |server: &mut Server, path| std::mem::replace(&mut server.sessions.get_mut(&key).unwrap().state_path, path);
+        let good = state(&mut server, shipped.join("card_game.json").join("below"));
+        let live = server.sessions[&key].gateway.gameplay().unwrap().card_window().unwrap();
+        assert_eq!(server.settle_card_record(live, &stale_record((2, 3, 1)), 80_000), None);
+        assert!(!server.change_card_deck(live, DeckChange::Save(draft.clone())));
+        state(&mut server, good);
+        assert_eq!(coins(&server), before);
+        assert!(server.change_card_deck(live, DeckChange::Save(draft)));
+        assert!(server.change_card_deck(live, DeckChange::Delete("Old".into())));
         report(
             &mut server,
             single_player_record(account, (2, 3, 1), started),

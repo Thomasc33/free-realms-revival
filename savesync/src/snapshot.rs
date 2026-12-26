@@ -53,6 +53,14 @@ impl<'de> Deserialize<'de> for Id {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Version(pub u32, pub u32, pub u32);
 
+impl Version {
+    /// Whether a server of this release can play a world last saved by `theirs`. The patch number does not
+    /// count: a patch release changes neither the save format nor what a save can name (`packaging/RELEASE.md`).
+    pub fn plays(self, theirs: Self) -> bool {
+        (theirs.0, theirs.1) <= (self.0, self.1)
+    }
+}
+
 impl fmt::Display for Version {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}.{}.{}", self.0, self.1, self.2)
@@ -425,6 +433,10 @@ mod tests {
     fn versions_compare_as_numbers() {
         let version = |text: &str| text.parse::<Version>().unwrap();
         assert!(version("v0.10.0") > version("0.9.9"));
+        let six = version("0.6.1");
+        assert!(["0.6.0", "0.6.1", "0.6.12", "0.5.9"].iter().all(|theirs| six.plays(version(theirs))));
+        assert!(!["0.7.0", "0.10.0", "1.0.0"].iter().any(|theirs| six.plays(version(theirs))));
+        assert!(version("1.0.0").plays(version("0.9.9")));
         assert!("0.1".parse::<Version>().is_err() && "v0.1.2.3".parse::<Version>().is_err());
     }
 }

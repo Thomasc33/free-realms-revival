@@ -841,7 +841,7 @@ fn login_reply_fields(success: bool, membership: bool, max_characters: i32) -> V
 
 /// SHA-256 of the login transport key; the key itself is never shipped, only taken from the
 /// player's own `FreeRealms.exe`.
-const CLIENT_KEY_SHA256: &str = "61af8e29bc4e31ee0d642b55aca16c14fe0e25c8996cbab7ee6e558c64fa28f1";
+pub const CLIENT_KEY_SHA256: &str = "61af8e29bc4e31ee0d642b55aca16c14fe0e25c8996cbab7ee6e558c64fa28f1";
 
 /// The 16-byte login key in a client executable, which keeps it as base64 between two zero bytes.
 pub fn client_key(exe: &[u8]) -> Option<[u8; 16]> {

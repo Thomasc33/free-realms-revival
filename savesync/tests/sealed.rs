@@ -52,8 +52,7 @@ fn a_sealed_world_is_replaced_whole_or_not_at_all() {
     let third = look(&world);
     sealed.put(&third).unwrap();
     assert_eq!((newest(), fs::read(&before).unwrap()), (third.header().revision, bytes));
-    let aside = fs::read_dir(&folder).unwrap().filter(|file| file.as_ref().unwrap().file_name().to_string_lossy().starts_with("aside-"));
-    assert_eq!(aside.count(), 1);
+    assert_eq!(fs::read_dir(folder.join("aside")).unwrap().count(), 1);
 
     // A disk that takes nothing.
     play(&root, 5);
@@ -74,6 +73,15 @@ fn a_sealed_world_is_replaced_whole_or_not_at_all() {
     assert!(sealed.put(&third).is_err() && fs::read(&current).unwrap() == newer);
     sealed.set_aside().unwrap();
     assert!(!sealed.any() && sealed.newest().unwrap().is_none());
+
+    // What waits there is handed over once it can be read, also from where earlier versions put it.
+    let old = fs::read_dir(folder.join("aside")).unwrap().map(|file| file.unwrap().path());
+    let old = old.filter(|file| file.to_string_lossy().ends_with("before.frworld")).next().unwrap();
+    fs::copy(&old, folder.join("aside-1-0-world.frworld")).unwrap();
+    let handed = std::cell::Cell::new(0);
+    sealed.hand_over(|_| Ok(handed.set(handed.get() + 1))).unwrap();
+    assert_eq!((handed.get(), old.exists(), folder.join("aside-1-0-world.frworld").exists()), (2, false, false));
+    assert_eq!(fs::read_dir(folder.join("aside")).unwrap().count(), 2, "what cannot be read waits");
 }
 
 /// The realm's goals and task boards, and a reward that could not be delivered yet.
@@ -128,7 +136,7 @@ fn nothing_that_is_not_on_the_list_is_sealed() {
     let (world, sealed) = (open(&root, "Phone", 1), Sealed::new(&folder));
     let state = root.join("state");
     fs::create_dir_all(state.join("mail")).unwrap();
-    for name in ["guilds.json", "characters/1.chat.json", "mail/1.json"] {
+    for name in ["guilds.json", "character.social.json", "character.chat.json", "characters/1.chat.json", "mail/1.json"] {
         fs::write(state.join(name), "{}").unwrap();
     }
     sealed.put(&look(&world)).unwrap();

@@ -1,4 +1,5 @@
 //! Stop and save requests from the program that runs this server on a thread.
+use super::card_line::{self, CardLine};
 use super::*;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
@@ -11,10 +12,12 @@ pub struct Control {
     stop: Arc<AtomicBool>,
     saved: Arc<AtomicBool>,
     players: Arc<Mutex<Vec<u64>>>,
+    refused: Arc<Mutex<Vec<u64>>>,
     jobs: Receiver<Job>,
+    cards: Receiver<CardLine>,
     pub(super) leases: Option<Vec<fs::File>>,
     /// Open the card game's port when the content asks for it.
-    pub(super) card_game: bool,
+    pub(super) card_port: bool,
 }
 
 /// The caller's end. Dropping it does not stop the server.
@@ -23,15 +26,25 @@ pub struct Handle {
     stop: Arc<AtomicBool>,
     saved: Arc<AtomicBool>,
     players: Arc<Mutex<Vec<u64>>>,
+    refused: Arc<Mutex<Vec<u64>>>,
     jobs: SyncSender<Job>,
+    cards: SyncSender<CardLine>,
 }
 
 pub fn control() -> (Handle, Control) {
     let (stop, saved) = <(Arc<AtomicBool>, Arc<AtomicBool>)>::default();
-    let players = Arc::<Mutex<Vec<u64>>>::default();
+    let (players, refused) = <(Arc<Mutex<Vec<u64>>>, Arc<Mutex<Vec<u64>>>)>::default();
     let (sender, jobs) = sync_channel(4);
-    let handle = Handle { stop: stop.clone(), saved: saved.clone(), players: players.clone(), jobs: sender };
-    (handle, Control { stop, saved, players, jobs, leases: None, card_game: true })
+    let (line, cards) = sync_channel(4);
+    let handle = Handle {
+        stop: stop.clone(),
+        saved: saved.clone(),
+        players: players.clone(),
+        refused: refused.clone(),
+        jobs: sender,
+        cards: line,
+    };
+    (handle, Control { stop, saved, players, refused, jobs, cards, leases: None, card_port: true })
 }
 
 impl Handle {
@@ -49,6 +62,20 @@ impl Handle {
     /// when a save fails.
     pub fn plays(&self, character: u64) -> bool {
         self.players.lock().unwrap_or_else(PoisonError::into_inner).contains(&character)
+    }
+
+    /// Whether this character's save could not be loaded when it last logged in. Its client hears nothing of that,
+    /// and a server that is only slow says no.
+    pub fn refused(&self, character: u64) -> bool {
+        self.refused.lock().unwrap_or_else(PoisonError::into_inner).contains(&character)
+    }
+
+    /// A new line to the card service: this server opens no port for it. It speaks as the PC's card
+    /// window does (`osfr_tools::card_service`) and ends at once if the content has no card game.
+    pub fn card_line(&self) -> Result<CardLine, String> {
+        let (app, server) = card_line::line();
+        self.cards.try_send(server).map_err(|_| "the server has stopped or is busy")?;
+        Ok(app)
     }
 
     /// Write everything that is not on disk yet, then run `then` with the outcome while the world
@@ -75,9 +102,9 @@ impl Control {
         self
     }
 
-    /// No port for the card game: this program's players have no client for it.
-    pub fn without_card_game(mut self) -> Self {
-        self.card_game = false;
+    /// No port for the card game: this program has a line of its own to it ([`Handle::card_line`]).
+    pub fn without_card_port(mut self) -> Self {
+        self.card_port = false;
         self
     }
 
@@ -93,21 +120,25 @@ impl Control {
         while let Ok(job) = self.jobs.try_recv() {
             job(server.save_all().map_err(|error| error.to_string()));
         }
-        self.tell_players(server.world.active_sessions.keys().copied());
+        while let Ok(line) = self.cards.try_recv() {
+            server.join_card(line);
+        }
+        tell(&self.players, server.world.active_sessions.keys().copied());
+        tell(&self.refused, server.world.unloadable.iter().copied());
     }
+}
 
-    fn tell_players(&self, now: impl Iterator<Item = u64>) {
-        let mut players = self.players.lock().unwrap_or_else(PoisonError::into_inner);
-        players.clear();
-        players.extend(now);
-    }
+fn tell(list: &Mutex<Vec<u64>>, now: impl Iterator<Item = u64>) {
+    let mut list = list.lock().unwrap_or_else(PoisonError::into_inner);
+    list.clear();
+    list.extend(now);
 }
 
 /// The program goes on without this server, and may start another: a phone has no room for two
 /// terrains.
 impl Drop for Control {
     fn drop(&mut self) {
-        self.tell_players(std::iter::empty());
+        tell(&self.players, std::iter::empty());
         osfr_tools::world::forget_floor();
     }
 }
@@ -162,5 +193,6 @@ mod tests {
         drop(control);
         assert!(handle.saved());
         assert!(handle.save_then(Duration::from_secs(60), |saved| saved).is_err());
+        assert!(handle.card_line().is_err());
     }
 }

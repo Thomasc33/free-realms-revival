@@ -83,6 +83,8 @@ use delivery::{
 mod boombox_routing;
 #[path = "osfr_gateway/cake_routing.rs"]
 mod cake_routing;
+#[path = "osfr_gateway/card_line.rs"]
+pub mod card_line;
 #[path = "osfr_gateway/card_listener.rs"]
 mod card_listener;
 #[path = "osfr_gateway/card_matches.rs"]
@@ -520,6 +522,8 @@ struct SharedWorld {
     trade_settlements: Vec<TradeSettlement>,
     /// A published trade whose two saves have not both completed. Neither owner may play.
     trade_recovery: BTreeMap<u64, PathBuf>,
+    /// Characters whose save the loaders refused at the last login; see `control::Handle::refused`.
+    unloadable: BTreeSet<u64>,
     // Failed final writes retain a pose, never a copy of the owner's inventory.
     pending_placements: BTreeMap<PathBuf, CharacterState>,
     lost_placements: usize,
@@ -653,6 +657,7 @@ impl SharedWorld {
             trades: TradeService::new(),
             trade_settlements: Vec::new(),
             trade_recovery: BTreeMap::new(),
+            unloadable: BTreeSet::new(),
             pending_placements: BTreeMap::new(),
             lost_placements: 0,
             players: PlayerRegistry::new(InterestPolicy::new(100.0, 64).unwrap()),
@@ -1296,7 +1301,11 @@ impl Session {
         if let Some(legacy) = osfr_tools::game_store::adopt_legacy(&options.state, &path, guid)? {
             initial = legacy;
         }
+        // Until it is loaded, so that a panic, which `contain` ends, counts too. The app hears of it only after this
+        // step: a load that is still going on is slow, not refused.
+        world.unloadable.insert(guid);
         self.gateway = Box::new(load_gateway_from(options, &path, initial)?);
+        world.unloadable.remove(&guid);
         self.gateway.bind_account_role(
             options.account_store.as_ref().unwrap(),
             record.owner_account_id,
@@ -2976,12 +2985,13 @@ impl Server {
         Self::with_leases(options, max_sessions, None, true)
     }
 
-    /// `leases`: from `osfr_tools::save_lease`, when the caller already holds this save.
+    /// `leases`: from `osfr_tools::save_lease`, when the caller already holds this save. `card_port`: open
+    /// a port for the card game; without it only the caller's own lines lead there.
     fn with_leases(
         options: Options,
         max_sessions: usize,
         leases: Option<Vec<fs::File>>,
-        card_game: bool,
+        card_port: bool,
     ) -> Result<Self, Box<dyn std::error::Error>> {
         if !osfr_tools::net_policy::bind_allowed(options.bind.ip(), options.allow_lan, true) {
             return Err("gateway binds loopback, or a private-network IP with --allow-lan".into());
@@ -3021,7 +3031,7 @@ impl Server {
         let studio = (options.dev_tools && options.studio_port != 0)
             .then(|| admin_http::bind_logged(studio_at, "studio", true))
             .flatten();
-        let card = if card_game { card_listener::open(&options, max_sessions)? } else { None };
+        let card = card_listener::open(&options, max_sessions, card_port)?;
         world
             .social
             .set_group_invite_ttl(options.group_invite_ttl_ms)?;
@@ -4133,8 +4143,8 @@ pub fn run(
     launch.apply_mods()?;
     let stop = launch.stop_with_stdin.then(osfr_tools::supervised::stop_with_stdin).transpose()?;
     let leases = control.as_mut().and_then(|control| control.leases.take());
-    let card_game = control.as_ref().is_none_or(|control| control.card_game);
-    let mut server = Server::with_leases(launch.options, launch.max_sessions, leases, card_game)?;
+    let card_port = control.as_ref().is_none_or(|control| control.card_port);
+    let mut server = Server::with_leases(launch.options, launch.max_sessions, leases, card_port)?;
     if let Some(file) = &launch.player_reports {
         server.world.reports = report_routing::open(file);
     }

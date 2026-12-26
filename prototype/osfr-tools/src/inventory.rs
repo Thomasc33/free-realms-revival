@@ -24,7 +24,7 @@ use sha2::{Digest, Sha256};
 #[path = "inventory_item_table.rs"]
 mod item_table;
 #[path = "inventory_missing_models.rs"]
-pub(crate) mod missing_models;
+pub mod missing_models;
 #[path = "inventory_stand_ins.rs"]
 mod stand_ins;
 #[path = "inventory_v2_fixes.rs"]
