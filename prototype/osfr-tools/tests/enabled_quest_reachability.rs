@@ -761,6 +761,17 @@ fn every_enabled_quest_has_a_drawable_giver() {
     println!("enabled split quest records audited: {}", enabled.len());
 }
 
+/// The card's "Show Details" box prints markup as text, and only speeches carry `<font>` tags.
+#[test]
+fn show_details_never_repeats_the_givers_speech() {
+    let catalogue = Catalogue::load(&content_dir()).unwrap();
+    for quest in catalogue.enabled() {
+        let details = catalogue.engine.details_string_id(quest.id);
+        assert!(details.is_some(), "quest {}: no details", quest.id);
+        assert_ne!(details, catalogue.engine.intro_text_string_id(quest.id), "quest {}", quest.id);
+    }
+}
+
 #[test]
 fn every_talk_target_and_visit_point_resolves() {
     let catalogue = Catalogue::load(&content_dir()).expect("the shipped split catalogue loads");

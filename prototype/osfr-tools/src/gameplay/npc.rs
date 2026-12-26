@@ -2422,7 +2422,7 @@ pub(super) fn quest_offer_packet_with(
         // title and dword 4 the description; dwords 2 and 5 are not shown.
         field_2: title_id,
         name_string_id: title_id,
-        description_string_id: engine.description_string_id(quest_id).unwrap_or(0),
+        description_string_id: engine.details_string_id(quest_id).unwrap_or(0),
         field_5: title_id,
         members_only: engine.members_only(quest_id),
         // The 49/1 card and the 49/13 end screen read the same ClientRewardBundle

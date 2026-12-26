@@ -2253,6 +2253,20 @@ impl QuestEngine {
             .and_then(|fields| fields.description_string_id)
     }
 
+    /// The offer card's "Show Details" text. The client writes it into a plain text field
+    /// (`queststart.gfx`, `QuestStartQuestDetails`), which shows a text's markup as it stands. A
+    /// quest without a description of its own repeats the giver's speech there, and speeches
+    /// carry `<font>` tags: it shows its first goal line instead, which never does (R).
+    pub fn details_string_id(&self, quest_id: u32) -> Option<u32> {
+        let own = (self.description_string_id(quest_id))
+            .filter(|id| self.intro_text_string_id(quest_id) != Some(*id));
+        let goal = || {
+            let first = self.definitions.get(&quest_id)?.objectives.first()?;
+            self.objective_text.get(&(quest_id, first.id)).copied()
+        };
+        own.or_else(goal).or_else(|| self.description_string_id(quest_id))
+    }
+
     /// (R) What `npc_id` says on a Talk that offers nothing when it has no greeting: the open
     /// goal line of an active quest it gives or takes back (its description when the goal has
     /// none), else the closing line of the last quest handed in to it.
