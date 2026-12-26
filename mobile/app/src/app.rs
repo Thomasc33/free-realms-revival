@@ -1617,7 +1617,8 @@ impl App {
 
     /// One line about what is loaded and drawn.
     pub fn summary(&self) -> String {
-        let (Some(world), Ok(cast)) = (&self.world, &self.cast) else { return "no world".into() };
+        let world = self.world.as_ref().or_else(|| self.backdrop.as_ref()?.world.as_ref());
+        let (Some(world), Ok(cast)) = (world, &self.cast) else { return "no world".into() };
         let objects: usize = world.regions().map(|r| r.instances.len()).sum();
         format!(
             "{} chunks, {objects} objects, {} actors, {} draws, {} triangles, {} MB uploaded, player at {}{}",

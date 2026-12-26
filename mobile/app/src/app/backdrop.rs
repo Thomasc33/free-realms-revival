@@ -4,7 +4,7 @@ use super::World;
 use crate::{creator::Spot, library::Library, sky};
 use fr_assets::terrain::Lamp;
 use glam::{Vec3, Vec4};
-use std::sync::Arc;
+use std::{sync::Arc, time::Instant};
 
 /// The road before the gate of Sanctuary, looking at the town.
 pub const SPOT: Spot = Spot { feet: Vec3::new(-1414.636, -27.631, 351.567), look: 0.0 };
@@ -33,6 +33,7 @@ pub struct Backdrop {
 
 impl Backdrop {
     pub fn open(library: &Arc<Library>) -> Self {
+        let began = Instant::now();
         let world = World::open(library, ZONE, sky::USUAL, HOUR, true);
         let mut world = world.inspect_err(|error| library.failed("the place behind the creator", error)).ok();
         let (ahead, right) = SPOT.axes();
@@ -49,6 +50,7 @@ impl Backdrop {
             lamp(ahead * 1.5 + right * 1.3 + Vec3::Y * 2.2, [2.0, 1.6, 1.0]),
             lamp(ahead * 1.6 - right * 1.4 + Vec3::Y * 1.9, [0.8, 1.1, 1.6]),
         ];
+        log::info!("the creator's place was opened in {} ms", began.elapsed().as_millis());
         Self { world, waited: 0.0, ready: false, veil: 1.0, lamps }
     }
 
