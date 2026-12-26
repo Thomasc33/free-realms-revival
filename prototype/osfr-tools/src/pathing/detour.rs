@@ -19,7 +19,8 @@ const NEAR_M: f32 = 3.5;
 const HALF_WIDTH_M: f32 = 0.5;
 /// (R) What a player steps over. The client's own height (`00b006d0`) comes from the actor's data
 /// and is not known. The fence beside Jones stops a player, and its low end is 0.45 m high.
-const STEP_UP_M: f32 = 0.3;
+/// Where that leaves no way, the higher step (the enemies' chase uses it) is tried.
+const STEPS_UP_M: [f32; 2] = [0.4, 0.5];
 /// How tall a walker is: the value the enemies' chase uses.
 const BODY_M: f32 = 1.8;
 /// The steepest climb, height per metre of ground.
@@ -41,6 +42,7 @@ struct Ground<'a> {
     terrain: &'a Terrain,
     zone: u32,
     work: &'a mut Work,
+    step_up: f32,
 }
 
 impl Ground<'_> {
@@ -62,7 +64,7 @@ impl Ground<'_> {
         [0.0, 1.0, -1.0].into_iter().all(|side| {
             let beside = |p: Point| [p[0] + x * side, p[1], p[2] + z * side];
             let hit = self.terrain.obstacles()
-                .segment_blocked_for(self.zone, beside(a), beside(b), STEP_UP_M, BODY_M, self.work);
+                .segment_blocked_for(self.zone, beside(a), beside(b), self.step_up, BODY_M, self.work);
             hit == Some(false)
         })
     }
@@ -98,11 +100,16 @@ pub(super) fn around(terrain: &Terrain, zone: u32, from: Point, to: Point, work:
     if !terrain.obstacles().has(zone) {
         return Way::Straight;
     }
-    let mut ground = Ground { terrain, zone, work };
-    if ground.clear(from, to, NEAR_M) {
-        return Way::Straight;
+    for step_up in STEPS_UP_M {
+        let mut ground = Ground { terrain, zone, work: &mut *work, step_up };
+        if ground.clear(from, to, NEAR_M) {
+            return Way::Straight;
+        }
+        if let Some(corners) = search(&mut ground, from, to) {
+            return Way::Around(corners);
+        }
     }
-    search(&mut ground, from, to).map_or(Way::None, Way::Around)
+    Way::None
 }
 
 fn search(ground: &mut Ground<'_>, from: Point, to: Point) -> Option<Vec<Point>> {

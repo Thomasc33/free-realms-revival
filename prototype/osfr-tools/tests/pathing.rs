@@ -746,13 +746,16 @@ fn the_straight_line_goes_around_a_wall() {
         [[a, b, up(b)], [a, up(b), up(a)]]
     };
     // A fence as low as the one beside Jones: a player does not get over it.
-    let fence = wall(-10.0, -6.0, 6.0).map(|face| face.map(|p| [p[0], p[1].min(3.45), p[2]]));
+    let low = |wall: [[[f32; 3]; 3]; 2]| wall.map(|face| face.map(|p| [p[0], p[1].min(3.45), p[2]]));
+    let fence = low(wall(-10.0, -6.0, 6.0));
+    // A low edge across all of the ground, and a wall behind it.
+    let edge = [low(wall(-32.0, -90.0, 90.0)), wall(-38.0, -6.0, 6.0)].concat();
     let dir = temp_dir("wall");
     fs::create_dir_all(&dir).unwrap();
     let grid = terrain_support::surface([-50.0, -50.0], [150.0, 50.0], 20.0, |_, _| 3.0);
     fs::write(dir.join(format!("zone_{ZONE}.hgt")), grid.to_bytes()).unwrap();
     let mesh = osfr_tools::obstacles::ZoneObstacles::from_world_triangles(
-        [wall(40.0, -15.0, 12.0), wall(140.0, -90.0, 90.0), wall(25.0, -0.15, 0.15), fence].concat(), osfr_tools::obstacles::CELL_M).unwrap();
+        [wall(40.0, -15.0, 12.0), wall(140.0, -90.0, 90.0), wall(25.0, -0.15, 0.15), fence].concat().into_iter().chain(edge).collect(), osfr_tools::obstacles::CELL_M).unwrap();
     fs::write(dir.join(format!("zone_{ZONE}.obs")), mesh.to_bytes()).unwrap();
     let terrain = Terrain::load(&dir).unwrap();
     fs::remove_dir_all(&dir).unwrap();
@@ -778,6 +781,9 @@ fn the_straight_line_goes_around_a_wall() {
         terrain.obstacles().segment_blocked(ZONE, at(pair[0]), at(pair[1]), 0.0, 1.8)
     };
     assert!(!points.windows(2).any(over), "{points:?}");
+    // No way without the low edge: over it, but still around the wall.
+    let points = ask([-46.0, 3.0, 0.0, 1.0]);
+    assert!(!blocked(&points), "{points:?}");
     // A player who stood still for a while is led around it too, however often they ask.
     let mut path = Pathing::default();
     for round in 0..4 {
