@@ -1037,11 +1037,11 @@ mod tests {
         }
     }
 
-    /// The same with keys only: the warnings are read with Page Down, and Escape is no.
+    /// The same with keys only, or with a controller: the warnings are read page by page, and Escape is no.
     #[test]
-    fn the_keyboard_alone_can_say_yes_after_the_warnings_and_escape_is_no() {
-        use redesign::update_popup_tests::{frame, tab_round};
-        for here in [true, false] {
+    fn the_keyboard_or_a_controller_can_say_yes_after_the_warnings_and_escape_is_no() {
+        use redesign::update_popup_tests::{frame, steer, tab_round};
+        for (here, controller) in [(true, false), (false, false), (true, true)] {
             let ctx = egui::Context::default();
             let cc = eframe::CreationContext::_new_kittest(ctx.clone());
             let mut app = Launcher::new(&cc, None, false, Default::default(), false, Some(1.0)).unwrap();
@@ -1062,12 +1062,22 @@ mod tests {
             let stops = tab_round(&ctx, &mut app, "rd-move-question", false, 2);
             assert_eq!(stops[0], stops[1]);
             let no = stops[0];
-            (0..60).for_each(|_| press(&mut app, egui::Key::PageDown));
+            for _ in 0..60 {
+                if controller {
+                    steer(&ctx, &mut app, vec![Navigation::PageDown], vec![]);
+                } else {
+                    press(&mut app, egui::Key::PageDown);
+                }
+            }
             let stops = tab_round(&ctx, &mut app, "rd-move-question", false, 3);
             assert!(stops[0] != stops[1] && stops[0] == stops[2]);
             let yes = stops.into_iter().find(|id| *id != no).unwrap();
             ctx.memory_mut(|memory| memory.request_focus(yes));
-            press(&mut app, egui::Key::Enter);
+            if controller {
+                steer(&ctx, &mut app, vec![Navigation::Confirm], vec![]);
+            } else {
+                press(&mut app, egui::Key::Enter);
+            }
             assert_eq!(player.try_recv(), Ok(Answer::Yes));
             let player = ask(&mut app);
             press(&mut app, egui::Key::Escape);

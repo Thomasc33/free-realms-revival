@@ -35,18 +35,19 @@ impl Layout {
             Button::DPadDown => Some(Navigation::Next),
             Button::DPadLeft => Some(Navigation::Left),
             Button::DPadRight => Some(Navigation::Right),
+            // The shoulder buttons. gilrs calls the ones below them LeftTrigger2 and RightTrigger2.
+            Button::LeftTrigger => Some(Navigation::PageUp),
+            Button::RightTrigger => Some(Navigation::PageDown),
             _ => {
                 let name = match button {
                     Button::South => "A",
                     Button::East => "B",
-                    Button::LeftTrigger => "LB",
                     Button::Start => "START",
                     _ => return None,
                 };
                 match self.buttons.get(name)?.as_str() {
                     "SPACE" | "ENTER" => Some(Navigation::Confirm),
                     "X" => Some(Navigation::Back),
-                    "TAB" => Some(Navigation::Next),
                     "ESCAPE" => Some(Navigation::Settings),
                     _ => None,
                 }
@@ -64,6 +65,9 @@ pub enum Navigation {
     Confirm,
     Back,
     Settings,
+    /// A long text in a window. On a page the left one goes on to the next button, as it always did.
+    PageUp,
+    PageDown,
 }
 
 pub struct Controller {
@@ -163,7 +167,8 @@ mod tests {
         }
         assert_eq!(layout.button(Button::South), Some(Navigation::Confirm));
         assert_eq!(layout.button(Button::East), Some(Navigation::Back));
-        assert_eq!(layout.button(Button::LeftTrigger), Some(Navigation::Next));
+        assert_eq!(layout.button(Button::LeftTrigger), Some(Navigation::PageUp));
+        assert_eq!(layout.button(Button::RightTrigger), Some(Navigation::PageDown));
         assert_eq!(layout.button(Button::Start), Some(Navigation::Settings));
         assert_eq!(stick(0.2, 0.2, layout.deadzone), None);
         assert_eq!(stick(-1.0, 0.0, layout.deadzone), Some(Navigation::Left));

@@ -1994,11 +1994,18 @@ impl Launcher {
         let modal = self.show_update();
         // A window is open: nothing here may reach the page behind it.
         let window = ctx.memory(|memory| memory.top_modal_layer().is_some());
+        let press = |key, pressed| {
+            let event = egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: egui::Modifiers::NONE };
+            ctx.input_mut(|i| i.events.push(event));
+        };
         for action in actions {
             match action {
-                Navigation::Previous | Navigation::Next | Navigation::Left | Navigation::Right => {
+                Navigation::PageUp if window => press(egui::Key::PageUp, true),
+                Navigation::PageDown if window => press(egui::Key::PageDown, true),
+                Navigation::PageDown => (),
+                Navigation::PageUp | Navigation::Previous | Navigation::Next | Navigation::Left | Navigation::Right => {
                     if modal || window || self.admin_page {
-                        let direction = if matches!(action, Navigation::Next | Navigation::Right) {
+                        let direction = if !matches!(action, Navigation::Previous | Navigation::Left) {
                             egui::FocusDirection::Next
                         } else {
                             egui::FocusDirection::Previous
@@ -2008,7 +2015,7 @@ impl Launcher {
                     }
                     self.move_controller_focus(
                         ctx,
-                        matches!(action, Navigation::Next | Navigation::Right),
+                        !matches!(action, Navigation::Previous | Navigation::Left),
                     );
                 }
                 Navigation::Back | Navigation::Settings if modal => {
@@ -2018,15 +2025,7 @@ impl Launcher {
                     return;
                 }
                 // The window answers it as it does on the keyboard.
-                Navigation::Back if window => ctx.input_mut(|i| {
-                    i.events.push(egui::Event::Key {
-                        key: egui::Key::Escape,
-                        physical_key: None,
-                        pressed: true,
-                        repeat: false,
-                        modifiers: egui::Modifiers::NONE,
-                    });
-                }),
+                Navigation::Back if window => press(egui::Key::Escape, true),
                 Navigation::Settings if window => (),
                 Navigation::Back => {
                     self.admin_page = false;
@@ -2047,17 +2046,8 @@ impl Launcher {
                 }
                 Navigation::Confirm => {
                     // egui's existing Space activation handles the focused widget.
-                    ctx.input_mut(|i| {
-                        for pressed in [true, false] {
-                            i.events.push(egui::Event::Key {
-                                key: egui::Key::Space,
-                                physical_key: None,
-                                pressed,
-                                repeat: false,
-                                modifiers: egui::Modifiers::NONE,
-                            });
-                        }
-                    });
+                    press(egui::Key::Space, true);
+                    press(egui::Key::Space, false);
                 }
             }
         }

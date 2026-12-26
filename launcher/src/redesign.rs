@@ -3651,7 +3651,7 @@ pub(super) mod update_popup_tests {
     }
 
     /// Controller buttons and keys for one frame, as `update` passes them on, then a few quiet ones.
-    fn steer(ctx: &egui::Context, app: &mut Launcher, actions: Vec<Navigation>, events: Vec<egui::Event>) {
+    pub(crate) fn steer(ctx: &egui::Context, app: &mut Launcher, actions: Vec<Navigation>, events: Vec<egui::Event>) {
         let input = |events| egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(800.0, 600.0))),
             focused: true,
@@ -3704,6 +3704,13 @@ pub(super) mod update_popup_tests {
             let (actions, events) = if keyboard { (vec![], vec![escape]) } else { (vec![Navigation::Back], vec![]) };
             steer(&ctx, &mut app, actions, events);
             assert!(!app.settings_page, "{layer}, keyboard: {keyboard}");
+            // Without a window the left shoulder button goes to the next button, and the right one does nothing.
+            let focus = || ctx.memory(|memory| memory.focused());
+            let before = focus();
+            steer(&ctx, &mut app, vec![Navigation::PageDown], vec![]);
+            assert_eq!(focus(), before);
+            steer(&ctx, &mut app, vec![Navigation::PageUp], vec![]);
+            assert!(focus().is_some() && focus() != before);
         }
     }
 
