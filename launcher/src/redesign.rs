@@ -353,6 +353,7 @@ impl Launcher {
             "realm_name": self.realm_name.trim(),
             "realm_description": self.realm_description.trim(),
             "kept_servers": self.book.saved(),
+            "chosen_server": self.servers.get(self.selected).map_or("", |server| server.profile_id.trim()),
             "directory_url": self.directory_url.trim(),
             "download_pending": self.download_pending,
             "width": self.settings.width,
@@ -379,6 +380,17 @@ impl Launcher {
             .unwrap_or_default();
         self.apply_prefs(&prefs);
         self.restore_servers(auth::profiles());
+        self.restore_choice(&prefs["chosen_server"]);
+    }
+
+    /// The server chosen last, by its login: its place in the list changes with what was played.
+    /// One that is not there any more leaves the own world chosen, and so does a "solo only" age answer.
+    fn restore_choice(&mut self, saved: &serde_json::Value) {
+        let chosen = saved.as_str().filter(|id| !id.is_empty() && !self.age.solo_only());
+        if let Some(index) = chosen.and_then(|id| self.servers.iter().position(|s| s.profile_id == id)) {
+            self.pick_server(index);
+        }
+        self.prefs_saved = self.prefs_json();
     }
 
     pub(super) fn apply_prefs(&mut self, prefs: &serde_json::Value) {
@@ -3045,6 +3057,67 @@ pub(super) mod update_popup_tests {
         auth::move_broker("realm-9", "127.0.0.1:20043").unwrap();
         join("203.0.113.7:20043", false);
         assert_eq!(broker(), "127.0.0.1:20043", "a tunnel stays when the account address is only a guess");
+    }
+
+    /// Reads and writes the real launcher.json, so this runs in a child process with a home of its own.
+    #[test]
+    fn the_chosen_server_is_chosen_again_after_a_restart() {
+        if std::env::var_os("CHOSEN_CHILD").is_none() {
+            let root = std::env::temp_dir().join(format!("osfr-chosen-{}", std::process::id()));
+            std::fs::create_dir_all(&root).unwrap();
+            let name = std::thread::current().name().unwrap().to_owned();
+            let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+            child.args(["--exact", &name, "--nocapture"]).env("CHOSEN_CHILD", "1");
+            let run = child.env("APPDATA", &root).env("HOME", &root).env("XDG_CONFIG_HOME", &root).output().unwrap();
+            std::fs::remove_dir_all(&root).unwrap();
+            assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+            assert!(String::from_utf8_lossy(&run.stdout).contains("1 passed"));
+            return;
+        }
+        use osfr_launcher::age::{Answer, today};
+        let start = || {
+            let cc = eframe::CreationContext::_new_kittest(egui::Context::default());
+            let mut app = Launcher::new(&cc, None, false, Rc::new(Cell::new(false)), false, Some(1.0)).unwrap();
+            app.load_prefs();
+            app
+        };
+        let chosen = |app: &Launcher| app.servers[app.selected].profile_id.clone();
+        for (id, n) in [("realm-1", 1), ("realm-2", 2)] {
+            auth::save_profile(&auth::Profile::new(id, "Test", &format!("203.0.113.{n}:20043"), [n; 32], "rowan").unwrap()).unwrap();
+        }
+        let path = Launcher::prefs_path().unwrap();
+        // A launcher.json from before, or one that cannot be read there: the own world, as always.
+        for old in [r#"{"realm_name":"Mine"}"#, r#"{"realm_name":"Mine","chosen_server":7}"#, r#"{"realm_name":"Mine","chosen_server":"realm-9"}"#] {
+            std::fs::write(&path, old).unwrap();
+            let app = start();
+            assert!(app.servers[app.selected].is_local() && app.realm_name == "Mine" && app.servers.len() == 3, "{old}");
+        }
+        let mut app = start();
+        app.age.answer = Some(Answer { allowed: true, day: today() });
+        app.pick_server(app.servers.iter().position(|s| s.profile_id == "realm-2").unwrap());
+        let place = app.selected;
+        app.save_prefs();
+        let mut app = start();
+        assert_eq!(chosen(&app), "realm-2");
+        // Played since, so it stands elsewhere in the list.
+        app.note_played();
+        app.save_prefs();
+        let mut app = start();
+        assert!(chosen(&app) == "realm-2" && app.selected != place);
+        // Back to the own world, which is remembered as well.
+        app.pick_server(0);
+        app.save_prefs();
+        let mut app = start();
+        assert!(app.servers[app.selected].is_local());
+        // The answer "solo only" wins over a friend's server that was saved.
+        app.pick_server(1);
+        app.save_prefs();
+        let mut saved: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(saved["chosen_server"], "realm-2");
+        saved[osfr_launcher::age::FIELD] = Answer { allowed: false, day: today() }.saved();
+        std::fs::write(&path, saved.to_string()).unwrap();
+        let app = start();
+        assert!(app.servers[app.selected].is_local());
     }
 
     #[test]
