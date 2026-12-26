@@ -518,22 +518,30 @@ impl Broker {
                             let lock = AccountStoreLock::acquire_within(path, STAFF_LOCK_WAIT);
                             // Only busy is no trouble with the disk.
                             self.unsaved = lock.as_ref().is_err_and(|error| !matches!(error.kind(), io::ErrorKind::AlreadyExists | io::ErrorKind::WouldBlock));
-                            let _lock = lock.ok()?;
-                            let mut store = AccountStore::load(path).ok()?;
+                            // Without the store nobody was turned away: the try does not count.
+                            let limit = if enrollment.handles.is_some() { &mut self.wrong_names } else { &mut self.claims };
+                            let opened = lock.ok().and_then(|lock| Some((lock, AccountStore::load(path).ok()?)));
+                            let Some((_lock, mut store)) = opened else {
+                                limit.give_back(&peer);
+                                return None;
+                            };
                             let result = self.auth.verify_or_enroll(
                                 &mut store, nonce, key, signature, now, enrollment,
                             );
                             if let Ok((_, Some(id))) = &result {
                                 let saved = store.save(path);
                                 self.unsaved = saved.is_err();
-                                saved.ok()?;
+                                if self.unsaved {
+                                    limit.give_back(&peer);
+                                    return None;
+                                }
                                 eprintln!(
                                     "{}",
                                     json!({"event":"account_enrolled","account_id":id,"peer":peer.to_string()})
                                 );
                             }
                             if result.is_ok() && enrollment.handles.is_some() {
-                                self.wrong_names.give_back(&peer);
+                                limit.give_back(&peer);
                             }
                             result.map(|(token, claimed)| (token, claimed.or(account)))
                         }
@@ -1574,6 +1582,24 @@ mod tests {
         }
         assert!(!door.join("fay", 9, now).0, "no room to count this address");
         assert!(door.join("fay", 1, now).0, "a known address goes on");
+    }
+
+    #[test]
+    fn a_try_while_the_accounts_cannot_be_written_does_not_count() {
+        let names: Vec<_> = (0..12).map(|n| format!("friend{n}")).collect();
+        let listed: Vec<_> = names.iter().map(String::as_str).collect();
+        for (file, list) in [("busy-listed", Some(&listed[..])), ("busy-open", None)] {
+            let (mut door, now) = (Door::new(file, list), Instant::now());
+            let lock = door.1.with_extension("json.lock");
+            fs::write(&lock, "").unwrap();
+            for name in &names {
+                let (entered, nonce) = door.join(name, 7, now);
+                assert!(!entered);
+                assert_ne!(door.why(&nonce, 7, now).0, 3, "{file}: {name} is not one of too many");
+            }
+            fs::remove_file(&lock).unwrap();
+            assert!(door.join("friend0", 7, now).0, "{file}");
+        }
     }
 
     #[test]
