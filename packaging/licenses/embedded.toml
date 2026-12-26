@@ -31,6 +31,7 @@ files = [
     "launcher/assets/ui/close_x.png", "launcher/assets/ui/hero_cast.png", "launcher/assets/ui/hero_frame.png",
     "launcher/assets/ui/icon_leaf_blue.png", "launcher/assets/ui/icon_leaf_green.png",
     "launcher/assets/ui/icon_sprig_blue.png", "launcher/assets/ui/list_row.png", "launcher/assets/ui/logo.png",
+    "launcher/assets/ui/member.png",
     "launcher/assets/ui/mode_card.png", "launcher/assets/ui/mode_card_on.png", "launcher/assets/ui/panel.png",
     "launcher/assets/ui/pip_disabled.png", "launcher/assets/ui/pip_error.png", "launcher/assets/ui/pip_online.png",
     "launcher/assets/ui/pip_pending.png", "launcher/assets/ui/plank.png", "launcher/assets/ui/play_disabled.png",
