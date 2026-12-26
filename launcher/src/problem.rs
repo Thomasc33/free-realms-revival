@@ -93,6 +93,9 @@ impl Launcher {
         for server in self.servers.iter().filter(|server| !strangers::on_this_pc(&server.address)) {
             known.address(&server.name);
             known.address(&server.address);
+            if let Some(name) = self.book.name(&server.profile_id) {
+                known.name(name);
+            }
         }
         for address in [&self.join_address, &self.join_broker, &self.host_public, &self.realm_name] {
             known.address(address);
@@ -101,6 +104,7 @@ impl Launcher {
             known.address(&address.to_string());
         }
         known.name(&self.join_handle);
+        known.name(&self.join_own_name);
         self.approved.iter().flat_map(|names| names.lines()).for_each(|name| known.name(name));
         if let Some(root) = &self.launcher_dir {
             character_names(root, &mut known);

@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 
 /// Servers that are not favorites are forgotten after this many newer ones.
 const RECENT: usize = 12;
+/// The characters of a player's own name for a server.
+pub(crate) const OWN_NAME: usize = 32;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Tab {
@@ -21,6 +23,8 @@ struct Kept {
     /// The server identity (hex).
     identity: String,
     name: String,
+    /// What the player calls it. Only on this PC, and stronger than the public name.
+    own_name: String,
     description: String,
     address: String,
     broker: String,
@@ -68,6 +72,10 @@ pub(crate) fn when(played: u64, now: u64) -> String {
 }
 
 impl Kept {
+    fn shown(&self) -> &str {
+        if self.own_name.is_empty() { &self.name } else { &self.own_name }
+    }
+
     fn learn(&mut self, listing: &Listing) {
         self.name.clone_from(&listing.name);
         self.description.clone_from(&listing.description);
@@ -80,7 +88,7 @@ impl Kept {
     fn listing(&self) -> Listing {
         Listing {
             identity: self.identity.clone(),
-            name: self.name.clone(),
+            name: self.shown().to_owned(),
             description: self.description.clone(),
             address: self.address.clone(),
             broker: self.broker.clone(),
@@ -147,7 +155,6 @@ impl Book {
     /// The player has a login there now. The server is recent once the game starts on it.
     pub fn joined(&mut self, profile: &auth::Profile, address: &str, name: &str) {
         self.removed.remove(&profile.id);
-        self.rename(profile, name);
         let identity = hex(&profile.server_identity);
         let kept = self.entry(&identity);
         if kept.name.is_empty() {
@@ -166,12 +173,19 @@ impl Book {
         self.tidy();
     }
 
-    /// Launchers up to 0.7.1 made a name of the identity: this one takes its place.
-    pub fn rename(&mut self, profile: &auth::Profile, name: &str) {
-        let old = format!("Realm ({})", short_fingerprint(&profile.server_identity));
-        for kept in self.kept.iter_mut().filter(|kept| kept.profile == profile.id && kept.name == old) {
-            kept.name = name.to_owned();
+    /// The player's own name for a server. If it is `taken` on the list, the code of this one follows.
+    pub fn call(&mut self, identity: &[u8; 32], profile: &str, own_name: &str, taken: &[String]) {
+        let plain: String = own_name.trim().chars().filter(|c| !c.is_control()).take(OWN_NAME).collect();
+        let mut name = plain.trim().to_owned();
+        if name.is_empty() {
+            return;
         }
+        if taken.contains(&name) {
+            name = format!("{name} ({})", short_fingerprint(identity));
+        }
+        let kept = self.entry(&hex(identity));
+        kept.own_name = name;
+        kept.profile = profile.to_owned();
     }
 
     /// Off the player's list, and off the recently played ones. A favorite stays one.
@@ -191,7 +205,10 @@ impl Book {
         // Of two logins with one name on one server, the played one works, else the older one.
         profiles.sort_by_key(|p| (std::cmp::Reverse(played(p)), p.id.clone()));
         let mut seen = std::collections::HashSet::new();
-        profiles.retain(|p| p.id != LOCAL_PROFILE && !self.removed.contains(&p.id) && seen.insert((p.server_identity, p.account_handle.to_lowercase())));
+        // A removed one still hides its older twin, or that would come up in its place.
+        profiles.retain(|p| {
+            p.id != LOCAL_PROFILE && seen.insert((p.server_identity, p.account_handle.to_lowercase())) && !self.removed.contains(&p.id)
+        });
         profiles
             .into_iter()
             .filter_map(|profile| {
@@ -227,7 +244,7 @@ impl Book {
 
     pub fn name(&self, profile: &str) -> Option<&str> {
         let kept = self.kept.iter().find(|k| !profile.is_empty() && k.profile == profile)?;
-        (!kept.name.is_empty()).then_some(kept.name.as_str())
+        Some(kept.shown()).filter(|name| !name.is_empty())
     }
 
     /// The rows of the open tab: the public lists, and what the player keeps beside them.

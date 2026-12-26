@@ -605,7 +605,7 @@ impl Launcher {
         let screen = ctx.content_rect();
         // Only a server on ports of its own needs the account address.
         let own_ports = own_ports(&self.join_address, &self.join_broker);
-        let height = if own_ports { 484.0 } else { 430.0 };
+        let height = if own_ports { 532.0 } else { 478.0 };
         // Escape on the warning above this window closes only the warning.
         let mut close = self.strangers.caution.is_none()
             && ctx.input(|i| i.key_pressed(egui::Key::Escape));
@@ -630,6 +630,12 @@ impl Launcher {
                     egui::UiBuilder::new().max_rect(panel.shrink(PANEL_PAD)),
                     |ui| {
                         panel_title(ui, "Join a friend's realm");
+                        // A small window scrolls the fields; the buttons below them stay in sight.
+                        let style = ui.style().clone();
+                        themed_scroll(ui);
+                        let room = (ui.available_height() - 66.0).max(60.0);
+                        egui::ScrollArea::vertical().id_salt("join").auto_shrink([false, true]).max_height(room).show(ui, |ui| {
+                        ui.set_style(style);
                         ui.label(
                             RichText::new(
                                 "Paste the join details your host copied, then pick your name there.",
@@ -697,6 +703,15 @@ impl Launcher {
                             Vec2::new(width, 42.0),
                             32,
                         );
+                        ui.add_space(6.0);
+                        theme::text_field(
+                            ui,
+                            &self.art,
+                            &mut self.join_own_name,
+                            "Name for this realm (only you see it), e.g. Sam's realm",
+                            Vec2::new(width, 42.0),
+                            book::OWN_NAME,
+                        );
                         if own_ports {
                             ui.add_space(6.0);
                             let broker = theme::text_field(
@@ -711,6 +726,7 @@ impl Launcher {
                                 self.join_broker_edited = !self.join_broker.trim().is_empty();
                             }
                         }
+                        });
                         ui.add_space(12.0);
                         ui.horizontal(|ui| {
                             ui.add_space(((ui.available_width() - 160.0 - 12.0 - 130.0) / 2.0).max(0.0));
@@ -745,6 +761,7 @@ impl Launcher {
             });
         if close {
             self.join_open = false;
+            self.join_own_name.clear();
         }
     }
 
@@ -824,6 +841,12 @@ impl Launcher {
                 }
             }
         }
+        if let Some(identity) = identity {
+            let own_name = std::mem::take(&mut self.join_own_name);
+            let others = (0..self.servers.len()).filter(|index| *index != self.selected);
+            let taken: Vec<_> = others.map(|index| self.server_name(index).to_owned()).collect();
+            self.book.call(&identity, &self.servers[self.selected].profile_id, &own_name, &taken);
+        }
         // v0.3.4: Join goes straight in; the first login makes the account there.
         self.play();
         true
@@ -833,6 +856,12 @@ impl Launcher {
     fn server_name(&self, index: usize) -> &str {
         let server = &self.servers[index];
         self.book.name(&server.profile_id).unwrap_or(&server.name)
+    }
+
+    /// The player's name on a realm they joined: the login's label up to the server's code (`create_join_profile_with`).
+    fn login_name(&self, profile_id: &str) -> Option<&str> {
+        let (_, label) = self.profiles.iter().find(|(id, _)| id == profile_id && id != LOCAL_PROFILE)?;
+        label.split(" (").next()
     }
 
     fn directory(&self) -> String {
@@ -1740,11 +1769,14 @@ impl Launcher {
                         ui.set_style(style);
                         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
                         for index in 0..self.servers.len() {
-                            let text = self.server_name(index).to_owned();
-                            let row = ui.selectable_label(
-                                index == self.selected,
-                                RichText::new(text).color(Color32::WHITE),
-                            );
+                            let mut text = egui::text::LayoutJob::default();
+                            let font = egui::TextStyle::Button.resolve(ui.style());
+                            text.append(self.server_name(index), 0.0, egui::TextFormat::simple(font, Color32::WHITE));
+                            if let Some(handle) = self.login_name(&self.servers[index].profile_id) {
+                                let small = egui::TextFormat::simple(egui::FontId::proportional(12.0), Color32::from_rgb(222, 222, 250));
+                                text.append(&format!("as {handle}"), 8.0, small);
+                            }
+                            let row = ui.selectable_label(index == self.selected, text);
                             let row = row.on_hover_text(&self.servers[index].address);
                             self.record_focus(FocusTarget::RealmRow(index), &row);
                             if row.clicked() {
@@ -1769,7 +1801,7 @@ impl Launcher {
                             self.realm_popup = false;
                         }
                         if self.removable(self.selected) && ui.button("Remove").clicked() {
-                            self.removing = Some(self.servers[self.selected].profile_id.clone());
+                            self.removing = Some((self.selected, self.servers[self.selected].profile_id.clone()));
                         }
                         });
                         if let Some(server) = self.servers.get_mut(self.selected) {
@@ -1803,24 +1835,26 @@ impl Launcher {
     fn remove_window(&mut self, ctx: &egui::Context) {
         const REMOVE: &str = "Remove";
         const KEEP: &str = "Keep it";
-        let Some(id) = self.removing.clone() else { return };
-        let Some(index) = self.servers.iter().position(|server| server.profile_id == id) else {
+        let Some((index, id)) = self.removing.clone() else { return };
+        if self.servers.get(index).is_none_or(|server| server.profile_id != id) {
             self.removing = None;
             return;
-        };
+        }
+        let login = self.login_name(&id).unwrap_or_default();
+        let again = format!("To play there again, press Join a friend's realm and use the host's join details with the same name: {login}");
         let title = format!("Remove \"{}\"?", self.server_name(index));
         let buttons = [(KEEP, 150.0, true), (REMOVE, 150.0, true)];
         let pressed = self.dialog(ctx, "rd-remove", Vec2::new(560.0, 300.0), &title, &buttons, |ui| {
             for text in [
                 "This only takes it off your list. Your character on that server stays.",
-                "To play there again, press Join a friend's realm and use the host's join details with the same name as before.",
+                &again,
             ] {
                 ui.label(RichText::new(text).color(Color32::WHITE));
                 ui.add_space(6.0);
             }
         });
         if pressed == Some(REMOVE) {
-            self.remove_server(&id);
+            self.remove_server(index, &id);
         }
         if pressed.is_some() || ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
             self.removing = None;
@@ -3149,22 +3183,34 @@ pub(super) mod update_popup_tests {
         app.save_prefs();
         let mut app = start();
         assert!(app.servers[app.selected].is_local());
-        // Both have the player's name; the one that was played had a name made of its code until 0.7.1.
-        let code = short_fingerprint(&[2; 32]);
-        let saved = std::fs::read_to_string(&path).unwrap();
-        assert!(saved.contains(&format!("\"rowan ({code})\"")), "{saved}");
-        std::fs::write(&path, saved.replace(&format!("rowan ({code})"), &format!("Realm ({code})"))).unwrap();
+        // The player's own names, given by joining again. Without one it stays the code; a second equal one gets it, too.
+        let code = |n: u8| short_fingerprint(&[n; 32]);
+        let mut join = |n: u8, own_name: &str| {
+            (app.join_address, app.join_identity) = (format!("203.0.113.{n}:20042"), format!("{n:02x}").repeat(32));
+            (app.join_broker, app.join_handle, app.join_own_name) = (format!("203.0.113.{n}:20043"), "rowan".into(), own_name.into());
+            app.age.answer = Some(Answer { allowed: true, day: today() });
+            app.strangers.known.insert(app.join_broker.clone(), app.join_identity.clone());
+            assert!(app.join_realm(), "{}", app.message);
+            app.save_prefs();
+            let app = start();
+            [2, 1].map(|n| app.server_name(app.servers.iter().position(|s| s.profile_id == format!("realm-{n}")).unwrap()).to_owned())
+        };
+        assert_eq!(join(2, " "), [2, 1].map(|n| format!("Realm ({})", code(n))));
+        assert_eq!(join(2, " Sam's\n realm "), ["Sam's realm".into(), format!("Realm ({})", code(1))]);
+        assert_eq!(join(1, "Sam's realm"), ["Sam's realm".into(), format!("Sam's realm ({})", code(1))]);
+        assert_eq!(join(1, "Pip's"), ["Sam's realm", "Pip's"]);
+        assert_eq!(join(1, ""), ["Sam's realm", "Pip's"], "no new name keeps the old one");
         let mut app = start();
-        let names: Vec<_> = (0..3).map(|index| app.server_name(index).to_owned()).collect();
-        assert_eq!(names[..2], ["Your own world", "rowan"]);
-        assert_eq!(names[2], format!("rowan ({})", short_fingerprint(&[1; 32])));
         // Off the list, also after a restart; the login stays, and the own world cannot go.
-        app.remove_server("realm-1");
-        app.remove_server("");
+        // An older login with the same name on that server does not come up in its place.
+        auth::save_profile(&auth::Profile::new("realm-1b", "Test", "203.0.113.1:20043", [1; 32], "rowan").unwrap()).unwrap();
+        let place = app.servers.iter().position(|s| s.profile_id == "realm-1").unwrap();
+        app.remove_server(place, "realm-1");
+        app.remove_server(0, "");
         assert!(!app.removable(0) && app.removable(1));
         app.save_prefs();
         let mut app = start();
-        assert!(app.servers.len() == 2 && app.servers[0].is_local() && auth::profiles().len() == 2);
+        assert!(app.servers.len() == 2 && app.servers[0].is_local() && auth::profiles().len() == 3);
         // The answer "solo only" wins over a friend's server that was saved.
         app.pick_server(1);
         app.save_prefs();

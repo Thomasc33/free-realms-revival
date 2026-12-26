@@ -440,13 +440,8 @@ pub(crate) fn register_joined_profile(
         profiles.push((profile.id.clone(), profile.display_name.clone()));
         profiles.sort_by(|a, b| a.1.cmp(&b.1));
     }
-    // The player's name there. Who uses one name everywhere tells them apart by the code of the server.
-    let mut name = profile.account_handle.clone();
-    if servers.iter().any(|server| server.name == name) {
-        name = format!("{name} ({})", short_fingerprint(&profile.server_identity));
-    }
     servers.push(Server {
-        name,
+        name: format!("Realm ({})", short_fingerprint(&profile.server_identity)),
         address: joined.address.clone(),
         profile_id: profile.id.clone(),
         patch: PatchSource::default(),
@@ -616,10 +611,12 @@ pub(crate) struct Launcher {
     join_broker_edited: bool,
     join_identity: String,
     join_handle: String,
+    /// The player's own name for the realm to join; may be empty.
+    join_own_name: String,
     join_public_key: Option<String>,
     join_preview: bool,
-    /// The login whose realm the player is asked about: off the list?
-    removing: Option<String>,
+    /// The row the player is asked about, off the list or not, and its login: two rows can have the same one.
+    removing: Option<(usize, String)>,
     client: String,
     locale: String,
     settings: LaunchSettings,
@@ -808,6 +805,7 @@ impl Launcher {
             join_broker_edited: false,
             join_identity: String::new(),
             join_handle: String::new(),
+            join_own_name: String::new(),
             join_public_key: None,
             join_preview: false,
             removing: None,
@@ -1717,8 +1715,7 @@ impl Launcher {
     fn restore_servers(&mut self, logins: Vec<auth::Profile>) {
         for (profile, address) in self.book.logins(logins) {
             let joined = JoinedRealm { profile, address, public_key: String::new() };
-            let index = register_joined_profile(&joined, &mut self.servers, &mut self.profiles);
-            self.book.rename(&joined.profile, &self.servers[index].name);
+            register_joined_profile(&joined, &mut self.servers, &mut self.profiles);
         }
     }
 
@@ -1729,10 +1726,10 @@ impl Launcher {
             && self.servers.iter().any(Server::is_local)
     }
 
-    fn remove_server(&mut self, profile_id: &str) {
-        let Some(index) = self.servers.iter().position(|s| s.profile_id == profile_id).filter(|i| self.removable(*i)) else {
+    fn remove_server(&mut self, index: usize, profile_id: &str) {
+        if !self.removable(index) || self.servers[index].profile_id != profile_id {
             return;
-        };
+        }
         self.servers.remove(index);
         self.book.remove(profile_id);
         self.pick_server(self.servers.iter().position(Server::is_local).unwrap_or(0));
