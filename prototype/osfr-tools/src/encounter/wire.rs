@@ -822,7 +822,8 @@ pub fn detach(guid: u64, tag: i32) -> Vec<u8> {
 /// A line from an actor: 15/4 by string id, else the text as a system line. Live sent an
 /// enemy's line as 15/4 from its guid with all three flag bytes clear and the listener in
 /// the first trailing id (capture p12 t=264.3); `chat::string_say` sets the chat-log byte
-/// and no listener, the shape our server has already shown natively.
+/// and no listener, the shape our server has already shown natively. A line nobody speaks (guid
+/// 0) is a notice: the client looks a speaker up and drops the 15/4 without one (seen in 14091).
 pub fn say(guid: u64, line: &Line) -> Vec<u8> {
     match (line.text_id, &line.text) {
         (Some(id), _) => {
@@ -830,6 +831,9 @@ pub fn say(guid: u64, line: &Line) -> Vec<u8> {
                 How::NoticeRed => return crate::chat::notice(id, 0),
                 How::NoticeGreen => return crate::chat::notice(id, 1),
                 How::NoticeYellow => return crate::chat::notice(id, 3),
+                How::Red if guid == 0 => return crate::chat::notice(id, 0),
+                How::Green if guid == 0 => return crate::chat::notice(id, 1),
+                _ if guid == 0 => return crate::chat::notice(id, 3),
                 How::White => Some(0), // 00b14cd9: 0180123c, 0xFFFFFF
                 How::Red => Some(1),
                 How::Green => Some(3),

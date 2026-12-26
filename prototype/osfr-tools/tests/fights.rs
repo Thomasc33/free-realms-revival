@@ -866,6 +866,7 @@ fn the_chest_that_ends_a_battle_gets_its_dot_when_it_can_be_claimed() {
     assert_eq!(engine.fight_run().unwrap().kills, foes, "a guard is still to come");
     packets.extend(engine.tick(at, BRAWLER, now + 500).unwrap().replies);
     assert_eq!(dots(&packets), 1);
+    assert_eq!(notices(&packets, 423_069), 1, "the shield is down, said by nobody");
     assert!(!engine.fight_run().unwrap().exit_is_open());
     engine.handle(&gateway_packets::interact(chest), 77, chest_spot, BRAWLER, now + 1_000).unwrap();
     engine.tick(chest_spot, BRAWLER, now + 1_500).unwrap();
