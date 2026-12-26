@@ -968,8 +968,13 @@ impl Launcher {
             || self.modding.busy()
             || self.moving.busy()
             || self.child.is_some()
+            || self.pending_local.is_some()
         {
             return;
+        }
+        // The own world does not start by itself any more once its download ends.
+        if !self.own_selected() {
+            self.play_after_server = false;
         }
         let server = &self.servers[self.selected];
         let own = server.is_local() && strangers::on_this_pc(&server.address);
@@ -1413,6 +1418,7 @@ impl Launcher {
     }
 
     fn poll_server(&mut self) {
+        let game_waits = self.server_job.is_some() && self.needs_client();
         let Some(job) = &mut self.server_job else {
             return;
         };
@@ -1438,7 +1444,7 @@ impl Launcher {
                 job.shown = text.clone();
                 self.message = text;
             }
-            None if paused && self.client_job.is_none() => {
+            None if paused && self.client_job.is_none() && !game_waits => {
                 self.message = match job.had_server {
                     true => "The update is paused. PLAY NOW! starts your world as it is.",
                     false => "Download paused, and what is here stays. PLAY NOW! goes on with it.",
@@ -3158,6 +3164,12 @@ mod tests {
         assert!(app.message.contains("is here (v2)"), "{}", app.message);
         finish(&mut app, Err("offline".into()), true);
         assert!(app.message.contains("Could not download"), "{}", app.message);
+        assert!(!app.play_after_server);
+        // PLAY on somebody else's server: the own world does not open after that game.
+        app.play_after_server = true;
+        let own = std::mem::replace(&mut app.servers[app.selected].address, "203.0.113.7:20042".into());
+        app.play();
+        app.servers[app.selected].address = own;
         assert!(!app.play_after_server);
         finish(&mut app, Ok(outcome()), true);
         assert_eq!(app.message, "Press DOWNLOAD CLIENT on the Play tab first.");

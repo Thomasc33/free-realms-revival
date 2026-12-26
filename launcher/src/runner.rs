@@ -105,7 +105,8 @@ fn words(ask: Ask, why: &str, platform: &str) -> (&'static str, Vec<String>, [Op
             ("Other ways to run the game", vec![wine::advice(platform).into(), "The launcher then finds it by itself. You can also choose one in Settings.".into()], [None, None])
         }
         Ask::Others => {
-            let (now, mach9) = (wine::kind(), wine::mach9_runs_here());
+            let here = |kind: &Kind| *kind != Kind::Normal || wine::present(Kind::Normal);
+            let (now, mach9) = (wine::kind().filter(here), wine::mach9_runs_here());
             let megabytes = |kind| wine::build(platform, kind).map_or(0, |build| build.megabytes);
             let mut text = Vec::new();
             match now {
