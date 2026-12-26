@@ -6,7 +6,8 @@ const REPO = "Thomasc33/free-realms-revival";
 const FILES = `https://github.com/${REPO}/releases/latest/download/`;
 const SYSTEMS = {
   windows: ["Windows", "FreeRealmsRevival-Setup-x64.exe", "For Windows 10 and 11, 64-bit."],
-  linux: ["Linux", "FreeRealmsRevival-x86_64.AppImage", "Experimental. Runs through Wine."],
+  linux: ["Linux", "FreeRealmsRevival-x86_64.AppImage", "Experimental. The launcher is made for Linux, the game runs in Wine."],
+  linuxArm: ["Linux on ARM", "FreeRealmsRevival-aarch64.AppImage", "Experimental. You must install a Wine that runs PC programs yourself."],
 };
 
 function visitorSystem() {
@@ -17,6 +18,16 @@ function visitorSystem() {
   if (/Macintosh/.test(agent)) return "mac";
   if (/Linux/.test(agent) && !/CrOS/.test(agent)) return "linux";
   return "other";
+}
+
+// Browsers on ARM Linux often say x86_64. Some tell the truth when asked; else the player gets the PC file.
+async function isArm() {
+  if (/aarch64|arm64/i.test(navigator.userAgent)) return true;
+  try {
+    return (await navigator.userAgentData.getHighEntropyValues(["architecture"])).architecture === "arm";
+  } catch {
+    return false;
+  }
 }
 
 // {state: "ready", version, assets} | {state: "none"} | {state: "unknown"}
@@ -95,7 +106,8 @@ function showDownloads(system, release) {
   }
 }
 
-latestRelease().then((release) => {
-  const show = document.getElementById("release-status") ? showDownloads : showHome;
-  show(visitorSystem(), release);
+Promise.all([latestRelease(), isArm()]).then(([release, arm]) => {
+  const system = visitorSystem();
+  if (document.getElementById("release-status")) showDownloads(system, release);
+  else showHome(system === "linux" && arm ? "linuxArm" : system, release);
 });

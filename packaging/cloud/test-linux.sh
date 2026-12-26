@@ -145,7 +145,8 @@ PY
 
 cat >"$T/bin/curl" <<END
 #!/usr/bin/env bash
-# Stand-in for curl: serves the releases made by the test, and an address for documentation.
+# Stand-in for curl: serves the releases made by the test, and an address of the switched-off 6to4 relays
+# (RFC 7526): nobody has it, and the server refuses the addresses for documentation.
 set -euo pipefail
 out=''
 while [ \$# -gt 0 ]; do
@@ -159,7 +160,7 @@ done
 case "\$url" in
     */releases/latest) printf 'https://github.com/x/releases/tag/%s' "\$(cat $T/site/newest)" ;;
     */releases/download/*) cp "$T/site/\${url##*/releases/download/}" "\$out" ;;
-    *) echo 203.0.113.7 ;;
+    *) echo 192.88.99.7 ;;
 esac
 END
 chmod 755 "$T/bin/curl"
@@ -249,6 +250,7 @@ release 90.0.3
 touch "$T/offline"
 update 1
 rm "$T/offline"
+until_running 60
 want '90.0.1 90.0.1+90.0.1 running clean' "$(status)"
 
 step 'A new version that does not start (this takes some minutes)'
