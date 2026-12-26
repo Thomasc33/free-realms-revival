@@ -4,6 +4,7 @@
 //! * The welcome splash (opcode 93, index 41) goes out once per login: the client copies the
 //!   packet's show flag (`00ad0790`, reader `009264b0`) and calls OnShowWelcomeScreen on every one
 //!   (`00ad0000`), which runs WelcomeHandler:Show (ScriptsBase.lua 14615-14623, 14227-14278).
+//! * So does the greeting (opcode 87, index 45): every one adds a row to the player's message list.
 //! * 38/1 (index 33) carries the encounter's health after the first world init, not the captured
 //!   400/400; a house load (`housing_loaded`) sends no later correction.
 //! * AnnouncementData (opcode 193, reader `00a40aa0`/`00a3f350`) carries no What's New row: the
@@ -30,6 +31,7 @@ mod piece_096;
 
 static NEXT: AtomicU64 = AtomicU64::new(0);
 const WELCOME: u16 = 93;
+const GREETING: u16 = 87;
 const GRANT: [u8; 4] = [127, 0, 23, 0];
 const LEAVE: [u8; 4] = [127, 0, 10, 0];
 const BRAWLER: i32 = 43;
@@ -197,8 +199,8 @@ fn the_welcome_splash_goes_out_once_per_login() {
     };
     assert_eq!(
         without_market(&first.ready),
-        without_market(&outside) + 1,
-        "only the splash is dropped from the reload stream"
+        without_market(&outside) + 2,
+        "only the splash and the greeting are dropped from the reload stream"
     );
     let has = |replies: &[Vec<u8>], head: [u8; 4]| {
         replies.iter().any(|r| r.get(7..11) == Some(&head[..]))
@@ -226,6 +228,26 @@ fn the_welcome_splash_goes_out_once_per_login() {
         let at = relog.replies.iter().position(|r| r.get(7..11) == Some(&head[..]));
         assert!(at.is_some() && at < welcome, "a new login carries {head:?} ahead of its 93");
     }
+}
+
+/// "Welcome to Free Realms Revival!" once stood in the message list for every return to the world.
+#[test]
+fn the_greeting_is_given_once_per_login() {
+    let content = Content::new();
+    let (mut gateway, first) = first_login(&content);
+    let given = |replies: &[Vec<u8>]| count(replies, GREETING);
+    assert_eq!((given(&first.login), given(&first.ready), given(&first.loaded)), (0, 1, 0));
+    let house = grant(&mut gateway);
+    for now_ms in [12_000, 16_000] {
+        for (request, at) in [(enter(house), now_ms), (LEAVE.to_vec(), now_ms + 2_000)] {
+            let (ready, loaded) = reload(&mut gateway, &request, at);
+            assert_eq!((given(&ready), given(&loaded)), (0, 0), "a reload at {at}");
+        }
+    }
+    gateway.reset_session();
+    gateway.handle_at(&login(1), 20_000).unwrap();
+    let relog = gateway.handle_at(&wrap(&[13, 0]), 20_000).unwrap();
+    assert_eq!(given(&relog.replies), 1, "a new login is greeted again");
 }
 
 #[test]

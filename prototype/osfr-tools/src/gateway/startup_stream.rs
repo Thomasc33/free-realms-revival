@@ -14,7 +14,9 @@ const ENTER_WORLD_TAG: i32 = 4;
 impl Gateway {
     /// One phase of the startup stream. Index 41 is the welcome splash (opcode 93): the client
     /// copies its show flag (`00ad0790`) and calls OnShowWelcomeScreen on every one (`00ad0000`),
-    /// so it goes out once per login and a reload (`welcomed`) skips it (T437).
+    /// so it goes out once per login and a reload (`welcomed`) skips it (T437). Index 45 is the
+    /// greeting (opcode 87): each one adds a row to the player's message list (`00ad0880`,
+    /// MessageOfTheDay, AddMOTD), so a reload skips it too.
     pub(super) fn startup_for(
         &self,
         kind: Kind,
@@ -30,7 +32,7 @@ impl Gateway {
         let mut messages = Vec::new();
         for index in range.filter(|index| {
             !(gameplay.is_some_and(Gameplay::is_opening) && (10..=32).contains(index))
-                && !(welcomed && *index == 41)
+                && !(welcomed && matches!(*index, 41 | 45))
                 && !self.world_draws(*index, gameplay)
                 && !self.no_such_tag(*index)
         }) {
