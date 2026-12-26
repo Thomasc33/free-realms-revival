@@ -534,7 +534,9 @@ fn a_reconnect_at_a_late_level_completes_it_on_load() {
 
     let character = avatar_at(STEELE);
     let startup = game.initialize_world(&character, 0).unwrap();
-    let expected = objective_complete_packet(W5, W5_OBJECTIVE, 1.0);
+    let mut expected = objective_complete_packet(W5, W5_OBJECTIVE, 1.0);
+    // Its silent byte is the last one: what was reached before the login is no news.
+    *expected.last_mut().unwrap() = 1;
     assert!(
         startup.replies.contains(&expected),
         "the login sync re-sends the 49/10 frame for the load-time completion"
