@@ -51,6 +51,9 @@ pub fn private_dir(path: &Path) -> Result<(), String> {
     let failed = |error: io::Error| format!("Cannot make {} private: {error}", path.display());
     match std::fs::symlink_metadata(path) {
         Ok(found) if !found.is_dir() => return Err(format!("{} is a link or a file, not a folder.", path.display())),
+        // Somebody else's folder keeps the rights it has.
+        #[cfg(windows)]
+        Ok(_) if imp::foreign(path) => return check_private(path),
         Ok(_) => {}
         Err(_) => imp::create_dir(path).map_err(failed)?,
     }
@@ -154,9 +157,11 @@ mod imp {
 #[cfg(windows)]
 mod imp {
     use super::*;
-    use std::os::windows::process::CommandExt;
+    use std::ffi::c_void;
+    use std::os::windows::{ffi::OsStrExt, process::CommandExt};
     use std::path::PathBuf;
     use std::process::Command;
+    use std::ptr::{null, null_mut};
 
     /// CREATE_NO_WINDOW: no console pops up, and Ctrl+C here does not reach the child.
     pub fn no_window(command: &mut Command) {
@@ -167,8 +172,109 @@ mod imp {
         false
     }
 
+    #[repr(C)]
+    struct SecurityAttributes {
+        length: u32,
+        descriptor: *mut c_void,
+        inherit: i32,
+    }
+
+    #[link(name = "advapi32")]
+    unsafe extern "system" {
+        fn ConvertStringSecurityDescriptorToSecurityDescriptorW(text: *const u16, revision: u32, descriptor: *mut *mut c_void, size: *mut u32) -> i32;
+        fn GetNamedSecurityInfoW(name: *const u16, kind: i32, what: u32, owner: *mut *mut c_void, group: *mut *mut c_void, list: *mut *mut c_void, audit: *mut *mut c_void, descriptor: *mut *mut c_void) -> u32;
+        fn CheckTokenMembership(token: *mut c_void, who: *const c_void, member: *mut i32) -> i32;
+        fn GetTokenInformation(token: *mut c_void, what: i32, found: *mut c_void, length: u32, size: *mut u32) -> i32;
+        fn EqualSid(one: *const c_void, other: *const c_void) -> i32;
+        fn IsWellKnownSid(who: *const c_void, kind: i32) -> i32;
+        fn LookupAccountSidW(system: *const u16, who: *const c_void, name: *mut u16, name_length: *mut u32, domain: *mut u16, domain_length: *mut u32, kind: *mut i32) -> i32;
+    }
+
+    /// A security descriptor that Windows allocated.
+    struct Descriptor(*mut c_void);
+
+    impl Drop for Descriptor {
+        fn drop(&mut self) {
+            // SAFETY: allocated by Windows with LocalAlloc, and freed only here.
+            unsafe { LocalFree(self.0) };
+        }
+    }
+
+    fn wide(text: &std::ffi::OsStr) -> io::Result<Vec<u16>> {
+        let mut text: Vec<u16> = text.encode_wide().collect();
+        if text.contains(&0) {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        text.push(0);
+        Ok(text)
+    }
+
+    /// A new folder has its owner-only rule from the start. Made without one, below a parent that passes nothing
+    /// on, it would get entries of its own from Windows, for the user and the sign-in session.
     pub fn create_dir(path: &Path) -> io::Result<()> {
-        std::fs::create_dir_all(path)
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let (name, rule) = (wide(path.as_os_str())?, wide("D:P(A;OICI;FA;;;OW)".as_ref())?);
+        let mut made = null_mut();
+        // SAFETY: both texts end in NUL, `made` is a live local, and `_made` keeps the descriptor for the call.
+        unsafe {
+            if ConvertStringSecurityDescriptorToSecurityDescriptorW(rule.as_ptr(), 1, &mut made, null_mut()) == 0 {
+                return Err(io::Error::last_os_error());
+            }
+            let _made = Descriptor(made);
+            let attributes = SecurityAttributes { length: size_of::<SecurityAttributes>() as u32, descriptor: made, inherit: 0 };
+            if CreateDirectoryW(name.as_ptr(), &attributes) == 0 {
+                return Err(io::Error::last_os_error());
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether the folder belongs to somebody else. An owner that Windows cannot tell or does not know, as on a
+    /// network drive, is none.
+    pub fn foreign(path: &Path) -> bool {
+        const FILE: i32 = 1;
+        const OWNER: u32 = 1;
+        let Ok(name) = wide(path.as_os_str()) else { return false };
+        let (mut owner, mut found) = (null_mut(), null_mut());
+        // SAFETY: `name` ends in NUL, every pointer names a live local, and `owner` points into the descriptor
+        // that `_found` keeps until the end of the block.
+        unsafe {
+            if GetNamedSecurityInfoW(name.as_ptr(), FILE, OWNER, &mut owner, null_mut(), null_mut(), null_mut(), &mut found) != 0 {
+                return false;
+            }
+            let _found = Descriptor(found);
+            !owner.is_null() && is_foreign(owner)
+        }
+    }
+
+    /// Whether an owner is neither this user nor, for a program that runs as administrator, the administrators.
+    ///
+    /// # Safety
+    /// `owner` is a valid SID.
+    pub unsafe fn is_foreign(owner: *const c_void) -> bool {
+        const ADMINISTRATORS: i32 = 26;
+        const USER: i32 = 1;
+        // GetCurrentProcessToken() of the Windows headers.
+        let program = -4isize as *mut c_void;
+        // TOKEN_USER: a pointer to the user's SID, which lies behind it. A SID has 68 bytes at most.
+        let mut user = [null_mut::<c_void>(); 16];
+        let (mut kind, mut member, mut size) = (0, 0, 0);
+        let (mut name, mut domain) = ([0u16; 257], [0u16; 257]);
+        let (mut name_length, mut domain_length) = (name.len() as u32, domain.len() as u32);
+        // SAFETY: the caller's SID, live locals, and buffers with their true lengths.
+        unsafe {
+            if GetTokenInformation(program, USER, user.as_mut_ptr().cast(), size_of_val(&user) as u32, &mut size) == 0 || EqualSid(user[0], owner) != 0 {
+                return false;
+            }
+            if IsWellKnownSid(owner, ADMINISTRATORS) != 0 {
+                // Without the administrator's rights Windows counts that group for refusals only.
+                return CheckTokenMembership(null_mut(), owner, &mut member) != 0 && member == 0;
+            }
+            // Last, because it can take long on a company's computer that is away from its network.
+            LookupAccountSidW(null(), owner, name.as_mut_ptr(), &mut name_length, domain.as_mut_ptr(), &mut domain_length, &mut kind) != 0
+        }
     }
 
     fn icacls(path: &Path, arguments: &[&str]) -> io::Result<()> {
@@ -196,6 +302,9 @@ mod imp {
     }
 
     pub fn others(path: &Path) -> io::Result<Option<String>> {
+        if foreign(path) {
+            return Ok(Some("it belongs to another user of this computer.".into()));
+        }
         // `/save` writes the rules in the one form that is the same in every Windows language.
         // The name is new each time: two commands may check at once.
         let mut number = [0u8; 8];
@@ -231,6 +340,8 @@ mod imp {
     #[link(name = "kernel32")]
     unsafe extern "system" {
         fn SetConsoleCtrlHandler(handler: Option<Handler>, add: i32) -> i32;
+        fn LocalFree(memory: *mut c_void) -> *mut c_void;
+        fn CreateDirectoryW(path: *const u16, attributes: *const SecurityAttributes) -> i32;
     }
 
     unsafe extern "system" fn on_event(event: u32) -> i32 {
@@ -288,12 +399,16 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("freerealms-private-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
+        let open = dir.clone();
+        // Windows may give this folder entries of its own, and then it is refused: see the test below.
+        #[cfg(windows)]
+        let dir = open.join("new");
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
-        assert!(check_private(&dir).is_err(), "a temporary folder starts with more than its owner");
+        assert!(check_private(&open).is_err(), "a temporary folder starts with more than its owner");
         private_dir(&dir).unwrap();
         check_private(&dir).unwrap();
         let key = dir.join("key");
@@ -305,6 +420,107 @@ mod tests {
             assert_eq!(std::fs::metadata(&key).unwrap().permissions().mode() & 0o777, 0o600);
         }
         assert!(private_dir(&key).is_err(), "a file is no folder");
+        std::fs::remove_dir_all(&open).unwrap();
+    }
+
+    #[cfg(windows)]
+    fn icacls(path: &Path, rules: &[&str]) -> bool {
+        let program = Path::new(&std::env::var_os("SystemRoot").unwrap()).join("System32").join("icacls.exe");
+        std::process::Command::new(program).arg(path).args(rules).output().unwrap().status.success()
+    }
+
+    /// The access rules as Windows writes them, saved in `beside` for a moment.
+    #[cfg(windows)]
+    fn rights(path: &Path, beside: &Path) -> String {
+        let saved = beside.join("rights");
+        assert!(icacls(path, &["/save", &saved.display().to_string()]));
+        let bytes = std::fs::read(&saved).unwrap();
+        std::fs::remove_file(&saved).unwrap();
+        String::from_utf16_lossy(&bytes.chunks_exact(2).map(|b| u16::from_le_bytes([b[0], b[1]])).collect::<Vec<_>>())
+    }
+
+    /// The usual older folder: others can open it only because its parent says so.
+    #[cfg(windows)]
+    #[test]
+    fn an_older_folder_with_inherited_rights_becomes_private_with_its_files() {
+        let parent = std::env::temp_dir().join(format!("freerealms-inherited-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&parent);
+        std::fs::create_dir_all(&parent).unwrap();
+        assert!(icacls(&parent, &["/grant", "*S-1-1-0:(OI)(CI)F"]));
+        let (old, world) = (parent.join("old"), parent.join("old").join("world"));
+        std::fs::create_dir(&old).unwrap();
+        std::fs::write(&world, b"kept").unwrap();
+        assert!(rights(&world, &parent).contains(";;;WD)"));
+        assert!(check_private(&old).is_err());
+        private_dir(&old).unwrap();
+        check_private(&old).unwrap();
+        let after = rights(&world, &parent);
+        assert!(after.contains("D:") && !after.contains(";;;WD)"), "{after}");
+        assert_eq!(std::fs::read(&world).unwrap(), b"kept");
+        std::fs::remove_dir_all(&parent).unwrap();
+    }
+
+    /// A parent that passes nothing on leaves an ordinary new folder with entries of its own. An older folder can
+    /// have a stranger's.
+    #[cfg(windows)]
+    #[test]
+    fn a_new_folder_is_private_below_any_parent_and_an_open_one_is_refused() {
+        let parent = std::env::temp_dir().join(format!("freerealms-own-rules-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&parent);
+        std::fs::create_dir_all(&parent).unwrap();
+        // Full control for this folder only: nothing for what is made in it.
+        assert!(icacls(&parent, &["/inheritance:r", "/grant:r", "*S-1-3-4:F"]));
+        let (new, open) = (parent.join("new"), parent.join("open"));
+        imp::create_dir(&new).unwrap();
+        check_private(&new).unwrap();
+        private_dir(&new).unwrap();
+        // What is made in it is private too, and stays so on the next start.
+        std::fs::create_dir(new.join("state")).unwrap();
+        private_dir(&new.join("state")).unwrap();
+        std::fs::create_dir(&open).unwrap();
+        std::fs::write(open.join("world"), b"kept").unwrap();
+        assert!(icacls(&open, &["/grant", "*S-1-1-0:(OI)(CI)F"]));
+        let refused = private_dir(&open).unwrap_err();
+        assert!(refused.contains("is not private"), "{refused}");
+        assert!(check_private(&open).is_err(), "it stays refused");
+        assert_eq!(std::fs::read(open.join("world")).unwrap(), b"kept");
+        assert_eq!(std::fs::read_dir(&open).unwrap().count(), 1);
+        std::fs::remove_dir_all(&parent).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_folder_of_another_user_is_not_ours() {
+        use std::ffi::c_void;
+        #[link(name = "advapi32")]
+        unsafe extern "system" {
+            fn ConvertStringSidToSidW(text: *const u16, sid: *mut *mut c_void) -> i32;
+        }
+        // Everyone and Users: this program is in both groups. The last is no account that this computer knows.
+        for (sid, foreign) in [("S-1-1-0", true), ("S-1-5-32-545", true), ("S-1-5-21-1-2-3-1001", false)] {
+            let text: Vec<u16> = sid.encode_utf16().chain([0]).collect();
+            let mut owner = std::ptr::null_mut();
+            // SAFETY: the text ends in NUL and `owner` is a live local. A few bytes stay until the test ends.
+            unsafe {
+                assert_ne!(ConvertStringSidToSidW(text.as_ptr(), &mut owner), 0);
+                assert_eq!(imp::is_foreign(owner), foreign, "{sid}");
+            }
+        }
+        assert!(imp::foreign(Path::new(&std::env::var_os("SystemRoot").unwrap())), "Windows' own folder");
+        assert!(!imp::foreign(Path::new("no such folder")), "nobody can tell");
+        let dir = std::env::temp_dir().join(format!("freerealms-owner-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        private_dir(&dir).unwrap();
+        assert!(!imp::foreign(&dir));
+        // Only an administrator may give a folder away. Refused, it keeps its rights, here the inherited ones.
+        let given = dir.join("given");
+        std::fs::create_dir(&given).unwrap();
+        if icacls(&given, &["/setowner", "*S-1-5-32-545"]) {
+            let refused = private_dir(&given).unwrap_err();
+            assert!(refused.contains("another user"), "{refused}");
+            let after = rights(&given, &dir);
+            assert!(after.contains("ID;"), "{after}");
+        }
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

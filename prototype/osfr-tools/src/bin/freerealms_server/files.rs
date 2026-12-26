@@ -162,7 +162,12 @@ impl World {
 
     /// The data folder and its own folders, each for its owner only.
     pub fn make_private(&self) -> Result<(), String> {
-        private_dir(&self.data)?;
+        let old = self.data.exists();
+        private_dir(&self.data).map_err(|error| match old && cfg!(windows) {
+            // The one folder that the host chooses.
+            true => format!("{error} Choose a folder that does not exist yet, inside your user folder."),
+            false => error,
+        })?;
         if !self.state().exists() {
             // Perhaps a transfer was cut off just here. A folder made now would take its world's place.
             drop(hold_saves(&self.data)?);

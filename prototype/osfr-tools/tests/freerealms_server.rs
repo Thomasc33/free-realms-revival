@@ -401,8 +401,11 @@ fn only_backup(host: &Host) -> PathBuf {
 /// Without `server.conf` or without its accounts file a world is still a world.
 #[test]
 fn a_world_with_missing_files_is_moved_to_the_backups_and_not_deleted() {
-    let (host, bare) = (Host::new("lost"), Host::new("lost-new"));
+    let (host, home, mut bare) = (Host::new("lost"), Host::new("lost-home"), Host::new("lost-new"));
     host.setup();
+    // Below a private folder: Windows refuses an older folder that others may open.
+    home.setup();
+    bare.data = home.data.join("lost-new");
     let own = ["keys/server.id", "server.conf"];
     host.ok(&["backup"]);
     let backup = only_backup(&host);

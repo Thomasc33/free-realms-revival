@@ -74,7 +74,7 @@ pub fn examine(world: &World, config: &Config, running: bool) -> Vec<Finding> {
     let folders = ["", "state", "keys", "run", "reports"].map(|name| world.data.join(name));
     match folders.iter().filter(|dir| dir.exists()).find_map(|dir| check_private(dir).err()) {
         None => found.push(good("Only you can open the server's keys, saves and player reports.")),
-        Some(error) => found.push(bad(format!("{error} Run setup again to repair it."))),
+        Some(error) => found.push(bad(format!("{error} Run setup again: it repairs this, or says why it cannot."))),
     }
     if running {
         found.push(good("The server is running, so its ports are in use as they should be."));
