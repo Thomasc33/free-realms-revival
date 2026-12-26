@@ -134,6 +134,7 @@
     },
     "rotten_3": {
       "definition": "rotten_shambler",
+      "max_health": 6500,
       "at": [
         136,
         -1.31,
@@ -142,6 +143,7 @@
     },
     "moldy_5": {
       "definition": "moldy_shambler",
+      "max_health": 6500,
       "at": [
         138,
         -1.26,
@@ -150,6 +152,7 @@
     },
     "moldy_6": {
       "definition": "moldy_shambler",
+      "max_health": 6500,
       "at": [
         168,
         0.77,
@@ -209,6 +212,10 @@
     "wheel_coins": 68
   },
   "source": [
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) max_health 6500 of the last pair and the final single, where the others have 2324: with the exit door opening beside the winner a solo Brawler was done in 57 s in the simulator, under the 60 to 150 s a battle should take. Their hits are unchanged. Local balance: tune here"
+    },
     {"kind": "reconstructed", "evidence": "(R) Start panel: Images.txt 11416 (icon_ui_combatstart_panelgraphic_alchemyofbetrayal.dds), shared by encounter family; original binding unconfirmed."},
     {
       "kind": "reconstructed",

@@ -121,6 +121,7 @@
     },
     "nibbler_8": {
       "definition": "w58_nettleseed_nibbler_l5_enemy",
+      "max_health": 4000,
       "at": [
         144,
         1.45,
@@ -129,6 +130,7 @@
     },
     "nibbler_9": {
       "definition": "w58_nettleseed_nibbler_l5_enemy",
+      "max_health": 4000,
       "at": [
         170,
         0.9,
@@ -342,6 +344,10 @@
     "wheel_coins": 54
   },
   "source": [
+    {
+      "kind": "reconstructed",
+      "evidence": "(R) max_health 4000 of two of the nine weeds, where the others have 1329: with the exit door opening beside the winner a solo Brawler was done in 59 s in the simulator, under the 60 to 150 s a battle should take. Their hits are unchanged. Local balance: tune here"
+    },
     {"kind": "reconstructed", "evidence": "(R) Start panel: Images.txt 311 (icon_ui_combatstart_panelgraphicbriarwood.dds), shared by encounter family; original binding unconfirmed."},
     {
       "kind": "video",
