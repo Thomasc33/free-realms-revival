@@ -1785,6 +1785,7 @@ impl EncounterEngine {
             return Ok(EncounterOutcome::default());
         };
         self.fight_state.over_since = None;
+        let native_quit = std::mem::take(&mut self.fight_state.leave_card) || native_quit;
         let mut zone = self.content.world.clone();
         zone.zone_id = a.return_location.zone_id;
         zone.position = a.return_location.position;

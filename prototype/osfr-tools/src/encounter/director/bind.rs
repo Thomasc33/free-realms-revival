@@ -1773,7 +1773,7 @@ impl EncounterEngine {
 
     /// The client's leave (41/109). With the exit door open the fight is won and only the walk
     /// to the door is left, so leaving is going out through it (R): the win is paid and
-    /// counted before the player goes home, never lost to the menu.
+    /// counted, and its results card and wheel show, never lost to the menu.
     pub(in crate::encounter) fn leave(&mut self, now_ms: u64) -> io::Result<EncounterOutcome> {
         // QuitMiniGame marks the live state (00939100); a results Close already
         // unlinks it (009bd240). Reaching the open door below can itself send results.
@@ -1784,6 +1784,17 @@ impl EncounterEngine {
                 place: "exit".to_owned(),
             };
             self.run_fact(&exit, now_ms, &mut out);
+            // After its own QuitMiniGame the client drops the battle at 39/19 without the score
+            // screen (009ad420 sets +0x2b8, 009bf190 skips 009b7170). So the battle stays on the
+            // client and its script opens the screen (won, page type 4: combat); Close comes back
+            // here as from any card.
+            if native_quit && self.results_presented && self.run_phase() == Some(EncounterPhase::Won)
+            {
+                out.replies.retain(|p| !p.starts_with(&[39, 0, 19]));
+                out.replies.push(crate::base_ui::execute_script("ScoreScreen.Show", &[1, 4])?);
+                self.fight_state.leave_card = true;
+                return Ok(out);
+            }
         }
         let left = self.exit_to_world(native_quit)?;
         out.replies.extend(left.replies);

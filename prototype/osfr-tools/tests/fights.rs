@@ -1346,13 +1346,21 @@ fn a_fight_file_runs_in_the_engine() {
     let mut quit = vec![41, 0, 109, 0, 0, 0, 0, 0];
     quit.extend(engine.state().active.as_ref().unwrap().instance_id.to_le_bytes());
     let left = engine.handle(&quit, 1, [0.0; 3], BRAWLER, now + 200).unwrap();
-    assert_eq!(left.completed, Some(500));
     let mut verdicts = left.replies.iter().filter(|p| p.starts_with(&[39, 0, 18]));
     assert_eq!(verdicts.next().unwrap()[15], 1);
     assert!(verdicts.next().is_none(), "no second loss after the win");
-    let removed = left.replies.iter().position(|p| p.starts_with(&[39, 0, 19])).unwrap();
-    let reset = left.replies.iter().position(|p| p.starts_with(&[41, 0, 121, 0])).unwrap();
+    // The client that quit opens no score screen at 39/19, so the script opens it and the battle
+    // stays until its Close.
+    assert!(!left.replies.iter().any(|p| p.starts_with(&[39, 0, 19]) || p.starts_with(&[41, 0, 121, 0])));
+    let script = |p: &Vec<u8>| p.windows(16).any(|w| w == b"ScoreScreen.Show");
+    assert_eq!(left.replies.iter().filter(|p| script(p)).count(), 1);
+    assert!(engine.state().active.is_some());
+    let closed = engine.handle(&quit, 1, [0.0; 3], BRAWLER, now + 300).unwrap();
+    assert!(closed.rewards.is_empty(), "the win pays once");
+    let removed = closed.replies.iter().position(|p| p.starts_with(&[39, 0, 19])).unwrap();
+    let reset = closed.replies.iter().position(|p| p.starts_with(&[41, 0, 121, 0])).unwrap();
     assert!(removed < reset);
+    assert!(engine.state().active.is_none());
     let _ = std::fs::remove_dir_all(dir);
 }
 

@@ -1909,8 +1909,11 @@ fn the_snarlers_den_runs_in_snow_hill_and_leaving_after_the_last_wolf_pays_the_w
 
     // The owner's way out: the leave, with the door open. The win is paid and the player goes home.
     let left = send(&mut gateway, &client_leave(instance), now + 500);
-    assert!(left.began_zoning, "the leave goes home");
-    assert!(rows(&left.replies, 39, 68).is_empty(), "no refresh for a closed card");
+    assert!(!left.began_zoning, "the results come first");
+    let shows = left.replies.iter().filter(|p| p.windows(16).any(|w| w == b"ScoreScreen.Show")).count();
+    assert_eq!(shows, 1, "the script opens the score screen");
+    let closed = send(&mut gateway, &client_leave(instance), now + 900);
+    assert!(closed.began_zoning, "its Close goes home");
     let after = field_battle_fixture::economy(&gateway, &wheel);
     let prizes: u32 = after.prizes.values().sum::<u32>() - before.prizes.values().sum::<u32>();
     let coins = after.coins - before.coins;

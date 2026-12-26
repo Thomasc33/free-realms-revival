@@ -214,6 +214,9 @@ pub struct FightState {
     /// When the tick first saw this player's run over with its results card up (the fallback
     /// returns `revive.lost_exit_ms` and `won_exit_ms` count from it).
     pub(super) over_since: Option<u64>,
+    /// The results card on screen was opened by script after the client's own Leave
+    /// (`EncounterEngine::leave`): its battle ends as that Leave's does.
+    pub(super) leave_card: bool,
     /// Session-only lower bound after cancelling a card. A preview never advances the save.
     pub(super) card_instance_floor: i32,
     /// Reconfigure Atlas after a refused Go's 39/7 confirms hub removal.
