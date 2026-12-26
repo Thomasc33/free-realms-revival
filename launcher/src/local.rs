@@ -11,7 +11,7 @@ use std::{
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::{
-        OnceLock,
+        Arc, OnceLock,
         atomic::{AtomicBool, Ordering},
     },
     time::{Duration, Instant},
@@ -798,6 +798,8 @@ pub struct StartWatch {
     pub cancel: AtomicBool,
     /// Servers of this start, or the last ones that it waits for, may be running. See [`Self::close`].
     servers: AtomicBool,
+    /// The game opens: too late for CANCEL.
+    launches: AtomicBool,
     /// Since when the world loads. Set once, so that CANCEL stays from server to server.
     loads: OnceLock<Instant>,
     slow_after: Duration,
@@ -806,7 +808,7 @@ pub struct StartWatch {
 
 impl Default for StartWatch {
     fn default() -> Self {
-        Self { cancel: false.into(), servers: false.into(), loads: OnceLock::new(), slow_after: SLOW_START, limit: START_TIMEOUT }
+        Self { cancel: false.into(), servers: false.into(), launches: false.into(), loads: OnceLock::new(), slow_after: SLOW_START, limit: START_TIMEOUT }
     }
 }
 
@@ -825,15 +827,22 @@ impl StartWatch {
 
     /// The world takes longer than [`SLOW_START`], and the player has not cancelled.
     pub fn slow(&self) -> bool {
-        self.loads.get().is_some_and(|since| since.elapsed() >= self.slow_after) && self.cancelled().is_ok()
+        self.loads.get().is_some_and(|since| since.elapsed() >= self.slow_after)
+            && !self.launches.load(Ordering::SeqCst)
+            && self.cancelled().is_ok()
     }
 
-    /// `work` starts, holds or stops servers. Not after [`Self::close`] has looked: one of the two always sees the other.
-    pub fn with_servers<T>(&self, work: impl FnOnce() -> T) -> T {
+    /// Just before the game opens. From here on there is no CANCEL; one pressed before still counts.
+    pub fn launching(&self) -> io::Result<()> {
+        self.launches.store(true, Ordering::SeqCst);
+        self.cancelled()
+    }
+
+    /// Servers start, run or stop until this is dropped, after a panic too. Look at [`Self::cancelled`] after it and
+    /// before the first server: so either the start sees [`Self::close`], or `close` sees the servers.
+    pub fn servers(self: &Arc<Self>) -> Servers {
         self.servers.store(true, Ordering::SeqCst);
-        let done = work();
-        self.servers.store(false, Ordering::SeqCst);
-        done
+        Servers(self.clone())
     }
 
     /// The launcher ends: no more servers, and those that run get the time to save, but no more than [`CLOSE_TIMEOUT`].
@@ -843,6 +852,15 @@ impl StartWatch {
         while self.servers.load(Ordering::SeqCst) && since.elapsed() < CLOSE_TIMEOUT {
             std::thread::sleep(Duration::from_millis(20));
         }
+    }
+}
+
+/// See [`StartWatch::servers`].
+pub struct Servers(Arc<StartWatch>);
+
+impl Drop for Servers {
+    fn drop(&mut self) {
+        self.0.servers.store(false, Ordering::SeqCst);
     }
 }
 
@@ -1271,14 +1289,15 @@ mod tests {
         assert!(stop("exec sleep 60") < STOP_TIMEOUT + Duration::from_secs(5));
         // The launcher closes while a start still waits for the last servers: they save too.
         fs::remove_file(dir.join("saved")).unwrap();
-        let watch = StartWatch::default();
+        let watch = Arc::new(StartWatch::default());
         std::thread::scope(|scope| {
             let (begun, wait) = std::sync::mpsc::channel();
             let (watch, stop, dir) = (&watch, &stop, &dir);
-            scope.spawn(move || watch.with_servers(|| {
+            scope.spawn(move || {
+                let _servers = watch.servers();
                 begun.send(()).unwrap();
                 stop(&format!("sleep 1; echo saved >'{}/saved'", dir.display()))
-            }));
+            });
             wait.recv().unwrap();
             watch.close();
             assert!(dir.join("saved").is_file() && watch.cancelled().is_err());
@@ -1587,6 +1606,9 @@ mod tests {
         start("exec sleep 60", &watch, &mut |since| since > secs(1)).unwrap();
         watch.loading();
         assert!(watch.slow(), "CANCEL stays for the next server");
+        let opens = StartWatch { slow_after: Duration::ZERO, ..Default::default() };
+        opens.loading();
+        assert!(opens.slow() && opens.launching().is_ok() && !opens.slow(), "no CANCEL once the game opens");
 
         let ended = start("echo 'osfr-gateway: a mistake' >&2; exit 3", &watch, &mut |_| false).unwrap_err();
         let short = StartWatch { limit: secs(1), ..Default::default() };

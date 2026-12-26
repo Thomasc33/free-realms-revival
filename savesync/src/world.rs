@@ -32,8 +32,10 @@ use std::{
     time::{Duration, Instant, UNIX_EPOCH},
 };
 
-/// (R) No change of the accounts takes this long.
+/// (R) No change of the accounts, codes or shop counters takes this long.
 const LEFT_LOCK: Duration = Duration::from_secs(60);
+/// What the server changes only under its `AccountStoreLock`, a file beside each with `.lock` behind its name.
+const LOCKED: [&str; 4] = [accounts::FILE, "shop-stock.json", "marketplace-sales.json", "redeem-codes.json"];
 /// The gateway's locks inside a world, in its order.
 const INSIDE: [&str; 2] = ["characters/.osfr-gateway.lock", "character.json.gateway.lock"];
 /// See [`World::can_keep`].
@@ -180,19 +182,21 @@ impl World {
         let _guard = world.guard()?;
         // A first import that was killed could not.
         world.tidy();
-        world.drop_left_account_lock();
+        world.drop_left_locks();
         Ok(world)
     }
 
-    /// A login server that was killed while it held the accounts leaves this file, and then no login server
-    /// starts again. Only under [`Self::guard`], which holds `state.accounts.lock` alone: whoever changes the
-    /// accounts holds that too, since 0.6.0. Older programs only make this file, for milliseconds, and an old
-    /// login server can outlive its gateway. So it must be minutes old as well, as for `freerealms-server`.
-    fn drop_left_account_lock(&self) {
-        let lock = self.state().join("identity.accounts.json.lock");
-        let made = fs::metadata(&lock).and_then(|found| found.modified());
-        if made.is_ok_and(|at| at.elapsed().is_ok_and(|age| age > LEFT_LOCK)) {
-            drop(fs::remove_file(lock)); // or the login server says that it is there
+    /// A server that was killed while it changed one of [`LOCKED`] leaves the lock. Then no login server starts
+    /// again, or limited shop items and codes stay busy. Only under [`Self::guard`], which holds
+    /// `state.accounts.lock` alone: whoever has such a lock holds that too, since 0.6.0. Older programs only make
+    /// the file, for milliseconds, and an old login server can outlive its gateway. So it must be a minute old as well.
+    fn drop_left_locks(&self) {
+        for name in LOCKED {
+            let lock = self.state().join(format!("{name}.lock"));
+            let made = fs::metadata(&lock).and_then(|found| found.modified());
+            if made.is_ok_and(|at| at.elapsed().is_ok_and(|age| age > LEFT_LOCK)) {
+                drop(fs::remove_file(lock)); // or the server says that it is there
+            }
         }
     }
 
