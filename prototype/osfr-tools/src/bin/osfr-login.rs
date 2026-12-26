@@ -1366,6 +1366,7 @@ mod tests {
             things: Vec::new(),
             packs: Vec::new(),
             shared_ids: LinkedIdentities::default(),
+            unsaved: false,
         };
         for round in 0..20_000 {
             let mut bytes = match round % 4 {
