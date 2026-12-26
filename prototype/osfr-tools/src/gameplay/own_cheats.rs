@@ -8,6 +8,9 @@ use crate::server_rules::{ServerRules, is_own_cheat};
 /// (R) A player's `goto` stays near the largest zones; staff are not held to it.
 const FAR: f32 = 16_384.0;
 
+/// What the shop's own "Add Station Cash" button sends (`COMMAND` in the launcher's `client_fixes`).
+const SHOP_BUTTON: &str = "sc 5000";
+
 impl Gameplay {
     /// Open to this character only because the host turned cheats on.
     pub(super) fn may_cheat(&self, command: &str) -> bool {
@@ -34,8 +37,12 @@ impl Gameplay {
         }
     }
 
-    /// A cheat that did something stays with the character, whoever may use it.
+    /// A cheat that did something stays with the character, whoever may use it. The shop's button is
+    /// no cheat: Station Cash is free here.
     pub(super) fn mark_cheat(&mut self, command: &str, out: &mut Outcome) {
+        if command.trim() == SHOP_BUTTON {
+            return;
+        }
         let first = command.split_whitespace().next().unwrap_or_default();
         let did = out.changed || out.relocation.is_some() || first == "god";
         if did && matches!(first, "level" | "coins" | "give" | "sc" | "goto" | "god" | "win") && !self.cheats_used {

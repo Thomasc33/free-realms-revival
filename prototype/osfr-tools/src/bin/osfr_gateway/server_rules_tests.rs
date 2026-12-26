@@ -184,6 +184,12 @@ fn server_rules_a_held_player_cannot_teleport_away_and_full_coins_are_refused() 
     assert!(said.iter().any(|line| line.starts_with("Could not give coins")), "{said:?}");
     assert_eq!(i64::from(game(&rig, "Charlie").inventory.coins), i64::from(i32::MAX - 10));
     assert!(!game(&rig, "Charlie").cheats_used, "a cheat that did nothing leaves no mark");
+
+    for (command, marked) in [("sc 5000", false), ("sc 5001", true)] {
+        let said = rig.realm("Alpha", command);
+        assert!(said.contains(&format!("Gave {} Station Cash.", &command[3..])), "{said:?}");
+        assert_eq!(game(&rig, "Alpha").cheats_used, marked, "{command}: only the shop's button leaves no mark");
+    }
 }
 
 #[test]
