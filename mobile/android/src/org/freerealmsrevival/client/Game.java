@@ -30,6 +30,12 @@ final class Game {
         /** The player wants to write a line, which begins with this. */
         void typing(String text);
 
+        /** Where that line stands now, as {@link Native#line} says it, with the file of its letters. */
+        void lineAt(String place, String letters);
+
+        /** Nothing is being written any more. */
+        void lineGone();
+
         /** Back was pressed and the game had nothing to close. */
         void nothingToClose();
 
@@ -87,7 +93,7 @@ final class Game {
     // From here on only the game thread's.
     private long client, task;
     private int number;
-    private String told;
+    private String told, place = "";
     private boolean over, visible, drawable, covered, waiting, playable, keptAlive, shortOfMemory;
     private long last, looked, freed;
     private final Choreographer.FrameCallback frame = this::frame;
@@ -241,6 +247,11 @@ final class Game {
         with(client -> Native.write(client, line, done));
     }
 
+    /** The keyboard covers so many points at the bottom. */
+    void keyboard(float covered) {
+        with(client -> Native.keyboard(client, covered));
+    }
+
     /** The keyboard went away. */
     void leaveLine(String line) {
         with(client -> Native.leaveLine(client, line));
@@ -317,7 +328,14 @@ final class Game {
         }
         next();
         last = now;
-        if ((wanted & Native.TYPING) != 0) shell.typing(Native.text(client));
+        boolean typing = (wanted & Native.TYPING) != 0;
+        if (typing || !place.isEmpty()) {
+            String at = Native.line(client);
+            if (at.isEmpty()) shell.lineGone();
+            else if (!at.equals(place)) shell.lineAt(at, Native.letters(client));
+            place = at;
+        }
+        if (typing) shell.typing(Native.text(client));
     }
 
     /** Whether the phone runs short of memory: from Android 14 on it does not say so by itself. */

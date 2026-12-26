@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Free Realms</string>
-    <string name="say_something">Type here</string>
     <string name="cannot_draw">This device cannot draw the game.</string>
     <string name="check_files">Check the files</string>
     <string name="your_world">Your world</string>

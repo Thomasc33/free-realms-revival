@@ -6,8 +6,10 @@ import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.Rect;
+import android.graphics.Typeface;
 import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -15,6 +17,7 @@ import android.text.Editable;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.text.TextWatcher;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -50,6 +53,9 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     private FrameLayout root;
     private SurfaceView view;
     private EditText line;
+    /** What is written in it, see {@link #become}, and the file of its letters. */
+    private int entry = -1;
+    private String font = "";
     private Focus focus;
     private Fetch fetch;
     /** The screen over the game, if there is one. */
@@ -72,7 +78,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         view.setOnTouchListener((v, event) -> touch(event));
         root.addView(view, new FrameLayout.LayoutParams(-1, -1));
         line = makeLine();
-        root.addView(line, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+        root.addView(line, new FrameLayout.LayoutParams(0, 0, Gravity.TOP | Gravity.LEFT));
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             cover(insets);
             return insets;
@@ -401,6 +407,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             cover(all.left, all.top, all.right, all.bottom);
             int keys = insets.getInsets(WindowInsets.Type.ime()).bottom;
             if (panel != null) panel.setPadding(all.left, all.top, all.right, Math.max(all.bottom, keys));
+            keys(keys > all.bottom ? keys : 0);
         } else if (insets.getDisplayCutout() != null) {
             // The bars only come for a moment; with a stable layout Android 10 counts them always.
             var cutout = insets.getDisplayCutout();
@@ -415,10 +422,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         covered[1] = top;
         covered[2] = right;
         covered[3] = bottom;
-        var place = (FrameLayout.LayoutParams) line.getLayoutParams();
         int gap = Math.round(8 * getResources().getDisplayMetrics().density);
-        place.topMargin = top + gap;
-        line.setLayoutParams(place);
         var below = (FrameLayout.LayoutParams) ways.getLayoutParams();
         below.bottomMargin = bottom + gap;
         ways.setLayoutParams(below);
@@ -435,7 +439,6 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         int action = event.getActionMasked(), index = event.getActionIndex();
         switch (action) {
             case MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
-                endLine();
                 finger(event, index, Native.DOWN);
             }
             case MotionEvent.ACTION_MOVE -> {
@@ -480,7 +483,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         runOnUiThread(() -> moveTaskToBack(true));
     }
 
-    // Writing. The line is at the top, where no keyboard covers it.
+    // Writing. The game draws the box and says where it is; the text and the caret lie exactly there.
 
     private EditText makeLine() {
         EditText line = new EditText(this) {
@@ -492,15 +495,12 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             }
         };
         line.setVisibility(View.GONE);
-        line.setHint(R.string.say_something);
-        line.setMinEms(20);
-        line.setMaxEms(20);
         line.setSingleLine();
-        line.setBackgroundColor(0xE0202830);
-        int gap = Math.round(12 * getResources().getDisplayMetrics().density);
-        line.setPadding(gap, gap, gap, gap);
-        line.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        line.setImeOptions(EditorInfo.IME_ACTION_SEND | EditorInfo.IME_FLAG_NO_FULLSCREEN | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        line.setBackground(null);
+        line.setTextColor(Color.WHITE);
+        line.setPadding(0, 0, 0, 0);
+        line.setIncludeFontPadding(false);
+        line.setGravity(Gravity.CENTER_VERTICAL);
         line.setFilters(new InputFilter[] {new InputFilter.LengthFilter(LONGEST_LINE)});
         line.addTextChangedListener(new TextWatcher() {
             @Override
@@ -517,8 +517,8 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         line.setOnEditorActionListener((v, action, event) -> {
             // Return on a real keyboard comes twice, down and up.
             if (event != null && event.getAction() != KeyEvent.ACTION_DOWN) return true;
+            // The game goes to the next line or ends the writing.
             game.write(line.getText().toString(), true);
-            endLine();
             return true;
         });
         return line;
@@ -528,12 +528,71 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     public void typing(String text) {
         runOnUiThread(() -> {
             if (panel != null) return;
-            line.setText(text);
-            line.setSelection(line.length());
+            // The same text again would only move the caret.
+            if (!line.getText().toString().equals(text)) {
+                line.setText(text);
+                line.setSelection(line.length());
+            }
             line.setVisibility(View.VISIBLE);
             line.requestFocus();
             keyboard().showSoftInput(line, 0);
+            // (R) Android 10 does not say how much its keyboard covers.
+            if (Build.VERSION.SDK_INT < 30) keys(height * 11 / 20);
         });
+    }
+
+    @Override
+    public void lineAt(String place, String letters) {
+        String[] parts = place.split(" ");
+        float scale = getResources().getDisplayMetrics().density;
+        int[] at = new int[4];
+        for (int i = 0; i < 4; i++) at[i] = Math.round(Float.parseFloat(parts[i]) * scale);
+        float size = Float.parseFloat(parts[4]) * scale;
+        int entry = Integer.parseInt(parts[5]);
+        runOnUiThread(() -> {
+            var where = (FrameLayout.LayoutParams) line.getLayoutParams();
+            where.leftMargin = at[0];
+            where.topMargin = at[1];
+            where.width = at[2];
+            where.height = at[3];
+            line.setLayoutParams(where);
+            line.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
+            if (!letters.equals(font)) {
+                font = letters;
+                line.setTypeface(new File(letters).canRead() ? Typeface.createFromFile(letters) : Typeface.DEFAULT);
+            }
+            become(entry);
+        });
+    }
+
+    /** The keyboard for sentences (0), a first name (1), a last name (2), a word or a code (3) or a number (4). */
+    private void become(int now) {
+        if (entry == now) return;
+        entry = now;
+        int action = switch (now) {
+            case 0 -> EditorInfo.IME_ACTION_SEND;
+            case 1 -> EditorInfo.IME_ACTION_NEXT;
+            default -> EditorInfo.IME_ACTION_DONE;
+        };
+        line.setImeOptions(action | EditorInfo.IME_FLAG_NO_FULLSCREEN | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        // The new kind also makes the keyboard read the new action.
+        line.setInputType(switch (now) {
+            case 0 -> InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;
+            case 1, 2 -> InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+            case 3 -> InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+            default -> InputType.TYPE_CLASS_NUMBER;
+        });
+        // Names 1 and 2 have the same kind, which alone would change nothing.
+        keyboard().restartInput(line);
+    }
+
+    @Override
+    public void lineGone() {
+        runOnUiThread(this::endLine);
+    }
+
+    private void keys(int covered) {
+        if (game != null) game.keyboard(covered / getResources().getDisplayMetrics().density);
     }
 
     private void endLine() {
@@ -542,6 +601,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         // After return the game has the line already and ignores this one.
         game.leaveLine(line.getText().toString());
         keyboard().hideSoftInputFromWindow(line.getWindowToken(), 0);
+        if (Build.VERSION.SDK_INT < 30) keys(0);
         fullScreen();
     }
 

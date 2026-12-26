@@ -349,6 +349,46 @@ unsafe extern "system" fn Java_org_freerealmsrevival_client_Native_text<'local>(
     .resolve::<ThrowRuntimeExAndDefault>()
 }
 
+/// Where the player writes now: x, y, width, height and the size of the letters in points, then what is
+/// written there, as in [`crate::ui::Entry`]. Empty when nothing is.
+#[unsafe(no_mangle)]
+unsafe extern "system" fn Java_org_freerealmsrevival_client_Native_line<'local>(
+    mut env: EnvUnowned<'local>,
+    _: JClass,
+    client: jlong,
+) -> JString<'local> {
+    env.with_env(|env| -> Result<JString, Failed> {
+        // SAFETY: `Game.java` keeps the promise.
+        let line = unsafe { shown(client) }.app.line().map(|line| {
+            let (at, size) = (line.rect.min, line.rect.size());
+            format!("{} {} {} {} {} {}", at.x, at.y, size.x, size.y, line.em, line.entry as u32)
+        });
+        Ok(JString::from_str(env, line.unwrap_or_default())?)
+    })
+    .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// The font file of the letters in that line.
+#[unsafe(no_mangle)]
+unsafe extern "system" fn Java_org_freerealmsrevival_client_Native_letters<'local>(
+    mut env: EnvUnowned<'local>,
+    _: JClass,
+    client: jlong,
+) -> JString<'local> {
+    env.with_env(|env| -> Result<JString, Failed> {
+        // SAFETY: `Game.java` keeps the promise.
+        Ok(JString::from_str(env, unsafe { shown(client) }.app.letters().to_string_lossy())?)
+    })
+    .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// The system's keyboard covers so many points at the bottom of the screen.
+#[unsafe(no_mangle)]
+unsafe extern "system" fn Java_org_freerealmsrevival_client_Native_keyboard(_: EnvUnowned, _: JClass, client: jlong, covered: jfloat) {
+    // SAFETY: `Game.java` keeps the promise.
+    unsafe { shown(client) }.app.keyboard(covered);
+}
+
 /// The keyboard went away; after return it says nothing new.
 #[unsafe(no_mangle)]
 unsafe extern "system" fn Java_org_freerealmsrevival_client_Native_leaveLine(

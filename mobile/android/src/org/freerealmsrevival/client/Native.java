@@ -41,6 +41,13 @@ final class Native {
     static native void stop(long client);
     static native void write(long client, String line, boolean done);
     static native String text(long client);
+    /** Where the player writes: x, y, width, height and size of the letters in points, and what (see
+     *  {@link GameActivity#lineAt}); empty when nothing is being written. */
+    static native String line(long client);
+    /** The font file of those letters. */
+    static native String letters(long client);
+    /** The keyboard covers so many points at the bottom. */
+    static native void keyboard(long client, float covered);
     static native void leaveLine(long client, String line);
     static native int frame(long client, float dt);
 
