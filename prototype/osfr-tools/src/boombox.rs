@@ -3193,6 +3193,8 @@ mod tests {
                 model: "wolf_coyote.adr".into(),
                 model_id: 1,
                 texture_alias: String::new(),
+                tint_alias: String::new(),
+                tint_id: 0,
                 name: String::new(),
                 speed: 1.0,
                 position: [0.0, 1.0, 0.0],

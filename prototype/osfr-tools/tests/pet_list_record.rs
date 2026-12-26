@@ -30,6 +30,7 @@ struct Record {
     name: String,
     name_text_1c: u32,
     tint_100: u32,
+    tint_alias_108: String,
     image_set_fc: u32,
     vanity_104: bool,
 }
@@ -83,7 +84,7 @@ impl Reader<'_> {
         let name = self.string();
         let name_text_1c = self.u32();
         let tint_100 = self.u32();
-        let _alias_108 = self.string();
+        let tint_alias_108 = self.string();
         let image_set_fc = self.u32();
         let vanity_104 = self.u8() != 0;
         let _attachment_118 = self.u32();
@@ -101,6 +102,7 @@ impl Reader<'_> {
             name,
             name_text_1c,
             tint_100,
+            tint_alias_108,
             image_set_fc,
             vanity_104,
         }
@@ -348,6 +350,31 @@ fn the_sex_column_is_true_only_for_a_female_model() {
     assert!(!adopt(CHAR_ITEM, 0).1.sex_04, "Char, model 1756, GENDER 1");
     assert!(!adopt(CRAB_ITEM, 0).1.sex_04, "Crab, model 1667, no GENDER");
     assert!(adopt(23_930, 0).1.sex_04, "York, model 364, GENDER 2");
+}
+
+/// The purple and the red Screech share one model whose default is dark black. A bought unit and a
+/// save from before the tint was kept both name only the item, so the item's colour is what the
+/// Pets window and the actor in the world get; a pet whose item names none stays untinted.
+#[test]
+fn a_pet_saved_without_a_tint_wears_its_items_colour() {
+    for (item, tint, alias) in [(2226, 407, "dark-purple"), (2227, 408, "dark-red")] {
+        let (service, _) = adopt(item, 0);
+        let document = service.document_value().unwrap();
+        assert!(document["pets"][0].get("tint").is_none(), "nothing in the save");
+        let mut loaded = PetService::from_document(PetContent::bundled().unwrap(), Some(document)).unwrap();
+        let record = list(&loaded.list_packet()).pop().unwrap();
+        assert_eq!((record.tint_100, record.tint_alias_108.as_str()), (tint, alias));
+        loaded.summon(record.id, 0x77, 33, [0.0; 3], PetBusy::default(), 1, Vec::new()).unwrap();
+        let seen = loaded.view(33).unwrap();
+        assert_eq!((seen.tint_id as u32, seen.tint_alias.as_str()), (tint, alias));
+        let mut look = (tint.to_le_bytes()).to_vec();
+        look.splice(0..0, [(alias.len() as u32).to_le_bytes().as_slice(), alias.as_bytes()].concat());
+        let spawn = seen.spawn_packet().unwrap();
+        assert!(spawn.windows(look.len()).any(|bytes| bytes == look), "the AddNpc carries it");
+    }
+    let (service, record) = adopt(2172, 0); // Zilla: no tint on the item, the model's default 389.
+    assert_eq!(record.tint_100, 389);
+    assert_eq!(service.view(33).map(|pet| pet.tint_id), Some(0));
 }
 
 #[test]

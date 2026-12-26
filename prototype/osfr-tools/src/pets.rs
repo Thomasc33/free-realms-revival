@@ -708,6 +708,16 @@ impl PetContent {
         self.items.iter().find(|item| item.item_id == item_id)
     }
 
+    /// The pet's own colour as `(tint id, tint alias)`: the tint it was adopted with, else its
+    /// adoption item's. A bought or given unit often carries no tint, so older saves have none and
+    /// take it here, unchanged on disk. `None` when neither names a colour.
+    fn coat(&self, pet: &Pet) -> Option<(i32, &str)> {
+        let item = pet.adoption_item_definition_id.and_then(|id| self.item(id));
+        let tint = pet.tint.or_else(|| item.and_then(|item| item.icon_tint_id));
+        let alias = item.and_then(|item| item.tint_alias.as_deref()).unwrap_or("");
+        tint.filter(|&tint| tint != 0).map(|tint| (tint, alias))
+    }
+
     pub fn is_vanity(&self, model_id: i32) -> bool {
         self.model(model_id).is_some_and(|model| model.vanity)
     }
@@ -1005,7 +1015,7 @@ pub struct Pet {
     /// The inventory definition consumed to adopt this pet, when one was required.
     #[serde(default)]
     pub adoption_item_definition_id: Option<i32>,
-    /// T456: the adoption item instance's tint; `None` uses the model's default tint. Left out of
+    /// T456: the adoption item instance's tint; `None` uses [`PetContent::coat`]. Left out of
     /// the save when unset, so an older roster round-trips byte for byte (l043 admin move).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tint: Option<i32>,
@@ -1057,6 +1067,9 @@ pub struct PetPresence {
     /// actor to the client's model-customization string.
     pub model_id: i32,
     pub texture_alias: String,
+    /// The coat ([`PetContent::coat`]): the tint alias and tint id of the AddNpc.
+    pub tint_alias: String,
+    pub tint_id: i32,
     pub name: String,
     /// Package-configured actor speed copied from the pet content.
     pub speed: f32,
@@ -1720,6 +1733,8 @@ impl PetService {
             model: model.adr.clone(),
             model_id: item.model_id,
             texture_alias: item.texture_alias.clone().unwrap_or_default(),
+            tint_alias: item.tint_alias.clone().unwrap_or_default(),
+            tint_id: item.icon_tint_id.unwrap_or(0),
             name: item.name.clone(),
             speed: self.content.movement_speed.speed,
             position: pose.position,
@@ -1751,6 +1766,7 @@ impl PetService {
             return None;
         }
         let pet = self.pet(active.pet_id)?;
+        let (tint_id, tint_alias) = self.content.coat(pet).unwrap_or_default();
         Some(PetPresence {
             owner_guid,
             pet_id: pet.id,
@@ -1759,6 +1775,8 @@ impl PetService {
             model: pet.model.clone(),
             model_id: self.content.model_id(&pet.model),
             texture_alias: self.texture_alias(pet),
+            tint_alias: tint_alias.to_owned(),
+            tint_id,
             name: self.display_name(pet),
             speed: self.content.movement_speed.speed,
             position: active.position,
@@ -2015,18 +2033,21 @@ impl PetService {
             return Err(invalid("invalid pet summon identity or position"));
         }
         // (R) The adapter supplies the actor id; this prototype starts it at the owner's position.
-        let (species_id, model, name, texture_alias) = {
+        let (species_id, model, name, texture_alias, tint_id, tint_alias) = {
             let pet = self
                 .pet(pet_id)
                 .ok_or_else(|| invalid("pet is not owned"))?;
             if busy.nonmember && self.adoption_item(pet).is_some_and(PetItem::requires_membership) {
                 return Err(invalid("members-only pet"));
             }
+            let (tint_id, tint_alias) = self.content.coat(pet).unwrap_or_default();
             (
                 pet.species_id,
                 pet.model.clone(),
                 self.display_name(pet),
                 self.texture_alias(pet),
+                tint_id,
+                tint_alias.to_owned(),
             )
         };
         self.advance_time(now)?;
@@ -2070,6 +2091,8 @@ impl PetService {
             model,
             model_id,
             texture_alias,
+            tint_alias,
+            tint_id,
             name,
             speed: self.content.movement_speed.speed,
             // F762: the AddNpc places the pet where its pose is (beside the owner), not on them.
@@ -3835,6 +3858,8 @@ impl PetPresence {
             actor_id: self.actor_guid,
             model_id: self.model_id,
             texture_alias: self.texture_alias.clone(),
+            tint_alias: self.tint_alias.clone(),
+            tint_id: self.tint_id,
             npc_name: self.name.clone(),
             speed: self.speed,
             position: [self.position[0], self.position[1], self.position[2], 1.0],
@@ -3958,19 +3983,17 @@ fn append_pet_record(out: &mut Vec<u8>, pet: &Pet, content: &PetContent) {
         _ => put_string(out, &pet.name),
     }
     put_u32(out, item.map_or(0, |item| item.name_id) as u32);
-    let tint = pet
-        .tint
-        .or_else(|| model.and_then(|m| m.default_tint_id))
-        .or_else(|| species_icon.map(|icon| icon.tint_id))
-        .unwrap_or(0);
+    // The Tint Value column (`00ccc84b`) looks the id up, then the alias. Without a coat of its
+    // own the pet shows the model's default, else the species icon's (R).
+    let (tint, alias) = content.coat(pet).unwrap_or_else(|| {
+        let tint = model
+            .and_then(|m| m.default_tint_id)
+            .or_else(|| species_icon.map(|icon| icon.tint_id));
+        let alias = model.and_then(|m| m.default_tint_alias.as_deref());
+        (tint.unwrap_or(0), alias.unwrap_or(""))
+    });
     put_u32(out, tint as u32);
-    // (R) +0x108 resolves through sub_7961D0; the model's default tint alias fills it.
-    put_string(
-        out,
-        model
-            .and_then(|m| m.default_tint_alias.as_deref())
-            .unwrap_or(""),
-    );
+    put_string(out, alias);
     let image_set = item
         .and_then(|item| {
             item.image_set_id.or_else(|| {
