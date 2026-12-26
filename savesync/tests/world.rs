@@ -1,11 +1,12 @@
 //! One device's world: round trips, choices, hostile files and interrupted imports.
 mod common;
 use common::*;
-use osfr_tools::{game_store, profiles};
+use osfr_tools::{account_store::AccountStoreLock, game_store, profiles};
 use savesync::{Error, Replace, Snapshot, Version, World};
 use std::{
     fs,
     path::{Path, PathBuf},
+    time::Duration,
 };
 
 fn snapshot(world: &World) -> Snapshot {
@@ -149,6 +150,36 @@ fn a_running_an_unfinished_and_a_hosted_world_are_left_alone() {
     assert_eq!(snapshot(&pc).header().revision, sent.header().revision);
     fs::write(scratch.join("pc/server.conf"), "").unwrap();
     assert!(matches!(pc.import(&sent, Replace::Chosen), Err(Error::HostedServer)));
+}
+
+#[test]
+fn an_account_lock_goes_only_when_its_writer_is_certainly_gone() {
+    let scratch = Scratch::new();
+    drop(pc_and_phone(&scratch));
+    let root = scratch.join("pc");
+    let store = root.join("state/identity.accounts.json");
+    let lock = root.join("state/identity.accounts.json.lock");
+    let open = || World::open(&root, device("PC", 1), None).map(drop);
+    let minutes_old = || {
+        let file = fs::File::options().write(true).open(&lock).unwrap();
+        file.set_modified(std::time::SystemTime::now() - Duration::from_secs(120)).unwrap();
+    };
+
+    // In use by a program of this release, however long it takes.
+    let writer = AccountStoreLock::acquire(&store).unwrap();
+    minutes_old();
+    assert!(matches!(open(), Err(Error::Running)) && lock.exists());
+    drop(writer);
+
+    // By one from before 0.6.0, which holds nothing else.
+    fs::write(&lock, "pid=1\n").unwrap();
+    open().unwrap();
+    assert!(lock.exists() && AccountStoreLock::acquire(&store).is_err());
+
+    // Left by one that was killed.
+    minutes_old();
+    open().unwrap();
+    drop(AccountStoreLock::acquire(&store).unwrap());
 }
 
 #[test]

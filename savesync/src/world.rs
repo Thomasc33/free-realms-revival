@@ -32,6 +32,8 @@ use std::{
     time::{Duration, Instant, UNIX_EPOCH},
 };
 
+/// (R) No change of the accounts takes this long.
+const LEFT_LOCK: Duration = Duration::from_secs(60);
 /// The gateway's locks inside a world, in its order.
 const INSIDE: [&str; 2] = ["characters/.osfr-gateway.lock", "character.json.gateway.lock"];
 /// See [`World::can_keep`].
@@ -178,7 +180,20 @@ impl World {
         let _guard = world.guard()?;
         // A first import that was killed could not.
         world.tidy();
+        world.drop_left_account_lock();
         Ok(world)
+    }
+
+    /// A login server that was killed while it held the accounts leaves this file, and then no login server
+    /// starts again. Only under [`Self::guard`], which holds `state.accounts.lock` alone: whoever changes the
+    /// accounts holds that too, since 0.6.0. Older programs only make this file, for milliseconds, and an old
+    /// login server can outlive its gateway. So it must be minutes old as well, as for `freerealms-server`.
+    fn drop_left_account_lock(&self) {
+        let lock = self.state().join("identity.accounts.json.lock");
+        let made = fs::metadata(&lock).and_then(|found| found.modified());
+        if made.is_ok_and(|at| at.elapsed().is_ok_and(|age| age > LEFT_LOCK)) {
+            drop(fs::remove_file(lock)); // or the login server says that it is there
+        }
     }
 
     /// Where the names of jobs come from, if this device keeps its content elsewhere than the launcher.
