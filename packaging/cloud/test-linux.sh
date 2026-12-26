@@ -360,6 +360,37 @@ if is_running; then echo 'it runs without its address' >&2; false; fi
 ip address add 100.64.0.9/32 dev lo
 until_running 60
 
+step 'Firewall: a port that is not a port never reaches it'
+# setup itself refuses such settings, so a stand-in spoils them right after it, as a broken-in server user could.
+systemctl stop "$SERVICE"
+before="$(rules)"
+cp -p "$DATA/server.conf" "$T/server.conf"
+mv "$APP/bin/freerealms-server" "$APP/bin/freerealms-server.real"
+cat >"$APP/bin/freerealms-server" <<END
+#!/usr/bin/env bash
+"$APP/bin/freerealms-server.real" "\$@" || exit
+[ "\$1" != setup ] || python3 -I -c 'import re, sys
+conf, key, value = sys.argv[1:]
+text, count = re.subn(rf"(?m)^{key} = .*\$", lambda _: f"{key} = {value}", open(conf).read())
+assert count == 1
+open(conf, "w").write(text)' "$DATA/server.conf" "\$(cat $T/key)" "\$(cat $T/port)"
+END
+chmod 755 "$APP/bin/freerealms-server"
+for key in game_port login_port account_port; do
+    for port in '' 22 1023 65536 99999999999999999999 08080 -1 20041/tcp '20041 from 192.0.2.1' $'20041\n'"$key = 22"; do
+        cp -p "$T/server.conf" "$DATA/server.conf"
+        echo "$key" >"$T/key"
+        printf '%s' "$port" >"$T/port"
+        update 1 --firewall
+        grep -q "^Stopped: $key in .* must be a whole number from 1024 to 65535" "$T/update.txt"
+        want "$before" "$(rules)"
+    done
+done
+mv "$APP/bin/freerealms-server.real" "$APP/bin/freerealms-server"
+cp -p "$T/server.conf" "$DATA/server.conf"
+update 0
+until_running 60
+
 step 'Firewall: --no-firewall is remembered, and without a known SSH port it stays off'
 ufw --force reset >/dev/null
 update 0 --no-firewall

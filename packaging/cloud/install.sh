@@ -401,10 +401,20 @@ ssh_ports() { # where SSH really listens; sshd's settings can say something else
     ss -H -ltnp | awk '/"sshd"/ && $4 !~ /^(127\.|\[::1\])/ { sub(/.*:/, "", $4); print $4 }'
     ! systemctl is-active --quiet ssh.socket || systemctl show --property=Listen --value ssh.socket | grep -oE '[0-9]+ \(Stream\)' | cut -d ' ' -f 1
 }
+# The server's own user can write server.conf, so root takes nothing but a port from it: the same range as in config.rs.
+port_setting() { # KEY
+    local value
+    value="$(setting "$1")"
+    [[ "$value" =~ ^[1-9][0-9]{3,4}$ ]] && [ "$value" -ge 1024 ] && [ "$value" -le 65535 ] ||
+        fail "$1 in $DATA/server.conf must be a whole number from 1024 to 65535. The firewall was not changed. Correct it, then run this again."
+    printf '%s' "$value"
+}
 CARD_PORT=17782 # the game goes there for the card game, whatever the other ports are: CARD_PORT in launcher/src/lib.rs
 if [ "$firewall" = yes ]; then
     say 'Firewall'
-    game_port="$(setting game_port)" login_port="$(setting login_port)" account_port="$(setting account_port)"
+    game_port="$(port_setting game_port)" # one line each: only then does a refusal stop the script
+    login_port="$(port_setting login_port)"
+    account_port="$(port_setting account_port)"
     ufw="$(ufw status 2>/dev/null || true)"
     if command -v netfilter-persistent >/dev/null && [[ "$ufw" != 'Status: active'* ]]; then
         # Oracle Cloud's images: their own rules also protect the disk connection, so only add to them.
