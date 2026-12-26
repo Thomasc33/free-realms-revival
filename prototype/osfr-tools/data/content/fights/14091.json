@@ -32,6 +32,7 @@
     ]
   },
   "rules": {
+    "alone_damage_percent": 60,
     "knockouts": 5,
     "group_max": 4,
     "time_limit_s": 0,
@@ -461,6 +462,7 @@
     "wheel_coins": 1
   },
   "source": [
+    {"kind": "reconstructed", "evidence": "(R) alone_damage_percent 60: a simulated level 1 player who presses the attack key every 1.75 s won 8 of 8 at 100 with about 4 of the 5 knock-outs used, and with 2 at 60. A group takes the full damage. Local balance."},
     {
       "kind": "client",
       "evidence": "Global.Text 71698 'Treasure of the Bone Shaman!' (title), 72949 (card), objective 388301; icon 4543."

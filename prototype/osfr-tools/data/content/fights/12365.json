@@ -21,6 +21,7 @@
     "exit_requires_use": true
   },
   "rules": {
+    "alone_damage_percent": 45,
     "knockouts": 10,
     "group_max": 4,
     "retry": true,
@@ -98,6 +99,7 @@
     ]
   },
   "source": [
+    {"kind": "reconstructed", "evidence": "(R) alone_damage_percent 45: a simulated level 1 player who presses the attack key every 1.75 s won 8 of 8 at 100 with about 8 of the 10 knock-outs used, and with 2 at 45. A group takes the full damage. Local balance."},
     {"kind": "reconstructed", "evidence": "(R) Start panel: Images.txt 670 (icon_ui_combatstart_panelgraphic_frostfangcavern.dds), shared by encounter family; original binding unconfirmed."},
     {"kind": "capture", "evidence": "p12.pcap t=546306.7 onward: model 846, Exit 4826, scale 1.2, visible name, use cursor 17. Client interacts with the door (26/8, 26/9, 26/10) before results."},
     {"kind": "capture", "evidence": "p12.pcap AddNpc: all 36 ordinary wolves hide their name with flag 41 clear. Only the Alpha (frame 33417) has a visible name and flag 41 set. Name scale is zero on all 37. All get compact 35/10 combat dots."},
