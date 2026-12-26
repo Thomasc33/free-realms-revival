@@ -51397,7 +51397,7 @@
           "evidence": "(R) Regional content key linked to the existing legacy actor by client name 390831 and position; do not spawn a second Jimmy."
         },
         {
-          "kind": "reference",
+          "kind": "legacy-data",
           "evidence": "Sanctuary-main-20261019@10f129e src/Scripts/Zone/FabledRealms.lua:2193, src/Resources/Npcs.json:13546; Jimmy Squarefeet 3584, model 659, name 390831. Position and heading agree with the existing actor 100000003584."
         }
       ],
