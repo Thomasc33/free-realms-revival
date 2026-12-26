@@ -741,7 +741,8 @@ fn closing_statuses(messages: &[TradeMessage]) -> Vec<(u64, u8)> {
 
 /// T885: "<partner> left the game" (2) only when a player really left. Every other close names a
 /// cancel: the canceller reads 7, a partner with an open window reads 1, everything the server
-/// ends while both stay online reads 8 (client status handler `00c6df10` case 15).
+/// ends while both stay online reads 8 (client status handler `00c6df10` case 15). The asker of an
+/// unanswered invite always reads 7: their client does not know the partner's name yet.
 #[test]
 fn cancel_reasons_never_claim_an_online_player_left() {
     let mut world = world(
@@ -766,14 +767,14 @@ fn cancel_reasons_never_claim_an_online_player_left() {
         .unwrap();
     let pending = world.trades.session_id_for(A).unwrap();
     let expired = world.trades.timeout(pending).unwrap();
-    assert_eq!(closing_statuses(&expired), [(A, 8), (B, 8)]);
+    assert_eq!(closing_statuses(&expired), [(A, 7), (B, 8)]);
 
     world
         .trades
         .invite(&world.players, &world.social, A, B, 0)
         .unwrap();
     let aged = world.trades.maintain(&world.players, &world.social, 60_000);
-    assert_eq!(closing_statuses(&aged), [(A, 8), (B, 8)]);
+    assert_eq!(closing_statuses(&aged), [(A, 7), (B, 8)]);
 
     open(&mut world);
     let battle = world.trades.set_away(A, true);
@@ -836,7 +837,7 @@ fn a_real_logout_tells_the_player_still_present_their_partner_left() {
     world.players.leave(SessionId(B + 1_000));
     world.social.logout(B).unwrap();
     let left = world.trades.maintain(&world.players, &world.social, 1);
-    assert_eq!(closing_statuses(&left), [(A, 2), (B, 2)]);
+    assert_eq!(closing_statuses(&left), [(A, 7), (B, 2)]);
 }
 
 fn world_pair() -> World {

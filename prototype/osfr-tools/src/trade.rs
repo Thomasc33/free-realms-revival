@@ -1178,6 +1178,9 @@ impl TradeService {
         self.pending.remove(&session_id);
         self.clear_busy(session_id, [invite.inviter, invite.invitee]);
         let mut out = Vec::with_capacity(4);
+        // The client takes <partner> from the invite (sub 2) or the opened trade (sub 4), and the
+        // inviter got neither: only 7 reads right for them, "Your trade has been canceled."
+        let statuses = [TradeStatus::EnteredInstancedZone, statuses[1]];
         // Sub 2/7/8 clears pending toasts; end 5 follows each terminal status (R).
         for (index, guid) in [invite.inviter, invite.invitee].into_iter().enumerate() {
             if let Ok(status) = self.message(guid, status_packet(statuses[index])) {
