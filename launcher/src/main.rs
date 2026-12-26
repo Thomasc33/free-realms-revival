@@ -670,6 +670,8 @@ pub(crate) struct Launcher {
     pending_local: Option<mpsc::Receiver<Result<(Game, Option<Responder>, LocalRealm), String>>>,
     /// Of the start in `pending_local`.
     start_watch: Arc<StartWatch>,
+    /// The player has heard that it takes longer.
+    slow_told: bool,
     /// The last realm's servers, while they save and end.
     stopping: Option<std::thread::JoinHandle<()>>,
     /// The folder holding `server/` (the launcher's own), and where its releases come from.
@@ -804,6 +806,7 @@ impl Launcher {
             local: None,
             pending_local: None,
             start_watch: Arc::default(),
+            slow_told: false,
             stopping: None,
             launcher_dir: None,
             release: ReleaseSource::default(),
@@ -1127,35 +1130,34 @@ impl Launcher {
         let (sender, receiver) = mpsc::channel();
         self.pending_local = Some(receiver);
         self.start_watch = Arc::default();
+        self.slow_told = false;
         let watch = self.start_watch.clone();
         self.message = starting("Starting the local realm...");
         std::thread::spawn(move || {
             // The last servers still hold the ports and the characters.
-            stopping.map(std::thread::JoinHandle::join);
-            let _ = sender.send(ready_to_run().and_then(|()| {
+            watch.with_servers(|| stopping.map(std::thread::JoinHandle::join));
+            let cancelled = || watch.cancelled().map_err(|error| error.to_string());
+            let ready = cancelled().and_then(|()| ready_to_run()).and_then(|()| cancelled()).and_then(|()| {
+                watch.loading();
                 let made = own_world::start(&root, new_world.load(Ordering::Relaxed));
                 if osfr_launcher::bring::has_world(&root) {
                     new_world.store(false, Ordering::Relaxed); // made, or the player hears of the other one now
                 }
-                made?;
-                start_local(
-                    &local,
-                    &client,
-                    locale.as_deref(),
-                    settings,
-                    fixes,
-                    protection,
-                    looks,
-                    &watch,
-                )
-            }));
+                made
+            });
+            // Until the result is sent: a realm in it that nobody takes stops there.
+            watch.with_servers(|| {
+                let done = ready.and_then(|()| cancelled()).and_then(|()| {
+                    start_local(&local, &client, locale.as_deref(), settings, fixes, protection, looks, &watch)
+                });
+                drop(sender.send(done));
+            });
         });
     }
 
     /// The servers of the local realm are still loading after a while, and the player has not cancelled.
     fn start_is_slow(&self) -> bool {
-        let watch = &self.start_watch;
-        self.pending_local.is_some() && watch.slow.load(Ordering::Relaxed) && !watch.cancel.load(Ordering::Relaxed)
+        self.pending_local.is_some() && self.start_watch.slow()
     }
 
     fn cancel_start(&mut self) {
@@ -2448,7 +2450,8 @@ impl eframe::App for Launcher {
                         "The local realm stopped starting. Restart the launcher to try again."
                             .into();
                 }
-                Err(mpsc::TryRecvError::Empty) if self.start_is_slow() => {
+                Err(mpsc::TryRecvError::Empty) if !self.slow_told && self.start_is_slow() => {
+                    self.slow_told = true;
                     self.message = "This computer is busy, so your world takes longer to start. This can take a few minutes.".into();
                 }
                 Err(mpsc::TryRecvError::Empty) => (),
@@ -2568,8 +2571,8 @@ impl Drop for Launcher {
     fn drop(&mut self) {
         self.counting.save_off();
         self.moving.end();
-        self.start_watch.cancel.store(true, Ordering::Relaxed);
         // On Windows the servers end with this process, so they get their time to save here.
+        self.start_watch.close();
         if let Some(stopping) = self.stopping.take() {
             let _ = stopping.join();
         }
