@@ -217,11 +217,22 @@ fn an_open_entrance_zones_into_its_scene_and_a_closed_one_never_starts() {
             continue;
         }
         open.push(row.id.as_str());
-        let subs: Vec<u8> = out.replies.iter().map(|packet| packet[2]).collect();
+        // A fight whose level the card has no words for (15, Shock Paddles) says it in chat.
+        let (said, card): (Vec<_>, Vec<_>) =
+            (out.replies.iter()).partition(|packet| osfr_tools::chat::system_text(packet).is_some());
+        let subs: Vec<u8> = card.iter().map(|packet| packet[2]).collect();
         assert_eq!(
             subs,
             [114, 107],
             "{}: the waiting card, then zone-is-ready",
+            row.id
+        );
+        assert!(
+            said.iter().all(|packet| {
+                osfr_tools::chat::system_text(packet)
+                    .is_some_and(|text| text.starts_with("This fight needs a level "))
+            }),
+            "{}: only its level is said",
             row.id
         );
         assert_eq!(i32_at(&out.replies[0], 4), encounter as i32, "{}", row.id);
