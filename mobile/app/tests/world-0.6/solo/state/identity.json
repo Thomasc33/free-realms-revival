@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "character": {
+    "guid": 1,
+    "first_name": "Willow",
+    "last_name": "Tester",
+    "model": 60,
+    "head": "<race>_<gender>_head_caucasian.adr",
+    "hair": "<race>_f_hair_pigtails_<hairtype>.adr",
+    "model_customization": "",
+    "face_paint": "pale",
+    "skin_tone": "skintone4",
+    "eye_color": 53,
+    "hair_color": 74,
+    "gender": 2,
+    "creation": {
+      "first_name": "Willow",
+      "last_name": "Tester",
+      "temporary_first_name": "",
+      "temporary_last_name": "",
+      "choices": [
+        60,
+        1,
+        27,
+        0,
+        16,
+        4,
+        0,
+        76502,
+        76501,
+        76500,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        53,
+        74,
+        1
+      ]
+    },
+    "attachments": [
+      {
+        "model_name": "freestyle_<race>_f_feet_heelboots.adr",
+        "texture_alias": "freestyle-longsuede-L1",
+        "tint_alias": "dyetint",
+        "tint_id": 0,
+        "composite_effect_id": 0,
+        "slot": 5,
+        "definition": 76502
+      },
+      {
+        "model_name": "freestyle_<race>_f_legs_skirtwleggies.adr",
+        "texture_alias": "freestyle-layered-L1",
+        "tint_alias": "dyetint",
+        "tint_id": 0,
+        "composite_effect_id": 0,
+        "slot": 4,
+        "definition": 76501
+      },
+      {
+        "model_name": "freestyle_<race>_f_chest_longcardigan.adr",
+        "texture_alias": "freestyle-goldnecklace-L1",
+        "tint_alias": "dyetint",
+        "tint_id": 0,
+        "composite_effect_id": 0,
+        "slot": 3,
+        "definition": 76500
+      }
+    ]
+  }
+}

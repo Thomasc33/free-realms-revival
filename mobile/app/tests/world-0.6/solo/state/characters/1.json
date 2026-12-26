@@ -1,0 +1,1157 @@
+{
+  "schema_version": 7,
+  "character": {
+    "guid": 1,
+    "zone_id": 0,
+    "position": [
+      -1904.883,
+      -39.7098,
+      412.6024
+    ],
+    "rotation": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "gameplay": {
+    "inventory": {
+      "coins": 0,
+      "items": [
+        {
+          "definition_id": 76502,
+          "tint": 0,
+          "id": 1,
+          "count": 1,
+          "consumed_count": 0,
+          "stored_count": 0,
+          "last_cast_time": 2147483647,
+          "rental": null,
+          "ability_count": 0,
+          "activate_enabled": false
+        },
+        {
+          "definition_id": 76501,
+          "tint": 0,
+          "id": 2,
+          "count": 1,
+          "consumed_count": 0,
+          "stored_count": 0,
+          "last_cast_time": 2147483647,
+          "rental": null,
+          "ability_count": 0,
+          "activate_enabled": false
+        },
+        {
+          "definition_id": 76500,
+          "tint": 0,
+          "id": 3,
+          "count": 1,
+          "consumed_count": 0,
+          "stored_count": 0,
+          "last_cast_time": 2147483647,
+          "rental": null,
+          "ability_count": 0,
+          "activate_enabled": false
+        }
+      ],
+      "equipment": [
+        {
+          "profile_id": 1,
+          "slot": 1,
+          "item_id": 0,
+          "category": 1
+        },
+        {
+          "profile_id": 1,
+          "slot": 2,
+          "item_id": 0,
+          "category": 2
+        },
+        {
+          "profile_id": 1,
+          "slot": 3,
+          "item_id": 3,
+          "category": 3
+        },
+        {
+          "profile_id": 1,
+          "slot": 4,
+          "item_id": 2,
+          "category": 4
+        },
+        {
+          "profile_id": 1,
+          "slot": 5,
+          "item_id": 1,
+          "category": 5
+        },
+        {
+          "profile_id": 1,
+          "slot": 6,
+          "item_id": 0,
+          "category": 6
+        },
+        {
+          "profile_id": 1,
+          "slot": 7,
+          "item_id": 0,
+          "category": 7
+        },
+        {
+          "profile_id": 1,
+          "slot": 8,
+          "item_id": 0,
+          "category": 0
+        },
+        {
+          "profile_id": 1,
+          "slot": 12,
+          "item_id": 0,
+          "category": 12
+        },
+        {
+          "profile_id": 1,
+          "slot": 13,
+          "item_id": 0,
+          "category": 13
+        },
+        {
+          "profile_id": 1,
+          "slot": 17,
+          "item_id": 0,
+          "category": 17
+        },
+        {
+          "profile_id": 2,
+          "slot": 1,
+          "item_id": 0,
+          "category": 1
+        },
+        {
+          "profile_id": 2,
+          "slot": 2,
+          "item_id": 0,
+          "category": 2
+        },
+        {
+          "profile_id": 2,
+          "slot": 3,
+          "item_id": 0,
+          "category": 3
+        },
+        {
+          "profile_id": 2,
+          "slot": 4,
+          "item_id": 0,
+          "category": 4
+        },
+        {
+          "profile_id": 2,
+          "slot": 5,
+          "item_id": 0,
+          "category": 5
+        },
+        {
+          "profile_id": 2,
+          "slot": 6,
+          "item_id": 0,
+          "category": 6
+        },
+        {
+          "profile_id": 2,
+          "slot": 7,
+          "item_id": 0,
+          "category": 7
+        },
+        {
+          "profile_id": 2,
+          "slot": 8,
+          "item_id": 0,
+          "category": 8
+        },
+        {
+          "profile_id": 4,
+          "slot": 1,
+          "item_id": 0,
+          "category": 1
+        },
+        {
+          "profile_id": 4,
+          "slot": 2,
+          "item_id": 0,
+          "category": 2
+        },
+        {
+          "profile_id": 4,
+          "slot": 3,
+          "item_id": 0,
+          "category": 3
+        },
+        {
+          "profile_id": 4,
+          "slot": 4,
+          "item_id": 0,
+          "category": 4
+        },
+        {
+          "profile_id": 4,
+          "slot": 5,
+          "item_id": 0,
+          "category": 5
+        },
+        {
+          "profile_id": 11,
+          "slot": 1,
+          "item_id": 0,
+          "category": 1
+        },
+        {
+          "profile_id": 11,
+          "slot": 2,
+          "item_id": 0,
+          "category": 2
+        },
+        {
+          "profile_id": 11,
+          "slot": 3,
+          "item_id": 0,
+          "category": 3
+        },
+        {
+          "profile_id": 11,
+          "slot": 4,
+          "item_id": 0,
+          "category": 4
+        },
+        {
+          "profile_id": 11,
+          "slot": 5,
+          "item_id": 0,
+          "category": 5
+        },
+        {
+          "profile_id": 11,
+          "slot": 6,
+          "item_id": 0,
+          "category": 6
+        },
+        {
+          "profile_id": 11,
+          "slot": 7,
+          "item_id": 0,
+          "category": 7
+        },
+        {
+          "profile_id": 11,
+          "slot": 8,
+          "item_id": 0,
+          "category": 8
+        },
+        {
+          "profile_id": 11,
+          "slot": 12,
+          "item_id": 0,
+          "category": 12
+        },
+        {
+          "profile_id": 12,
+          "slot": 1,
+          "item_id": 0,
+          "category": 1
+        },
+        {
+          "profile_id": 12,
+          "slot": 2,
+          "item_id": 0,
+          "category": 2
+        },
+        {
+          "profile_id": 12,
+          "slot": 3,
+          "item_id": 0,
+          "category": 3
+        },
+        {
+          "profile_id": 12,
+          "slot": 4,
+          "item_id": 0,
+          "category": 4
+        },
+        {
+          "profile_id": 12,
+          "slot": 5,
+          "item_id": 0,
+          "category": 5
+        },
+        {
+          "profile_id": 12,
+          "slot": 6,
+          "item_id": 0,
+          "category": 6
+        },
+        {
+          "profile_id": 12,
+          "slot": 7,
+          "item_id": 0,
+          "category": 7
+        },
+        {
+          "profile_id": 12,
+          "slot": 8,
+          "item_id": 0,
+          "category": 8
+        },
+        {
+          "profile_id": 12,
+          "slot": 12,
+          "item_id": 0,
+          "category": 12
+        },
+        {
+          "profile_id": 14,
+          "slot": 1,
+          "item_id": 0,
+          "category": 1
+        },
+        {
+          "profile_id": 14,
+          "slot": 2,
+          "item_id": 0,
+          "category": 2
+        },
+        {
+          "profile_id": 14,
+          "slot": 3,
+          "item_id": 0,
+          "category": 3
+        },
+        {
+          "profile_id": 14,
+          "slot": 4,
+          "item_id": 0,
+          "category": 4
+        },
+        {
+          "profile_id": 14,
+          "slot": 5,
+          "item_id": 0,
+          "category": 5
+        },
+        {
+          "profile_id": 14,
+          "slot": 7,
+          "item_id": 0,
+          "category": 7
+        },
+        {
+          "profile_id": 14,
+          "slot": 8,
+          "item_id": 0,
+          "category": 8
+        },
+        {
+          "profile_id": 14,
+          "slot": 12,
+          "item_id": 0,
+          "category": 12
+        },
+        {
+          "profile_id": 14,
+          "slot": 13,
+          "item_id": 0,
+          "category": 13
+        },
+        {
+          "profile_id": 16,
+          "slot": 1,
+          "item_id": 0,
+          "category": 1
+        },
+        {
+          "profile_id": 16,
+          "slot": 2,
+          "item_id": 0,
+          "category": 2
+        },
+        {
+          "profile_id": 16,
+          "slot": 3,
+          "item_id": 0,
+          "category": 3
+        },
+        {
+          "profile_id": 16,
+          "slot": 4,
+          "item_id": 0,
+          "category": 4
+        },
+        {
+          "profile_id": 16,
+          "slot": 5,
+          "item_id": 0,
+          "category": 5
+        },
+        {
+          "profile_id": 16,
+          "slot": 7,
+          "item_id": 0,
+          "category": 7
+        },
+        {
+          "profile_id": 16,
+          "slot": 13,
+          "item_id": 0,
+          "category": 13
+        },
+        {
+          "profile_id": 32,
+          "slot": 1,
+          "item_id": 0,
+          "category": 1
+        },
+        {
+          "profile_id": 32,
+          "slot": 2,
+          "item_id": 0,
+          "category": 2
+        },
+        {
+          "profile_id": 32,
+          "slot": 3,
+          "item_id": 0,
+          "category": 3
+        },
+        {
+          "profile_id": 32,
+          "slot": 4,
+          "item_id": 0,
+          "category": 4
+        },
+        {
+          "profile_id": 32,
+          "slot": 5,
+          "item_id": 0,
+          "category": 5
+        },
+        {
+          "profile_id": 32,
+          "slot": 6,
+          "item_id": 0,
+          "category": 6
+        },
+        {
+          "profile_id": 32,
+          "slot": 7,
+          "item_id": 0,
+          "category": 7
+        },
+        {
+          "profile_id": 32,
+          "slot": 8,
+          "item_id": 0,
+          "category": 8
+        },
+        {
+          "profile_id": 32,
+          "slot": 12,
+          "item_id": 0,
+          "category": 12
+        },
+        {
+          "profile_id": 35,
+          "slot": 2,
+          "item_id": 0,
+          "category": 2
+        },
+        {
+          "profile_id": 35,
+          "slot": 3,
+          "item_id": 0,
+          "category": 3
+        },
+        {
+          "profile_id": 35,
+          "slot": 4,
+          "item_id": 0,
+          "category": 4
+        },
+        {
+          "profile_id": 35,
+          "slot": 5,
+          "item_id": 0,
+          "category": 5
+        },
+        {
+          "profile_id": 35,
+          "slot": 6,
+          "item_id": 0,
+          "category": 6
+        },
+        {
+          "profile_id": 35,
+          "slot": 7,
+          "item_id": 0,
+          "category": 7
+        },
+        {
+          "profile_id": 35,
+          "slot": 8,
+          "item_id": 0,
+          "category": 8
+        },
+        {
+          "profile_id": 35,
+          "slot": 12,
+          "item_id": 0,
+          "category": 12
+        },
+        {
+          "profile_id": 43,
+          "slot": 1,
+          "item_id": 0,
+          "category": 1
+        },
+        {
+          "profile_id": 43,
+          "slot": 2,
+          "item_id": 0,
+          "category": 2
+        },
+        {
+          "profile_id": 43,
+          "slot": 3,
+          "item_id": 0,
+          "category": 3
+        },
+        {
+          "profile_id": 43,
+          "slot": 4,
+          "item_id": 0,
+          "category": 4
+        },
+        {
+          "profile_id": 43,
+          "slot": 5,
+          "item_id": 0,
+          "category": 5
+        },
+        {
+          "profile_id": 43,
+          "slot": 7,
+          "item_id": 0,
+          "category": 7
+        },
+        {
+          "profile_id": 43,
+          "slot": 8,
+          "item_id": 0,
+          "category": 8
+        },
+        {
+          "profile_id": 43,
+          "slot": 12,
+          "item_id": 0,
+          "category": 12
+        },
+        {
+          "profile_id": 45,
+          "slot": 1,
+          "item_id": 0,
+          "category": 1
+        },
+        {
+          "profile_id": 45,
+          "slot": 3,
+          "item_id": 0,
+          "category": 3
+        },
+        {
+          "profile_id": 45,
+          "slot": 4,
+          "item_id": 0,
+          "category": 4
+        },
+        {
+          "profile_id": 45,
+          "slot": 5,
+          "item_id": 0,
+          "category": 5
+        },
+        {
+          "profile_id": 45,
+          "slot": 7,
+          "item_id": 0,
+          "category": 7
+        },
+        {
+          "profile_id": 45,
+          "slot": 8,
+          "item_id": 0,
+          "category": 8
+        },
+        {
+          "profile_id": 45,
+          "slot": 12,
+          "item_id": 0,
+          "category": 12
+        },
+        {
+          "profile_id": 45,
+          "slot": 13,
+          "item_id": 0,
+          "category": 13
+        },
+        {
+          "profile_id": 48,
+          "slot": 1,
+          "item_id": 0,
+          "category": 1
+        },
+        {
+          "profile_id": 48,
+          "slot": 3,
+          "item_id": 0,
+          "category": 3
+        },
+        {
+          "profile_id": 48,
+          "slot": 4,
+          "item_id": 0,
+          "category": 4
+        },
+        {
+          "profile_id": 48,
+          "slot": 5,
+          "item_id": 0,
+          "category": 5
+        },
+        {
+          "profile_id": 49,
+          "slot": 1,
+          "item_id": 0,
+          "category": 1
+        },
+        {
+          "profile_id": 49,
+          "slot": 3,
+          "item_id": 0,
+          "category": 3
+        },
+        {
+          "profile_id": 49,
+          "slot": 4,
+          "item_id": 0,
+          "category": 4
+        },
+        {
+          "profile_id": 49,
+          "slot": 5,
+          "item_id": 0,
+          "category": 5
+        },
+        {
+          "profile_id": 52,
+          "slot": 1,
+          "item_id": 0,
+          "category": 1
+        },
+        {
+          "profile_id": 52,
+          "slot": 3,
+          "item_id": 0,
+          "category": 3
+        },
+        {
+          "profile_id": 52,
+          "slot": 4,
+          "item_id": 0,
+          "category": 4
+        },
+        {
+          "profile_id": 52,
+          "slot": 5,
+          "item_id": 0,
+          "category": 5
+        },
+        {
+          "profile_id": 52,
+          "slot": 6,
+          "item_id": 0,
+          "category": 6
+        },
+        {
+          "profile_id": 52,
+          "slot": 13,
+          "item_id": 0,
+          "category": 13
+        },
+        {
+          "profile_id": 120,
+          "slot": 1,
+          "item_id": 0,
+          "category": 1
+        },
+        {
+          "profile_id": 120,
+          "slot": 2,
+          "item_id": 0,
+          "category": 2
+        },
+        {
+          "profile_id": 120,
+          "slot": 3,
+          "item_id": 0,
+          "category": 3
+        },
+        {
+          "profile_id": 120,
+          "slot": 4,
+          "item_id": 0,
+          "category": 4
+        },
+        {
+          "profile_id": 120,
+          "slot": 5,
+          "item_id": 0,
+          "category": 5
+        },
+        {
+          "profile_id": 120,
+          "slot": 6,
+          "item_id": 0,
+          "category": 6
+        },
+        {
+          "profile_id": 120,
+          "slot": 7,
+          "item_id": 0,
+          "category": 7
+        },
+        {
+          "profile_id": 120,
+          "slot": 13,
+          "item_id": 0,
+          "category": 13
+        },
+        {
+          "profile_id": 137,
+          "slot": 1,
+          "item_id": 0,
+          "category": 1
+        },
+        {
+          "profile_id": 137,
+          "slot": 3,
+          "item_id": 0,
+          "category": 3
+        },
+        {
+          "profile_id": 137,
+          "slot": 4,
+          "item_id": 0,
+          "category": 4
+        },
+        {
+          "profile_id": 137,
+          "slot": 5,
+          "item_id": 0,
+          "category": 5
+        },
+        {
+          "profile_id": 137,
+          "slot": 7,
+          "item_id": 0,
+          "category": 7
+        },
+        {
+          "profile_id": 137,
+          "slot": 13,
+          "item_id": 0,
+          "category": 13
+        }
+      ],
+      "next_instance_id": 4
+    },
+    "quests": {
+      "version": 1,
+      "quests": {
+        "1617": {
+          "accepted": false,
+          "counts": [
+            0
+          ],
+          "completed": false,
+          "rewarded": false
+        },
+        "900001": {
+          "accepted": false,
+          "counts": [
+            0
+          ],
+          "completed": false,
+          "rewarded": false
+        }
+      },
+      "trial_best_ms": null,
+      "trial_completions": 0
+    },
+    "combat": {
+      "enemy_health": 100,
+      "defeats": 0
+    },
+    "npc_quests": {
+      "version": 1,
+      "character_id": 1,
+      "quests": {},
+      "pending_offer": null,
+      "pending_turnin": null,
+      "pending_turnin_actor": null,
+      "selected_quest_id": null,
+      "auto_switch_selected": false
+    },
+    "learned_recipes": [
+      4,
+      11,
+      70,
+      2002
+    ],
+    "profiles": {
+      "version": 1,
+      "active": 1,
+      "unlocked": [
+        1,
+        43
+      ],
+      "experience": {}
+    },
+    "identity_fingerprint": "df4dcaf32a6659040572a463ebee703adba7756b7da9cb0076080a7e01f5483d",
+    "opening": {
+      "version": 1,
+      "content_sha256": "c1f5ed3b124bdc35a5b51f56cbe596f83c88efa577242495b02b0421832a4470",
+      "stages": {
+        "910001": {
+          "accepted": false,
+          "counts": [
+            0,
+            0
+          ],
+          "completed": false,
+          "rewarded": false
+        },
+        "910002": {
+          "accepted": false,
+          "counts": [
+            0,
+            0
+          ],
+          "completed": false,
+          "rewarded": false
+        },
+        "910003": {
+          "accepted": false,
+          "counts": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "completed": false,
+          "rewarded": false
+        },
+        "910004": {
+          "accepted": false,
+          "counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "completed": false,
+          "rewarded": false
+        },
+        "910005": {
+          "accepted": false,
+          "counts": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "completed": false,
+          "rewarded": false
+        },
+        "910006": {
+          "accepted": false,
+          "counts": [
+            0,
+            0
+          ],
+          "completed": false,
+          "rewarded": false
+        },
+        "910007": {
+          "accepted": false,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "completed": false,
+          "rewarded": false
+        },
+        "910008": {
+          "accepted": false,
+          "counts": [
+            0,
+            0
+          ],
+          "completed": false,
+          "rewarded": false
+        },
+        "910009": {
+          "accepted": false,
+          "counts": [
+            0
+          ],
+          "completed": false,
+          "rewarded": false
+        },
+        "910010": {
+          "accepted": false,
+          "counts": [
+            0,
+            0,
+            0
+          ],
+          "completed": false,
+          "rewarded": false
+        },
+        "910011": {
+          "accepted": false,
+          "counts": [
+            0
+          ],
+          "completed": false,
+          "rewarded": false
+        },
+        "910012": {
+          "accepted": false,
+          "counts": [
+            0,
+            0
+          ],
+          "completed": false,
+          "rewarded": false
+        },
+        "910013": {
+          "accepted": false,
+          "counts": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "completed": false,
+          "rewarded": false
+        },
+        "910014": {
+          "accepted": false,
+          "counts": [
+            0,
+            0
+          ],
+          "completed": false,
+          "rewarded": false
+        },
+        "910015": {
+          "accepted": false,
+          "counts": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "completed": false,
+          "rewarded": false
+        },
+        "910016": {
+          "accepted": false,
+          "counts": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "completed": false,
+          "rewarded": false
+        },
+        "910017": {
+          "accepted": false,
+          "counts": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "completed": false,
+          "rewarded": false
+        }
+      },
+      "discoveries": [
+        1
+      ]
+    },
+    "encounter": {
+      "version": 1,
+      "content_sha256": "0208f1f8e1d9ff61a342393e061f0d8d3ddd0fb85e99f280430c94948bdb3791",
+      "active": null,
+      "world_stage": 0,
+      "world_enemies": [
+        {
+          "guid": 5715144128442925074,
+          "health": 670,
+          "position": [
+            -2100.965,
+            -45.98195,
+            456.7631
+          ]
+        },
+        {
+          "guid": 5715144128442929170,
+          "health": 670,
+          "position": [
+            -2096.965,
+            -45.98195,
+            459.7631
+          ]
+        },
+        {
+          "guid": 5715144128442933266,
+          "health": 670,
+          "position": [
+            -2092.965,
+            -45.98195,
+            462.7631
+          ]
+        },
+        {
+          "guid": 5715144128442937362,
+          "health": 670,
+          "position": [
+            -2088.965,
+            -45.98195,
+            465.7631
+          ]
+        },
+        {
+          "guid": 5715144128442941458,
+          "health": 670,
+          "position": [
+            -2084.965,
+            -45.98195,
+            468.7631
+          ]
+        },
+        {
+          "guid": 5715144128442925075,
+          "health": 1116,
+          "position": [
+            -2173.0,
+            -31.5,
+            348.0
+          ]
+        },
+        {
+          "guid": 5715144128442925076,
+          "health": 1860,
+          "position": [
+            -1828.0,
+            -51.3,
+            365.0
+          ]
+        }
+      ],
+      "player_health": 500,
+      "rewarded": [],
+      "next_instance_id": 1
+    },
+    "smelting": {
+      "version": 1,
+      "next_instance_id": 77000001,
+      "completed": 0,
+      "active_recipe_key": null,
+      "active": null
+    },
+    "forging": {
+      "version": 1,
+      "next_instance_id": 139000001,
+      "completed": 0,
+      "active_recipe_key": null,
+      "active": null
+    },
+    "cooking": {
+      "version": 1,
+      "next_instance_id": 46000001,
+      "completed": 0,
+      "active_recipe_key": null,
+      "active": null
+    },
+    "mining": {
+      "version": 1,
+      "next_instance_id": 18000001,
+      "completed": 0,
+      "active": null
+    },
+    "harvesting": {
+      "version": 1,
+      "next_instance_id": 58000001,
+      "completed": 0,
+      "active": null
+    },
+    "mail_sorting": {
+      "version": 1,
+      "next_instance_id": 376000001,
+      "completed": 0,
+      "active": null
+    },
+    "artifact_hunt": {
+      "version": 1,
+      "next_instance_id": 57000001,
+      "completed": 0,
+      "active": null
+    },
+    "kart_entry": {
+      "version": 1,
+      "content_sha256": "3afed1e3ec560ff21975648b597452a7841c187b0012c8acc6f3ded8e654bfd5",
+      "next_instance": 48000001,
+      "active": null
+    },
+    "warpstones": {
+      "attuned": [
+        7
+      ]
+    },
+    "progression_extras": {
+      "titles": {
+        "owned": {},
+        "active": null
+      },
+      "claimed_ids": [],
+      "achievements": {
+        "counters": {
+          "wiki:achievement:088:natural-born-leader": 1
+        },
+        "completed": []
+      },
+      "pending_claims": [],
+      "collections": {
+        "collected": [],
+        "completed": []
+      }
+    }
+  }
+}
