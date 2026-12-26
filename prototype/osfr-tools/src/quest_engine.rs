@@ -301,8 +301,9 @@ fn check_record_numbers(quest: &Value) -> io::Result<()> {
         )),
         _ => Ok(()),
     };
-    check("id", &quest["id"])?;
-    check("description_string_id", &quest["description_string_id"])?;
+    for field in ["id", "title_string_id", "description_string_id"] {
+        check(field, &quest[field])?;
+    }
     for goal in quest["objectives"].as_array().into_iter().flatten() {
         check("objective id", &goal["id"])?;
         check("objective text_string_id", &goal["text_string_id"])?;
@@ -1438,7 +1439,10 @@ impl QuestEngine {
                 return Err(invalid("unsupported split quest schema"));
             }
             for mut record in file.records {
-                check_record_numbers(&record)?;
+                // A disabled quest is never sent, so its numbers do no harm.
+                if record["enabled"] != Value::Bool(false) {
+                    check_record_numbers(&record)?;
+                }
                 let object = record
                     .as_object_mut()
                     .ok_or_else(|| invalid("split quest record is not an object"))?;

@@ -1075,8 +1075,8 @@ fn enabled_split_quests_send_their_goal_text_and_live_keys() {
     assert!(checked > 0, "the catalogue has enabled quests");
 }
 
-/// The load error of a content copy whose quest 3000059 was changed by `edit`.
-fn load_error(name: &str, edit: impl Fn(&mut Value)) -> std::io::Error {
+/// Load a content copy whose quest 3000059 was changed by `edit`.
+fn load_changed(name: &str, edit: impl Fn(&mut Value)) -> std::io::Result<QuestEngine> {
     let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/content");
     let scratch = std::env::temp_dir().join(format!("osfr-{name}-{}", std::process::id()));
     for folder in ["quests", "npcs"] {
@@ -1099,8 +1099,13 @@ fn load_error(name: &str, edit: impl Fn(&mut Value)) -> std::io::Error {
         .unwrap();
     edit(call_the_crew);
     fs::write(&path, serde_json::to_vec(&document).unwrap()).unwrap();
-    let error = load().err().expect("the changed quest must not load");
+    let loaded = load();
     fs::remove_dir_all(&scratch).unwrap();
+    loaded
+}
+
+fn load_error(name: &str, edit: impl Fn(&mut Value)) -> std::io::Error {
+    let error = load_changed(name, edit).err().expect("the changed quest must not load");
     assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
     error
 }
@@ -1117,6 +1122,24 @@ const TOO_LARGE: u32 = i32::MAX as u32 + 1;
 fn a_quest_id_above_i32_is_a_load_error_that_names_it() {
     let error = load_error("large-quest", |quest| quest["id"] = json!(TOO_LARGE));
     assert_eq!(error.to_string(), "quest 2147483648: id 2147483648 is above 2147483647");
+}
+
+#[test]
+fn a_quest_title_id_above_i32_is_a_load_error_that_names_it() {
+    let error = load_error("large-title", |quest| quest["title_string_id"] = json!(TOO_LARGE));
+    assert_eq!(
+        error.to_string(),
+        "quest 3000059: title_string_id 2147483648 is above 2147483647"
+    );
+}
+
+#[test]
+fn a_disabled_quest_with_a_number_above_i32_still_loads() {
+    let loaded = load_changed("large-disabled", |quest| {
+        quest["enabled"] = json!(false);
+        quest["objectives"][0]["text_string_id"] = json!(TOO_LARGE);
+    });
+    assert!(loaded.is_ok(), "{:?}", loaded.err());
 }
 
 #[test]
