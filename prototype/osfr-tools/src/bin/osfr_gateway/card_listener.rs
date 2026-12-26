@@ -157,6 +157,7 @@ struct Connection {
     headshot: Vec<u8>,
     deck_commands: u32,
     avatar_requests: u32,
+    avatar_uploaded: bool,
     unhandled: u32,
     answered: Answered,
     /// Commands about matches that have not had their turn yet.
@@ -290,6 +291,7 @@ impl CardListener {
                     headshot: Vec::new(),
                     deck_commands: 0,
                     avatar_requests: 0,
+                    avatar_uploaded: false,
                     unhandled: 0,
                     answered: Answered::default(),
                     match_commands: VecDeque::new(),
@@ -598,7 +600,10 @@ impl Connection {
     /// - 92 Join request: the one for the root group at login is not answered, as the login pushed
     ///   that membership. Later ones are: a window that leaves a match or a lobby waits for the
     ///   server's Join, which opens its hub screen 2 (event 5, `10371cd0`).
-    /// - 503 avatar picture: answered by silence (`card_service::UPLOAD_AVATAR_IMAGE`).
+    /// - 503 avatar picture: kept for this connection and sent back (502) to the same player
+    ///   only, so the window holds it before a table asks. 501 is answered for every id: the
+    ///   player's own picture, else the stand-in (`card_face`), because the window draws a black
+    ///   shape until an answer comes.
     /// - 87 Update: the next sync step (StartInstances, SendInstances, Complete); 86 Complete
     ///   from the client: its cached collection matched the Start, nothing to send.
     /// - L935 487 single-player record (a Tutorial, Scenario or Skirmish the DLL plays itself):
@@ -700,12 +705,38 @@ impl Connection {
                         .flatten();
                     events.push(json!({"event":"card_avatar_request","character":character,"account":account,"ids":ids,"head":head}));
                 }
-                let own = ids.is_some_and(|ids| ids.contains(&account));
-                Ok(if own && !self.headshot.is_empty() {
-                    card_service::send_avatar_image(account, &self.headshot)
-                } else {
-                    Vec::new()
-                })
+                let mut ids = ids.unwrap_or_default();
+                ids.sort_unstable();
+                ids.dedup();
+                for id in ids {
+                    let own = id == account && !self.headshot.is_empty();
+                    let face = if own { &self.headshot[..] } else { osfr_tools::card_face::stand_in() };
+                    let reply = card_service::send_avatar_image(id, face);
+                    if let Err(error) = self.stream.write_all(&card_service::server_frame(&reply)) {
+                        return Some(Err(error));
+                    }
+                }
+                Ok(Vec::new())
+            }
+            card_service::UPLOAD_AVATAR_IMAGE => {
+                // One per window: it sends the same picture again each time it enters the hub.
+                if std::mem::replace(&mut self.avatar_uploaded, true) {
+                    return Some(Ok(Vec::new()));
+                }
+                let face = card_service::avatar_upload(body)
+                    .map_err(|_| "unreadable")
+                    .and_then(osfr_tools::card_face::uploaded);
+                events.push(json!({
+                    "event":"card_avatar_upload","character":character,"bytes":body.len(),
+                    "refused":face.as_ref().err()
+                }));
+                Ok(face.map_or_else(
+                    |_| Vec::new(),
+                    |face| {
+                        self.headshot = face;
+                        card_service::send_avatar_image(account, &self.headshot)
+                    },
+                ))
             }
             card_service::DELETE_ONLINE_DECK => {
                 self.deck_commands = self.deck_commands.saturating_add(1);
@@ -717,8 +748,8 @@ impl Connection {
                 }
                 Ok(Vec::new())
             }
-            // The client's own Complete after the sync, and its avatar picture: no reply.
-            card_service::SYNC_COMPLETE | card_service::UPLOAD_AVATAR_IMAGE => Ok(Vec::new()),
+            // The client's own Complete after the sync: no reply.
+            card_service::SYNC_COMPLETE => Ok(Vec::new()),
             _ => return None,
         };
         Some(reply.map(|body| {
@@ -2128,6 +2159,63 @@ pub(super) mod tests {
             "the truncated record"
         );
         assert!(closed(&card).is_empty(), "the window stays open");
+    }
+
+    /// The window draws a black shape for every picture it asked for and did not get, so each id
+    /// is answered: the player's own upload, else the stand-in.
+    #[test]
+    fn every_asked_portrait_is_answered_and_the_uploaded_face_is_the_players_own() {
+        if !test_support::bin_test_target("card") {
+            return;
+        }
+        let mut card = listener();
+        let guid = 5041_u64;
+        let mut window = client(&card);
+        assert!(log_in(&mut card, &mut window, "", "271828182845", Ok(guid)).0);
+        let account = card_service::account_id(guid);
+        let body = |id: i32, rest: &[u8]| {
+            let mut out = Vec::new();
+            for value in [id, 1, id, 1, id, 1, account] {
+                out.extend(int(value));
+            }
+            out.extend_from_slice(rest);
+            out
+        };
+        let mut face = Vec::new();
+        for _ in 0..70 {
+            face.push(0);
+            face.extend([200_u8; 70 * 3]);
+        }
+        let face = osfr_tools::portrait_upload::write_png((70, 70), 2, &face);
+        let ask = body(501, &[int(2), int(2), int(account)].concat());
+        let upload = body(503, &[int(face.len() as i32), face.clone()].concat());
+        let second = body(503, &[int(3), vec![1, 2, 3]].concat());
+        let stand_in = osfr_tools::card_face::stand_in();
+        let picture = |id, image: &[u8]| {
+            card_service::server_frame(&card_service::send_avatar_image(id, image))
+        };
+        let pair = |own: &[u8]| {
+            let mut pair = vec![(2, picture(2, stand_in)), (account, picture(account, own))];
+            pair.sort_by_key(|(id, _)| *id);
+            pair.into_iter().flat_map(|(_, frame)| frame).collect::<Vec<u8>>()
+        };
+        for (sent, expected) in [
+            (&ask, pair(stand_in)),
+            (&upload, picture(account, &face)),
+            (&second, Vec::new()),
+            (&ask, pair(&face)),
+        ] {
+            window.write_all(&frame(Some(ROUTING), sent)).unwrap();
+            for _ in 0..20 {
+                card.poll(3, refuse);
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            let mut got = vec![0; expected.len()];
+            window.read_exact(&mut got).unwrap();
+            assert!(got == expected);
+        }
+        assert_eq!(count(&card, "card_avatar_upload"), 1);
+        assert!(osfr_tools::card_face::uploaded(&[1, 2, 3]).is_err());
     }
 
     /// L935: the whole path. A player presses Play on a card row and opens the card window; the

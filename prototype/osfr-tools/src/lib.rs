@@ -28,6 +28,7 @@ pub mod bank;
 pub mod base_ui;
 pub mod boombox;
 pub mod bundle_budget;
+pub mod card_face;
 pub mod card_game;
 pub mod card_match;
 pub mod card_rules;

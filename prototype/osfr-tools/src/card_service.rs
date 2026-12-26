@@ -377,9 +377,9 @@ pub const SYNC_COMPLETE: i32 = 86;
 pub const SYNC_UPDATE: i32 = 87;
 /// T825: `AccountCommand_UploadAvatarImage` (creator `10016720`, reader `10016810`: the account
 /// level, a byte count, the image bytes). The client sends its avatar picture when it learns the
-/// root group (`102a9710`, from `10371960`); its execute is a no-op (`100165d0`) and no response
-/// class exists, so the server answers by silence. The image is not kept until other players
-/// can fetch it (`AccountCommand_RequestAvatarImages` -> `SendAvatarImage`).
+/// root group (`102a9710`, from `10371960`). The game program hands that picture over when it
+/// starts the card window (`00ad4940` -> `010d23b0`), but the window never shows it by itself: it
+/// asks the server for it (`AccountCommand_RequestAvatarImages` -> `SendAvatarImage`).
 pub const UPLOAD_AVATAR_IMAGE: i32 = 503;
 /// L935: `AccountCommand_RecordSinglePlayerGame` (initializer `100103d0`, reader `10010230`,
 /// writer `10010300`). The card window sends one when a Tutorial, Scenario or Skirmish starts
@@ -647,6 +647,32 @@ fn avatar_request_with(body: &[u8], levels: usize) -> io::Result<Vec<i32>> {
         return Err(invalid("avatar request has trailing bytes"));
     }
     Ok(ids)
+}
+
+/// 503 `AccountCommand_UploadAvatarImage` (reader `10016810`): the class headers, the account
+/// level, a byte count and the image.
+pub fn avatar_upload(body: &[u8]) -> io::Result<&[u8]> {
+    [2, 3]
+        .iter()
+        .find_map(|levels| avatar_upload_with(body, *levels).ok())
+        .ok_or_else(|| invalid("avatar upload is malformed"))
+}
+
+fn avatar_upload_with(body: &[u8], levels: usize) -> io::Result<&[u8]> {
+    let mut reader = Reader::new(body);
+    for _ in 0..levels {
+        if reader.int()? != UPLOAD_AVATAR_IMAGE {
+            return Err(invalid("avatar upload has the wrong class id"));
+        }
+        reader.int()?;
+    }
+    reader.int()?;
+    let count = reader.int()?;
+    let image = &body[reader.at..];
+    if usize::try_from(count).ok() != Some(image.len()) {
+        return Err(invalid("avatar upload size is invalid"));
+    }
+    Ok(image)
 }
 
 /// 502 `AccountCommand_SendAvatarImage` (reader `100137c0`, execute `10013490`): the class level,

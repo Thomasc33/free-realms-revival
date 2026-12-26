@@ -25,7 +25,7 @@ const BOUNDARY: &[u8] = b"AaBb432101234bBaA";
 pub const MAX_REQUEST: usize = 512 * 1024;
 const MAX_HEADERS: usize = 8 * 1024;
 const PORTRAIT: (u32, u32) = (180, 330);
-const HEADSHOT: (u32, u32) = (70, 70);
+pub const HEADSHOT: (u32, u32) = (70, 70);
 const PNG_SIGNATURE: [u8; 8] = [137, 80, 78, 71, 13, 10, 26, 10];
 
 /// One accepted upload: the character and its rebuilt images.
@@ -196,6 +196,11 @@ pub fn rebuild_png(bytes: &[u8], size: (u32, u32)) -> Result<Vec<u8>, &'static s
     if rows.len() != expected || rows.chunks(stride).any(|row| row[0] > 4) {
         return Err("bad image rows");
     }
+    Ok(write_png(size, colour, &rows))
+}
+
+/// A PNG of `size` from its filtered rows; colour type 2 (RGB) or 6 (RGBA), 8 bits.
+pub fn write_png(size: (u32, u32), colour: u8, rows: &[u8]) -> Vec<u8> {
     let mut out = PNG_SIGNATURE.to_vec();
     let mut ihdr = Vec::with_capacity(13);
     ihdr.extend_from_slice(&size.0.to_be_bytes());
@@ -205,10 +210,10 @@ pub fn rebuild_png(bytes: &[u8], size: (u32, u32)) -> Result<Vec<u8>, &'static s
     chunk(
         &mut out,
         b"IDAT",
-        &miniz_oxide::deflate::compress_to_vec_zlib(&rows, 6),
+        &miniz_oxide::deflate::compress_to_vec_zlib(rows, 6),
     );
     chunk(&mut out, b"IEND", &[]);
-    Ok(out)
+    out
 }
 
 fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
