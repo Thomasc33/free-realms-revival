@@ -740,7 +740,11 @@ impl Launcher {
                     self.join_identity = identity.iter().map(|b| format!("{b:02x}")).collect();
                 }
                 Err(error) => {
-                    self.message = auth_error_message(error);
+                    self.message = if own_ports(&self.join_address, &self.join_broker) && !self.join_broker_edited {
+                        format!("No answer at {}. This server uses ports of its own: ask your host for the whole join details, with the line \"Account address\", and paste them here.", self.join_broker)
+                    } else {
+                        auth_error_message(error)
+                    };
                     return false;
                 }
             }

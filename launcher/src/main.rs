@@ -220,13 +220,14 @@ pub(crate) fn short_fingerprint(identity: &[u8; 32]) -> String {
         .join("-")
 }
 
-/// The broker listens on the realm host's address at the default broker port;
+/// The broker listens on the realm host's address, by default one port above the login; a host with ports of its own is
+/// first tried the same way, and its join details name the port where that is wrong;
 /// a host on loopback or a LAN/VPN address shares it (Security Model decision 2).
 pub(crate) fn default_broker(address: &str) -> String {
     address
         .trim()
         .parse::<std::net::SocketAddr>()
-        .map(|realm| std::net::SocketAddr::new(realm.ip(), AUTH_BROKER_PORT).to_string())
+        .map(|realm| std::net::SocketAddr::new(realm.ip(), realm.port().checked_add(1).unwrap_or(AUTH_BROKER_PORT)).to_string())
         .unwrap_or_else(|_| AUTH_BROKER_ENDPOINT.into())
 }
 
