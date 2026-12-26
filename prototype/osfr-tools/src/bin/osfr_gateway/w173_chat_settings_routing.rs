@@ -530,7 +530,9 @@ fn a_refused_request_does_not_take_its_neighbours_with_it() {
     );
     assert!(out_rows(session) >= 2, "the portal still answers");
     assert!(answered(session), "the item request still answers");
-    assert!(muted(&rig.world, 0, ChatChannel::Trade));
+    // A dispatched session plays as the character of its login, not as the rig's `GUIDS[0]`.
+    let settings = rig.world.chat_settings.get(session.character_guid);
+    assert!(settings.is_some_and(|settings| settings.is_muted(ChatChannel::Trade)));
 
     // Nothing is left of a bundle whose only request is refused.
     session.recent.clear();
