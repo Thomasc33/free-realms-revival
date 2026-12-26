@@ -78998,8 +78998,8 @@
       "services_reason": "No service identified.",
       "position": [
         -472,
-        -73.1,
-        2214
+        -73.19,
+        2214.6
       ],
       "position_w": null,
       "rotation": [
@@ -79014,7 +79014,7 @@
       "placement_confidence": "low",
       "placement_candidates": [],
       "capture_match": null,
-      "position_reason": "(R) Two metres east of Vicki, facing south. The mushroom at [-485.42,-74.2,2213.44] blocks a 1.45 m sightline from the warpstone, but not from the left flank at X -490, Z 2208. Exact root unknown.",
+      "position_reason": "(R) 2.6 metres east of Vicki, facing south. The mushroom at [-485.42,-74.2,2213.44] blocks a 1.45 m sightline from the warpstone, but not from the left flank at X -490, Z 2208. Exact root unknown.",
       "model_id": 443,
       "model_file_name": "fairy_m_freestyle_01.agr",
       "greeting_reason": "(R) Global.Text 100894 reveals the Croaking Vale after Vicki speaks, not on an earlier greeting.",
@@ -79211,7 +79211,7 @@
         "position": [
           {
             "kind": "client",
-            "evidence": "fr-spatial-20261029/prop_placements_2014.tsv:29525,29564,29623: mushroom and trees. zone_0.hgt gives Y -73.1 at X -472, Z 2214."
+            "evidence": "fr-spatial-20261029/prop_placements_2014.tsv:29525,29564,29623: mushroom and trees. zone_0.hgt gives Y -73.19 at X -472, Z 2214.6."
           },
           {
             "kind": "reconstructed",

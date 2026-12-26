@@ -30203,13 +30203,13 @@
       "zone_definition_id": 1,
       "position": [
         45.62,
-        31.52,
-        372.5
+        31.5517,
+        372.9
       ],
       "heading": 0.0,
       "source_tag": "reconstructed",
       "source_tags": {
-        "position": "(R) quest pick-up from lab/tools/quest_wire.py: the wiki step names it, and no capture places it",
+        "position": "(R) quest pick-up from lab/tools/quest_wire.py: the wiki step names it, and no capture places it (R) It lay 2.7 m from Morgulg; the new spot is on the baked floor, clear of props and 3 m from everybody.",
         "heading": "(R) quest pick-up from lab/tools/quest_wire.py: the wiki step names it, and no capture places it"
       }
     },
@@ -32056,8 +32056,8 @@
       "zone_definition_id": 1,
       "position": [
         -1313.6,
-        -64.75,
-        909.2
+        -65.234,
+        911.3
       ],
       "heading": 0.0,
       "source_tag": "reconstructed",
@@ -32065,7 +32065,7 @@
         "id": "(R) quest pick-up: a client goal line names it and no capture places it; beside Muggup, height copied from there. Body from the client models other quest pick-ups use.",
         "pool_key": "(R) quest pick-up: a client goal line names it and no capture places it; beside Muggup, height copied from there. Body from the client models other quest pick-ups use.",
         "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside Muggup, height copied from there. Body from the client models other quest pick-ups use.",
-        "position": "(R) quest pick-up: a client goal line names it and no capture places it; beside Muggup, height copied from there. Body from the client models other quest pick-ups use.",
+        "position": "(R) quest pick-up: a client goal line names it and no capture places it; beside Muggup, height copied from there. Body from the client models other quest pick-ups use. (R) It lay 1.6 m from Muggup; the new spot is on the baked floor, clear of props and 3 m from everybody.",
         "heading": "(R) quest pick-up: a client goal line names it and no capture places it; beside Muggup, height copied from there. Body from the client models other quest pick-ups use."
       }
     },
@@ -32207,9 +32207,9 @@
       "pool_key": "quest-ammi-lily-q3000030",
       "zone_definition_id": 1,
       "position": [
-        -1491.6,
+        -1490.3,
         -35.1,
-        406.4
+        408.7
       ],
       "heading": 0.0,
       "source_tag": "reconstructed",
@@ -32217,7 +32217,7 @@
         "id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
         "pool_key": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
         "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
-        "position": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "position": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use. (R) It lay 0.8 m from Eddy McKool and 1.8 m from Guard Verbi; the new spot is on the baked floor, clear of props and 3 m from everybody.",
         "heading": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use."
       }
     },
@@ -32245,9 +32245,9 @@
       "pool_key": "quest-ammi-lily-q3000030",
       "zone_definition_id": 1,
       "position": [
-        -1411.2,
-        -30.808,
-        341.2
+        -1409.8,
+        -31.474,
+        338.2
       ],
       "heading": 0.0,
       "source_tag": "reconstructed",
@@ -32255,7 +32255,7 @@
         "id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
         "pool_key": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
         "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
-        "position": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use.",
+        "position": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use. (R) It lay 1.0 m from Sampson Idlefist; the new spot is on the baked floor, clear of props and 3 m from everybody.",
         "heading": "(R) quest pick-up: a client goal line names it and no capture places it; beside drawn actors 100000033362, 100000033344, 9500000491, 100000090006 and 9500000574 outside the city wall, height copied from there. Body from the client models other quest pick-ups use."
       }
     },
@@ -32264,9 +32264,9 @@
       "pool_key": "quest-water-bucket-q3000054",
       "zone_definition_id": 1,
       "position": [
-        39.2,
-        -31.4,
-        2800.4
+        37.7,
+        -31.6635,
+        2800.2
       ],
       "heading": 0.0,
       "source_tag": "reconstructed",
@@ -32274,7 +32274,7 @@
         "id": "(R) quest pick-up: a client goal line names it and no capture places it; 389993 'Next to Guard Reli is a pail of water', height copied from there. Body from the client models other quest pick-ups use.",
         "pool_key": "(R) quest pick-up: a client goal line names it and no capture places it; 389993 'Next to Guard Reli is a pail of water', height copied from there. Body from the client models other quest pick-ups use.",
         "zone_definition_id": "(R) quest pick-up: a client goal line names it and no capture places it; 389993 'Next to Guard Reli is a pail of water', height copied from there. Body from the client models other quest pick-ups use.",
-        "position": "(R) quest pick-up: a client goal line names it and no capture places it; 389993 'Next to Guard Reli is a pail of water', height copied from there. Body from the client models other quest pick-ups use.",
+        "position": "(R) quest pick-up: a client goal line names it and no capture places it; 389993 'Next to Guard Reli is a pail of water', height copied from there. Body from the client models other quest pick-ups use. (R) It lay 1.8 m from Guard Reli; the new spot is on the baked floor, clear of props and 3 m from everybody.",
         "heading": "(R) quest pick-up: a client goal line names it and no capture places it; 389993 'Next to Guard Reli is a pail of water', height copied from there. Body from the client models other quest pick-ups use."
       }
     },
