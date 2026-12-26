@@ -109,7 +109,63 @@ pub(super) fn games(
         .collect()
 }
 
+/// The world's HUD after a Play that started nothing: the click blocker goes, then 26/29 runs
+/// `QuestStartHandler:DismissEndScreen`, which shows the HUD unless a window or a game's start
+/// screen is open (a second click on Play while the first one's game opens).
+pub(super) fn hud_back() -> io::Result<[Vec<u8>; 2]> {
+    Ok([
+        crate::base_ui::execute_script("ClickBlocker.Hide", &[])?,
+        npc::DISMISS_QUEST_26_29.to_vec(),
+    ])
+}
+
+/// Whether an answer to Play takes the client's screen: a scene, or a game's own packets (the
+/// minigame family 39, the encounter family 41). A refusal has only lines, alerts and job packets.
+fn takes_the_screen(out: &Outcome) -> bool {
+    out.zoning.is_some()
+        || out.scene_zoning.is_some()
+        || (out.replies.iter()).any(|r| r.starts_with(&[39, 0]) || r.starts_with(&[41, 0]))
+}
+
 impl Gameplay {
+    /// Play in the Games window, whoever owns the row. The client has hidden the HUD and laid a
+    /// click blocker over the world before it asks (`MinigameDetail:Show`), and only a starting
+    /// game takes both away again. So every answer that starts nothing (a refusal, an error, a
+    /// place in a queue) ends with the way back.
+    pub(super) fn handle_play(
+        &mut self,
+        inner: &[u8],
+        character: &CharacterState,
+        now_ms: u64,
+    ) -> io::Result<Outcome> {
+        let mut before = self.boxed_copy();
+        let mut out = match self.handle_in_world_inner(inner, character, now_ms) {
+            Ok(out) => out,
+            Err(error) => {
+                std::mem::swap(self, &mut before);
+                npc_event(serde_json::json!({
+                    "event": "activity_play_failed",
+                    "error": error.to_string(),
+                }));
+                Outcome::default()
+            }
+        };
+        if takes_the_screen(&out) {
+            return Ok(out);
+        }
+        if out.replies.is_empty() {
+            out.replies.push(chat::system("You cannot start that activity here."));
+        }
+        out.replies.extend(hud_back()?);
+        Ok(out)
+    }
+
+    /// Its own frame, so the copy is on the stack only while it is made.
+    #[inline(never)]
+    fn boxed_copy(&self) -> Box<Self> {
+        Box::new(self.clone())
+    }
+
     pub(super) fn activity_viewer(&self) -> crate::activity_portal::Viewer<'_> {
         static NO_JOBS: BTreeSet<i32> = BTreeSet::new();
         let profile = self.profiles.as_ref().map_or(0, Profiles::active);

@@ -729,7 +729,7 @@ fn refusals_and_illegal_traffic_change_nothing() {
     for id in [0, 1, CHESS_ROW, 9_999, u32::MAX] {
         let out = game.handle_in_world(&play(id), &who, 1_000).unwrap();
         assert!(packets(&out, &[39, 0, 16]).is_empty(), "id {id}");
-        assert!(!out.changed && out.replies.len() == 1, "id {id}");
+        assert!(!out.changed && out.replies.len() == 3, "id {id}: a line, then the HUD's way back");
         assert!(chat_text(&out).contains("not available"), "id {id}");
     }
     assert_eq!(coins(&game), before);

@@ -576,8 +576,8 @@ fn the_whole_previewed_bundle_must_fit_before_the_battle_starts() {
     assert!(!refused.state_changed);
     assert_eq!(
         refused.replies.len(),
-        1,
-        "the unavailable-prize line is the only output"
+        3,
+        "the unavailable-prize line, then the HUD's way back"
     );
     assert!(
         chat_text(&refused).contains(REFUSAL),

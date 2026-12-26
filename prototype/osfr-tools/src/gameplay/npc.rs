@@ -2230,7 +2230,7 @@ fn shop_open_event(guid: u64, content_key: u64, item_count: usize) -> serde_json
 ///   the runtime actor for an extra-spawn NPC bound through a `content_key`; the
 ///   held screen is patched here when 26/6 releases it.
 /// Gives the HUD back after the quest window (`00a99220`, `ScriptsBase.lua:15700`).
-const DISMISS_QUEST_26_29: [u8; 4] = [26, 0, 29, 0];
+pub(super) const DISMISS_QUEST_26_29: [u8; 4] = [26, 0, 29, 0];
 /// (R) Stock `Global.Text.139503` "Hello!": the Talk body of an NPC with no greeting, no quest
 /// line and no row in `townsfolk_lines.json`. A 26/3 body of 0 is an empty text box (rc-0136
 /// recheck: Rizzle, Vladimir).

@@ -606,11 +606,40 @@ impl Gameplay {
                 self.apply_craft(CraftingJob::Blacksmith, result, character, out)?
             }
             Err(refusal) => {
-                out.replies.push(refusal.feedback());
+                let missing = (refusal == crate::recipe_book::Refusal::MissingIngredients)
+                    .then(|| self.missing_ingredients(recipe_id, &available))
+                    .flatten();
+                out.replies.push(match missing {
+                    Some(line) => chat::system(&line),
+                    None => refusal.feedback(),
+                });
                 return Ok(false);
             }
         }
         Ok(true)
+    }
+
+    /// "You need 2 Copper Ore and 1 Oak Branch for this.": the ingredients of `recipe_id` the
+    /// player has too few of, with what the recipe takes. `None` when an item has no name here.
+    fn missing_ingredients(&self, recipe_id: i32, available: &[(i32, u32)]) -> Option<String> {
+        let id = u32::try_from(recipe_id).ok()?;
+        let recipe = (self.recipe_catalog.records.iter()).find(|r| r.recipe_id == Some(id))?;
+        let short = (recipe.ingredients.iter())
+            .map(|part| (part.definition_id, part.count))
+            .filter(|&part| !crate::recipe_book::has_ingredients([part].into_iter(), available))
+            .map(|(item, count)| {
+                let look = self.inventory.presentation(item).ok()?;
+                let name = crate::world_text::locale_text(look.name_id)?;
+                Some(format!("{count} {name}"))
+            })
+            .collect::<Option<Vec<_>>>()?;
+        let (last, rest) = short.split_last()?;
+        let list = if rest.is_empty() {
+            last.clone()
+        } else {
+            format!("{} and {last}", rest.join(", "))
+        };
+        Some(format!("You need {list} for this."))
     }
 
     /// `job`'s last recipe, and the opening's own.

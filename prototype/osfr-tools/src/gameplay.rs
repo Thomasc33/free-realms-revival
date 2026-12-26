@@ -2209,7 +2209,11 @@ impl Gameplay {
         self.note_achievement_region(character);
         self.offer_extras.boosts.inbound(inner);
         let lesson = self.active_lesson();
-        let mut out = self.handle_in_world_inner(inner, character, now_ms)?;
+        let mut out = if crate::activity_portal::is_play(inner) {
+            self.handle_play(inner, character, now_ms)?
+        } else {
+            self.handle_in_world_inner(inner, character, now_ms)?
+        };
         if out.zoning.is_some() || out.scene_zoning.is_some() || out.relocation.is_some() {
             self.end_mitch(&mut out);
         }

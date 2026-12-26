@@ -330,3 +330,49 @@ fn realm_exit_leaves_a_house_lot_as_the_ordinary_exit_does() {
     let out = game.handle_in_world(&local_request("Realm Exit"), &character(), 1_000).unwrap();
     assert!(out.scene_zoning.is_none() && out.zoning.is_none());
 }
+
+/// The window hides the HUD and blocks the world's clicks before it asks. An answer that starts no
+/// game gives both back, last; one that starts a game does not, or the HUD would lie over it.
+#[test]
+fn a_play_that_starts_nothing_gives_the_hud_back() {
+    fn gives_back(out: &Outcome) -> bool {
+        let unblock = osfr_tools::base_ui::execute_script("ClickBlocker.Hide", &[]).unwrap();
+        let hud = vec![26, 0, 29, 0];
+        // Packets that follow any answer (lists, markers) may come after the pair.
+        out.replies.windows(2).any(|pair| *pair == [unblock.clone(), hud.clone()])
+    }
+    fn says_something(out: &Outcome) -> bool {
+        (out.replies.iter()).any(|r| r.starts_with(&[15, 0, 3, 0]) || r.starts_with(&[147, 0, 2]))
+    }
+    let catalog = recipes();
+    let all: BTreeSet<u32> = catalog.records.iter().filter_map(|r| r.recipe_id).collect();
+    let crafts: BTreeMap<u32, u32> = craft_rows().into_iter().collect();
+
+    // Everything but ingredients: the crafting rows are refused, every other row starts or says
+    // why not. Each row on its own copy.
+    let mut poor = veteran(all, &[]);
+    let rows = joinable(&mut poor);
+    assert!(rows.len() > 100, "{} rows", rows.len());
+    let mut started = 0;
+    for &row in rows.keys().chain(&[0, RACING_TUTORIAL, TREASURE_WAR, u32::MAX]) {
+        let mut game = poor.clone();
+        let out = play(&mut game, row);
+        let starts = out.zoning.is_some()
+            || out.scene_zoning.is_some()
+            || (out.replies.iter()).any(|r| r.starts_with(&[39, 0]) || r.starts_with(&[41, 0]));
+        assert_eq!(gives_back(&out), !starts, "row {row}: {:?}", out.replies);
+        assert!(starts || says_something(&out), "row {row} is refused without a word");
+        if let Some(minigame) = crafts.get(&row)
+            && !recipe_of(&catalog, *minigame).ingredients.is_empty()
+        {
+            assert!(!starts, "row {row} has no ingredients");
+        }
+        started += usize::from(starts);
+        // Whatever runs now, the next Play is refused, and that gives the HUD back too.
+        if starts {
+            let busy = play(&mut game, row);
+            assert!(!busy.changed && gives_back(&busy), "row {row}, a second time");
+        }
+    }
+    assert!(started > 50, "only {started} rows started");
+}

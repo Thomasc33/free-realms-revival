@@ -488,7 +488,7 @@ fn player(fixture: &field_battle_fixture::Fixture, guid: u64) -> osfr_tools::gat
 }
 
 fn only_chat(outcome: &osfr_tools::gateway::GatewayOutcome) -> String {
-    assert_eq!(outcome.replies.len(), 1, "exactly one reply");
+    assert_eq!(outcome.replies.len(), 3, "one line, then the HUD's way back");
     assert!(!outcome.state_changed && !outcome.gameplay_changed && !outcome.began_zoning);
     field_battle_fixture::chat_text(outcome)
 }

@@ -397,6 +397,11 @@ pub enum Request {
     Play { activity: u32 },
 }
 
+/// Whether `inner` is the client's Play on a Games window row (167/1/2).
+pub fn is_play(inner: &[u8]) -> bool {
+    matches!(parse(inner), Ok(Some(Request::Play { .. })))
+}
+
 /// The published activities. Empty by default, which publishes an empty list.
 ///
 /// Soccer, chess and card-game rows live in the same list so the client can ask for them with the
