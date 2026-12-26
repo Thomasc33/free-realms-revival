@@ -3275,13 +3275,13 @@
    "range": 15.0,
    "power5": 4732,
    "hits": 3,
-   "effect": 4012,
+   "effect": 15152,
    "icon_id": 23008,
    "legacy_ids": [62005],
    "source": [
     {
      "kind": "reconstructed",
-     "evidence": "(R) Spinning Blade (3150020, Global.Text 94078) uses Warrior spin-attack trail 5378 (shown as 4012, which ends by itself) and the same spinning_attack icon family in job_abilities.json (62005). Credit the weapon version once per cast."
+     "evidence": "(R) Spinning Blade (3150020, Global.Text 94078) uses Warrior spin-attack trail 5378 (shown as 15152, which ends by itself) and the same spinning_attack icon family in job_abilities.json (62005). Credit the weapon version once per cast."
     },
     {
      "kind": "wiki",
@@ -4023,7 +4023,7 @@
    "shape": "single",
    "range": 10.0,
    "power5": 2609,
-   "effect": 5408,
+   "effect": 16355,
    "icon_id": 14434,
    "source": [
     {
@@ -5529,7 +5529,7 @@
    "class": "super_standard",
    "power5": 8302,
    "shape": "near",
-   "effect": 4012,
+   "effect": 15152,
    "job": 32,
    "kind": "super",
    "ability_id": 62681,
@@ -5584,7 +5584,7 @@
    "power5": 8302,
    "shape": "near",
    "heal_pct": 11,
-   "effect": 4012,
+   "effect": 15152,
    "job": 32,
    "kind": "super",
    "ability_id": 62683,
@@ -5635,7 +5635,7 @@
    "power5": 4732,
    "shape": "near",
    "hits": 3,
-   "effect": 4012,
+   "effect": 15152,
    "job": 32,
    "kind": "super",
    "ability_id": 62685,
@@ -6943,13 +6943,13 @@
    "range": 15.0,
    "power5": 6143,
    "hits": 3,
-   "effect": 4012,
+   "effect": 15152,
    "icon_id": 23008,
    "legacy_ids": [62005],
    "source": [
     {
      "kind": "reconstructed",
-     "evidence": "(R) Old School Spinning Attack uses the same Warrior spin-attack trail 5378 (shown as 4012, which ends by itself) and icon family as Spinning Blade (62005, quest 3150020)."
+     "evidence": "(R) Old School Spinning Attack uses the same Warrior spin-attack trail 5378 (shown as 15152, which ends by itself) and icon family as Spinning Blade (62005, quest 3150020)."
     },
     {
      "kind": "wiki",
