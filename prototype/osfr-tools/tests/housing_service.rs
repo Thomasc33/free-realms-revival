@@ -1220,6 +1220,36 @@ fn a_non_finite_rotation_is_refused_and_rolled_back() {
     assert_eq!(stock.instances.len(), 1);
 }
 
+#[test]
+fn a_picture_dropped_on_a_wall_hangs_upright_and_one_on_a_table_stays_as_it_was() {
+    use std::f32::consts::{FRAC_PI_2, PI};
+    // Turned sideways, already straight, upside down, and lying on a table. The first three
+    // face +X, +Z and -Z; the last is not on a wall.
+    for (dropped, hung) in [
+        ([0.0, 0.0, -FRAC_PI_2, 0.0], [FRAC_PI_2, FRAC_PI_2, 0.0, 0.0]),
+        ([0.0, FRAC_PI_2, 0.0, 0.0], [0.0, FRAC_PI_2, 0.0, 0.0]),
+        ([0.0, -FRAC_PI_2, 0.0, 0.0], [PI, FRAC_PI_2, 0.0, 0.0]),
+        ([0.7, 0.1, 0.0, 0.0], [0.7, 0.1, 0.0, 0.0]),
+    ] {
+        for listed in [true, false] {
+            let models = BTreeSet::from([if listed { BLOCK_MODEL } else { BLOCK_MODEL + 1 }]);
+            let mut service = service_with_lot().with_upright_models(models);
+            let mut stock = TestStock::new(vec![owned(INSTANCE, BLOCK_ITEM, 1)]);
+            enter(&mut service, &mut stock);
+            service.offer(OWNER, SELECTION, INSTANCE, &stock).unwrap();
+            let frame = place_frame(SELECTION, &block_transform(position(), dropped, 1.0));
+            service.handle(OWNER, &frame, &mut stock).unwrap();
+            let got = service.lot(HOUSE).unwrap().fixtures[0].transform.rotation;
+            let want = if listed { hung } else { dropped };
+            for (got, want) in got.iter().zip(want) {
+                // Half a turn left and half a turn right are the same direction.
+                let off = (got - want).rem_euclid(2.0 * PI);
+                assert!(off.min(2.0 * PI - off) < 1e-3, "{dropped:?}: {got} vs {want}");
+            }
+        }
+    }
+}
+
 /// The client's rotation lanes are Euler angles, not a quaternion: a quarter turn and a tipped
 /// turn place (T806; both were refused as a "non-unit rotation"), the record keeps the lanes and
 /// the tilt is the facing they imply, as in all 2,015 instances of the community-preserved p2.pcap.

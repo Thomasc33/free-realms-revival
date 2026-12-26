@@ -1431,6 +1431,8 @@ pub struct HousingService {
     /// T870: the decorate tray offers every fixture row, unowned and unlimited (`creative`).
     /// Content, not save state; off until `with_creative_catalog`.
     creative_catalog: bool,
+    /// Pictures that are hung upright when they are put on a wall (`creative::upright`). Content.
+    upright_models: BTreeSet<i32>,
 }
 
 impl HousingService {
@@ -1446,6 +1448,7 @@ impl HousingService {
             starter_kit: None,
             foreign: BTreeMap::new(),
             creative_catalog: false,
+            upright_models: BTreeSet::new(),
         }
     }
 
@@ -1464,6 +1467,12 @@ impl HousingService {
     /// tray offers and what a selector may name; saved fixtures and the bag are untouched.
     pub fn with_creative_catalog(mut self, on: bool) -> Self {
         self.creative_catalog = on;
+        self
+    }
+
+    /// The models `creative::upright` straightens on a wall. A later turn by hand is kept.
+    pub fn with_upright_models(mut self, models: BTreeSet<i32>) -> Self {
+        self.upright_models = models;
         self
     }
 
@@ -2328,6 +2337,11 @@ impl HousingService {
         };
         let row = self.config.row_for_item_definition(definition_id)?;
         let fixture_definition_id = row.fixture_definition_id;
+        let mut transform = transform;
+        if self.upright_models.contains(&row.model_id) {
+            transform.rotation =
+                creative::upright(transform.rotation).unwrap_or(transform.rotation);
+        }
         let lot = self.housing.saved_fixtures(house_guid)?;
         let housing_transform = housing_transform(&transform, tint_id)?;
 

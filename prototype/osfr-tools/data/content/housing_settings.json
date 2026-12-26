@@ -1,4 +1,5 @@
 {
   "schema_version": 1,
-  "creative_catalog": false
+  "creative_catalog": false,
+  "upright_models": [1869, 2100, 3175, 3657, 3658, 3659, 3820, 3822, 3847, 4060, 3518501, 3518502]
 }

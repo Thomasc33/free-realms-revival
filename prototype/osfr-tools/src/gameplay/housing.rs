@@ -43,7 +43,7 @@ impl HousingSession {
         if !path.is_file() {
             return Ok(None);
         }
-        let (content, config, creative) = cloned(directory, "housing", || {
+        let (content, config, creative, upright) = cloned(directory, "housing", || {
             let content = HousingContent::load(&path).map_err(|e| invalid(format!("{e:?}")))?;
             // The generated table (T518) when the content directory ships it; the historical captured
             // rows stay the fallback for content packages without one.
@@ -55,7 +55,9 @@ impl HousingSession {
             };
             let creative = crate::housing_service::creative::catalog_setting(directory)
                 .map_err(|e| invalid(format!("{e:?}")))?;
-            Ok((content, config, creative))
+            let upright = crate::housing_service::creative::upright_models(directory)
+                .map_err(|e| invalid(format!("{e:?}")))?;
+            Ok((content, config, creative, upright))
         })?;
         let service = match saved {
             Some(state) => {
@@ -67,7 +69,9 @@ impl HousingSession {
         };
         Ok(Some(Self {
             teleporters: Teleporters::new(service.config()),
-            service: service.with_creative_catalog(creative),
+            service: service
+                .with_creative_catalog(creative)
+                .with_upright_models(upright),
             return_to: None,
             pending: Vec::new(),
             scene: None,

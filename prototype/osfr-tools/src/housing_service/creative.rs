@@ -24,7 +24,7 @@
 use super::ServiceError;
 use crate::housing::LotSnapshot;
 use serde::Deserialize;
-use std::{fs::File, io::Read, path::Path};
+use std::{collections::BTreeSet, fs::File, io::Read, path::Path};
 
 /// First reserved id. Bit 30 keeps every id a positive `i32`, the type of an inventory item id.
 pub const SELECTOR_BASE: u32 = 1 << 30;
@@ -75,21 +75,49 @@ pub fn next_placed_id(lots: &[LotSnapshot]) -> Option<u32> {
     is_placed_id(next).then_some(next)
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Settings {
     schema_version: u32,
     creative_catalog: bool,
+    /// Pictures: models that lie on their back and are hung upright on a wall (`upright`).
+    #[serde(default)]
+    upright_models: BTreeSet<i32>,
 }
 
 /// `creative_catalog` from `directory/housing_settings.json`; off without that file. A file that
 /// is present but unusable is refused rather than read as off, so a typo cannot silently change
 /// what a server offers.
 pub fn catalog_setting(directory: &Path) -> Result<bool, ServiceError> {
+    Ok(settings(directory)?.creative_catalog)
+}
+
+/// `upright_models` from the same file; empty without it.
+pub fn upright_models(directory: &Path) -> Result<BTreeSet<i32>, ServiceError> {
+    Ok(settings(directory)?.upright_models)
+}
+
+/// The rotation that hangs a picture straight on the wall it was dropped on, or `None` when it
+/// does not face sideways. The client turns a piece to the wall itself but leaves a different spin
+/// in the wall each time, so the same picture came out upright, sideways or upside down. A picture
+/// lies on its back in its model: it faces +Y and its top points to -Z. Client lanes are yaw,
+/// pitch and roll, applied roll first (the order of `obstacles::placed`).
+pub fn upright(rotation: [f32; 4]) -> Option<[f32; 4]> {
+    /// (R) A face this far off level, as the sine of the angle, still counts as a wall.
+    const WALL: f32 = 0.3;
+    let [yaw, pitch, roll, last] = rotation;
+    let [x, y, z] = crate::obstacles::placed([0.0; 3], [yaw, pitch, roll], 1.0, [0.0, 1.0, 0.0]);
+    if y.abs() >= WALL {
+        return None;
+    }
+    Some([x.atan2(z), std::f32::consts::FRAC_PI_2, 0.0, last])
+}
+
+fn settings(directory: &Path) -> Result<Settings, ServiceError> {
     const INVALID: ServiceError = ServiceError::HousingContentInvalid("invalid housing settings");
     let path = directory.join("housing_settings.json");
     if !path.is_file() {
-        return Ok(false);
+        return Ok(Settings::default());
     }
     let mut bytes = Vec::new();
     File::open(&path)
@@ -99,7 +127,7 @@ pub fn catalog_setting(directory: &Path) -> Result<bool, ServiceError> {
         Ok(settings)
             if bytes.len() as u64 <= MAX_SETTINGS_BYTES && settings.schema_version == 1 =>
         {
-            Ok(settings.creative_catalog)
+            Ok(settings)
         }
         _ => Err(INVALID),
     }
