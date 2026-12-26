@@ -69,6 +69,53 @@ impl Gameplay {
         self.progression_extras.titles().active_row()
     }
 
+    /// `realm titles` and `realm title <name|none>`: the title picker of the client's own window
+    /// exists only in its China version, so chat is the way to wear an earned title. `Ok` is the
+    /// title id to select (0 takes the title off), `Err` a line for the player.
+    pub(super) fn title_command(
+        &self,
+        inner: &[u8],
+        guid: u64,
+    ) -> io::Result<Option<Result<u32, String>>> {
+        // A chat packet that does not parse is refused by the chat handler, not here.
+        let Ok(Some(text)) = crate::chat::request(inner, guid) else {
+            return Ok(None);
+        };
+        let text = text.trim().to_lowercase();
+        let wanted = match text.strip_prefix("realm title") {
+            Some("" | "s") => "",
+            Some(rest) if rest.starts_with(' ') => rest.trim(),
+            _ => return Ok(None),
+        };
+        if wanted == "none" {
+            return Ok(Some(Ok(0)));
+        }
+        let owned: Vec<(u32, &str)> = (self.progression_extras.titles().owned_ids())
+            .filter_map(|id| Some((id, self.achievement_bindings.title_name(id)?)))
+            .collect();
+        if let Some(&(id, _)) = owned.iter().find(|(_, name)| name.to_lowercase() == wanted) {
+            return Ok(Some(Ok(id)));
+        }
+        let names: Vec<&str> = owned.iter().map(|(_, name)| *name).collect();
+        Ok(Some(Err(if names.is_empty() {
+            "You have no title yet. Some achievements award one, for example level 20 in a job.".into()
+        } else {
+            format!(
+                "Your titles: {}. Type realm title and a name to wear it, or realm title none.",
+                names.join(", ")
+            )
+        })))
+    }
+
+    /// The line after a title change.
+    pub(super) fn worn_title_line(&self) -> String {
+        let worn = self.progression_extras.titles().active();
+        match worn.and_then(|id| self.achievement_bindings.title_name(id)) {
+            Some(name) => format!("You now wear the title {name}."),
+            None => "You wear no title now.".into(),
+        }
+    }
+
     /// Data-bound counter values: one rank counter per unlocked job, the completed regional
     /// story quest total, and every state-derived counter of a rule that is still open.
     pub(super) fn achievement_counters(&self) -> BTreeMap<String, u32> {
@@ -402,8 +449,16 @@ impl Gameplay {
         }
         self.progression_extras.set_achievement_state(state);
         out.replies.extend(packets);
+        let had: BTreeSet<u32> = self.progression_extras.titles().owned_ids().collect();
         self.progression_extras
             .settle_achievement_rewards(&self.achievement_bindings, &mut out.replies);
+        for id in self.progression_extras.titles().owned_ids().filter(|id| !had.contains(id)) {
+            if let Some(name) = self.achievement_bindings.title_name(id) {
+                out.replies.push(crate::chat::system(&format!(
+                    "You earned the title {name}. Type realm title {name} to wear it."
+                )));
+            }
+        }
         // 150/3 plays the emote, not the trophy. Sanctuary AchievementManager.Record
         // sends 35/16 to the earner and observers a second later (-zp-94_-ImE 1333s).
         if let Some(guid) = self.achievement_session.player {

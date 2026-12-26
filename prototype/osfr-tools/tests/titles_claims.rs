@@ -782,6 +782,23 @@ fn job_rank_completion_awards_a_data_bound_title_and_select_request_equips_it() 
         u32::from_le_bytes(replies[0][30..34].try_into().unwrap()),
         title_id
     );
+
+    // Without the client's picker (China only), chat lists, wears and takes off a title.
+    let mut say = |text: &str| -> (u32, String) {
+        let out = send(&mut gateway, &chat::local_request(text));
+        let lines: Vec<String> =
+            inner_packets(&out).iter().filter_map(|packet| chat::system_text(packet)).collect();
+        (gateway.public_look().unwrap().active_title, lines.join(" "))
+    };
+    let (worn, line) = say("realm title none");
+    assert_eq!((worn, line.as_str()), (0, "You wear no title now."));
+    let (worn, line) = say("realm titles");
+    assert_eq!(worn, 0);
+    let name = line.split_once("Your titles: ").unwrap().1.split_once(". Type").unwrap().0;
+    let name = name.split(", ").next().unwrap().to_owned();
+    let (worn, line) = say(&format!("Realm Title {name}"));
+    assert_eq!((worn, line), (title_id, format!("You now wear the title {name}.")));
+    assert_eq!(say("realm title Nobody's").0, title_id, "an unowned title changes nothing");
 }
 
 /// The claim reply copies catalogue definition bytes, so the test must not

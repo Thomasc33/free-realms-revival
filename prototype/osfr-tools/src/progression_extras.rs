@@ -236,6 +236,8 @@ struct DungeonBinding {
 pub struct AchievementBindings {
     rules: Vec<AchievementRule>,
     title_bindings: Vec<AchievementTitleBinding>,
+    /// Title id -> its name in `titles.json`.
+    title_names: BTreeMap<u32, String>,
     claim_bindings: Vec<AchievementClaimBinding>,
     job_slugs: BTreeMap<i32, String>,
     /// Fight id (the id a win reports) -> dungeon record id, from `dungeons/*.json` goals.
@@ -404,9 +406,13 @@ impl AchievementBindings {
             }
         }
         AchievementProgression::new(rules.clone(), AchievementState::default())?;
+        let title_names = (titles.definitions.into_iter())
+            .filter_map(|title| Some((title.client_id?, title.name)))
+            .collect();
         Ok(Self {
             rules,
             title_bindings,
+            title_names,
             claim_bindings,
             job_slugs,
             dungeon_by_fight: load_dungeon_fights(source)?,
@@ -490,6 +496,10 @@ impl AchievementBindings {
 
     pub fn rules(&self) -> &[AchievementRule] {
         &self.rules
+    }
+
+    pub(crate) fn title_name(&self, id: u32) -> Option<&str> {
+        self.title_names.get(&id).map(String::as_str)
     }
 
     pub fn title_bindings(&self) -> &[AchievementTitleBinding] {
@@ -1141,6 +1151,10 @@ pub struct TitleState {
 impl TitleState {
     pub fn active(&self) -> Option<u32> {
         self.active
+    }
+
+    pub(crate) fn owned_ids(&self) -> impl Iterator<Item = u32> + '_ {
+        self.owned.keys().copied()
     }
 
     /// Public PlayerTitleData, never the private list of owned titles.

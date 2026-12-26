@@ -2470,6 +2470,17 @@ impl Gameplay {
     /// W178: title list/select and claim list/apply/definition requests. Claim
     /// rewards are server-owned; request ids only choose queued rows.
     fn handle_progression_extras(&mut self, inner: &[u8], guid: u64) -> io::Result<Option<Outcome>> {
+        if let Some(answer) = self.title_command(inner, guid)? {
+            return match answer {
+                Ok(id) => {
+                    let select = crate::progression_extras::title_select_request(id);
+                    let mut out = self.handle_progression_extras(&select, guid)?.unwrap_or_default();
+                    out.replies.push(chat::system(&self.worn_title_line()));
+                    Ok(Some(out))
+                }
+                Err(line) => Ok(Some(Outcome { replies: vec![chat::system(&line)], ..Outcome::default() })),
+            };
+        }
         if !inner.starts_with(&[108, 0]) && !inner.starts_with(&[152, 0]) {
             return Ok(None);
         }
@@ -4616,7 +4627,7 @@ impl Gameplay {
                     return Ok(out);
                 }
                 match command {
-                    "help" => out.replies.push(chat::system("Local play: realm quest / realm quests / realm attack / realm respawn / realm race / realm status / realm inventory. Native inventory equip/unequip also works. Combat and checkpoint rules are reconstructed for this local build. Host and testers: realm sc <amount> / realm coins <amount> / realm give <item id> [count] / realm level <1-20> / realm god / realm goto <x> <y> <z>.")),
+                    "help" => out.replies.push(chat::system("Local play: realm titles / realm quest / realm quests / realm attack / realm respawn / realm race / realm status / realm inventory. Native inventory equip/unequip also works. Combat and checkpoint rules are reconstructed for this local build. Host and testers: realm sc <amount> / realm coins <amount> / realm give <item id> [count] / realm level <1-20> / realm god / realm goto <x> <y> <z>.")),
                     "attack" => {
                         let combat=self.combat.attack(position,now_ms);
                         self.apply_combat(combat,&mut out)?;
