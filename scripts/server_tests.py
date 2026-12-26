@@ -23,19 +23,22 @@ def part_files(part: int, parts: int) -> list[str]:
     return [p.stem for i, p in enumerate(files) if i % parts == part - 1]
 
 
-def build(part: int, parts: int) -> list[tuple[str, str]]:
-    what = ["--lib", "--bins"] if part == 0 else [w for name in part_files(part, parts) for w in ("--test", name)]
-    words = ["cargo", "test", "--locked", "--no-run", "--message-format=json-render-diagnostics", *what]
+def build(part: int, parts: int) -> tuple[list[tuple[str, str]], list[str]]:
+    """The test programs, and the names of those that do not compile."""
+    wanted = [] if part == 0 else part_files(part, parts)
+    what = [w for name in wanted for w in ("--test", name)] or ["--lib", "--bins"]
+    words = ["cargo", "test", "--locked", "--no-run", "--no-fail-fast", "--message-format=json-render-diagnostics", *what]
     done = subprocess.run(words, cwd=SERVER, stdout=subprocess.PIPE, text=True, encoding="utf-8")
-    if done.returncode:
-        sys.exit("The tests do not compile.")
     programs = []
     for line in done.stdout.splitlines():
         row = json.loads(line) if line.startswith("{") else {}
         if row.get("reason") == "compiler-artifact" and row["profile"]["test"] and row.get("executable"):
             kind = row["target"]["kind"][0]
             programs.append((("" if kind == "test" else f"{kind}:") + row["target"]["name"], row["executable"]))
-    return sorted(programs)
+    missing = sorted(set(wanted) - {name for name, _ in programs})
+    if done.returncode and not missing:
+        missing = ["the library or a program"]
+    return sorted(programs), missing
 
 
 def call(words: list[str], env: dict[str, str]) -> tuple[int | None, str]:
@@ -77,8 +80,10 @@ def read_result(code: int | None, said: str) -> dict[str, str]:
 
 def run(part: int, parts: int, out: Path) -> None:
     env = dict(os.environ, CARGO_MANIFEST_DIR=str(SERVER), PYTHON=sys.executable)
-    result = {}
-    for name, program in build(part, parts):
+    programs, missing = build(part, parts)
+    nothing = {"passed": [], "failed": {WHOLE: "does not compile, see the log of this part"}, "ignored": 0, "seconds": 0}
+    result = {name: nothing for name in missing}
+    for name, program in programs:
         start = time.monotonic()
         every, ignored = names(program, env), names(program, env, "--ignored")
         failed = read_result(*call([program], env))
@@ -89,6 +94,8 @@ def run(part: int, parts: int, out: Path) -> None:
         for test, text in failed.items():
             print(f"  FAILED {test}\n" + "\n".join(f"    {line}" for line in text.splitlines()[:12]), flush=True)
     out.write_text(json.dumps(result), "utf-8")
+    if missing:
+        sys.exit("Does not compile: " + ", ".join(missing))
 
 
 def known() -> dict[str, str]:
