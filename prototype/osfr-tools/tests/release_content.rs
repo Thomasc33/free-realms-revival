@@ -1175,13 +1175,14 @@ fn the_opening_labels_bind_and_carry_their_locale_rows() {
         assert_eq!(rows.remove(&hash), Some(text), "mail text id {id}");
     }
     // rc-0136 F1: the quest offers the stock locale has no line for say the wiki's text (R),
-    // each under its quest's intro or end id (6,200,001 and up). 6,200,010 is gone: quest 3110013 says the
+    // each under its quest's title, intro or end id (6,200,001 and up). 6,200,010 is gone: quest 3110013 says the
     // client's own line 93739 instead.
     let mut offers = 0;
     for entry in fs::read_dir(content().join("quests")).unwrap() {
         let doc = read_json(&entry.unwrap().path());
         for quest in doc["records"].as_array().into_iter().flatten() {
-            for id in [&quest["intro_text_string_id"], &quest["end_text_string_id"]] {
+            for id in ["title_string_id", "intro_text_string_id", "end_text_string_id"] {
+                let id = &quest[id];
                 let Some(id) = id.as_i64().filter(|id| *id >= 6_200_000) else { continue };
                 let hash = u64::from(osfr_tools::world_text::locale_hash(
                     i32::try_from(id).unwrap(),
@@ -1194,7 +1195,7 @@ fn the_opening_labels_bind_and_carry_their_locale_rows() {
             }
         }
     }
-    assert_eq!(offers, 28, "quest lines the stock locale has no text for");
+    assert_eq!(offers, 29, "quest lines the stock locale has no text for");
     // The townsfolk's own lines, each under its text id (`scripts/townsfolk_lines.py --write`).
     let townsfolk = read_json(&content().join("townsfolk_lines.json"));
     for (id, text) in townsfolk["texts"].as_object().unwrap() {

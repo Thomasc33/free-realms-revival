@@ -42957,7 +42957,7 @@
     },
     {
       "id": 3958514,
-      "title_string_id": 441090,
+      "title_string_id": 6200030,
       "giver_npc_id": 9000000492,
       "prerequisite_quest_ids": [],
       "objectives": [
@@ -43062,7 +43062,7 @@
         },
         {
           "kind": "client",
-          "evidence": "Global.Text 441089 to 441092: introduction, title, description and closing. Global.Text 441441: daily unlock and catch-up during 12 Days of Presents."
+          "evidence": "Global.Text 441089 to 441092: introduction, title, description and closing. Global.Text 441441: daily unlock and catch-up during 12 Days of Presents. (R) The stock title 441090 ends in a stray <BR>; Global.Text 6200030 is the same title without it, a row the launcher adds from data/release/locale-additions.json."
         }
       ],
       "description_string_id": 441091,
