@@ -306,14 +306,15 @@ fn the_battle_plays_in_the_engine_to_the_door_and_the_score() {
 
     // Clicking the door ends the battle: results, the score, the pay.
     let exit = fight.exit_spot();
-    // Captured 35/10: 186 is NotificationImages' door, hidden overhead but on the minimap.
+    // Captured 35/10: 186 is NotificationImages' door, on the minimap. The capture hides it
+    // overhead; ours shows it there too, because a new player did not find the door.
     let mut marker = vec![35, 0, 10, 0, 1, 0, 0, 0];
     marker.extend(door.to_le_bytes());
     marker.push(0);
     for word in [7_i32, 102, 186, 0, 4826, -1] {
         marker.extend(word.to_le_bytes());
     }
-    marker.extend([1, 0, 0, 0, 0, 1]);
+    marker.extend([0, 0, 0, 0, 0, 1]);
     assert!(!replies.contains(&marker));
     let approach = engine.tick(exit, BRAWLER, now + 4_000).unwrap();
     assert_eq!(approach.win_completed, None);
