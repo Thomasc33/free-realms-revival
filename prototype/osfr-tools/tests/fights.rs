@@ -1287,6 +1287,10 @@ fn a_new_exit_accepts_the_first_crossing_but_not_a_player_already_inside() {
         }
         // Whoever runs on into the new door after the last kill still gets to read the message.
         assert_eq!(run.tick(door, BRAWLER, 2900).unwrap().win_completed, None);
+        // Running on past the door counts as well: it takes them once the time is over.
+        let mut past = run.clone();
+        assert_eq!(past.tick(outside, BRAWLER, 3300).unwrap().win_completed, None);
+        assert_eq!(past.tick(outside, BRAWLER, 5100).unwrap().win_completed, Some(500));
         assert_eq!(run.tick(door, BRAWLER, 5100).unwrap().win_completed, Some(500));
     }
     std::fs::remove_dir_all(dir).unwrap();

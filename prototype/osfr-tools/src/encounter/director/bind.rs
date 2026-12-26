@@ -1042,7 +1042,7 @@ impl EncounterEngine {
         }
         if run.exit_is_open() && !def.place.exit_requires_use {
             // (R) The first moments after the win are for the message and the loot: whoever runs
-            // through the new door then stays, and leaves once the time is over.
+            // through the new door then stays, and leaves once the time is over, wherever they stand.
             let early = run.bind.exit_at.is_some_and(|(_, opened)| {
                 now_ms < opened.saturating_add(self.rules.exit.walk_in_ms)
             });
@@ -1052,7 +1052,9 @@ impl EncounterEngine {
             let in_new = |p: &[f32; 3]| run.bind.exit_at.is_some_and(|(at, _)| near(*p, at, EXIT_REACH));
             let in_own = |p: &[f32; 3]| near(*p, def.exit_spot(), EXIT_REACH);
             let clear = run.bind.clear_of_exit || !players.iter().any(in_own);
-            let leaves = players.iter().any(|p| if in_new(p) { !early } else { clear && in_own(p) });
+            run.bind.went_through |= players.iter().any(in_new);
+            let leaves = run.bind.went_through && !early
+                || clear && players.iter().any(|p| !in_new(p) && in_own(p));
             run.bind.clear_of_exit = clear;
             if leaves {
                 let place = "exit".to_owned();
