@@ -1430,7 +1430,11 @@ impl Launcher {
                 .as_ref()
                 .is_some_and(|root| LocalSettings::packaged(root).missing().is_empty());
             if play && result.is_ok() && installed {
-                self.play_locally();
+                self.play_locally(); // not while another game runs
+            }
+            // Resumed before the paused one had ended.
+            if paused && self.client_job.as_ref().is_some_and(|job| !job.cancel.load(Ordering::Relaxed)) {
+                self.bring_own_world();
             }
         }
     }
@@ -1503,11 +1507,14 @@ impl Launcher {
         self.bring_own_world();
     }
 
+    fn own_world_missing(&self) -> bool {
+        self.launcher_dir.as_ref().is_some_and(|root| !LocalSettings::packaged(root).missing().is_empty())
+    }
+
     /// With the game comes the player's own world, so that PLAY NOW! means play. Not while characters from another
     /// install may still come in, with their server. PLAY gets it otherwise.
     fn bring_own_world(&mut self) {
-        let missing = self.launcher_dir.as_ref().is_some_and(|root| !LocalSettings::packaged(root).missing().is_empty());
-        if missing && !self.runner.busy() && !self.runner.offering() {
+        if self.own_world_missing() && !self.runner.busy() && !self.runner.offering() {
             self.start_server_job(true);
         }
     }
@@ -1525,6 +1532,7 @@ impl Launcher {
         };
         release::GENTLE.store(false, Ordering::Relaxed);
         let folder = job.folder.to_string_lossy();
+        let world = !self.own_world_missing();
         self.message = if job.cancel.load(Ordering::Relaxed) {
             "Download paused. Your files are saved.".into()
         } else {
@@ -1538,7 +1546,8 @@ impl Launcher {
                             server.shown = "The game is here. Your own world is still on its way.".into();
                             server.shown.clone()
                         }
-                        None => "Ready to play!".into(),
+                        None if world => "Ready to play!".into(),
+                        None => "The game is here. Your own world is not yet: PLAY NOW! downloads it, then starts.".into(),
                     }
                 }
                 Ok((_, Ok(_))) => "FreeRealms.exe is missing. Resume to check the download.".into(),
