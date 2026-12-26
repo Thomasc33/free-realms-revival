@@ -7,7 +7,7 @@ mod packets;
 mod solo;
 pub mod wire;
 
-pub use client::{Character, CharacterRow, Client, NOT_IN_YET, NOT_LET_IN, Realm, characters, check_name, create, delete, server_identity};
+pub use client::{Character, CharacterRow, Client, NO_ANSWER, NOT_IN_YET, NOT_LET_IN, Realm, characters, check_name, create, delete, server_identity};
 pub use creator::{Choice, Draft, Kind, Offer, Part, Verdict};
 pub use looks::{StartingLook, new_character};
 pub use osfr_tools::{

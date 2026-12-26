@@ -154,8 +154,11 @@ pub fn check_name(realm: &Realm, first: &str, last: &str) -> Result<Verdict, Str
     Ok(Verdict::of_name(realm.open()?.check_name(first, last)?))
 }
 
-/// Make a character. Its guid, or why the server refuses; an error when it did not answer and there is no
-/// such character.
+/// Before the error of [`create`] when the server was asked for a character and nobody knows whether it made one.
+pub const NO_ANSWER: &str = "no answer to the new character: ";
+
+/// Make a character. Its guid, or why the server refuses; an error when it did not answer and no such character
+/// was found.
 pub fn create(realm: &Realm, new: &NativeCreation) -> Result<Result<u64, Verdict>, String> {
     // Not in the `match`: that would hold the connection, and the solo server lets in one at a time.
     let answer = realm.open()?.try_create(new);
@@ -165,7 +168,7 @@ pub fn create(realm: &Realm, new: &NativeCreation) -> Result<Result<u64, Verdict
             // It may be there all the same: the disk was full, or the connection broke, only after that.
             let name = format!("{} {}", new.first_name, new.last_name);
             let rows = characters(realm).unwrap_or_default();
-            let made = rows.iter().find(|row| row.name == name).ok_or_else(|| error.clone())?;
+            let made = rows.iter().find(|row| row.name == name).ok_or_else(|| format!("{NO_ANSWER}{error}"))?;
             log::warn!("{} was made, but the answer was: {error}", made.guid);
             return Ok(Ok(made.guid));
         }

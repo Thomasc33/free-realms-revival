@@ -319,7 +319,7 @@ impl Lobby {
                 self.since_written = -5.0;
                 log::warn!("creator: {why}");
                 self.note = Some(if self.abroad {
-                    worlds::plain(&why)
+                    worlds::plain_inside(&why)
                 } else if backup::is_full(&why) {
                     format!("{NO_SPACE} Make some room, then try again.")
                 } else {

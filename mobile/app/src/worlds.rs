@@ -6,7 +6,7 @@
 //! The rules are the launcher's (`launcher/src/strangers.rs`, `auth.rs`): an identity is kept from the
 //! first visit on, and an address that shows another one is not entered.
 use crate::session;
-use freerealms_net::{Realm, SoloConfig, keep_login_key, kept_login_key};
+use freerealms_net::{NO_ANSWER, Realm, SoloConfig, keep_login_key, kept_login_key};
 use serde_json::{Value, json};
 use std::{
     cell::RefCell,
@@ -173,10 +173,17 @@ pub fn valid_handle(handle: &str) -> bool {
     (3..=32).contains(&handle.len()) && handle.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
 }
 
+/// The same for a player whom the server has let in before: then a refusal is about too many tries.
+pub fn plain_inside(error: &str) -> String {
+    if error.contains("broker refused") { "The server did not let you in. Wait a minute and try again.".into() } else { plain(error) }
+}
+
 /// What went wrong, for the player. AUTH2 gives a refusal no reason, on purpose.
 pub fn plain(error: &str) -> String {
     let has = |words: &str| error.contains(words);
-    let said = if has(OTHER_SERVER) {
+    let said = if has(NO_ANSWER) {
+        "The server did not answer. Your character may have been made. Go back and look before you make another."
+    } else if has(OTHER_SERVER) {
         "Stopped: this is not the server you knew. Ask its owner whether they set it up anew."
     } else if has("broker refused") {
         "The server did not let you in. Wait a minute and try again. If it stays like this, another player may have this account name, or the owner has to add you first."
@@ -192,6 +199,8 @@ pub fn plain(error: &str) -> String {
         "The server let you in, but its world did not answer. Try again later."
     } else if has("no such character") {
         "Your character is not on this server any more."
+    } else if has("timed out") {
+        "The server did not answer. Try again later."
     } else {
         return error.into();
     };
@@ -391,6 +400,13 @@ mod tests {
             assert!(details(bad).is_err(), "{bad}");
         }
         assert_eq!(fingerprint(&[0xab; 32]), "ABAB-ABAB-ABAB-ABAB");
+    }
+
+    #[test]
+    fn a_new_character_that_nobody_answered_for_may_be_there_and_too_many_tries_are_no_wrong_name() {
+        assert!(plain(&format!("{NO_ANSWER}timed out after 5000 ms")).contains("may have been made"));
+        assert_eq!(plain("timed out after 5000 ms"), "The server did not answer. Try again later.");
+        assert!(plain("broker refused").contains("account name") && !plain_inside("broker refused").contains("account name"));
     }
 
     #[test]
