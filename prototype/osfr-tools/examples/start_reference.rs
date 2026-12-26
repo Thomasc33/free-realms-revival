@@ -1,8 +1,8 @@
 //! Writes the start-message folder that many tests read, `lab/references/rust-gateway-reference`: start_reference OUT.
 //! The gateway itself builds the 46 messages from `data/content/startup`, as for a player, so the folder holds nothing
 //! that this checkout does not. It is not the original capture: tests that ask for that one still fail.
-//! The typed snapshot goes where the gateway looks for it, `lab/content/startup-snapshot`. A lab that is there already
-//! is left alone, and a run that fails leaves no reference folder.
+//! Run `scripts/lab_from_checkout.py` first: the gateway also reads that lab's typed snapshot. A folder that is there
+//! already is left alone, and a run that fails leaves none.
 //! SPDX-License-Identifier: AGPL-3.0-or-later
 #![allow(dead_code)]
 use osfr_tools::gateway::Gateway;
@@ -29,11 +29,14 @@ fn find(bytes: &[u8], what: &[f32]) -> usize {
 fn main() {
     let out = std::env::args().nth(1).expect("start_reference OUT");
     let done = Path::new(&out);
-    let lab = done.parent().and_then(Path::parent).expect("OUT is lab/references/NAME");
-    let snapshot = lab.join("content/startup-snapshot/startup.json");
-    assert!(!done.exists() && !snapshot.exists(), "a lab is here already");
+    assert!(!done.exists(), "the folder is here already");
     let out = &done.with_extension("part");
     let content = Path::new(env!("CARGO_MANIFEST_DIR")).join("data/content");
+    assert!(
+        fs::read(done.with_file_name("..").join("content/startup-snapshot/startup.json")).unwrap()
+            == fs::read(content.join("startup/snapshot.json")).unwrap(),
+        "the lab has another start snapshot"
+    );
     let state = Gateway::content_state(&content).unwrap();
     let version = startup::content_version(&content);
     let mut gateway = Gateway::load_from_content(&content, state.clone()).unwrap();
@@ -65,11 +68,8 @@ fn main() {
         fs::write(out.join("manifest.json"), serde_json::to_vec_pretty(&manifest).unwrap()).unwrap();
         Gateway::reference_state(out).is_ok_and(|back| back == state)
     });
-    fs::create_dir_all(snapshot.parent().unwrap()).unwrap();
-    fs::copy(content.join("startup/snapshot.json"), &snapshot).unwrap();
     let loaded = Gateway::load(out, state);
     if !accepted || loaded.is_err() {
-        fs::remove_file(&snapshot).unwrap();
         fs::remove_dir_all(out).unwrap();
         panic!("the gateway does not accept the folder: {:?}", loaded.err());
     }

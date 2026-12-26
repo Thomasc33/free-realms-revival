@@ -44,10 +44,10 @@ jobs:
       - name: The part of the lab that the checkout can make by itself
         run: python3 scripts/lab_from_checkout.py ../lab
       - name: The start messages, which the server makes from its own content
-        continue-on-error: true # without them the tests that read them name the missing folder
         working-directory: prototype/osfr-tools
         run: cargo run --locked --example start_reference -- ../../../lab/references/rust-gateway-reference
       - name: Build and run
+        if: ${{ !cancelled() }} # without the start messages the tests that read them name the missing folder
         run: python3 scripts/server_tests.py run ${{ matrix.part }} 8 part-${{ matrix.part }}.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }} # what compiled has results even if one file did not
