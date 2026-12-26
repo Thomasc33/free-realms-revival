@@ -7,10 +7,10 @@ use redesign::{PANEL_PAD, panel_title};
 /// What the player is asked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Ask {
-    /// Mach9 or Wine 11.0.
-    Which,
-    /// Whether to download this one.
+    /// Whether to download this one, the usual for this computer.
     Download(Kind),
+    /// Mach9 or Wine 11.0, for a player who wants to know more.
+    Others,
 }
 
 #[derive(Default)]
@@ -33,7 +33,7 @@ pub(crate) struct Runner {
 
 impl Runner {
     pub fn preview() -> Self {
-        Self { asking: Some((Ask::Which, String::new())), preview: true, ..Self::default() }
+        Self { asking: Some((Ask::Download(Kind::Mach9), String::new())), preview: true, ..Self::default() }
     }
     pub fn load(&mut self, choice: String) {
         self.choice = choice;
@@ -63,11 +63,7 @@ impl Runner {
         self.resume.take().is_some_and(|waiting| waiting == realm)
     }
     fn ask(&mut self, why: String) {
-        let ask = match wine::kind() {
-            None => Ask::Which,
-            Some(kind) => Ask::Download(kind),
-        };
-        self.asking = Some((ask, why));
+        self.asking = Some((Ask::Download(wine::kind().unwrap_or(Kind::Mach9)), why));
     }
     fn platform(&self) -> &'static str {
         if self.preview { "macos-arm64" } else { osfr_launcher::platform::NAME }
@@ -77,62 +73,66 @@ impl Runner {
     }
 }
 
-const MACH9: &str = "Mach9 0.8.1 is a Wine made for Apple Silicon. It needs no Rosetta 2. It is a young third-party project, and the game was tested with it on one Mac only.";
+/// Every other way than the usual one is behind this button.
+const OTHERS: &str = "Other ways";
+const LATER: &str = "Not now";
+const DOWNLOAD: &str = "Download and go on";
 
-/// The question's title, text, and the labels of its buttons for Mach9 and Wine 11.0 (or its download).
+/// The question's title and text, and the labels of its buttons for Mach9 and Wine 11.0.
 fn words(ask: Ask, why: &str, platform: &str) -> (&'static str, Vec<String>, [Option<&'static str>; 2]) {
-    let megabytes = |kind| wine::build(platform, kind).map_or(0, |build| build.megabytes);
-    let cage = "Wine is not a safety cage: a game in Wine can read your files like any other program.".to_owned();
+    let system = if platform.starts_with("macos") { "a Mac" } else { "Linux" };
     match ask {
-        Ask::Which => {
+        Ask::Download(kind) => {
+            let Some(build) = wine::build(platform, kind) else {
+                return ("The game needs Wine", vec![why.into(), wine::advice(platform).into()], [None, None]);
+            };
+            let name = if kind == Kind::Mach9 { "Mach9" } else { "Wine" };
+            let mut text = vec![format!(
+                "Free Realms is a Windows game. To run on {system} it needs a helper program called {name} ({} MB, free, made by another project). Like any program you start, it can read your files.",
+                build.megabytes
+            )];
+            if kind == Kind::Normal && system == "a Mac" {
+                text.push("Apple has not checked this program.".into());
+            }
+            // A Wine is here, but not one that can run the game.
+            if let Some(more) = why.strip_prefix(NO_WINE).map(str::trim).filter(|more| more.contains("cannot run")) {
+                text.push(more.into());
+            }
+            let label = Some(if wine::downloaded(kind) && kind == Kind::Mach9 { "Go on" } else { DOWNLOAD });
+            ("One more download", text, if kind == Kind::Mach9 { [label, None] } else { [None, label] })
+        }
+        Ask::Others if system == "Linux" => {
+            ("Other ways to run the game", vec![wine::advice(platform).into(), "The launcher then finds it by itself. You can also choose one in Settings.".into()], [None, None])
+        }
+        Ask::Others => {
             let now = wine::kind();
-            let have = wine::downloaded(Kind::Mach9);
-            let intro = match now {
-                None => "This Mac can run the game in two ways.",
-                Some(Kind::Normal) => "Your game on this Mac uses a Wine that needs Rosetta 2. You can keep it as it is.",
-                Some(Kind::Mach9) => "Your game on this Mac uses Mach9. You can keep it as it is.",
-            };
-            let mach9 = match have {
-                true => MACH9.to_owned(),
+            let megabytes = |kind| wine::build(platform, kind).map_or(0, |build| build.megabytes);
+            let mut text = Vec::new();
+            match now {
+                None => (),
+                Some(Kind::Normal) => text.push("Your game uses Wine now, and you can keep it.".to_owned()),
+                Some(Kind::Mach9) => text.push("Your game uses Mach9 now, and you can keep it.".to_owned()),
+            }
+            text.push(format!(
+                "Mach9 is made for Macs with Apple's own processor. It is young, and we tried the game with it on one Mac. {} MB from github.com/athei/mach9.",
+                megabytes(Kind::Mach9)
+            ));
+            text.push(match wine::present(Kind::Normal) {
+                true => "Wine is on this Mac already. It needs Rosetta 2 from Apple, and we have not tried the game itself with it.".to_owned(),
                 false => format!(
-                    "{MACH9} It is a download of {} MB from github.com/athei/mach9, checked against a fixed SHA-256.",
-                    megabytes(Kind::Mach9)
+                    "Wine 11.0 is older and better known. It needs Rosetta 2 from Apple, and we have not tried the game itself with it. {} MB from github.com/Gcenx; Apple has not checked it.",
+                    megabytes(Kind::Normal)
                 ),
-            };
-            let normal = "The other way is Wine 11.0. It needs Rosetta 2 from Apple. Only the launcher was tested with it on a Mac, not the game.";
-            let first = match (now, have) {
+            });
+            text.push("You have CrossOver or another Wine? Choose it in Settings.".into());
+            text.push("Your characters stay, whichever you use. The launcher only installs a download that is exactly the file it expects.".into());
+            let first = match (now, wine::downloaded(Kind::Mach9)) {
                 (Some(Kind::Mach9), true) => "Keep Mach9",
                 (_, true) => "Use Mach9",
                 (_, false) => "Download Mach9",
             };
-            let second = if now == Some(Kind::Normal) { "Keep as it is" } else { "Wine 11.0" };
-            let own = "Each has a Windows folder of its own. Your characters in this launcher stay, whichever you use.";
-            ("How to run the game", vec![intro.into(), mach9, normal.into(), own.into(), cage], [Some(first), Some(second)])
-        }
-        Ask::Download(kind) => {
-            let mut text = vec![why.to_owned()];
-            text.retain(|why| !why.is_empty());
-            let build = wine::build(platform, kind);
-            if let Some(build) = build {
-                let origin = match kind {
-                    Kind::Mach9 => MACH9,
-                    Kind::Normal => "It is a community build.",
-                };
-                text.push(format!(
-                    "The launcher can download {} for you ({} MB). {origin} It is checked against a fixed SHA-256, stays in the launcher's own folder and needs no password.",
-                    build.name, build.megabytes
-                ));
-                if kind == Kind::Normal && platform.starts_with("macos") {
-                    text.push("Apple has not checked or notarised this Wine build, so macOS cannot vouch for it. Only continue if you accept that.".into());
-                }
-            }
-            if kind == Kind::Normal {
-                text.push(wine::advice(platform).into());
-            }
-            text.push(cage);
-            let label = build.map(|_| "Download Wine");
-            let labels = if kind == Kind::Mach9 { [label, None] } else { [None, label] };
-            ("The game needs Wine", text, labels)
+            let second = if now == Some(Kind::Normal) { "Keep Wine" } else if wine::present(Kind::Normal) { "Use my Wine" } else { "Use Wine 11.0" };
+            ("Other ways to run the game", text, [Some(first), Some(second)])
         }
     }
 }
@@ -149,7 +149,7 @@ impl Launcher {
             ctx.request_repaint();
         });
         self.runner.download = Some(receiver);
-        self.message = "Downloading Wine. This can take some minutes...".into();
+        self.message = "Downloading the helper program. This can take a few minutes...".into();
     }
 
     pub(crate) fn poll_wine(&mut self) {
@@ -157,11 +157,11 @@ impl Launcher {
         let result = match job.try_recv() {
             Ok(result) => result,
             Err(mpsc::TryRecvError::Empty) => return,
-            Err(mpsc::TryRecvError::Disconnected) => Err("The Wine download stopped.".into()),
+            Err(mpsc::TryRecvError::Disconnected) => Err("The download of the helper program stopped.".into()),
         };
         self.runner.download = None;
         match result {
-            Ok(()) => self.play_in_wine("Wine is ready. Press PLAY; the first start prepares it and takes a minute or two."),
+            Ok(()) => self.play_in_wine("The helper program is ready. Press PLAY; the first start prepares it and takes a minute or two."),
             Err(error) => {
                 self.runner.resume = None;
                 self.message = error;
@@ -187,7 +187,7 @@ impl Launcher {
             ui,
             &self.art,
             &mut self.runner.choice,
-            "Empty: find Wine by itself. Or paste the path of a Wine program or app",
+            "Empty: the launcher finds it. Or paste the path of a Wine program or app",
             Vec2::new(ui.available_width(), 40.0),
             32768,
         );
@@ -195,19 +195,19 @@ impl Launcher {
             wine::choose(&self.runner.choice);
         }
         ui.horizontal_wrapped(|ui| {
-            ui.small("The game is a Windows program and runs in Wine.");
+            ui.small("It runs the Windows game. Leave it as it is.");
             let choose = wine::mach9_runs_here() && self.runner.choice.trim().is_empty();
             if choose || wine::build(self.runner.platform(), Kind::Normal).is_some() {
                 let label = match (self.runner.busy(), choose, wine::downloaded(Kind::Normal)) {
-                    (true, ..) => "Downloading Wine...",
-                    (false, true, _) => "Choose Mach9 or Wine 11.0",
+                    (true, ..) => "Downloading...",
+                    (false, true, _) => "Other ways to run the game",
                     (false, false, true) => "Download Wine again",
                     (false, false, false) => "Download Wine",
                 };
                 let idle = !self.runner.busy() && self.child.is_none() && self.pending.is_none() && self.pending_local.is_none();
                 if ui.add_enabled(idle, egui::Button::new(label)).clicked() {
                     // The same questions as at PLAY: nothing is downloaded before the player agrees.
-                    let ask = if choose { Ask::Which } else { Ask::Download(Kind::Normal) };
+                    let ask = if choose { Ask::Others } else { Ask::Download(Kind::Normal) };
                     self.runner.asking = Some((ask, String::new()));
                     self.runner.resume = None;
                 }
@@ -277,25 +277,37 @@ impl Launcher {
     /// Which Wine runs the game, and whether to download it: the player decides, and nothing is
     /// downloaded until then.
     pub(crate) fn wine_window(&mut self, ctx: &egui::Context) {
-        const LATER: &str = "Not now";
-        const SETTINGS: &str = "Settings";
         let Some((ask, why)) = self.runner.asking.clone() else { return };
         let (title, text, [mach9, normal]) = words(ask, &why, self.runner.platform());
-        let mut buttons: Vec<_> = [mach9, normal].into_iter().flatten().map(|label| (label, 190.0)).collect();
-        if !self.settings_page && ask != Ask::Which {
-            buttons.push((SETTINGS, 150.0));
+        let usual = mach9.or(normal).filter(|_| ask != Ask::Others);
+        let pressed = if let Some(usual) = usual {
+            self.dialog_frame(ctx, "rd-wine", Vec2::new(600.0, 340.0), title, |ui| {
+                let room = (ui.available_height() - 136.0).max(60.0);
+                egui::ScrollArea::vertical().max_height(room).show(ui, |ui| {
+                    for text in &text {
+                        ui.label(RichText::new(text).size(17.0).color(Color32::WHITE));
+                        ui.add_space(6.0);
+                    }
+                });
+                ui.add_space(8.0);
+                let go = theme::button(ui, &self.art, usual, Vec2::new(ui.available_width().min(340.0), 62.0), true, theme::ButtonSkin::Play);
+                let small = self.dialog_buttons(ui, &[(OTHERS, 160.0, true), (LATER, 130.0, true)]);
+                if go.clicked() { Some(usual) } else { small }
+            })
+        } else {
+            let mut buttons: Vec<_> = [mach9, normal].into_iter().flatten().map(|label| (label, 190.0)).collect();
+            buttons.push((LATER, 150.0));
+            self.question(ctx, title, &text, &buttons)
+        };
+        let Some(pressed) = pressed else { return };
+        if pressed == OTHERS {
+            self.runner.asking = Some((Ask::Others, why));
+            return;
         }
-        buttons.push((LATER, 150.0));
-        let Some(pressed) = self.question(ctx, title, &text, &buttons) else { return };
         self.runner.asking = None;
         let kind = match pressed {
             LATER => {
                 self.runner.resume = None;
-                return;
-            }
-            SETTINGS => {
-                self.runner.resume = None;
-                self.settings_page = true;
                 return;
             }
             label if Some(label) == mach9 => Kind::Mach9,
@@ -304,7 +316,7 @@ impl Launcher {
         if self.runner.preview {
             return;
         }
-        if ask == Ask::Download(kind) {
+        if ask == Ask::Download(Kind::Normal) {
             self.download_wine(ctx, kind);
             return;
         }
@@ -409,5 +421,19 @@ mod tests {
         assert!(runner.resumes("a") && !runner.resumes("a"));
         assert!(runner.takes(NO_WINE, "a") && !runner.resumes("b"));
         assert!(!runner.takes("another fault", "a") && !runner.resumes("a"));
+    }
+
+    #[test]
+    fn the_first_question_is_one_download_and_names_no_technique() {
+        for (platform, kind, needs) in [("macos-arm64", Kind::Mach9, "Mach9 (115 MB"), ("macos-x64", Kind::Normal, "Wine (185 MB"), ("linux-x64", Kind::Normal, "Wine (73 MB")] {
+            let (title, text, labels) = words(Ask::Download(kind), &format!("{NO_WINE} No usable Wine was found (version 8 or newer)."), platform);
+            let text = text.join(" ");
+            assert_eq!(title, "One more download");
+            assert!(text.contains(needs) && text.contains("can read your files"), "{text}");
+            assert!(["SHA", "Rosetta", "No usable", "32-bit"].iter().all(|word| !text.contains(word)), "{text}");
+            assert_eq!(labels.iter().flatten().count(), 1);
+        }
+        let (_, text, labels) = words(Ask::Download(Kind::Normal), NO_WINE, "linux-arm64");
+        assert!(text.join(" ").contains("ARM processor") && labels == [None, None], "nothing to download there");
     }
 }

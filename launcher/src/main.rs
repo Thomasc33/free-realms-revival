@@ -273,7 +273,7 @@ fn launcher_folder(adopt: bool) -> Option<PathBuf> {
 /// The line under PLAY while the game starts.
 fn starting(text: &str) -> String {
     if platform::USES_WINE && !osfr_launcher::wine::prepared() {
-        return "Preparing Wine for the first time. This takes a minute or two...".into();
+        return "Preparing the game for this computer. Only the first time takes a minute or two...".into();
     }
     text.into()
 }
