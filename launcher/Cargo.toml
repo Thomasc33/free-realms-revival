@@ -3,7 +3,7 @@ name = "osfr-launcher"
 version = "0.7.0"
 edition = "2024"
 publish = false
-description = "Free Realms Expanded launcher skeleton (W86)"
+description = "Free Realms Revival launcher"
 license = "AGPL-3.0-or-later"
 
 # Standalone: do not couple launcher dependencies to the server crate.

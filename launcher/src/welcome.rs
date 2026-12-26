@@ -4,6 +4,9 @@ use std::{fs, path::Path};
 
 const BANNER: &str = "custom/whats_new_newitems_ad.dds";
 const COMMUNITY: &str = "49bc4043c6f2010783e0654a916f1b62b0fcd5e5e7baecc5e796462bcb3e2cf7";
+/// Our own picture up to 0.6.1, which had the name of the project this one came from.
+const FORMER: &str = "597184d75a2e0282f0feae6be73454db86ea7863e3136aa5270af1e3d8cf1306";
+const FORMER_SIZE: u64 = 128 + 512 * 512 * 4;
 const TITLE: &str = "custom/icon_title_osfr_32.dds";
 const COMMUNITY_TITLE: &str = "15080251f291aa6dce9232ed51610d272f2f4a19a127ac6f769454cba736f4e8";
 
@@ -52,12 +55,14 @@ pub(super) fn install(root: &Path, backup: &Path) -> Result<()> {
     let path = safe_target(root, BANNER)?;
     if path.try_exists().map_err(io_error)? {
         // Already installed, or the player has their own art. Only replace the known
-        // community Stress Test image. Never trust a filename or size by itself.
-        if no_link(&path)?.len() != 174_904 {
-            return Ok(());
-        }
-        let old = bounded_read(&path, 174_904)?;
-        if patch::sha256(&old)? != COMMUNITY {
+        // community Stress Test image and our former one. Never trust a filename or size by itself.
+        let known = match no_link(&path)?.len() {
+            174_904 => COMMUNITY,
+            FORMER_SIZE => FORMER,
+            _ => return Ok(()),
+        };
+        let old = bounded_read(&path, FORMER_SIZE)?;
+        if patch::sha256(&old)? != known {
             return Ok(());
         }
         write_new(&backup.join("welcome.previous"), &old)?;

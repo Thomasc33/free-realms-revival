@@ -1483,7 +1483,7 @@ impl Launcher {
         let hint = if paused {
             "Already installed? Choose folder"
         } else {
-            "About 4.5 GB   ·   Already installed?"
+            "About 3 GB   ·   Already installed?"
         };
         let choose = ui.add(
             egui::Button::new(
@@ -1610,7 +1610,7 @@ impl Launcher {
                     n.headline.clone()
                 }
             })
-            .unwrap_or_else(|| "Welcome to Free Realms Expanded".into());
+            .unwrap_or_else(|| "Welcome to Free Realms Revival".into());
         let mut job = egui::text::LayoutJob::default();
         job.append(
             "Latest news:  ",
@@ -2286,13 +2286,13 @@ pub(super) fn guide_item() -> osfr_launcher::release::NewsItem {
 
 /// v0.3.12: the welcome popup's text (`welcome_window`); the full guide is [`GUIDE`].
 const WELCOME: &str = "\
-Welcome back to the Realms! Free Realms Expanded brings the game back on your own computer, and your friends can join you.
+Welcome back to the Realms! Free Realms Revival brings the game back on your own computer, and your friends can join you.
 
 ### Here's where we're at
 It's an early preview. Hundreds of quests, the combat jobs, battles, dungeons and minigames are in, and every update brings more. Some things are still rough, so you will find bugs.
 
 ### Get playing in three steps
-**1.** Press **Download Client** on the Play tab (about 4.5 GB). Already have the Free Realms client? Choose the folder with FreeRealms.exe instead.
+**1.** Press **Download Client** on the Play tab (about 3 GB; the game then takes 5 GB on your disk). Already have the Free Realms client? Choose the folder with FreeRealms.exe instead.
 
 **2.** Come back to **Play** and press **PLAY NOW!** The first time, the launcher downloads the server and checks every file, so give it a few minutes. Your first login makes your account.
 
@@ -2306,7 +2306,7 @@ The **Get started** button at the bottom of the launcher has the full guide any 
 
 const GUIDE: &str = "\
 ## 1. Your game client
-Free Realms Expanded runs on your own copy of the original Free Realms client (version 1.910.1.530630). On **Play**, press **Download Client**. You can pause and resume the download. Already installed? Paste the folder containing FreeRealms.exe in **Settings**.
+Free Realms Revival runs on your own copy of the original Free Realms client (version 1.910.1.530630). On **Play**, press **Download Client**. You can pause and resume the download. Already installed? Paste the folder containing FreeRealms.exe in **Settings**.
 
 ## 2. Play on this computer
 Press **Change** above PLAY NOW!, pick **Local realm** and press **PLAY NOW!**. The first time, the launcher downloads the server and checks every file before it starts. Your first login makes your account.

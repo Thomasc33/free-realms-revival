@@ -63,7 +63,7 @@ fn load_banner(ctx: &egui::Context) -> Result<egui::TextureHandle, String> {
         .into_rgba8();
     let size = [image.width() as usize, image.height() as usize];
     Ok(ctx.load_texture(
-        "Free Realms Expanded banner",
+        "Free Realms Revival banner",
         egui::ColorImage::from_rgba_unmultiplied(size, image.as_raw()),
         egui::TextureOptions::LINEAR,
     ))
@@ -2799,7 +2799,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .with_min_inner_size([640.0, 480.0])
             // A screenshot run must not take the keyboard from whoever is at the PC.
             .with_active(screenshot.is_none())
-            .with_title("Free Realms Expanded - Launcher")
+            .with_title("Free Realms Revival")
             .with_app_id("free-realms-revival"), // the name of the Linux menu entry
         renderer: eframe::Renderer::Glow,
         ..Default::default()
@@ -2808,7 +2808,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let capture_ok = Rc::new(Cell::new(false));
     let captured = capture_ok.clone();
     let result = eframe::run_native(
-        "Free Realms Expanded - Launcher",
+        "Free Realms Revival",
         options,
         Box::new(move |cc| {
             let mut launcher = Launcher::new(
