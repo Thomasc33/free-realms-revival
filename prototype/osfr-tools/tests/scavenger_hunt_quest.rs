@@ -68,6 +68,7 @@ const SAMANTHA: u64 = 9_000_000_189;
 const RICKY: u64 = 9_500_000_254;
 /// The generic stock "Scavenger Hunt " label. The Greenwood Forest minigame title
 /// (429342) belongs to a different retail activity and is not reused.
+const FIRST_GOAL_TEXT: u32 = 35_635;
 const TITLE_ID: u32 = 3_374;
 /// A positioned Cobblestone pet vendor with no quest binding; a non-target NPC.
 const GLORIA: u64 = 9_500_000_246;
@@ -140,8 +141,8 @@ fn jacque_offers_the_hunt_first_to_a_new_character() {
     );
     assert_eq!(
         u32::from_le_bytes(offer[22..26].try_into().unwrap()),
-        0,
-        "description text is not authored; it stays 0 under the hollow-text policy"
+        FIRST_GOAL_TEXT,
+        "description text is not authored; Show Details has the first goal line (R)"
     );
     assert!(
         !offered
