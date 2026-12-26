@@ -567,9 +567,13 @@ fn stone_heart_hideaway_is_singular_level_gated_and_pays_through_gateway_once() 
         won.player_health > 0,
         "the player survived the real schedule"
     );
+    // The hideaway is a battle of difficulty 5: the last number of the table.
+    let rules = Path::new(env!("CARGO_MANIFEST_DIR")).join("data/content/combat_rules.json");
+    let rules: Value = serde_json::from_slice(&fs::read(rules).unwrap()).unwrap();
+    let xp = rules["pay"]["battle_xp"][4].as_u64().unwrap() as u32;
     assert_eq!(
         economy(&gateway),
-        (before_fight.0, before_fight.1 + 1, before_fight.2 + 50),
+        (before_fight.0, before_fight.1 + 1, before_fight.2 + xp),
         "the server-owned win grants the item and Brawler XP exactly once"
     );
     let paid = economy(&gateway);

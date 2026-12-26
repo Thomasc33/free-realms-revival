@@ -2223,7 +2223,10 @@ fn roaming_hooligan_go_switches_job_and_a_distant_retry_requires_a_fresh_click()
     assert_eq!(encounter.active.unwrap().phase, EncounterPhase::Won);
     let paid = field_battle_fixture::economy(&gateway, &prizes);
     let mut expected = before.experience;
-    *expected.entry(active_profile(&gateway)).or_default() += 50;
+    // A level 3 enemy is difficulty 2, the second number of the table.
+    assert_eq!(actor["level"], 3);
+    *expected.entry(active_profile(&gateway)).or_default() +=
+        combat_rules()["pay"]["field_xp"][1].as_u64().unwrap() as u32;
     assert_eq!(paid.experience, expected);
     assert!(send(&mut gateway, &[26, 0, 42, 0], now + 1_400).began_zoning);
     assert_returned(&gateway, home);
