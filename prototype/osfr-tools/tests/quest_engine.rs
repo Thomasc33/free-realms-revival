@@ -219,13 +219,32 @@ fn login_lists_each_held_quest_once_and_adds_none_by_packet() {
     }
     let ids = |excluded: &[u32]| -> Vec<u8> {
         let excluded = excluded.iter().copied().collect();
-        let records = engine.login_records(&excluded).unwrap();
+        let records = engine.login_records(&excluded);
         records.iter().map(|record| record[0]).collect()
     };
     assert_eq!(ids(&[]), [1, 2, 3]);
     assert_eq!(ids(&[2]), [1, 3], "an opening quest is the opening journal's");
-    let login = engine.active_login_packets(&BTreeSet::new()).unwrap();
+    let login = engine.active_login_packets(&BTreeSet::new());
     assert!(!login.iter().any(|packet| packet.starts_with(&[49, 0, 3, 0, 0, 0])));
+}
+
+/// A goal id that content may carry but the wire's i32 cannot: that quest is left out of the
+/// login, the others are not.
+#[test]
+fn a_quest_that_cannot_be_written_does_not_stop_the_login() {
+    let quest = |id, goal_id| {
+        let goal = objective(goal_id, 1, ObjectiveKind::TalkToNpc { npc_id: 9 });
+        definition(id, 1, 9, vec![goal], 0)
+    };
+    let quests = vec![quest(1, 1), quest(2, u32::MAX), quest(3, 1)];
+    let mut engine = QuestEngine::new(CHARACTER, quests, eligibility(8), None).unwrap();
+    for id in 1..=3 {
+        engine.offer(id, 1);
+        assert_eq!(engine.accept(id).denial, None);
+    }
+    let first = |list: Vec<Vec<u8>>, at: usize| list.iter().map(|bytes| bytes[at]).collect::<Vec<_>>();
+    assert_eq!(first(engine.login_records(&BTreeSet::new()), 0), [1, 3]);
+    assert_eq!(first(engine.active_login_packets(&BTreeSet::new()), 6), [1, 3]);
 }
 
 #[test]
@@ -244,12 +263,12 @@ fn content_db_definitions_drive_accept_progress_and_turnin_packets() {
     let accepted = engine.accept(101);
     assert_eq!(quest_opcodes(&accepted), vec![(49, 3), (49, 8)]);
     let accepted_record = engine.quest_add_packet(101).unwrap();
-    let login = engine.active_login_packets(&BTreeSet::new()).unwrap();
+    let login = engine.active_login_packets(&BTreeSet::new());
     // The login record is the accept record without the 49/3's header and select byte. Its
     // SuppressStartBanner (record +36, wire byte 35) stays 0: a set one mutes every later
     // message of the quest too (`00a931b0`, `00a936e0`, `00a928b0`).
     assert_eq!(accepted_record[35], 0, "an accept shows the banner");
-    let records = engine.login_records(&BTreeSet::new()).unwrap();
+    let records = engine.login_records(&BTreeSet::new());
     assert_eq!(records, [&accepted_record[6..accepted_record.len() - 1]]);
     assert_eq!(
         accepted_record,

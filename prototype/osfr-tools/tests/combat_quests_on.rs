@@ -596,7 +596,7 @@ fn safety_first_counts_both_species_before_whigguma_in_either_order() {
         assert!(!q.on_event(hit(first.0)).unwrap().changed);
         assert!(!q.on_event(talk()).unwrap().changed);
         q = QuestEngine::from_split_content(&content(), CHARACTER, eligibility(), Some(q.state().clone())).unwrap();
-        let packets = q.active_login_packets(&BTreeSet::new()).unwrap();
+        let packets = q.active_login_packets(&BTreeSet::new());
         for (id, required) in [(1, 6), (2, 3), (3, 1)] {
             let activation = QuestMessage::ObjectiveActivated { quest_id: QUEST, objective_id: id, required };
             assert_eq!(packets.contains(&activation.encode_exact().unwrap()), id == second.2);

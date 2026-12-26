@@ -382,7 +382,6 @@ fn more_and_fewer_objectives_reset_active_counters_and_clear_turnin() {
         assert!(
             !engine
                 .active_login_packets(&BTreeSet::new())
-                .unwrap()
                 .is_empty()
         );
         assert!(
@@ -441,7 +440,6 @@ fn removed_quests_are_no_longer_active_and_keep_completion_history() {
     assert!(
         engine
             .active_login_packets(&BTreeSet::new())
-            .unwrap()
             .is_empty()
     );
     assert!(
@@ -482,6 +480,10 @@ fn comes_back(away: u32) {
     let off = load(&[other], load(&[other], saved.clone()));
     assert_eq!((off.selected_quest_id, off.quests.len()), (None, 1));
     assert_eq!(load(&[away, other], off.clone()), saved);
+    // Without its definition the login neither lists it nor stops at it.
+    let engine = QuestEngine::new(1, vec![definition(other, 2)], eligibility(1), Some(off.clone()));
+    let records = engine.unwrap().login_records(&BTreeSet::new());
+    assert_eq!(records.iter().map(|record| u32::from(record[0])).collect::<Vec<_>>(), [other]);
     // What the player has chosen meanwhile stays chosen.
     let mut chosen = off;
     chosen.selected_quest_id = Some(other);
@@ -632,7 +634,6 @@ fn disabled_quests_drop_active_counters_but_preserve_completed_history() {
         assert!(
             engine
                 .active_login_packets(&BTreeSet::new())
-                .unwrap()
                 .is_empty()
         );
         assert!(!engine.begin_turnin(3_000_021, 9_000_000_189).changed);

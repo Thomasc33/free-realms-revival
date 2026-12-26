@@ -223,11 +223,14 @@ fn reference_only_session_sends_the_empty_journal() {
 /// leading float in the 34-byte prefix.
 const MUTE: usize = 29;
 
+/// The quests a character may hold without a configured limit (`npc_quests.rs`, eligibility).
+const FULL_LOG: usize = 100;
+
 /// Shipped job quests that have goals, by id: `(id, required of each goal)`.
 fn shipped_quests() -> Vec<(u32, Vec<u32>)> {
     let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/content/quests");
     let mut quests = Vec::new();
-    for file in ["warrior.json", "archer.json", "wizard.json", "ninja.json"] {
+    for file in ["wiki_quests.json", "warrior.json", "archer.json"] {
         let file: Value = serde_json::from_slice(&fs::read(directory.join(file)).unwrap()).unwrap();
         for quest in file["records"].as_array().unwrap() {
             let goals = quest["objectives"].as_array().unwrap().iter();
@@ -299,8 +302,8 @@ fn no_held_quest_leaves_the_journal_empty() {
 #[test]
 fn a_full_log_lists_each_quest_once_and_keeps_the_tracked_one() {
     let mut held = shipped_quests();
-    held.truncate(30);
-    assert_eq!(held.len(), 30);
+    held.truncate(FULL_LOG);
+    assert_eq!(held.len(), FULL_LOG);
     held.iter_mut().for_each(|(_, counts)| counts.fill(0));
     let tracked = held[17].0;
     let (records, packets) = enter(&held, Some(tracked));

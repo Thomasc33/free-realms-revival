@@ -2397,57 +2397,65 @@ impl QuestEngine {
     }
 
     /// The held quests' records for the login self data. They go there and not in a 49/3,
-    /// which would announce each of them with "Quest Started!" at every login.
-    pub fn login_records(&self, excluded: &BTreeSet<u32>) -> io::Result<Vec<Vec<u8>>> {
-        self.held_quests(excluded).map(|id| self.quest_record(id)).collect()
+    /// which would announce each of them with "Quest Started!" at every login. A quest whose
+    /// record cannot be written is left out and logged; it must not stop the login.
+    pub fn login_records(&self, excluded: &BTreeSet<u32>) -> Vec<Vec<u8>> {
+        self.held_quests(excluded)
+            .filter_map(|id| login_part(id, self.quest_record(id)))
+            .collect()
     }
 
     /// The objective states of the quests [`Self::login_records`] listed: the open goals (49/8)
     /// and the counts (49/9, 49/10), the latter two silent, as they are no news.
-    pub fn active_login_packets(&self, excluded: &BTreeSet<u32>) -> io::Result<Vec<Vec<u8>>> {
+    pub fn active_login_packets(&self, excluded: &BTreeSet<u32>) -> Vec<Vec<u8>> {
+        self.held_quests(excluded)
+            .filter_map(|id| login_part(id, self.objective_states(id)))
+            .flatten()
+            .collect()
+    }
+
+    fn objective_states(&self, quest_id: u32) -> io::Result<Vec<Vec<u8>>> {
         let mut packets = Vec::new();
-        for quest_id in self.held_quests(excluded) {
-            let (Some(definition), Some(progress)) = (
-                self.definitions.get(&quest_id),
-                self.state.quests.get(&quest_id),
-            ) else {
-                return Err(invalid("unknown quest add definition"));
-            };
-            for activation in definition.activations(&progress.counts, 0) {
-                packets.push(activation.encode_exact()
-                    .ok_or_else(|| invalid("quest objective activation cannot be encoded"))?);
+        let (Some(definition), Some(progress)) = (
+            self.definitions.get(&quest_id),
+            self.state.quests.get(&quest_id),
+        ) else {
+            return Err(invalid("unknown quest add definition"));
+        };
+        for activation in definition.activations(&progress.counts, 0) {
+            packets.push(activation.encode_exact()
+                .ok_or_else(|| invalid("quest objective activation cannot be encoded"))?);
+        }
+        for index in definition.journal_indices() {
+            let (objective_id, current, required) = definition.journal_goal(index, &progress.counts);
+            if current == 0 {
+                continue;
             }
-            for index in definition.journal_indices() {
-                let (objective_id, current, required) = definition.journal_goal(index, &progress.counts);
-                if current == 0 {
-                    continue;
-                }
-                let percent = overall_progress(definition, &progress.counts);
-                let mut update = QuestMessage::ObjectiveUpdate {
+            let percent = overall_progress(definition, &progress.counts);
+            let mut update = QuestMessage::ObjectiveUpdate {
+                quest_id,
+                objective_id,
+                current,
+                progress: percent,
+            }
+            .encode_exact()
+            .ok_or_else(|| invalid("quest objective progress cannot be encoded"))?;
+            // The silent byte, ahead of the trailing dword (`00c7d593`).
+            let silent = update.len() - 5;
+            update[silent] = 1;
+            packets.push(update);
+            if current == required {
+                let mut complete = QuestMessage::ObjectiveComplete {
                     quest_id,
                     objective_id,
-                    current,
                     progress: percent,
                 }
                 .encode_exact()
-                .ok_or_else(|| invalid("quest objective progress cannot be encoded"))?;
-                // The silent byte, ahead of the trailing dword (`00c7d593`).
-                let silent = update.len() - 5;
-                update[silent] = 1;
-                packets.push(update);
-                if current == required {
-                    let mut complete = QuestMessage::ObjectiveComplete {
-                        quest_id,
-                        objective_id,
-                        progress: percent,
-                    }
-                    .encode_exact()
-                    .ok_or_else(|| invalid("quest objective completion cannot be encoded"))?;
-                    // Its silent byte is the last one (`00c7d647`).
-                    let silent = complete.len() - 1;
-                    complete[silent] = 1;
-                    packets.push(complete);
-                }
+                .ok_or_else(|| invalid("quest objective completion cannot be encoded"))?;
+                // Its silent byte is the last one (`00c7d647`).
+                let silent = complete.len() - 1;
+                complete[silent] = 1;
+                packets.push(complete);
             }
         }
         Ok(packets)
@@ -4870,6 +4878,11 @@ fn is_complete(definition: &QuestDefinition, counts: &[u32]) -> bool {
             .iter()
             .zip(&definition.objectives)
             .all(|(count, objective)| *count == objective.required)
+}
+
+/// One held quest's part of the login; a refused one is logged and skipped.
+fn login_part<T>(quest_id: u32, part: io::Result<T>) -> Option<T> {
+    part.inspect_err(|error| eprintln!("quest_login_skipped quest={quest_id} reason={error}")).ok()
 }
 
 fn overall_progress(definition: &QuestDefinition, counts: &[u32]) -> f32 {

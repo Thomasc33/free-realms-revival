@@ -674,7 +674,7 @@ impl Gameplay {
             return Ok(());
         };
         out.replies
-            .extend(engine.active_login_packets(&opening_ids)?);
+            .extend(engine.active_login_packets(&opening_ids));
         engine.recover_acceptance(|id, grant| {
             super::crafting::give_quest_supplies(
                 grant, &mut self.inventory, &mut self.learned_recipes, &self.recipe_catalog, out,
@@ -717,7 +717,7 @@ impl Gameplay {
         let Some(engine) = &game.npc_quests else {
             return Ok(());
         };
-        let held = engine.login_records(&game.opening_quest_ids())?;
+        let held = engine.login_records(&game.opening_quest_ids());
         append_quest_records(data, &held, engine.state().selected_quest_id)
     }
 }

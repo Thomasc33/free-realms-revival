@@ -639,12 +639,12 @@ fn remain_vigilant_shows_one_tracker_but_needs_two_different_bosses() {
         assert!(matches!(out.outbound.as_slice(), [Quest(ObjectiveUpdate { objective_id: 1, current: 1, .. })]));
         let saved = serde_json::from_slice(&serde_json::to_vec(engine.state()).unwrap()).unwrap();
         let mut engine = QuestEngine::from_split_content(&content_dir(), A, eligibility(), Some(saved)).unwrap();
-        let packets = engine.active_login_packets(&BTreeSet::new()).unwrap();
+        let packets = engine.active_login_packets(&BTreeSet::new());
         let read = |p: &[u8], offset: usize| u32::from_le_bytes(p[offset..offset + 4].try_into().unwrap());
         let fields: Vec<_> = packets.iter().filter(|p| read(p, 6) == ID).collect();
         // The record: two rows (20472 and report), followed by one 49/8 and one 49/9.
         assert_eq!(fields.iter().map(|p| p[2]).collect::<Vec<_>>(), [8, 9]);
-        assert_eq!(engine.login_records(&BTreeSet::new()).unwrap().len(), 1);
+        assert_eq!(engine.login_records(&BTreeSet::new()).len(), 1);
         let add = &engine.quest_add_packet(ID).unwrap();
         assert_eq!([109, 121, 203, 207].map(|offset| read(add, offset)), [2, 20472, 1, 2]);
         assert_eq!([read(fields[0], 10), read(fields[0], 14)], [1, 2]);
