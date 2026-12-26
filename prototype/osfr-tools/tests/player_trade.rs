@@ -1011,7 +1011,8 @@ fn ignoring_a_partner_with_a_pending_invite_or_locked_offer_cancels_it() {
     let id = world.trades.session_id_for(A).unwrap();
     world.social.profile_mut(A).unwrap().ignored.insert(B, name.clone());
     let outcome = world.send(B, &reply(id, true)).unwrap();
-    is_closed_clean(&world, &outcome.messages, [8, 8]);
+    // The asker's client does not know the partner's name before the trade opens, so it reads 7.
+    is_closed_clean(&world, &outcome.messages, [7, 8]);
 
     world.social.profile_mut(A).unwrap().ignored.clear();
     let id = world.open();
