@@ -34,7 +34,7 @@
     "geometry_id": 214
   },
   "rules": {
-    "alone_damage_percent": 35,
+    "alone_damage_percent": 25,
     "knockouts": 10,
     "group_max": 4,
     "time_limit_s": 0,
@@ -466,7 +466,7 @@
     "wheel_coins": 4
   },
   "source": [
-    {"kind": "reconstructed", "evidence": "(R) alone_damage_percent 35: a simulated level 1 player who presses the attack key every 1.75 s, and stands still for a second after each change of target, lost 8 of 8 at 100 and at 60 with most jobs, and won 8 of 8 at 45 with 9 of the 10 knock-outs used. A group takes the full damage. Local balance."},
+    {"kind": "reconstructed", "evidence": "(R) alone_damage_percent 25: a simulated level 1 player who presses the attack key every 1.75 s, and stands still for a second after each change of target, lost 8 of 8 at 100 and at 60 with most jobs, and won 8 of 8 at 45 with 9 of the 10 knock-outs used. At 25 each of the six jobs wins 8 of 8 with 2.5 to 4.9 knock-outs on average, at 35 with 3.6 to 6.9. A group takes the full damage. Local balance."},
     {
       "kind": "client",
       "evidence": "Global.Text 93276 'Frostfang Growler!' (title), 104171 (card), objective 104176; icon 28605."
