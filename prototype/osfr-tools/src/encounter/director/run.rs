@@ -204,8 +204,9 @@ pub(in crate::encounter) struct Bind {
     pub(super) wounded_allies: BTreeMap<usize, u32>,
     /// A player has stood clear of the open exit door (walking back in then leaves).
     pub clear_of_exit: bool,
-    /// Where the door opened, when not at the place's own spot (`nearby_exit`).
-    pub(super) exit_at: Option<[f32; 3]>,
+    /// Where and when the door opened near a player (`nearby_exit`); else it is at the place's
+    /// own spot.
+    pub(super) exit_at: Option<([f32; 3], u64)>,
     /// Where the last enemy fell: the player was looking at it.
     pub(super) fallen_at: Option<[f32; 3]>,
 }
@@ -710,7 +711,8 @@ impl Run {
     }
 
     fn end(&mut self, won: bool, out: &mut Vec<DirectorAct>) {
-        if self.ended.is_none() {
+        // Once the door is open the fight is won: no late knockout or timer takes it back.
+        if self.ended.is_none() && (won || !self.exit_open) {
             self.ended = Some(won);
             self.ended_at = self.now;
             out.push(if won {

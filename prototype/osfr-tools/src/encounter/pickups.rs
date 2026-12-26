@@ -538,6 +538,10 @@ impl EncounterEngine {
         self.fight_state.pile_coins
     }
 
+    pub(super) fn pickup_spots(&self) -> impl Iterator<Item = [f32; 3]> + '_ {
+        self.power_up_drops().map(|d| d.position)
+    }
+
     pub(super) fn coin_pickups(&self) -> impl Iterator<Item = [f32; 3]> + '_ {
         self.power_up_drops()
             .filter(|d| self.power_ups.as_ref().and_then(|p| p.kind(&d.kind))

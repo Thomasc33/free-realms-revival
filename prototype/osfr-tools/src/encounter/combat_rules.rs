@@ -99,6 +99,8 @@ pub struct ExitDoor {
     /// How far from the player who won it opens, in metres; `far_m` 0 keeps the place's own spot.
     pub near_m: f32,
     pub far_m: f32,
+    /// How long walking into the new door does nothing; a click always works.
+    pub walk_in_ms: u64,
     /// On the screen and in chat when it opens.
     pub won_text: String,
     /// The answer to a click from too far away.
@@ -189,6 +191,7 @@ impl CombatRules {
                 .any(|&n| n > 10_000)
             || !(0.0..=30.0).contains(&rules.exit.far_m)
             || !(0.0..=30.0).contains(&rules.exit.near_m)
+            || rules.exit.walk_in_ms > minute
             || rules.exit.far_m > 0.0 && !(4.0..=rules.exit.far_m).contains(&rules.exit.near_m)
             || rules.alone_attackers.iter().any(|&n| n > 16)
             || [&rules.exit.won_text, &rules.exit.far_text].iter().any(|t| t.is_empty() || t.len() > 200)

@@ -1277,7 +1277,9 @@ fn a_new_exit_accepts_the_first_crossing_but_not_a_player_already_inside() {
             assert_eq!(run.tick(door, BRAWLER, 2100).unwrap().win_completed, None);
             assert_eq!(run.tick(outside, BRAWLER, 2500).unwrap().win_completed, None);
         }
-        assert_eq!(run.tick(door, BRAWLER, 2900).unwrap().win_completed, Some(500));
+        // Whoever runs on into the new door after the last kill still gets to read the message.
+        assert_eq!(run.tick(door, BRAWLER, 2900).unwrap().win_completed, None);
+        assert_eq!(run.tick(door, BRAWLER, 5100).unwrap().win_completed, Some(500));
     }
     std::fs::remove_dir_all(dir).unwrap();
 }
@@ -1300,6 +1302,22 @@ fn the_exit_opens_near_the_player_who_won() {
         engine.tick([0.0, 0.0, z as f32], BRAWLER, now).unwrap();
     }
     let me = [0.0, 0.0, 16.0];
+    // Together: one door for both, and the far player still leaves by the place's own way out.
+    let mut pair = engine.clone();
+    let arena = pair.open_arena(77).unwrap();
+    assert!(pair.enter_arena(&arena, 77));
+    let mut members = [77, 78].map(|guid| pair.arena_participant(guid, me).unwrap());
+    members[1].position = [0.0, 0.0, -30.0];
+    pair.tick_shared_run(&members, now + 100);
+    pair.attack(boss, me, BRAWLER, 0, now + 1000).unwrap();
+    pair.tick_shared_run(&members, now + 1100);
+    let shared = pair.open_exit().unwrap();
+    assert!((6.0..=8.0).contains(&(me[2] - shared[2]).abs()), "{shared:?}");
+    assert_eq!(pair.fight_run().unwrap().outcome(), None);
+    members[1].position = [0.0, 0.0, -40.0];
+    pair.tick_shared_run(&members, now + 1200);
+    assert_eq!(pair.fight_run().unwrap().outcome(), Some(true));
+
     let kill = engine.attack(boss, me, BRAWLER, 0, now + 1000).unwrap();
     let told = |out: &[Vec<u8>]| out.iter().filter_map(|p| osfr_tools::chat::broadcast_text(p)).count();
     assert_eq!(told(&kill.replies), 1);

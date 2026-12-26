@@ -61,7 +61,7 @@ fn numbers(fight: &Fight, kind: &KindRow, row: Option<&ActorRow>, group: u8) -> 
 impl Run {
     /// Where the open exit door stands: near the player who won, or at the place's own spot.
     pub(in crate::encounter) fn door_spot(&self) -> [f32; 3] {
-        self.bind.exit_at.unwrap_or_else(|| self.def.exit_spot())
+        self.bind.exit_at.map_or_else(|| self.def.exit_spot(), |(at, _)| at)
     }
 
     /// The place's own way out still leads home when the door opened somewhere else.
@@ -644,6 +644,7 @@ impl EncounterEngine {
                     players.iter().find(|p| p.guid == leader && p.health > 0).map(|p| p.position)
                 }, now_ms, &mut out);
                 let spots: Vec<[f32; 3]> = players.iter().map(|p| p.position).collect();
+                self.arena.pace.party = players.iter().map(|p| (p.guid, p.position)).collect();
                 self.drive(&mut run, &spots, now_ms, &mut out);
             }
             self.run.run = Some(run);
@@ -1040,7 +1041,14 @@ impl EncounterEngine {
             }
         }
         if run.exit_is_open() && !def.place.exit_requires_use {
-            let at_door = players.iter().any(|p| run.at_exit(*p, EXIT_REACH));
+            // (R) The first moments after the win are for the message and the loot: whoever runs
+            // through the new door then stays, and leaves once the time is over.
+            let early = run.bind.exit_at.filter(|(_, opened)| {
+                now_ms < opened.saturating_add(self.rules.exit.walk_in_ms)
+            });
+            let at_door = players.iter().any(|p| {
+                run.at_exit(*p, EXIT_REACH) && !early.is_some_and(|(at, _)| near(*p, at, EXIT_REACH))
+            });
             if !at_door {
                 run.bind.clear_of_exit = true;
             } else if run.bind.clear_of_exit {
@@ -1466,22 +1474,30 @@ impl EncounterEngine {
     }
 
     /// (R) A door across the arena was not found by a new player for minutes, so it opens a few
-    /// steps from the player, where the last enemy fell. Baked ground is walked to; elsewhere
+    /// steps from the player, on the side where the last enemy fell. Baked ground is walked to; elsewhere
     /// only spots a body is known to stand on count. `None` keeps the place's own spot.
     fn nearby_exit(&self, run: &Run) -> Option<[f32; 3]> {
         let ExitDoor { near_m, far_m, .. } = self.rules.exit;
-        let member = self.arena.acting.and_then(|guid| self.arena.seen.get(&guid).copied());
-        let from = member.or(self.arena.pace.center).filter(|_| far_m > 0.0)?;
+        let pace = &self.arena.pace;
+        let member = pace.party.iter().find(|p| Some(p.0) == self.arena.acting).map(|p| p.1);
+        let from = member.or(pace.center).filter(|_| far_m > 0.0)?;
         // Close by it stays, unless the player stands in it and would have to step out first.
         let own = run.def.exit_spot();
         if near(from, own, far_m) && !near(from, own, EXIT_REACH) {
-            return None;
+            return Some(own);
         }
         let ground = self.ground();
         let toward = run.bind.fallen_at.filter(|at| horizontal_distance(from, *at) > 0.5)
             .unwrap_or_else(|| run.def.exit_spot());
         let bearing = |at: [f32; 3]| (at[2] - from[2]).atan2(at[0] - from[0]);
         let ahead = bearing(toward);
+        // What the last enemy drops, and what still lies or stands there to open, stays in reach.
+        let chests = run.def.roster.iter().enumerate()
+            .filter(|(i, slot)| run.lives[*i] == Life::Alive
+                && slot.interact.as_ref().is_some_and(|a| a.chest.is_some()))
+            .map(|(_, slot)| slot.spot);
+        let loot: Vec<[f32; 3]> = self.pickup_spots().chain(chests).chain(run.bind.fallen_at).collect();
+        let free = |at: [f32; 3]| !loot.iter().any(|spot| near(at, *spot, EXIT_REACH + 1.0));
         if ground.has_floor_data() {
             let walked = |angle: f32, length: f32| {
                 let (sin, cos) = angle.sin_cos();
@@ -1495,18 +1511,18 @@ impl EncounterEngine {
                 let side = if turn % 2 == 0 { 1.0 } else { -1.0 };
                 let angle = ahead + side * ((turn + 1) / 2) as f32 * std::f32::consts::FRAC_PI_6;
                 for length in [(near_m + far_m) * 0.5, near_m, far_m] {
-                    if let Some(at) = walked(angle, length) {
+                    if let Some(at) = walked(angle, length).filter(|at| free(*at)) {
                         return Some(at);
                     }
                 }
             }
         }
         let off = |at: [f32; 3]| 1.0 - (bearing(at) - ahead).cos();
-        self.arena.pace.trail.iter().copied()
+        pace.trail.iter().copied()
             .chain([run.def.place.arrive])
             .chain(run.def.roster.iter().map(|slot| slot.spot))
             .filter(|at| (near_m..=far_m).contains(&horizontal_distance(from, *at)))
-            .filter(|at| (at[1] - from[1]).abs() <= 1.5 && clear_segment(&ground, from, *at))
+            .filter(|at| (at[1] - from[1]).abs() <= 1.5 && free(*at) && clear_segment(&ground, from, *at))
             .min_by(|a, b| off(*a).total_cmp(&off(*b)))
     }
 
@@ -1684,7 +1700,7 @@ impl EncounterEngine {
             let door = def.guid(None);
             if run.bind.shown.insert(door) {
                 if run.bind.exit_at.is_none() {
-                    run.bind.exit_at = self.nearby_exit(run);
+                    run.bind.exit_at = self.nearby_exit(run).map(|at| (at, now_ms));
                     out.replies.push(crate::chat::broadcast(&self.rules.exit.won_text));
                 }
                 run.bind.exit_marker_due = Some(now_ms.saturating_add(EXIT_MARKER_DELAY_MS));
