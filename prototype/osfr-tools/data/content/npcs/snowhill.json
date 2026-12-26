@@ -28771,6 +28771,10 @@
         ],
         "position": [
           {
+            "kind": "client",
+            "evidence": "FabledRealms_4_0.gcnk: dais 1254790028 of the Snowhill warpstone. Global.Text 103865 places Morgulg near that warpstone."
+          },
+          {
             "kind": "reconstructed",
             "evidence": "(R) Keep one visible Morgulg until the wand changes hands. Warpstone shoulder facing POI 3, FabledRealms_4_0.gcnk next to dais 1254790028. Position and facing not recorded."
           }
