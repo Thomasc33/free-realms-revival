@@ -103,6 +103,49 @@ fn stored_owner(
     housing_directory::owner(state, house).or_else(|| gameplay.listed_house_owner())
 }
 
+/// 127/15 from the friends window: prompt the guest with the client's own 127/47, whose Accept
+/// enters the house (127/19), and let gameplay save the visit permission. `true`: refused here.
+pub(super) fn invite(
+    me: &mut Session,
+    message: &[u8],
+    world: &SharedWorld,
+    sessions: &mut SessionMap,
+) -> bool {
+    if !message.windows(4).any(|w| w == [127, 0, 15, 0]) {
+        return false;
+    }
+    let requests = me.gateway.application_requests(message).unwrap_or_default();
+    let guest = requests.iter().find_map(|inner| match decode_request(inner) {
+        Ok(Request::Invite { guest_guid }) => Some(guest_guid),
+        _ => None,
+    });
+    let Some(guest) = guest else {
+        return false;
+    };
+    let owner = me.character_guid;
+    let lot = me.gateway.gameplay().and_then(|gameplay| {
+        gameplay.own_house_lot(gameplay.visiting_house()?)
+    });
+    let blocked = world.social.ignores_either(owner, guest);
+    let refusal = match (lot, party_routing::session_of(world, sessions, guest)) {
+        (None, _) => "Go into your own house first, then invite a player.",
+        (Some(lot), _) if lot.locked && !world.social.house_friends(owner, guest) => {
+            "Your house is locked. Unlock it in the house options, then invite the player."
+        }
+        (Some(lot), Some(session)) if guest != owner && !blocked => {
+            let names = [owner, guest].map(|who| party_routing::name_of(world, who));
+            let prompt = osfr_tools::party_planner::wire::invite(
+                lot.lot_guid, owner, guest, &names[0], &names[1],
+            );
+            party_routing::tell(session, &prompt);
+            return false;
+        }
+        _ => "That player cannot be invited right now.",
+    };
+    party_routing::tell(me, &osfr_tools::chat::system(refusal));
+    true
+}
+
 /// Copy the lots the housing requests in `message` name, and the visitor may enter, into its
 /// staged gateway.
 pub(super) fn admit(

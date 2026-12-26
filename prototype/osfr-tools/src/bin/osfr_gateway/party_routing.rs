@@ -119,7 +119,7 @@ fn venues(me: &Session, membership: &mut World) -> Option<Arc<Venues>> {
     membership.parties().venues().cloned()
 }
 
-fn tell(session: &mut Session, packet: &[u8]) {
+pub(super) fn tell(session: &mut Session, packet: &[u8]) {
     if let Err(error) = session.queue_shared_message(&wrap_application(packet)) {
         event(
             json!({"event": "party_send_refused", "session": session.id.0, "reason": error.to_string()}),
@@ -154,7 +154,7 @@ fn with_session<R>(
     Some(result)
 }
 
-fn session_of<'a>(
+pub(super) fn session_of<'a>(
     world: &SharedWorld,
     sessions: &'a mut SessionMap,
     who: u64,
@@ -173,7 +173,7 @@ fn related(world: &SharedWorld, host: u64, who: u64) -> bool {
             || (group.is_some() && group == world.social.group_of(who)))
 }
 
-fn name_of(world: &SharedWorld, who: u64) -> NameData {
+pub(super) fn name_of(world: &SharedWorld, who: u64) -> NameData {
     world.identities.get(&who).map_or_else(
         || NameData::new("", ""),
         |id| NameData::new(id.name.first.clone(), id.name.last.clone()),

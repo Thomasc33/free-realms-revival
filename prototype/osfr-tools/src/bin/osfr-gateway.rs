@@ -1771,6 +1771,7 @@ impl Session {
             return Ok(());
         }
         if party_routing::route(self, message, now_ms, world, membership, sessions)
+            || house_visits::invite(self, message, world, sessions)
             || gm_powers_routing::chat(self, message, options, now_ms, world, membership, sessions)?
         {
             return Ok(());
