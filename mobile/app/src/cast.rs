@@ -135,15 +135,24 @@ impl Tables {
 }
 
 enum Job {
-    Dress { guid: u64, version: u32, actor: Box<Actor>, slots: Vec<String> },
+    Dress { whom: Whom, version: u32, actor: Box<Actor>, slots: Vec<String> },
     Clip(Arc<Rig>, String),
 }
 
 /// The clips everyone starts with.
 const SLOTS: [&str; 3] = [STAND, WALK, RUN];
 
+/// Whose body is loaded. The server's numbers may be any, so they say nothing about the other two.
+#[derive(Clone, Copy)]
+enum Whom {
+    Own,
+    /// Only to be painted, see [`Cast::pose`].
+    Sitter(u32),
+    Person(u64),
+}
+
 struct Dressed {
-    guid: u64,
+    whom: Whom,
     version: u32,
     body: Result<Character, String>,
 }
@@ -311,7 +320,7 @@ pub struct Cast {
     /// The newest look of that body, until it is on its way.
     own_look: Option<Box<Actor>>,
     /// Bodies loaded only to be painted, see [`Cast::pose`].
-    posed: Vec<(u64, Option<Character>)>,
+    posed: Vec<(u32, Option<Character>)>,
     /// Why the player has no body.
     pub fault: Option<String>,
     own_glow: Vec<Handle>,
@@ -321,11 +330,6 @@ pub struct Cast {
     /// The sounds that go with effects which still play.
     heard: Vec<(Handle, fr_sound::Handle)>,
 }
-
-/// The guid of the player's own body in the loader.
-const OWN: u64 = u64::MAX;
-/// The sitters for portraits have the numbers from here on.
-const SITTERS: u64 = OWN - (1 << 32);
 
 /// The work of the loading threads.
 struct Queue {
@@ -344,9 +348,9 @@ impl Queue {
         let _ = self.jobs.send(job);
     }
 
-    fn dress(&self, guid: u64, version: u32, actor: &Actor, slots: &[&str]) {
+    fn dress(&self, whom: Whom, version: u32, actor: &Actor, slots: &[&str]) {
         let slots = slots.iter().map(|s| s.to_string()).collect();
-        self.send(Job::Dress { guid, version, actor: Box::new(actor.clone()), slots });
+        self.send(Job::Dress { whom, version, actor: Box::new(actor.clone()), slots });
     }
 }
 
@@ -368,14 +372,14 @@ fn work(
         let job = jobs.lock().unwrap_or_else(PoisonError::into_inner).recv();
         match job {
             Ok(Job::Clip(rig, slot)) => rig.load_clip(library, &slot),
-            Ok(Job::Dress { guid, version, actor, slots }) => {
+            Ok(Job::Dress { whom, version, actor, slots }) => {
                 let slots: Vec<&str> = slots.iter().map(String::as_str).collect();
                 // The names of what it wears are the server's words, so the log has only the number.
                 let who = format!("model {}", actor.model);
                 let body = guarded(|| Character::load(library, &who, &tables.outfit(&actor, set), &slots))
                     .inspect_err(|error| library.failed(&who, &nameless(error)))
                     .map_err(|error| error.to_string());
-                if done.send(Dressed { guid, version, body }).is_err() {
+                if done.send(Dressed { whom, version, body }).is_err() {
                     return;
                 }
             }
@@ -471,14 +475,14 @@ impl Cast {
     pub fn pose(&mut self, number: u32, actor: &Actor) -> bool {
         let room = self.own_look.is_none() && self.jobs.room();
         if room {
-            self.jobs.dress(SITTERS + u64::from(number), 0, actor, &[STAND]);
+            self.jobs.dress(Whom::Sitter(number), 0, actor, &[STAND]);
         }
         room
     }
 
     /// The bodies that came since the last call; `None` for one that cannot be loaded.
     pub fn posed(&mut self) -> Vec<(u32, Option<Character>)> {
-        self.posed.drain(..).map(|(guid, body)| ((guid - SITTERS) as u32, body)).collect()
+        std::mem::take(&mut self.posed)
     }
 
     pub fn own_body(&self) -> Option<&Character> {
@@ -612,14 +616,30 @@ impl Cast {
         self.people.values().any(|p| p.actor.kind == ActorKind::Player)
     }
 
+    /// Somebody's new body has come, unless they have changed again.
+    fn dressed(&mut self, guid: u64, version: u32, body: Option<Character>) {
+        let Some(person) = self.people.get_mut(&guid).filter(|p| p.version == version) else { return };
+        if let Some(body) = &body {
+            person.glow.drain(..).for_each(|effect| self.effects.stop(effect));
+            let rows = body.standing.iter().take(MOST_GLOW).cloned();
+            person.glow.extend(rows.map(|row| self.effects.play_row(row, On::Actor(guid), None)));
+            // The model knows its height better than the table, which has 0 or 1.9 for most.
+            if body.height > 0.0 {
+                person.height = body.height * person.actor.scale;
+            } else {
+                // (R) Nothing to see of it: it marks a thing of the land, such as a large forge.
+                person.reach = 3.0;
+            }
+        }
+        person.body = body;
+    }
+
     pub fn update(&mut self, dt: f32) {
         let done: Vec<Dressed> = self.done.try_iter().collect();
-        for Dressed { guid, version, body } in done {
-            if guid == OWN {
-                if version != self.own.0 {
-                    continue;
-                }
-                match body {
+        for Dressed { whom, version, body } in done {
+            match whom {
+                Whom::Own if version != self.own.0 => {}
+                Whom::Own => match body {
                     Ok(body) if body.visible() => {
                         self.own.1 = Some(body);
                         self.glow_own();
@@ -628,34 +648,19 @@ impl Cast {
                     _ if self.own.1.is_some() => {}
                     Ok(_) => self.fault = Some("The models of your character are missing.".into()),
                     Err(error) => self.fault = Some(format!("Your character: {error}")),
-                }
-            } else if (SITTERS..OWN).contains(&guid) {
-                self.posed.push((guid, body.ok().filter(Character::visible)));
-            } else if let Some(person) = self.people.get_mut(&guid).filter(|p| p.version == version) {
-                let body = body.ok();
-                if let Some(body) = &body {
-                    person.glow.drain(..).for_each(|effect| self.effects.stop(effect));
-                    let rows = body.standing.iter().take(MOST_GLOW).cloned();
-                    person.glow.extend(rows.map(|row| self.effects.play_row(row, On::Actor(guid), None)));
-                    // The model knows its height better than the table, which has 0 or 1.9 for most.
-                    if body.height > 0.0 {
-                        person.height = body.height * person.actor.scale;
-                    } else {
-                        // (R) Nothing to see of it: it marks a thing of the land, such as a large forge.
-                        person.reach = 3.0;
-                    }
-                }
-                person.body = body;
+                },
+                Whom::Sitter(number) => self.posed.push((number, body.ok().filter(Character::visible))),
+                Whom::Person(guid) => self.dressed(guid, version, body.ok()),
             }
         }
         if let Some(actor) = self.own_look.take_if(|_| self.jobs.room()) {
-            self.jobs.dress(OWN, self.own.0, &actor, &crate::actor::PLAYER_SLOTS);
+            self.jobs.dress(Whom::Own, self.own.0, &actor, &crate::actor::PLAYER_SLOTS);
         }
         for (guid, person) in self.people.iter_mut().filter(|(_, person)| person.undressed) {
             if !self.jobs.room() {
                 break;
             }
-            self.jobs.dress(*guid, person.version, &person.actor, &SLOTS);
+            self.jobs.dress(Whom::Person(*guid), person.version, &person.actor, &SLOTS);
             person.undressed = false;
         }
         let (jobs, asked) = (&self.jobs, &mut self.asked);

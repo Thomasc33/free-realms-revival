@@ -12,7 +12,9 @@ const ZONE: &str = "FabledRealms";
 /// (R) Late in the afternoon, when the light is warm.
 const HOUR: f32 = 16.5;
 /// (R) How far the land is seen, in metres, and how much of it is loaded, around a place so far ahead.
-const FOG: Vec4 = Vec4::new(6.0, 170.0, 330.0, 400.0);
+/// The land goes over into the very sky behind it, so that no edge shows between leaves; the fog itself is thin.
+const FOG: Vec4 = Vec4::new(12.0, 420.0, 25.0, 250.0);
+const HAZE: Vec3 = Vec3::new(0.88, 0.90, 0.82);
 const REACH: f32 = 230.0;
 const AHEAD: f32 = 150.0;
 /// (R) After so many seconds it is shown as it is, and the curtain takes so long to open.
@@ -39,7 +41,7 @@ impl Backdrop {
             light.to_sun = (Vec3::Y * 0.75 - ahead * 0.8 - right * 0.55).normalize();
             light.sun_color *= Vec3::new(1.12, 1.02, 0.88);
             light.ambient *= 1.15;
-            light.fog_range = FOG;
+            (light.fog_color, light.fog_range) = (HAZE, FOG);
         }
         // Behind the figure on both sides: a bright rim, warm and cool.
         let lamp = |at: Vec3, color| Lamp { position: (SPOT.feet + at).to_array(), range: 4.5, color };

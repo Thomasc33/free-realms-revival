@@ -1055,8 +1055,12 @@ impl App {
                 let letters = self.fonts.borrow().group.clone();
                 play.lobby.paint_portrait(&mut self.scene, &self.gpu, &letters);
                 self.backdrop.get_or_insert_with(|| Backdrop::open(&cast.library)).update(dt);
-            } else if self.backdrop.take().is_some() {
-                self.scene.put_easel_away();
+            } else {
+                // Sitters that came too late.
+                drop(cast.posed());
+                if self.backdrop.take().is_some() {
+                    self.scene.put_easel_away();
+                }
             }
         }
         let pressed = self.input.take_pressed();
