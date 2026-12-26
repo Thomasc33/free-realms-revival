@@ -58,7 +58,7 @@ function showHome(system, release) {
     return;
   }
   if (system === "phone") {
-    note.textContent = "You need a computer to play. Come back on a Windows or Linux computer.";
+    note.textContent = "You need a computer to play. Come back on a Windows computer. Linux and Mac work too, but are experimental.";
     return;
   }
   if (system === "mac") {
