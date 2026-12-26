@@ -78,6 +78,7 @@ fn saved_regional_quest_syncs_on_world_entry_and_bad_application_messages_are_dr
         .unwrap();
     assert_eq!(quests.state().pending_turnin, Some(QUEST_ID));
     let accepted_record = quests.quest_add_packet(QUEST_ID).unwrap();
+    let accepted_record = &accepted_record[6..accepted_record.len() - 1];
 
     let mut saved = base.state();
     saved.npc_quests = Some(quests.state().clone());
@@ -91,12 +92,17 @@ fn saved_regional_quest_syncs_on_world_entry_and_bad_application_messages_are_dr
     )
     .unwrap();
     gateway.set_trace_enabled(true);
-    gateway
+    let entry = gateway
         .handle(&login(
             character.guid,
             manifest["client_version"].as_str().unwrap(),
         ))
         .unwrap();
+    // The login self data lists the held quest; no 49/3 adds it again at world entry.
+    let listed = entry.replies[7]
+        .windows(accepted_record.len())
+        .filter(|window| *window == accepted_record);
+    assert_eq!(listed.count(), 1);
     gateway.handle(&packet(13, &[])).unwrap();
     let entered = gateway.handle(&packet(10, &[])).unwrap();
     assert!(entered.entered_world);
@@ -110,7 +116,7 @@ fn saved_regional_quest_syncs_on_world_entry_and_bad_application_messages_are_dr
                 && u32::from_le_bytes(body[6..10].try_into().unwrap()) == QUEST_ID
         })
         .collect();
-    assert_eq!(records, [&accepted_record[..]]);
+    assert!(records.is_empty());
 
     let mut malformed = vec![49, 0, 2, 0, 0, 0];
     malformed.extend(QUEST_ID.to_le_bytes());

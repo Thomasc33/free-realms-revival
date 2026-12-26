@@ -642,12 +642,13 @@ fn remain_vigilant_shows_one_tracker_but_needs_two_different_bosses() {
         let packets = engine.active_login_packets(&BTreeSet::new()).unwrap();
         let read = |p: &[u8], offset: usize| u32::from_le_bytes(p[offset..offset + 4].try_into().unwrap());
         let fields: Vec<_> = packets.iter().filter(|p| read(p, 6) == ID).collect();
-        // QuestAdd: two rows (20472 and report), followed by one 49/8 and one 49/9.
-        assert_eq!(fields.iter().map(|p| p[2]).collect::<Vec<_>>(), [3, 8, 9]);
-        let add = fields[0];
+        // The record: two rows (20472 and report), followed by one 49/8 and one 49/9.
+        assert_eq!(fields.iter().map(|p| p[2]).collect::<Vec<_>>(), [8, 9]);
+        assert_eq!(engine.login_records(&BTreeSet::new()).unwrap().len(), 1);
+        let add = &engine.quest_add_packet(ID).unwrap();
         assert_eq!([109, 121, 203, 207].map(|offset| read(add, offset)), [2, 20472, 1, 2]);
-        assert_eq!([read(fields[1], 10), read(fields[1], 14)], [1, 2]);
-        assert_eq!([read(fields[2], 10), read(fields[2], 14)], [1, 1]);
+        assert_eq!([read(fields[0], 10), read(fields[0], 14)], [1, 2]);
+        assert_eq!([read(fields[1], 10), read(fields[1], 14)], [1, 1]);
         assert!(!engine.on_event(hunt_kill(first, 14012, 35)).unwrap().changed);
         assert!(!engine.on_event(QuestEvent::TalkToNpc { npc_id: 9_000_000_163 }).unwrap().changed);
         let out = engine.on_event(hunt_kill(second, 14012, 35)).unwrap();

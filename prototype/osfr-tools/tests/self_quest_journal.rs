@@ -219,33 +219,135 @@ fn reference_only_session_sends_the_empty_journal() {
     assert_eq!(tail(&records), (0, -1, 0, 10, 30));
 }
 
-#[test]
-fn a_saved_split_quest_comes_back_once_by_49_3_not_in_the_self_data() {
+/// The record's SuppressStartBanner byte (`0093c840` +36): the last before the reward bundle's
+/// leading float in the 34-byte prefix.
+const MUTE: usize = 29;
+
+/// Shipped job quests that have goals, by id: `(id, required of each goal)`.
+fn shipped_quests() -> Vec<(u32, Vec<u32>)> {
+    let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/content/quests");
+    let mut quests = Vec::new();
+    for file in ["warrior.json", "archer.json", "wizard.json", "ninja.json"] {
+        let file: Value = serde_json::from_slice(&fs::read(directory.join(file)).unwrap()).unwrap();
+        for quest in file["records"].as_array().unwrap() {
+            let goals = quest["objectives"].as_array().unwrap().iter();
+            let required: Vec<_> = goals.map(|goal| goal["count"].as_u64().unwrap_or(1) as u32).collect();
+            if !required.is_empty() {
+                quests.push((quest["id"].as_u64().unwrap() as u32, required));
+            }
+        }
+    }
+    quests.sort();
+    quests
+}
+
+/// Log in and enter with these held quests: the login's journal, then every later quest packet.
+/// Neither step may change the save.
+fn enter(held: &[(u32, Vec<u32>)], tracked: Option<u32>) -> (QuestRecords, Vec<Vec<u8>>) {
     let content = opening_content();
     let state = saved(&content, |state| {
-        state["npc_quests"]["quests"][SPLIT_QUEST.to_string()] =
-            json!({"status": "active", "counts": [0]});
+        for (id, counts) in held {
+            state["npc_quests"]["quests"][id.to_string()] =
+                json!({"status": "active", "counts": counts});
+        }
+        state["npc_quests"]["selected_quest_id"] = json!(tracked);
     });
     let mut gateway = load(&content, Some(state));
+    let before = gateway.snapshot().gameplay.unwrap().npc_quests;
     let mut replies = login(&mut gateway);
     let records = parse_self_with_quest_bindings(&replies[7], &[]).quest_records;
-    assert_eq!(
-        ids(&records),
-        Vec::<u32>::new(),
-        "the split quest is not in the span"
-    );
     replies.extend(gateway.handle(&wrap(&[13, 0])).unwrap().replies);
     replies.extend(gateway.handle(&wrap(&[10, 0])).unwrap().replies);
-    let adds: Vec<_> = replies
+    assert_eq!(gateway.snapshot().gameplay.unwrap().npc_quests, before);
+    let quest_packets = replies
         .iter()
         .filter(|packet| packet.len() > 7 && packet[..3] == [5, 0, 1])
-        .map(|packet| &packet[7..])
-        .filter(|body| body.len() >= 10 && body[..6] == [49, 0, 3, 0, 0, 0])
-        .map(|body| u32::from_le_bytes(body[6..10].try_into().unwrap()))
+        .map(|packet| packet[7..].to_vec())
+        .filter(|body| body.starts_with(&[49, 0]))
         .collect();
-    assert_eq!(
-        adds,
-        [SPLIT_QUEST],
-        "exactly one 49/3 adds it to the journal"
-    );
+    (records, quest_packets)
+}
+
+fn of_kind(packets: &[Vec<u8>], kind: u8) -> Vec<&Vec<u8>> {
+    let head = [49, 0, kind, 0, 0, 0];
+    packets.iter().filter(|body| body.starts_with(&head)).collect()
+}
+
+/// A held quest is in the login's journal, unmuted, and no 49/3 adds it a second time. The
+/// client keeps a record's mute byte and drops the quest's later messages with it, and a 49/3
+/// without that byte would show "Quest Started!" at every login.
+#[test]
+fn a_held_split_quest_is_in_the_self_data_unmuted_and_in_no_49_3() {
+    let (records, packets) = enter(&[(SPLIT_QUEST, vec![0])], None);
+    assert_eq!(ids(&records), [SPLIT_QUEST]);
+    assert_eq!(records.first[0].prefix[MUTE], 0);
+    // Nothing tracked in the save: the client's own choice, its first quest.
+    assert_eq!(tail(&records), (0, SPLIT_QUEST as i32, 0, 10, 30));
+    assert!(of_kind(&packets, 3).is_empty());
+    assert_eq!(of_kind(&packets, 8).len(), 1, "its open goal");
+    assert!(of_kind(&packets, 9).is_empty() && of_kind(&packets, 10).is_empty());
+}
+
+#[test]
+fn no_held_quest_leaves_the_journal_empty() {
+    let (records, packets) = enter(&[], None);
+    assert_eq!(ids(&records), Vec::<u32>::new());
+    assert_eq!(tail(&records), (0, -1, 0, 10, 30));
+    assert!([3, 8, 9, 10].iter().all(|kind| of_kind(&packets, *kind).is_empty()));
+}
+
+#[test]
+fn a_full_log_lists_each_quest_once_and_keeps_the_tracked_one() {
+    let mut held = shipped_quests();
+    held.truncate(30);
+    assert_eq!(held.len(), 30);
+    held.iter_mut().for_each(|(_, counts)| counts.fill(0));
+    let tracked = held[17].0;
+    let (records, packets) = enter(&held, Some(tracked));
+    let expected: Vec<u32> = held.iter().map(|(id, _)| *id).collect();
+    assert_eq!(ids(&records), expected);
+    assert!(records.first.iter().all(|record| record.prefix[MUTE] == 0));
+    assert_eq!(tail(&records).1, tracked as i32);
+    assert!(of_kind(&packets, 3).is_empty());
+}
+
+/// The opening campaign's own stage stays first and is not doubled.
+#[test]
+fn a_held_split_quest_follows_the_opening_stage() {
+    let content = opening_content();
+    for (tracked, selected) in [(None, 910_001), (Some(SPLIT_QUEST), SPLIT_QUEST as i32)] {
+        let state = saved(&content, |state| {
+            state["opening"]["stages"]["910001"]["accepted"] = json!(true);
+            state["npc_quests"]["quests"][SPLIT_QUEST.to_string()] =
+                json!({"status": "active", "counts": [0]});
+            state["npc_quests"]["selected_quest_id"] = json!(tracked);
+        });
+        let records = journal(&mut load(&content, Some(state)));
+        assert_eq!(ids(&records), [910_001, SPLIT_QUEST]);
+        assert_eq!(tail(&records), (0, selected, 0, 10, 30));
+    }
+}
+
+/// A goal in the middle of its count keeps it, told silently: byte 22 of the 49/9 (`00c7d593`)
+/// and the last of the 49/10 (`00c7d647`) skip the client's notice for old progress.
+#[test]
+fn a_half_done_goal_comes_back_with_its_count_and_no_notice() {
+    let quests = shipped_quests();
+    let (id, required) = quests.iter().find(|(_, required)| required[0] > 1).unwrap();
+    let mut counts = vec![0; required.len()];
+    counts[0] = 1;
+    let (records, packets) = enter(&[(*id, counts.clone())], None);
+    assert_eq!(ids(&records), [*id]);
+    let updates = of_kind(&packets, 9);
+    assert_eq!(updates.len(), 1);
+    assert_eq!(updates[0][14..18], 1i32.to_le_bytes(), "the count");
+    assert_eq!(updates[0][22], 1, "silent");
+    assert!(of_kind(&packets, 10).is_empty());
+
+    // The same goal done: complete, silent as well.
+    counts[0] = required[0];
+    let (_, packets) = enter(&[(*id, counts)], None);
+    let (updates, done) = (of_kind(&packets, 9), of_kind(&packets, 10));
+    assert_eq!((updates.len(), done.len()), (1, 1));
+    assert_eq!((updates[0][22], *done[0].last().unwrap()), (1, 1));
 }

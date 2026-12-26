@@ -659,24 +659,20 @@ impl Gameplay {
         )
     }
 
+    /// The opening campaign's quest ids; its own journal lists them at login.
+    fn opening_quest_ids(&self) -> BTreeSet<u32> {
+        let entries = self.opening.as_ref().map(|opening| opening.journal_entries());
+        entries.into_iter().flatten().map(|entry| entry.quest_id).collect()
+    }
+
     pub(super) fn append_npc_quest_login_sync(&mut self, out: &mut Outcome) -> io::Result<()> {
         if self.npc_quests_synced {
             return Ok(());
         }
+        let opening_ids = self.opening_quest_ids();
         let Some(engine) = self.npc_quests.as_mut() else {
             return Ok(());
         };
-        let opening_ids = self
-            .opening
-            .as_ref()
-            .map(|opening| {
-                opening
-                    .journal_entries()
-                    .into_iter()
-                    .map(|entry| entry.quest_id)
-                    .collect()
-            })
-            .unwrap_or_default();
         out.replies
             .extend(engine.active_login_packets(&opening_ids)?);
         engine.recover_acceptance(|id, grant| {
@@ -698,14 +694,13 @@ impl Gameplay {
     /// The login self-data quest journal (`00940c60`): this character's own quests, never
     /// the captured character's. Opening content owns it when loaded (its accepted,
     /// unrewarded stages); otherwise the captured records of the local quests the character
-    /// holds (1617, with its bound counter); with no gameplay, none. Split quests stay out:
-    /// `append_npc_quest_login_sync` adds them with 49/3, and the client inserts without a
-    /// duplicate check (`009225d0` -> `008e9330`), so listing them here would show them twice.
+    /// holds (1617, with its bound counter); with no gameplay, none. The held split quests
+    /// follow; `append_npc_quest_login_sync` sends their objective states at world entry.
     pub fn write_self_quests(
         game: Option<&Self>,
         data: &mut crate::startup_selfdata::SelfData,
     ) -> io::Result<()> {
-        use crate::startup_selfdata::{replace_quest_journal, retain_quests};
+        use crate::startup_selfdata::{append_quest_records, replace_quest_journal, retain_quests};
         let Some(game) = game else {
             retain_quests(data, |_| false, 0)?;
             return Ok(());
@@ -713,12 +708,17 @@ impl Gameplay {
         data.quests = game.quests.state().clone();
         if let (Some(journal), Some(opening)) = (&game.journal, &game.opening) {
             replace_quest_journal(data, &journal.journal(&opening.journal_entries())?)?;
-            return Ok(());
+        } else {
+            let quests = &game.quests.state().quests;
+            let completed = quests.values().filter(|quest| quest.rewarded).count() as i32;
+            let own = |id| quests.get(&id).is_some_and(|q| q.accepted && !q.rewarded);
+            retain_quests(data, own, completed)?;
         }
-        let quests = &game.quests.state().quests;
-        let completed = quests.values().filter(|quest| quest.rewarded).count() as i32;
-        let own = |id| quests.get(&id).is_some_and(|q| q.accepted && !q.rewarded);
-        retain_quests(data, own, completed)
+        let Some(engine) = &game.npc_quests else {
+            return Ok(());
+        };
+        let held = engine.login_records(&game.opening_quest_ids())?;
+        append_quest_records(data, &held, engine.state().selected_quest_id)
     }
 }
 

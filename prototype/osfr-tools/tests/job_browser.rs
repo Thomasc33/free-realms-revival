@@ -162,7 +162,7 @@ fn character() -> osfr_tools::character_store::CharacterState {
     character_at_for(CHARACTER, 0, [0.0; 3])
 }
 
-/// The replies that start with `prefix`: 147/1 has a one-byte sub-opcode (`piece_020`), 49/3 a
+/// The replies that start with `prefix`: 147/1 has a one-byte sub-opcode (`piece_020`), 49/8 a
 /// two-byte one.
 fn frames<'a>(replies: &'a [Vec<u8>], prefix: &[u8]) -> Vec<(usize, &'a Vec<u8>)> {
     replies
@@ -190,14 +190,14 @@ fn world_entry_sends_one_147_1() {
     let lists = frames(&entry.replies, &LIST);
     assert_eq!(lists.len(), 1, "exactly one 147/1 at world entry");
     assert_eq!(lists[0].1, &shipped().packet);
-    let quest_frames = frames(&entry.replies, &[49, 0, 3, 0]);
+    let quest_frames = frames(&entry.replies, &[49, 0, 8, 0]);
     assert!(
         !quest_frames.is_empty(),
         "the fixture's active quest is synced"
     );
     assert!(
         quest_frames.iter().all(|(index, _)| *index < lists[0].0),
-        "the list follows the 49/3 sync"
+        "the list follows the quest sync"
     );
 
     // The same session asks again (zone ready): nothing more is sent.

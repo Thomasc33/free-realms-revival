@@ -207,9 +207,9 @@ fn quest_opcodes(outcome: &quest_engine::QuestOutcome) -> Vec<(u16, u32)> {
         .collect()
 }
 
-/// With auto-switch on the client tracks every quest it is sent, so the tracked one goes last.
+/// The held quests go into the login self data, whose own field names the tracked one.
 #[test]
-fn login_sends_the_tracked_quest_last() {
+fn login_lists_each_held_quest_once_and_adds_none_by_packet() {
     let talk = |id| vec![objective(id, 1, ObjectiveKind::TalkToNpc { npc_id: 9 })];
     let quests = [1, 2, 3].map(|id| definition(id, u64::from(id), 9, talk(1), 0));
     let mut engine = QuestEngine::new(CHARACTER, quests.to_vec(), eligibility(8), None).unwrap();
@@ -217,13 +217,15 @@ fn login_sends_the_tracked_quest_last() {
         engine.offer(id, u64::from(id));
         assert_eq!(engine.accept(id).denial, None);
     }
-    for (tracked, order) in [(1, [2, 3, 1]), (2, [1, 3, 2]), (3, [1, 2, 3])] {
-        engine.select_quest(tracked);
-        let login = engine.active_login_packets(&BTreeSet::new()).unwrap();
-        let added = login.iter().filter(|packet| packet.starts_with(&[49, 0, 3, 0, 0, 0]));
-        let ids: Vec<u8> = added.map(|packet| packet[6]).collect();
-        assert_eq!(ids, order);
-    }
+    let ids = |excluded: &[u32]| -> Vec<u8> {
+        let excluded = excluded.iter().copied().collect();
+        let records = engine.login_records(&excluded).unwrap();
+        records.iter().map(|record| record[0]).collect()
+    };
+    assert_eq!(ids(&[]), [1, 2, 3]);
+    assert_eq!(ids(&[2]), [1, 3], "an opening quest is the opening journal's");
+    let login = engine.active_login_packets(&BTreeSet::new()).unwrap();
+    assert!(!login.iter().any(|packet| packet.starts_with(&[49, 0, 3, 0, 0, 0])));
 }
 
 #[test]
@@ -243,13 +245,12 @@ fn content_db_definitions_drive_accept_progress_and_turnin_packets() {
     assert_eq!(quest_opcodes(&accepted), vec![(49, 3), (49, 8)]);
     let accepted_record = engine.quest_add_packet(101).unwrap();
     let login = engine.active_login_packets(&BTreeSet::new()).unwrap();
-    // The login record is the accept record with SuppressStartBanner (record +36, wire byte 35)
-    // set: the client shows "Quest Started!" only for a 0 there (`00a92680`), and a quest the
-    // player already holds must not announce itself again at every login.
-    let mut restored = accepted_record.clone();
-    assert_eq!(restored[35], 0, "an accept shows the banner");
-    restored[35] = 1;
-    assert_eq!(login[0], restored);
+    // The login record is the accept record without the 49/3's header and select byte. Its
+    // SuppressStartBanner (record +36, wire byte 35) stays 0: a set one mutes every later
+    // message of the quest too (`00a931b0`, `00a936e0`, `00a928b0`).
+    assert_eq!(accepted_record[35], 0, "an accept shows the banner");
+    let records = engine.login_records(&BTreeSet::new()).unwrap();
+    assert_eq!(records, [&accepted_record[6..accepted_record.len() - 1]]);
     assert_eq!(
         accepted_record,
         match &accepted.outbound[0] {
@@ -263,7 +264,7 @@ fn content_db_definitions_drive_accept_progress_and_turnin_packets() {
         OutboundMessage::Quest(message) => message.encode_exact().unwrap(),
         _ => panic!("accept sends an objective activation"),
     };
-    assert_eq!(login[1], accepted_activation);
+    assert_eq!(login[0], accepted_activation);
     match &accepted.outbound[1] {
         OutboundMessage::Quest(message) => {
             let encoded = message.encode_exact().unwrap();

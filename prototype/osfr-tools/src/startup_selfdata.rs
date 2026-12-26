@@ -848,19 +848,22 @@ fn parse_collection_rows(cursor: &mut Cursor<'_>) -> io::Result<Vec<CollectionRe
     Ok(records)
 }
 
+/// `0093c840`: one quest of the list.
+fn parse_quest_record(cursor: &mut Cursor<'_>) -> io::Result<QuestFirstRecord> {
+    Ok(QuestFirstRecord {
+        prefix: cursor.array()?,
+        reward: parse_reward_bundle(cursor)?,
+        objectives: parse_objective_list(cursor)?,
+        tail: cursor.array()?,
+    })
+}
+
 /// `00940c60` (quest manager, player `+0x1add0`): the quest list, then the 17-byte tail
 /// (completed count, selected quest, auto-switch byte, two quest limits).
 fn parse_quest_journal(cursor: &mut Cursor<'_>) -> io::Result<(Vec<QuestFirstRecord>, [u8; 17])> {
     let first_count = cursor.count(113)?;
     let first = (0..first_count)
-        .map(|_| {
-            Ok(QuestFirstRecord {
-                prefix: cursor.array()?,
-                reward: parse_reward_bundle(cursor)?,
-                objectives: parse_objective_list(cursor)?,
-                tail: cursor.array()?,
-            })
-        })
+        .map(|_| parse_quest_record(cursor))
         .collect::<io::Result<_>>()?;
     Ok((first, cursor.array()?))
 }
@@ -1191,6 +1194,37 @@ pub fn replace_quest_journal(data: &mut SelfData, span: &[u8]) -> io::Result<()>
     }
     (data.quest_records.first, data.quest_records.first_tail) = journal;
     data.quest_bindings.clear();
+    Ok(())
+}
+
+/// Add server-built quest records (`0093c840`) after the ones already listed. An id that is
+/// there stays once: the client inserts without a duplicate check (`009225d0`). The selected
+/// quest becomes `tracked` if the list holds it, else stays, else is the first one, which the
+/// client would pick itself. A malformed record is refused and `data` is left unchanged.
+pub fn append_quest_records(
+    data: &mut SelfData,
+    records: &[Vec<u8>],
+    tracked: Option<u32>,
+) -> io::Result<()> {
+    let mut first = data.quest_records.first.clone();
+    for wire in records {
+        let mut cursor = Cursor::new(wire);
+        let record = parse_quest_record(&mut cursor)?;
+        if cursor.remaining() != 0 {
+            return Err(invalid("quest record has trailing bytes"));
+        }
+        if first.iter().all(|listed| listed.quest_id() != record.quest_id()) {
+            first.push(record);
+        }
+    }
+    let listed = |id: &u32| first.iter().any(|record| record.quest_id() == *id);
+    let tail = &mut data.quest_records.first_tail;
+    let selected = u32::from_le_bytes([tail[4], tail[5], tail[6], tail[7]]);
+    let selected = (tracked.filter(listed))
+        .or(Some(selected).filter(listed))
+        .or(first.first().map(QuestFirstRecord::quest_id));
+    tail[4..8].copy_from_slice(&selected.unwrap_or(u32::MAX).to_le_bytes());
+    data.quest_records.first = first;
     Ok(())
 }
 
