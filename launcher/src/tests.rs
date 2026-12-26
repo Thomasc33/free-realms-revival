@@ -975,7 +975,7 @@ fn the_old_launchers_mute_is_undone_once_and_a_chosen_volume_stays() {
     assert_eq!(play("0.000000"), "0.000000", "now the player muted it");
 }
 
-/// Full screen starts at the screen's own size, once: any size already in the options may be the player's.
+/// Full screen starts at the screen's own size, once: any size in the options after that may be the player's.
 #[test]
 fn full_screen_takes_the_screen_s_size_only_when_the_options_have_none() {
     let scratch = Scratch::new();
@@ -993,7 +993,12 @@ fn full_screen_takes_the_screen_s_size_only_when_the_options_have_none() {
     assert_eq!(start(Some((1920, 1080))), first, "another screen later changes nothing");
     fs::remove_file(&path).unwrap();
     assert!(start(wide).contains("[Display]\nFullscreenWidth=5120\nFullscreenHeight=2160\n"), "a new install");
-    // The game's own value and a choice look the same, so both stay; so does half a choice.
+    // What the game wrote by itself under an older launcher goes, line ends and all, but only at the first start.
+    fs::remove_file(scratch.0.join(crate::MENDED)).unwrap();
+    fs::write(&path, "[Display]\r\nFullscreenWidth=1280\r\nFullscreenHeight=768\r\nWindowedWidth=1280\r\nWindowedHeight=720\r\nMode=Windowed\r\nMaximized=0\r\nMaster=1.000000\r\n").unwrap();
+    let mended = start(wide);
+    assert!(mended.contains("FullscreenWidth=5120") && !mended.contains("FullscreenWidth=1280") && !mended.contains("FullscreenHeight=768"), "{mended}");
+    // The game's own value and a choice look the same, so both stay from then on; so does half a choice.
     for kept in ["FullscreenWidth=1280\nFullscreenHeight=768\n", "FullscreenWidth=1920\nFullscreenHeight=1080\n", "FullscreenHeight=768\n"] {
         fs::write(&path, format!("{kept}WindowedWidth=1280\nWindowedHeight=720\nMode=Windowed\nMaximized=0\nMaster=1.000000\n")).unwrap();
         let after = start(wide);
