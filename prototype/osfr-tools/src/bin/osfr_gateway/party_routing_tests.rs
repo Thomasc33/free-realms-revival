@@ -728,3 +728,46 @@ fn pb3_a_guest_leaves_with_a_word_and_the_host_ends_with_one() {
     assert!(table.server.membership.parties().get(party).is_none());
     assert_ne!(instance(&table, HOST), Some(venue));
 }
+
+/// The client puts the requests of one frame into one bundle, with telemetry (family 194).
+#[test]
+fn pb3_party_requests_inside_a_bundle_are_answered_and_the_others_go_on() {
+    let Some(mut table) = table("pb3-bundle") else {
+        return;
+    };
+    let telemetry = [194, 0, 2, 1, 0, 0, 0, 0x58, 0, 0, 0];
+    let bundled = |table: &mut Table, index: usize, inner: &[&[u8]], now: u64| {
+        let children: Vec<_> = [&[&telemetry[..]], inner].concat().into_iter().map(wrap_application).collect();
+        table.dispatch(index, &osfr_tools::soe::group(&children), now);
+        table.drain(index, now)
+    };
+    let word = osfr_tools::chat::local_request;
+
+    // An ordinary house's enter and decline are the house code's, bundled or alone.
+    const HOUSE: u64 = 77;
+    let alone = table.send(STRANGER, &housing(19, HOUSE), 1_500);
+    assert!(!alone.is_empty(), "the house code answers an unknown house");
+    assert_eq!(bundled(&mut table, STRANGER, &[&housing(19, HOUSE)], 1_600), alone);
+    let alone = table.send(STRANGER, &housing(16, HOUSE), 1_700);
+    assert_eq!(bundled(&mut table, STRANGER, &[&housing(16, HOUSE)], 1_800), alone);
+
+    // The planner's click and the chosen row, the click beside a request that is not the party's.
+    let offered = bundled(&mut table, HOST, &[&click(PRESTON), &housing(19, HOUSE)], 2_000);
+    assert!(dialog(&offered).is_some(), "{offered:?}");
+    let house = table.send(HOST, &housing(19, HOUSE), 2_010);
+    assert!(house.iter().all(|reply| offered.contains(reply)), "{offered:?}");
+    assert!(zoned(&bundled(&mut table, HOST, &[&row(PRIVATE)], 2_020)));
+    let (party, venue) = the_party(&table);
+    load(&mut table, HOST, 2_500);
+
+    // The word, the decline and the accept.
+    for name in ["beta", "gamma"] {
+        let invite = word(&format!("realm party invite {name} tester"));
+        assert!(said(&bundled(&mut table, HOST, &[&invite], 3_000), "Invited"));
+    }
+    bundled(&mut table, STRANGER, &[&housing(16, party)], 3_100);
+    assert!(said(&table.drain(HOST, 3_100), "Gamma Tester declined your party invitation"));
+    let accepted = bundled(&mut table, GUEST, &[&housing(19, party)], 3_200);
+    assert!(zoned(&accepted) && said(&accepted, "Welcome to"), "{accepted:?}");
+    assert_eq!(instance(&table, GUEST), Some(venue));
+}

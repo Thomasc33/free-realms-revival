@@ -37,7 +37,7 @@ const OVER: &str = "The party is over. Thanks for coming!";
 const HOST_LEFT: &str = "The host has left, so the party is over.";
 const LEFT: &str = "You have left the party.";
 
-/// One client message, before gameplay. `true`: it was a party message and is answered.
+/// One child of a client message, before gameplay. `true`: it was a party message and is answered.
 pub(super) fn route(
     me: &mut Session,
     message: &[u8],

@@ -1791,10 +1791,22 @@ impl Session {
         {
             return Ok(());
         }
-        if party_routing::route(self, message, now_ms, world, membership, sessions)
+        // The client bundles a party request with the telemetry or poses of the same frame.
+        let sent = children.len();
+        children.retain(|child| {
+            !party_routing::route(self, child, now_ms, world, membership, sessions)
+        });
+        // The staff words see the whole message: one that came with others stays gameplay's.
+        if children.is_empty()
+            || self.fault.is_some()
             || gm_powers_routing::chat(self, message, options, now_ms, world, membership, sessions)?
         {
             return Ok(());
+        }
+        let rest;
+        if children.len() < sent {
+            rest = osfr_tools::soe::group(&children);
+            message = &rest;
         }
         let previous = self.gateway.state().clone();
         let mut staged_gateway = self.gateway.clone();
