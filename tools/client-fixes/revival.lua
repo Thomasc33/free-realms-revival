@@ -166,7 +166,11 @@ local function needs(category, id)
     return text .. " to play this."
   end
   if id == GARAGE then return "You need the Kart Driver or Demo Derby Driver job to play this." end
-  if category == BATTLES and not anyOpen(category) then
+  if category == BATTLES then
+    -- The server closes a battle only for the job or for the level.
+    if anyOpen(category) then
+      return "You need a higher level in this job to play this battle."
+    end
     return "You need a combat job to play this, for example Brawler."
   end
   return "This game is not open yet."
