@@ -6,6 +6,11 @@ use serde::{Deserialize, Serialize};
 
 /// Servers that are not favorites are forgotten after this many newer ones.
 const RECENT: usize = 12;
+/// Characters that show nothing or turn the text around: a name of them alone would be an empty row.
+const UNSEEN: [std::ops::RangeInclusive<char>; 9] = [
+    '\u{ad}'..='\u{ad}', '\u{61c}'..='\u{61c}', '\u{115f}'..='\u{1160}', '\u{180e}'..='\u{180e}', '\u{200b}'..='\u{200f}',
+    '\u{2028}'..='\u{202e}', '\u{2060}'..='\u{2069}', '\u{3164}'..='\u{3164}', '\u{feff}'..='\u{feff}',
+];
 /// The characters of a player's own name for a server.
 pub(crate) const OWN_NAME: usize = 32;
 
@@ -175,7 +180,8 @@ impl Book {
 
     /// The player's own name for a server. If it is `taken` on the list, the code of this one follows.
     pub fn call(&mut self, identity: &[u8; 32], profile: &str, own_name: &str, taken: &[String]) {
-        let plain: String = own_name.trim().chars().filter(|c| !c.is_control()).take(OWN_NAME).collect();
+        let seen = |c: &char| !c.is_control() && !UNSEEN.iter().any(|range| range.contains(c));
+        let plain: String = own_name.chars().filter(seen).skip_while(|c| c.is_whitespace()).take(OWN_NAME).collect();
         let mut name = plain.trim().to_owned();
         if name.is_empty() {
             return;
@@ -245,6 +251,11 @@ impl Book {
     pub fn name(&self, profile: &str) -> Option<&str> {
         let kept = self.kept.iter().find(|k| !profile.is_empty() && k.profile == profile)?;
         Some(kept.shown()).filter(|name| !name.is_empty())
+    }
+
+    /// What the player calls their servers, also those off the list.
+    pub fn own_names(&self) -> impl Iterator<Item = &str> {
+        self.kept.iter().map(|k| k.own_name.as_str())
     }
 
     /// The rows of the open tab: the public lists, and what the player keeps beside them.
@@ -424,6 +435,21 @@ mod tests {
         // Forgetting the recent list does not forget the login.
         book.forget_recent();
         assert!(!book.any_recent() && book.profile(&"03".repeat(32)) == Some("realm-30"));
+    }
+
+    #[test]
+    fn an_own_name_has_no_unseen_characters() {
+        let mut book = Book::default();
+        for (typed, kept) in [
+            ("\u{200b}\u{202e} \u{2066}\u{feff}", None),
+            (" \u{200f} Sam's\u{202e} realm\u{200d}\n", Some("Sam's realm")),
+            ("\u{2060}\u{3164}", Some("Sam's realm")),
+        ] {
+            book.call(&[1; 32], "realm-1", typed, &[]);
+            assert_eq!(book.name("realm-1"), kept, "{typed:?}");
+        }
+        book.call(&[1; 32], "realm-1", &"\u{200b}W".repeat(40), &[]);
+        assert_eq!(book.own_names().collect::<Vec<_>>(), ["W".repeat(OWN_NAME)]);
     }
 
     #[test]

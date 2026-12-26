@@ -15,6 +15,14 @@ const COMMON: [&str; 21] = [
     "launcher", "local", "owner", "player", "public", "realm", "server", "test", "user", "windows",
 ];
 
+/// Words that reports and logs are full of. A realm called one of them says nothing about the player. (R)
+const ORDINARY: [&str; 40] = [
+    "account", "address", "auth", "battle", "character", "client", "closed", "connection", "download", "error", "exit",
+    "failed", "file", "folder", "free", "friend", "friends", "house", "login", "map", "message", "my", "name", "network",
+    "ok", "online", "open", "play", "port", "quest", "realms", "revival", "save", "start", "the", "update", "version",
+    "warning", "window", "world",
+];
+
 #[derive(serde::Deserialize)]
 struct Rule {
     name: String,
@@ -52,6 +60,8 @@ static RULES: LazyLock<Rules> = LazyLock::new(|| {
 #[derive(Clone, Debug, Default)]
 pub struct Known {
     names: Vec<String>,
+    /// Names that go only as a whole.
+    phrases: Vec<String>,
     addresses: Vec<String>,
 }
 
@@ -87,6 +97,20 @@ impl Known {
         self.names.sort_by_key(|n| std::cmp::Reverse(n.len()));
     }
 
+    /// The player's own name for a realm, with and without the code behind it. It is made of any words, so only the
+    /// whole of it goes, and one ordinary word stays.
+    pub fn phrase(&mut self, name: &str) {
+        for part in [name, name.rsplit_once(" (").map_or(name, |(name, _)| name)] {
+            let part = part.trim().to_lowercase();
+            let short = part.chars().count() < 2 || part.chars().all(|c| c.is_ascii_digit());
+            let ordinary = [&COMMON[..], &ORDINARY[..]].iter().any(|words| words.contains(&part.as_str()));
+            if !short && !ordinary && !self.phrases.contains(&part) {
+                self.phrases.push(part);
+            }
+        }
+        self.phrases.sort_by_key(|n| std::cmp::Reverse(n.len()));
+    }
+
     /// A server's address, and its host without the port.
     pub fn address(&mut self, address: &str) {
         let host = address.rsplit_once(':').map_or(address, |(host, _)| host).trim_matches(['[', ']']);
@@ -102,6 +126,9 @@ impl Known {
         let mut text = text.to_owned();
         for address in &self.addresses {
             text = replace(&text, address, "[address]", true);
+        }
+        for phrase in &self.phrases {
+            text = replace(&text, phrase, "[name]", false);
         }
         for name in &self.names {
             // A short name can be a part of an ordinary word.
@@ -266,6 +293,23 @@ mod tests {
         assert_eq!(public_text("name", &odd), "[name]");
         assert_eq!(public_text("[name]", &odd), "[name]");
         assert!(!Known::from_this_pc().names.is_empty());
+    }
+
+    #[test]
+    fn a_realms_own_name_goes_only_as_a_whole() {
+        let mut known = Known::default();
+        for name in ["Free Realms Revival", "Error", "world", "Sam's realm (1111-2222-3333-4444)", "Ann", "", "7"] {
+            known.phrase(name);
+        }
+        for (from, to) in [
+            ("FREE realms revival is up", "[name] is up"),
+            ("Free Realms runs, the revival too", "Free Realms runs, the revival too"),
+            ("auth_error: Error 7 in the world", "auth_error: Error 7 in the world"),
+            ("sam's realm, Sam's realm (1111-2222-3333-4444)", "[name], [name]"),
+            ("Ann planned it", "[name] planned it"),
+        ] {
+            assert_eq!(public_text(from, &known), to);
+        }
     }
 
     #[test]

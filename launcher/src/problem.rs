@@ -93,18 +93,17 @@ impl Launcher {
         for server in self.servers.iter().filter(|server| !strangers::on_this_pc(&server.address)) {
             known.address(&server.name);
             known.address(&server.address);
-            if let Some(name) = self.book.name(&server.profile_id) {
-                known.name(name);
-            }
         }
-        for address in [&self.join_address, &self.join_broker, &self.host_public, &self.realm_name] {
+        // Also those of realms on this PC or off the list. A public name is no secret.
+        let own_names = self.book.own_names().chain([self.join_own_name.as_str(), self.realm_name.as_str()]);
+        own_names.for_each(|name| known.phrase(name));
+        for address in [&self.join_address, &self.join_broker, &self.host_public] {
             known.address(address);
         }
         if let Some(address) = self.host_address {
             known.address(&address.to_string());
         }
         known.name(&self.join_handle);
-        known.name(&self.join_own_name);
         self.approved.iter().flat_map(|names| names.lines()).for_each(|name| known.name(name));
         if let Some(root) = &self.launcher_dir {
             character_names(root, &mut known);
@@ -370,6 +369,24 @@ mod tests {
             let title = &app.problem.ready.as_ref().unwrap().0;
             assert!(!title.contains("rowan"), "{title}");
         }
+    }
+
+    #[test]
+    fn the_players_own_realm_names_stay_out_of_a_report_and_public_ones_may_stay() {
+        let mut app = app();
+        let public = osfr_launcher::directory::Listing { identity: "02".repeat(32), name: "Kart Error".into(), ..Default::default() };
+        app.book.toggle(&public);
+        for (n, address, own_name) in [(1, "127.0.0.1", "Attic Box"), (2, "203.0.113.2", ""), (3, "203.0.113.3", "Sam's realm")] {
+            let id = format!("realm-{n}");
+            let profile = auth::Profile::new(&id, "zed", &format!("{address}:20043"), [n; 32], "zed").unwrap();
+            app.add_server(&JoinedRealm { profile, address: format!("{address}:20042"), public_key: String::new() });
+            app.book.call(&[n; 32], &id, own_name, &[]);
+        }
+        app.realm_name = "Pine Lodge".into();
+        app.problem.words = "attic box, Sam's realm and Pine Lodge show auth_error, Kart Error too".into();
+        app.prepare_report();
+        let (_, text) = app.problem.ready.clone().unwrap();
+        assert!(text.contains("[name], [name] and [name] show auth_error, Kart Error too"), "{text}");
     }
 
     #[test]
