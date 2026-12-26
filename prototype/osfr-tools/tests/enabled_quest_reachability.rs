@@ -1092,16 +1092,15 @@ fn a_malformed_enabled_row_is_rejected_or_reported() {
     assert!(catalogue.giver_violations().is_empty());
 
     // A title above i32::MAX would wrap negative in the client's title fields;
-    // the loader accepts it, so the audit must catch it.
+    // the loader refuses it on an enabled quest, by the quest's id and the field.
     let wrapped_title = fixture("wrapped-title", Defect::WrappedTitle);
-    let catalogue = Catalogue::load(wrapped_title.path()).expect("the wrapped-title fixture loads");
-    let violations = catalogue.reward_violations();
+    let error = Catalogue::load(wrapped_title.path())
+        .err()
+        .expect("the wrapped-title fixture is refused")
+        .to_string();
     assert!(
-        violations.iter().any(|violation| {
-            violation.starts_with(&format!("quest {FIXTURE_DEFECT}:"))
-                && violation.contains("outside 1..=i32::MAX")
-        }),
-        "wrapped title was not reported: {violations:?}"
+        error.contains(&format!("quest {FIXTURE_DEFECT}:")) && error.contains("title_string_id"),
+        "the refusal names neither the quest nor the field: {error}"
     );
 
     // A disabled prerequisite makes the dependant unreachable: it is recorded
