@@ -19,6 +19,12 @@ impl Gameplay {
             let worn = self.inventory.equipped_passives(profile, level);
             let tool = encounter.set_worn_job(profile, level, combat, worn, &mut out.replies);
             self.consumable_effects.sync_tool(encounter.stat_owner(), tool, &mut out.replies);
+            let owner = encounter.stat_owner();
+            if owner != 0 {
+                use crate::encounter::wire::{StatValue, stats};
+                let rows = encounter.vital_stats().map(|(id, value)| (id, StatValue::Int(value)));
+                out.replies.push(stats(owner, &rows));
+            }
             self.health_synced = true;
         }
         self.sync_weapon();
@@ -53,5 +59,11 @@ impl Gameplay {
     pub fn startup_health(&self) -> Option<(u32, u32)> {
         let encounter = self.encounter.as_ref().filter(|_| self.health_synced)?;
         Some(encounter.player_health())
+    }
+
+    /// The same health and the energy as stats for the profile page, for a reload whose world
+    /// entry does not sync the level (a house, a minigame). At login the sync itself sends them.
+    pub(crate) fn startup_stats(&self) -> Option<[(i32, i32); 2]> {
+        Some(self.encounter.as_ref().filter(|_| self.health_synced)?.vital_stats())
     }
 }

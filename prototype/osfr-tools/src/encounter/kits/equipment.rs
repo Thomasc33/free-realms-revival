@@ -46,6 +46,13 @@ impl EncounterEngine {
         self.fight_state.player_guid
     }
 
+    /// Maximum health and energy as rows (id, value) of the player's own stats (38/7). The profile page
+    /// reads its rows from the client's stat map (`00c8eb50` -> `00a12aa0`) and shows 0 for a
+    /// stat nobody sent; the bars have their own packets (38/1, 38/13).
+    pub(crate) fn vital_stats(&self) -> [(i32, i32); 2] {
+        [(1, self.max_health as i32), (5, self.energy_max())]
+    }
+
     /// Recompute from the active outfit, never a saved stack of bonuses. The inventory
     /// validates one owned instance per slot; weapon Power already scales in KitTable::tier.
     pub(crate) fn set_worn_job(

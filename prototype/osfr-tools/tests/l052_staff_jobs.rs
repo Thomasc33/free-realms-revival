@@ -17,7 +17,7 @@ use osfr_tools::{
     startup_selfdata::{JobProfile, parse_self},
 };
 use serde_json::{Value, json};
-use std::{fs, path::PathBuf};
+use std::{collections::BTreeMap, fs, path::PathBuf};
 
 const REFEREE: i32 = 58;
 const ENFORCER: i32 = 20;
@@ -365,6 +365,32 @@ fn experience_paid_while_a_staff_job_is_worn_goes_to_the_real_job() {
     assert_eq!(profiles["experience"], json!({real_job.to_string(): 200}));
     let unlocked = profiles["unlocked"].as_array().unwrap();
     assert!(!unlocked.contains(&json!(REFEREE)) && !unlocked.contains(&json!(ENFORCER)));
+}
+
+/// The last value each integer stat of `guid` got from the 38/7 updates among `replies`.
+fn own_stats(replies: &[Vec<u8>], guid: u64) -> BTreeMap<i32, i32> {
+    let mut stats = BTreeMap::new();
+    for reply in replies.iter().filter(|r| r.len() > 23 && r[7..11] == [38, 0, 7, 0]) {
+        if reply[11..19] == guid.to_le_bytes() {
+            let rows = (0..dword(reply, 19) as usize).map(|row| 23 + row * 12);
+            stats.extend(rows.filter(|&at| dword(reply, at + 4) == 0).map(|at| (dword(reply, at), dword(reply, at + 8))));
+        }
+    }
+    stats
+}
+
+/// The profile page of a new character reads stats 1 and 5: the bars' own maximum numbers.
+#[test]
+fn a_new_characters_profile_page_shows_true_health_and_energy() {
+    let fixture = Fixture::new("profile-page");
+    for account in [PLAYER, ADMIN] {
+        let (gateway, replies) = fixture.log_in(account);
+        let last = |head: [u8; 4]| replies.iter().rfind(|r| r.len() > 18 && r[7..11] == head).unwrap();
+        let (health, energy) = (dword(last([38, 0, 1, 0]), 15), dword(last([38, 0, 13, 0]), 15));
+        assert!(health > 0 && energy > 0);
+        let stats = own_stats(&replies, gateway.snapshot().character.guid);
+        assert_eq!((stats.get(&1), stats.get(&5)), (Some(&health), Some(&energy)));
+    }
 }
 
 #[test]

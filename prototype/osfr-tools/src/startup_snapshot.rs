@@ -380,7 +380,7 @@ impl StartupSnapshot {
             41 => world::build_welcome_screen(&self.world.welcome_screen),
             42 => catalogues::build_opcode_14_marker(),
             43 => startup_messages::build_done_sending_preload_characters(),
-            44 => self.build_stats(character_guid),
+            44 => self.build_stats(character_guid, &[]),
             45 => world::build_motd(&self.world.motd),
             _ => return Err(invalid("startup message index is outside 0..46")),
         };
@@ -488,7 +488,12 @@ impl StartupSnapshot {
         })
     }
 
-    fn build_stats(&self, character_guid: u64) -> Vec<u8> {
+    /// The snapshot's stats, then the live integer ones as (id, value).
+    pub(crate) fn build_stats(&self, character_guid: u64, live: &[(i32, i32)]) -> Vec<u8> {
+        let live = live.iter().map(|&(id, value)| catalogues::CharacterStat {
+            id,
+            value: catalogues::StatValue::Integer(value),
+        });
         let stats = self
             .character
             .stats
@@ -500,6 +505,7 @@ impl StartupSnapshot {
                     _ => catalogues::StatValue::Float(f32::from_bits(stat.value_bits)),
                 },
             })
+            .chain(live)
             .collect::<Vec<_>>();
         catalogues::build_stat_update(catalogues::StatUpdate {
             target_guid: character_guid,
