@@ -899,6 +899,13 @@ mod tests {
         let config = SoloConfig { content: none(), terrain: None, client: none(), state: folder.join("state"), device: folder };
         worlds::begin(&config);
         let realm = Realm { login: place, broker: place, server_id: [1; 32], handle: "somebody".into(), key: [2; 32], login_key: [3; 16] };
+        let listed = |who| {
+            worlds::go(Some(Trip { realm: realm.clone(), who, name: "Willow Fern".into() }));
+            worlds::take_wanted();
+            worlds::Book::open(&config.device).unwrap().worlds.iter().map(|world| world.character).collect::<Vec<_>>()
+        };
+        assert!(listed(None).is_empty(), "nobody is there yet");
+        assert_eq!(listed(Some(4)), [4], "before the server lets them in");
         let mut session = Session {
             jobs: Some(jobs),
             news,

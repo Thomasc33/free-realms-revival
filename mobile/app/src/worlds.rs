@@ -65,8 +65,12 @@ pub fn folder() -> Option<PathBuf> {
     config().map(|config| session::folder(&config).to_owned())
 }
 
-/// Go to somebody's world, or home with `None`.
+/// Go to somebody's world, or home with `None`. A character who is there already puts the world on the list
+/// now, so that a player who is refused finds it.
 pub fn go(trip: Option<Trip>) {
+    if let Some(trip) = &trip {
+        list(trip);
+    }
     travel(|travel| travel.wanted = Some(trip));
 }
 
