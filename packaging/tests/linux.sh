@@ -33,10 +33,10 @@ for _ in $(seq 60); do
 done
 sleep 10
 import -window root "$picture.png"
+# Ubuntu 24.04's xdotool cannot tell the class yet: WM_CLASS = "instance", "class". Asked while the window is still there.
+[ -z "$window" ] || xprop -id "$window" -notype WM_CLASS | sed -n 's/^WM_CLASS = .*, "\(.*\)"$/\1/p'
 kill "$job" 2>/dev/null
 [ -n "$window" ] || { echo 'the launcher window did not open' >&2; cat "$picture.txt" >&2; exit 1; }
-# Ubuntu 24.04's xdotool cannot tell the class yet: WM_CLASS = "instance", "class"
-xprop -id "$window" -notype WM_CLASS | sed -n 's/^WM_CLASS = .*, "\(.*\)"$/\1/p'
 WINDOW
 chmod +x "$results/window.sh"
 opens() {
