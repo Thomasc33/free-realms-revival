@@ -13,6 +13,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SERVER = ROOT / "prototype/osfr-tools"
 KNOWN = SERVER / "tests/needs-lab.txt"
+LAB = ROOT.parent / "lab"
+# What some tests read instead of their usual folder in the lab.
+PLACES = {
+    "OSFR_OPENING_REFERENCE": "references/rust-opening-cooking-original-assets",
+    "OSFR_VENDOR_CONTENT": "reports/round70-native-20261016T061000Z/content",
+}
 LIMIT = 900  # seconds for one test program
 WHOLE = "(the whole program)"
 
@@ -80,6 +86,7 @@ def read_result(code: int | None, said: str) -> dict[str, str]:
 
 def run(part: int, parts: int, out: Path) -> None:
     env = dict(os.environ, CARGO_MANIFEST_DIR=str(SERVER), PYTHON=sys.executable)
+    env |= {name: str(LAB / place) for name, place in PLACES.items() if (LAB / place).is_dir()}
     programs, missing = build(part, parts)
     nothing = {"passed": [], "failed": {WHOLE: "does not compile, see the log of this part"}, "ignored": 0, "seconds": 0}
     result = {name: nothing for name in missing}
