@@ -126,7 +126,8 @@ Before you go public, know this:
 - What the old game sends is not scrambled.
 - Use a rented server or a spare computer, not the one with your photos and passwords.
 
-Open only these ports, and nothing else: **UDP 20041**, **UDP 20042** and **TCP 20043**.
+Open only these ports, and nothing else: **UDP 20041**, **UDP 20042**, **TCP 20043** and **TCP 17782**. The last one is for the
+card game: if it stays closed, players who join cannot play cards, and the rest works.
 
 On a public server only people you invited can make an account. `setup --anyone` changes that.
 
