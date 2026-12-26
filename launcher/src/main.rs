@@ -692,6 +692,9 @@ pub(crate) struct Launcher {
     server_job: Option<ServerJob>,
     launcher_update: Option<LauncherOffer>,
     launcher_update_rx: Option<mpsc::Receiver<Result<Option<(String, String)>, String>>>,
+    update_asked: Option<Instant>,
+    /// The version that the player put off with "Later": not offered again before the next start.
+    update_later: Option<String>,
     /// A79: PLAY found no server and started its download; a successful install starts the realm.
     play_after_server: bool,
     message: String,
@@ -827,6 +830,8 @@ impl Launcher {
             server_job: None,
             launcher_update: None,
             launcher_update_rx: None,
+            update_asked: None,
+            update_later: None,
             play_after_server: false,
             message: INTRO.into(),
             screenshot,
@@ -877,21 +882,40 @@ impl Launcher {
             news_ctx.request_repaint();
         });
         if self.screenshot.is_none() {
-            let (tx, rx) = mpsc::channel();
-            self.launcher_update_rx = Some(rx);
-            let ctx = ctx.clone();
-            std::thread::spawn(move || {
+            std::thread::spawn(|| {
                 if let Ok(exe) = std::env::current_exe() {
                     release::remove_old_launcher(&exe);
                     release::refresh_licenses(&exe);
                 }
-                let _ = tx.send(release::launcher_offer(
-                    &ReleaseSource::launcher(),
-                    env!("CARGO_PKG_VERSION"),
-                    &AtomicBool::new(false),
-                ));
-                ctx.request_repaint();
             });
+            self.look_for_update(ctx);
+        }
+    }
+
+    fn look_for_update(&mut self, ctx: &egui::Context) {
+        let (tx, rx) = mpsc::channel();
+        self.launcher_update_rx = Some(rx);
+        self.update_asked = Some(Instant::now());
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(release::launcher_offer(
+                &ReleaseSource::launcher(),
+                env!("CARGO_PKG_VERSION"),
+                &AtomicBool::new(false),
+            ));
+            ctx.request_repaint();
+        });
+    }
+
+    /// A launcher that stays open hears of a new version too, but not of one the player has put off.
+    fn look_again(&mut self, ctx: &egui::Context) {
+        /// (R) A few times in a day.
+        const EVERY: Duration = Duration::from_secs(4 * 3600);
+        let Some(asked) = self.update_asked else { return };
+        match EVERY.checked_sub(asked.elapsed()) {
+            Some(rest) if !rest.is_zero() => ctx.request_repaint_after(rest),
+            _ if self.launcher_update.is_none() && self.launcher_update_rx.is_none() => self.look_for_update(ctx),
+            _ => (),
         }
     }
 
@@ -2470,9 +2494,10 @@ impl eframe::App for Launcher {
         }
         if let Some(result) = take_reply(&mut self.launcher_update_rx) {
             match result {
-                Ok(found) => self.launcher_update = found.map(|(tag, notes)| LauncherOffer {
-                    tag, notes, state: UpdateState::Offered,
-                }),
+                Ok(found) => {
+                    let new = found.filter(|(tag, _)| self.update_later.as_ref() != Some(tag));
+                    self.launcher_update = new.map(|(tag, notes)| LauncherOffer { tag, notes, state: UpdateState::Offered });
+                }
                 Err(error) => {
                     log::warn!("Could not check for launcher updates: {error}");
                     if error.ends_with(release::NOT_FOR_THIS_COMPUTER) {
@@ -2481,6 +2506,7 @@ impl eframe::App for Launcher {
                 }
             }
         }
+        self.look_again(ctx);
         self.poll_launcher_update(ctx);
         self.navigation(ctx);
         self.poll_patch();

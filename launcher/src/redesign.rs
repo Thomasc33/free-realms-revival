@@ -1197,7 +1197,7 @@ impl Launcher {
         if update {
             self.start_launcher_update(ctx);
         } else if !installing && (later || ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))) {
-            self.launcher_update = None;
+            self.update_later = self.launcher_update.take().map(|offer| offer.tag);
         }
     }
 
