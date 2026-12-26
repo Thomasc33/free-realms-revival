@@ -332,6 +332,15 @@ fn a_crab_record_is_vanity_with_no_tricks() {
     assert!(record.tricks_34.is_empty());
 }
 
+/// The first quest's dog has a key for a client text (75051, "Pet: Dog: Small Floppy: solid-tan"); the
+/// list shows the record's own name first. A pet whose item has a real name keeps the item's text.
+#[test]
+fn an_unnamed_adoption_animal_is_listed_by_breed_and_kind() {
+    let (_, dog) = adopt(23_901, 0);
+    assert_eq!((dog.name.as_str(), dog.name_text_1c), ("Small Floppy Dog", 75_051));
+    assert_eq!(adopt(CHAR_ITEM, 0).1.name, "");
+}
+
 /// F767: the sex column is the client's bool: Models.txt GENDER 2 (female) is true, 1 (male) and
 /// none false. York (item 23930, model 364) is the recorded sample's female pet.
 #[test]

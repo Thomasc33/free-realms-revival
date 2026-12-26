@@ -3950,7 +3950,13 @@ fn append_pet_record(out: &mut Vec<u8>, pet: &Pet, content: &PetContent) {
         put_u32(out, class.id as u32);
         put_u32(out, class.unknown as u32);
     }
-    put_string(out, &pet.name);
+    // The list shows the record's own name and falls back to the item's text (`00ccc680`), which is a
+    // key for the Adoption Center animals: an unnamed one is listed as it is called in the world.
+    let shown = item.map(|item| (item, shown_item_name(&item.name)));
+    match shown {
+        Some((item, shown)) if pet.name.is_empty() && shown != item.name => put_string(out, &shown),
+        _ => put_string(out, &pet.name),
+    }
     put_u32(out, item.map_or(0, |item| item.name_id) as u32);
     let tint = pet
         .tint
