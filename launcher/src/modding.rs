@@ -500,7 +500,7 @@ mod tests {
         assert!(modding.agreed("a:1", |_, _| ()).unwrap().packs.is_empty());
     }
 
-    use crate::redesign::update_popup_tests::{caption, click, frame};
+    use super::super::{Server, TEST_LOGIN, redesign::update_popup_tests::{caption, click, frame}};
     use osfr_launcher::Protection::{Off, Required};
 
     /// Two realms of other people, with the first one selected.
@@ -516,10 +516,10 @@ mod tests {
         app.selected = app.servers.len();
         for address in ["203.0.113.7:20042", "203.0.113.8:20042"] {
             app.strangers.known.insert(address.into(), "07".repeat(32));
-            app.servers.push(crate::Server {
+            app.servers.push(Server {
                 name: address.into(),
                 address: address.into(),
-                profile_id: crate::TEST_LOGIN.into(),
+                profile_id: TEST_LOGIN.into(),
                 patch: Default::default(),
             });
         }

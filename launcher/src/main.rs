@@ -307,9 +307,6 @@ fn size_trouble() -> Option<&'static str> {
     *SIZE_TROUBLE.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Everything a start changes in the client, while no other launcher does. The game's own files as
-/// they were before the last start's mods, first of all: what comes after may add to the same files.
-/// Trouble with a single step never stops play.
 /// Tests only: a login that is not on the disk, of a server that does not answer.
 #[cfg(test)]
 const TEST_LOGIN: &str = "test-login";
@@ -322,6 +319,9 @@ fn saved_login(id: &str) -> Result<auth::Profile, AuthError> {
     auth::load_profile(id)
 }
 
+/// Everything a start changes in the client, while no other launcher does. The game's own files as
+/// they were before the last start's mods, first of all: what comes after may add to the same files.
+/// Trouble with a single step never stops play.
 fn prepare_client(
     client: &Path,
     content: Option<&Path>,
