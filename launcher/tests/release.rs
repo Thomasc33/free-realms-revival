@@ -288,6 +288,36 @@ fn first_install_downloads_verifies_and_marks_the_release() {
     assert_eq!(hidden, [".osfr-release.json", ".osfr-release.json.sig"]);
 }
 
+/// Many files come at once: each is whole, all are counted once, and the numbers only grow.
+#[test]
+fn many_files_come_together_and_the_progress_only_grows() {
+    let (folder, site) = (Folder::new(), Site::new());
+    let names: Vec<String> = (0..40).map(|n| format!("content/deep/{}/{n}.bin", n % 3)).collect();
+    let bodies: Vec<Vec<u8>> = (0..40).map(|n| vec![n as u8; 1 + n * n * 40]).collect();
+    let files: Vec<(&str, &[u8])> = names.iter().map(String::as_str).zip(bodies.iter().map(Vec::as_slice)).collect();
+    site.publish("v1", &files, None);
+    let total: u64 = bodies.iter().map(|body| body.len() as u64).sum();
+    let (mut last, mut end) = (0, 0);
+    let outcome = release::sync(&folder.server(), &site.source(), false, &AtomicBool::new(false), |p| {
+        if p.phase == "Downloading" {
+            assert!(p.bytes_done >= last && p.bytes_done <= p.bytes_total);
+            (last, end) = (p.bytes_done, p.files_done);
+        }
+    })
+    .unwrap();
+    assert_eq!((outcome.files_downloaded, outcome.bytes_downloaded), (40, total));
+    assert_eq!((last, end), (total, 40));
+    for (path, bytes) in files {
+        assert_eq!(fs::read(folder.server().join(path)).unwrap(), bytes);
+    }
+    // One that stays wrong ends all of them, and what came stays for the next try.
+    let other = Folder::new();
+    let corrupt = names[39].clone();
+    site.publish("v1", &names.iter().map(String::as_str).zip(bodies.iter().map(Vec::as_slice)).collect::<Vec<_>>(), Some(&corrupt));
+    assert!(site.sync(&other.server()).unwrap_err().contains("SHA-256"));
+    assert!(other.server().join(".update-stage").is_dir() && !other.server().join("content").exists());
+}
+
 #[test]
 fn up_to_date_is_a_no_op_that_downloads_nothing() {
     let (folder, site) = (Folder::new(), Site::new());

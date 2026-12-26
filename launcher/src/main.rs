@@ -137,6 +137,7 @@ struct ServerJob {
     shown: String,
     /// The message line before the check began, restored when the server is already current.
     before: String,
+    pace: download::Pace,
 }
 
 /// The message line for a server job: `done` is its result once it has finished. `None` means
@@ -145,39 +146,39 @@ fn server_message(
     had_server: bool,
     progress: &Progress,
     done: Option<&Result<release::Outcome, String>>,
+    pace: &download::Pace,
 ) -> Option<String> {
-    let megabytes = |bytes: u64| format!("{:.1} MB", bytes as f64 / 1_048_576.0);
     let reason = |error: &str| error.trim_end_matches('.').to_owned();
     Some(match done {
         Some(Ok(outcome)) if !outcome.installed => return None,
         Some(Ok(outcome)) if had_server => format!(
-            "Local server updated to {}. Press PLAY NOW! when you are ready.",
+            "Your own world was updated to {}. Press PLAY NOW! when you are ready.",
             outcome.tag
         ),
         Some(Ok(outcome)) => format!(
-            "Local server {} installed. Press PLAY NOW! to start it.",
+            "Your own world is here ({}). Press PLAY NOW! to start it.",
             outcome.tag
         ),
         Some(Err(error)) if error == osfr_launcher::DISK_FULL => error.clone(),
         Some(Err(error)) if had_server => format!(
-            "Could not check for a server update ({}). Using the installed server.",
+            "Could not check for an update of your own world ({}). You can play what is installed.",
             reason(error)
         ),
-        Some(Err(error)) => format!("Could not download the local server ({}).", reason(error)),
+        Some(Err(error)) => format!("Could not download your own world ({}). PLAY NOW! tries again.", reason(error)),
         None => {
             // Short: it has one line beside the buttons, also in the smallest window.
             match progress.phase {
-                "Update available" if had_server => "A server update is available.".into(),
-                "Update available" => "Downloading the local server...".into(),
-                "Installing" => "Installing the server files...".into(),
-                "Verifying" | "Downloading" if progress.files_total > 0 => format!(
-                    "{}: {}% of {}",
-                    if had_server { "Server update" } else { "Local server" },
-                    progress.bytes_done * 100 / progress.bytes_total.max(1),
-                    megabytes(progress.bytes_total)
-                ),
-                "Verifying" => "Checking the server files...".into(),
-                _ => "Checking for a server update...".into(),
+                "Update available" if had_server => "An update of your own world is available.".into(),
+                "Update available" => "Downloading your own world...".into(),
+                "Installing" => "Installing your own world...".into(),
+                "Verifying" | "Downloading" if progress.files_total > 0 => {
+                    let name = if had_server { "World update" } else { "Your world" };
+                    let size = download::amount(progress.bytes_done, progress.bytes_total);
+                    let rest = pace.words(progress.bytes_total.saturating_sub(progress.bytes_done));
+                    format!("{name}: {size}{}", rest.map_or_else(String::new, |rest| format!(", {rest}")))
+                }
+                "Verifying" => "Checking the files of your own world...".into(),
+                _ => "Checking for an update of your own world...".into(),
             }
         }
     })
@@ -1086,7 +1087,7 @@ impl Launcher {
         };
         if self.server_job.is_some() {
             self.message =
-                "The local server is being checked or downloaded. Try again in a moment.".into();
+                "Your own world is still being checked or downloaded. Try again in a moment.".into();
             return;
         }
         let mut local = LocalSettings::packaged(&root);
@@ -1261,6 +1262,7 @@ impl Launcher {
             had_server,
             shown: String::new(),
             before: self.message.clone(),
+            pace: Default::default(),
         });
     }
 
@@ -1362,7 +1364,14 @@ impl Launcher {
             Err(mpsc::TryRecvError::Empty) => None,
         };
         let progress = job.progress.lock().map(|p| p.clone()).unwrap_or_default();
-        let text = server_message(job.had_server, &progress, done.as_ref());
+        if progress.phase == "Downloading" {
+            job.pace.note(self.started.elapsed().as_secs_f64(), progress.bytes_done);
+        }
+        let paused = done.is_some() && job.cancel.load(Ordering::Relaxed);
+        let mut text = server_message(job.had_server, &progress, done.as_ref(), &job.pace).filter(|_| !paused);
+        if self.client_job.is_some() && matches!(&done, Some(Ok(outcome)) if outcome.installed) {
+            text = Some("Your own world is here. The game itself is still on its way.".into());
+        }
         // Progress only rewrites the line while it still shows this job's own text; the final
         // result always lands. An up-to-date check puts back what was there before.
         let ours = job.shown.is_empty() || self.message == job.shown;
@@ -1371,7 +1380,7 @@ impl Launcher {
                 job.shown = text.clone();
                 self.message = text;
             }
-            None if ours => self.message = job.before.clone(),
+            None if ours && !paused => self.message = job.before.clone(),
             _ => (),
         }
         if let Some(result) = done {
@@ -1452,6 +1461,16 @@ impl Launcher {
             result,
             progress,
         });
+        self.bring_own_world();
+    }
+
+    /// With the game comes the player's own world, so that PLAY NOW! means play. Not while characters from another
+    /// install may still come in, with their server. PLAY gets it otherwise.
+    fn bring_own_world(&mut self) {
+        let missing = self.launcher_dir.as_ref().is_some_and(|root| !LocalSettings::packaged(root).missing().is_empty());
+        if missing && !self.runner.busy() && !self.runner.offering() {
+            self.start_server_job(true);
+        }
     }
 
     fn poll_client(&mut self) {
@@ -1473,7 +1492,14 @@ impl Launcher {
                 Ok((_, Ok(_))) if client_folder_ok(&folder) => {
                     self.client = folder.into_owned();
                     self.download_pending = false;
-                    "Ready to play!".into()
+                    match &mut self.server_job {
+                        Some(server) => {
+                            // Its own words come after these.
+                            server.shown = "The game is here. Your own world is still on its way.".into();
+                            server.shown.clone()
+                        }
+                        None => "Ready to play!".into(),
+                    }
                 }
                 Ok((_, Ok(_))) => "FreeRealms.exe is missing. Resume to check the download.".into(),
                 Ok((_, Err(error))) | Err(error) => error,
@@ -2992,7 +3018,7 @@ mod tests {
         }
         assert!(app.server_job.is_none());
         assert!(
-            app.message.contains("Could not download the local server"),
+            app.message.contains("Could not download your own world"),
             "{}",
             app.message
         );
@@ -3043,12 +3069,13 @@ mod tests {
                 had_server: false,
                 shown: String::new(),
                 before: String::new(),
+                pace: Default::default(),
             });
             app.play_after_server = play;
             app.poll_server();
         };
         finish(&mut app, Ok(outcome()), false);
-        assert!(app.message.contains("v2 installed"), "{}", app.message);
+        assert!(app.message.contains("is here (v2)"), "{}", app.message);
         finish(&mut app, Err("offline".into()), true);
         assert!(app.message.contains("Could not download"), "{}", app.message);
         assert!(!app.play_after_server);
@@ -3068,21 +3095,21 @@ mod tests {
         };
         let mut progress = Progress::default();
         let say = |had, progress: &Progress, done: Option<Result<release::Outcome, String>>| {
-            server_message(had, progress, done.as_ref())
+            server_message(had, progress, done.as_ref(), &Default::default())
         };
         progress.phase = "Update available";
         assert_eq!(
             say(true, &progress, None).unwrap(),
-            "A server update is available."
+            "An update of your own world is available."
         );
         progress.phase = "Downloading";
         (progress.files_done, progress.files_total) = (1, 4);
         (progress.bytes_done, progress.bytes_total) = (1 << 20, 4 << 20);
         assert_eq!(
             say(true, &progress, None).unwrap(),
-            "Server update: 25% of 4.0 MB"
+            "World update: 1 of 4 MB"
         );
-        assert_eq!(say(false, &progress, None).unwrap(), "Local server: 25% of 4.0 MB");
+        assert_eq!(say(false, &progress, None).unwrap(), "Your world: 1 of 4 MB");
         assert_eq!(say(true, &progress, Some(Ok(outcome(false)))), None);
         assert!(
             say(true, &progress, Some(Ok(outcome(true))))
@@ -3092,7 +3119,7 @@ mod tests {
         assert!(
             say(false, &progress, Some(Ok(outcome(true))))
                 .unwrap()
-                .contains("v2 installed")
+                .contains("is here (v2)")
         );
         let offline = say(
             true,
@@ -3100,7 +3127,7 @@ mod tests {
             Some(Err("Patch connection failed.".into())),
         )
         .unwrap();
-        assert!(offline.contains("Using the installed server"), "{offline}");
+        assert!(offline.contains("You can play what is installed"), "{offline}");
         let first = say(
             false,
             &progress,
@@ -3108,7 +3135,7 @@ mod tests {
         )
         .unwrap();
         assert!(
-            first.starts_with("Could not download the local server"),
+            first.starts_with("Could not download your own world"),
             "{first}"
         );
     }

@@ -2557,10 +2557,13 @@ pub(super) mod update_popup_tests {
         let before = place(&mut app);
         let progress = Progress { phase: "Downloading", files_total: 23_456, files_done: 12_345, bytes_done: 999 << 20, bytes_total: 1_999 << 20, ..Default::default() };
         for had_server in [false, true] {
-            let text = server_message(had_server, &progress, None).unwrap();
+            let mut pace = download::Pace::default();
+            pace.note(0.0, 0);
+            pace.note(10.0, 987_000_000);
+            let text = server_message(had_server, &progress, None, &pace).unwrap();
             app.message.clone_from(&text);
             let (_, waiting) = mpsc::channel();
-            app.server_job = Some(ServerJob { cancel: Arc::default(), result: waiting, progress: Arc::default(), had_server, shown: text.clone(), before: String::new() });
+            app.server_job = Some(ServerJob { cancel: Arc::default(), result: waiting, progress: Arc::default(), had_server, shown: text.clone(), before: String::new(), pace });
             assert_eq!(place(&mut app), before);
             let drawn = frame(&ctx, &mut app, vec![]);
             assert!(caption(&drawn, &text).is_some());

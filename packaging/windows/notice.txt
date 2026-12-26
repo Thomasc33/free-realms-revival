@@ -4,7 +4,7 @@ WHAT THIS INSTALLS
 Only the launcher, for your Windows account. No administrator password is needed.
 
 THE GAME IS NOT IN THIS INSTALLER
-On first run, the launcher downloads the game (about 3 GB) from the fan community's host.
+On first run, the launcher downloads the game (about 3 GB, which then takes 5 GB on your disk) from the fan community's host, and your own world (under 1 GB) from the project's page.
 
 SERVERS ARE RUN BY STRANGERS
 You can play on your own PC, or join servers that other people run. Those people are strangers to you and to this project, and being on the server list does not mean we checked them or trust them. Do not tell anyone in the game your real name, address, school or phone number, or any password. If you are a child, ask a parent before you join a server.

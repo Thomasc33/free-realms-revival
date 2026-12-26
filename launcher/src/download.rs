@@ -6,6 +6,59 @@ use super::*;
 pub(super) struct Trail {
     sheet: Option<egui::TextureHandle>,
     jumped: [Option<f64>; 2],
+    pace: Pace,
+}
+
+/// How fast a download goes, from its last seconds.
+#[derive(Default)]
+pub(super) struct Pace(std::collections::VecDeque<(f64, u64)>);
+
+impl Pace {
+    /// (R) Seconds: long enough to be calm, short enough to follow a change of the line.
+    const WINDOW: f64 = 20.0;
+    /// (R) Before that there is nothing to say.
+    const LEAST: f64 = 4.0;
+
+    /// `done` bytes are here at `time`.
+    pub(super) fn note(&mut self, time: f64, done: u64) {
+        if self.0.back().is_some_and(|&(_, last)| done < last) {
+            self.0.clear(); // another part, or a file that starts again
+        }
+        if self.0.back().is_none_or(|&(at, _)| time - at >= 0.5) {
+            self.0.push_back((time, done));
+        }
+        while self.0.front().is_some_and(|&(at, _)| time - at > Self::WINDOW) {
+            self.0.pop_front();
+        }
+    }
+
+    /// Bytes in a second. None while nothing is known, or nothing comes.
+    fn speed(&self) -> Option<f64> {
+        let (&(from, first), &(to, last)) = (self.0.front()?, self.0.back()?);
+        (to - from >= Self::LEAST && last > first).then(|| (last - first) as f64 / (to - from))
+    }
+
+    /// "8.2 MB/s, 3 min left", or nothing yet. Short: it shares one line with the buttons.
+    pub(super) fn words(&self, left: u64) -> Option<String> {
+        self.speed().map(|speed| format!("{:.*} MB/s, {}", usize::from(speed < 1e7), speed / 1e6, self::left(left as f64 / speed)))
+    }
+}
+
+fn left(seconds: f64) -> String {
+    match seconds / 60.0 {
+        minutes if minutes < 1.0 => "under 1 min left".into(),
+        minutes if minutes < 90.0 => format!("{} min left", minutes.ceil()),
+        minutes => format!("{} hours left", (minutes / 60.0).round()),
+    }
+}
+
+/// "1.2 of 5.0 GB".
+pub(super) fn amount(done: u64, total: u64) -> String {
+    let (done, total) = (done.min(total) as f64, total as f64);
+    match total >= 1e9 {
+        true => format!("{:.1} of {:.1} GB", done / 1e9, total / 1e9),
+        false => format!("{:.0} of {:.0} MB", done / 1e6, (total / 1e6).max(1.0)),
+    }
 }
 
 impl Trail {
@@ -111,6 +164,15 @@ impl Trail {
                 );
             }
         }
+        let known = matches!(p.phase, "Verifying" | "Downloading" | "Installing game assets into") && p.bytes_total > 0;
+        let figures = known.then(|| {
+            self.pace.note(time, p.bytes_done);
+            let size = self::amount(p.bytes_done, p.bytes_total);
+            match self.pace.speed() {
+                Some(speed) => format!("{size}, {}", left(p.bytes_total.saturating_sub(p.bytes_done) as f64 / speed)),
+                None => size,
+            }
+        });
         let caption = match p.phase {
             "Verifying" | "Downloading" => format!("Game files   {}%", (amount * 100.0) as u32),
             "Installing game assets into" if p.bytes_total > 0 => {
@@ -123,13 +185,23 @@ impl Trail {
         let footer =
             egui::Rect::from_min_max(egui::pos2(area.left(), track.bottom() + 8.0), area.max);
         painter.rect_filled(footer, 18, ink);
+        let up = if figures.is_some() { 9.0 } else { 0.0 };
         painter.text(
-            footer.left_center() + Vec2::new(14.0, 0.0),
+            footer.left_center() + Vec2::new(14.0, -up),
             egui::Align2::LEFT_CENTER,
             caption,
             theme::display(17.0),
             Color32::WHITE,
         );
+        if let Some(figures) = figures {
+            painter.text(
+                footer.left_center() + Vec2::new(14.0, 10.0),
+                egui::Align2::LEFT_CENTER,
+                figures,
+                egui::FontId::proportional(13.0),
+                Color32::WHITE,
+            );
+        }
         let pause = egui::Rect::from_center_size(
             footer.right_center() - Vec2::new(47.0, 0.0),
             Vec2::new(90.0, 36.0),
@@ -162,12 +234,16 @@ impl Launcher {
                 .push((FocusTarget::PauseDownload, pause.id));
             if pause.clicked() {
                 job.cancel.store(true, Ordering::Relaxed);
+                // The player's own world comes along with the game, and waits with it too.
+                if let Some(server) = self.server_job.as_ref().filter(|job| !job.had_server) {
+                    server.cancel.store(true, Ordering::Relaxed);
+                }
             }
         } else if self.download_preview {
             let p = Progress {
                 phase: "Downloading",
-                bytes_done: 63,
-                bytes_total: 100,
+                bytes_done: 3_150_000_000,
+                bytes_total: 5_000_000_000,
                 ..Default::default()
             };
             let _ = self.trail.show(ui, width, &p, false);
@@ -178,6 +254,22 @@ impl Launcher {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_download_tells_its_size_speed_and_time_left() {
+        let mut pace = Pace::default();
+        for second in 0..60 {
+            // One MB a second, then ten.
+            pace.note(second as f64, if second < 30 { second } else { 30 + (second - 30) * 10 } * 1_000_000);
+            assert_eq!(pace.words(1).is_some(), second >= 4, "{second}");
+        }
+        assert_eq!(pace.words(2_400_000_000).unwrap(), "10 MB/s, 4 min left");
+        assert_eq!(pace.words(24_000_000_000_000).unwrap(), "10 MB/s, 667 hours left");
+        pace.note(60.0, 0);
+        assert_eq!(pace.words(1), None, "another part starts anew");
+        assert_eq!(amount(1_240_000_000, 5_000_000_000), "1.2 of 5.0 GB");
+        assert_eq!(amount(125_000_000, 709_000_000), "125 of 709 MB");
+    }
 
     #[test]
     fn tapping_either_runner_jumps_without_pausing() {

@@ -25,11 +25,14 @@ use ed25519_dalek::{Signature, VerifyingKey};
 use semver::Version;
 use serde::Deserialize;
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeSet, VecDeque},
     fs::{self, File, OpenOptions},
     io::Write,
     path::{Path, PathBuf},
-    sync::atomic::AtomicBool,
+    sync::{
+        Mutex,
+        atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
+    },
 };
 
 /// This project's repository. One release tag carries both the server and the launcher.
@@ -436,6 +439,95 @@ fn swap(
     Ok(())
 }
 
+/// (R) Files at once: most of a release's files are small, and one after another they spend their time waiting.
+const AT_ONCE: usize = 8;
+/// (R) An attempt that brought this much was no failure: a large file on a slow line needs several, each goes on
+/// where the last one stopped.
+const HEADWAY: u64 = 1 << 20;
+
+/// Download and verify `entries` into `staging`, [`AT_ONCE`] at a time, and return how many files and bytes came.
+/// Half of the workers take the largest files first, half the smallest, so that the bytes and the files both move.
+fn stage_files(
+    staging: &Path,
+    mut entries: Vec<&Entry>,
+    address: &(dyn Fn(&Entry) -> Result<Url> + Sync),
+    cancel: &AtomicBool,
+    status: &mut Progress,
+    progress: &mut impl FnMut(&Progress),
+) -> Result<(usize, u64)> {
+    entries.sort_by_key(|entry| entry.size);
+    let workers = entries.len().min(AT_ONCE);
+    let waiting = Mutex::new(VecDeque::from(entries));
+    let (stop, trouble) = (AtomicBool::new(false), Mutex::new(None));
+    let (done, files_done) = (AtomicU64::new(0), AtomicUsize::new(0));
+    let (files, bytes) = (AtomicUsize::new(0), AtomicU64::new(0));
+    let one = |entry: &Entry| -> Result<()> {
+        let mut counted = 0;
+        // What this file has so far; less than before after a wrong hash.
+        let mut count = |now: u64| {
+            done.fetch_add(now.wrapping_sub(counted), Ordering::Relaxed); // wraps back
+            counted = now;
+        };
+        if !matches(&target(staging, &entry.path)?, entry, &stop)? {
+            let url = address(entry)?;
+            let mut tries = 0;
+            loop {
+                let mut came = 0;
+                let result = download(staging, entry, &url, &stop, &mut count, &mut came);
+                bytes.fetch_add(came, Ordering::Relaxed);
+                let Err(error) = result else { break };
+                tries = if came >= HEADWAY && !error.contains("mismatch") { 1 } else { tries + 1 };
+                if tries >= 3 {
+                    return Err(error);
+                }
+                backoff(tries + 2, &stop)?; // 0.8 s, then 1.6 s: GitHub refuses who asks too often
+            }
+            files.fetch_add(1, Ordering::Relaxed);
+        }
+        if runnable(&entry.path) {
+            platform::make_runnable(&target(staging, &entry.path)?).map_err(io_error)?;
+        }
+        count(entry.size);
+        files_done.fetch_add(1, Ordering::Relaxed);
+        Ok(())
+    };
+    let work = |largest: bool| {
+        while !stop.load(Ordering::Relaxed) {
+            let next = waiting.lock().ok().and_then(|mut all| if largest { all.pop_back() } else { all.pop_front() });
+            let Some(entry) = next else { return };
+            if let Err(error) = one(entry) {
+                if let Ok(mut trouble) = trouble.lock() {
+                    trouble.get_or_insert(error); // the others then end because of `stop`
+                }
+                stop.store(true, Ordering::Relaxed);
+            }
+        }
+    };
+    std::thread::scope(|scope| {
+        let running: Vec<_> = (0..workers).map(|n| scope.spawn(move || work(n % 2 == 0))).collect();
+        loop {
+            let ended = running.iter().all(|worker| worker.is_finished());
+            if cancel.load(Ordering::Relaxed) {
+                stop.store(true, Ordering::Relaxed);
+            }
+            status.phase = "Downloading";
+            status.bytes_done = done.load(Ordering::Relaxed);
+            status.files_done = files_done.load(Ordering::Relaxed);
+            progress(status);
+            if ended {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    });
+    cancelled(cancel)?;
+    match trouble.into_inner() {
+        Ok(None) if status.files_done == status.files_total => Ok((files.into_inner(), bytes.into_inner())),
+        Ok(Some(error)) => Err(error),
+        _ => Err("The download stopped. Try again.".into()),
+    }
+}
+
 /// Check GitHub for the latest release and bring `server` up to it. `force` re-verifies every
 /// file even when the installed tag is current (repair). All-or-nothing: files are staged and
 /// verified first, then swapped in; any failure leaves the previous `server/` as it was.
@@ -519,41 +611,15 @@ pub fn sync(
     let stage = server.join(STAGE);
     fs::create_dir_all(&stage).map_err(io_error)?;
     let staging = root(&stage)?;
-    let (mut files, mut bytes, mut done) = (0, 0, 0);
-    for (entry, _) in &wanted {
-        cancelled(cancel)?;
-        status.current_file = entry.path.clone();
-        status.bytes_done = done;
-        status.phase = "Verifying";
-        progress(&status);
-        if !matches(&target(&staging, &entry.path)?, entry, cancel)? {
-            let asset = entry.asset.as_deref().unwrap_or_default();
-            let url = match &entry.upstream {
-                Some(tag) => Url::release(&format!("{upstream}/{tag}/{asset}"))?,
-                None => Url::release(&format!("{base}/{tag}/{asset}"))?,
-            };
-            status.phase = "Downloading";
-            attempt(cancel, 3, || {
-                download(
-                    &staging,
-                    entry,
-                    &url,
-                    cancel,
-                    |received| {
-                        status.bytes_done = done + received;
-                        progress(&status);
-                    },
-                    &mut bytes,
-                )
-            })?;
-            files += 1;
-        }
-        if runnable(&entry.path) {
-            platform::make_runnable(&target(&staging, &entry.path)?).map_err(io_error)?;
-        }
-        done += entry.size;
-        status.files_done += 1;
-    }
+    let entries: Vec<&Entry> = wanted.iter().map(|(entry, _)| *entry).collect();
+    let address = |entry: &Entry| {
+        let asset = entry.asset.as_deref().unwrap_or_default();
+        Url::release(&match &entry.upstream {
+            Some(tag) => format!("{upstream}/{tag}/{asset}"),
+            None => format!("{base}/{tag}/{asset}"),
+        })
+    };
+    let (files, bytes) = stage_files(&staging, entries, &address, cancel, &mut status, &mut progress)?;
 
     // Pass 3: swap. Files the previous release shipped and this one dropped are moved aside too.
     let mut changes: Vec<Change> = wanted

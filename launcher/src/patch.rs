@@ -195,7 +195,10 @@ pub(crate) fn target(root: &Path, relative: &str) -> Result<PathBuf> {
         match fs::symlink_metadata(&directory) {
             Ok(_) => (),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                fs::create_dir(&directory).map_err(io_error)?
+                // Another worker may have made it just now; it is checked below like any other.
+                fs::create_dir(&directory)
+                    .or_else(|e| if e.kind() == std::io::ErrorKind::AlreadyExists { Ok(()) } else { Err(e) })
+                    .map_err(io_error)?
             }
             Err(e) => return Err(io_error(e)),
         }
