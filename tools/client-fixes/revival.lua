@@ -79,12 +79,15 @@ local function bringBack()
   local top = Client.ContextDepth > 0 and Context.mList[Client.ContextDepth].Name
   if top == "ShowMain" or top == "ShowMinigame" then
     Context:CallQuit(true)
-  elseif not top and not HUD.mainShown and not ActivityPortal.isShown and not WelcomeHandler.isVisible then
-    if not HUD.inMiniGame then
-      HUD:showMain()
-    elseif not ScoreScreen.isActive and not MinigameStartScreen.visible then
-      HUD:showMinigame()
-    end
+  elseif top or ActivityPortal.isShown or WelcomeHandler.isVisible then
+    return
+  elseif not HUD.inMiniGame then
+    if not HUD.mainShown then HUD:showMain() end
+  elseif not ScoreScreen.isActive and not MinigameStartScreen.visible and not VehicleGarage.visible then
+    HUD:showMinigame() -- also when the town's bars are up: the inventory brings those back in a battle too
+    GameDock.disabled = false
+    GameDock:Show()
+    GameDock:SetState(RespawnWindow.isVisible and GameDock.DISABLED_STATE or GameDock.MINIGAME_STATE)
   end
 end
 
@@ -94,7 +97,7 @@ for _, name in ipairs({ "Show", "SetMarketplaceState" }) do
   MarketplaceHandler[name] = function(self, page, ...)
     if membership(page) then
       tell("You are a member!", MEMBER)
-      back = 3
+      back = 2 -- before the message, which is a window with the screen too
       return
     end
     return show(self, page, ...)
@@ -116,7 +119,7 @@ local update = OnUpdate
 function OnUpdate(...)
   update(...)
   tellNext()
-  if back > 0 then
+  if back > 0 and not UtilityWindow.isVisible then
     back = back - 1
     if back == 0 then pcall(bringBack) end
   end
