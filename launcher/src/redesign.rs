@@ -628,7 +628,7 @@ impl Launcher {
                             &mut self.join_address,
                             "Join details or realm address, e.g. 203.0.113.7:20042",
                             Vec2::new(width, 42.0),
-                            261,
+                            4096, // everything `freerealms-server invite` prints
                         );
                         self.record_focus(FocusTarget::AddAddress, &address);
                         if address.changed() {
@@ -665,6 +665,7 @@ impl Launcher {
                                 "Fingerprint {}: check it matches the one your host sees.",
                                 short_fingerprint(&identity)
                             ),
+                            None if cut_off(&self.join_identity) => CUT_OFF.into(),
                             None => "No identity yet: Join asks the realm for it.".into(),
                         };
                         ui.label(RichText::new(note).color(Color32::from_rgb(222, 222, 250)));
@@ -733,6 +734,10 @@ impl Launcher {
     /// Nothing is sent to a stranger's server before the player has read the warning.
     pub(super) fn join_realm(&mut self) -> bool {
         if !self.age.allows(age_gate::Next::Join) {
+            return false;
+        }
+        if cut_off(&self.join_identity) {
+            self.message = CUT_OFF.into();
             return false;
         }
         // Pasted details may name any account address: only the realm's own host may see the login.
@@ -2402,33 +2407,49 @@ enum Pasted {
     Account(String),
 }
 
-/// The host's Copy join details text ("Realm address: A" then "Server identity: H", on two lines or
-/// run together when a single-line field drops the newline) pasted into the address field: split it.
-/// A server on ports of its own adds "Account address: B" (`freerealms-server invite`).
+const CUT_OFF: &str = "The server identity is incomplete. Copy the join details again.";
+
+/// An identity that is there, but not whole. Without any, Join asks the realm.
+fn cut_off(identity: &str) -> bool {
+    !identity.trim().is_empty() && parse_server_identity(identity).is_none()
+}
+
+/// The first word, as far as it can be an address: a single-line field drops line breaks, so the
+/// next sentence may follow the port directly.
+fn first_address(text: &str) -> &str {
+    let word = text.split_whitespace().next().unwrap_or_default();
+    let port = word.find("]:").map(|at| at + 2).or_else(|| word.find(':').map(|at| at + 1)).unwrap_or(word.len());
+    let digits = word[port..].bytes().take_while(u8::is_ascii_digit).count();
+    &word[..port + digits]
+}
+
+/// The host's join details ("Realm address: A" then "Server identity: H", on two lines or run
+/// together when a single-line field drops the newline) pasted into the address field: split them.
+/// A server on ports of its own adds "Account address: B". `freerealms-server invite` prints
+/// sentences before and after, which a friend may paste too.
 fn split_join_details(address: &mut String, identity: &mut String) -> Pasted {
+    const REALM: &str = "Realm address:";
     let text = address.clone();
-    let Some((head, tail)) = text.split_once("Server identity:") else {
-        if let Some(rest) = text.trim().strip_prefix("Realm address:") {
-            *address = rest.trim().to_owned();
+    let named = text.rfind(REALM).map(|at| &text[at + REALM.len()..]);
+    let Some((realm, rest)) = named.unwrap_or(&text).split_once("Server identity:") else {
+        if let Some(realm) = named {
+            *address = first_address(realm).to_owned();
         }
         return Pasted::Address;
     };
-    let (key, account) = match tail.split_once("Account address:") {
-        Some((key, rest)) => (key, rest.split_whitespace().next()),
-        None => (tail, None),
+    // The account line goes first: its first letters would pass for digits of a cut identity.
+    let (key, account) = match rest.split_once("Account address:") {
+        Some((key, account)) => (key, Some(first_address(account)).filter(|a| !a.is_empty())),
+        None => (rest, None),
     };
-    *identity = key.chars().filter(|c| c.is_ascii_hexdigit()).take(64).collect();
-    *address = head
-        .trim()
-        .trim_start_matches("Realm address:")
-        .trim()
-        .to_owned();
+    *identity = key.trim_start().chars().take_while(char::is_ascii_hexdigit).take(64).collect();
+    *address = first_address(realm).to_owned();
     account.map_or(Pasted::Details, |broker| Pasted::Account(broker.to_owned()))
 }
 
 #[cfg(test)]
 mod join_tests {
-    use super::{Pasted, own_ports, split_join_details};
+    use super::{CUT_OFF, Pasted, cut_off, own_ports, split_join_details};
 
     #[test]
     fn pasted_join_details_fill_address_and_identity() {
@@ -2454,6 +2475,31 @@ mod join_tests {
             assert_eq!((address.as_str(), &identity), ("203.0.113.7:30042", &hex));
             assert!(own_ports(&address, "203.0.113.7:30043"));
         }
+        // All that `freerealms-server invite Rowan` prints there; the field drops the line breaks.
+        let whole = |key: &str| format!("Rowan may now make an account. Whoever joins first with that name gets it, so ask them to join soon.\n\nSend this to your friend. In the launcher they press Change, then Join a friend's realm, and paste it:\n\nRealm address: 203.0.113.7:30042\nServer identity: {key}\nAccount address: 203.0.113.7:30043\n\nThe launcher then shows this fingerprint. It must be the same: ABAB-ABAB\n\nThis server uses another account port. A launcher older than this server does not read the third line: there your friend types the account address in Settings, under Advanced.\n");
+        for key in [&hex[..], &hex[..62]] {
+            for text in [whole(key), whole(key).replace('\n', "")] {
+                let (mut address, mut identity) = (text, String::new());
+                let account = split_join_details(&mut address, &mut identity);
+                assert_eq!(account, Pasted::Account("203.0.113.7:30043".into()));
+                assert_eq!((address.as_str(), identity.as_str()), ("203.0.113.7:30042", key));
+                assert_eq!(cut_off(&identity), key.len() < 64);
+            }
+        }
+        // The same without the account line: the sentence follows the identity directly.
+        let (mut address, mut identity) = (format!("paste it:Realm address: [2606:db8::1]:20042Server identity: {hex}The launcher then"), String::new());
+        assert_eq!(split_join_details(&mut address, &mut identity), Pasted::Details);
+        assert_eq!((address.as_str(), &identity), ("[2606:db8::1]:20042", &hex));
+        assert!(!cut_off(""), "without one, Join asks the realm");
+
+        // Join stops at a cut identity, before anything is sent.
+        let cc = eframe::CreationContext::_new_kittest(Default::default());
+        let mut app = super::Launcher::new(&cc, None, false, Default::default(), false, Some(1.0)).unwrap();
+        app.age.answer = Some(osfr_launcher::age::Answer { allowed: true, day: osfr_launcher::age::today() });
+        (app.join_address, app.join_broker) = ("203.0.113.7:30042".into(), "203.0.113.7:30043".into());
+        app.join_identity = hex[..62].into();
+        assert!(!app.join_realm() && app.message == CUT_OFF && app.strangers.caution.is_none());
+
         let (mut address, mut identity) = ("198.51.100.2:20042".to_owned(), String::new());
         assert_eq!(split_join_details(&mut address, &mut identity), Pasted::Address);
         assert_eq!(
