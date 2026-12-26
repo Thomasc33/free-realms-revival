@@ -842,8 +842,8 @@ mod tests {
         let list = (LOADING_SCREENS.make)(b"").unwrap();
         assert_eq!(patch::sha256(&list).unwrap(), LOADING_SCREENS.fixed);
         let list = String::from_utf8(list).unwrap().to_lowercase();
-        assert_eq!(list.matches("<loadingscreen id=").count(), 7);
-        for advert in ["membershipupsell", "loadingscreen4", "409128", "409146"] {
+        assert_eq!(list.matches("<loadingscreen id=").count(), 5);
+        for advert in ["membershipupsell", "loadingscreen4", "tcg5", "vendor", "409128", "409132", "409146"] {
             assert!(!list.contains(advert), "{advert}");
         }
     }
