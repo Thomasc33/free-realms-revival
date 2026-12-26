@@ -121,10 +121,49 @@ fn world_entry_and_refresh_publish_the_same_populated_list() {
     assert_eq!(lists(&refreshed), published, "refresh re-sends the list");
     assert!(!refreshed.changed && refreshed.zoning.is_none());
 
-    // The client asks again after a class change (009392c0); the answer now says Join.
+    // A refresh after a class change says Join.
     switch_to_combat(&mut game);
     let after = game.handle_in_world(&REFRESH, &character(), 1_500).unwrap();
     assert!(battle_can_join(lists(&after)[0]));
+}
+
+/// The real client keeps Games > Battles greyed after an ordinary job switch until a new list
+/// comes, so the switch itself brings it: one list per change, none without a change.
+#[test]
+fn a_job_switch_refreshes_what_the_games_window_may_join() {
+    const MINER: i32 = 14;
+    const WARRIOR: i32 = 32;
+    let open_battles = |out: &Outcome| {
+        assert_eq!(lists(out).len(), 2, "the world and the minigame list, once");
+        all_rows(out).iter().filter(|row| row.category == 10 && row.can_join).count()
+    };
+    let mut state = preview_game().state();
+    let profiles = state.profiles.as_mut().unwrap();
+    profiles.unlocked.extend([MINER, COMBAT_JOB, WARRIOR]);
+    profiles.active = MINER;
+    let curves = osfr_tools::profiles::load_curves(&field_battle_fixture::content_dir()).unwrap();
+    profiles.experience.insert(COMBAT_JOB, curves[&COMBAT_JOB].xp_for(5));
+    let mut game = preview_game_with(Some(state));
+    let entry = game.initialize_world(&character(), 500).unwrap();
+    assert_eq!(open_battles(&entry), 0, "a Miner cannot join");
+
+    let mut now = 600;
+    let mut switch = |job: i32| {
+        now += 100;
+        let packet = field_battle_fixture::switch_job(job);
+        let out = game.handle_in_world(&packet, &character(), now).unwrap();
+        now += 100;
+        let quiet = game.handle_in_world(&[26, 0, 99, 0], &character(), now).unwrap();
+        assert!(lists(&quiet).is_empty(), "job {job}: a packet that changes nothing");
+        let tick = game.tick(&character(), now).unwrap();
+        assert!(lists(&tick).is_empty(), "job {job}: the clock alone");
+        open_battles(&out)
+    };
+    let brawler = switch(COMBAT_JOB);
+    assert_eq!(switch(MINER), 0, "back to the Miner: every battle closed");
+    assert_eq!(switch(COMBAT_JOB), brawler);
+    let warrior = switch(WARRIOR);
+    assert!(0 < warrior && warrior < brawler, "level 1 loses the battles for level 5");
 }
 
 /// T399/L095: Games > Battles opens the finder on `Activities.Category10` (client
@@ -200,13 +239,17 @@ fn play_needs_a_combat_job_then_starts_the_battle_once() {
 }
 
 fn preview_game() -> Gameplay {
+    preview_game_with(None)
+}
+
+fn preview_game_with(state: Option<osfr_tools::gameplay::GameplayState>) -> Gameplay {
     static ROOT: std::sync::LazyLock<PathBuf> = std::sync::LazyLock::new(|| {
         let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
             .join(format!("battle-preview-{}", std::process::id()));
         content_copy::copy_release(&dir);
         dir
     });
-    Gameplay::load(ROOT.as_path(), None).unwrap()
+    Gameplay::load(ROOT.as_path(), state).unwrap()
 }
 
 fn battle_preview() -> (Gameplay, CharacterState, Vec<u8>) {

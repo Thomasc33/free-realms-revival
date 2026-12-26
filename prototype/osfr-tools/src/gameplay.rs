@@ -328,7 +328,7 @@ pub struct Gameplay {
     /// so refreshes are answered at most once per `PORTAL_REFRESH_MS` (R).
     portal_refreshed_ms: Option<u64>,
     /// `portal_basis` when the last 167/1/1 was built; `None` before the first.
-    portal_listed: Option<(usize, usize)>,
+    portal_listed: Option<portal_games::Basis>,
     /// Boxed: `Gameplay` is moved by value on threads near their stack limit (the gateway unit
     /// tests), and the race package, its service and its saved state are hundreds of bytes.
     kart_entry: Option<Box<crate::kart_gateway::KartGateway>>,
@@ -1981,6 +1981,7 @@ impl Gameplay {
             return Ok(Outcome::default());
         }
         let mut out = Outcome::default();
+        self.sync_activity_list(&mut out);
         self.achievement_session.player = Some(character.guid);
         self.step_on_noggle_pad(character, now_ms, &mut out);
         self.step_mitch(character, now_ms, &mut out)?;
@@ -2053,6 +2054,7 @@ impl Gameplay {
         out.replies.splice(0..0, fishing.replies);
         out.scene_zoning = fishing.scene_zoning.or(out.scene_zoning.take());
         out.changed |= fishing.changed; // a match's pay on the clock must save now
+        self.sync_activity_list(&mut out);
         self.raise_achievement_events(character, &mut out);
         self.settle_achievement_counters(&counters_before, &mut out)?;
         Ok(out)

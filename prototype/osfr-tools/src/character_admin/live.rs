@@ -83,6 +83,7 @@ impl Gameplay {
             Edit::Job(job, set) => self.admin_job(*job, *set, &mut out)?,
             Edit::Apply(change) => self.admin_apply(change, guid, &mut out)?,
         }
+        self.sync_activity_list(&mut out);
         out.changed = true;
         Ok(out)
     }

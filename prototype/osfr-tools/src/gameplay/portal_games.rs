@@ -127,6 +127,10 @@ fn takes_the_screen(out: &Outcome) -> bool {
         || (out.replies.iter()).any(|r| r.starts_with(&[39, 0]) || r.starts_with(&[41, 0]))
 }
 
+/// The facts a list's CanPlayerJoin rests on that the client does not reliably ask again for: how
+/// many jobs are unlocked and recipes learned, whether the active job fights, and its level.
+pub(super) type Basis = (usize, usize, bool, u32);
+
 impl Gameplay {
     /// Play in the Games window, whoever owns the row. The client has hidden the HUD and laid a
     /// click blocker over the world before it asks (`MinigameDetail:Show`), and only a starting
@@ -182,15 +186,13 @@ impl Gameplay {
         }
     }
 
-    /// The facts a list's CanPlayerJoin rests on that the client never asks again for: a job
-    /// unlocked or a recipe learned (it sends 167/1/4 on a rank change only).
-    fn portal_basis(&self) -> (usize, usize) {
-        let jobs = (self.profiles.as_ref()).map_or(0, |p| p.state().unlocked.len());
-        (jobs, self.learned_recipes.len())
+    fn portal_basis(&self) -> Basis {
+        let viewer = self.activity_viewer();
+        (viewer.jobs.len(), viewer.learned.len(), viewer.combat_job, viewer.level)
     }
 
-    /// Push a fresh list after a packet that unlocked a job or taught a recipe, so the rows it
-    /// opens stop showing greyed. Nothing before the first list.
+    /// Push a fresh list once the player has another job, a new one or a new recipe, so the rows
+    /// that opens stop showing greyed. Nothing before the first list.
     pub(super) fn sync_activity_list(&mut self, out: &mut Outcome) {
         if self
             .portal_listed
