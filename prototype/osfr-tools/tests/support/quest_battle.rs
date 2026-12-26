@@ -92,7 +92,8 @@ pub fn kill_target(
     panic!("arena enemy {} did not die", enemy.guid);
 }
 
-/// Leave a partially cleared pack (41/109) or close the results (26/42).
+/// Leave a partially cleared pack (41/109) or close the results (26/42). With the exit door open the
+/// leave shows the results first, and their Close is the same packet again.
 pub fn leave(game: &mut Gameplay, arena: &CharacterState, now: &mut u64) {
     let active = game.state().encounter.unwrap().active.unwrap();
     let mut leave = [41, 0, 109, 0, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -105,9 +106,12 @@ pub fn leave(game: &mut Gameplay, arena: &CharacterState, now: &mut u64) {
         other => panic!("unexpected battle phase {other:?}"),
     };
     *now += 100;
-    let back = send(game, arena, packet, *now)
-        .zoning
-        .expect("return to the field");
+    let mut left = send(game, arena, packet, *now);
+    if left.zoning.is_none() && active.phase == EncounterPhase::Fighting {
+        *now += 100;
+        left = send(game, arena, packet, *now);
+    }
+    let back = left.zoning.expect("return to the field");
     assert_eq!(back.zone_id, active.return_location.zone_id);
     *now += 100;
     game.initialize_world(&active.return_location, *now).expect("world return");

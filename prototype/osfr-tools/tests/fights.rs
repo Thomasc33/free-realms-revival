@@ -1489,9 +1489,8 @@ fn a_fight_file_runs_in_the_engine() {
     assert!(engine.state().active.is_some());
     let closed = engine.handle(&quit, 1, [0.0; 3], BRAWLER, now + 300).unwrap();
     assert!(closed.rewards.is_empty(), "the win pays once");
-    let removed = closed.replies.iter().position(|p| p.starts_with(&[39, 0, 19])).unwrap();
-    let reset = closed.replies.iter().position(|p| p.starts_with(&[41, 0, 121, 0])).unwrap();
-    assert!(removed < reset);
+    assert!(closed.zoning.is_some(), "Close goes home");
+    assert!(closed.replies.iter().any(|p| p.starts_with(&[41, 0, 121, 0])), "the client drops the battle");
     assert!(engine.state().active.is_none());
     let _ = std::fs::remove_dir_all(dir);
 }

@@ -255,9 +255,15 @@ fn win_thug_battle(game: &mut Gameplay, home: &CharacterState, now: &mut u64) ->
     leave.extend(0_i32.to_le_bytes());
     leave.extend(&details[8..12]);
     *now += 100;
-    let left = game
+    let shown = game
         .handle_in_world(&leave, &character, *now)
         .expect("the leave is valid");
+    assert!(shown.zoning.is_none(), "the won battle shows its results first");
+    all.replies.extend(shown.replies);
+    *now += 100;
+    let left = game
+        .handle_in_world(&leave, &character, *now)
+        .expect("their Close is valid");
     assert!(left.zoning.is_some(), "the leave returns to the world");
     all.replies.extend(left.replies);
     *now += 100;
