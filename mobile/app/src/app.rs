@@ -1054,6 +1054,10 @@ impl App {
                 play.lobby.shade(&backdrop::SPOT);
                 let letters = self.fonts.borrow().group.clone();
                 play.lobby.paint_portrait(&mut self.scene, &self.gpu, &letters);
+                if self.backdrop.is_none() {
+                    // The world that was left goes first, or both would be in memory. The next one is named anew.
+                    (self.world, self.desk.zone) = (None, None);
+                }
                 self.backdrop.get_or_insert_with(|| Backdrop::open(&cast.library)).update(dt);
             } else {
                 // Sitters that came too late.
