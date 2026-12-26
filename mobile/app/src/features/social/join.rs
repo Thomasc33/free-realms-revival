@@ -37,7 +37,7 @@ const LOOKS: [(&str, StartingLook); 4] = [
     ("Pixie boy", StartingLook::PixieMale),
 ];
 /// (R) Longer than any join details.
-const PASTED: usize = 400;
+const PASTED: usize = 1000;
 
 #[derive(Default)]
 pub enum Step {
@@ -293,7 +293,7 @@ impl Join {
         }
         buttons.right(GAP);
         if ui.button(buttons.right(170.0), "Other character") {
-            let known = Details { login: world.login, identity: Some(world.identity) };
+            let known = Details { login: world.login, broker: world.broker, identity: Some(world.identity) };
             self.handle = book().ok().and_then(|book| book.handle(&world.identity).map(Into::into)).unwrap_or_default();
             return Step::Server(known, world.identity);
         }
@@ -398,7 +398,7 @@ impl Join {
         if !(ui.button_if(valid, buttons.right(160.0), "Next") || done && valid) {
             return Step::Server(details, identity);
         }
-        match self.realm(details.login, worlds::broker(details.login), identity, Some(&self.handle)) {
+        match self.realm(details.login, details.broker, identity, Some(&self.handle)) {
             Ok(realm) => busy("Asking for your characters", move |folder, _| {
                 age::characters(&realm, folder).map(|rows| Found::Characters(realm, rows))
             }),
@@ -507,7 +507,7 @@ fn contact(details: Details) -> Step {
     busy("Looking for the server. The first time takes longer.", move |folder, stop| {
         // Nobody has named an account yet, so a refusal is about too many connections.
         let busy = |error: String| if error == "broker refused" { "The server is busy. Wait a minute and try again.".into() } else { error };
-        let identity = age::server_identity(worlds::broker(details.login), folder).map_err(busy)?;
+        let identity = age::server_identity(details.broker, folder).map_err(busy)?;
         worlds::need_key(&config.ok_or("There is no world here.")?, stop)?;
         Ok(Found::Server(details, identity))
     })

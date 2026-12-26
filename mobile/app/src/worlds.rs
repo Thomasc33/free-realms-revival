@@ -113,30 +113,46 @@ pub fn identity() -> Option<[u8; 32]> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Details {
     pub login: SocketAddr,
+    /// The key broker, on the realm's own computer.
+    pub broker: SocketAddr,
     pub identity: Option<[u8; 32]>,
 }
 
-/// Read what the launcher's "copy join details" gives, also when its two lines run together, or an
-/// address alone.
+/// Read what the launcher's "copy join details" gives, also when its lines run together, or an address
+/// alone. A server on ports of its own adds "Account address:", and `freerealms-server invite` prints
+/// sentences around it all (`split_join_details` in the launcher).
 pub fn details(text: &str) -> Result<Details, String> {
-    const MARK: &str = "server identity:";
     let lower = text.to_ascii_lowercase();
-    let (head, tail) = match lower.find(MARK) {
-        Some(at) => (&lower[..at], Some(&lower[at + MARK.len()..])),
-        None => (&lower[..], None),
-    };
-    let identity = tail.map(|tail| {
-        let digits: Vec<u8> = tail.chars().filter_map(|c| c.to_digit(16)).map(|digit| digit as u8).take(64).collect();
+    let text = lower.rsplit_once("realm address:").map_or(&lower[..], |(_, named)| named);
+    let (head, tail) = text.split_once("server identity:").map_or((text, None), |(head, tail)| (head, Some(tail)));
+    // The account line goes first: its first letters would pass for digits of a cut identity.
+    let (key, account) = tail.map_or((None, None), |tail| match tail.split_once("account address:") {
+        Some((key, account)) => (Some(key), Some(account)),
+        None => (Some(tail), None),
+    });
+    let identity = key.map(|key| {
+        let digits: Vec<u8> = key.chars().filter_map(|c| c.to_digit(16)).map(|digit| digit as u8).take(64).collect();
         let bytes: Vec<u8> = digits.chunks_exact(2).map(|pair| pair[0] << 4 | pair[1]).collect();
         <[u8; 32]>::try_from(bytes).map_err(|_| "The end of the join details is missing. Copy all of them and paste them again.")
     });
     let identity = identity.transpose()?;
-    let address = head.trim().trim_start_matches("realm address:").trim();
-    let login = address.parse().or_else(|_| {
-        let ip = address.parse::<IpAddr>().map(|ip| SocketAddr::new(ip, LOGIN_PORT));
-        ip.map_err(|_| "This is not the address of a world. It looks like 203.0.113.7:20042, in numbers.")
-    })?;
-    Ok(Details { login, identity })
+    let login = address(head, LOGIN_PORT).ok_or("This is not the address of a world. It looks like 203.0.113.7:20042, in numbers.")?;
+    let broker = match account {
+        Some(account) => address(account, Realm::BROKER_PORT)
+            .filter(|broker| broker.ip() == login.ip())
+            .ok_or("The account address must be on the same computer as the realm address. Ask the owner for the join details again.")?,
+        None => broker(login),
+    };
+    Ok(Details { login, broker, identity })
+}
+
+/// The first word as an address. The next sentence may follow its port directly.
+fn address(text: &str, port: u16) -> Option<SocketAddr> {
+    let word = text.split_whitespace().next()?;
+    let from = word.find("]:").map(|at| at + 2).or_else(|| word.find(':').map(|at| at + 1)).unwrap_or(word.len());
+    let digits = word[from..].bytes().take_while(u8::is_ascii_digit).count();
+    let ip = |word: &str| word.parse().ok().map(|ip: IpAddr| SocketAddr::new(ip, port));
+    word.parse().ok().or_else(|| ip(word)).or_else(|| word[..from + digits].parse().ok())
 }
 
 pub fn broker(login: SocketAddr) -> SocketAddr {
@@ -354,8 +370,22 @@ mod tests {
         ] {
             let read = details(&text).unwrap();
             assert_eq!((read.login.to_string().as_str(), read.identity), ("203.0.113.7:20042", Some([0xab; 32])));
+            assert_eq!(read.broker, broker(read.login));
         }
-        assert_eq!(details("[2001:db8::1]:9").unwrap(), Details { login: "[2001:db8::1]:9".parse().unwrap(), identity: None });
+        let login = "[2001:db8::1]:9".parse().unwrap();
+        assert_eq!(details("[2001:db8::1]:9").unwrap(), Details { login, broker: broker(login), identity: None });
+        assert_eq!(details("2001:db8::1").unwrap().login.to_string(), "[2001:db8::1]:20042");
+        // A server on ports of its own, with the sentences that `freerealms-server invite` prints.
+        let whole = |id: &str, host: &str| {
+            format!("Send this to your friend:\n\nRealm address: 203.0.113.7:30042\nServer identity: {id}\nAccount address: {host}:30043\n\nThe launcher then shows this fingerprint.")
+        };
+        for text in [whole(&id, "203.0.113.7"), whole(&id, "203.0.113.7").replace('\n', "")] {
+            let read = details(&text).unwrap();
+            assert_eq!((read.login.to_string().as_str(), read.identity), ("203.0.113.7:30042", Some([0xab; 32])));
+            assert_eq!(read.broker.to_string(), "203.0.113.7:30043");
+        }
+        assert!(details(&whole(&id, "203.0.113.8")).unwrap_err().contains("same computer"));
+        assert!(details(&whole(&id[..62], "203.0.113.7")).unwrap_err().contains("missing"));
         for bad in ["", "play.example.com:20042", "203.0.113.7:99999", "é", "203.0.113.7 Server identity: abab"] {
             assert!(details(bad).is_err(), "{bad}");
         }
