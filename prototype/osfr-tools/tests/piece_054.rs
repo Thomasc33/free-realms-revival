@@ -72,7 +72,8 @@ fn production_melee_reach_is_still_the_reviewed_three_units() {
     // The production encounter server is read-only here; this test fails if the
     // reviewed melee reach is widened, if the ranged kits are folded into it, or
     // if the far-hit and repeat gates disappear.
-    let encounter = normalized(include_str!("../src/encounter.rs"));
+    // Every player hit ends in `strike_landed`, which holds both gates.
+    let strikes = normalized(include_str!("../src/encounter/strikes.rs"));
     // The enemy contact rule moved into the arena simulation (T439).
     // The combat seam moved the tick to `arena_ai.rs` and the default to `behaviour.rs`.
     let arena = normalized(include_str!("../src/encounter/arena_ai.rs"));
@@ -85,11 +86,11 @@ fn production_melee_reach_is_still_the_reviewed_three_units() {
         "the Archer or Wizard ranged kit was folded into melee, or the melee reach changed"
     );
     assert!(
-        encounter.contains("distance(position, s.position) > range"),
+        strikes.contains("distance(position, s.position) > range"),
         "the production attack no longer rejects a target beyond reach"
     );
     assert!(
-        encounter.contains("saturating_sub(last) < self.rules.basic_gate_ms"),
+        strikes.contains("saturating_sub(last) < self.rules.basic_gate_ms"),
         "the production repeat gate changed"
     );
     // Enemy reach is tunable data (behaviours.json, the owner 2026-10-15: "change
