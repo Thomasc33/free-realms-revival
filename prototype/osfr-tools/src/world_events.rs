@@ -56,7 +56,7 @@ use crate::abilities::effect_packets::{
 };
 use crate::client_areas::ClientAreas;
 use crate::encounter::animation;
-use crate::endless_effects::warn_placed;
+use crate::endless_effects::{warn_parting, warn_placed};
 use crate::npc_presentation::{TALK, encode_cursors};
 use crate::players::{PlayerRegistry, SessionId, ZoneInstance};
 use crate::power_ups::Rng;
@@ -763,7 +763,7 @@ impl Builder<'_> {
                 (self.actor(&actor)?, Op::Spawn(optional(effect_id)?))
             }
             OpRow::Remove { actor, effect_id } => {
-                warn_placed(&format!("world event actor {actor}"), effect_id);
+                warn_parting(&format!("world event actor {actor}"), effect_id.unwrap_or(0));
                 (self.actor(&actor)?, Op::Remove(optional(effect_id)?))
             }
             OpRow::BaseAnim { actor, id } => (self.actor(&actor)?, Op::BaseAnim(positive(id)?)),
@@ -2217,6 +2217,18 @@ mod tests {
             tick(&mut events, 40, &players).is_empty(),
             "delivered, so no longer owed"
         );
+    }
+
+    /// Lively Days' cupcakes go with effect 5192, which would stay on the ground at every pick-up.
+    #[test]
+    fn an_actor_that_goes_leaves_no_endless_effect_behind() {
+        let spawn = one(json!([{"at_ms": 0, "op": {"spawn": {"actor": "a"}}}])).actors[0].spawn.clone();
+        let players = registry_with(1, [1.0, 0.0, 0.0]);
+        let mut events = WorldEvents::default();
+        assert!(events.scene("realm:cupcake".into(), vec![spawn], 5192, 0, 0));
+        tick(&mut events, 0, &players);
+        events.stop("realm:cupcake");
+        assert_eq!(tick(&mut events, 10, &players), [(SessionId(1), encode_remove_gracefully(GUID, 15534))]);
     }
 
     /// The same for `stop`: a refused removal is owed even though the run is gone.

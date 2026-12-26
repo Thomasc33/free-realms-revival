@@ -1821,7 +1821,7 @@ impl EncounterEngine {
                         self.arena.remove_floor_source(guid);
                     }
                     if run.lives[i] == Life::Dead && let Some(effect) = def.resolved[&slot.kind].death_effect_id {
-                        out.replies.push(composite_effect(guid, effect, slot.spot));
+                        out.replies.push(composite_effect(guid, crate::endless_effects::parting(effect), slot.spot));
                     }
                     out.replies.push(remove(guid));
                 }

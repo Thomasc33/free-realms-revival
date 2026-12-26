@@ -1,6 +1,6 @@
 """Which composite effects the client never ends by itself; run with python -I.
 
-Writes the "ids" of prototype/osfr-tools/data/endless_effects.json (read by src/looping_effects.rs)
+Writes the "ids" of prototype/osfr-tools/data/endless_effects.json (read by src/endless_effects.rs)
 and keeps its other fields. Only numbers are copied, never rows or names.
 
     python -I scripts/build_endless_effects.py COMPOSITES EMITTERS FILES
@@ -66,7 +66,7 @@ def main(composites, emitters, files):
         sys.exit(f"{len(ids)} endless effects, or a known row with one that ends: nothing written")
     known = ",\n".join(f"  {json.dumps(row)}: {json.dumps(ids)}" for row, ids in table["known"].items())
     rows = [", ".join(map(str, table["ids"][i:i + 16])) for i in range(0, len(table["ids"]), 16)]
-    text = '{\n "source": ' + json.dumps(table.get("source", "")) + ',\n "known": {\n' + known + '\n },\n "ids": [\n  ' + ",\n  ".join(rows) + "\n ]\n}\n"
+    text = '{\n "source": ' + json.dumps(table.get("source", "")) + ',\n "known": {\n' + known + '\n },\n "instead": ' + json.dumps(table.get("instead", {})) + ',\n "ids": [\n  ' + ",\n  ".join(rows) + "\n ]\n}\n"
     OUT.write_text(text, encoding="utf-8", newline="\n")
     print(f"{len(table['ids'])} endless effects")
 

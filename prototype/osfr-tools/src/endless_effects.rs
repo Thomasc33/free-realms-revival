@@ -15,6 +15,8 @@ struct Table {
     ids: BTreeSet<i32>,
     /// Our own rows that still start one, by name.
     known: BTreeMap<String, BTreeSet<i32>>,
+    /// (R) What an actor that goes shows in place of an endless burst; packs in use start them.
+    instead: BTreeMap<i32, i32>,
 }
 
 static TABLE: LazyLock<Table> =
@@ -22,6 +24,19 @@ static TABLE: LazyLock<Table> =
 
 pub(crate) fn is_endless(effect: i32) -> bool {
     TABLE.ids.contains(&effect)
+}
+
+/// The burst of an actor that goes: nothing is left there to end an endless one with.
+pub(crate) fn parting(effect: i32) -> i32 {
+    TABLE.instead.get(&effect).copied().unwrap_or(effect)
+}
+
+/// The load check for such a burst.
+pub(crate) fn warn_parting(row: &str, effect: i32) {
+    match parting(effect) {
+        same if same == effect => warn_placed(row, [effect]),
+        other => eprintln!("{row}: effect {effect} never ends by itself; {other} is shown in its place"),
+    }
 }
 
 /// The load check of content and packs: names a row that starts such an effect at a place. It is no
@@ -44,6 +59,7 @@ mod tests {
     #[test]
     fn our_battles_place_no_endless_effect_but_the_known_ones() {
         assert!(is_endless(16981) && !is_endless(5409), "the table was read");
+        assert!(TABLE.instead.iter().all(|(old, new)| is_endless(*old) && !is_endless(*new)));
         let content = Path::new(env!("CARGO_MANIFEST_DIR")).join("data/content");
         let read = |file: &Path| -> Value { serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap() };
         let mut rows: Vec<(String, Value)> = Vec::new();

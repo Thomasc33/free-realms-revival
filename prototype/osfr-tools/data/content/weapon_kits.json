@@ -1623,7 +1623,7 @@
     },
     {
      "kind": "reconstructed",
-     "evidence": "(R) Job motion 1106; WFX_dwarftech_weapon_aoe_bow-fire-circle-land at the caster. No retail cast capture."
+     "evidence": "(R) Job motion 1106; WFX_dwarftech_weapon_aoe_bow-fire-circle-land (shown as 5415, which ends by itself) at the caster. No retail cast capture."
     }
    ],
    "legacy_ids": [62019],
@@ -3281,7 +3281,7 @@
    "source": [
     {
      "kind": "reconstructed",
-     "evidence": "(R) Spinning Blade (3150020, Global.Text 94078) uses Warrior spin-attack trail 5378 and the same spinning_attack icon family in job_abilities.json (62005). Credit the weapon version once per cast."
+     "evidence": "(R) Spinning Blade (3150020, Global.Text 94078) uses Warrior spin-attack trail 5378 (shown as 4012, which ends by itself) and the same spinning_attack icon family in job_abilities.json (62005). Credit the weapon version once per cast."
     },
     {
      "kind": "wiki",
@@ -6945,7 +6945,7 @@
    "source": [
     {
      "kind": "reconstructed",
-     "evidence": "(R) Old School Spinning Attack uses the same Warrior spin-attack trail 5378 and icon family as Spinning Blade (62005, quest 3150020)."
+     "evidence": "(R) Old School Spinning Attack uses the same Warrior spin-attack trail 5378 (shown as 4012, which ends by itself) and icon family as Spinning Blade (62005, quest 3150020)."
     },
     {
      "kind": "wiki",

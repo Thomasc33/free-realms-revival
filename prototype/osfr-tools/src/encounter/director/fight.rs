@@ -1487,6 +1487,7 @@ impl Fight {
             if kind.death_effect_id.is_some_and(|id| id <= 0) {
                 return Err(format!("/kinds/{key}/death_effect_id: expected a positive id"));
             }
+            crate::endless_effects::warn_parting(&format!("{}/kinds/{key}", self.id), kind.death_effect_id.unwrap_or(0));
         }
         if self.rewards.bonus_item_on_completion
             && (self.rewards.bonus_by_job.is_empty() || self.objectives.iter().filter(|o| o.bonus).count() != 1)

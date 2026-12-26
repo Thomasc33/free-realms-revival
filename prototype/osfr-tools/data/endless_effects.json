@@ -1,5 +1,5 @@
 {
- "source": "ids: scripts/build_endless_effects.py, from the client's effect tables. known: our own rows that still start one, for want of a proven effect that ends by itself.",
+ "source": "ids: scripts/build_endless_effects.py, from the client's effect tables. known: our own rows that still start one, for want of a proven effect that ends by itself. instead: (R) what an actor that goes shows in place of an endless one.",
  "known": {
   "dome_flame": [16895],
   "dome_shock": [16894, 16896],
@@ -16,6 +16,7 @@
   "arcane_chain": [16036],
   "14133/script/1/do/3": [16854]
  },
+ "instead": {"5192": 15534},
  "ids": [
   1, 2, 3, 4, 5, 6, 12, 15, 16, 19, 20, 23, 26, 47, 51, 52,
   53, 57, 60, 67, 68, 464, 630, 706, 907, 1088, 1106, 1107, 1116, 4008, 4016, 4017,
