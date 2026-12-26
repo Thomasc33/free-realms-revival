@@ -2453,7 +2453,6 @@ fn short_title(title: &str) -> String {
         .replace(" (early preview)", "")
 }
 
-/// The purple panels' scroll bar: always-solid, a dark purple track and a lavender handle.
 /// Scrolled content of a window. egui makes its background and its bar stops for Tab with nothing to
 /// see; here Tab and Shift+Tab pass over them. `salt` must be its only one in this `ui`.
 pub(super) fn scrolled<R>(ui: &mut egui::Ui, salt: &str, area: egui::ScrollArea, content: impl FnOnce(&mut egui::Ui) -> R) -> egui::scroll_area::ScrollAreaOutput<R> {
@@ -2473,18 +2472,64 @@ pub(super) fn scrolled<R>(ui: &mut egui::Ui, salt: &str, area: egui::ScrollArea,
             direction(ui, egui::FocusDirection::Next);
         }
     };
+    let stops = |ui: &egui::Ui| ui.ctx().viewport(|view| view.this_pass.widgets.get_layer(ui.layer_id()).filter(|widget| widget.sense.is_focusable()).count());
+    let mut only_text = true;
     back(ui, background);
-    let shown = area.id_salt(salt).show(ui, |ui| {
+    let mut shown = area.id_salt(salt).show(ui, |ui| {
         on(ui, background);
+        let before = stops(ui);
         let result = content(ui);
+        only_text = stops(ui) == before;
         back(ui, bar);
         result
     });
     on(ui, bar);
     debug_assert_eq!(shown.id, id);
+    let end = (shown.content_size.y - shown.inner_rect.height()).max(0.0);
+    if let Some(offset) = scroll_keys(ui, only_text, shown.inner_rect.height(), shown.state.offset.y, end) {
+        shown.state.offset.y = offset;
+        shown.state.store(ui.ctx(), id);
+        ui.ctx().request_repaint();
+    }
     shown
 }
 
+/// Where the keyboard scrolls a text to that is at `now` of `end`. A key that cannot move it any
+/// further is left for the next text in the window. In a text field the keys belong to the field, and
+/// among fields and buttons the arrows go from one to the next, which then scrolls into view.
+fn scroll_keys(ui: &egui::Ui, only_text: bool, height: f32, now: f32, end: f32) -> Option<f32> {
+    const LINE: f32 = 40.0; // (R)
+    let ctx = ui.ctx();
+    let focus = ctx.memory(|memory| memory.focused());
+    let typing = focus.is_some_and(|id| egui::TextEdit::load_state(ctx, id).is_some());
+    if end < 0.5 || typing || egui::Popup::is_any_open(ctx) || !ctx.memory(|memory| memory.allows_interaction(ui.layer_id())) {
+        return None;
+    }
+    let arrows = only_text || focus.is_none();
+    let up_or_down = |i: &egui::InputState| i.key_pressed(egui::Key::ArrowDown) || i.key_pressed(egui::Key::ArrowUp);
+    if arrows && ctx.input(up_or_down) {
+        ctx.memory_mut(|memory| memory.move_focus(egui::FocusDirection::None)); // the focus stays
+    }
+    let page = (height - LINE).max(LINE);
+    let keys = [
+        (egui::Key::ArrowDown, now + LINE),
+        (egui::Key::ArrowUp, now - LINE),
+        (egui::Key::PageDown, now + page),
+        (egui::Key::PageUp, now - page),
+        (egui::Key::End, end),
+        (egui::Key::Home, 0.0),
+    ];
+    for (key, to) in keys {
+        let to = to.clamp(0.0, end);
+        let mine = arrows || !matches!(key, egui::Key::ArrowDown | egui::Key::ArrowUp);
+        if mine && (to - now).abs() > 0.5 && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key)) {
+            return Some(to);
+        }
+    }
+    None
+}
+
+/// The purple panels' scroll bar: always-solid, a dark purple track and a lavender handle.
 pub(super) fn themed_scroll(ui: &mut egui::Ui) {
     let style = ui.style_mut();
     style.spacing.scroll = egui::style::ScrollStyle::solid();
@@ -3527,7 +3572,7 @@ pub(super) mod update_popup_tests {
 
     /// Presses Tab, or Shift+Tab, `stops` times and waits each time until nothing scrolls any more. Returns
     /// where the focus was, after checking that it was in the window `layer` and in sight.
-    fn tab_round(ctx: &egui::Context, app: &mut Launcher, layer: &str, shift: bool, stops: usize) -> Vec<egui::Id> {
+    pub(crate) fn tab_round(ctx: &egui::Context, app: &mut Launcher, layer: &str, shift: bool, stops: usize) -> Vec<egui::Id> {
         let modifiers = if shift { egui::Modifiers::SHIFT } else { egui::Modifiers::NONE };
         let tab = egui::Event::Key { key: egui::Key::Tab, physical_key: None, pressed: true, repeat: false, modifiers };
         (0..stops).map(|stop| {
@@ -3600,6 +3645,94 @@ pub(super) mod update_popup_tests {
             let closed = app.unprotected.is_none() && app.strangers.caution.is_none() && !app.welcome_open
                 && app.news_open.is_none() && app.modding.offer.is_none() && !app.runner.asking();
             assert!(closed && app.pending.is_none() && app.pending_local.is_none(), "{layer}");
+        }
+    }
+
+    /// Controller buttons and keys for one frame, as `update` passes them on, then a few quiet ones.
+    fn steer(ctx: &egui::Context, app: &mut Launcher, actions: Vec<Navigation>, events: Vec<egui::Event>) {
+        let input = |events| egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(800.0, 600.0))),
+            focused: true,
+            events,
+            ..Default::default()
+        };
+        let mut first = Some((actions, events));
+        for _ in 0..4 {
+            let (actions, events) = first.take().unwrap_or_default();
+            drop(ctx.run(input(events), |ctx| {
+                app.navigate(ctx, actions.clone());
+                app.focus_targets.clear();
+                app.redesigned_ui(ctx);
+            }));
+        }
+    }
+
+    #[test]
+    fn a_controller_and_escape_reach_the_window_and_not_the_page_behind_it() {
+        for (layer, keyboard) in ["rd-welcome", "rd-notes", "rd-join", "rd-caution"].into_iter().flat_map(|layer| [(layer, false), (layer, true)]) {
+            let ctx = egui::Context::default();
+            let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+            let mut app = Launcher::new(&cc, Some("preview.png".into()), false, Rc::new(Cell::new(false)), false, Some(1.0)).unwrap();
+            app.launcher_update = None;
+            (app.welcome_open, app.settings_page) = (false, true);
+            steer(&ctx, &mut app, vec![], vec![]);
+            // The focus is on a button of the page when the window opens.
+            app.focus_target(&ctx, FocusTarget::RealmsTab);
+            match layer {
+                "rd-welcome" => app.welcome_open = true,
+                "rd-notes" => app.news_open = Some(guide_item()),
+                "rd-join" => app.join_open = true,
+                _ => app.strangers.ask(strangers::Caution::Stranger { broker: "203.0.113.7:20043".into(), next: strangers::Next::Join }),
+            }
+            let open = |app: &Launcher| app.welcome_open || app.news_open.is_some() || app.join_open || app.strangers.caution.is_some();
+            steer(&ctx, &mut app, vec![], vec![]);
+            steer(&ctx, &mut app, vec![Navigation::Confirm], vec![]);
+            steer(&ctx, &mut app, vec![Navigation::Settings], vec![]);
+            assert!(open(&app) && app.settings_page, "{layer}: the page behind got a button");
+            for action in [Navigation::Next, Navigation::Next, Navigation::Previous, Navigation::Right] {
+                steer(&ctx, &mut app, vec![action], vec![]);
+                let at = ctx.memory(|memory| memory.focused()).and_then(|id| ctx.read_response(id)).expect(layer);
+                assert_eq!(at.layer_id.id, egui::Id::new(layer));
+            }
+            let escape = egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+            let (actions, events) = if keyboard { (vec![], vec![escape.clone()]) } else { (vec![Navigation::Back], vec![]) };
+            steer(&ctx, &mut app, actions, events);
+            assert!(!open(&app) && app.settings_page, "{layer}, keyboard: {keyboard}");
+            // The next one is for the page.
+            let (actions, events) = if keyboard { (vec![], vec![escape]) } else { (vec![Navigation::Back], vec![]) };
+            steer(&ctx, &mut app, actions, events);
+            assert!(!app.settings_page, "{layer}, keyboard: {keyboard}");
+        }
+    }
+
+    #[test]
+    fn a_long_text_is_read_to_its_end_with_the_keyboard() {
+        let ctx = egui::Context::default();
+        let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+        let mut app = Launcher::new(&cc, Some("preview.png".into()), false, Rc::new(Cell::new(false)), false, Some(1.0)).unwrap();
+        app.launcher_update = None;
+        app.welcome_open = false;
+        let body = format!("First words.\n{}Last words.", "A line of news.\n".repeat(80));
+        app.news_open = Some(osfr_launcher::release::NewsItem { body, url: String::new(), ..guide_item() });
+        let mut press = |key, times: usize| {
+            let key = egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+            (0..times).for_each(|_| drop(frame(&ctx, &mut app, vec![key.clone()])));
+            let view = (0..4).map(|_| frame(&ctx, &mut app, vec![])).last().unwrap();
+            (caption(&view, "First words.").is_some(), caption(&view, "Last words.").is_some())
+        };
+        assert_eq!(press(egui::Key::F1, 1), (true, false));
+        // Without a focus, then with the focus on Close.
+        for focused in [false, true] {
+            if focused {
+                press(egui::Key::Tab, 1);
+            }
+            for (down, up, times) in [(egui::Key::End, egui::Key::Home, 1), (egui::Key::PageDown, egui::Key::PageUp, 20), (egui::Key::ArrowDown, egui::Key::ArrowUp, 80)] {
+                assert_eq!(press(down, times), (false, true), "{down:?}, focus: {focused}");
+                assert_eq!(press(up, times), (true, false), "{up:?}, focus: {focused}");
+            }
+            assert_eq!(press(egui::Key::ArrowDown, 1), (false, false));
+            press(egui::Key::Home, 1);
+            assert_eq!(ctx.memory(|memory| memory.focused()).is_some(), focused);
         }
     }
 

@@ -1030,6 +1030,44 @@ mod tests {
         }
     }
 
+    /// The same with keys only: the warnings are read with Page Down, and Escape is no.
+    #[test]
+    fn the_keyboard_alone_can_say_yes_after_the_warnings_and_escape_is_no() {
+        use redesign::update_popup_tests::{frame, tab_round};
+        for here in [true, false] {
+            let ctx = egui::Context::default();
+            let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+            let mut app = Launcher::new(&cc, None, false, Default::default(), false, Some(1.0)).unwrap();
+            let press = |app: &mut Launcher, key| {
+                let key = egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+                frame(&ctx, app, vec![key]);
+                (0..4).for_each(|_| drop(frame(&ctx, app, vec![])));
+            };
+            let ask = |app: &mut Launcher| {
+                let (answer, player) = mpsc::channel();
+                let question = Question { title: "Use this world?".into(), lines: vec!["A line of the two worlds.".into(); 30], access: (0..60).map(|n| format!("Warning {n}")).collect(), here, ..Question::default() };
+                app.moving.screen = Some(Screen::Question(question, answer));
+                (0..4).for_each(|_| drop(frame(&ctx, app, vec![])));
+                player
+            };
+            let player = ask(&mut app);
+            // Only the no can be reached.
+            let stops = tab_round(&ctx, &mut app, "rd-move-question", false, 2);
+            assert_eq!(stops[0], stops[1]);
+            let no = stops[0];
+            (0..60).for_each(|_| press(&mut app, egui::Key::PageDown));
+            let stops = tab_round(&ctx, &mut app, "rd-move-question", false, 3);
+            assert!(stops[0] != stops[1] && stops[0] == stops[2]);
+            let yes = stops.into_iter().find(|id| *id != no).unwrap();
+            ctx.memory_mut(|memory| memory.request_focus(yes));
+            press(&mut app, egui::Key::Enter);
+            assert_eq!(player.try_recv(), Ok(Answer::Yes));
+            let player = ask(&mut app);
+            press(&mut app, egui::Key::Escape);
+            assert_eq!(player.try_recv(), Ok(Answer::No), "here: {here}");
+        }
+    }
+
     /// What the window is told while a phone brings its world and the player says yes.
     #[cfg(unix)]
     fn bring(own: &Own, phone: &Own, at_the_question: impl Fn()) -> Vec<String> {

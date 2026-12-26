@@ -1987,11 +1987,17 @@ impl Launcher {
             }
             .into();
         }
+        self.navigate(ctx, actions);
+    }
+
+    fn navigate(&mut self, ctx: &egui::Context, actions: Vec<Navigation>) {
         let modal = self.show_update();
+        // A window is open: nothing here may reach the page behind it.
+        let window = ctx.memory(|memory| memory.top_modal_layer().is_some());
         for action in actions {
             match action {
                 Navigation::Previous | Navigation::Next | Navigation::Left | Navigation::Right => {
-                    if modal || self.admin_page {
+                    if modal || window || self.admin_page {
                         let direction = if matches!(action, Navigation::Next | Navigation::Right) {
                             egui::FocusDirection::Next
                         } else {
@@ -2011,6 +2017,17 @@ impl Launcher {
                     }
                     return;
                 }
+                // The window answers it as it does on the keyboard.
+                Navigation::Back if window => ctx.input_mut(|i| {
+                    i.events.push(egui::Event::Key {
+                        key: egui::Key::Escape,
+                        physical_key: None,
+                        pressed: true,
+                        repeat: false,
+                        modifiers: egui::Modifiers::NONE,
+                    });
+                }),
+                Navigation::Settings if window => (),
                 Navigation::Back => {
                     self.admin_page = false;
                     self.settings_page = false;
@@ -2044,7 +2061,7 @@ impl Launcher {
                 }
             }
         }
-        if !modal && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        if !modal && !window && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.admin_page = false;
             self.settings_page = false;
         }
