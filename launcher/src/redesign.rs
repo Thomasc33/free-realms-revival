@@ -2300,7 +2300,7 @@ It's an early preview. Hundreds of quests, the combat jobs, battles, dungeons an
 ### Get playing in three steps
 **1.** Press **Download Client** on the Play tab (about 3 GB; the game then takes 5 GB on your disk). Already have the Free Realms client? Choose the folder with FreeRealms.exe instead.
 
-**2.** Come back to **Play** and press **PLAY NOW!** The first time, the launcher downloads the server and checks every file, so give it a few minutes. Your first login makes your account.
+**2.** Come back to **Play** and press **PLAY NOW!** Your own world came along with the game. The first start can take a minute, and it makes your account.
 
 **3.** Want company? The **Host** tab sets up a realm for your friends, and the **Servers** tab lists realms you can join.
 
@@ -2315,14 +2315,14 @@ const GUIDE: &str = "\
 Free Realms Revival runs on your own copy of the original Free Realms client (version 1.910.1.530630). On **Play**, press **Download Client**. You can pause and resume the download. Already installed? Paste the folder containing FreeRealms.exe in **Settings**.
 
 ## 2. Play on this computer
-Press **Change** above PLAY NOW!, pick **Local realm** and press **PLAY NOW!**. The first time, the launcher downloads the server and checks every file before it starts. Your first login makes your account.
+Press **Change** above PLAY NOW!, pick **Your own world** and press **PLAY NOW!**. Your own world comes along with the game; if it is missing, the launcher downloads it first. The first start makes your account.
 
 ## 3. Host a realm for friends
 Open the **Host** tab and pick who can join:
 - **Just me**: only this computer.
 - **Friends nearby**: friends on the same Wi-Fi or on Tailscale join at the address the Host tab shows.
 - **Internet**: forward UDP 20041 and 20042 and TCP 20043 on your router to this computer, then enter your public IP (**Find it** looks it up). If your router's internet address differs from it or starts with 100.64 to 100.127, your provider shares one address between homes and forwarding will not work: use Tailscale instead.
-Press **HOST & PLAY**. If your firewall asks, allow it for private networks. Then press **Copy join details** and send the realm address and server identity to your players. The realm runs while your game is open. To choose who can join, list their handles in server/state/whitelist.txt.
+Press **HOST & PLAY**. If your firewall asks, allow it for private networks. Then press **Copy join details** and send the realm address and server identity to your players. The realm runs while your game is open. To choose who can join, tick **Only people I approve can join** on the Host tab and write their names.
 
 ## 4. Join a friend's realm
 Press **Change** above PLAY NOW!, then **Join a friend's realm**. Paste the join details your host copied (realm address and server identity), check the fingerprint matches theirs, pick your name and press **Join**. Your key stays on this computer and no password is ever sent. Then press **PLAY NOW!**; your first login makes your account there.

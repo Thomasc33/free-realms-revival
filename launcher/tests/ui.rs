@@ -166,7 +166,7 @@ fn server_credentials_leave_the_focus_walk_until_advanced_is_open() {
 fn key_generation_errors_keep_auth_error_messages() {
     assert_eq!(
         app::auth_error_message(AuthError::RandomUnavailable),
-        "The operating system could not generate a secure key."
+        "This computer could not make a secure key. Restart it, then try again."
     );
 }
 

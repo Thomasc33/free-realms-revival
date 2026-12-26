@@ -481,7 +481,7 @@ impl LoginProvider for RealmLogin {
 pub(crate) fn auth_error_message(error: AuthError) -> String {
     match error {
         AuthError::Refused => {
-            "Login refused. Another player may hold that handle, or the realm only takes listed players: make a profile with another handle, or send the host your public key from Settings.".into()
+            "The server refused the login. Another player may have that name, or the host only lets in people on a list. Join again with another name, or ask the host to add yours.".into()
         }
         AuthError::WrongServerIdentity => {
             "Stopped: this server shows a different identity than the one you joined. Someone else may be pretending to be it. Ask the person who runs it, outside the game, before you join it again.".into()
@@ -754,7 +754,7 @@ impl Launcher {
             banner,
             art,
             servers: vec![Server {
-                name: "Local realm".into(),
+                name: "Your own world".into(),
                 address: "127.0.0.1:20042".into(),
                 profile_id: String::new(),
                 patch: PatchSource::default(),
@@ -972,7 +972,7 @@ impl Launcher {
             self.problem.page = false;
             self.host_page = false;
             self.message = if self.client.trim().is_empty() {
-                "Choose Download Client on the Play tab.".into()
+                "Press DOWNLOAD CLIENT on the Play tab first.".into()
             } else {
                 "The client folder has no FreeRealms.exe (moved or not downloaded). Choose it again, or download the client.".into()
             };
@@ -1048,7 +1048,7 @@ impl Launcher {
         let (sender, receiver) = mpsc::channel();
         self.pending = Some(receiver);
         self.starting = address.clone();
-        self.message = starting("Preparing client files and backups...");
+        self.message = starting("Preparing the game...");
         // One bounded preparation job; keep the window responsive during locale I/O.
         std::thread::spawn(move || {
             let prepared = osfr_launcher::room_to_play(&client)
@@ -1160,7 +1160,7 @@ impl Launcher {
             self.problem.page = false;
             self.host_page = false;
             self.message = if self.client.trim().is_empty() {
-                "Choose Download Client on the Play tab.".into()
+                "Press DOWNLOAD CLIENT on the Play tab first.".into()
             } else {
                 "The client folder has no FreeRealms.exe (moved or not downloaded). Choose it again, or download the client.".into()
             };
@@ -1189,7 +1189,7 @@ impl Launcher {
         self.lock_wait = Arc::default();
         let wait = self.lock_wait.clone();
         self.starting = self.servers.iter().find(|s| s.is_local()).map(|s| s.address.clone()).unwrap_or_default();
-        self.message = starting("Starting the local realm...");
+        self.message = starting("Starting your own world...");
         // Before the thread runs: a launcher that closes at once must wait for the last servers too.
         let last = watch.servers();
         std::thread::spawn(move || {
@@ -2522,7 +2522,7 @@ impl eframe::App for Launcher {
                             self.count_start();
                             self.start_announcer();
                             self.message =
-                                "Playing on this computer. The local realm stops when the client closes."
+                                "Playing on this computer. Your own world stops when you close the game."
                                     .into();
                             self.tell_size_trouble();
                         }
@@ -2533,7 +2533,7 @@ impl eframe::App for Launcher {
                 Err(mpsc::TryRecvError::Disconnected) => {
                     self.pending_local = None;
                     self.message =
-                        "The local realm stopped starting. Restart the launcher to try again."
+                        "Your own world stopped while it started. Restart the launcher to try again."
                             .into();
                 }
                 Err(mpsc::TryRecvError::Empty) if !self.start_is_stopping() && self.lock_wait.load(Ordering::Relaxed) > 0 => {
@@ -2562,8 +2562,8 @@ impl eframe::App for Launcher {
                             self.note_played();
                             self.count_start();
                             self.message = match self.packs.hint() {
-                                Some(hint) => format!("Client started. Keep the launcher open while you play. {hint}"),
-                                None => "Client started. Keep the launcher open while you play. Backups are in its .friend-launcher-backups folder.".into(),
+                                Some(hint) => format!("The game is starting. Keep the launcher open while you play. {hint}"),
+                                None => "The game is starting. Keep the launcher open while you play.".into(),
                             };
                             self.tell_size_trouble();
                         }
@@ -2579,7 +2579,7 @@ impl eframe::App for Launcher {
                 Err(mpsc::TryRecvError::Disconnected) => {
                     self.pending = None;
                     self.message =
-                        "Client preparation stopped. Restart the launcher to try again.".into();
+                        "The game could not be prepared. Restart the launcher to try again.".into();
                 }
                 Err(mpsc::TryRecvError::Empty) => (),
             }
@@ -2596,7 +2596,7 @@ impl eframe::App for Launcher {
                     self.staff = admin::Panel::default();
                     self.stop_local(ctx);
                     self.message = match ending {
-                        Ending::Closed => "The client has closed.",
+                        Ending::Closed => "The game has closed.",
                         Ending::NeverStarted => {
                             "Free Realms closed while starting. Please press Play again."
                         }
@@ -2604,7 +2604,7 @@ impl eframe::App for Launcher {
                     .into();
                 }
                 // Keep the client and its responder: it may still be running.
-                Err(_) => self.message = "Could not read client status.".into(),
+                Err(_) => self.message = "The launcher cannot tell whether the game still runs.".into(),
                 Ok(None) => (),
             }
         }
@@ -2993,7 +2993,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     };
                 }
                 launcher.message =
-                    "Updating client files. PLAY unlocks after SHA-256 verification.".into();
+                    "Updating game files. You can play once they are checked.".into();
             }
             Ok(Box::new(launcher))
         }),
@@ -3122,7 +3122,7 @@ mod tests {
         assert!(app.message.contains("Could not download"), "{}", app.message);
         assert!(!app.play_after_server);
         finish(&mut app, Ok(outcome()), true);
-        assert_eq!(app.message, "Choose Download Client on the Play tab.");
+        assert_eq!(app.message, "Press DOWNLOAD CLIENT on the Play tab first.");
         assert!(!app.play_after_server && app.server_job.is_none() && app.pending_local.is_none());
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -3319,7 +3319,7 @@ mod tests {
         let cases = [
             (
                 AuthError::ServerUnreachable,
-                "Server unreachable. Check the broker or secure tunnel.",
+                "This server does not answer. It may be offline. Try again later, or ask the person who runs it.",
             ),
             (
                 AuthError::WrongServerIdentity,
@@ -3327,7 +3327,7 @@ mod tests {
             ),
             (
                 AuthError::Refused,
-                "Login refused. Another player may hold that handle, or the realm only takes listed players: make a profile with another handle, or send the host your public key from Settings.",
+                "The server refused the login. Another player may have that name, or the host only lets in people on a list. Join again with another name, or ask the host to add yours.",
             ),
             (
                 AuthError::TryLater,
@@ -3335,15 +3335,15 @@ mod tests {
             ),
             (
                 AuthError::Timeout,
-                "Login timed out. Check the broker or try again later.",
+                "The server took too long to answer. Try again in a moment.",
             ),
             (
                 AuthError::InvalidReply,
-                "Server returned an invalid login reply.",
+                "The server sent an answer that the launcher does not understand. One of the two may need an update.",
             ),
             (
                 AuthError::InvalidProfile,
-                "Invalid server profile. Check the trusted profile settings.",
+                "The saved details of this server cannot be read. Join it again with the details from its host.",
             ),
             (
                 AuthError::KeyStorage,
@@ -3351,7 +3351,7 @@ mod tests {
             ),
             (
                 AuthError::RandomUnavailable,
-                "The operating system could not generate a secure key.",
+                "This computer could not make a secure key. Restart it, then try again.",
             ),
         ];
         for (error, message) in cases {

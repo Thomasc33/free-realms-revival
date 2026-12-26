@@ -299,7 +299,7 @@ impl Launcher {
                         about += &format!(" - {} new models, icons and clothes", found.things);
                     }
                     if found.world {
-                        about += " - changes your own world (Local realm and Host)";
+                        about += " - changes your own world, also when you host it";
                     }
                     ui.label(RichText::new(about).size(14.0).color(soft));
                     ui.label(RichText::new(&manifest.description).size(14.0).color(Color32::WHITE));

@@ -541,7 +541,7 @@ impl Panel {
             ui.strong("Press Play and enter the world first.");
             ui.label("Cheats and staff tools work in your own world on this computer, and it is not running right now.");
             ui.add_space(8.0);
-            for (n, step) in [("1", "Install the client, then select Local realm on Play."),
+            for (n, step) in [("1", "Download the game, then choose Your own world on Play."),
                 ("2", "Click PLAY NOW! and leave the game running."),
                 ("3", "Come back here. It connects by itself.")]
             {

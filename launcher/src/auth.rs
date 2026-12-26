@@ -48,16 +48,16 @@ impl fmt::Display for AuthError {
         f.write_str(match self {
             Self::Banned(_) => "This server has banned you.",
             Self::CannotSave => "This server cannot save anything right now, so the game was not started: nothing you do would be kept. The disk of its computer is probably full. If it is your own world, free some space on this computer, then press PLAY again. Else tell the person who runs the server.",
-            Self::ServerUnreachable => "Server unreachable. Check the broker or secure tunnel.",
-            Self::WrongServerIdentity => "Wrong server identity. Check the trusted server profile.",
+            Self::ServerUnreachable => "This server does not answer. It may be offline. Try again later, or ask the person who runs it.",
+            Self::WrongServerIdentity => "This is not the server you joined before. Ask the person who runs it, outside the game.",
             // AUTH2 deliberately gives no separate unknown/disabled/locked status.
-            Self::Refused => "Login refused. Check key enrolment or try again later.",
+            Self::Refused => "The server refused the login. Try again later, or ask the person who runs it.",
             Self::TryLater => "Server closed the login request. Try again later.",
-            Self::Timeout => "Login timed out. Check the broker or try again later.",
-            Self::InvalidReply => "Server returned an invalid login reply.",
-            Self::InvalidProfile => "Invalid server profile. Check the trusted profile settings.",
+            Self::Timeout => "The server took too long to answer. Try again in a moment.",
+            Self::InvalidReply => "The server sent an answer that the launcher does not understand. One of the two may need an update.",
+            Self::InvalidProfile => "The saved details of this server cannot be read. Join it again with the details from its host.",
             Self::KeyStorage => "Cannot access the private profile files. Check their permissions.",
-            Self::RandomUnavailable => "The operating system could not generate a secure key.",
+            Self::RandomUnavailable => "This computer could not make a secure key. Restart it, then try again.",
             Self::SharedIdNeeded => "This server only takes players with a shared ID, or already knows yours under another name. See Advanced settings.",
             Self::SharedIdEnded => "This server only takes players with a shared ID, and your sign-in for it has ended. Under Advanced settings press Sign out, sign in again, then join again.",
         })

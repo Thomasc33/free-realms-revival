@@ -220,7 +220,7 @@ fn refused_proof_is_generic_and_never_retried() {
     assert!(matches!(auth::login(&p), Err(AuthError::Refused)));
     assert_eq!(
         AuthError::Refused.to_string(),
-        "Login refused. Check key enrolment or try again later."
+        "The server refused the login. Try again later, or ask the person who runs it."
     );
     server.join().unwrap();
 }
