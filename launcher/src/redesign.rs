@@ -2475,7 +2475,7 @@ pub(super) fn scrolled<R>(ui: &mut egui::Ui, salt: &str, area: egui::ScrollArea,
     let stops = |ui: &egui::Ui| ui.ctx().viewport(|view| view.this_pass.widgets.get_layer(ui.layer_id()).filter(|widget| widget.sense.is_focusable()).count());
     let mut only_text = true;
     back(ui, background);
-    let mut shown = area.id_salt(salt).show(ui, |ui| {
+    let shown = area.id_salt(salt).show(ui, |ui| {
         on(ui, background);
         let before = stops(ui);
         let result = content(ui);
@@ -2487,8 +2487,10 @@ pub(super) fn scrolled<R>(ui: &mut egui::Ui, salt: &str, area: egui::ScrollArea,
     debug_assert_eq!(shown.id, id);
     let end = (shown.content_size.y - shown.inner_rect.height()).max(0.0);
     if let Some(offset) = scroll_keys(ui, only_text, shown.inner_rect.height(), shown.state.offset.y, end) {
-        shown.state.offset.y = offset;
-        shown.state.store(ui.ctx(), id);
+        // What is returned stays what was drawn: the new place shows from the next frame on.
+        let mut next = shown.state;
+        next.offset.y = offset;
+        next.store(ui.ctx(), id);
         ui.ctx().request_repaint();
     }
     shown

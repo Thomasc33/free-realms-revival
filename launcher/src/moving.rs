@@ -75,6 +75,8 @@ struct Question {
     admin: bool,
     /// All of `access` was in view: only then can the player say yes.
     read: bool,
+    /// How far down `access` was in view without a gap from its start: a jump to the end shows only the end.
+    seen: f32,
     /// The window for it, which only grows: a scroll bar that comes and goes would move the line breaks.
     size: Vec2,
 }
@@ -405,6 +407,7 @@ impl Launcher {
         let width = (room.x * 0.75).clamp(640.0, 1200.0).min(room.x);
         if question.size.x != width {
             question.size = Vec2::new(width, 300.0);
+            question.seen = 0.0; // other line breaks
         }
         let size = question.size.min(room);
         let (pressed, needed) = self.dialog_frame(ctx, "rd-move-question", size, &question.title, |ui| {
@@ -418,7 +421,11 @@ impl Launcher {
             };
             // Some lines of the two worlds and the buttons stay in view too.
             let warnings = part(ui, "warnings", start - 180.0, &question.access, Color32::from_rgb(255, 236, 160));
-            question.read |= warnings.state.offset.y + warnings.inner_rect.height() >= warnings.content_size.y - 1.0;
+            let top = warnings.state.offset.y;
+            if top <= question.seen + 1.0 {
+                question.seen = question.seen.max(top + warnings.inner_rect.height());
+            }
+            question.read |= question.seen >= warnings.content_size.y - 1.0;
             let hidden = |part: &egui::scroll_area::ScrollAreaOutput<()>| part.content_size.y - part.inner_rect.height();
             if hidden(&warnings) > 1.0 {
                 ui.small(RichText::new(if question.read { "" } else { "Scroll down to read all of this first." }).color(Color32::WHITE));
@@ -564,7 +571,7 @@ fn receive(own: &Own, world: &World, offer: Offer, stop: &AtomicBool, tell: &dyn
             let admin = offers_admin(&incoming.access, own.others());
             let access = [start_anew(&incoming.without), access(&incoming.access, here, admin)].concat();
             let (title, doing) = (format!("Use the world from {device}?"), format!("Your {HERE} takes the world from {device}..."));
-            tell(Note::Ask(Question { title, doing, lines, access, here, unreadable: incoming.unreadable.is_some(), admin, read: false, size: Vec2::ZERO }, answer));
+            tell(Note::Ask(Question { title, doing, lines, access, here, unreadable: incoming.unreadable.is_some(), admin, read: false, seen: 0.0, size: Vec2::ZERO }, answer));
             // The window drops its end when it closes, and that is a no.
             let said = player.recv().ok().filter(|_| !stop.load(Ordering::Relaxed)).unwrap_or(Answer::No);
             let yes = said != Answer::No;
@@ -820,7 +827,7 @@ fn restore(own: &Own, world: &World, name: &str, stop: &AtomicBool, tell: &dyn F
         let there = kept.and_then(|one| one.header).map_or_else(|| UNREADABLE.into(), |header| sheets(&world.characters(&header)));
         let (title, doing) = ("Go back to this world?".into(), format!("Your {HERE} goes back to that world..."));
         let (answer, player) = mpsc::channel();
-        tell(Note::Ask(Question { title, doing, lines: compare(&there, present), access, here, unreadable: broken, admin, read: false, size: Vec2::ZERO }, answer));
+        tell(Note::Ask(Question { title, doing, lines: compare(&there, present), access, here, unreadable: broken, admin, read: false, seen: 0.0, size: Vec2::ZERO }, answer));
         // As for the phone's world: a closed window is a no.
         wish = player.recv().ok().filter(|_| !stop.load(Ordering::Relaxed)).unwrap_or(Answer::No);
     }
@@ -913,7 +920,7 @@ impl Launcher {
                 }
             }
             1 => Screen::Question(
-                Question { title: "Use the world from a phone with a name of forty letters..?".into(), doing: String::new(), lines: vec![format!("There: {names}."); 5], access: vec![format!("New player who can join: {names} (admin)."); 3], here: true, unreadable: true, admin: true, read: false, size: Vec2::ZERO },
+                Question { title: "Use the world from a phone with a name of forty letters..?".into(), doing: String::new(), lines: vec![format!("There: {names}."); 5], access: vec![format!("New player who can join: {names} (admin)."); 3], here: true, unreadable: true, admin: true, read: false, seen: 0.0, size: Vec2::ZERO },
                 mpsc::channel().0,
             ),
             _ => Screen::Earlier(vec![kept("1"), kept("2")], NOBODY_NEW.into(), Some("2".into())),
@@ -1066,6 +1073,49 @@ mod tests {
             press(&mut app, egui::Key::Escape);
             assert_eq!(player.try_recv(), Ok(Answer::No), "here: {here}");
         }
+    }
+
+    /// A jump to the end is no reading, key by key or with all keys in one frame. From the start page by page
+    /// is, and the yes comes only when the last warning is drawn.
+    #[test]
+    fn a_jump_to_the_last_warning_unlocks_no_yes() {
+        use egui::Key;
+        use redesign::update_popup_tests::{caption, frame};
+        let start = || {
+            let ctx = egui::Context::default();
+            let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+            let mut app = Launcher::new(&cc, None, false, Default::default(), false, Some(1.0)).unwrap();
+            let (answer, player) = mpsc::channel();
+            let question = Question { title: "Use this world?".into(), access: (0..60).map(|n| format!("Warning {n}")).collect(), ..Question::default() };
+            app.moving.screen = Some(Screen::Question(question, answer));
+            (0..4).for_each(|_| drop(frame(&ctx, &mut app, vec![])));
+            (ctx, app, player)
+        };
+        // Whether the yes can be pressed, and whether the last warning is in view.
+        let show = |ctx: &egui::Context, app: &mut Launcher, keys: &[Key]| {
+            let key = |key: &Key| egui::Event::Key { key: *key, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+            let view = frame(ctx, app, keys.iter().map(key).collect());
+            let read = matches!(&app.moving.screen, Some(Screen::Question(question, _)) if question.read);
+            (read, caption(&view, "Warning 59").is_some())
+        };
+        for frames in [vec![vec![Key::End, Key::Tab, Key::Enter]], vec![vec![Key::End], vec![], vec![Key::Tab], vec![], vec![Key::Enter]]] {
+            let (ctx, mut app, player) = start();
+            for keys in &frames {
+                assert!(!show(&ctx, &mut app, keys).0);
+            }
+            (0..4).for_each(|_| drop(show(&ctx, &mut app, &[])));
+            assert_ne!(player.try_recv(), Ok(Answer::Yes), "{frames:?}");
+        }
+        let (ctx, mut app, _player) = start();
+        show(&ctx, &mut app, &[Key::End]);
+        assert_eq!(show(&ctx, &mut app, &[]), (false, true), "the end is in view, the middle never was");
+        show(&ctx, &mut app, &[Key::Home]);
+        let mut pages = 0;
+        while !show(&ctx, &mut app, &[]).0 {
+            assert!(pages < 60 && !show(&ctx, &mut app, &[Key::PageDown]).0, "before it was drawn");
+            pages += 1;
+        }
+        assert!(pages > 2 && show(&ctx, &mut app, &[]) == (true, true));
     }
 
     /// What the window is told while a phone brings its world and the player says yes.
