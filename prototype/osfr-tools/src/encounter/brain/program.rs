@@ -82,11 +82,11 @@ pub struct Attack {
     pub windup_effect: Option<i32>,
     pub projectile_effect: i32,
     /// (R) A burst's `projectile_effect` starts again this often until it lands: one that ends by
-    /// itself may be shorter than the warning. 0 shows it once.
+    /// itself may be shorter than the warning. 0 shows it once. Only floor hazards (`warn_floor`) use it.
     pub warning_every_ms: u32,
     pub land_effect: i32,
-    /// An event enemy's area attack shows this along the edge of its `radius` while it winds up. An
-    /// effect has one size, so the one in the middle cannot say how far to walk.
+    /// A floor hazard or an event enemy's area attack shows this along the edge of its `radius` while
+    /// it winds up. An effect has one size, so the one in the middle cannot say how far to walk.
     pub edge_effect: i32,
     /// A burst's centre: `self` (the default) or `target`.
     pub at: Option<String>,
@@ -220,7 +220,7 @@ pub fn parse_attacks(attacks: &Value) -> Result<BTreeMap<String, Attack>, String
         attack.check(id)?;
         // With a launch packet the projectile flies and ends there.
         let loose = if attack.wire.is_none() { attack.projectile_effect } else { 0 };
-        crate::endless_effects::warn_placed(id, [loose, attack.land_effect]);
+        crate::endless_effects::warn_placed(id, [loose, attack.land_effect, attack.edge_effect]);
     }
     Ok(rows)
 }

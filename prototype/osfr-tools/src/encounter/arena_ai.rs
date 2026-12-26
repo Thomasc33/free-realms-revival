@@ -397,10 +397,16 @@ impl ArenaSim {
             return;
         }
         if attack.projectile_effect != 0 {
+            let start = |effect: i32, at: [f32; 3], delay: u32| match delay {
+                0 => composite_effect(guid, effect, at),
+                _ => encode_delayed_composite_effect(guid, effect, at, delay),
+            };
+            let edge = super::field::field_realm::edge_spots(attack, point);
             let wait = u32::try_from(attack.windup_ms + attack.travel_ms).unwrap_or(0).max(1);
             let every = if attack.warning_every_ms == 0 { wait } else { attack.warning_every_ms };
             for delay in (0..wait).step_by(every as usize) {
-                out.replies.push(encode_delayed_composite_effect(guid, attack.projectile_effect, point, delay));
+                out.replies.push(start(attack.projectile_effect, point, delay));
+                out.replies.extend(edge.iter().map(|at| start(attack.edge_effect, *at, delay)));
             }
         }
         self.floor.push(FloorBurst {

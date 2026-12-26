@@ -48,21 +48,28 @@ pub(super) struct AreaLanding {
     pub(super) hit: f32,
 }
 
-/// The marks along the edge of an area attack at `point`, on the ground.
-pub(super) fn edge(guid: u64, attack: &brain::Attack, point: [f32; 3], ground: &Ground) -> Vec<Vec<u8>> {
+/// The places of the marks along the edge of an area attack at `point`, level with it.
+pub(in crate::encounter) fn edge_spots(attack: &brain::Attack, point: [f32; 3]) -> Vec<[f32; 3]> {
     if attack.edge_effect == 0 {
         return Vec::new();
     }
     let around = std::f32::consts::TAU;
     let marks = (attack.radius * around / EDGE_STEP_M).ceil().clamp(6.0, 32.0) as u32;
-    let spot = |mark: u32| {
+    (0..marks).map(|mark| {
         let (sin, cos) = (around * mark as f32 / marks as f32).sin_cos();
-        let [x, y, z] = ground.snapped([point[0] + attack.radius * sin, point[1], point[2] + attack.radius * cos]);
+        [point[0] + attack.radius * sin, point[1] + EDGE_LIFT_M, point[2] + attack.radius * cos]
+    }).collect()
+}
+
+/// The marks along the edge of an area attack at `point`, on the ground.
+pub(super) fn edge(guid: u64, attack: &brain::Attack, point: [f32; 3], ground: &Ground) -> Vec<Vec<u8>> {
+    let snapped = |[x, y, z]: [f32; 3]| {
+        let [x, y, z] = ground.snapped([x, y - EDGE_LIFT_M, z]);
         [x, y + EDGE_LIFT_M, z]
     };
     // They go when the attack lands.
     let lifetime = (attack.windup_ms + attack.travel_ms).min(60_000) as u32;
-    (0..marks).map(|mark| brief_effect(guid, attack.edge_effect, spot(mark), lifetime)).collect()
+    edge_spots(attack, point).into_iter().map(|spot| brief_effect(guid, attack.edge_effect, snapped(spot), lifetime)).collect()
 }
 
 #[derive(Deserialize)]

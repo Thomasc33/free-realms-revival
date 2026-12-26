@@ -64,7 +64,7 @@ mod tests {
         let read = |file: &Path| -> Value { serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap() };
         let mut rows: Vec<(String, Value)> = Vec::new();
         for (name, attack) in read(&content.join("attacks.json"))["attacks"].as_object().unwrap() {
-            rows.push((name.clone(), attack["land_effect"].clone()));
+            rows.extend(["land_effect", "edge_effect"].map(|key| (name.clone(), attack[key].clone())));
             if attack["wire"].is_null() {
                 rows.push((name.clone(), attack["projectile_effect"].clone()));
             }

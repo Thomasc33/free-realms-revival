@@ -4002,6 +4002,11 @@ fn rumbledome_floor_checks_each_current_occupant_after_one_shared_warning() {
             let starts: std::collections::BTreeSet<_> = packets.iter().filter(|p| dome_effect(p, 15081))
                 .map(|p| u32::from_le_bytes(p[24..28].try_into().unwrap())).collect();
             assert_eq!(starts, [0, 1000].into());
+            // Sparks mark how far the 2.6 m burn, not only its middle.
+            let coordinate = |p: &[u8], at: usize| f32::from_le_bytes(p[at..at + 4].try_into().unwrap());
+            let edge = packets.iter().filter(|p| dome_effect(p, 15947) && p[4..12] == actor(&fight, "grate_0").0.to_le_bytes())
+                .map(|p| (coordinate(p, 32) - center[0]).hypot(coordinate(p, 40) - center[2])).collect::<Vec<_>>();
+            assert!(edge.len() == 12 && edge.iter().all(|far| (far - 2.6).abs() < 0.01), "{edge:?}");
             warned = true;
             break;
         }
