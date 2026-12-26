@@ -3798,12 +3798,6 @@
     },
     {
       "model_ids": [
-        415
-      ],
-      "source": "fairy_m_geoffrey.adr: no walk, run, emote, fidget or combat clip"
-    },
-    {
-      "model_ids": [
         419
       ],
       "source": "sg_cooking_table_nodes_01.adr: no walk, run, emote, fidget or combat clip"
@@ -4173,12 +4167,6 @@
         1007
       ],
       "source": "sh_sign01_fisherman.agr: no walk, run, emote, fidget or combat clip"
-    },
-    {
-      "model_ids": [
-        1027
-      ],
-      "source": "robgoblin_m_bobgoblin.adr: no walk, run, emote, fidget or combat clip"
     },
     {
       "model_ids": [
@@ -4896,21 +4884,9 @@
     },
     {
       "model_ids": [
-        3930
-      ],
-      "source": "cat_shorthair_plain.adr: no walk, run, emote, fidget or combat clip"
-    },
-    {
-      "model_ids": [
         3936
       ],
       "source": "fairy_druid_m_headmaster.agr: no walk, run, emote, fidget or combat clip"
-    },
-    {
-      "model_ids": [
-        3956
-      ],
-      "source": "gloam_m_boss.adr: no walk, run, emote, fidget or combat clip"
     },
     {
       "model_ids": [
@@ -4959,24 +4935,6 @@
         4022
       ],
       "source": "sg_mining_node_sunstonecopper_01.adr: no walk, run, emote, fidget or combat clip"
-    },
-    {
-      "model_ids": [
-        4033
-      ],
-      "source": "robgoblin_m_freddieslowhands.adr: no walk, run, emote, fidget or combat clip"
-    },
-    {
-      "model_ids": [
-        4039
-      ],
-      "source": "chugawug_m_grimyfoot.adr: no walk, run, emote, fidget or combat clip"
-    },
-    {
-      "model_ids": [
-        4043
-      ],
-      "source": "cactusgiant_m_cactusjack.adr: no walk, run, emote, fidget or combat clip"
     },
     {
       "model_ids": [
@@ -5034,21 +4992,9 @@
     },
     {
       "model_ids": [
-        4210
-      ],
-      "source": "lepregoblin_m_basic.adr: no walk, run, emote, fidget or combat clip"
-    },
-    {
-      "model_ids": [
         4218
       ],
       "source": "hsg_wanted_poster_01.adr: no walk, run, emote, fidget or combat clip"
-    },
-    {
-      "model_ids": [
-        4219
-      ],
-      "source": "dwarf_m_rumblekingdon.adr: no walk, run, emote, fidget or combat clip"
     },
     {
       "model_ids": [
@@ -5070,27 +5016,9 @@
     },
     {
       "model_ids": [
-        4440
-      ],
-      "source": "elf_m_chugzy.agr: no walk, run, emote, fidget or combat clip"
-    },
-    {
-      "model_ids": [
         4441
       ],
       "source": "hoverring_m_copter.adr: no walk, run, emote, fidget or combat clip"
-    },
-    {
-      "model_ids": [
-        4468
-      ],
-      "source": "chugawug_m_ninjawug_bixie_rider_general_01.adr: no walk, run, emote, fidget or combat clip"
-    },
-    {
-      "model_ids": [
-        4470
-      ],
-      "source": "chugawug_m_bugawug_01.adr: no walk, run, emote, fidget or combat clip"
     },
     {
       "model_ids": [
