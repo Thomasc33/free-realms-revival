@@ -78,7 +78,7 @@
     "fire_02": {"definition": "hooligan_delinquent_f", "at": [136.6, -0.049, 197.9], "heading": 2.62, "tags": ["fire"], "guarded_by": "path"},
     "fire_03": {"definition": "hooligan_delinquent_tan", "at": [134.9, -0.446, 194.1], "heading": 2.29, "tags": ["fire"], "guarded_by": "path"},
     "fire_04": {"definition": "hooligan_pixie", "at": [133.1, -0.251, 198.6], "heading": 2.34, "tags": ["fire"], "guarded_by": "path"},
-    "fire_05": {"definition": "hooligan_brawler", "at": [139.1, 0.121, 200], "heading": 2.89, "tags": ["fire"], "guarded_by": "path"},
+    "fire_05": {"definition": "hooligan_brawler", "max_health": 4250, "at": [139.1, 0.121, 200], "heading": 2.89, "tags": ["fire"], "guarded_by": "path"},
     "bonfire": {"definition": "bonfire", "at": [134, 0.501, 204]},
     "cage_1": {"definition": "cage", "at": "cell_1", "heading": -0.88},
     "cage_2": {"definition": "cage", "at": "cell_2", "heading": -1.89},
@@ -141,6 +141,7 @@
   },
   "source": [
     {"kind": "reconstructed", "evidence": "(R) alone_damage_percent 65: the first battle of a new character. Played in the client, one lone try of five was still lost at 100. A simulated level 1 player of each of the six jobs who only attacks wins 80 of 80 at 100 with up to 1.3 knock-outs of the 5 allowed, so the simulator is kinder than the game; at 65 the same player is knocked out at most 0.2 times and still takes hits. A shared run keeps the full damage. Local balance."},
+    {"kind": "reconstructed", "evidence": "(R) max_health 4250 of the brawler at the fire: with the exit door opening beside the winner a solo Brawler was done in 41 s in the simulator, now in 48 s. A new player of each job who only attacks still wins 120 of 120 with at most one knock-out. His hits are unchanged. Local balance: tune here."},
     {"kind": "reconstructed", "evidence": "(R) Start panel: Images.txt 674 (icon_ui_combatstart_panelgraphic_highroadhijinx.dds), shared by encounter family; original binding unconfirmed."},
     {"kind": "video", "evidence": "NxCRMj7CYrM 528–536s: Hooligan Delinquent starter, Hooligan Brawling Club! card with Archer shard, necklace and Bow of Blizzards. Five knockouts, one goal. 540–546s: humans and smaller winged hooligans already in front of the cages; 2/15 Delinquents. 548–556s: player follows the four cages, X prompts and open doors behind the player. No second HUD objective."},
     {"kind": "video", "evidence": "NxCRMj7CYrM 558–564s: two groups visible together, the nearer on grass and the farther at the fire. 566s: four contacts at 14/15. 572s: contract goal complete but red-capped Hooligan Brawler still fighting and battle unchecked. 576–580s: clear, door and approach; wallet 11332 to 11344. 582–594s: win and Archer wheel, shard prize; Exit prompt at 596s."},
