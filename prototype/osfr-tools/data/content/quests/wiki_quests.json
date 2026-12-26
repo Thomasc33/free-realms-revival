@@ -46916,7 +46916,7 @@
     {
       "id": 3958687,
       "title_string_id": 437225,
-      "intro_text_string_id": 437224,
+      "intro_text_string_id": 6200026,
       "description_string_id": 437226,
       "end_text_string_id": 437227,
       "giver_npc_id": 9500006008,
@@ -46987,7 +46987,7 @@
       "source": [
         {
           "kind": "client",
-          "evidence": "Global.Text 437224, 437225, 437226, 437227: offer, title, summary and ending."
+          "evidence": "Global.Text 437224, 437225, 437226, 437227: offer, title, summary and ending. (R) The stock offer 437224 is a leftover working text; Global.Text 6200026 stands in for it, a row the launcher adds from data/release/locale-additions.json."
         },
         {
           "kind": "wiki",
@@ -48405,7 +48405,7 @@
       "title_string_id": 437628,
       "intro_text_string_id": 437627,
       "description_string_id": 437629,
-      "end_text_string_id": 437630,
+      "end_text_string_id": 6200029,
       "giver_npc_id": 9500000687,
       "prerequisite_quest_ids": [
         3958701
@@ -48465,7 +48465,7 @@
       "source": [
         {
           "kind": "client",
-          "evidence": "Global.Text 437627, 437628, 437629, 437630: offer, title, summary and ending."
+          "evidence": "Global.Text 437627, 437628, 437629, 437630: offer, title, summary and ending. (R) The stock ending 437630 is a leftover working text; Global.Text 6200029 stands in for it, a row the launcher adds from data/release/locale-additions.json."
         },
         {
           "kind": "wiki",
@@ -48569,7 +48569,7 @@
     {
       "id": 3958704,
       "title_string_id": 437853,
-      "intro_text_string_id": 437852,
+      "intro_text_string_id": 6200027,
       "description_string_id": 437854,
       "end_text_string_id": 437855,
       "giver_npc_id": 9500006010,
@@ -48666,7 +48666,7 @@
       "source": [
         {
           "kind": "client",
-          "evidence": "Global.Text 437852, 437853, 437854, 437855: offer, title, summary and ending."
+          "evidence": "Global.Text 437852, 437853, 437854, 437855: offer, title, summary and ending. (R) The stock offer 437852 is a leftover working text; Global.Text 6200027 stands in for it, a row the launcher adds from data/release/locale-additions.json."
         },
         {
           "kind": "wiki",
@@ -48881,7 +48881,7 @@
     {
       "id": 3958707,
       "title_string_id": 437953,
-      "intro_text_string_id": 437952,
+      "intro_text_string_id": 6200028,
       "description_string_id": 437954,
       "end_text_string_id": 437955,
       "giver_npc_id": 9500000687,
@@ -48930,7 +48930,7 @@
       "source": [
         {
           "kind": "client",
-          "evidence": "Global.Text 437952, 437953, 437954, 437955: offer, title, summary and ending."
+          "evidence": "Global.Text 437952, 437953, 437954, 437955: offer, title, summary and ending. (R) The stock offer 437952 is a leftover working text; Global.Text 6200028 stands in for it, a row the launcher adds from data/release/locale-additions.json."
         },
         {
           "kind": "wiki",

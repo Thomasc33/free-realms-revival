@@ -3934,6 +3934,11 @@
    "text": "Woof? *tilts head at your pockets*"
   },
   {
+   "hash": 1776206825,
+   "tag": "ucdt",
+   "text": "I can't stand the thought of the <font color='#D9781A'>Gloam</font> having control over a Freewheeler! Go back to our <font color='#D9781A'>base camp</font> and talk to Gus. He always knows what to do in a bind."
+  },
+  {
    "hash": 1791401808,
    "tag": "ucdt",
    "text": "Wumpig delivers! Maybe not today, but Wumpig delivers."
@@ -6574,6 +6579,11 @@
    "text": "Hee hee! Somebody put feather in Happalot's hat. Was it you?"
   },
   {
+   "hash": 3000955702,
+   "tag": "ucdt",
+   "text": "You fight like a true Freewheeler! With your help, the bridge camp has everything it needs."
+  },
+  {
    "hash": 3003940710,
    "tag": "ucdt",
    "text": "If the road south of the city feels bumpy, that's my wagon's opinion too."
@@ -7964,6 +7974,11 @@
    "text": "10,000"
   },
   {
+   "hash": 3619805260,
+   "tag": "ucdt",
+   "text": "It's payback time, [*player*]!<BR><BR>Tell me when you're ready, and Golmie and I will come with you. Our target is one of their great big <font color='#D9781A'>Gloam Obelisks!</font>"
+  },
+  {
    "hash": 3621804231,
    "tag": "ucdt",
    "text": "I haven't left this counter in years. The shop would miss me!"
@@ -8627,6 +8642,11 @@
    "hash": 3902358162,
    "tag": "ucdt",
    "text": "Every hero needs a villain. You're welcome."
+  },
+  {
+   "hash": 3903136665,
+   "tag": "ucdt",
+   "text": "I'm sure the Dwarves are behind the invasion, but I need evidence before we can react.<BR><BR>Speak with the <font color='#D9781A'>Venomlord Breinne Ultrafang</font>, leader of the Druids of the Viper. She can get you into the Dwarven camp undetected."
   },
   {
    "hash": 3905240697,
