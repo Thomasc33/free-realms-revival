@@ -33,7 +33,7 @@ use osfr_launcher::{
     client_fixes::Choice,
     full_assets,
     interface_size::InterfaceSize,
-    local::{LocalRealm, LocalSettings},
+    local::{LocalRealm, LocalSettings, StartWatch},
     patch::{self, PatchReport, PatchSource, Progress},
     platform,
     release::{self, ReleaseSource},
@@ -340,6 +340,7 @@ fn start_local(
     fixes: Choice,
     protection: Protection,
     mut looks: modding::Start,
+    watch: &StartWatch,
 ) -> Result<(Game, Option<Responder>, LocalRealm), String> {
     let realm_dir = auth::ensure_profile_directory(LOCAL_PROFILE)
         .map_err(auth_error_message)?
@@ -347,14 +348,8 @@ fn start_local(
     // The stock creator tables fail osfr-login's pin; the overlay goes into the client copy first.
     osfr_launcher::local::ensure_creator_overlay(client).map_err(|e| e.to_string())?;
     prepare_client(client, Some(&local.content), fixes, &looks)?;
-    let (realm, faulty) = LocalRealm::start_with_mods(local, client, &realm_dir).map_err(|e| {
-        let hint = if local.mods.is_empty() || e.kind() == std::io::ErrorKind::AddrInUse {
-            ""
-        } else {
-            " Mods that change your world are on; if one of them is the cause, turn it off on the Mods page."
-        };
-        format!("{e}{hint}")
-    })?;
+    let (realm, faulty) = LocalRealm::start_with_mods(local, client, &realm_dir, watch)
+        .map_err(|error| osfr_launcher::local::start_trouble(&error, !local.mods.is_empty()))?;
     if !faulty.is_empty() {
         looks.leave_out(client, &faulty);
     }
@@ -372,6 +367,7 @@ fn start_local(
     .with_portrait_upload(realm.gateway)?
     .with_full_screen(platform::main_screen());
     plan.apply()?;
+    watch.cancelled().map_err(|error| error.to_string())?;
     let (child, responder) = plan.launch(protection, login)?;
     Ok((child, responder, realm))
 }
@@ -675,6 +671,8 @@ pub(crate) struct Launcher {
     /// T771: the servers "Play locally" started; dropping it stops them when the client closes.
     local: Option<LocalRealm>,
     pending_local: Option<mpsc::Receiver<Result<(Game, Option<Responder>, LocalRealm), String>>>,
+    /// Of the start in `pending_local`.
+    start_watch: Arc<StartWatch>,
     /// The last realm's servers, while they save and end.
     stopping: Option<std::thread::JoinHandle<()>>,
     /// The folder holding `server/` (the launcher's own), and where its releases come from.
@@ -808,6 +806,7 @@ impl Launcher {
             child: None,
             local: None,
             pending_local: None,
+            start_watch: Arc::default(),
             stopping: None,
             launcher_dir: None,
             release: ReleaseSource::default(),
@@ -1146,6 +1145,8 @@ impl Launcher {
         let new_world = self.runner.new_world.clone();
         let (sender, receiver) = mpsc::channel();
         self.pending_local = Some(receiver);
+        self.start_watch = Arc::default();
+        let watch = self.start_watch.clone();
         self.starting = self.servers.iter().find(|s| s.is_local()).map(|s| s.address.clone()).unwrap_or_default();
         self.message = starting("Starting the local realm...");
         std::thread::spawn(move || {
@@ -1165,9 +1166,21 @@ impl Launcher {
                     fixes,
                     protection,
                     looks,
+                    &watch,
                 )
             }));
         });
+    }
+
+    /// The servers of the local realm are still loading after a while, and the player has not cancelled.
+    fn start_is_slow(&self) -> bool {
+        let watch = &self.start_watch;
+        self.pending_local.is_some() && watch.slow.load(Ordering::Relaxed) && !watch.cancel.load(Ordering::Relaxed)
+    }
+
+    fn cancel_start(&mut self) {
+        self.start_watch.cancel.store(true, Ordering::Relaxed);
+        self.message = "Stopping the local realm...".into();
     }
 
     /// Stop the local realm away from the window: its servers save first (`LocalRealm`'s `drop`).
@@ -2455,6 +2468,9 @@ impl eframe::App for Launcher {
                         "The local realm stopped starting. Restart the launcher to try again."
                             .into();
                 }
+                Err(mpsc::TryRecvError::Empty) if self.start_is_slow() => {
+                    self.message = "This computer is busy, so your world takes longer to start. This can take a few minutes.".into();
+                }
                 Err(mpsc::TryRecvError::Empty) => (),
             }
         }
@@ -2575,6 +2591,7 @@ impl Drop for Launcher {
     fn drop(&mut self) {
         self.counting.save_off();
         self.moving.end();
+        self.start_watch.cancel.store(true, Ordering::Relaxed);
         // On Windows the servers end with this process, so they get their time to save here.
         if let Some(stopping) = self.stopping.take() {
             let _ = stopping.join();

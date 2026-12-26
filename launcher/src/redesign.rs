@@ -1554,8 +1554,11 @@ impl Launcher {
             self.realm_popup = !self.realm_popup;
         }
         ui.add_space(GAP);
+        let cancels = self.start_is_slow();
         let label = if self.child.is_some() {
             "GAME RUNNING"
+        } else if cancels {
+            "CANCEL"
         } else if self.pending.is_some() || self.pending_local.is_some() {
             "PREPARING..."
         } else if self.patch_job.is_some() || self.patch_preview {
@@ -1582,7 +1585,7 @@ impl Launcher {
             &self.art,
             label,
             Vec2::new(width, PLAY_H),
-            ready,
+            ready || cancels,
             theme::ButtonSkin::Play,
         );
         self.record_focus(FocusTarget::Play, &play);
@@ -1591,7 +1594,10 @@ impl Launcher {
             self.focus_play_requested = true;
         }
         if play.clicked() {
-            self.play_selected();
+            match cancels {
+                true => self.cancel_start(),
+                false => self.play_selected(),
+            }
         }
         ui.add_space(GAP);
         let news = self
