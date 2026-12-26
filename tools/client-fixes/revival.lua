@@ -6,6 +6,7 @@
 -- 5. The help and video buttons, whose web pages are gone, say so in a message window.
 -- 6. Every way to the membership sales page, which sells nothing here, says that all are members.
 -- 7. The welcome window's "Update Notes" are ours instead of the hotfix of February 2014.
+-- 8. The welcome window's "Daily Activity" and the calendar's chest start the Daily Wheel.
 local CASH, closing = "realm sc 5000", 0
 
 -- "Buy" and "Add Station Cash" enter the same state, so the pointer tells them apart.
@@ -103,6 +104,9 @@ for _, name in ipairs({ "Show", "SetMarketplaceState" }) do
     return show(self, page, ...)
   end
 end
+
+-- The welcome window's membership offers come this way, which goes on with the page it just opened.
+function MarketplaceHandler.SetToMembershipSku(self) self:Show(MarketplaceEnum.MEMBERSHIP) end
 
 -- These two put a minigame's start or score screen away first; now it just stays.
 local function member() tell("You are a member!", MEMBER) end
@@ -217,8 +221,26 @@ function VideoWindow.Show()
   tell("Video", "This video is no longer online.")
 end
 
-local NOTES, BODY = "Version 0.7", "Welcome to Free Realms Revival 0.7. Every job, quest and game is free. "
-  .. "Found a bug? Tell us on the project page."
+-- The calendar draws a chest on every day, but nothing ever comes out of it. The wheel is a real gift.
+-- The Games window may be below, so it is put away too; that leaves the bars up, whatever the server says.
+local function dailyWheel(window)
+  window:Hide()
+  QuestHandler:DismissAll()
+  if (tonumber((Ui.GetRepeatingActivityCount("wheel"))) or 0) > 0 then return MiniGameFlashC.StartWheel() end
+  tell("Daily Wheel", Ui.GetString("NoSpinMessage"))
+  back = 2
+end
+
+for window, button in pairs({ [WelcomeHandler] = "ShowActivityCalander", [ActivityCalendar] = "OpenMysteryChest" }) do
+  local windowEvent = window.OnUserEvent
+  window.OnUserEvent = function(self, event, ...)
+    if event == button then return dailyWheel(self) end
+    return windowEvent(self, event, ...)
+  end
+end
+
+local NOTES, BODY = "Version 0.7.0", "Welcome back! Battles, quests, shops and the card game have been "
+  .. "repaired in many places. Your pets are in Main Menu > Pets. The full list of changes is on the download page."
 
 local welcome = WelcomeHandler.Show
 function WelcomeHandler.Show(self, ...)
