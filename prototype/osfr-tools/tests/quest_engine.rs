@@ -1114,6 +1114,12 @@ fn a_zero_goal_text_id_is_a_load_error() {
 const TOO_LARGE: u32 = i32::MAX as u32 + 1;
 
 #[test]
+fn a_quest_id_above_i32_is_a_load_error_that_names_it() {
+    let error = load_error("large-quest", |quest| quest["id"] = json!(TOO_LARGE));
+    assert_eq!(error.to_string(), "quest 2147483648: id 2147483648 is above 2147483647");
+}
+
+#[test]
 fn a_goal_id_above_i32_is_a_load_error_that_names_it() {
     let error = load_error("large-goal", |quest| quest["objectives"][0]["id"] = json!(TOO_LARGE));
     assert_eq!(error.to_string(), "quest 3000059: objective id 2147483648 is above 2147483647");

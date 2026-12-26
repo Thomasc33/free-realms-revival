@@ -301,6 +301,7 @@ fn check_record_numbers(quest: &Value) -> io::Result<()> {
         )),
         _ => Ok(()),
     };
+    check("id", &quest["id"])?;
     check("description_string_id", &quest["description_string_id"])?;
     for goal in quest["objectives"].as_array().into_iter().flatten() {
         check("objective id", &goal["id"])?;
