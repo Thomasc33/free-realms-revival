@@ -811,13 +811,13 @@ pub(crate) fn encode_delayed_composite_effect(
 /// delay, effect delay, composite effect id and duration (i32 each), all zero but the effect.
 /// Client readers `0x008d69f0` (submode, guid) and `0x008d6a60` (the rest); PlayClient plays a
 /// nonzero composite effect where the actor stood (`0x0093083b`). With effect 0 these are the
-/// removal bytes `encounter.rs` always sent. An effect that would stay there for ever is swapped.
+/// removal bytes `encounter.rs` always sent.
 pub fn encode_remove_gracefully(guid: u64, composite_effect_id: i32) -> Vec<u8> {
     let mut bytes = player_header(PLAYER_UPDATE_SUB_REMOVE_PLAYER).to_vec();
     bytes.extend(1_u16.to_le_bytes());
     bytes.extend(guid.to_le_bytes());
     bytes.extend([0; 9]); // animate, delay, effect delay
-    push_i32(&mut bytes, crate::endless_effects::parting(composite_effect_id));
+    push_i32(&mut bytes, composite_effect_id);
     bytes.extend([0; 4]); // duration
     bytes
 }

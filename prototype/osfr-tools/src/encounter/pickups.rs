@@ -443,7 +443,7 @@ impl EncounterEngine {
                 && let Some(effect) = self.collect_power_up(drop, &power_ups, now_ms, out)
             {
                 out.replies.push(crate::abilities::effect_packets::encode_remove_gracefully(
-                    drop.guid, effect,
+                    drop.guid, crate::endless_effects::parting(effect),
                 ));
                 return false;
             }

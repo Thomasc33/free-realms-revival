@@ -56,7 +56,7 @@ use crate::abilities::effect_packets::{
 };
 use crate::client_areas::ClientAreas;
 use crate::encounter::animation;
-use crate::endless_effects::{warn_parting, warn_placed};
+use crate::endless_effects::{parting, warn_parting, warn_placed};
 use crate::npc_presentation::{TALK, encode_cursors};
 use crate::players::{PlayerRegistry, SessionId, ZoneInstance};
 use crate::power_ups::Rng;
@@ -1586,7 +1586,7 @@ impl Run {
     fn remove_actors(&self, out: &mut Out) {
         for (index, shown) in self.actors.iter().enumerate() {
             deliver(out, shown.seen_by.iter().copied(), || {
-                encode_remove_gracefully(self.guid(index), self.event.actors[index].remove_effect)
+                encode_remove_gracefully(self.guid(index), parting(self.event.actors[index].remove_effect))
             });
         }
     }
@@ -1726,7 +1726,7 @@ impl Run {
                 encode_play_composite_effect(guid, effect, position)
             }
             Op::Remove(effect) => {
-                let bytes = encode_remove_gracefully(guid, effect);
+                let bytes = encode_remove_gracefully(guid, parting(effect));
                 let seen_by = std::mem::take(shown).seen_by;
                 out.extend(seen_by.into_iter().map(|session| (session, bytes.clone())));
                 return Ok(());

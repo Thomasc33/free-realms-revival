@@ -1047,7 +1047,7 @@ impl Session {
                 let elapsed = now_ms.saturating_sub(caught);
                 if elapsed >= route.vanish_ms && let Some(old) = self.things.pop() {
                     step.packets.push(crate::abilities::effect_packets::encode_remove_gracefully(
-                        old.guid, self.current().effect_id,
+                        old.guid, crate::endless_effects::parting(self.current().effect_id),
                     ));
                 }
                 // A late tick can cross both deadlines. Remove before adding, even on a revisit.
