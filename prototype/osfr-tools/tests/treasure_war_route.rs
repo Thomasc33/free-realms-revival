@@ -21,7 +21,9 @@ mod content_copy;
 #[path = "common/field_battle_fixture.rs"]
 #[allow(dead_code)]
 mod field_battle_fixture;
-use field_battle_fixture::{Fixture, chat_text, coins, content_dir, portal_play, send, unframe};
+use field_battle_fixture::{
+    Fixture, bundle, chat_text, coins, content_dir, portal_play, send, unframe, wrap,
+};
 
 const ROW: u32 = 1078;
 const GAME: i32 = 727;
@@ -284,6 +286,83 @@ fn a_quit_mid_game_leaves_the_player_free_to_play_again() {
         "{}",
         again.len()
     );
+}
+
+/// Every game whose start window the shared run closes, in the client's own order of messages:
+/// X sends 26/42 and, after its animation, 39/6, 39/7 and 26/42; Escape sends the last three.
+/// Only 39/19 makes the client drop its row, and the Games button is dead while it has one.
+#[test]
+fn closing_a_start_window_ends_the_offer_and_the_game_opens_again() {
+    let Some(fixture) = fixture(true) else { return };
+    let frame = |parts: &[Vec<u8>]| {
+        let telemetry = vec![194, 0, 2, 1, 0, 0, 0, 0x58, 0, 0, 0];
+        let parts: Vec<_> = std::iter::once(&telemetry).chain(parts).map(|p| wrap(p)).collect();
+        bundle(&parts)
+    };
+    let close = vec![26, 0, 42, 0];
+    for (n, (name, row, scene)) in [
+        ("Treasure War", ROW, false),
+        ("chess", 515, false),
+        ("checkers", 514, false),
+        ("sword", 510, false),
+        ("music", 511, false),
+        ("spot the difference", 1_087, false),
+        ("tower defense", 546, false),
+        ("soccer", 73, true),
+        ("fishing", 565, true),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut gateway = player(&fixture, 5_320 + n as u64);
+        let mut now = 1_000;
+        let mut say = |gateway: &mut Gateway, bytes: &[u8]| {
+            now += 1_000;
+            let out = gateway.handle_at(bytes, now).unwrap_or_else(|e| panic!("{name}: {e}"));
+            (bodies(&out), out.began_zoning)
+        };
+        let open = |gateway: &mut Gateway, say: &mut dyn FnMut(&mut Gateway, &[u8]) -> (Vec<Vec<u8>>, bool)| {
+            let (mut replies, zoned) = say(gateway, &wrap(&portal_play(row)));
+            assert_eq!(zoned, scene, "{name}");
+            if scene {
+                say(gateway, &wrap(&[13, 0]));
+                replies = say(gateway, &wrap(&[10, 0])).0;
+            }
+            let offer = replies.iter().find(|p| p.starts_with(&[39, 0, 16]));
+            i32_at(offer.unwrap_or_else(|| panic!("{name}: no offer")), 3)
+        };
+        let before = coins(&gateway);
+        let mut last = 0;
+        for x in [true, false, true] {
+            let instance = open(&mut gateway, &mut say);
+            assert_ne!(instance, last, "{name}");
+            if x {
+                let (replies, zoned) = say(&mut gateway, &frame(&[close.clone()]));
+                assert!(!zoned && !replies.iter().any(|p| p[0] == 39), "{name}: {replies:?}");
+            }
+            let rest = [client(6, instance), client(7, instance), close.clone()];
+            let (replies, zoned) = say(&mut gateway, &frame(&rest));
+            let shared: Vec<_> = replies.iter().filter(|p| p.starts_with(&[39, 0])).collect();
+            assert_eq!(shared.len(), 1, "{name}: one answer, no result: {shared:?}");
+            assert_eq!((shared[0][2], i32_at(shared[0], 3)), (19, instance), "{name}");
+            assert_eq!(zoned, scene, "{name}: a game with its own scene goes home");
+            if scene {
+                say(&mut gateway, &wrap(&[13, 0]));
+                say(&mut gateway, &wrap(&[10, 0]));
+            }
+            last = instance;
+        }
+        // The closed offer's late messages leave the next one alone, and a game in play keeps its run.
+        let instance = open(&mut gateway, &mut say);
+        let (late, _) = say(&mut gateway, &frame(&[client(6, last), client(7, last), close.clone()]));
+        assert!(!late.iter().any(|p| p[0] == 39), "{name}: {late:?}");
+        say(&mut gateway, &wrap(&client(5, instance)));
+        let (playing, zoned) = say(&mut gateway, &frame(&[close.clone()]));
+        assert!(!zoned && !playing.iter().any(|p| p[0] == 39), "{name}: {playing:?}");
+        let (quit, _) = say(&mut gateway, &wrap(&client(6, instance)));
+        assert!(quit.iter().any(|p| p.starts_with(&[39, 0, 19])), "{name}: it was still in play");
+        assert_eq!(coins(&gateway), before, "{name}: nothing is paid");
+    }
 }
 
 /// One seat's movie text, with the lobby's game lent around the message as the lobby host does

@@ -334,10 +334,11 @@ fn battle_preview_cannot_outlive_a_session_or_start_over_another_offer() {
     assert!(game.handle_in_world(&go, &player, 960).unwrap().zoning.is_none());
     let go = preview_go(&mut game, &player, &click, 1_000);
     let chess = game.handle_in_world(&play(515), &player, 1_100).unwrap();
-    assert!(chess.replies.iter().any(|p| p.starts_with(&[39, 0, 16])));
+    let offer = chess.replies.iter().find(|p| p.starts_with(&[39, 0, 16])).unwrap();
+    let quit = [&[39, 0, 6], &offer[3..7], &[0xff; 8]].concat();
     let busy = game.handle_in_world(&go, &player, 1_200).unwrap();
     assert!(busy.zoning.is_none() && chat_text(&busy).contains("Finish what you are doing"));
-    game.handle_in_world(&[26, 0, 42, 0], &player, 1_300).unwrap();
+    game.handle_in_world(&quit, &player, 1_300).unwrap();
     assert!(game.handle_in_world(&go, &player, 1_400).unwrap().zoning.is_none());
     assert!(game.handle_in_world(&play(BATTLE), &player, 1_500).unwrap().zoning.is_some());
 }

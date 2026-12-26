@@ -565,7 +565,7 @@ impl ChessService {
                 .current_instance_id()
                 .ok_or_else(|| invalid("chess run vanished"))?;
             let run = self.runs.handle_client(packet)?;
-            // 26/42 retires only an offered or finished run; during play it is inert.
+            // 26/42 retires only a finished run; an offer ends on its 39/6.
             if run.changed {
                 self.close_table(instance);
             }

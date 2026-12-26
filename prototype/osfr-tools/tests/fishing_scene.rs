@@ -425,7 +425,7 @@ fn wintery_basin_arrival_lists_its_fish_and_accepts_a_cast() {
 
 #[test]
 fn every_end_of_a_hole_round_zones_back_once() {
-    // 26/42 cancels the offer before Go; 41/109 closes the running encounter.
+    // The 39/6 after the start window's 26/42 ends the offer; 41/109 closes the running encounter.
     for started in [false, true] {
         let content = Content::new();
         let mut game = content.game();
@@ -433,8 +433,10 @@ fn every_end_of_a_hole_round_zones_back_once() {
         let packet = if started {
             fishing_packets::encounter_close(start_selvi(&mut game).1)
         } else {
-            enter_selvi(&mut game);
-            vec![26, 0, 42, 0]
+            let (_, instance) = enter_selvi(&mut game);
+            let first = game.handle_in_world(&[26, 0, 42, 0], &in_hole(SPAWN), 4_900).unwrap();
+            assert!(first.scene_zoning.is_none(), "the offer waits for its 39/6");
+            lifecycle(6, instance)
         };
         let out = game
             .handle_in_world(&packet, &in_hole(SPAWN), 5_000)

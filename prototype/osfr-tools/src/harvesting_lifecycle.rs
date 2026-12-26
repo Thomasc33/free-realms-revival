@@ -272,7 +272,15 @@ impl HarvestingLifecycle {
     fn close(&mut self) -> io::Result<HarvestingActivityOutcome> {
         let mut engine = self.engine.clone();
         let mut runs = self.runs.clone();
-        let closed = runs.handle_client(&[26, 0, 42, 0])?;
+        let offered = runs
+            .current_instance_id()
+            .is_some_and(|id| runs.state(id) == Some(RunState::Offered));
+        // The shared run leaves an offer to the 39/6; this game's own offer ends on the 26/42.
+        let closed = if offered {
+            runs.disconnect()
+        } else {
+            runs.handle_client(&[26, 0, 42, 0])?
+        };
         let mut removal = Vec::new();
         if closed.changed {
             let cancelled = engine.cancel();

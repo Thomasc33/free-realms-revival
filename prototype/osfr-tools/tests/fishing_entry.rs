@@ -1451,10 +1451,14 @@ fn quitting_mid_attempt_pays_nothing_and_turns_the_flag_off() {
 }
 
 #[test]
-fn cancelling_the_offer_with_26_42_frees_the_player_without_a_flag() {
+fn closing_the_offer_frees_the_player_without_a_flag() {
     let mut round = Round::new(true);
     round.enter(REED, false).unwrap();
-    let cancelled = round.send(&[26, 0, 42, 0], T0).unwrap().unwrap();
+    let instance = round.service.instance_id(PLAYER).unwrap();
+    round.send(&[26, 0, 42, 0], T0).unwrap();
+    assert!(!round.service.is_empty(), "the 39/6 that follows ends it");
+    let cancelled = round.send(&lifecycle(6, instance), T0).unwrap().unwrap();
+    assert!(cancelled.replies.iter().any(|p| p.starts_with(&[39, 0, 19])));
     assert!(round.service.is_empty());
     // The flag was never on, but switching it off is idempotent and keeps the client sane.
     assert_eq!(status_flags(&cancelled.replies), vec![1]);

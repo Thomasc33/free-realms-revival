@@ -1354,7 +1354,7 @@ fn player_status(guid: u64, flags: u32) -> Vec<u8> {
 }
 
 /// The shared lifecycle messages `MinigameRuns` consumes: 39/5 start, 39/6 leave, 39/7 ack,
-/// 39/46 wheel stop, 41/109 encounter close and 26/42 offer cancel (the length is checked there).
+/// 39/46 wheel stop, 41/109 encounter close and 26/42 results close (the length is checked there).
 fn is_lifecycle(inner: &[u8]) -> bool {
     inner == [26, 0, 42, 0]
         || inner.starts_with(&[41, 0, 109, 0])

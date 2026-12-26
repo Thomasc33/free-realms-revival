@@ -755,8 +755,12 @@ fn persisted_counter_never_reuses_ids_and_wrong_instance_is_rejected() {
     assert!(!wrong_finish.accepted);
     assert_eq!(runs.state(128), Some(RunState::Offered));
 
-    let cancelled = runs.handle_client(&[26, 0, 42, 0]).unwrap();
+    // Closing the start window: 26/42 leaves the offer to the 39/6, whose 39/19 ends it.
+    assert!(!runs.handle_client(&[26, 0, 42, 0]).unwrap().changed);
+    assert_eq!(runs.state(128), Some(RunState::Offered));
+    let cancelled = runs.handle_client(&request(6, 128)).unwrap();
     assert_eq!(cancelled.state, Some(RunState::Cancelled));
+    assert!(cancelled.replies[0].starts_with(&[39, 0, 19]));
     let restarted = MinigameRuns::restore(&runs.snapshot().unwrap()).unwrap();
     assert_eq!(restarted.next_instance_id(), 129);
     let mut restarted = restarted;

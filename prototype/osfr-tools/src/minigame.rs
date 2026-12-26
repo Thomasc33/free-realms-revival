@@ -955,15 +955,9 @@ impl MinigameRuns {
                     ..Default::default()
                 });
             }
-            if state == RunState::Offered {
-                self.retire(RunState::Cancelled);
-                return Ok(RunOutcome {
-                    accepted: true,
-                    changed: true,
-                    state: Some(RunState::Cancelled),
-                    ..Default::default()
-                });
-            }
+            // Closing an offer's start window sends 26/42 first (0092f300), then the cancel (00938fe0):
+            // 39/6, 39/7 and 26/42 again. Only the 39/6 ends the offer, because only its answer 39/19
+            // (009bf190) makes the client drop its own row; until then the Games button stays dead.
             return Ok(RunOutcome::default());
         }
 
