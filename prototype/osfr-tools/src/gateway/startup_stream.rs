@@ -1,10 +1,10 @@
 //! The login/ready startup stream: the typed snapshot's 46 messages with their live substitutions.
 
 use super::{Gateway, Kind, invalid, wrapped};
+use crate::abilities::effect_packets::encode_remove_effect_tag;
 use crate::character_store::CharacterState;
 use crate::gameplay::Gameplay;
 use crate::profiles::ProfileState;
-use crate::restoration::piece_056::encode_remove_effect_tag;
 use crate::startup_selfdata::{self, SelfData};
 use std::io;
 
