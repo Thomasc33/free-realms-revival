@@ -57,19 +57,23 @@
         <section class="card" data-system="linux">
           <h2>Linux</h2>
           <p><span class="tag">Experimental</span> <span class="tag yours" hidden>Your system</span></p>
-          <p>Runs the Windows game through Wine. The AppImage runs on most 64-bit systems.</p>
-          <a class="button" data-asset="FreeRealmsRevival-x86_64.AppImage" href="https://github.com/Thomasc33/free-realms-revival/releases">Get the AppImage</a>
-          <p class="second"><a data-asset="free-realms-revival_amd64.deb" href="https://github.com/Thomasc33/free-realms-revival/releases">DEB package, for Debian and Ubuntu</a></p>
+          <p>The launcher is made for Linux. Only the game itself runs in Wine, and nobody has played it on Linux yet. For Ubuntu 22.04, Debian 12, Fedora 36 and newer.</p>
+          <a class="button" data-asset="FreeRealmsRevival-x86_64.AppImage" href="https://github.com/Thomasc33/free-realms-revival/releases">Get the AppImage for PCs</a>
+          <p class="second"><a data-asset="free-realms-revival_amd64.deb" href="https://github.com/Thomasc33/free-realms-revival/releases">DEB package for PCs, for Debian and Ubuntu</a></p>
+          <p class="second"><a data-asset="FreeRealmsRevival-aarch64.AppImage" href="https://github.com/Thomasc33/free-realms-revival/releases">AppImage for 64-bit ARM</a></p>
+          <p class="second"><a data-asset="free-realms-revival_arm64.deb" href="https://github.com/Thomasc33/free-realms-revival/releases">DEB package for 64-bit ARM</a></p>
+          <p>On ARM you must install a Wine that runs PC programs yourself, such as <a href="https://github.com/AndreRH/hangover">Hangover</a>.</p>
         </section>
         <section class="card" data-system="mac">
           <h2>Mac</h2>
           <p><span class="tag">Experimental</span> <span class="tag yours" hidden>Your system</span></p>
-          <p>For Macs with an Apple chip. We have the game running on one, with a launcher made for the Mac that comes in the next version. This version still runs the Windows launcher in Wine, and we have tested it less. We have no Mac with an Intel chip, so we cannot say whether it runs there.</p>
+          <p>The launcher is made for Macs. Only the game itself runs in Wine. We have the game running on a Mac with an Apple chip and macOS 27. We have no Mac with an Intel chip, so we cannot say whether it runs there.</p>
           <a class="button" data-asset="FreeRealmsRevival.dmg" href="https://github.com/Thomasc33/free-realms-revival/releases">Get the disk image</a>
         </section>
       </div>
       <p></p>
       <p><strong>The game is not inside these files.</strong> The launcher downloads it the first time you run it. That is about 4.5 GB.</p>
+      <p><strong>Did you play on Linux or a Mac with version 0.5.1 or older?</strong> Quit the old version and download the new one here once. It asks if it may copy your characters: choose <strong>Copy</strong>. Your old folder stays as it is. From then on the launcher updates itself.</p>
       <p>Only download from this page or from <a href="https://github.com/Thomasc33/free-realms-revival/releases">our releases page on GitHub</a>. Older versions are there too.</p>
     </section>
 
@@ -81,11 +85,19 @@
           <h3>Server for Windows</h3>
           <p>For Windows 10, 11 and Server, 64-bit. A ZIP file with everything except the game.</p>
           <a class="button" data-asset="free-realms-server-windows-x86_64.zip" href="https://github.com/Thomasc33/free-realms-revival/releases">Get the Windows server</a>
+          <p class="second"><a data-asset="free-realms-server-windows-arm64.zip" href="https://github.com/Thomasc33/free-realms-revival/releases">Server for Windows on ARM</a></p>
         </section>
         <section class="card">
           <h3>Server for Linux</h3>
-          <p>For 64-bit Linux, such as Ubuntu 22.04 or Debian 12 and newer. No Wine needed.</p>
+          <p>For 64-bit Linux, such as Ubuntu 22.04 or Debian 12 and newer, on a PC. No Wine needed.</p>
           <a class="button" data-asset="free-realms-server-linux-x86_64.tar.gz" href="https://github.com/Thomasc33/free-realms-revival/releases">Get the Linux server</a>
+          <p class="second"><a data-asset="free-realms-server-linux-aarch64.tar.gz" href="https://github.com/Thomasc33/free-realms-revival/releases">Server for 64-bit ARM, such as a Raspberry Pi 4 or 5</a></p>
+        </section>
+        <section class="card">
+          <h3>Server for Mac</h3>
+          <p><span class="tag">Experimental</span></p>
+          <p>Tried on one Mac with an Apple chip, without other players. macOS will stop it at first: read READ-ME-FIRST.txt in the ZIP file.</p>
+          <a class="button" data-asset="free-realms-server-macos-universal.zip" href="https://github.com/Thomasc33/free-realms-revival/releases">Get the Mac server</a>
         </section>
       </div>
       <p></p>
