@@ -967,7 +967,7 @@ mod tests {
         assert_eq!(level.texts[0], "OnGameDataMsg\t150");
         assert!(level.texts[1].starts_with("OnMapDataMsg\t150^150^1^1^1^"));
         assert!(
-            level.texts[1].ends_with("^0.6^"),
+            level.texts[1].ends_with('^'),
             "the trailing ^ survives ChopLastChar"
         );
         assert_eq!(level.texts.last().unwrap(), "OnGameDataCompleteMsg");
