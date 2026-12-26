@@ -207,7 +207,9 @@ pub(in crate::encounter) struct Bind {
     /// Where and when the door opened near a player (`nearby_exit`); else it is at the place's
     /// own spot.
     pub(super) exit_at: Option<([f32; 3], u64)>,
-    /// A player has walked into that door, perhaps before it let anyone out.
+    /// Where the player stood then: the side of the door they come from.
+    pub(super) won_at: Option<[f32; 3]>,
+    /// A lone player has walked into that door, perhaps before it let anyone out.
     pub(super) went_through: bool,
     /// Where the last enemy fell: the player was looking at it.
     pub(super) fallen_at: Option<[f32; 3]>,

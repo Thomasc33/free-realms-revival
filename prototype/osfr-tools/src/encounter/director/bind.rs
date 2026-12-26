@@ -64,6 +64,14 @@ impl Run {
         self.bind.exit_at.map_or_else(|| self.def.exit_spot(), |(at, _)| at)
     }
 
+    /// Whether a player stands `m` metres or more before the open door, seen from where they won.
+    /// Not the plain distance: who runs on past the door gets as far from it, on the other side.
+    fn turned_back(&self, at: [f32; 3], m: f32) -> bool {
+        let (Some((door, _)), Some(from)) = (self.bind.exit_at, self.bind.won_at) else { return false };
+        let back = (at[0] - door[0]) * (from[0] - door[0]) + (at[2] - door[2]) * (from[2] - door[2]);
+        back >= m * horizontal_distance(from, door)
+    }
+
     /// The place's own way out still leads home when the door opened somewhere else.
     pub(in crate::encounter) fn at_exit(&self, at: [f32; 3], reach: f32) -> bool {
         near(at, self.door_spot(), reach) || near(at, self.def.exit_spot(), reach)
@@ -1042,7 +1050,7 @@ impl EncounterEngine {
         }
         if run.exit_is_open() && !def.place.exit_requires_use {
             // (R) The first moments after the win are for the message and the loot: whoever runs
-            // through the new door then stays, and leaves once the time is over, wherever they stand.
+            // through the new door then stays, and leaves once the time is over.
             let early = run.bind.exit_at.is_some_and(|(_, opened)| {
                 now_ms < opened.saturating_add(self.rules.exit.walk_in_ms)
             });
@@ -1052,9 +1060,15 @@ impl EncounterEngine {
             let in_new = |p: &[f32; 3]| run.bind.exit_at.is_some_and(|(at, _)| near(*p, at, EXIT_REACH));
             let in_own = |p: &[f32; 3]| near(*p, def.exit_spot(), EXIT_REACH);
             let clear = run.bind.clear_of_exit || !players.iter().any(in_own);
-            run.bind.went_through |= players.iter().any(in_new);
+            // Alone, running on past it counts too, unless they turned back for the loot. In a group
+            // nobody ends the battle for the others that way.
+            run.bind.went_through = match players {
+                [me] if self.arena.party <= 1 => in_new(me)
+                    || run.bind.went_through && !run.turned_back(*me, self.rules.exit.turn_back_m),
+                _ => false,
+            };
             let leaves = run.bind.went_through && !early
-                || clear && players.iter().any(|p| !in_new(p) && in_own(p));
+                || players.iter().any(|p| if in_new(p) { !early } else { clear && in_own(p) });
             run.bind.clear_of_exit = clear;
             if leaves {
                 let place = "exit".to_owned();
@@ -1723,6 +1737,7 @@ impl EncounterEngine {
             if run.bind.shown.insert(door) {
                 if run.bind.exit_at.is_none() {
                     run.bind.exit_at = self.nearby_exit(run).map(|at| (at, now_ms));
+                    run.bind.won_at = self.arena.pace.center;
                     out.replies.push(crate::chat::broadcast(&self.rules.exit.won_text));
                 }
                 run.bind.exit_marker_due = Some(now_ms.saturating_add(EXIT_MARKER_DELAY_MS));

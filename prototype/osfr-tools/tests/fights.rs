@@ -1287,10 +1287,12 @@ fn a_new_exit_accepts_the_first_crossing_but_not_a_player_already_inside() {
         }
         // Whoever runs on into the new door after the last kill still gets to read the message.
         assert_eq!(run.tick(door, BRAWLER, 2900).unwrap().win_completed, None);
-        // Running on past the door counts as well: it takes them once the time is over.
-        let mut past = run.clone();
-        assert_eq!(past.tick(outside, BRAWLER, 3300).unwrap().win_completed, None);
-        assert_eq!(past.tick(outside, BRAWLER, 5100).unwrap().win_completed, Some(500));
+        // Running on past the door counts as well, turning back for the loot does not.
+        for (to, won) in [([0.0, 0.0, 28.0], Some(500)), (outside, None)] {
+            let mut ran = run.clone();
+            assert_eq!(ran.tick(to, BRAWLER, 3300).unwrap().win_completed, None);
+            assert_eq!(ran.tick(to, BRAWLER, 5100).unwrap().win_completed, won, "{to:?}");
+        }
         assert_eq!(run.tick(door, BRAWLER, 5100).unwrap().win_completed, Some(500));
     }
     std::fs::remove_dir_all(dir).unwrap();
@@ -1402,6 +1404,14 @@ fn the_exit_opens_near_the_player_who_won() {
     let shared = pair.open_exit().unwrap();
     assert!((6.0..=8.0).contains(&(me[2] - shared[2]).abs()), "{shared:?}");
     assert_eq!(pair.fight_run().unwrap().outcome(), None);
+    // One of them running through and on does not end it for the other.
+    let mut early = pair.clone();
+    for (at, ms) in [(shared, 1200), ([0.0, 0.0, 2.0 * shared[2] - me[2]], 1300), ([0.0, 0.0, 2.0 * shared[2] - me[2]], 5000)] {
+        members[0].position = at;
+        early.tick_shared_run(&members, now + ms);
+    }
+    assert_eq!(early.fight_run().unwrap().outcome(), None);
+    members[0].position = me;
     members[1].position = [0.0, 0.0, -40.0];
     pair.tick_shared_run(&members, now + 1200);
     assert_eq!(pair.fight_run().unwrap().outcome(), Some(true));

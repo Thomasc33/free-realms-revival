@@ -24,6 +24,7 @@
     "near_m": 6.0,
     "far_m": 8.0,
     "walk_in_ms": 3000,
+    "turn_back_m": 4.0,
     "won_text": "You won! Go through the Exit door for your prize.",
     "far_text": "Move closer to the Exit door."
   },
@@ -38,7 +39,7 @@
     {
       "field": "exit",
       "kind": "reconstructed",
-      "evidence": "(R) A new player won the first battle in the original client and needed 5.5 minutes to find the door 44 m behind, with no message and no dot on the map at that distance. The door now opens near_m to far_m metres from the player, on the side where the last enemy fell, on ground that can be walked and away from drops and chests; a player who runs into it in the first walk_in_ms is not taken out before that time is over. Where none is found it opens at the fight file's exit_door, which also still works as a way out. far_m 0 always uses the file's place. Local balance: tune here"
+      "evidence": "(R) A new player won the first battle in the original client and needed 5.5 minutes to find the door 44 m behind, with no message and no dot on the map at that distance. The door now opens near_m to far_m metres from the player, on the side where the last enemy fell, on ground that can be walked and away from drops and chests; a player who runs into it in the first walk_in_ms is not taken out before that time is over. A lone player who ran on past it is taken out then too, unless they are turn_back_m metres back on the side they came from: they turned back for the loot, which lies at least 4 m from the door. Where none is found it opens at the fight file's exit_door, which also still works as a way out. far_m 0 always uses the file's place. Local balance: tune here"
     },
     {
       "field": "pay",
