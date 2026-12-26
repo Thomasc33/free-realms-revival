@@ -2528,7 +2528,7 @@ impl eframe::App for Launcher {
                 }
                 Err(mpsc::TryRecvError::Empty) if !self.slow_told && self.start_is_slow() => {
                     self.slow_told = true;
-                    self.message = "This computer is busy, so your world takes longer to start. This can take a few minutes.".into();
+                    self.message = "Your world is still loading. The first start can take a minute.".into();
                 }
                 Err(mpsc::TryRecvError::Empty) => (),
             }
