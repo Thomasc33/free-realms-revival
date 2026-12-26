@@ -87,6 +87,8 @@ pub struct Pay {
     /// The least XP of a battle and of a dungeon; a fight file's higher `job_xp` counts.
     pub battle_xp: [u32; 5],
     pub dungeon_xp: [u32; 5],
+    /// A fight with fewer enemies pays only its file's own `job_xp`.
+    pub least_enemies: usize,
     /// A fight started by an enemy of the open world.
     pub field_xp: [u32; 5],
     pub field_coins: [u32; 5],

@@ -2191,8 +2191,11 @@ impl EncounterEngine {
         // The table is the least a fight pays; a file's own number counts above it, and 0 pays none.
         let pay = &self.rules.pay;
         let xp = if run.def.kind == Kind::Dungeon { &pay.dungeon_xp } else { &pay.battle_xp };
-        let least = combat_rules::by_difficulty(xp, run.def.difficulty);
-        Some((run.def.rewards.job_xp.map_or(least, |own| if own == 0 { 0 } else { own.max(least) }), bonus))
+        // A fight of one or two enemies is over in seconds: it pays its own number.
+        let enemies = run.def.roster.iter().filter(|slot| slot.side == Side::Enemy).count();
+        let least = if enemies >= pay.least_enemies { combat_rules::by_difficulty(xp, run.def.difficulty) } else { 0 };
+        let own = run.def.rewards.job_xp.unwrap_or(pay.battle_xp[0]);
+        Some((if own == 0 { 0 } else { own.max(least) }, bonus))
     }
 
     /// Living actors per tag in the run, for an enemy's rules (`brain::View::tags_alive`).
