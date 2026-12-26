@@ -7,24 +7,24 @@
     "placed_item_id": 32647,
     "placed_positions": [
       [
-        92,
-        -0.87,
-        -33.9
+        96,
+        -0.97,
+        -42
       ],
       [
-        92,
-        -0.87,
-        -31.9
+        98,
+        -0.97,
+        -42
       ],
       [
-        92,
-        -0.87,
-        -29.9
+        100,
+        -0.97,
+        -42
       ],
       [
-        92,
-        -0.87,
-        -27.9
+        102,
+        -0.97,
+        -42
       ]
     ]
   },
@@ -35,7 +35,7 @@
     "R: scene candidates match the regional/product words in the client icon asset names; ambiguous or generic rows stay disabled.",
     "R: Legacy six-float bounds and spawn values remain provisional where no Lxzxrus zone file exists; scene transition type and geometry defaults are still placeholders pending native evidence; every enabled lot except the lead-owned starter (property 25, which keeps sky_test.xml) names a sky file shipped in the client's Resources/SKY folder (T516).",
     "R: property 25 (Wilds Condo, name_id 296) is the starter type: the wiki records it as every new player's starter from 2012-01-26 (notes/Research/Pieces/021 Property acquisition.md:107-108) and the client locale's decorating tutorial says 'your new Wilds Condo'; starter grant is one per character, and characters already holding property 1 also receive it once.",
-    "R: starter_kit (L040): a new Wilds Condo comes with one Chicken 70429 in the bag, its own unstacked row (the client decorating tutorial lists ItemID 70429 first while TutorialArrow:TutorialActive(), ScriptsBase.lua:33599-33606; client Models.txt 535 chicken.adr) and four Basic Square Blocks 32647 standing in the lot (locale objective 'Redecorate your Wilds Condo by moving some of the blocks it came with'; Legacy ClientItemDefinitions.json 32647 hsg_block_01.adr, client Models.txt 1926). Granting the Chicken, the block item (not the captured 7466) and the count and positions (2 m apart, 6 m in front of the spawn at spawn height) are reconstructed; both items resell for 0 (free issuance).",
+    "R: starter_kit (L040): a new Wilds Condo comes with one Chicken 70429 in the bag, its own unstacked row (the client decorating tutorial lists ItemID 70429 first while TutorialArrow:TutorialActive(), ScriptsBase.lua:33599-33606; client Models.txt 535 chicken.adr) and four Basic Square Blocks 32647 standing in the lot (locale objective 'Redecorate your Wilds Condo by moving some of the blocks it came with'; Legacy ClientItemDefinitions.json 32647 hsg_block_01.adr, client Models.txt 1926). Granting the Chicken, the block item (not the captured 7466) and the count and positions are reconstructed: a row 2 m apart on the lawn beside the path, in view from the spawn, 5 m inside the side fence (its pieces stand at z -46.9 in the scene's chunk 0_-4) and on the ground, which is level at -0.97 there; across the path they shut the way to the door; both items resell for 0 (free issuance).",
     "client: property 25's box stays the Legacy value (R) and fits the client's own scene: the Wilds Condo building objects (hsg_hum_condo_w_lot walls, roof, floor, exterior_trims _01) stand at (128.0, -0.97, -28.0) in chunk hsg_hum_condo_w_lot_0_-4, and their unrotated model bounds give x 116.8..137.8, z -36.6..-14.2 (the rotation word is not decoded), inside x 87.2..138.3, z -47.7..-11.6. No 127/28 of this lot exists in the community-preserved p2.pcap client capture (it is another lot). The client reads both corners verbatim (sub_AB3710) and its containment test sub_105C290 ignores w."
   ],
   "lots": [

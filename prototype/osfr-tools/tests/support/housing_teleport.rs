@@ -132,7 +132,7 @@ fn reload_resolves_only_matching_pads_and_refuses_a_landing_above_the_build_box(
     loaded.handle_in_world(&enter(house), &character(), 7_000).unwrap();
     loaded.initialize_world(&character(), 7_100).unwrap();
     let fixtures = standing(&loaded);
-    let at = |x| fixtures.iter().find(|p| p.transform.position[0] == x).unwrap();
+    let at = |x| fixtures.iter().find(|p| p.transform.position[..3] == [x, p.transform.position[1], -30.0]).unwrap();
     let mut here = CharacterState { zone_id: 25, position: at(96.0).transform.position, ..character() };
     let unsafe_exit = loaded.handle_in_world(&click(at(96.0)), &here, 8_000).unwrap();
     assert!(unsafe_exit.relocation.is_none());

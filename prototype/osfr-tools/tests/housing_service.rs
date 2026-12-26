@@ -2255,6 +2255,12 @@ fn the_starter_lot_and_its_kit_commit_together() {
             .iter()
             .all(|f| f.fixture_definition_id == KIT_BLOCK)
     );
+    // The path runs from the spawn (z -30.9) straight to the door and must stay free.
+    assert!(
+        standing
+            .iter()
+            .all(|f| (f.transform.position[2] + 30.9).abs() > 5.0)
+    );
     assert!(!service.handle(OWNER, &grant, &mut stock).unwrap().changed);
     assert_eq!(
         stock.instances.len(),
