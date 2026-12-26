@@ -190,6 +190,10 @@ fn server_rules_a_held_player_cannot_teleport_away_and_full_coins_are_refused() 
         assert!(said.contains(&format!("Gave {} Station Cash.", &command[3..])), "{said:?}");
         assert_eq!(game(&rig, "Alpha").cheats_used, marked, "{command}: only the shop's button leaves no mark");
     }
+    let before = facts(&rig, "Bravo");
+    assert_eq!(rig.realm("Bravo", "sc 5000"), ["On this server the host decides about Station Cash."]);
+    assert_ne!(rig.realm("Bravo", "sc 5001"), ["On this server the host decides about Station Cash."]);
+    assert_eq!(facts(&rig, "Bravo"), before);
 }
 
 #[test]

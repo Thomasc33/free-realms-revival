@@ -10,6 +10,13 @@ const FAR: f32 = 16_384.0;
 
 /// What the shop's own "Add Station Cash" button sends (`COMMAND` in the launcher's `client_fixes`).
 const SHOP_BUTTON: &str = "sc 5000";
+/// The shop promises the cash, so the button says why it gives none.
+pub(super) const SHOP_BUTTON_REFUSED: &str = "On this server the host decides about Station Cash.";
+
+/// Whether a chat line is the shop's button.
+pub(super) fn is_shop_button(line: &str) -> bool {
+    line.trim().to_ascii_lowercase().strip_prefix("realm ").is_some_and(|command| command.trim() == SHOP_BUTTON)
+}
 
 impl Gameplay {
     /// Open to this character only because the host turned cheats on.

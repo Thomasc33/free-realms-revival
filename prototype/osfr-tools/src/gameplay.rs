@@ -3493,10 +3493,12 @@ impl Gameplay {
         } else {
             "Cannot do that: developer command requires --dev-tools and an authorized account role."
         };
-        if !self.dev_tools && !self.role_commands {
+        let text = chat::request(inner, guid)?.unwrap_or_default();
+        if own_cheats::is_shop_button(&text) {
+            message = own_cheats::SHOP_BUTTON_REFUSED;
+        } else if !self.dev_tools && !self.role_commands {
             // Preserve the existing feature-disabled feedback, while recording
             // the same refusal as other authorization failures (R).
-            let text = chat::request(inner, guid)?.unwrap_or_default();
             message = match text.trim().to_ascii_lowercase().as_str() {
                 "realm mine" => {
                     "Developer mining is disabled; start the gateway with --dev-tools to test it."
