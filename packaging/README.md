@@ -77,14 +77,15 @@ and commit both. `--out FOLDER` also writes the zips. "Packaging checks" fails w
 from the release's commit and puts them on the release, so there is nothing to upload by hand.
 
 **Painted pictures** are not in Git; only their SHA-256 values are, in `packs/SHA256SUMS`. For such a pack, paint first, on the computer that runs
-`packs.py` and on the one that signs the release (two to three minutes, up to 7 GB of memory):
+`packs.py` (two to three minutes, up to 7 GB of memory):
 
 ```
 uv run --no-project --python 3.14.2 --with-requirements packs/tools/requirements.txt python packs/tools/build.py
 ```
 
 It writes `packs/build` and compares every file with the list. Both tools then take the pictures from there, and stop at one that is missing,
-different or left over. If another kind of computer paints other bytes, copy `packs/build` from the one that made the list.
+different or left over. **The computer that signs does not paint: copy `packs/build` to it from the one that made the list.** Another kind of
+computer paints slightly other pictures (a Windows PC did, for 38 files of 0.6.0), and they are refused.
 `packs.py --check` also works without the pictures and names the packs whose pictures it did not check. So "Packaging checks" cannot see a
 picture list that is newer than `packs.json`; `sign_release.py` does, and refuses.
 
