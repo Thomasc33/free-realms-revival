@@ -347,32 +347,50 @@ fn a_play_that_starts_nothing_gives_the_hud_back() {
     let catalog = recipes();
     let all: BTreeSet<u32> = catalog.records.iter().filter_map(|r| r.recipe_id).collect();
     let crafts: BTreeMap<u32, u32> = craft_rows().into_iter().collect();
-
-    // Everything but ingredients: the crafting rows are refused, every other row starts or says
-    // why not. Each row on its own copy.
-    let mut poor = veteran(all, &[]);
-    let rows = joinable(&mut poor);
-    assert!(rows.len() > 100, "{} rows", rows.len());
-    let mut started = 0;
-    for &row in rows.keys().chain(&[0, RACING_TUTORIAL, TREASURE_WAR, u32::MAX]) {
-        let mut game = poor.clone();
-        let out = play(&mut game, row);
-        let starts = out.zoning.is_some()
-            || out.scene_zoning.is_some()
-            || (out.replies.iter()).any(|r| r.starts_with(&[39, 0]) || r.starts_with(&[41, 0]));
-        assert_eq!(gives_back(&out), !starts, "row {row}: {:?}", out.replies);
-        assert!(starts || says_something(&out), "row {row} is refused without a word");
-        if let Some(minigame) = crafts.get(&row)
-            && !recipe_of(&catalog, *minigame).ingredients.is_empty()
-        {
-            assert!(!starts, "row {row} has no ingredients");
-        }
-        started += usize::from(starts);
-        // Whatever runs now, the next Play is refused, and that gives the HUD back too.
-        if starts {
-            let busy = play(&mut game, row);
-            assert!(!busy.changed && gives_back(&busy), "row {row}, a second time");
+    let mut materials: BTreeMap<i32, u32> = BTreeMap::new();
+    for minigame in crafts.values() {
+        for part in &recipe_of(&catalog, *minigame).ingredients {
+            let count = materials.entry(part.definition_id).or_default();
+            *count = part.count.max(*count);
         }
     }
-    assert!(started > 50, "only {started} rows started");
+    let materials: Vec<(i32, u32)> = materials.into_iter().collect();
+    let category: BTreeMap<u32, u32> = (activity_portal::load_live(&shipped()).unwrap().iter())
+        .map(|row| (row.id, row.category))
+        .collect();
+
+    // Everything, first without ingredients (the crafting rows are refused), then with them. Each
+    // row on its own copy.
+    let mut listed = BTreeSet::new();
+    let mut started = BTreeSet::new();
+    for stock in [&[][..], &materials] {
+        let mut player = veteran(all.clone(), stock);
+        let rows = joinable(&mut player);
+        for &row in rows.keys().chain(&[0, RACING_TUTORIAL, TREASURE_WAR, u32::MAX]) {
+            let mut game = player.clone();
+            let out = play(&mut game, row);
+            let starts = out.zoning.is_some()
+                || out.scene_zoning.is_some()
+                || (out.replies.iter())
+                    .any(|r| r.starts_with(&[39, 0, 16]) || r.starts_with(&[41, 0, 114, 0]));
+            assert_eq!(gives_back(&out), !starts, "row {row}: {:?}", out.replies);
+            assert!(starts || says_something(&out), "row {row} is refused without a word");
+            if crafts.contains_key(&row) {
+                assert_eq!(starts, !stock.is_empty(), "crafting row {row}");
+            }
+            if let (true, Some(&category)) = (rows.contains_key(&row), category.get(&row)) {
+                listed.insert(category);
+                if starts {
+                    started.insert(category);
+                }
+            }
+            // Whatever runs now, the next Play is refused, and that gives the HUD back too.
+            if starts {
+                let busy = play(&mut game, row);
+                assert!(!busy.changed && gives_back(&busy), "row {row}, a second time");
+            }
+        }
+    }
+    let never: Vec<&u32> = listed.difference(&started).collect();
+    assert!(never.is_empty(), "no row of these categories started: {never:?}");
 }
