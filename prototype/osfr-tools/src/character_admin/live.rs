@@ -288,7 +288,7 @@ impl Gameplay {
             self.resend_bar_after_weapon_change(&before, out)?;
             self.sync_player_level(out);
         }
-        let (name, _) = item_label(&self.inventory, item);
+        let name = crate::world_text::counted_name(&item_label(&self.inventory, item).0, count);
         out.replies
             .push(chat::system(&format!("A GM gave you {count} x {name}.")));
         Ok(())

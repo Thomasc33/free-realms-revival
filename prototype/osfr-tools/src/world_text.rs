@@ -108,6 +108,18 @@ pub fn locale_text(id: i32) -> Option<String> {
     LOCALE.get()?.get(&locale_hash(id)).cloned()
 }
 
+/// A name of the client's texts as a sentence needs it for `count` things. Many item names carry both forms,
+/// `{n}Mug{pl="Mugs"}` (some rows write the quotes as `&quot;`), which only the client resolves by itself.
+pub fn counted_name(text: &str, count: u32) -> String {
+    let forms = text.strip_prefix("{n}").and_then(|text| text.strip_suffix('}')?.split_once("{pl="));
+    let Some((one, many)) = forms else {
+        return text.to_owned();
+    };
+    let many = many.replace("&quot;", "\"");
+    let many = many.trim_matches('"');
+    if count > 1 && !many.is_empty() { many } else { one }.to_owned()
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct TextEntry {
     pub id: i32,
@@ -212,6 +224,15 @@ mod tests {
         assert_eq!(jenkins_lookup2(b""), 3_175_731_469);
         assert_eq!(locale_hash(7_000_000), 9_863_440);
         assert_eq!(locale_hash(15_623), 984_541_795);
+    }
+
+    #[test]
+    fn a_counted_name_takes_the_form_for_its_number() {
+        for marked in ["{n}Birthday Invitation{pl=\"Birthday Invitations\"}", "{n}Birthday Invitation{pl=&quot;Birthday Invitations&quot;}"] {
+            assert_eq!(counted_name(marked, 1), "Birthday Invitation");
+            assert_eq!(counted_name(marked, 3), "Birthday Invitations");
+        }
+        assert_eq!(counted_name("Silver Bar", 10), "Silver Bar");
     }
 
     #[test]

@@ -630,7 +630,7 @@ impl Gameplay {
             .map(|(item, count)| {
                 let look = self.inventory.presentation(item).ok()?;
                 let name = crate::world_text::locale_text(look.name_id)?;
-                Some(format!("{count} {name}"))
+                Some(format!("{count} {}", crate::world_text::counted_name(&name, count)))
             })
             .collect::<Option<Vec<_>>>()?;
         let (last, rest) = short.split_last()?;
