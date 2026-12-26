@@ -751,6 +751,22 @@ fn walk_to(gateway: &mut Gateway, to: [f32; 3], now: &mut u64) -> Vec<Vec<u8>> {
     replies
 }
 
+/// Walk to the open exit and stand in it. A door that opened near the winner lets nobody out in
+/// the first moments (`exit.walk_in_ms`), so that the loot can be picked up; then it must.
+fn walk_out(gateway: &mut Gateway, exit: [f32; 3], now: &mut u64) -> Vec<Vec<u8>> {
+    let mut replies = walk_to(gateway, exit, now);
+    let until = *now + combat_rules()["exit"]["walk_in_ms"].as_u64().unwrap();
+    while won_flag(&replies).is_none() && *now < until {
+        *now += 400;
+        replies.extend(gateway.tick_at(*now).unwrap().replies);
+    }
+    replies
+}
+
+fn combat_rules() -> Value {
+    serde_json::from_slice(&fs::read(content_dir().join("combat_rules.json")).unwrap()).unwrap()
+}
+
 /// The run's enemies that stand now (alive and called in): guid and spot.
 fn standing(gateway: &Gateway) -> Vec<(u64, [f32; 3])> {
     let state = gateway.snapshot().gameplay.unwrap().encounter.unwrap();
@@ -915,7 +931,7 @@ fn the_bixie_hive_door_runs_the_whole_route() {
     // Drone Fauzz's fall meets the main goal on the card's record and on the Goals panel.
     assert!(panel_twins(&replies) > 0, "the main goal met on both lists");
     // The exit door: the results card.
-    replies.extend(walk_to(&mut gateway, fight.exit_spot(), &mut now));
+    replies.extend(walk_out(&mut gateway, fight.exit_spot(), &mut now));
     assert_eq!(won_flag(&replies), Some(1), "the results say won");
     assert!(
         replies.iter().any(|r| unframe(r).starts_with(&[39, 0, 47])),
@@ -1298,7 +1314,7 @@ fn trove_transfers_only_after_each_clear_and_recovers_in_the_current_chamber() {
         now += 700;
         send(&mut gateway, &melee(boss), now);
     }
-    let won = walk_to(&mut gateway, fight.exit_spot(), &mut now);
+    let won = walk_out(&mut gateway, fight.exit_spot(), &mut now);
     assert_eq!(won_flag(&won), Some(1));
     assert!(send(&mut gateway, &[26, 0, 42, 0], now + 1000).began_zoning);
     send(&mut gateway, &13_u16.to_le_bytes(), now + 1100);
@@ -1847,7 +1863,7 @@ fn showdown_moves_a_saved_opening_stage_behind_the_blackspore_gate() {
     // A door must see a tick with the player clear of it before contact can finish the run.
     now += 100;
     assert_eq!(won_flag(&g.tick_at(now).unwrap().replies), None);
-    let exit = walk_to(&mut g, fight.exit_spot(), &mut now);
+    let exit = walk_out(&mut g, fight.exit_spot(), &mut now);
     assert_eq!(won_flag(&exit), Some(1));
     assert_eq!(progress(&g).counts, [1]);
 }
