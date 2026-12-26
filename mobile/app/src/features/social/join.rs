@@ -79,6 +79,8 @@ pub struct Join {
     pasted: String,
     handle: String,
     error: String,
+    /// The player was in another world, or on the way, and is back without having asked for it.
+    sent_home: bool,
     /// The list, read when it comes up.
     known: Option<Vec<Known>>,
 }
@@ -92,7 +94,7 @@ impl Join {
     /// Say why the player is back in their own world.
     pub fn failed_there(&mut self, error: String) {
         self.leave();
-        self.step = Step::Failed(error, None);
+        (self.step, self.sent_home) = (Step::Failed(error, None), true);
     }
 
     /// Draw it. True when the window should close.
@@ -163,7 +165,12 @@ impl Join {
             }
             Step::Server(details, identity) => (self.server(details, identity, ui), false),
             Step::Characters(realm, rows) => (self.characters(realm, rows, ui), false),
-            Step::Failed(error, changed) => (Self::failed(error, changed, ui), false),
+            Step::Failed(error, changed) => {
+                let next = Self::failed(error, changed, ui);
+                // Who comes back from a world finds it on the list, and has no join details to correct.
+                let to_list = matches!(next, Step::Add) && std::mem::take(&mut self.sent_home);
+                (if to_list { Step::List } else { next }, false)
+            }
             Step::Going => {
                 let body = ui.window("Play with others", Vec2::new(560.0, 200.0));
                 ui.line(body, Face::Body, TEXT, WHITE, "Going there. Your own world is saved and waits for you.", 0.5);

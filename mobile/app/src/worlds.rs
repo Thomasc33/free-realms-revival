@@ -98,7 +98,7 @@ fn list(trip: &Trip) -> bool {
 /// The server made this character. The world is on the list from now on, whether the player gets in or not;
 /// what to tell them if not.
 pub fn made(trip: &Trip) -> String {
-    let find = if list(trip) { "Press Play with others to find this world on your list." } else { "Add this world again to play." };
+    let find = if list(trip) { "This world is on your list now." } else { "Add this world again to play." };
     format!("{} was made and is saved on that server. {find}", trip.name)
 }
 
