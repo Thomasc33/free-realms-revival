@@ -130,7 +130,7 @@ static void redirect(char *at, unsigned char disp, const void *pointer) {
 // know: drawing, culling, clicks and name plates all go by the view made here. 0x244 and 0x248 are its size.
 // The near plane, 0.5 away, widens with the view. The camera keeps off walls with balls 0.05 thick, 0.3 to its left and right:
 // the plane reaches 0.32 to each side at 16:9 but 0.64 at 32:9, through the wall. So it comes nearer as the view widens.
-static void __thiscall wide_view(char *view, float degrees) {     // 00b01315
+static void __thiscall wide_view(char *view, float degrees) {     // 00b01315, 00a6f285, 00aed785
     int width = *(int *)(view + 0x244), height = *(int *)(view + 0x248);
     float *near_plane = (float *)0x01b2efd0, usual = *near_plane;
     if (height > 0 && width * 9 > height * 16) {
@@ -158,6 +158,75 @@ __attribute__((naked)) static void window_back(void) {       // 0044d5ce: edi = 
             "movl $0x44d787, (%esp)\n 1: ret");             // to the end of the function: done
 }
 
+/* a window that got another size without the program knowing */
+
+// The program makes its picture anew only when it changes the size itself. Dragging the frame, Win+arrow, or a system that gives less
+// than was asked for (a Mac's menu bar) left the old picture squeezed or stretched into the window. Once the new size has been still
+// for a moment (REST), the program makes its picture anew at that size, by its own way for a chosen size, and the window stays put.
+#define REST 400        // milliseconds (R)
+static int rest[2], tried[2], resting, follow;      // the size being watched, the last one asked for
+static DWORD rest_since;
+typedef char *Client;   // 0x44 window, 0x48 parent, 0xe8 view, 0x6d8 options, 0x872 "a size was chosen"
+#define WINDOW(client) (*(HANDLE *)((client) + 0x44))
+#define CLIENT_RECT EXE(int (WINAPI *)(HANDLE, RECT *), 0x017514d0)
+
+static int window_size(Client client, int *size) {       // 0: not a window whose picture follows it
+    RECT r;
+    if (!WINDOW(client) || *(HANDLE *)(client + 0x48) || EXE(int (WINAPI *)(HANDLE), 0x0175151c)(WINDOW(client))    // IsIconic
+        || !CLIENT_RECT(WINDOW(client), &r) || r.right < 320 || r.bottom < 240) return 0;
+    size[0] = r.right, size[1] = r.bottom;
+    return 1;
+}
+// Leaving the game took the keyboard from the card table for good: Enter then opened the town's chat behind it.
+static void *card_control(void);
+static char table_had, away;
+static DWORD seen_at, back_since;
+static void card_keyboard(Client client) {
+    DWORD now = EXE(DWORD (WINAPI *)(void), 0x01751388)(), since = now - seen_at;
+    char *table = card_control(), *focus = table ? *(char **)(*(char **)(table + 0x44) + 0x170) : 0;
+    seen_at = now;
+    // Wine calls a minimised window the one in front; there the empty focus tells, or that no picture was drawn for a while.
+    if (EXE(HANDLE (WINAPI *)(void), 0x017514e4)() != WINDOW(client) || (table && !focus)) { away = 1; return; }
+    if (away || since > 250) away = 0, back_since = now;
+    if (table && table_had && focus != table && now - back_since < REST) ((char (__thiscall *)(void *, int))0x00406607)(table, 0);    // SetFocus
+    else table_had = table && focus == table;
+}
+static void __cdecl each_frame(Client client, char *asked) {
+    card_keyboard(client);
+    if (*asked) { resting = 0; return; }
+    follow = 0;
+    char *view = *(char **)(client + 0xe8);
+    int size[2];
+    if (!view || view[0x258] || !window_size(client, size)) { resting = 0; return; }      // 0x258: full screen
+    if (size[0] == *(int *)(view + 0x244) && size[1] == *(int *)(view + 0x248)) { resting = tried[0] = 0; return; }
+    if (size[0] == tried[0] && size[1] == tried[1]) return;                                // refused once: not again and again
+    DWORD now = EXE(DWORD (WINAPI *)(void), 0x01751388)();
+    if (!resting || size[0] != rest[0] || size[1] != rest[1] || EXE(short (WINAPI *)(int), 0x01751570)(1) < 0) {    // the mouse still drags
+        rest[0] = size[0], rest[1] = size[1], rest_since = now, resting = 1;
+        return;
+    }
+    // Making the picture anew brings the window to the front, so one behind another waits.
+    if (now - rest_since < REST || EXE(HANDLE (WINAPI *)(void), 0x017514e4)() != WINDOW(client)) return;
+    resting = 0, tried[0] = size[0], tried[1] = size[1];
+    follow = client[0x872] = *asked = 1;
+    if (EXE(DWORD (WINAPI *)(HANDLE, int), 0x017514cc)(WINDOW(client), -16) & 0x01000000) return;       // maximised: not a size to come back to
+    void *options = *(void **)(client + 0x6d8);
+    write_size(options, (const char *)0x01802cf8, (const char *)0x0180513c, size[0], -1, -1);
+    write_size(options, (const char *)0x01802cf8, (const char *)0x0180512c, size[1], -1, -1);
+}
+__attribute__((naked)) static void frame(void) {             // 0090ca48: esi = the client; [esp+4] = is a new picture wanted?
+    __asm__("pushl %%ecx\n leal 8(%%esp), %%eax\n pushl %%eax\n pushl %%esi\n call %P0\n addl $8, %%esp\n popl %%ecx\n movl $0x822e20, %%eax\n jmp *%%eax" :: "i"(each_frame));
+}
+// The sizes for the new picture, 009170d5 and 0091717a: full screen, two styles, x, y, the picture's width and height, two more, ...
+static void __thiscall picture_size(Client client, char *full, void *b, void *c, void *d, void *e, int *w, int *h, void *i, void *j, void *k, void *l, void *m) {
+    int size[2];
+    ((void (__thiscall *)(Client, char *, void *, void *, void *, void *, int *, int *, void *, void *, void *, void *, void *))0x00915b80)(client, full, b, c, d, e, w, h, i, j, k, l, m);
+    if (follow && !*full && window_size(client, size)) *w = size[0], *h = size[1];
+}
+static int WINAPI place_window(HANDLE window, HANDLE after, int x, int y, int w, int h, DWORD flags) {      // 009172b4
+    return follow || EXE(int (WINAPI *)(HANDLE, HANDLE, int, int, int, int, DWORD), 0x017514a0)(window, after, x, y, w, h, flags);
+}
+
 /* places in the program that come here */
 
 static void __thiscall init(void *gui, float one) {          // 008a684d, was SetUiScale(1)
@@ -178,6 +247,7 @@ static void __cdecl new_size(char *view) {
     int width = *(int *)(view + 0x244), height = *(int *)(view + 0x248);
     update(width, height);
     card_follow(width, height);
+    away = 1;           // the scripts give the keyboard to another window now
 }
 __attribute__((naked)) static void resized(void) {           // 00917226, after the device's reset, before the scripts' HUD:onResize; esi = the client
     __asm__("pushal\n pushl 0xe8(%%esi)\n call %P0\n popl %%eax\n popal\n movl $0x9797a0, %%eax\n jmp *%%eax" :: "i"(new_size));
@@ -290,11 +360,14 @@ static void __thiscall card_size(void *cards, int w, int h) {     // 00ad408d at
 }
 // The program gives the cards the window's size when they open and never again, so in a smaller window the hand and END were
 // cut off. Their control passes a new size on by itself (010ce140), to card_size above.
-static void card_follow(int width, int height) {
+static void *card_control(void) {
     void *found = 0;
     DWORD name = ((DWORD (__cdecl *)(const char *))0x00705bc0)(EXE(const char *, 0x01b55514));    // "TcgMainWindow"
-    if (!((char (__thiscall *)(void *, DWORD, void **))0x00819650)(GUI, name, &found) || !found) return;
-    void *control = ((void *(__cdecl *)(void *, int, DWORD, DWORD, int))0x00d8d382)(found, 0, 0x01b349c0, 0x01b552e0, 0);
+    if (!((char (__thiscall *)(void *, DWORD, void **))0x00819650)(GUI, name, &found) || !found) return 0;
+    return ((void *(__cdecl *)(void *, int, DWORD, DWORD, int))0x00d8d382)(found, 0, 0x01b349c0, 0x01b552e0, 0);
+}
+static void card_follow(int width, int height) {
+    void *control = card_control();
     if (!control || width <= 0 || height <= 0) return;
     if (width != card_place[0] || height != card_place[1]) MOVE(control, 0, 0, width, height, 5);
 }
@@ -434,7 +507,13 @@ __attribute__((used, section(".hooks"))) static const struct { int kind, at, was
     { CALL, 0x00915ffc, 0x00910880, read_size },
     { CALL, 0x00917abf, 0x009109c0, write_size },
     { CALL, 0x00917add, 0x009109c0, write_size },
+    { CALL, 0x0090ca48, 0x00822e20, frame },
+    { CALL, 0x009170d5, 0x00915b80, picture_size },
+    { CALL, 0x0091717a, 0x00915b80, picture_size },
+    { IMPORT, 0x009172b4, 0x017514a0, place_window },
     { CALL, 0x00b01315, 0x007935a0, wide_view },
+    { CALL, 0x00a6f285, 0x007935a0, wide_view },    // the story's scenes (ControllerCinematic) and rides on rails (ControllerRail)
+    { CALL, 0x00aed785, 0x007935a0, wide_view },
     { CALL, 0x0082058c, 0x004072e2, set_x },
     { CALL, 0x008205dc, 0x004072e2, set_y },
     { CALL, 0x00a387c9, 0x00976630, popup_place },
