@@ -38,15 +38,15 @@ impl Pace {
         (to - from >= Self::LEAST && last > first).then(|| (last - first) as f64 / (to - from))
     }
 
-    /// "8.2 MB/s, 3 min left", or nothing yet. Short: it shares one line with the buttons.
-    pub(super) fn words(&self, left: u64) -> Option<String> {
-        self.speed().map(|speed| format!("{:.*} MB/s, {}", usize::from(speed < 1e7), speed / 1e6, self::left(left as f64 / speed)))
+    /// "3 min left" for so many bytes, or nothing yet.
+    pub(super) fn rest(&self, bytes: u64) -> Option<String> {
+        self.speed().map(|speed| left(bytes as f64 / speed))
     }
 }
 
 fn left(seconds: f64) -> String {
     match seconds / 60.0 {
-        minutes if minutes < 1.0 => "under 1 min left".into(),
+        minutes if minutes < 1.0 => "1 min left".into(),
         minutes if minutes < 90.0 => format!("{} min left", minutes.ceil()),
         minutes => format!("{} hours left", (minutes / 60.0).round()),
     }
@@ -168,8 +168,8 @@ impl Trail {
         let figures = known.then(|| {
             self.pace.note(time, p.bytes_done);
             let size = self::amount(p.bytes_done, p.bytes_total);
-            match self.pace.speed() {
-                Some(speed) => format!("{size}, {}", left(p.bytes_total.saturating_sub(p.bytes_done) as f64 / speed)),
+            match self.pace.rest(p.bytes_total.saturating_sub(p.bytes_done)) {
+                Some(rest) => format!("{size}, {rest}"),
                 None => size,
             }
         });
@@ -256,17 +256,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_download_tells_its_size_speed_and_time_left() {
+    fn a_download_tells_its_size_and_time_left() {
         let mut pace = Pace::default();
         for second in 0..60 {
             // One MB a second, then ten.
             pace.note(second as f64, if second < 30 { second } else { 30 + (second - 30) * 10 } * 1_000_000);
-            assert_eq!(pace.words(1).is_some(), second >= 4, "{second}");
+            assert_eq!(pace.rest(1).is_some(), second >= 4, "{second}");
         }
-        assert_eq!(pace.words(2_400_000_000).unwrap(), "10 MB/s, 4 min left");
-        assert_eq!(pace.words(24_000_000_000_000).unwrap(), "10 MB/s, 667 hours left");
+        assert_eq!(pace.rest(2_400_000_000).unwrap(), "4 min left");
+        assert_eq!(pace.rest(24_000_000_000_000).unwrap(), "667 hours left");
         pace.note(60.0, 0);
-        assert_eq!(pace.words(1), None, "another part starts anew");
+        assert_eq!(pace.rest(1), None, "another part starts anew");
         assert_eq!(amount(1_240_000_000, 5_000_000_000), "1.2 of 5.0 GB");
         assert_eq!(amount(125_000_000, 709_000_000), "125 of 709 MB");
     }

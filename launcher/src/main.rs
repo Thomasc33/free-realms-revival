@@ -173,19 +173,19 @@ fn server_message(
         ),
         Some(Err(error)) => format!("Could not download your own world ({}). PLAY NOW! tries again.", reason(error)),
         None => {
-            // Short: it has one line beside the buttons, also in the smallest window.
+            // Short: it has one line beside the buttons, and a small window shows only its middle or the percents.
             match progress.phase {
-                "Update available" if had_server => "An update of your own world is available.".into(),
+                "Update available" if had_server => "A world update is available.".into(),
                 "Update available" => "Downloading your own world...".into(),
                 "Installing" => "Installing your own world...".into(),
                 "Verifying" | "Downloading" if progress.files_total > 0 => {
                     let name = if had_server { "World update" } else { "Your world" };
-                    let size = download::amount(progress.bytes_done, progress.bytes_total);
-                    let rest = pace.words(progress.bytes_total.saturating_sub(progress.bytes_done));
-                    format!("{name}: {size}{}", rest.map_or_else(String::new, |rest| format!(", {rest}")))
+                    let percent = (progress.bytes_done.saturating_mul(100) / progress.bytes_total.max(1)).min(100);
+                    let rest = pace.rest(progress.bytes_total.saturating_sub(progress.bytes_done));
+                    format!("{name}: {percent}%{}", rest.map_or_else(String::new, |rest| format!(", {rest}")))
                 }
-                "Verifying" => "Checking the files of your own world...".into(),
-                _ => "Checking for an update of your own world...".into(),
+                "Verifying" => "Checking your own world...".into(),
+                _ => "Looking for a world update...".into(),
             }
         }
     })
@@ -3180,16 +3180,16 @@ mod tests {
         progress.phase = "Update available";
         assert_eq!(
             say(true, &progress, None).unwrap(),
-            "An update of your own world is available."
+            "A world update is available."
         );
         progress.phase = "Downloading";
         (progress.files_done, progress.files_total) = (1, 4);
         (progress.bytes_done, progress.bytes_total) = (1 << 20, 4 << 20);
         assert_eq!(
             say(true, &progress, None).unwrap(),
-            "World update: 1 of 4 MB"
+            "World update: 25%"
         );
-        assert_eq!(say(false, &progress, None).unwrap(), "Your world: 1 of 4 MB");
+        assert_eq!(say(false, &progress, None).unwrap(), "Your world: 25%");
         assert_eq!(say(true, &progress, Some(Ok(outcome(false)))), None);
         assert!(
             say(true, &progress, Some(Ok(outcome(true))))

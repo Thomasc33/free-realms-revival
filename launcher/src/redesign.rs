@@ -83,7 +83,13 @@ impl Launcher {
                         // It changes all the time: one line in the room that is left, so that nothing moves.
                         let room = Vec2::new(ui.available_size_before_wrap().x, 44.0);
                         ui.allocate_ui_with_layout(room, egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                            ui.add(egui::Label::new(RichText::new(&self.message).color(Color32::WHITE)).truncate());
+                            // "Your world: 48%, 3 min left", or the end of it, or only the percents.
+                            let end = self.message.rsplit(": ").next().unwrap_or_default();
+                            let least = end.split(',').next().unwrap_or_default();
+                            let font = egui::TextStyle::Body.resolve(ui.style());
+                            let fits = |text: &&str| ui.painter().layout_no_wrap(text.to_string(), font.clone(), Color32::WHITE).size().x < room.x;
+                            let text = [self.message.as_str(), end].into_iter().find(fits).unwrap_or(least);
+                            ui.add(egui::Label::new(RichText::new(text).color(Color32::WHITE)).truncate());
                         });
                     } else if self.message != INTRO {
                         ui.label(RichText::new(&self.message).color(Color32::WHITE));
@@ -2572,7 +2578,7 @@ pub(super) mod update_popup_tests {
         std::fs::remove_dir_all(root).unwrap();
     }
 
-    /// The smallest window, with the longest numbers: the page stays where it was.
+    /// A small window and the smallest, with long numbers: the page stays where it was, and nothing is cut.
     #[test]
     fn the_server_download_moves_nothing() {
         let ctx = egui::Context::default();
@@ -2581,10 +2587,14 @@ pub(super) mod update_popup_tests {
         app.message = INTRO.into();
         app.launcher_update = None;
         frame(&ctx, &mut app, vec![]);
-        let place = |app: &mut Launcher| caption(&frame(&ctx, app, vec![]), "Get started").unwrap();
-        let before = place(&mut app);
-        let progress = Progress { phase: "Downloading", files_total: 23_456, files_done: 12_345, bytes_done: 999 << 20, bytes_total: 1_999 << 20, ..Default::default() };
-        for had_server in [false, true] {
+        let smallest = Vec2::new(640.0, 480.0);
+        let place = |app: &mut Launcher, size| caption(&frame_at(&ctx, app, vec![], size), "Get started").unwrap();
+        let progress = Progress { phase: "Downloading", files_total: 23_456, files_done: 12_345, bytes_done: 1_999 << 20, bytes_total: 1_999 << 20, ..Default::default() };
+        for (had_server, size) in [(false, Vec2::new(800.0, 600.0)), (true, Vec2::new(800.0, 600.0)), (false, smallest), (true, smallest)] {
+            app.server_job = None;
+            app.message = INTRO.into();
+            place(&mut app, size); // the panels settle
+            let before = place(&mut app, size);
             let mut pace = download::Pace::default();
             pace.note(0.0, 0);
             pace.note(10.0, 987_000_000);
@@ -2592,10 +2602,11 @@ pub(super) mod update_popup_tests {
             app.message.clone_from(&text);
             let (_, waiting) = mpsc::channel();
             app.server_job = Some(ServerJob { cancel: Arc::default(), result: waiting, progress: Arc::default(), had_server, shown: text.clone(), before: String::new(), pace });
-            assert_eq!(place(&mut app), before);
-            let drawn = frame(&ctx, &mut app, vec![]);
-            assert!(caption(&drawn, &text).is_some());
-            let cut = |shape: &egui::epaint::ClippedShape| matches!(&shape.shape, egui::Shape::Text(drawn) if drawn.galley.elided && drawn.galley.text() == text);
+            assert_eq!(place(&mut app, size), before);
+            let drawn = frame_at(&ctx, &mut app, vec![], size);
+            let shown = if size == smallest { "100%" } else { text.as_str() };
+            assert!(caption(&drawn, shown).is_some(), "{text}");
+            let cut = |shape: &egui::epaint::ClippedShape| matches!(&shape.shape, egui::Shape::Text(drawn) if drawn.galley.elided && drawn.galley.text() == shown);
             assert!(!drawn.shapes.iter().any(cut), "{text}");
         }
     }
