@@ -69,6 +69,14 @@ impl Gameplay {
         self.progression_extras.titles().active_row()
     }
 
+    /// The worn title over the player's own head, to send once the client has finished loading:
+    /// it drops 35/40 for an actor it does not hold (`00930ea7`), and reports the load only when
+    /// its own actor stands (`00936d00`). `None` without a worn title.
+    pub(crate) fn own_title(&self, guid: u64) -> Option<Vec<u8>> {
+        let titles = self.progression_extras.titles();
+        titles.active().map(|_| titles.actor_update(guid))
+    }
+
     /// `realm titles` and `realm title <name|none>`: the title picker of the client's own window
     /// exists only in its China version, so chat is the way to wear an earned title. `Ok` is the
     /// title id to select (0 takes the title off), `Err` a line for the player.

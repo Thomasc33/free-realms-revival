@@ -7,10 +7,13 @@
 
 use osfr_tools::{
     account_store::AccountRole,
-    chat, game_store,
+    chat,
+    encounter::ZoneTransition,
+    game_store,
     gameplay::{Gameplay, GameplayState},
     gateway::{Gateway, GatewayOutcome},
     inventory::Inventory,
+    players::ZoneInstance,
     profiles::ProfileState,
     progression_extras::{
         self, AchievementProgression, AchievementRule, AchievementTitleBinding, ClaimWindow,
@@ -82,6 +85,11 @@ impl Fixture {
     }
 
     fn gateway(&self, saved: Option<GameplayState>) -> Gateway {
+        self.login(saved).0
+    }
+
+    /// The gateway after a whole login, and its answers to login, ready and loaded.
+    fn login(&self, saved: Option<GameplayState>) -> (Gateway, [GatewayOutcome; 3]) {
         let mut character = Gateway::reference_state(&self.reference).unwrap();
         character.position = [0.; 3];
         let state = saved.unwrap_or_else(|| self.state());
@@ -90,10 +98,9 @@ impl Fixture {
         gateway.set_dev_tools(false);
         gateway.set_role(AccountRole::Player);
         gateway.set_trace_enabled(true);
-        for packet in [login(), wrap(&[13, 0]), wrap(&[10, 0])] {
-            gateway.handle_at(&packet, NOW).unwrap();
-        }
-        gateway
+        let answers = [login(), wrap(&[13, 0]), wrap(&[10, 0])]
+            .map(|packet| gateway.handle_at(&packet, NOW).unwrap());
+        (gateway, answers)
     }
 }
 
@@ -128,6 +135,12 @@ fn inner_packets(out: &GatewayOutcome) -> Vec<Vec<u8>> {
         .iter()
         .map(|packet| packet[7..].to_vec())
         .collect()
+}
+
+/// The titles over a head (35/40) among the replies; a login has replies without the wrapper too.
+fn head_titles(out: &GatewayOutcome) -> Vec<Vec<u8>> {
+    let inner = out.replies.iter().filter_map(|packet| packet.get(7..));
+    inner.filter(|packet| packet.starts_with(&[35, 0, 40, 0])).map(<[u8]>::to_vec).collect()
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -465,7 +478,28 @@ fn achievement_title_selects_and_persists_while_forged_id_changes_nothing() {
         .unwrap();
     assert_eq!(metadata.titles.active(), Some(77));
 
-    let mut fresh = fixture.gateway(reloaded.gameplay.clone());
+    // The client builds the player's own actor anew at each arrival and drops a title sent before
+    // it stands: exactly one with the answer to "loaded", at login, into another scene and back.
+    let (mut fresh, answers) = fixture.login(reloaded.gameplay.clone());
+    assert_eq!(answers.each_ref().map(head_titles), [vec![], vec![], vec![public.clone()]]);
+    let home = fresh.runtime_zone().unwrap();
+    for instance in [1, 0] {
+        let there = ZoneInstance::from_world(home.id, instance).unwrap();
+        let scene = ZoneTransition {
+            zone_id: home.id,
+            name: home.name.clone(),
+            sky: home.sky.clone().unwrap(),
+            geometry_id: 5,
+            position: [0.; 3],
+            rotation: [0., 0., 1.],
+            tutorial: false,
+        };
+        let begun = fresh.stage_instance_transfer(there, scene, NOW).unwrap();
+        assert!(head_titles(&begun).is_empty());
+        assert!(head_titles(&send(&mut fresh, &[13, 0])).is_empty());
+        assert_eq!(head_titles(&send(&mut fresh, &[10, 0])), [public.clone()]);
+        assert!(head_titles(&send(&mut fresh, &[10, 0])).is_empty(), "a repeated load");
+    }
     let refresh = send(&mut fresh, &progression_extras::title_refresh_request());
     let replies = inner_packets(&refresh);
     assert_eq!(
@@ -484,7 +518,8 @@ fn achievement_title_selects_and_persists_while_forged_id_changes_nothing() {
     assert_eq!(fresh.player_presentation(false).unwrap().active_title, [0; 4]);
     assert_eq!(&inner_packets(&clear)[0][30..34], &0u32.to_le_bytes());
     assert_eq!(fresh.public_look().unwrap().active_title, 0);
-    let mut cleared = fixture.gateway(fresh.snapshot().gameplay);
+    let (mut cleared, answers) = fixture.login(fresh.snapshot().gameplay);
+    assert!(answers.iter().all(|answer| head_titles(answer).is_empty()), "no title worn");
     assert_eq!(cleared.public_look().unwrap().active_title, 0);
     send(&mut cleared, &progression_extras::title_select_request(77));
     assert_eq!(cleared.public_look().unwrap().active_title, 77);

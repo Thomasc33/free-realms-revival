@@ -1567,6 +1567,9 @@ impl Gateway {
                                     .iter()
                                     .map(|reply| wrapped(reply)),
                             );
+                            // Every arrival builds the player's own actor anew, without its title.
+                            let title = game.own_title(state.guid);
+                            outcome.replies.extend(title.map(|reply| wrapped(&reply)));
                         }
                     }
                     loaded = true;
