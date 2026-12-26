@@ -19,6 +19,7 @@ use std::{
 
 const LOGIN_PORT: u16 = 20042;
 const FILE: &str = "worlds.json";
+const SILENT: &str = "The server did not answer. Try again later.";
 /// What `Client::connect` says about another identity than the known one.
 const OTHER_SERVER: &str = "server identity mismatch";
 
@@ -207,6 +208,8 @@ pub fn plain(error: &str) -> String {
         "The server sends its players to another address, so the game did not go there. Its owner has to set the right one."
     } else if has("character creation refused") {
         "The server did not take this character. Another player may have this name."
+    } else if has("login server") && (has("timed out") || has("no SessionResponse")) {
+        SILENT
     } else if has("login server") {
         "The server knows you, but did not let you play. Its owner may have banned this account for a time, or this app may not match the server's version. Ask the owner."
     } else if has("world server") {
@@ -214,7 +217,7 @@ pub fn plain(error: &str) -> String {
     } else if has("no such character") {
         "Your character is not on this server any more."
     } else if has("timed out") {
-        "The server did not answer. Try again later."
+        SILENT
     } else {
         return error.into();
     };
@@ -419,7 +422,10 @@ mod tests {
     #[test]
     fn a_new_character_that_nobody_answered_for_may_be_there_and_too_many_tries_are_no_wrong_name() {
         assert!(plain(&format!("{NO_ANSWER}timed out after 5000 ms")).contains("may have been made"));
-        assert_eq!(plain("timed out after 5000 ms"), "The server did not answer. Try again later.");
+        for silent in ["timed out after 5000 ms", "login server: no SessionResponse from gateway", "login server: timed out after 5000 ms"] {
+            assert_eq!(plain(silent), SILENT);
+        }
+        assert!(plain("login server: native login refused").contains("banned"));
         assert!(plain("broker refused").contains("account name") && !plain_inside("broker refused").contains("account name"));
     }
 
