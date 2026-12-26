@@ -1,28 +1,47 @@
 # Who plays Free Realms Revival
 
-Last updated **25 December 2026, 19:47 UTC**. Counting began on 25 December 2026. If the last update is more than two days old, the
+Last updated **26 December 2026, 03:25 UTC**. Counting began on 25 December 2026. If the last update is more than two days old, the
 [workflow](https://github.com/Thomasc33/free-realms-revival/actions/workflows/player-count.yml) has stopped: open it and press **Enable workflow** or **Run workflow**.
 
 ## Players
 
-**Nobody has been counted yet.** Counting needs a launcher that takes part.
+| Players | Number |
+| --- | ---: |
+| On 25 Dec, the newest day | 1 |
+| This week, since Monday 21 Dec | 0 |
+| The week before, from 14 Dec | 0 |
+| This month, December | 0 |
+| New players in the last 30 days | 0 |
+| New players since counting began | 0 |
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="chart-dark.svg">
+  <img alt="Players per day, per week and per month" src="chart-light.svg">
+</picture>
+
+Days played in the last 30 days, by system. Somebody who played on three days counts three times:
+
+| System | Days played | Share |
+| --- | ---: | ---: |
+| Linux | 1 | 100% |
 
 ## Downloads
 
-**About 6 installer downloads look like people**, over all versions.
+**About 15 installer downloads look like people**, over all versions.
 
 | Installers | Windows | Mac | Linux | All | Checks and robots (estimate) | Look like people |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| v0.5.1 | 8 | 3 | 6 | 17 | 15 | **2** |
+| v0.6.0 | 10 | 6 | 20 | 36 | 28 | **8** |
+| v0.5.1 | 8 | 4 | 6 | 18 | 15 | **3** |
 | v0.5.0 | 6 | 3 | 6 | 15 | 15 | **0** |
 | v0.4.1 | 9 | 3 | 6 | 18 | 15 | **3** |
 | v0.4.0 | 9 | 4 | 8 | 21 | 20 | **1** |
 
 | Not counted as people | Downloads |
 | --- | ---: |
-| The launcher's own program: updates of an installed launcher, some by hand | 21 |
-| Server files, by launchers and by people who host | 131 |
-| World content, manifests, signatures and checksums | 267 |
+| The launcher's own program: updates of an installed launcher, some by hand | 56 |
+| Server files, by launchers and by people who host | 200 |
+| World content, manifests, signatures and checksums | 708 |
 
 ## How far to trust this
 

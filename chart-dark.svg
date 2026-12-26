@@ -20,6 +20,8 @@
 <text x="719.3" y="178" fill="#9c9c9c" text-anchor="middle">15 Dec</text>
 <text x="786.3" y="178" fill="#9c9c9c" text-anchor="middle">20 Dec</text>
 <text x="853.3" y="178" fill="#9c9c9c" text-anchor="middle">25 Dec</text>
+<path fill="#338ced" d="M847.6 160v-56.0q0 -4.0 4.0 -4.0h3.4q4.0 0 4.0 4.0v56.0z"/>
+<text x="853.3" y="94.0" fill="#efefef" text-anchor="middle">1</text>
 <text x="56" y="218" fill="#efefef" font-size="15" font-weight="600">Players per week, weeks from Monday; the last one is not over</text>
 <line x1="56" x2="860" y1="360" y2="360" stroke="#474747"/>
 <text x="48" y="364" fill="#9c9c9c" text-anchor="end">0</text>
@@ -36,6 +38,7 @@
 <text x="659.0" y="378" fill="#9c9c9c" text-anchor="middle">9 Nov</text>
 <text x="751.8" y="378" fill="#9c9c9c" text-anchor="middle">30 Nov</text>
 <text x="844.5" y="378" fill="#9c9c9c" text-anchor="middle">21 Dec</text>
+<text x="844.5" y="354.0" fill="#efefef" text-anchor="middle">0</text>
 <text x="56" y="418" fill="#efefef" font-size="15" font-weight="600">Players per month; the last one is not over</text>
 <line x1="56" x2="860" y1="560" y2="560" stroke="#474747"/>
 <text x="48" y="564" fill="#9c9c9c" text-anchor="end">0</text>
@@ -55,4 +58,5 @@
 <text x="692.5" y="578" fill="#9c9c9c" text-anchor="middle">Oct 2026</text>
 <text x="759.5" y="578" fill="#9c9c9c" text-anchor="middle">Nov 2026</text>
 <text x="826.5" y="578" fill="#9c9c9c" text-anchor="middle">Dec 2026</text>
+<text x="826.5" y="554.0" fill="#efefef" text-anchor="middle">0</text>
 </svg>
