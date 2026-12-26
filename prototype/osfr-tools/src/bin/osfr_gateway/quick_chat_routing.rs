@@ -1,6 +1,11 @@
 //! What a player says: a quick-chat row, or typed text. A row returns a local action only after it
 //! was authorized and encoded.
 use super::*;
+use osfr_tools::chat;
+
+/// (R) The original's wording is unknown.
+pub(super) const REPEAT_NOTICE: &str =
+    "You just said that! Repeated lines are held back for a moment.";
 
 impl Session {
     pub(super) fn route_quick_chat(
@@ -97,12 +102,16 @@ impl Session {
             .chat_permissions
             .authorize_free_text(&request.message)
             .is_err()
-            || !self.spam_gate.allow(
-                self.session_start.elapsed().as_millis() as u64,
-                &request.message,
-            )
         {
             return Vec::new();
+        }
+        let now_ms = self.session_start.elapsed().as_millis() as u64;
+        if !self.spam_gate.allow(now_ms, &request.message) {
+            let told = self.spam_gate.take_repeat_notice().then(|| Delivery {
+                recipient: self.id,
+                bytes: wrap_application(&chat::system(REPEAT_NOTICE)),
+            });
+            return told.into_iter().collect();
         }
         let sessions = world.chat_candidates(self.id, request.channel);
         let ignores = world.social.chat_ignore_lists();

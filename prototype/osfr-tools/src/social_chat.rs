@@ -734,6 +734,8 @@ struct SentLine {
 pub struct SpamGate {
     lines: VecDeque<SentLine>,
     last_any_ms: Option<u64>,
+    repeat_told_ms: Option<u64>,
+    repeat_notice: bool,
 }
 
 impl SpamGate {
@@ -762,6 +764,12 @@ impl SpamGate {
                 CHAT_SPEED_DUP_MS
             };
             if now_ms.saturating_sub(last.at_ms) < threshold {
+                if (self.repeat_told_ms)
+                    .is_none_or(|told| now_ms.saturating_sub(told) >= CHAT_SPEED_MAX_MS)
+                {
+                    self.repeat_told_ms = Some(now_ms);
+                    self.repeat_notice = true;
+                }
                 return false;
             }
         }
@@ -775,6 +783,12 @@ impl SpamGate {
         }
         self.last_any_ms = Some(now_ms);
         true
+    }
+
+    /// Whether to tell the sender now that a repeated line was held back: once per
+    /// `CHAT_SPEED_MAX_MS`, so that the notice is no flood itself.
+    pub fn take_repeat_notice(&mut self) -> bool {
+        std::mem::take(&mut self.repeat_notice)
     }
 }
 

@@ -292,6 +292,40 @@ fn server_rules_listed_words_reach_nobody_but_the_message_does() {
 }
 
 #[test]
+fn server_rules_a_held_repeat_is_told_to_its_sender_alone() {
+    if !test_support::bin_test_target("server_rules") {
+        return;
+    }
+    let mut rig = rig("rules-repeat", ServerRules::default());
+    let bytes = social_chat::encode_packet_chat(&social_chat::PacketChat {
+        channel: ChatChannel::Yell,
+        sender_guid: 0,
+        target_guid: 0,
+        sender_name: NameData::default(),
+        target_name: NameData::default(),
+        message: "Who wants to dance?".into(),
+        position: [0.0; 4],
+        guild_guid: 0,
+        language: 0,
+        area_id: None,
+    });
+    let line = wrap_application(&bytes.unwrap());
+    let notice = wrap_application(&osfr_tools::chat::system(quick_chat_routing::REPEAT_NOTICE));
+    let (from, to) = (rig.guid("Bravo"), rig.guid("Charlie"));
+    let mut told = Vec::new();
+    for at in [1_000, 2_000, 3_000] {
+        rig.drain(from);
+        rig.drain(to);
+        rig.dispatch(from, &line, at).unwrap();
+        let count = |rig: &mut Rig, guid| rig.drain(guid).iter().filter(|message| **message == notice).count();
+        told.push((count(&mut rig, from), count(&mut rig, to)));
+        // The spam gate reads the real clock: a repeat within a second is held back.
+        std::thread::sleep(std::time::Duration::from_millis(social_chat::CHAT_SPEED_ANY_MS + 20));
+    }
+    assert_eq!(told, [(0, 0), (1, 0), (0, 0)]);
+}
+
+#[test]
 fn server_rules_a_report_reaches_the_host_with_what_was_really_said() {
     use osfr_tools::player_reports::{self as reports, Kind, Outcome};
     if !test_support::bin_test_target("server_rules") {

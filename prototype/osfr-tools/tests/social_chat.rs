@@ -148,6 +148,20 @@ fn spam_gate_enforces_any_dup3_max_and_similarity_threshold() {
 }
 
 #[test]
+fn spam_gate_tells_of_a_held_repeat_once_per_thirty_seconds() {
+    let mut gate = SpamGate::default();
+    let mut say = |at, text| (gate.allow(at, text), gate.take_repeat_notice());
+    assert_eq!(say(0, "synthetic phrase"), (true, false));
+    // Too fast, but no repeat.
+    assert_eq!(say(100, "something else"), (false, false));
+    assert_eq!(say(500, "synthetic phrase"), (false, true));
+    assert_eq!(say(900, "synthetic phrase"), (false, false));
+    assert_eq!(say(30_000, "synthetic phrase"), (true, false));
+    assert_eq!(say(30_499, "synthetic phrase"), (false, false));
+    assert_eq!(say(30_500, "synthetic phrase"), (false, true));
+}
+
+#[test]
 fn account_flags_enforce_quick_chat_only_and_filter_is_pluggable() {
     let restricted = AccountChatPermissions::new(true, false);
     assert!(!restricted.allows_free_text());
